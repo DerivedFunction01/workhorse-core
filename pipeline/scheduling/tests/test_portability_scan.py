@@ -1,6 +1,7 @@
 """Portability scanner tests. Every violating string is
 built by concatenation, so this tracked file never carries
 the literals it tests for — the scanner scans it too."""
+import shutil
 import importlib.util
 import os
 import tempfile
@@ -27,6 +28,7 @@ def _rules(findings):
 class GenericLegsTests(unittest.TestCase):
     def run_scan(self, files):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
         relpaths = []
         for name, text in files.items():
             path = os.path.join(tmp, name)
@@ -57,6 +59,7 @@ class GenericLegsTests(unittest.TestCase):
 class ExceptionTests(unittest.TestCase):
     def test_directive_in_non_registry_file_is_a_finding(self):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
         with open(os.path.join(tmp, "a.md"), "w", encoding="utf-8") as fh:
             fh.write(f"{MARKER} {HOME_PATH} — a reason\n")
         findings = scan.scan_generic(tmp, ["a.md"])
@@ -64,6 +67,7 @@ class ExceptionTests(unittest.TestCase):
 
     def test_declared_exception_exempts_exact_string_only(self):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
         with open(os.path.join(tmp, "a.md"), "w", encoding="utf-8") as fh:
             fh.write(f"{MARKER} {HOME_PATH} — a reason\n{HOME_PATH}\n")
         with mock.patch.object(scan, "EXCEPTION_FILES", ("a.md",)):
@@ -79,6 +83,7 @@ class DenylistTests(unittest.TestCase):
 
     def test_absent_denylist_is_a_notice_not_a_failure(self):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
         with mock.patch.dict(os.environ, {}, clear=True):
             findings, notice, provisioned = scan.scan_denylist(tmp, ["a.md"])
         self.assertEqual(findings, [])
@@ -87,6 +92,7 @@ class DenylistTests(unittest.TestCase):
 
     def test_unreadable_env_path_notices_without_fallback(self):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
         env = {"STARTER_DENYLIST_FILE": os.path.join(tmp, "missing.txt")}
         with mock.patch.dict(os.environ, env, clear=True):
             findings, notice, provisioned = scan.scan_denylist(tmp, ["a.md"])
@@ -96,6 +102,7 @@ class DenylistTests(unittest.TestCase):
 
     def test_provisioned_denylist_flags_without_content(self):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
         self._root_with(tmp, f"first line\ncarries {FAKE_LITERAL} here\n")
         list_path = os.path.join(tmp, "list.txt")
         with open(list_path, "w", encoding="utf-8") as fh:
@@ -114,6 +121,7 @@ class DenylistTests(unittest.TestCase):
         # repo layer (denylist.repo.txt beside the resolved
         # ground) convicts exactly like a ground literal.
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
         self._root_with(tmp, f"carries {FAKE_LITERAL} here\n")
         ground = os.path.join(tmp, "list.txt")
         with open(ground, "w", encoding="utf-8") as fh:
@@ -135,6 +143,7 @@ class DenylistTests(unittest.TestCase):
         # fallthrough: a layer sitting beside where the
         # ground would resolve never rescues it.
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
         self._root_with(tmp, f"carries {FAKE_LITERAL} here\n")
         with open(os.path.join(tmp, "denylist.repo.txt"),
                   "w", encoding="utf-8") as fh:
@@ -150,6 +159,7 @@ class DenylistTests(unittest.TestCase):
         # Personal literals are names and identifiers: a
         # provisioned literal fires in any case it appears.
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
         self._root_with(tmp, f"shouted {FAKE_LITERAL.lower()} here\n")
         list_path = os.path.join(tmp, "list.txt")
         with open(list_path, "w", encoding="utf-8") as fh:

@@ -1,3 +1,4 @@
+import shutil
 import os
 import tempfile
 import unittest
@@ -15,6 +16,7 @@ class LedgerConsultCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.old = watch.STATE
         watch.STATE = os.path.join(self.tmp, "state.json")
         self.old_disp = watch.DISPOSITIONS

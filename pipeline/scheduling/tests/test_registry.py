@@ -1,3 +1,4 @@
+import shutil
 import os
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from tests.helpers import agent_yaml, scripted_yaml, write_body
 class RegistryTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.jobs = os.path.join(self.tmp, "jobs")
         self.bodies = os.path.join(self.tmp, "bodies")
         os.makedirs(self.jobs)
@@ -147,6 +149,7 @@ class MachineSourceCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.jobs = os.path.join(self.tmp, "jobs")
         os.makedirs(self.jobs)
         self.script = os.path.join(self.tmp, "job.py")

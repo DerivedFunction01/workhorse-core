@@ -88,6 +88,7 @@ class ClassificationTests(unittest.TestCase):
 class ServingBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.values, self.sources = make_home(self.tmp)
         self.clock = Clock(T0)
 

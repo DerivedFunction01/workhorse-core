@@ -1,3 +1,4 @@
+import shutil
 import json
 import os
 import sys
@@ -25,6 +26,7 @@ def record(rid, tool, caller, args=None, status="queued"):
 class BridgeWakeCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.bridge = os.path.join(self.tmp, "bridge")
         self.state = os.path.join(self.tmp, "state")
         os.makedirs(self.bridge)

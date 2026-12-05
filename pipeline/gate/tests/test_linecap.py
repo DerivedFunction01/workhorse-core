@@ -3,6 +3,7 @@ scratch tree (no git — the walk fallback), wc -l counting
 semantics, the at-cap rule, the creep band with its
 test-suite exemption, the growth ban against a committed
 baseline, and the repo form's tracked-only population."""
+import shutil
 import os
 import subprocess
 import tempfile
@@ -26,6 +27,7 @@ def _git(root: Path, *args: str) -> None:
 class LinecapTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gate-linecap-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         _write(self.tmp / "small.py", 10)
         _write(self.tmp / "big.py", 25)
         _write(self.tmp / "state" / "ignored.py", 40)
@@ -55,6 +57,7 @@ class LinecapTests(unittest.TestCase):
 class BandTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gate-linecap-band-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         _write(self.tmp / "creeping.py", 18)
         _write(self.tmp / "tests" / "test_suite.py", 18)
         _write(self.tmp / "tests" / "conftest.py", 18)
@@ -80,6 +83,7 @@ class BandTests(unittest.TestCase):
 class GrowthBanTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gate-linecap-git-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         _git(self.tmp, "init", "-q")
         _write(self.tmp / "creeping.py", 18)
         _write(self.tmp / "tracked.py", 12)

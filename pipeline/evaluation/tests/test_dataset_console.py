@@ -9,6 +9,7 @@ absolute path, a native DuckDB file, and both caps
 cross join.
 """
 
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,6 +23,7 @@ class ConsoleCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp(prefix="wb-console-"))
+        cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
         root = cls.tmp
         (root / "people.csv").write_text(
             "name,age\nada,36\ngrace,85\nalan,41\n"

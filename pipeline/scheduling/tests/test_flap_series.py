@@ -1,3 +1,4 @@
+import shutil
 import json
 import os
 import tempfile
@@ -12,6 +13,7 @@ SAMPLE = {"at": "2026-11-09T05:00:00Z", "verdict": "down",
 class FlapSeriesCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.path = os.path.join(self.tmp, "series.jsonl")
 
     def test_append_and_tail_round_trip(self):

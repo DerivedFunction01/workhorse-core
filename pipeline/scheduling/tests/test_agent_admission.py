@@ -12,6 +12,7 @@ works the pings; a placeholder value fails the same way.
 Liveness: census names, by job, an agent job whose due
 ping stands unclaimed past two of its cadences.
 """
+import shutil
 import contextlib
 import io
 import os
@@ -36,6 +37,7 @@ def _load(tmp):
 class AdmissionCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         make_home(self.tmp)
         self.script = os.path.join(self.tmp, "job.py")
         with open(self.script, "w", encoding="utf-8") as fh:
@@ -115,6 +117,7 @@ class LivenessCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         make_home(self.tmp)
         self.script = os.path.join(self.tmp, "job.py")
         with open(self.script, "w", encoding="utf-8") as fh:
@@ -202,6 +205,7 @@ class LiveCensusCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.tracked_ids = seed_tracked_fleet(self.tmp, PKG_ROOT)
         self.entries, self.errors = _load(self.tmp)
 

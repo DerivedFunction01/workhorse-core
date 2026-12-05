@@ -1,3 +1,4 @@
+import shutil
 import json
 import os
 import tempfile
@@ -48,6 +49,7 @@ def row(pid, ticks, cwd, argv):
 class LoadVenueWatchCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.jobs = os.path.join(self.tmp, "jobs")
         self.workspace = os.path.join(self.tmp, "ws")
         self.repo = os.path.join(self.workspace, "repo-a")

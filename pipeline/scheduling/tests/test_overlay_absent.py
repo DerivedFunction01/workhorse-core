@@ -10,6 +10,7 @@ missing body however the overlay stands."""
 import contextlib
 import io
 import os
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -25,6 +26,7 @@ class OverlayAbsentLoadCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.jobs = os.path.join(self.tmp, "jobs")
         os.makedirs(self.jobs)
         self.script = os.path.join(self.tmp, "job.py")
@@ -92,6 +94,7 @@ class OverlayAbsentVerbCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.jobs = os.path.join(self.tmp, "jobs")
         os.makedirs(self.jobs)
         write_entry(self.tmp, "job-b", agent_yaml("job-b"))

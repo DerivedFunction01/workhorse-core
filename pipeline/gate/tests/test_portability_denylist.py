@@ -77,6 +77,7 @@ class ProvisionedLegTests(unittest.TestCase):
     def test_specimen_flagged_by_name_literal_never_printed(self):
         root = _scratch_tree("specimen.md", "clean.md",
                              provisioned=True)
+        self.addCleanup(shutil.rmtree, root, True)
         with mock.patch.dict(os.environ, _provisioned_env(root), clear=True):
             self.assertTrue(portability.denylist_provisioned(root))
             code, output = _run_main(root, "--fail-on-denylist")
@@ -95,6 +96,7 @@ class ProvisionedLegTests(unittest.TestCase):
         # denylist_match (the one home): the fixture
         # literal at lowercase is the same leak.
         root = _scratch_tree("clean.md", provisioned=True)
+        self.addCleanup(shutil.rmtree, root, True)
         with open(os.path.join(root, "variant.md"), "w",
                   encoding="utf-8") as fh:
             fh.write("approved by "
@@ -107,6 +109,7 @@ class ProvisionedLegTests(unittest.TestCase):
 
     def test_clean_tree_leg_runs_and_passes_not_skipped(self):
         root = _scratch_tree("clean.md", provisioned=True)
+        self.addCleanup(shutil.rmtree, root, True)
         with mock.patch.dict(os.environ, _provisioned_env(root), clear=True):
             self.assertTrue(portability.denylist_provisioned(root))
             code, output = _run_main(root, "--fail-on-denylist")
@@ -122,6 +125,7 @@ class UnprovisionedLegTests(unittest.TestCase):
         # anywhere (env cleared, no repo one-home file) —
         # the leg notices and skips, and the scan passes.
         root = _scratch_tree("clean.md", provisioned=False)
+        self.addCleanup(shutil.rmtree, root, True)
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertFalse(
                 portability.denylist_provisioned(root))

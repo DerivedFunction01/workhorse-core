@@ -82,6 +82,7 @@ def _run_root_leg(root, packages):
 class CoveragePartitionTests(unittest.TestCase):
     def test_root_set_is_the_tracked_tree_minus_portability_roots(self):
         root = _scratch_repo()
+        self.addCleanup(shutil.rmtree, root, True)
         packages = runner.load_packages(root)
         root_files = runner.root_coverage_files(root, packages)
         # aa declares a portability leg: its tree is covered
@@ -97,6 +98,7 @@ class CoveragePartitionTests(unittest.TestCase):
 
     def test_partition_is_disjoint_and_complete(self):
         root = _scratch_repo()
+        self.addCleanup(shutil.rmtree, root, True)
         packages = runner.load_packages(root)
         root_files = set(runner.root_coverage_files(root, packages))
         all_files = set(portability._tracked_files(str(root)))
@@ -110,6 +112,7 @@ class CoveragePartitionTests(unittest.TestCase):
 class RootLegTests(unittest.TestCase):
     def test_specimen_in_a_root_tree_is_flagged(self):
         root = _scratch_repo()
+        self.addCleanup(shutil.rmtree, root, True)
         specimen = "/".join(["", "home", "someone", "workspace", "x"])
         (root / "docs" / "specimen.md").write_text(
             f"see {specimen} for details\n", encoding="utf-8")
@@ -126,6 +129,7 @@ class RootLegTests(unittest.TestCase):
 
     def test_clean_root_coverage_passes(self):
         root = _scratch_repo()
+        self.addCleanup(shutil.rmtree, root, True)
         packages = runner.load_packages(root)
         with mock.patch.dict(os.environ, {}, clear=True):
             outcome, output = _run_root_leg(root, packages)
@@ -135,6 +139,7 @@ class RootLegTests(unittest.TestCase):
 
     def test_denylist_leg_applies_at_the_root_auto(self):
         root = _scratch_repo()
+        self.addCleanup(shutil.rmtree, root, True)
         # The provisioning convention the resolution reads:
         # the one home at pipeline/platform/state/ inside
         # the repo (or STARTER_DENYLIST_FILE) — never a
@@ -161,6 +166,7 @@ class RootLegTests(unittest.TestCase):
 class DeclarationTests(unittest.TestCase):
     def test_run_package_records_the_leg_skipped(self):
         root = _scratch_repo()
+        self.addCleanup(shutil.rmtree, root, True)
         pkg = runner.Package(
             name="gate", root=root,
             decl={"legs": [{

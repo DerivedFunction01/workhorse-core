@@ -1,3 +1,4 @@
+import shutil
 import json
 import os
 import tempfile
@@ -59,6 +60,7 @@ def row(pid, ticks, cwd, argv, starttime=None):
 class ProcSampleCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.proc = os.path.join(self.tmp, "proc")
         write_proc(self.proc)
 
@@ -100,6 +102,7 @@ class ProcSampleCase(unittest.TestCase):
 class LoadSnapshotCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.proc = os.path.join(self.tmp, "proc")
         write_proc(self.proc)
         self.workspace = os.path.join(self.tmp, "ws")

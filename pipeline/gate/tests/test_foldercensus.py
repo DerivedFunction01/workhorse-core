@@ -1,6 +1,7 @@
 """The folder census: counts over a fixture tree, the
 warn/fail thresholds, and the family exemption (exact and
 subtree declarations)."""
+import shutil
 import unittest
 
 from gate import foldercensus
@@ -80,6 +81,7 @@ class ScanTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
         root = Path(tempfile.mkdtemp(prefix="gate-census-"))
+        self.addCleanup(shutil.rmtree, root, True)
         (root / "pkg").mkdir()
         for i in range(17):
             (root / "pkg" / f"m{i:02d}.py").write_text("x = 1\n")
@@ -95,6 +97,7 @@ class ScanTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
         root = Path(tempfile.mkdtemp(prefix="gate-census-untracked-"))
+        self.addCleanup(shutil.rmtree, root, True)
         (root / "pkg").mkdir()
         for i in range(17):
             (root / "pkg" / f"m{i:02d}.py").write_text("x = 1\n")

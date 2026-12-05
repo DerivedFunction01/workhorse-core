@@ -1,6 +1,7 @@
 """Targeting: the AST lineage over a scratch package, the
 change classifier, and the prose-only filter (the git
 cases build a real scratch repo)."""
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -20,6 +21,7 @@ def _write(path: Path, text: str) -> None:
 class LineageTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="gate-lineage-"))
+        self.addCleanup(shutil.rmtree, self.root, True)
         _write(self.root / "pkg" / "__init__.py", "")
         _write(self.root / "pkg" / "core.py", "VALUE = 1\n")
         _write(self.root / "pkg" / "uses.py",
@@ -100,6 +102,7 @@ class ProseTests(unittest.TestCase):
 
     def test_prose_only_files_against_head(self):
         root = Path(tempfile.mkdtemp(prefix="gate-prose-"))
+        self.addCleanup(shutil.rmtree, root, True)
         _write(root / "mod.py", '"""One."""\n\nVALUE = 1\n')
         env = {"GIT_CONFIG_NOSYSTEM": "1",
                "GIT_AUTHOR_NAME": "gate-test",

@@ -24,6 +24,7 @@ lines — the lines the formation greps — appear for
 every leg; and a leg filter still only narrows the
 selection.
 """
+import shutil
 import contextlib
 import io
 import tempfile
@@ -80,6 +81,7 @@ SUITE_LEG = {"leg": "unittest", "name": "fixture suite",
 class IndependentVerdictTests(unittest.TestCase):
     def test_failing_early_leg_leaves_no_leg_unverdicted(self):
         root = _scratch_package()
+        self.addCleanup(shutil.rmtree, root, True)
         pkg = _package(root, [
             _command("early failure", 3),
             dict(SUITE_LEG),
@@ -109,6 +111,7 @@ class IndependentVerdictTests(unittest.TestCase):
         # is what is pinned; the components have their own
         # tests.
         root = _scratch_package()
+        self.addCleanup(shutil.rmtree, root, True)
         pkg = _package(root, [
             {"leg": "ruff-format", "name": "ruff format",
              "targets": ["mod.py"]},
@@ -150,6 +153,7 @@ class IndependentVerdictTests(unittest.TestCase):
 
     def test_green_package_verdicts_every_leg(self):
         root = _scratch_package()
+        self.addCleanup(shutil.rmtree, root, True)
         pkg = _package(root, [
             _command("first pass", 0),
             _command("second pass", 0),
@@ -161,6 +165,7 @@ class IndependentVerdictTests(unittest.TestCase):
 
     def test_leg_filter_still_only_narrows_the_selection(self):
         root = _scratch_package()
+        self.addCleanup(shutil.rmtree, root, True)
         pkg = _package(root, [
             _command("early failure", 3),
             dict(SUITE_LEG),

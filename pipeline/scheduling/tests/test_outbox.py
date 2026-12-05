@@ -1,3 +1,4 @@
+import shutil
 import json
 import os
 import tempfile
@@ -12,6 +13,7 @@ from tests.helpers import T0
 class OutboxTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.ledger = Ledger(self.tmp)
         self.outbox = Outbox(self.tmp, self.ledger)
 

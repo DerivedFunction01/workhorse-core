@@ -1,3 +1,4 @@
+import shutil
 import os
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from tests.helpers import (T0, Clock, agent_yaml, make_home, scripted_yaml,
 class EngineCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.values, self.sources = make_home(self.tmp)
         self.clock = Clock(T0)
         self.state = os.path.join(self.tmp, "state")

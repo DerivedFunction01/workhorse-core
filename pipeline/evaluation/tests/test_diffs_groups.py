@@ -8,6 +8,7 @@ NEVER diffed at any mode; a plan-declared file that is
 git-ignored earns the warning.
 """
 
+import shutil
 import os
 import subprocess
 import tempfile
@@ -38,6 +39,7 @@ def git(cwd, *args, date=None):
 class GroupsCase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="wb-diffg-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.repo = self.tmp / "repo"
         self.repo.mkdir()
         git(self.repo, "init", "-b", "main")

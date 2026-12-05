@@ -7,6 +7,7 @@ Refusals: unknown anchor/mode/revision → DiffError 4xx.
 (The §18.4 untracked/ignored groups: test_diffs_groups.)
 """
 
+import shutil
 import os
 import subprocess
 import tempfile
@@ -41,6 +42,7 @@ class RepoCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="wb-diff-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.repo = self.tmp / "repo"
         self.repo.mkdir()
         git(self.repo, "init", "-b", "main")

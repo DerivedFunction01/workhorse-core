@@ -1,3 +1,4 @@
+import shutil
 import hashlib
 import os
 import subprocess
@@ -58,6 +59,7 @@ def manifest_text(files_yaml, roots):
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.ws = os.path.join(self.tmp, "ws")
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.ws)

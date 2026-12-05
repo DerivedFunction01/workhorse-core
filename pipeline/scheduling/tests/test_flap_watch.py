@@ -40,14 +40,17 @@ class TransitionsCase(unittest.TestCase):
 class StateCase(unittest.TestCase):
     def test_missing_state_is_empty_baseline(self):
         import os
+        import shutil
         import tempfile
         old = flap_watch.STATE
+        scratch = tempfile.mkdtemp()
         try:
             flap_watch.STATE = os.path.join(
-                tempfile.mkdtemp(), "nope.json")
+                scratch, "nope.json")
             self.assertEqual(flap_watch.load_state(), {"arms": {}})
         finally:
             flap_watch.STATE = old
+            shutil.rmtree(scratch, ignore_errors=True)
 
 
 if __name__ == "__main__":

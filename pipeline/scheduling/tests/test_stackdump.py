@@ -10,6 +10,7 @@ health payload's last-dump field (clause 6).
 All state lives in temp dirs — the live state area is
 never touched.
 """
+import shutil
 import contextlib
 import os
 import tempfile
@@ -99,6 +100,7 @@ def fake_stackdump_clock(clock):
 class WatchdogCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.path = os.path.join(self.tmp, "stackdumps.log")
         PARK_RELEASE.clear()
 
@@ -228,6 +230,7 @@ class ConfigDefaultsTest(unittest.TestCase):
 class HealthFieldTest(unittest.TestCase):
     def test_health_data_carries_the_last_dump_field(self):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
         values, _sources = make_home(tmp)
         engine = Engine(values, now_fn=Clock(T0), inline=True)
         data = engine.health_data()

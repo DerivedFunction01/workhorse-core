@@ -1,3 +1,4 @@
+import shutil
 import json
 import os
 import tempfile
@@ -14,6 +15,7 @@ from tests.helpers import T0, Clock, agent_yaml, make_home, write_body, write_en
 class ConfigTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
 
     def _resolve(self, file_text=None, env=None):
         path = os.path.join(self.tmp, "config.json")

@@ -9,6 +9,7 @@ written by the stdlib reader. Path resolution is
 lib/files' — pure path logic, no git needed.
 """
 
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -45,6 +46,7 @@ class DatasetCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp(prefix="wb-datasets-"))
+        cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
         root = cls.tmp
         lines = ["name,age,city"] + [
             f"{name},{'' if age is None else age},{city}"

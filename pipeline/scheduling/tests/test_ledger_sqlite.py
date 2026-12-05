@@ -1,3 +1,4 @@
+import shutil
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ UTC = timezone.utc
 class LedgerSqliteTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.ledger = Ledger(self.tmp)
 
     def test_record_read_all_round_trip(self):

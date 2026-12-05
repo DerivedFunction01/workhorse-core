@@ -1,3 +1,4 @@
+import shutil
 import os
 import sys
 import tempfile
@@ -93,6 +94,7 @@ class MatcherCase(unittest.TestCase):
 class EpisodeCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.old = watch.STATE
         watch.STATE = os.path.join(self.tmp, "state.json")
         self.old_disp = watch.DISPOSITIONS
@@ -239,6 +241,7 @@ class StrictMatcherCase(unittest.TestCase):
 class StrictCycleCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.old = watch.STATE
         watch.STATE = os.path.join(self.tmp, "state.json")
         self.old_disp = watch.DISPOSITIONS
@@ -464,6 +467,7 @@ class DefectRoutingCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.old = watch.STATE
         watch.STATE = os.path.join(self.tmp, "state.json")
         self.old_disp = watch.DISPOSITIONS
@@ -620,6 +624,7 @@ class DefectStorePosterCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.store_path = os.path.join(self.tmp, "attention.db")
         self.old_env = os.environ.get(
             watch.defects.ATTENTION_STATE_ENV)
