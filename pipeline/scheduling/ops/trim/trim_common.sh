@@ -15,19 +15,25 @@
 # WT_TRIM_BRANCH_CAP_<SLUG> / WT_TRIM_BRANCH_CAP (the
 # branch-population cap's env seams — see below).
 #
-# Configuration: the target set and its per-repo caps are
-# deployment data, not code — they live in the untracked
-# config file repos.conf in the state dir (one line per
-# repo: <slug> <soft-cap> <deep-cap> [principals];
-# WORKTREE_TRIM_CONFIG names another file). The optional
-# 4th field names the repo's declared principal branches
-# (comma-separated, no spaces) — the standing refs the
-# deployment protects beside the derived pair (header
-# point 7). The environment overrides win
-# (WORKTREE_TRIM_REPOS for the set, WT_TRIM_CAP_<SLUG> per
-# cap). With no config at all, only the repo hosting this
-# script is in scope, under the generic tier caps
-# (soft 10, deep 5).
+# Configuration: per-repo caps and declared principals
+# are deployment data, not code — they live in the
+# untracked config file repos.conf in the state dir
+# (one line per repo: <slug> <soft-cap> <deep-cap>
+# [principals]; WORKTREE_TRIM_CONFIG names another
+# file), read by group slug. The pass POPULATION is
+# not configured: it is derived from the workspace by
+# discovery (ops/trim/trim_discovery.sh, 2026-12-05
+# cure) — the config no longer enumerates what exists,
+# only how a group is capped and which of its branches
+# are principal. The optional 4th field names the
+# repo's declared principal branches (comma-separated,
+# no spaces) — the standing refs the deployment
+# protects beside the derived pair (header point 7).
+# The environment overrides win (WORKTREE_TRIM_REPOS
+# pins the population to the named slugs — the test
+# seam; WT_TRIM_CAP_<SLUG> per cap). With no config at
+# all, groups take the generic tier caps (soft 10,
+# deep 5).
 #
 # The branch-population cap (header point 7) resolves
 # through its own chain, in this order:

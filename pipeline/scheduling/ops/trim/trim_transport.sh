@@ -240,17 +240,19 @@ trim_local_branch() {
   # excess) and proceeds as it always has. Every
   # deletion records the tip actually deleted as sha=.
   TLB_LIVE_SHA=""
+  local store_dir="${TRIM_STORE_DIR:-$main_dir}"
+  local store_base="${TRIM_STORE_BASE:-$base_branch}"
   local cur
-  cur="$($GIT -C "$main_dir" rev-parse --verify --quiet "refs/heads/$1" 2>/dev/null)"
+  cur="$($GIT -C "$store_dir" rev-parse --verify --quiet "refs/heads/$1" 2>/dev/null)"
   [ -z "$cur" ] && return 0
   if [ -n "${2:-}" ] && [ "$cur" != "$2" ]; then
-    if ! $GIT -C "$main_dir" merge-base --is-ancestor "refs/heads/$1" "refs/heads/$base_branch" 2>/dev/null; then
+    if [ -z "$store_base" ] || ! $GIT -C "$store_dir" merge-base --is-ancestor "refs/heads/$1" "refs/heads/$store_base" 2>/dev/null; then
       TLB_LIVE_SHA="$cur"
       echo "BRANCH-DRAIN-SKIP repo=$slug branch=$1 scope=local reason=tip-moved-not-contained evaluated=$2 live=$cur" >>"$RESULT_FILE"
       return 2
     fi
   fi
-  if $GIT -C "$main_dir" branch -D "$1" >/dev/null 2>&1; then
+  if $GIT -C "$store_dir" branch -D "$1" >/dev/null 2>&1; then
     echo "BRANCH-TRIMMED repo=$slug branch=$1 scope=local sha=$cur" >>"$RESULT_FILE"
     echo "act=branch-trim repo=$slug branch=$1 scope=local sha=$cur epoch=$NOW" >>"$LEDGER_FILE"
     return 0
@@ -370,86 +372,60 @@ drain_queue() {
 # A tip-equal branch (its tip is the base's tip) is a
 # survivor by position, drawn as BRANCH-CONTAINED-SKIP-
 # EQUAL, and enters the cap census like any survivor.
+#
+# Group form (2026-12-05 discovery cure): the local
+# scope censuses EVERY store root of the group, not
+# only the principal's — a clone's local branches are
+# the same population as the principal's, in another
+# ref store. Local survivors carry their store as a
+# fourth field (epoch|name|sha|store) and the cap
+# phase ranks them group-wide. The origin scope is
+# censused once, through the principal. The checked-out
+# block is computed against the post-cut standing set:
+# branch_sweep runs after trim_rank_cut has selected
+# the trim set, and a branch checked out only in a
+# tree this pass archives does not block — its tree
+# goes in this same pass, and the branch follows it.
 branch_sweep() {
   local swept_local=0 swept_origin=0 kept=0
-  local -a checked_out=()
   local -a l_surv=() o_surv=()
   local -A l_blocked=() o_blocked=()
+  local -a standing_branches=()
   local origin_ok=0 have_base=0
-  local wl lb ob oname url lsha lepoch osha oepoch
-  local base_lsha base_osha trc lep2 cb
-  while IFS= read -r wl; do
-    case "$wl" in
-      "branch refs/heads/"*) checked_out+=("${wl#branch refs/heads/}") ;;
-    esac
-  done < <($GIT -C "$main_dir" worktree list --porcelain 2>/dev/null)
-  # Cap-phase blocks (2026-11-23 cure), derived here at
-  # census and read by branch_cap_phase through dynamic
-  # scoping: a principal branch is not cap-selectable in
-  # either scope, and a branch checked out in a worktree
-  # is not cap-selectable on either side — its tree
-  # stands, and the cap never detaches a tree to take
-  # its branch. Blocked branches still count in their
-  # side's live population. Principal membership
-  # overlays the checkout mark (the base branch is
-  # always checked out — in the main worktree — and its
-  # governing reason is principal).
-  for cb in "${checked_out[@]:-}"; do
-    [ -n "$cb" ] || continue
-    l_blocked["$cb"]="checked-out"; o_blocked["$cb"]="checked-out"
-  done
-  l_blocked["$base_branch"]="principal"; o_blocked["$base_branch"]="principal"
-  if [ -n "$origin_default" ]; then
-    l_blocked["$origin_default"]="principal"; o_blocked["$origin_default"]="principal"
-  fi
-  # Declared principals (2026-11-24 cure) carry the
-  # same census block, under the same governing reason:
-  # the cap census reads only these laid marks, so a
-  # principal source that is_principal knows but the
-  # census does not lay is selectable here — the exact
-  # shape of the venue-transport escape above.
-  local dpb2
-  for dpb2 in "${declared_principals[@]:-}"; do
-    [ -n "$dpb2" ] || continue
-    l_blocked["$dpb2"]="principal"; o_blocked["$dpb2"]="principal"
-  done
-  base_lsha="$($GIT -C "$main_dir" rev-parse --verify --quiet "refs/heads/$base_branch" 2>/dev/null)"
-  while IFS=$'\t' read -r lb lsha lepoch; do
-    [ -z "$lb" ] && continue
-    if is_principal "$lb"; then
-      # never a sweep candidate (2026-11-23 cure): the
-      # base branch's own cap row is the cap phase's to
-      # add, as before; any other principal (the remote
-      # default's local namesake) stands as a survivor
-      # in the cap census, blocked there as principal
-      [ "$lb" = "$base_branch" ] && continue
-      kept=$((kept+1)); l_surv+=("$lepoch|$lb|$lsha"); continue
-    fi
-    if [ -n "$base_lsha" ] && [ "$lsha" = "$base_lsha" ]; then
-      echo "BRANCH-CONTAINED-SKIP-EQUAL repo=$slug branch=$lb sha=$lsha" >>"$RESULT_FILE"
-      kept=$((kept+1)); l_surv+=("$lepoch|$lb|$lsha"); continue
-    fi
-    if is_in "$lb" "${checked_out[@]:-}"; then
-      kept=$((kept+1)); l_surv+=("$lepoch|$lb|$lsha"); continue
-    fi
-    if $GIT -C "$main_dir" merge-base --is-ancestor "refs/heads/$lb" "refs/heads/$base_branch" 2>/dev/null; then
-      trim_local_branch "$lb" "$lsha"; trc=$?
-      case "$trc" in
-        0) swept_local=$((swept_local+1)) ;;
-        2)
-          # moved under the pass and no longer
-          # contained: it stands, and enters the cap
-          # census at its live tip
-          kept=$((kept+1))
-          lep2="$($GIT -C "$main_dir" for-each-ref --format='%(committerdate:unix)' "refs/heads/$lb" 2>/dev/null)"
-          l_surv+=("$lep2|$lb|$TLB_LIVE_SHA")
-          ;;
-        *) partial=3 ;;
+  # Standing checkouts across the group's stores: every
+  # registered worktree path that is not in this pass's
+  # trim set. Their branches block cap selection.
+  local -a standing_paths=()
+  local sp swl
+  for sp in "${store_roots[@]:-}"; do
+    [ -n "$sp" ] || continue
+    while IFS= read -r swl; do
+      case "$swl" in
+        "worktree "*) standing_paths+=("${swl#worktree }") ;;
       esac
-    else
-      kept=$((kept+1)); l_surv+=("$lepoch|$lb|$lsha")
-    fi
-  done < <($GIT -C "$main_dir" for-each-ref --format='%(refname:short)%09%(objectname)%09%(committerdate:unix)' refs/heads 2>/dev/null)
+    done < <($GIT -C "$sp" worktree list --porcelain 2>/dev/null)
+  done
+  local -a trim_paths=()
+  local te tpath
+  for te in "${trimset[@]:-}"; do
+    [ -z "$te" ] && continue
+    tpath="$(printf '%s' "$te" | cut -d'|' -f2)"
+    trim_paths+=("$tpath")
+  done
+  local -a standing_kept=()
+  for sp in "${standing_paths[@]:-}"; do
+    [ -n "$sp" ] || continue
+    is_in "$sp" "${trim_paths[@]:-}" || standing_kept+=("$sp")
+  done
+  # Per-store local sweep.
+  local store
+  for store in "${store_roots[@]:-}"; do
+    [ -n "$store" ] || continue
+    branch_sweep_store "$store"
+  done
+  # Origin scope, through the principal (main_dir).
+  local wl lb ob oname url lsha osha oepoch
+  local base_osha
   url="$(push_url)"
   if [ -n "$url" ]; then
     if ! timeout 120 $GIT -C "$main_dir" fetch --prune origin >/dev/null 2>&1; then
@@ -462,18 +438,23 @@ branch_sweep() {
       if [ "$have_base" -eq 1 ]; then
         base_osha="$($GIT -C "$main_dir" rev-parse --verify --quiet "refs/remotes/origin/$base_branch" 2>/dev/null)"
       fi
+      # Origin blocked marks: principals, plus branches
+      # checked out in a standing tree of any store.
+      local cb dpb2
+      for cb in "${standing_branches[@]:-}"; do
+        [ -n "$cb" ] && o_blocked["$cb"]="checked-out"
+      done
+      o_blocked["$base_branch"]="principal"
+      if [ -n "$origin_default" ]; then
+        o_blocked["$origin_default"]="principal"
+      fi
+      for dpb2 in "${declared_principals[@]:-}"; do
+        [ -n "$dpb2" ] && o_blocked["$dpb2"]="principal"
+      done
       while IFS=$'\t' read -r ob osha oepoch; do
         oname="${ob#origin/}"
         case "$oname" in ""|HEAD) continue ;; esac
         if is_principal "$oname"; then
-          # never a sweep candidate (2026-11-23 cure):
-          # the base branch's own cap row is the cap
-          # phase's to add, as before; the remote
-          # default stands as a survivor in the cap
-          # census, blocked there as principal. (Main
-          # in a dev-base repo is contained by
-          # construction — this skip is the only thing
-          # between it and the queue.)
           [ "$oname" = "$base_branch" ] && continue
           kept=$((kept+1)); o_surv+=("$oepoch|$oname|$osha"); continue
         fi
@@ -494,6 +475,94 @@ branch_sweep() {
     echo "act=branch-sweep repo=$slug local=$swept_local origin=$swept_origin kept=$kept epoch=$NOW" >>"$LEDGER_FILE"
   fi
   branch_cap_phase
+}
+
+# One store's local scope for branch_sweep: containment
+# sweep + survivor census against the store's own base
+# (the group base where the store carries it, else the
+# store's checked-out branch, else no containment leg).
+# Appends survivors to l_surv as epoch|name|sha|store
+# and lays this store's blocked marks in l_blocked
+# under "store|name" keys. Reads branch_sweep's locals
+# (swept_local, kept, standing_kept) through dynamic
+# scoping, and records the standing trees' branches in
+# standing_branches for the origin block.
+branch_sweep_store() {
+  local store_dir="$1"
+  local store_base="$base_branch"
+  if ! $GIT -C "$store_dir" show-ref --verify --quiet "refs/heads/$store_base" 2>/dev/null; then
+    store_base="$($GIT -C "$store_dir" branch --show-current 2>/dev/null)"
+  fi
+  # This store's checked-out branches, in two sets: every
+  # registered tree's branches (the containment sweep
+  # never takes a checked-out branch — its tree stands
+  # at sweep time, and git refuses the delete) and the
+  # post-cut standing set's (the cap phase's block: a
+  # branch checked out only in a tree this pass
+  # archives does not block).
+  local -a store_checked=() store_checked_all=()
+  local wl wp wb
+  local curp=""
+  while IFS= read -r wl; do
+    case "$wl" in
+      "worktree "*) curp="${wl#worktree }" ;;
+      "branch refs/heads/"*)
+        wb="${wl#branch refs/heads/}"
+        store_checked_all+=("$wb")
+        if is_in "$curp" "${standing_kept[@]:-}"; then
+          store_checked+=("$wb")
+          standing_branches+=("$wb")
+        fi
+        ;;
+    esac
+  done < <($GIT -C "$store_dir" worktree list --porcelain 2>/dev/null)
+  local cb dpb2
+  for cb in "${store_checked[@]:-}"; do
+    [ -n "$cb" ] && l_blocked["$store_dir|$cb"]="checked-out"
+  done
+  l_blocked["$store_dir|$base_branch"]="principal"
+  if [ -n "$origin_default" ]; then
+    l_blocked["$store_dir|$origin_default"]="principal"
+  fi
+  if [ -n "$store_base" ]; then
+    l_blocked["$store_dir|$store_base"]="principal"
+  fi
+  for dpb2 in "${declared_principals[@]:-}"; do
+    [ -n "$dpb2" ] && l_blocked["$store_dir|$dpb2"]="principal"
+  done
+  local base_lsha=""
+  [ -n "$store_base" ] && base_lsha="$($GIT -C "$store_dir" rev-parse --verify --quiet "refs/heads/$store_base" 2>/dev/null)"
+  local lb lsha lepoch lep2 trc
+  while IFS=$'\t' read -r lb lsha lepoch; do
+    [ -z "$lb" ] && continue
+    if is_principal "$lb" || [ "$lb" = "$store_base" ]; then
+      # a principal or the store's own base stands as a
+      # survivor, blocked at census — the cap phase adds
+      # no base rows of its own in the group form.
+      kept=$((kept+1)); l_surv+=("$lepoch|$lb|$lsha|$store_dir"); continue
+    fi
+    if [ -n "$base_lsha" ] && [ "$lsha" = "$base_lsha" ]; then
+      echo "BRANCH-CONTAINED-SKIP-EQUAL repo=$slug branch=$lb sha=$lsha" >>"$RESULT_FILE"
+      kept=$((kept+1)); l_surv+=("$lepoch|$lb|$lsha|$store_dir"); continue
+    fi
+    if is_in "$lb" "${store_checked_all[@]:-}"; then
+      kept=$((kept+1)); l_surv+=("$lepoch|$lb|$lsha|$store_dir"); continue
+    fi
+    if [ -n "$store_base" ] && $GIT -C "$store_dir" merge-base --is-ancestor "refs/heads/$lb" "refs/heads/$store_base" 2>/dev/null; then
+      TRIM_STORE_DIR="$store_dir" TRIM_STORE_BASE="$store_base" trim_local_branch "$lb" "$lsha"; trc=$?
+      case "$trc" in
+        0) swept_local=$((swept_local+1)) ;;
+        2)
+          kept=$((kept+1))
+          lep2="$($GIT -C "$store_dir" for-each-ref --format='%(committerdate:unix)' "refs/heads/$lb" 2>/dev/null)"
+          l_surv+=("$lep2|$lb|$TLB_LIVE_SHA|$store_dir")
+          ;;
+        *) partial=3 ;;
+      esac
+    else
+      kept=$((kept+1)); l_surv+=("$lepoch|$lb|$lsha|$store_dir")
+    fi
+  done < <($GIT -C "$store_dir" for-each-ref --format='%(refname:short)%09%(objectname)%09%(committerdate:unix)' refs/heads 2>/dev/null)
 }
 
 # Seed the queue from archive manifests whose archive no

@@ -97,14 +97,17 @@ enqueue_branch() {
 }
 
 purge_local_branch() {
-  # $1 = repo, $2 = branch, $3 = recorded head, $4 = base.
+  # $1 = repo, $2 = branch, $3 = recorded head, $4 = base,
+  # $5 = the group's principal dir (optional; a group
+  # whose principal is not $WS_ROOT/<repo> — a clone
+  # archive's manifest names it — is read there).
   # Echoes the disposition; deletes the local branch only
   # when it is provably the archived tree's own unmoved,
   # landed branch. Anything unverifiable is kept.
   local repo="$1" branch="$2" head="$3" base="$4"
   case "$branch" in ""|DETACHED) echo "none"; return 0 ;; esac
   if [ "${WT_TRIM_BRANCH_TRIM:-on}" != "on" ]; then echo "stood-down"; return 0; fi
-  local main_dir="$SCHED_WS_ROOT/$repo"
+  local main_dir="${5:-$SCHED_WS_ROOT/$repo}"
   [ -d "$main_dir" ] || { echo "no-repo"; return 0; }
   git -c core.fsync=none -C "$main_dir" rev-parse --git-dir >/dev/null 2>&1 || { echo "no-repo"; return 0; }
   local tip
@@ -127,13 +130,14 @@ purge_one() {
   # $1 = manifest file, $2 = archive directory to remove,
   # $3 = "sibling" when the manifest itself must also go.
   local manifest="$1" adir="$2" sibling="${3:-}"
-  local expiry repo tree branch head base
+  local expiry repo tree branch head base principal
   expiry="$(field "$manifest" expiry_epoch)"
   repo="$(field "$manifest" repo)"
   tree="$(field "$manifest" tree)"
   branch="$(field "$manifest" branch)"
   head="$(field "$manifest" head)"
   base="$(field "$manifest" base)"
+  principal="$(field "$manifest" principal)"
   case "$expiry" in
     ''|*[!0-9]*) echo "CLEAN-SKIP no expiry in manifest: $adir"; return 0 ;;
   esac
@@ -144,7 +148,7 @@ purge_one() {
       echo "WOULD-PURGE repo=${repo:-?} tree=${tree:-?} archive=$adir bytes=${bytes:-0}"
     else
       local branch_local
-      branch_local="$(purge_local_branch "$repo" "$branch" "$head" "$base")"
+      branch_local="$(purge_local_branch "$repo" "$branch" "$head" "$base" "$principal")"
       # The origin-deletion queue is charged only when the
       # branch proved to be the archive's own (trimmed
       # above, or already absent locally): a moved or

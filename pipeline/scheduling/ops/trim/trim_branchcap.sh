@@ -113,26 +113,22 @@ branch_cap_phase() {
   local bcap; bcap="$(branch_cap_for "$slug")"
   case "$bcap" in ""|*[!0-9]*) bcap=10 ;; esac
   local e rest nm
-  # --- per-side populations: every surviving branch
-  # counts in its side's population, ranked by tip
-  # activity (epoch asc, name asc — the standing
-  # ranking). The excess is drawn from the SELECTABLE
-  # rows only: a row blocked at census (a principal
-  # branch, or a branch checked out in a worktree —
-  # l_blocked/o_blocked, derived in branch_sweep) is
-  # never selected and never archived. When the
-  # selectable rows cannot cover the excess, the
-  # remainder is reported as BRANCH-CAP-OVER with the
-  # blocked survivors' reasons and the pass ends
-  # partial — the bound is stated honestly rather than
-  # met by taking a protected ref.
+  # --- per-side populations (group form, 2026-12-05):
+  # every surviving branch counts in its side's
+  # population, ranked by tip activity. Local rows are
+  # epoch|name|sha|store across ALL the group's stores
+  # (l_surv, laid by branch_sweep_store — principals
+  # and store bases included, blocked at census); the
+  # origin side is the principal's census plus its base
+  # row, as before. The excess is drawn from the
+  # SELECTABLE rows only: a row blocked at census (a
+  # principal branch, or a branch checked out in a
+  # standing worktree — l_blocked/o_blocked) is never
+  # selected and never archived. When the selectable
+  # rows cannot cover the excess, the remainder is
+  # reported as BRANCH-CAP-OVER with the blocked
+  # survivors' reasons and the pass ends partial.
   local -a l_pop=() o_pop=()
-  local bsha bepoch
-  bsha="$($GIT -C "$main_dir" rev-parse --verify --quiet "refs/heads/$base_branch" 2>/dev/null)"
-  if [ -n "$bsha" ]; then
-    bepoch="$($GIT -C "$main_dir" for-each-ref --format='%(committerdate:unix)' "refs/heads/$base_branch" 2>/dev/null)"
-    l_pop+=("$bepoch|$base_branch|$bsha")
-  fi
   for e in "${l_surv[@]:-}"; do
     [ -n "$e" ] && l_pop+=("$e")
   done
@@ -140,6 +136,7 @@ branch_cap_phase() {
     mapfile -t l_pop < <(printf '%s\n' "${l_pop[@]}" | sort -t'|' -k1,1n -k2,2)
   fi
   local live_local=${#l_pop[@]}
+  local bsha bepoch
   if [ "$origin_ok" -eq 1 ]; then
     if [ "$have_base" -eq 1 ]; then
       bsha="$($GIT -C "$main_dir" rev-parse --verify --quiet "refs/remotes/origin/$base_branch" 2>/dev/null)"
@@ -161,15 +158,15 @@ branch_cap_phase() {
   # taken. over = the excess the selectable population
   # could not cover.
   local -a cap_l_excess=() cap_o_excess=()
-  local nx sel_nm l_over=0 o_over=0
+  local nx sel_nm sel_store l_over=0 o_over=0
   local l_surv_reasons="" o_surv_reasons=""
   if [ "$live_local" -gt "$bcap" ]; then
     nx=$((live_local - bcap))
     for e in "${l_pop[@]:-}"; do
       [ -z "$e" ] && continue
       [ "${#cap_l_excess[@]}" -ge "$nx" ] && break
-      rest="${e#*|}"; sel_nm="${rest%%|*}"
-      [ -n "${l_blocked[$sel_nm]:-}" ] && continue
+      rest="${e#*|}"; sel_nm="${rest%%|*}"; sel_store="${e##*|}"
+      [ -n "${l_blocked[$sel_store|$sel_nm]:-}" ] && continue
       cap_l_excess+=("$e")
     done
     l_over=$((live_local - bcap - ${#cap_l_excess[@]}))
@@ -177,8 +174,8 @@ branch_cap_phase() {
       local -a rs=()
       for e in "${l_pop[@]:-}"; do
         [ -z "$e" ] && continue
-        rest="${e#*|}"; sel_nm="${rest%%|*}"
-        [ -n "${l_blocked[$sel_nm]:-}" ] && rs+=("${l_blocked[$sel_nm]}")
+        rest="${e#*|}"; sel_nm="${rest%%|*}"; sel_store="${e##*|}"
+        [ -n "${l_blocked[$sel_store|$sel_nm]:-}" ] && rs+=("${l_blocked[$sel_store|$sel_nm]}")
       done
       l_surv_reasons="$(printf '%s\n' "${rs[@]:-}" | grep -v '^$' | sort -u | paste -sd, -)"
     fi
@@ -219,9 +216,74 @@ branch_cap_phase() {
     fi
     return 0
   fi
+  # --- execution, per store: the archive-before-delete
+  # machinery runs in the store that holds the excess
+  # (its objects live there), under a per-store cap
+  # directory; the origin excess executes in the
+  # principal's store, whose fetch holds the origin
+  # tips. Summaries are group-level, below.
+  local -a exec_stores=()
+  for e in "${cap_l_excess[@]:-}"; do
+    [ -z "$e" ] && continue
+    sel_store="${e##*|}"
+    is_in "$sel_store" "${exec_stores[@]:-}" || exec_stores+=("$sel_store")
+  done
+  if [ "${#cap_o_excess[@]}" -gt 0 ]; then
+    is_in "$main_dir" "${exec_stores[@]:-}" || exec_stores+=("$main_dir")
+  fi
+  local xstore xbase xdir xsuffix
+  for xstore in "${exec_stores[@]:-}"; do
+    [ -n "$xstore" ] || continue
+    EXEC_L_EXCESS=(); EXEC_O_EXCESS=()
+    for e in "${cap_l_excess[@]:-}"; do
+      [ -z "$e" ] && continue
+      [ "${e##*|}" = "$xstore" ] && EXEC_L_EXCESS+=("${e%|*}")
+    done
+    if [ "$xstore" = "$main_dir" ]; then
+      EXEC_O_EXCESS=("${cap_o_excess[@]:-}")
+      xdir="$ARCHIVE_ROOT/$TODAY/${slug}-branch-cap"
+    else
+      xsuffix="$(basename "$xstore" | tr -c 'a-zA-Z0-9._-' '-')"
+      xdir="$ARCHIVE_ROOT/$TODAY/${slug}-branch-cap-$xsuffix"
+    fi
+    xbase="$base_branch"
+    if ! $GIT -C "$xstore" show-ref --verify --quiet "refs/heads/$xbase" 2>/dev/null; then
+      xbase="$($GIT -C "$xstore" branch --show-current 2>/dev/null)"
+    fi
+    cap_execute_store "$xstore" "$xdir" "$xbase"
+  done
+  if [ "${#cap_l_excess[@]}" -gt 0 ]; then
+    echo "BRANCH-CAP repo=$slug side=local live=$live_local cap=$bcap archived=${#cap_l_excess[@]}" >>"$RESULT_FILE"
+    echo "act=branch-cap repo=$slug side=local live=$live_local cap=$bcap archived=${#cap_l_excess[@]} epoch=$NOW" >>"$LEDGER_FILE"
+  fi
+  if [ "${#cap_o_excess[@]}" -gt 0 ]; then
+    echo "BRANCH-CAP repo=$slug side=origin live=$live_origin cap=$bcap archived=${#cap_o_excess[@]}" >>"$RESULT_FILE"
+    echo "act=branch-cap repo=$slug side=origin live=$live_origin cap=$bcap archived=${#cap_o_excess[@]} epoch=$NOW" >>"$LEDGER_FILE"
+  fi
+  if [ "$l_over" -gt 0 ] || [ "$o_over" -gt 0 ]; then
+    [ "$l_over" -gt 0 ] && emit_cap_over local "$live_local" "$l_over" "$l_surv_reasons"
+    [ "$o_over" -gt 0 ] && emit_cap_over origin "$live_origin" "$o_over" "$o_surv_reasons"
+    partial=3
+  fi
+}
 
+# Archive-before-delete execution for ONE store: stage
+# the store's excess (EXEC_L_EXCESS, plus EXEC_O_EXCESS
+# in the principal's store) into a verified bundle in
+# cap_dir, union it into the standing archive under the
+# merge lock, then delete — local refs from this store,
+# origin refs through the queue. main_dir rebinds to
+# the store for the whole act: the staging refs, the
+# bundle fetches, and the manifest's restore commands
+# all name the store that holds the objects.
+cap_execute_store() {
+  local store_dir="$1"
+  local cap_dir="$2"
+  local store_base="$3"
+  local main_dir="$store_dir"
+  local -a cap_l_excess=("${EXEC_L_EXCESS[@]:-}")
+  local -a cap_o_excess=("${EXEC_O_EXCESS[@]:-}")
   # --- archive-before-delete: one bundle per repo per pass
-  local cap_dir="$ARCHIVE_ROOT/$TODAY/${slug}-branch-cap"
   local bundle="$cap_dir/branches.bundle"
   local manifest="$cap_dir/manifest.tsv"
   local cap_fail=""
@@ -545,27 +607,11 @@ branch_cap_phase() {
   for e in "${cap_l_excess[@]:-}"; do
     [ -z "$e" ] && continue
     rest="${e#*|}"; nm="${rest%%|*}"; sha="${rest#*|}"
-    trim_local_branch "$nm" || partial=3
+    TRIM_STORE_DIR="$store_dir" TRIM_STORE_BASE="$store_base" trim_local_branch "$nm" || partial=3
   done
   for e in "${cap_o_excess[@]:-}"; do
     [ -z "$e" ] && continue
     rest="${e#*|}"; nm="${rest%%|*}"; sha="${rest#*|}"
     enqueue_branch "$nm" "$sha" cap
   done
-  if [ "${#cap_l_excess[@]}" -gt 0 ]; then
-    echo "BRANCH-CAP repo=$slug side=local live=$live_local cap=$bcap archived=${#cap_l_excess[@]}" >>"$RESULT_FILE"
-    echo "act=branch-cap repo=$slug side=local live=$live_local cap=$bcap archived=${#cap_l_excess[@]} epoch=$NOW" >>"$LEDGER_FILE"
-  fi
-  if [ "${#cap_o_excess[@]}" -gt 0 ]; then
-    echo "BRANCH-CAP repo=$slug side=origin live=$live_origin cap=$bcap archived=${#cap_o_excess[@]}" >>"$RESULT_FILE"
-    echo "act=branch-cap repo=$slug side=origin live=$live_origin cap=$bcap archived=${#cap_o_excess[@]} epoch=$NOW" >>"$LEDGER_FILE"
-  fi
-  if [ "$l_over" -gt 0 ] || [ "$o_over" -gt 0 ]; then
-    # the selectable population could not cover the
-    # excess: the side(s) end over the bound, held by
-    # the blocked survivors the OVER line names
-    [ "$l_over" -gt 0 ] && emit_cap_over local "$live_local" "$l_over" "$l_surv_reasons"
-    [ "$o_over" -gt 0 ] && emit_cap_over origin "$live_origin" "$o_over" "$o_surv_reasons"
-    partial=3
-  fi
 }

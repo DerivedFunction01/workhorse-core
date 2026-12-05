@@ -72,11 +72,34 @@ fi
 field() { sed -n "s/^$1=//p" "$MANIFEST" | head -1; }
 REPO="$(field repo)"; TREE="$(field tree)"; TPATH="$(field path)"
 BRANCH="$(field branch)"; HEAD="$(field head)"; ADMIN_PATH="$(field admin_path)"
+KIND="$(field kind)"; PRINCIPAL="$(field principal)"
 [ -n "$REPO" ] && [ -n "$TPATH" ] && [ -n "$HEAD" ] || fail manifest "manifest lacks repo/path/head"
 [ -d "$ADIR/tree" ] || fail layout "archive holds no tree/ (retired bundle layout is not restorable as a worktree)"
+
+if [ "$KIND" = "clone" ]; then
+  # Clone form (2026-12-05 discovery cure): the clone's
+  # .git directory travels inside the tree, so restore
+  # is the move back plus verification against the
+  # manifest — no admin directory, no registration, and
+  # the recorded branch is read from the clone itself.
+  [ -e "$TPATH" ] && fail occupied "target path exists and is not the archive's tree: $TPATH"
+  mkdir -p "$(dirname "$TPATH")" || fail move "could not create parent directories"
+  mv "$ADIR/tree" "$TPATH" || fail move "could not move the tree back to $TPATH"
+  got_head="$($GIT -C "$TPATH" rev-parse HEAD 2>/dev/null || true)"
+  [ "$got_head" = "$HEAD" ] || fail verify "restored HEAD is ${got_head:-unreadable}, manifest records $HEAD"
+  if [ -n "$BRANCH" ] && [ "$BRANCH" != "DETACHED" ]; then
+    got_branch="$($GIT -C "$TPATH" branch --show-current 2>/dev/null || true)"
+    [ "$got_branch" = "$BRANCH" ] || fail verify "restored tree has branch ${got_branch:-DETACHED}, manifest records $BRANCH"
+  fi
+  rm -rf "$ADIR"
+  [ "$MANIFEST" = "$ADIR.manifest.txt" ] && rm -f "$MANIFEST"
+  echo "RESTORED repo=$REPO tree=$TREE path=$TPATH branch=${BRANCH:-DETACHED} head=$HEAD kind=clone"
+  exit 0
+fi
+
 [ -d "$ADIR/worktree-admin" ] || fail layout "archive holds no worktree-admin/"
 
-MAIN_DIR="$SCHED_WS_ROOT/$REPO"
+MAIN_DIR="${PRINCIPAL:-$SCHED_WS_ROOT/$REPO}"
 [ -d "$MAIN_DIR" ] || fail repo "main checkout not found: $MAIN_DIR"
 $GIT -C "$MAIN_DIR" rev-parse --git-dir >/dev/null 2>&1 || fail repo "$MAIN_DIR is not a git repo"
 

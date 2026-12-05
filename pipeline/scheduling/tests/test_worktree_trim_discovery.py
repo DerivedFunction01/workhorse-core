@@ -1,0 +1,183 @@
+"""Discovery-population tests for the worktree trim job.
+
+The pass population is derived from the workspace
+itself (ops/trim/trim_discovery.sh): every checkout,
+with standalone clones grouped by origin alongside
+their principal. These fixtures build a principal and
+clones of one shared origin, a nested clone, and a
+no-origin repo, and run the trim with WORKTREE_TRIM_REPOS
+unset so discovery — not the configured set — enumerates
+the population.
+"""
+
+import subprocess
+import unittest
+from pathlib import Path
+
+from tests.test_worktree_trim import (
+    Fixture, NOW, _env, _git, _touch_tree)
+
+RESTORE = Path(__file__).resolve().parent.parent / "ops" / "worktree_restore.sh"
+CLEAN = Path(__file__).resolve().parent.parent / "ops" / "worktree_archive_clean.sh"
+
+
+class DiscoveryFixture(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.origin = self.add_origin()
+        _git(self.main, "push", "origin", "main", env=self.env)
+
+    def run_discovery_trim(self, *args, extra_env=None):
+        extra = {"WORKTREE_TRIM_REPOS": None}
+        extra.update(extra_env or {})
+        env = _env(self.ws, extra)
+        trim = Path(__file__).resolve().parent.parent / "ops" / "worktree_trim.sh"
+        return subprocess.run(
+            ["bash", str(trim), *args],
+            capture_output=True, text=True, env=env)
+
+    def add_clone(self, relpath, branch, files, activity):
+        path = self.ws / relpath
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _git(self.ws, "clone", str(self.origin), str(path), env=self.env)
+        _git(path, "checkout", "-b", branch, env=self.env)
+        for fname, content in files:
+            (path / fname).write_text(content)
+        _git(path, "add", ".", env=self.env)
+        _git(path, "commit", "-m", f"work on {branch}", epoch=activity,
+             env=self.env)
+        _touch_tree(path, activity)
+        return path
+
+    def add_branch(self, repo, branch, activity):
+        _git(repo, "checkout", "-b", branch, env=self.env)
+        (repo / f"{branch.replace('/', '-')}.txt").write_text("x\n")
+        _git(repo, "add", ".", env=self.env)
+        _git(repo, "commit", "-m", f"work on {branch}", epoch=activity,
+             env=self.env)
+        _git(repo, "checkout", "main", env=self.env)
+
+
+class TestDiscoveryCensus(DiscoveryFixture):
+    def test_clones_census_with_principal_group(self):
+        self.add_clone("clone-old", "feat/old",
+                       [("o.txt", "o\n")], NOW - 9000)
+        self.add_clone("nested/clone-mid", "feat/mid",
+                       [("m.txt", "m\n")], NOW - 8000)
+        solo = self.ws / "solo"
+        _git(self.ws, "init", "-b", "main", "solo", env=self.env)
+        (solo / "s.txt").write_text("s\n")
+        _git(solo, "add", ".", env=self.env)
+        _git(solo, "commit", "-m", "solo base", epoch=NOW - 7000,
+             env=self.env)
+        out = self.run_discovery_trim("--dry-run", "--tier", "soft")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        census = [ln for ln in out.stdout.splitlines()
+                  if ln.startswith("CENSUS")]
+        clones = [ln for ln in census if "kind=clone" in ln]
+        self.assertEqual(len(clones), 2, census)
+        self.assertTrue(all("repo=repo-a" in ln for ln in clones))
+        self.assertTrue(any("tree=clone-old" in ln for ln in clones))
+        self.assertTrue(any("tree=clone-mid" in ln for ln in clones))
+        # the no-origin repo is its own group, never folded
+        # into repo-a's census
+        self.assertFalse(any("repo=solo" in ln for ln in census))
+
+
+class TestDiscoveryTreeCut(DiscoveryFixture):
+    def test_group_cap_archives_oldest_clone_whole(self):
+        old = self.add_clone("clone-old", "feat/old",
+                             [("o.txt", "o\n")], NOW - 9000)
+        self.add_clone("clone-new", "feat/new",
+                       [("n.txt", "n\n")], NOW - 1000)
+        out = self.run_discovery_trim(
+            "--tier", "soft", extra_env={"WT_TRIM_CAP_REPO_A": "1"})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        archived = [ln for ln in out.stdout.splitlines()
+                    if ln.startswith("ARCHIVED")]
+        self.assertEqual(len(archived), 1, out.stdout)
+        self.assertIn("tree=clone-old", archived[0])
+        self.assertIn("kind=clone", archived[0])
+        self.assertFalse(old.exists())
+        manifests = self.archives()
+        self.assertEqual(len(manifests), 1)
+        text = manifests[0].read_text()
+        self.assertIn("kind=clone", text)
+        adir = manifests[0].parent
+        self.assertTrue((adir / "branches.bundle").exists())
+        verify = _git(self.main, "bundle", "verify",
+                      str(adir / "branches.bundle"), env=self.env,
+                      check=False)
+        self.assertEqual(verify.returncode, 0, verify.stderr)
+        # restore is mechanical and verifies the head
+        out2 = subprocess.run(
+            ["bash", str(RESTORE), str(adir)],
+            capture_output=True, text=True, env=self.env)
+        self.assertEqual(out2.returncode, 0, out2.stderr)
+        self.assertIn("RESTORED", out2.stdout)
+        self.assertIn("kind=clone", out2.stdout)
+        self.assertTrue(old.exists())
+
+    def test_clone_with_standing_worktree_is_skipped(self):
+        clone = self.add_clone("clone-a", "feat/a",
+                               [("a.txt", "a\n")], NOW - 9000)
+        wt = self.ws / "clone-a-wt"
+        _git(clone, "worktree", "add", "-b", "feat/a-wt", str(wt),
+             "main", env=self.env)
+        (wt / "w.txt").write_text("w\n")
+        _git(wt, "add", ".", env=self.env)
+        _git(wt, "commit", "-m", "fresh work", epoch=NOW - 100,
+             env=self.env)
+        _touch_tree(wt, NOW - 100)
+        out = self.run_discovery_trim(
+            "--tier", "soft", extra_env={"WT_TRIM_CAP_REPO_A": "1"})
+        self.assertEqual(out.returncode, 3, out.stdout)
+        self.assertIn("ARCHIVE-SKIP", out.stdout)
+        self.assertIn("reason=clone-worktrees-standing", out.stdout)
+        self.assertTrue(clone.exists())
+        self.assertTrue(wt.exists())
+
+
+class TestDiscoveryBranchCap(DiscoveryFixture):
+    def test_branch_cap_binds_across_stores(self):
+        clone_a = self.add_clone("clone-a", "feat/a",
+                                 [("a.txt", "a\n")], NOW - 1000)
+        clone_b = self.add_clone("clone-b", "feat/b",
+                                 [("b.txt", "b\n")], NOW - 1000)
+        # 12 unlanded local branches across the group's
+        # three stores, staggered oldest in the clones
+        for i in range(4):
+            self.add_branch(self.main, f"feat/p{i}", NOW - 1000 - i)
+        for i in range(4):
+            self.add_branch(clone_a, f"feat/ca{i}", NOW - 9000 - i)
+        for i in range(4):
+            self.add_branch(clone_b, f"feat/cb{i}", NOW - 8000 - i)
+        out = self.run_discovery_trim("--tier", "soft")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        caps = [ln for ln in out.stdout.splitlines()
+                if ln.startswith("BRANCH-CAP repo=repo-a side=local")]
+        self.assertEqual(len(caps), 1, out.stdout)
+        # population across the three stores: 3x main +
+        # feat/a + feat/b + 12 staged = 17; cap 10 -> the
+        # 7 oldest selectable are archived
+        self.assertIn("archived=7", caps[0])
+        # the oldest excess went, from the clones' stores
+        self.assertFalse(_git(clone_a, "show-ref", "--verify",
+                              "--quiet", "refs/heads/feat/ca3",
+                              env=self.env, check=False).returncode == 0)
+        self.assertFalse(_git(clone_a, "show-ref", "--verify",
+                              "--quiet", "refs/heads/feat/ca0",
+                              env=self.env, check=False).returncode == 0)
+        self.assertFalse(_git(clone_b, "show-ref", "--verify",
+                              "--quiet", "refs/heads/feat/cb3",
+                              env=self.env, check=False).returncode == 0)
+        # the principal's newest branches stand
+        self.assertTrue(self.branch_exists("feat/p0"))
+        # a per-store cap archive stands for the clone store
+        root = self.ws / "worktree-archive"
+        capdirs = sorted(root.glob("*/repo-a-branch-cap-*"))
+        self.assertTrue(capdirs, list(root.glob("*/*")))
+
+
+if __name__ == "__main__":
+    unittest.main()

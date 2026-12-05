@@ -95,7 +95,7 @@ trim_rank_cut() {
   # the cut takes it. Then the whole population ranks:
   # the cap binds every tree alike.
   local -a ranked_rows=()
-  while IFS=$'\t' read -r act p b h a m d; do
+  while IFS=$'\t' read -r act p b h a m d k; do
     if [ "$d" = "1" ] && [ -d "$p" ]; then
       local ac_out
       if ac_out="$(auto_commit_tree "$p" "$b")"; then
@@ -112,36 +112,40 @@ trim_rank_cut() {
         partial=3
       fi
     fi
-    ranked_rows+=("$act|$p|$b|$h|$a|$m|$d")
+    ranked_rows+=("$act|$p|$b|$h|$a|$m|$d|$k")
   done <"$rows_file"
   rm -f "$rows_file"
 
   # keep set: newest CAP trees (activity desc, path asc).
   local -a keep=()
   local n=0
-  while IFS='|' read -r act p b h a m d; do
+  while IFS='|' read -r act p b h a m d k; do
     n=$((n+1))
     [ "$n" -le "$cap" ] && keep+=("$p")
   done < <(printf '%s\n' "${ranked_rows[@]:-}" | grep -v '^$' | sort -t'|' -k1,1rn -k2,2)
 
   # trim set: every ranked tree not kept, acted on oldest first.
   trimset=()
-  while IFS='|' read -r act p b h a m d; do
-    if ! is_in "$p" "${keep[@]:-}"; then trimset+=("$act|$p|$b|$h|$a|$m|$d"); fi
+  while IFS='|' read -r act p b h a m d k; do
+    if ! is_in "$p" "${keep[@]:-}"; then trimset+=("$act|$p|$b|$h|$a|$m|$d|$k"); fi
   done < <(printf '%s\n' "${ranked_rows[@]:-}" | grep -v '^$' | sort -t'|' -k1,1n -k2,2)
 }
 
 trim_targets() {
   # --- trim each target ----------------------------------------
-  local t act p b h a m d rest
+  local t act p b h a m d k rest
   for t in "${trimset[@]:-}"; do
     [ -z "$t" ] && continue
-    act="${t%%|*}"; rest="${t#*|}"; p="${rest%%|*}"; rest="${rest#*|}"; b="${rest%%|*}"; rest="${rest#*|}"; h="${rest%%|*}"; rest="${rest#*|}"; a="${rest%%|*}"; rest="${rest#*|}"; m="${rest%%|*}"; d="${rest##*|}"
+    act="${t%%|*}"; rest="${t#*|}"; p="${rest%%|*}"; rest="${rest#*|}"; b="${rest%%|*}"; rest="${rest#*|}"; h="${rest%%|*}"; rest="${rest#*|}"; a="${rest%%|*}"; rest="${rest#*|}"; m="${rest%%|*}"; rest="${rest#*|}"; d="${rest%%|*}"; k="${rest##*|}"
     local tname; tname="$(basename "$p")"
     if [ ! -d "$p" ]; then
       $GIT -C "$main_dir" worktree prune >/dev/null 2>&1
       echo "PRUNED repo=$slug tree=$tname reason=path-missing" >>"$RESULT_FILE"
       echo "act=prune repo=$slug tree=$tname epoch=$NOW" >>"$LEDGER_FILE"
+      continue
+    fi
+    if [ "$k" = "clone" ]; then
+      trim_clone_target "$p" "$b" "$h" "$a" "$m" "$d" "$tname"
       continue
     fi
     # archive = mv the tree into the archive folder together
@@ -169,6 +173,7 @@ trim_targets() {
       echo "repo=$slug"; echo "tree=$tname"; echo "path=$p"; echo "branch=$b"
       echo "head=$h"; echo "base=$base_branch"; echo "ahead=$a"; echo "merged=$m"
       echo "dirty=$d"; echo "origin_tip=${origin_tips[$b]:-}"
+      echo "principal=$main_dir"
       echo "plan=$plan"; echo "admin_id=$admin_id"; echo "admin_path=$gitdir_path"
       echo "restore_1=mv $adir/tree $p"
       echo "restore_2=mv $adir/worktree-admin $gitdir_path"
@@ -203,4 +208,71 @@ trim_targets() {
     echo "ARCHIVED repo=$slug tree=$tname branch=$b archive=$adir expires=$EXPIRY_ISO note=branch-kept-until-purge restore=ops/worktree_restore.sh" >>"$RESULT_FILE"
     echo "act=trim repo=$slug tree=$tname branch=$b archive=$adir expiry_epoch=$EXPIRY_EPOCH epoch=$NOW" >>"$LEDGER_FILE"
   done
+}
+
+trim_clone_target() {
+  # Archive one standalone clone whole (2026-12-05
+  # discovery cure): the clone's .git directory travels
+  # inside the tree, so the archive is the directory
+  # itself plus a verified bundle of all its refs — the
+  # bundle is the branch preservation the worktree form
+  # gets from its standing registration. A clone whose
+  # store still has registered worktrees standing is
+  # skipped by name this pass (their registrations live
+  # inside the clone's .git; they rank and cut as their
+  # own rows, and a later pass takes the clone once
+  # they are gone). Manifest first, bundle verified,
+  # then the move — never remove what cannot be
+  # restored whole.
+  local p="$1" b="$2" h="$3" a="$4" m="$5" d="$6" tname="$7"
+  local wp
+  while IFS= read -r wp; do
+    case "$wp" in
+      "worktree "*)
+        local wpath="${wp#worktree }"
+        if [ "$wpath" != "$p" ] && [ -d "$wpath" ]; then
+          echo "ARCHIVE-SKIP repo=$slug tree=$tname branch=$b reason=clone-worktrees-standing" >>"$RESULT_FILE"
+          partial=3
+          return
+        fi
+        ;;
+    esac
+  done < <($GIT -C "$p" worktree list --porcelain 2>/dev/null)
+  local adir="$ARCHIVE_ROOT/$TODAY/${slug}__${tname}"
+  local suffix=2
+  while [ -e "$adir" ]; do adir="$ARCHIVE_ROOT/$TODAY/${slug}__${tname}-${suffix}"; suffix=$((suffix+1)); done
+  if ! mkdir -p "$adir" || ! {
+    echo "repo=$slug"; echo "tree=$tname"; echo "path=$p"; echo "branch=$b"
+    echo "head=$h"; echo "base=$base_branch"; echo "ahead=$a"; echo "merged=$m"
+    echo "dirty=$d"; echo "origin_tip=${origin_tips[$b]:-}"
+    echo "kind=clone"; echo "principal=$main_dir"
+    echo "restore_1=mv $adir/tree $p"
+    echo "restore_cmd=ops/worktree_restore.sh $adir"
+    echo "trimmed_epoch=$NOW"; echo "expiry_epoch=$EXPIRY_EPOCH"
+  } >"$adir/manifest.txt"; then
+    rm -rf "$adir"
+    echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=manifest-unwritable" >>"$RESULT_FILE"
+    partial=3
+    return
+  fi
+  if ! $GIT -C "$p" bundle create "$adir/branches.bundle" --all >/dev/null 2>&1 \
+    || ! $GIT -C "$p" bundle verify "$adir/branches.bundle" >/dev/null 2>&1; then
+    rm -rf "$adir"
+    echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=bundle-unverified" >>"$RESULT_FILE"
+    partial=3
+    return
+  fi
+  if ! mv "$p" "$adir/tree"; then
+    if [ -d "$adir/tree" ] && [ ! -e "$p" ]; then
+      mv "$adir/tree" "$p"
+      rm -rf "$adir"
+      echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=move-failed" >>"$RESULT_FILE"
+    else
+      echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=move-failed-rollback-incomplete archive=$adir" >>"$RESULT_FILE"
+    fi
+    partial=3
+    return
+  fi
+  echo "ARCHIVED repo=$slug tree=$tname branch=$b kind=clone archive=$adir expires=$EXPIRY_ISO note=branch-kept-until-purge restore=ops/worktree_restore.sh" >>"$RESULT_FILE"
+  echo "act=trim repo=$slug tree=$tname branch=$b kind=clone archive=$adir expiry_epoch=$EXPIRY_EPOCH epoch=$NOW" >>"$LEDGER_FILE"
 }

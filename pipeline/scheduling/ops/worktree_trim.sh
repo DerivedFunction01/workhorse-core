@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 # Worktree trim — the deterministic, scripted worktree cap job.
 #
-# One pass, per in-scope repo (the configured target set —
-# see the configuration note below):
+# One pass, per group: the population is derived from
+# the workspace itself (ops/trim/trim_discovery.sh —
+# every checkout under the workspace root, worktrees
+# folded into their principals, standalone clones
+# grouped with their origin's other checkouts; the
+# configured slug set survives only as the
+# WORKTREE_TRIM_REPOS test seam and as the source of
+# caps and declared principals, read by group slug):
 #   1. clean: worktree_archive_clean.sh permanently removes
 #      every archive whose 1-hour expiry has passed;
 #   2. rank + cut: lane worktrees rank by last activity (the
@@ -133,6 +139,8 @@ argv_tool worktree_trim.sh "Worktree trim: the deterministic, scripted worktree 
 argv_global_flag tier value default=soft
 argv_global_flag dry-run bool safety
 argv_global_flag worker value
+argv_global_flag principal value
+argv_global_flag members value
 argv_global_flag result-file value
 argv_global_flag ledger-file value
 argv_parse "$@" || exit 2
@@ -141,13 +149,17 @@ argv_parse "$@" || exit 2
 TIER="${ARGV_FLAGS[tier]}"
 DRY_RUN=0; [ "${ARGV_FLAGS[dry-run]}" = true ] && DRY_RUN=1
 WORKER_REPO="${ARGV_FLAGS[worker]}"
+WORKER_PRINCIPAL="${ARGV_FLAGS[principal]}"
+WORKER_MEMBERS="${ARGV_FLAGS[members]}"
 RESULT_FILE="${ARGV_FLAGS[result-file]}"
 LEDGER_FILE="${ARGV_FLAGS[ledger-file]}"
 
 
-# Phase modules: census, archive, branch transport,
-# and the branch cap phase. They define functions
-# only; the worker below calls them per repo.
+# Phase modules: discovery, census, archive, branch
+# transport, and the branch cap phase. They define
+# functions only; the worker below calls them per group.
+# shellcheck source=trim/trim_discovery.sh
+. "$OPS_DIR/trim/trim_discovery.sh"
 # shellcheck source=trim/trim_census.sh
 . "$OPS_DIR/trim/trim_census.sh"
 # shellcheck source=trim/trim_archive.sh
@@ -166,9 +178,21 @@ LEDGER_FILE="${ARGV_FLAGS[ledger-file]}"
 # ------------------------------------------------------------------
 run_worker() {
   local slug="$1"
-  local main_dir="$WS_ROOT/$slug"
+  local main_dir="$2"
+  local members_csv="$3"
   local partial=0
   : >>"$RESULT_FILE"; : >>"$LEDGER_FILE"
+  # The group's store roots: member checkouts carrying
+  # their own .git directory (the principal and every
+  # clone). Worktree members carry a .git file and are
+  # censused from their store root.
+  local -a member_dirs=() store_roots=()
+  local md
+  local old_ifs="$IFS"; IFS=':'; read -ra member_dirs <<< "$members_csv"; IFS="$old_ifs"
+  for md in "${member_dirs[@]:-}"; do
+    [ -n "$md" ] && [ -d "$md/.git" ] && store_roots+=("$md")
+  done
+  is_in "$main_dir" "${store_roots[@]:-}" || store_roots=("$main_dir" "${store_roots[@]:-}")
 
   if [ ! -d "$main_dir" ] || ! $GIT -C "$main_dir" rev-parse --git-dir >/dev/null 2>&1; then
     echo "CENSUS-ERROR repo=$slug reason=not-a-git-repo" >>"$RESULT_FILE"
@@ -249,25 +273,44 @@ run_worker() {
   trim_census
   [ "$CENSUS_DONE_EARLY" = 1 ] && return 0
 
-  # --- branch trims owed from earlier archives ------------------
+  # --- rank + cut selection (ops/trim/trim_archive.sh) ---------
+  # Selection runs before the branch phases: the sweep's
+  # checked-out block is computed against the post-cut
+  # standing set, so a branch checked out only in a tree
+  # this pass archives does not block its own cap
+  # selection. The archive acts themselves run after the
+  # branch phases, as before.
   if [ "$BRANCH_TRIM" = "on" ]; then
     seed_branch_queue
+  fi
+  trim_rank_cut
+
+  # --- branch trims owed from earlier archives ------------------
+  if [ "$BRANCH_TRIM" = "on" ]; then
     branch_sweep
     drain_queue
   else
     echo "act=branch-standdown repo=$slug epoch=$NOW" >>"$LEDGER_FILE"
   fi
 
-  # --- rank + cut, trim each target (ops/trim/trim_archive.sh) -
-  trim_rank_cut
+  # --- trim each target -----------------------------------------
   trim_targets
 
   # --- cap proof ------------------------------------------------
   # The pass ends with the population at cap, or it says
-  # so by name: a repo still over cap here (an archive
+  # so by name: a group still over cap here (an archive
   # act failed above) is a defect in the trim, reported
   # as CAP-OVER and partial — never a standing condition.
-  local standing; standing=$(( $($GIT -C "$main_dir" worktree list --porcelain 2>/dev/null | grep -c '^worktree ') - 1 ))
+  # The recount is group-wide: every standing store's
+  # registered worktrees plus the standing clone roots,
+  # less the principal itself.
+  local standing=0
+  local sroot
+  for sroot in "${store_roots[@]:-}"; do
+    [ -n "$sroot" ] && [ -d "$sroot" ] || continue
+    standing=$(( standing + $($GIT -C "$sroot" worktree list --porcelain 2>/dev/null | grep -c '^worktree ') ))
+  done
+  standing=$(( standing - 1 ))
   if [ "$standing" -gt "$cap" ]; then
     echo "CAP-OVER repo=$slug live=$standing cap=$cap tier=$TIER" >>"$RESULT_FILE"
     echo "act=cap-over repo=$slug live=$standing cap=$cap tier=$TIER epoch=$NOW" >>"$LEDGER_FILE"
@@ -290,7 +333,11 @@ run_worker() {
   # not answer reads na; the sweep's BRANCH-REMOTE-FAIL
   # already ends such a pass partial.
   local pop_lb pop_ob pop_bcap pop_raw
-  pop_lb="$($GIT -C "$main_dir" for-each-ref refs/heads 2>/dev/null | wc -l)"
+  pop_lb=0
+  for sroot in "${store_roots[@]:-}"; do
+    [ -n "$sroot" ] && [ -d "$sroot" ] || continue
+    pop_lb=$(( pop_lb + $($GIT -C "$sroot" for-each-ref refs/heads 2>/dev/null | wc -l) ))
+  done
   pop_bcap="$(branch_cap_for "$slug")"
   case "$pop_bcap" in ""|*[!0-9]*) pop_bcap=10 ;; esac
   if pop_raw="$($GIT -C "$main_dir" ls-remote --heads origin 2>/dev/null)"; then
@@ -309,10 +356,10 @@ run_worker() {
 }
 
 # ------------------------------------------------------------------
-# Worker mode: single repo, results straight to stdout files.
+# Worker mode: single group, results straight to stdout files.
 # ------------------------------------------------------------------
 if [ -n "$WORKER_REPO" ]; then
-  run_worker "$WORKER_REPO"
+  run_worker "$WORKER_REPO" "${WORKER_PRINCIPAL:-$WS_ROOT/$WORKER_REPO}" "${WORKER_MEMBERS:-$WS_ROOT/$WORKER_REPO}"
   exit $?
 fi
 
@@ -337,11 +384,38 @@ else
 fi
 
 tmpdir="$(mktemp -d)"
+# The pass population: groups derived by discovery
+# (ops/trim/trim_discovery.sh) — every checkout under
+# the workspace root, grouped by origin. The configured
+# set (WORKTREE_TRIM_REPOS) remains the test seam: when
+# it is set, the population is exactly the named slugs,
+# each its own single-checkout group, as before the
+# discovery cure.
+declare -a unit_slugs=()
+declare -A unit_principal=() unit_members=()
+if [ -n "${WORKTREE_TRIM_REPOS:-}" ]; then
+  for slug in $REPOS; do
+    unit_slugs+=("$slug")
+    unit_principal["$slug"]="$WS_ROOT/$slug"
+    unit_members["$slug"]="$WS_ROOT/$slug"
+  done
+else
+  groups_file="$tmpdir/groups.tsv"
+  discover_groups "$groups_file"
+  while IFS=$'\t' read -r g_slug g_principal g_members; do
+    [ -n "$g_slug" ] || continue
+    unit_slugs+=("$g_slug")
+    unit_principal["$g_slug"]="$g_principal"
+    unit_members["$g_slug"]="$(printf '%s' "$g_members" | tr ' ' ':')"
+  done <"$groups_file"
+fi
 declare -A wpids=()
-for slug in $REPOS; do
+for slug in "${unit_slugs[@]:-}"; do
+  [ -n "$slug" ] || continue
   dry_arg=""
   [ "$DRY_RUN" -eq 1 ] && dry_arg="--dry-run"
   timeout -k 30 "$REPO_TIMEOUT" bash "${BASH_SOURCE[0]}" --worker "$slug" --tier "$TIER" \
+    --principal "${unit_principal[$slug]}" --members "${unit_members[$slug]}" \
     $dry_arg \
     --result-file "$tmpdir/$slug.out" --ledger-file "$tmpdir/$slug.ledger" &
   wpids["$slug"]=$!
@@ -349,7 +423,8 @@ done
 
 any_partial=0
 any_ok=0
-for slug in $REPOS; do
+for slug in "${unit_slugs[@]:-}"; do
+  [ -n "$slug" ] || continue
   rc=0
   wait "${wpids[$slug]}" || rc=$?
   if [ ! -f "$tmpdir/$slug.out" ]; then
