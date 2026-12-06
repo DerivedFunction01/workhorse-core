@@ -390,6 +390,7 @@ branch_sweep() {
   local swept_local=0 swept_origin=0 kept=0
   local -a l_surv=() o_surv=()
   local -A l_blocked=() o_blocked=()
+  local -A l_holder=()
   local -a standing_branches=()
   local origin_ok=0 have_base=0
   # Standing checkouts across the group's stores: every
@@ -512,6 +513,7 @@ branch_sweep_store() {
         if is_in "$curp" "${standing_kept[@]:-}"; then
           store_checked+=("$wb")
           standing_branches+=("$wb")
+          l_holder["$store_dir|$wb"]="$curp"
         fi
         ;;
     esac

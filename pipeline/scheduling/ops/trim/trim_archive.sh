@@ -94,7 +94,18 @@ trim_rank_cut() {
   # still ranks, its dirty state riding the archive if
   # the cut takes it. Then the whole population ranks:
   # the cap binds every tree alike.
+  #
+  # One failure class is a disposition, not a refusal
+  # (owner ruling, 2026-12-05): foreign staged state on a
+  # non-principal tree. The staged state is never
+  # committed over, but the tree does not stand as a
+  # permanent refusal either — it enters the trim set in
+  # this same selection, and the archive act preserves
+  # its staged diff as a patch record in the archive
+  # package. The principal tree keeps the refusal line:
+  # principals never cut.
   local -a ranked_rows=()
+  local -a staged_paths=()
   while IFS=$'\t' read -r act p b h a m d k; do
     if [ "$d" = "1" ] && [ -d "$p" ]; then
       local ac_out
@@ -107,9 +118,15 @@ trim_rank_cut() {
         echo "act=autocommit repo=$slug tree=$(basename "$p") branch=$b head=$h epoch=$NOW" >>"$LEDGER_FILE"
       else
         local ac_step="${ac_out%% *}" ac_reason="${ac_out##* }"
-        echo "AUTOCOMMIT-FAILED repo=$slug tree=$(basename "$p") branch=$b $ac_step $ac_reason" >>"$RESULT_FILE"
-        echo "act=autocommit-failed repo=$slug tree=$(basename "$p") branch=$b $ac_step $ac_reason epoch=$NOW" >>"$LEDGER_FILE"
-        partial=3
+        if [ "$ac_step" = "step=add" ] \
+           && [ "$ac_reason" = "reason=staged-state-present" ] \
+           && [ "$p" != "$main_dir" ]; then
+          staged_paths+=("$p")
+        else
+          echo "AUTOCOMMIT-FAILED repo=$slug tree=$(basename "$p") branch=$b $ac_step $ac_reason" >>"$RESULT_FILE"
+          echo "act=autocommit-failed repo=$slug tree=$(basename "$p") branch=$b $ac_step $ac_reason epoch=$NOW" >>"$LEDGER_FILE"
+          partial=3
+        fi
       fi
     fi
     ranked_rows+=("$act|$p|$b|$h|$a|$m|$d|$k")
@@ -124,10 +141,11 @@ trim_rank_cut() {
     [ "$n" -le "$cap" ] && keep+=("$p")
   done < <(printf '%s\n' "${ranked_rows[@]:-}" | grep -v '^$' | sort -t'|' -k1,1rn -k2,2)
 
-  # trim set: every ranked tree not kept, acted on oldest first.
+  # trim set: every ranked tree not kept, plus every
+  # staged-disposition tree, acted on oldest first.
   trimset=()
   while IFS='|' read -r act p b h a m d k; do
-    if ! is_in "$p" "${keep[@]:-}"; then trimset+=("$act|$p|$b|$h|$a|$m|$d|$k"); fi
+    if ! is_in "$p" "${keep[@]:-}" || is_in "$p" "${staged_paths[@]:-}"; then trimset+=("$act|$p|$b|$h|$a|$m|$d|$k"); fi
   done < <(printf '%s\n' "${ranked_rows[@]:-}" | grep -v '^$' | sort -t'|' -k1,1n -k2,2)
 }
 
