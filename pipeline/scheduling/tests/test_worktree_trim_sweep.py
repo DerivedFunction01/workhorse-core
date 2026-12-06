@@ -381,7 +381,7 @@ class TestBranchCap(Fixture):
     def test_attached_excess_branch_dispositions_its_tree(self):
         # (h'') A checked-out branch is never detached to
         # free its ref, but being checked out is not an
-        # exemption either (owner ruling, 2026-12-05): a
+        # exemption either (owner ruling): a
         # local copy blocked only by its checkout in a
         # non-principal tree is cap-selectable together
         # with the holding tree's disposition — the tree

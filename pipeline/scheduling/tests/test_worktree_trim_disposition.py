@@ -1,5 +1,5 @@
 """Checkout-disposition specimens for the worktree trim
-(owner ruling, 2026-12-05), sharing the fixture harness
+(owner ruling), sharing the fixture harness
 in test_worktree_trim.py.
 
 Two standing refusals are dispositions under the ruling:
