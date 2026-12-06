@@ -550,24 +550,15 @@ cap_execute_store() {
       flock -x "$cap_lock_fd" 2>/dev/null || cap_fail="archive-lock-failed"
     fi
   fi
-  # The standing manifest's rows, carried forward:
-  # prior_lines verbatim (a legacy four-field row gains
-  # the legacy bundle name as its bundle column),
-  # prior_keys the branch|sha set they row, old_side
-  # their sides for a re-staged row's fallback. Read
-  # inside the lock, so the read is never torn by a
-  # concurrent pass's rewrite.
+  # The standing manifest's rows, carried forward
+  # (cap_read_prior_manifest, in the support leaf):
+  # prior_lines verbatim, prior_file_keys the subset
+  # naming a file that stands in the cap dir,
+  # old_side a re-staged row's side fallback.
   local -a prior_lines=()
-  local -A prior_keys=() old_side=()
-  local mb msha mdate mside mbundle
-  if [ -z "$cap_fail" ] && [ -f "$manifest" ]; then
-    while IFS=$'\t' read -r mb msha mdate mside mbundle; do
-      case "$mb" in ""|\#*|branch) continue ;; esac
-      [ -n "$mbundle" ] || mbundle="branches.bundle"
-      prior_lines+=("$mb"$'\t'"$msha"$'\t'"$mdate"$'\t'"$mside"$'\t'"$mbundle")
-      prior_keys["$mb|$msha"]=1
-      old_side["$mb|$msha"]="$mside"
-    done <"$manifest"
+  local -A prior_file_keys=() old_side=()
+  if [ -z "$cap_fail" ]; then
+    cap_read_prior_manifest
   fi
   # This pass's rows, from the staging bookkeeping:
   # branch, tip sha, tip date, sides, and the pass
@@ -594,6 +585,7 @@ cap_execute_store() {
     done
   fi
   local -a adopt_rows=() adopt_refs=()
+  local -A adopt_keys=()
   cap_adopt_namespace
   if [ -z "$cap_fail" ]; then
     mv "$staged_bundle" "$pass_bundle" 2>/dev/null || cap_fail="archive-unwritable"
@@ -618,6 +610,7 @@ cap_execute_store() {
         prest="${ln#*$'\t'}"
         pk="${ln%%$'\t'*}|${prest%%$'\t'*}"
         [ -n "${pass_keys[$pk]:-}" ] && continue
+        [ -n "${adopt_keys[$pk]:-}" ] && continue
         printf '%s\n' "$ln"
       done
       for ln in "${pass_rows[@]:-}"; do

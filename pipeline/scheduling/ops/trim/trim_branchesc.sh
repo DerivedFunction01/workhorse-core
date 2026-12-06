@@ -130,94 +130,145 @@ disposition_clone() {
 }
 
 
-# cap_adopt_namespace: row the refs standing in
-# refs/archive-cap (the failed-union residue of the
-# earlier archive form) against the bundle files
-# that carry them, building one adoption bundle
-# for any ref no file covers. Appends to the
-# caller's adopt_rows and adopt_refs (dynamic
-# scope, the leaf's standing pattern); a failure
-# rows the ref against the namespace itself and
-# never sets cap_fail. Reads the caller's scope:
-# cap_dir, staged_bundle, main_dir, base_branch,
-# prior_keys, pass_keys, cap_err_tmp, slug,
-# RESULT_FILE.
-cap_adopt_namespace() {
-# Adoption: refs standing in refs/archive-cap are
-# the residue of failed unions under the earlier
-# form — refs fetched in for a re-pack that never
-# landed, their branches long deleted on the
-# strength of staged bundles that were never rowed.
-# Row each against the leftover staged file whose
-# heads cover it (the file is renamed into the set),
-# or into one adoption bundle when no file covers
-# it; a ref no bundle can be built for rows against
-# the namespace itself — its preservation is the
-# live ref, named, never silently dropped — and an
-# adoption failure never fails this pass. A ref
-# already rowed (standing manifest or this pass) is
-# a duplicate of rowed preservation. Rowed refs
-# leave the namespace below, so the residue cannot
-# grow back.
-local -a uncovered_refs=()
-local -A cover_file=() cover_new=()
-local aref asha aep abase akey lf lhead lsha lref
-if [ -z "$cap_fail" ]; then
-  for lf in "$cap_dir"/branches.bundle.staged-*; do
-    [ -f "$lf" ] || continue
-    [ "$lf" = "$staged_bundle" ] && continue
-    while read -r lsha lref; do
-      [ -n "$lsha" ] || continue
-      cover_file["${lref#refs/archive-cap-stage-*/}|$lsha"]="$lf"
-    done < <($GIT -C "$main_dir" bundle list-heads "$lf" 2>/dev/null)
-  done
-  while IFS=$'\t' read -r aref asha aep; do
-    [ -n "$aref" ] || continue
-    abase="${aref#refs/archive-cap/}"
-    akey="$abase"; case "$abase" in *@origin) akey="${abase%@origin}" ;; esac
-    if [ -n "${prior_keys[$akey|$asha]:-}" ] || [ -n "${pass_keys[$akey|$asha]:-}" ]; then
-      adopt_refs+=("$aref"); continue
+# cap_read_prior_manifest: read the standing
+# manifest into the caller's prior_lines (verbatim
+# rows; a legacy four-field row gains the legacy
+# bundle name as its bundle column), prior_file_keys
+# (the subset naming a file that stands in the cap
+# dir — the already-preserved test) and old_side
+# (a re-staged row's side fallback). Called inside
+# the merge lock, so the read is never torn by a
+# concurrent pass's rewrite. Reads the caller's
+# scope: manifest, cap_dir.
+cap_read_prior_manifest() {
+  local mb msha mdate mside mbundle
+  [ -f "$manifest" ] || return 0
+  while IFS=$'\t' read -r mb msha mdate mside mbundle; do
+    case "$mb" in ""|\#*|branch) continue ;; esac
+    [ -n "$mbundle" ] || mbundle="branches.bundle"
+    prior_lines+=("$mb"$'\t'"$msha"$'\t'"$mdate"$'\t'"$mside"$'\t'"$mbundle")
+    if [ "$mbundle" != "namespace" ] && [ -f "$cap_dir/$mbundle" ]; then
+      prior_file_keys["$mb|$msha"]=1
     fi
-    lf="${cover_file[$abase|$asha]:-}"
-    if [ -n "$lf" ]; then
-      if [ -z "${cover_new[$lf]:-}" ]; then
-        cover_new[$lf]="branches-adopt-${lf##*staged-}.bundle"
-        mv "$lf" "$cap_dir/${cover_new[$lf]}" 2>/dev/null || cover_new[$lf]=""
-      fi
-      if [ -n "${cover_new[$lf]:-}" ]; then
-        adopt_rows+=("$akey"$'\t'"$asha"$'\t'"$(iso_of "$aep")"$'\t'"prior"$'\t'"${cover_new[$lf]}")
-        adopt_refs+=("$aref"); continue
-      fi
-    fi
-    uncovered_refs+=("$aref|$asha|$aep")
-  done < <($GIT -C "$main_dir" for-each-ref --format='%(refname)%09%(objectname)%09%(committerdate:unix)' refs/archive-cap 2>"$cap_err_tmp")
-  if [ "${#uncovered_refs[@]}" -gt 0 ]; then
-    local adopt_bundle="$cap_dir/branches-adopt-$NOW-$$.bundle"
-    local -a adopt_args=() uncovered_names=()
-    local urow
-    for urow in "${uncovered_refs[@]}"; do
-      uncovered_names+=("${urow%%|*}")
-    done
-    mapfile -t adopt_args < <(cap_bundle_args "$main_dir" "$base_branch" "${uncovered_names[@]}")
-    local adopt_name="namespace"
-    if cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle create "$adopt_bundle" "${adopt_args[@]}" \
-        && cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle verify "$adopt_bundle"; then
-      adopt_name="$(basename "$adopt_bundle")"
-    else
-      rm -f "$adopt_bundle"
-      echo "BRANCH-CAP-ADOPT-FAIL repo=$slug refs=${#uncovered_refs[@]}" >>"$RESULT_FILE"
-    fi
-    for urow in "${uncovered_refs[@]}"; do
-      aref="${urow%%|*}"; asha="$(printf '%s' "$urow" | cut -d'|' -f2)"; aep="${urow##*|}"
-      abase="${aref#refs/archive-cap/}"
-      akey="$abase"; case "$abase" in *@origin) akey="${abase%@origin}" ;; esac
-      adopt_rows+=("$akey"$'\t'"$asha"$'\t'"$(iso_of "$aep")"$'\t'"prior"$'\t'"$adopt_name")
-      [ "$adopt_name" != "namespace" ] && adopt_refs+=("$aref")
-    done
-  fi
-fi
+    old_side["$mb|$msha"]="$mside"
+  done <"$manifest"
 }
 
+
+# cap_adopt_namespace: build the archive for the
+# refs standing in refs/archive-cap and
+# refs/archive-cap-stage-* — the residue of failed
+# unions under the earlier archive form, whose
+# branches were deleted on the strength of bundles
+# that were never rowed. Each unit (a branch at a
+# tip, in either namespace, or a standing manifest
+# row that names no standing file) is rowed against
+# a bundle file that carries it: a leftover staged
+# file or an adopt file whose heads cover it, or
+# one bundle built per unit through
+# cap_bundle_args. There is no namespace
+# disposition: a unit that cannot be built sets
+# cap_fail=adopt-bundle-failed and the pass fails
+# named, its own deletions unexecuted —
+# preservation rides the archive form only.
+# Appends to the caller's adopt_rows, adopt_refs
+# and adopt_keys (dynamic scope, the leaf's
+# standing pattern). Reads the caller's scope:
+# cap_dir, staged_bundle, main_dir, base_branch,
+# prior_lines, prior_file_keys, pass_keys,
+# cap_err_tmp.
+cap_adopt_namespace() {
+  local -A unit_refs=() unit_date=() unit_seeded=()
+  local -A cover_file=() cover_new=()
+  local -a units=()
+  local aref asha aep abase akey ustr lf
+  while IFS=$'\t' read -r aref asha aep; do
+    [ -n "$aref" ] || continue
+    case "$aref" in
+      refs/archive-cap-stage-*) abase="${aref#refs/archive-cap-stage-*/}" ;;
+      *) abase="${aref#refs/archive-cap/}" ;;
+    esac
+    akey="$abase"; case "$abase" in *@origin) akey="${abase%@origin}" ;; esac
+    ustr="$akey|$asha"
+    if [ -z "${unit_seeded[$ustr]:-}" ]; then
+      units+=("$ustr"); unit_seeded["$ustr"]=1; unit_refs["$ustr"]=""
+    fi
+    unit_refs["$ustr"]="${unit_refs[$ustr]}$aref "
+    unit_date["$ustr"]="$(iso_of "$aep")"
+  done < <($GIT -C "$main_dir" for-each-ref --format='%(refname)%09%(objectname)%09%(committerdate:unix)' refs/archive-cap 'refs/archive-cap-stage-*' 2>"$cap_err_tmp")
+  local mrow mb msha
+  for mrow in "${prior_lines[@]:-}"; do
+    [ -n "$mrow" ] || continue
+    mb="$(printf '%s' "$mrow" | cut -f1)"; msha="$(printf '%s' "$mrow" | cut -f2)"
+    [ -n "${prior_file_keys[$mb|$msha]:-}" ] && continue
+    ustr="$mb|$msha"
+    if [ -z "${unit_seeded[$ustr]:-}" ]; then
+      units+=("$ustr"); unit_seeded["$ustr"]=1; unit_refs["$ustr"]=""
+      unit_date["$ustr"]="$(printf '%s' "$mrow" | cut -f3)"
+    fi
+  done
+  for lf in "$cap_dir"/branches.bundle.staged-* "$cap_dir"/branches-adopt-*.bundle; do
+    [ -f "$lf" ] || continue
+    [ "$lf" = "$staged_bundle" ] && continue
+    local lsha lref lbase
+    while read -r lsha lref; do
+      [ -n "$lsha" ] || continue
+      case "$lref" in
+        refs/archive-cap-stage-*) lbase="${lref#refs/archive-cap-stage-*/}" ;;
+        refs/archive-cap/*) lbase="${lref#refs/archive-cap/}" ;;
+        *) lbase="$lref" ;;
+      esac
+      case "$lbase" in *@origin) lbase="${lbase%@origin}" ;; esac
+      cover_file["$lbase|$lsha"]="$lf"
+    done < <($GIT -C "$main_dir" bundle list-heads "$lf" 2>/dev/null)
+  done
+  for ustr in "${units[@]:-}"; do
+    [ -n "$ustr" ] || continue
+    akey="${ustr%%|*}"; asha="${ustr##*|}"
+    if [ -n "${prior_file_keys[$ustr]:-}" ] || [ -n "${pass_keys[$ustr]:-}" ]; then
+      for aref in ${unit_refs[$ustr]}; do adopt_refs+=("$aref"); done
+      continue
+    fi
+    lf="${cover_file[$ustr]:-}"
+    if [ -n "$lf" ]; then
+      if [ -z "${cover_new[$lf]:-}" ]; then
+        case "$lf" in
+          *branches.bundle.staged-*)
+            cover_new[$lf]="branches-adopt-${lf##*staged-}.bundle"
+            mv "$lf" "$cap_dir/${cover_new[$lf]}" 2>/dev/null || cover_new[$lf]=""
+            ;;
+          *) cover_new[$lf]="$(basename "$lf")" ;;
+        esac
+      fi
+      if [ -n "${cover_new[$lf]:-}" ]; then
+        adopt_rows+=("$akey"$'\t'"$asha"$'\t'"${unit_date[$ustr]}"$'\t'"prior"$'\t'"${cover_new[$lf]}")
+        adopt_keys["$ustr"]=1
+        for aref in ${unit_refs[$ustr]}; do adopt_refs+=("$aref"); done
+        continue
+      fi
+    fi
+    local slug_branch adopt_file aref_pick=""
+    slug_branch="$(printf '%s' "$akey" | tr -c 'a-zA-Z0-9._-' '-')"
+    adopt_file="$cap_dir/branches-adopt-$NOW-$$-$slug_branch.bundle"
+    for aref in ${unit_refs[$ustr]}; do
+      case "$aref" in refs/archive-cap/*) aref_pick="$aref" ;; esac
+      [ -z "$aref_pick" ] && aref_pick="$aref"
+    done
+    [ -z "$aref_pick" ] && aref_pick="$asha"
+    local -a uargs=()
+    mapfile -t uargs < <(cap_bundle_args "$main_dir" "$base_branch" "$aref_pick")
+    if cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle create "$adopt_file" "${uargs[@]}" \
+        && cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle verify "$adopt_file"; then
+      adopt_rows+=("$akey"$'\t'"$asha"$'\t'"${unit_date[$ustr]}"$'\t'"prior"$'\t'"$(basename "$adopt_file")")
+      adopt_keys["$ustr"]=1
+      for aref in ${unit_refs[$ustr]}; do adopt_refs+=("$aref"); done
+    else
+      rm -f "$adopt_file"
+      cap_fail="adopt-bundle-failed"
+      return 0
+    fi
+  done
+}
 # cap_escalate_failed_store: the archive bundle
 # cannot be staged from this store, so each selected
 # local copy whose tip is preserved outside the store

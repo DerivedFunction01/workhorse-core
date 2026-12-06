@@ -352,6 +352,16 @@ class TestArchiveSetForm(DiscoveryFixture):
                 if ln and not ln.startswith("#")
                 and not ln.startswith("branch\t")]
 
+    def capdir_path(self):
+        today = datetime.fromtimestamp(NOW).strftime("%Y-%m-%d")
+        return (self.ws / "worktree-archive" / today
+                / "repo-a-branch-cap")
+
+    def run_cap_pass(self):
+        return self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "1"})
+
     def test_two_passes_row_their_own_bundle_files(self):
         # The standing archive is a set of per-pass
         # bundle files, never a re-packed union: a
@@ -449,6 +459,134 @@ class TestArchiveSetForm(DiscoveryFixture):
         self.assertEqual(
             _git(self.main, "rev-parse", "FETCH_HEAD",
                  env=self.env).stdout.strip(), tip)
+
+    def test_uncovered_namespace_ref_adopted_per_ref(self):
+        # A namespace ref no file covers is adopted
+        # into a bundle built for it alone: rowed
+        # against that file, the ref deleted, and the
+        # tip restorable from the named file. There is
+        # no namespace disposition to fall back to.
+        self.add_branch(self.main, "b-solo", NOW - 9000)
+        tip = _git(self.main, "rev-parse", "b-solo",
+                   env=self.env).stdout.strip()
+        _git(self.main, "update-ref",
+             "refs/archive-cap/b-solo", tip, env=self.env)
+        _git(self.main, "branch", "-D", "b-solo",
+             env=self.env)
+        self.add_branch(self.main, "b-new", NOW - 8000)
+        out = self.run_cap_pass()
+        self.assertIn("BRANCH-CAP-ADOPTED repo=repo-a "
+                      "branch=b-solo", out.stdout)
+        capdir = self.capdir_path()
+        by_branch = {r[0]: r for r in self.cap_rows(capdir)}
+        self.assertIn("b-solo", by_branch)
+        named = by_branch["b-solo"][4]
+        self.assertIn("b-solo", named)
+        self.assertNotEqual(named, "namespace")
+        self.assertTrue((capdir / named).exists())
+        refs = _git(self.main, "for-each-ref",
+                    "refs/archive-cap", env=self.env).stdout
+        self.assertNotIn("b-solo", refs)
+        _git(self.main, "fetch", str(capdir / named), tip,
+             env=self.env)
+        self.assertEqual(
+            _git(self.main, "rev-parse", "FETCH_HEAD",
+                 env=self.env).stdout.strip(), tip)
+
+    def test_stage_namespace_ref_is_adopted(self):
+        # A ref standing in the staging namespace —
+        # a staged pass whose cleanup never ran — is
+        # adopted under its branch name and cleared,
+        # in the same cure as the archive namespace.
+        self.add_branch(self.main, "b-stage", NOW - 9000)
+        tip = _git(self.main, "rev-parse", "b-stage",
+                   env=self.env).stdout.strip()
+        _git(self.main, "update-ref",
+             "refs/archive-cap-stage-424242/b-stage", tip,
+             env=self.env)
+        _git(self.main, "branch", "-D", "b-stage",
+             env=self.env)
+        self.add_branch(self.main, "b-new", NOW - 8000)
+        out = self.run_cap_pass()
+        self.assertIn("BRANCH-CAP-ADOPTED repo=repo-a "
+                      "branch=b-stage", out.stdout)
+        refs = _git(self.main, "for-each-ref",
+                    "refs/archive-cap-stage-424242",
+                    env=self.env).stdout
+        self.assertNotIn("b-stage", refs)
+        capdir = self.capdir_path()
+        by_branch = {r[0]: r for r in self.cap_rows(capdir)}
+        self.assertIn("b-stage", by_branch)
+        named = capdir / by_branch["b-stage"][4]
+        self.assertTrue(named.exists())
+        _git(self.main, "fetch", str(named), tip,
+             env=self.env)
+        self.assertEqual(
+            _git(self.main, "rev-parse", "FETCH_HEAD",
+                 env=self.env).stdout.strip(), tip)
+
+    def test_namespace_row_is_replaced_by_a_file_row(self):
+        # A standing manifest row that names no file
+        # (the struck namespace disposition) is
+        # superseded by the adoption row in the same
+        # rewrite: exactly one row for the branch,
+        # naming a bundle file that stands.
+        self.add_branch(self.main, "b-row", NOW - 9000)
+        tip = _git(self.main, "rev-parse", "b-row",
+                   env=self.env).stdout.strip()
+        _git(self.main, "update-ref",
+             "refs/archive-cap/b-row", tip, env=self.env)
+        _git(self.main, "branch", "-D", "b-row",
+             env=self.env)
+        capdir = self.capdir_path()
+        capdir.mkdir(parents=True)
+        (capdir / "manifest.tsv").write_text(
+            "# branch-cap archive repo=repo-a epoch=1\n"
+            "branch\ttip_sha\ttip_date\tsides\tbundle\n"
+            f"b-row\t{tip}\t2026-11-18T00:00:00Z\tprior\t"
+            "namespace\n")
+        self.add_branch(self.main, "b-new", NOW - 8000)
+        out = self.run_cap_pass()
+        self.assertIn("BRANCH-CAP-ADOPTED repo=repo-a "
+                      "branch=b-row", out.stdout)
+        rows = [r for r in self.cap_rows(capdir)
+                if r[0] == "b-row"]
+        self.assertEqual(len(rows), 1, rows)
+        self.assertNotEqual(rows[0][4], "namespace")
+        self.assertTrue((capdir / rows[0][4]).exists())
+
+    def test_adoption_failure_fails_the_pass(self):
+        # An adoption bundle that cannot be built —
+        # the ref's delta object is damaged — is a
+        # named pass failure, never a preservation
+        # row: BRANCH-CAP-FAIL carries the reason, the
+        # pass's own excess branch is not deleted, the
+        # namespace ref stands unrowed, and no row
+        # names the namespace.
+        self.add_branch(self.main, "b-doomed", NOW - 9000)
+        tip = _git(self.main, "rev-parse", "b-doomed",
+                   env=self.env).stdout.strip()
+        blob = _git(self.main, "rev-parse",
+                    "b-doomed:b-doomed.txt",
+                    env=self.env).stdout.strip()
+        _git(self.main, "update-ref",
+             "refs/archive-cap/b-doomed", tip, env=self.env)
+        _git(self.main, "branch", "-D", "b-doomed",
+             env=self.env)
+        _delete_object(self.main, blob)
+        self.add_branch(self.main, "b-new", NOW - 8000)
+        out = self.run_cap_pass()
+        self.assertIn("BRANCH-CAP-FAIL repo=repo-a "
+                      "reason=adopt-bundle-failed", out.stdout)
+        self.assertTrue(self.branch_exists("b-new"))
+        refs = _git(self.main, "for-each-ref",
+                    "refs/archive-cap", env=self.env).stdout
+        self.assertIn("b-doomed", refs)
+        capdir = self.capdir_path()
+        manifest = capdir / "manifest.tsv"
+        if manifest.exists():
+            self.assertNotIn("\tnamespace",
+                             manifest.read_text())
 
 
 class TestPathOriginPopulation(DiscoveryFixture):
