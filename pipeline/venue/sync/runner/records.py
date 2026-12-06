@@ -721,11 +721,20 @@ def finalize_local_record(rec: dict, reading: dict) -> str:
         # settle that finalizes the record stops it (the
         # self-expire bound is the backstop for a record no
         # settle ever reads). Best-effort by design — a
-        # teardown failure never breaks the finalize.
+        # teardown failure never breaks the finalize. The
+        # stop reports whether the bridge was still alive
+        # when the settle reached it; that liveness is
+        # stamped on the record, so a bridge that died
+        # mid-run is a named fact (its stderr stands in
+        # the record's bridge_log) rather than a caller's
+        # unexplained stall.
         try:
             from . import surrogate_bridge
 
-            surrogate_bridge.stop_bridge(REPO, rec)
+            alive = surrogate_bridge.stop_bridge(REPO, rec)
+            if alive is not None:
+                rec["surrogate"]["bridge_alive_at_settle"] = alive
+                save_record(rec)
         except Exception:  # noqa: BLE001 — never break the hosting finalize
             pass
     return state

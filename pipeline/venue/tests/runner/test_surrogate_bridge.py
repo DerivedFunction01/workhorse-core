@@ -276,6 +276,70 @@ def test_stop_bridge_releases_the_claim(tmp_path):
     assert not claim.exists()
 
 
+def test_stop_bridge_reports_liveness(tmp_path):
+    """The settle learns whether the bridge outlived its
+    run: a live pid reports True (and is stopped), a
+    dead one False, and a record with no bridge pid
+    None — the stamp that names a mid-run bridge death
+    on the record instead of leaving it silent."""
+    import subprocess
+    import time
+
+    bridge = load_bridge()
+    repo = tmp_path / "venue"
+    proc = subprocess.Popen(["sleep", "30"])
+    try:
+        alive = bridge.stop_bridge(
+            repo, {"surrogate": {"bridge_pid": proc.pid}})
+        assert alive is True
+        for _ in range(50):
+            if proc.poll() is not None:
+                break
+            time.sleep(0.1)
+        assert proc.poll() is not None  # the stop landed
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    assert bridge.stop_bridge(
+        repo, {"surrogate": {"bridge_pid": 99999999}}) is False
+    assert bridge.stop_bridge(repo, {"surrogate": {}}) is None
+
+
+def test_start_bridge_stamps_the_bridge_log(tmp_path, monkeypatch):
+    """The bridge's stderr lands in a per-run log beside
+    the run's daemon log, and the log's path rides the
+    stamp: a bridge that dies mid-run names its own
+    exit reason there."""
+    bridge = load_bridge()
+    repo = tmp_path / "venue"
+    spawned = {}
+
+    class FakeProc:
+        pid = 4245
+
+        def poll(self):
+            return None
+
+    def fake_popen(argv, **kw):
+        spawned["kw"] = kw
+        return FakeProc()
+
+    monkeypatch.setattr(bridge.subprocess, "Popen", fake_popen)
+    out = bridge.start_bridge(
+        repo, {"user": "agent"}, "run-x", 600,
+        lambda repo_, target: ["ssh", "agent@127.0.0.1"],
+        ssh_run=_venue_ssh_run(str(tmp_path / "venue-home")),
+        broker=TEST_BROKER,
+    )
+    assert "error" not in out, out
+    log = repo / "results" / "run-x.bridge.log"
+    assert out["bridge_log"] == str(log)
+    assert log.exists()
+    err = spawned["kw"].get("stderr")
+    assert err is not bridge.subprocess.DEVNULL
+    assert hasattr(err, "write")  # a real file handle rode the spawn
+
+
 def _venue_ssh_run(home, held_ports=()):
     """The venue channel's fake for bridge starts: the
     $HOME probe (the bridge resolves its socket path from

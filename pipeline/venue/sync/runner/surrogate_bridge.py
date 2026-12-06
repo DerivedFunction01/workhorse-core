@@ -302,6 +302,17 @@ def proxy_url(port: int, environ=None, pin_files=()) -> "str | None":
     return urlunparse((u.scheme or "http", netloc, "", "", "", ""))
 
 
+def bridge_log_path(repo: Path, run_id: str) -> Path:
+    """The bridge ssh's stderr home for a run: beside
+    the run's daemon log in the results tree. A bridge
+    that dies mid-run names its exit reason there —
+    with the stream discarded, a dead bridge left no
+    evidence at all (the 2026-12-06 shard-A window:
+    five verified bridges died inside two minutes and
+    nothing on either side recorded why)."""
+    return repo / "results" / f"{run_id}.bridge.log"
+
+
 def _claims_dir(repo: Path) -> Path:
     d = repo / "var" / "surrogate-bridges"
     d.mkdir(parents=True, exist_ok=True)
@@ -467,11 +478,20 @@ def start_bridge(repo: Path, target: dict, run_id: str, timeout_s: int, ssh_args
             "-R", f"{remote_sock}:{broker['authd_socket_vm']}",
             "-R", f"127.0.0.1:{candidate}:{broker['egress_proxy_host']}:{broker['egress_proxy_port']}",
         ]
+        log_path = bridge_log_path(repo, run_id)
+        try:
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            log_fh = open(log_path, "ab")  # noqa: SIM115 — the child holds it
+        except OSError:
+            log_fh = None
         proc = subprocess.Popen(
             ["timeout", str(expire_s)] + argv,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=log_fh if log_fh is not None else subprocess.DEVNULL,
             start_new_session=True,
         )
+        if log_fh is not None:
+            log_fh.close()
         # The bind-liveness window: an ssh whose forward bind
         # collides (a concurrent build took the port after the
         # venue probe read it free, or an orphaned listener
@@ -492,7 +512,7 @@ def start_bridge(repo: Path, target: dict, run_id: str, timeout_s: int, ssh_args
             continue
         claim = _claims_dir(repo) / f"{candidate}.json"
         claim.write_text(json.dumps({"port": candidate, "run_id": run_id, "bridge_pid": proc.pid}) + "\n")
-        return {**stamp, "port": candidate, "bridge_pid": proc.pid, "socket": SOCKET_NAME, "_proc": proc}
+        return {**stamp, "port": candidate, "bridge_pid": proc.pid, "socket": SOCKET_NAME, "bridge_log": str(log_path), "_proc": proc}
     if bind_died:
         return {"error": "surrogate bridge: every candidate bridge ssh exited at bind (forward collision with a concurrent build or an orphaned listener)"}
     return {"error": "surrogate bridge: every candidate port is held venue-side (orphaned listeners from dead bridges)"}
@@ -529,12 +549,24 @@ def verify_bridge(repo: Path, target: dict, run_id: str, credential: str, ssh_ru
     return f"surrogate bridge did not verify for {credential}: {last}"
 
 
-def stop_bridge(repo: Path, rec: dict) -> None:
+def stop_bridge(repo: Path, rec: dict) -> "bool | None":
     """The settle-path teardown: stop the record's bridge
     (best-effort — the self-expire bound is the backstop)
-    and release its port claim."""
+    and release its port claim. Returns whether the
+    bridge was still alive when the settle reached it
+    (None when the record carries no bridge pid): a
+    bridge that died mid-run is a fact the settle stamps
+    on the record, not a silence the caller discovers
+    as a stalled job."""
     block = rec.get("surrogate") or {}
     pid = block.get("bridge_pid")
+    alive = None
+    if pid:
+        try:
+            os.kill(int(pid), 0)
+            alive = True
+        except (OSError, ValueError):
+            alive = False
     if pid:
         # The bridge was started in its own session, so its
         # pid is its process group's: the group kill takes
@@ -549,3 +581,4 @@ def stop_bridge(repo: Path, rec: dict) -> None:
     port = block.get("port")
     if port:
         _release_port(repo, int(port))
+    return alive
