@@ -11,11 +11,11 @@ trip in test_server_annotations.py.
 import os
 import shutil
 import sqlite3
-import tempfile
 import unittest
 from pathlib import Path
 
 from dispatch import messages as msg
+import testsupport
 
 
 def _plant_agent_author(case):
@@ -76,7 +76,8 @@ def bare_db(path, scripts, version):
 class SelectionCase(unittest.TestCase):
     def setUp(self):
         _plant_agent_author(self)
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-sel-"))
+        self.tmp = Path(testsupport.scratch_dir('wb-sel-'))
+        self.addCleanup(testsupport.release, self.tmp)
         # The tmp store is per-test scratch: remove it, or
         # every suite run leaks twenty store dirs into /tmp.
         self.addCleanup(shutil.rmtree, self.tmp,

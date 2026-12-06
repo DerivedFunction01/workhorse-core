@@ -6,13 +6,13 @@ wakes through the consolidated substrate unchanged.
 """
 
 import json
-import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from dispatch.ledger import Ledger
 from dispatch.outbox import Outbox
+import testsupport
 
 UTC = timezone.utc
 T0 = datetime(2026, 11, 12, 15, 52, tzinfo=UTC)
@@ -23,7 +23,8 @@ FIXTURE = (Path(__file__).resolve().parents[3]
 
 class LedgerSequenceTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="dispatch-outbox-")
+        self.tmp = testsupport.scratch_dir('dispatch-outbox-')
+        self.addCleanup(testsupport.release, self.tmp)
         self.ledger = Ledger(self.tmp)
         self.outbox = Outbox(self.tmp, self.ledger)
 
@@ -64,7 +65,8 @@ class LedgerSequenceTests(unittest.TestCase):
 
 class FixturePingTests(unittest.TestCase):
     def test_fixture_ping_loads_and_wakes(self):
-        tmp = tempfile.mkdtemp(prefix="dispatch-outbox-fx-")
+        tmp = testsupport.scratch_dir('dispatch-outbox-fx-')
+        self.addCleanup(testsupport.release, tmp)
         fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
         with open(Path(tmp) / "outbox.json", "w",
                   encoding="utf-8") as fh:

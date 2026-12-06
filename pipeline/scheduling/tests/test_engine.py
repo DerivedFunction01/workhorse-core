@@ -1,4 +1,3 @@
-import shutil
 import os
 import tempfile
 import unittest
@@ -8,12 +7,13 @@ from server.firing import executor
 from server.firing.engine import Engine, LockError
 from tests.helpers import (T0, Clock, agent_yaml, make_home, scripted_yaml,
                            write_body, write_entry, write_script)
+import testsupport
 
 
 class EngineCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.values, self.sources = make_home(self.tmp)
         self.clock = Clock(T0)
         self.state = os.path.join(self.tmp, "state")

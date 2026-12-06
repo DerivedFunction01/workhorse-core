@@ -3,17 +3,16 @@ parallel): worker derivation, module
 sharding, shard-output parsing, and the sharded run's
 aggregation — a parallel failure is named, never
 retried into green."""
-import shutil
 import contextlib
 import io
 import os
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from gate import runner
+import testsupport
 
 
 class DeriveWorkersTests(unittest.TestCase):
@@ -83,8 +82,8 @@ class ShardedRunTests(unittest.TestCase):
         (root / f"{name}.py").write_text(body, encoding="utf-8")
 
     def test_aggregation_names_the_failure(self):
-        root = Path(tempfile.mkdtemp(prefix="gate-shard-"))
-        self.addCleanup(shutil.rmtree, root, True)
+        root = Path(testsupport.scratch_dir('gate-shard-'))
+        self.addCleanup(testsupport.release, root)
         self._write_module(root, "test_pass_a", (
             "import unittest\n"
             "class A(unittest.TestCase):\n"
@@ -115,8 +114,8 @@ class ShardedRunTests(unittest.TestCase):
         self.assertIn("PARALLEL FAILURES", text)
 
     def test_all_pass_is_zero(self):
-        root = Path(tempfile.mkdtemp(prefix="gate-shard-"))
-        self.addCleanup(shutil.rmtree, root, True)
+        root = Path(testsupport.scratch_dir('gate-shard-'))
+        self.addCleanup(testsupport.release, root)
         for name in ("test_pa", "test_pb", "test_pc"):
             self._write_module(root, name, (
                 "import unittest\n"

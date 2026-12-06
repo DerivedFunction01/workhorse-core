@@ -9,11 +9,11 @@ Cleanup lifecycle lives in test_messages_cleanup.py.
 """
 
 import os
-import tempfile
 import unittest
 from pathlib import Path
 
 from dispatch import messages as msg
+import testsupport
 
 
 def _plant_agent_author(case):
@@ -35,7 +35,8 @@ def _plant_agent_author(case):
 class StoreCase(unittest.TestCase):
     def setUp(self):
         _plant_agent_author(self)
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-msg-"))
+        self.tmp = Path(testsupport.scratch_dir('wb-msg-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.db = self.tmp / "state" / "messages.db"
 
     def make(self, **kw):
@@ -193,7 +194,8 @@ class AgentAuthorTests(unittest.TestCase):
     configured it — and only it — is legal."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-msg-"))
+        self.tmp = Path(testsupport.scratch_dir('wb-msg-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.db = self.tmp / "state" / "messages.db"
         self._old = os.environ.get("DISPATCH_AGENT_AUTHOR")
         os.environ.pop("DISPATCH_AGENT_AUTHOR", None)

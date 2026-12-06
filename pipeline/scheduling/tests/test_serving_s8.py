@@ -4,7 +4,6 @@ their guarded save, the acked-pings window (G5), and the job
 detail projections — each against fixture stores only."""
 import json
 import os
-import shutil
 import tempfile
 import threading
 import unittest
@@ -19,6 +18,7 @@ from server.serving import http as http_mod
 from tests.helpers import (T0, Clock, agent_yaml, make_home, scripted_yaml,
                            seed_specimen_knob_entry, seed_tracked_fleet,
                            write_body, write_entry)
+import testsupport
 
 PKG_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -87,8 +87,8 @@ class ClassificationTests(unittest.TestCase):
 
 class ServingBase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.values, self.sources = make_home(self.tmp)
         self.clock = Clock(T0)
 
@@ -454,8 +454,8 @@ class LandedRegistryTests(unittest.TestCase):
     entries reference are instance data, stubbed by the seed."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.tracked_ids = seed_tracked_fleet(self.tmp, PKG_ROOT)
         self.entries, self.errors = registry.load_dir(
             os.path.join(self.tmp, "jobs"), self.tmp)

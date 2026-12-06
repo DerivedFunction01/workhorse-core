@@ -7,14 +7,13 @@ Refusals: unknown anchor/mode/revision → DiffError 4xx.
 (The §18.4 untracked/ignored groups: test_diffs_groups.)
 """
 
-import shutil
 import os
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 
 from evaluation import diffs
+import testsupport
 
 PAST = "2026-10-20T12:00:00+00:00"
 
@@ -41,11 +40,9 @@ class RepoCase(unittest.TestCase):
     unstaged.txt, a rename, a binary change."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-diff-"))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-b", "main")
+        self.tmp = testsupport.scratch_dir("wb-diff-")
+        self.addCleanup(testsupport.release, self.tmp)
+        self.repo = testsupport.synthetic_repo_at(self.tmp / "repo")
         (self.repo / ".gitignore").write_text(
             "ignored.log\n.env\n")
         (self.repo / "a.txt").write_text("one\ntwo\nthree\n")

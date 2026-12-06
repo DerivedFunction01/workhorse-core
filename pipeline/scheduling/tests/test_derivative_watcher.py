@@ -10,10 +10,10 @@ import importlib.util
 import json
 import os
 import sys
-import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import testsupport
 
 BIN = Path(__file__).resolve().parents[1] / "bin" / "derivative-watcher"
 SPEC = importlib.util.spec_from_loader("derivative_watcher", loader=None)
@@ -45,7 +45,8 @@ class FakeSeams:
 
 class WatcherCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        self.tmp = Path(testsupport.scratch_dir())
+        self.addCleanup(testsupport.release, self.tmp)
         self.addCleanup(self._cleanup_env)
         self._old_env = dict(os.environ)
         self.prog = self.tmp / "programme"
@@ -265,7 +266,8 @@ class DefaultSeamTests(unittest.TestCase):
     an actuation's only output is the item.)"""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        self.tmp = Path(testsupport.scratch_dir())
+        self.addCleanup(testsupport.release, self.tmp)
         self._old_env = dict(os.environ)
         self.addCleanup(self._cleanup_env)
 

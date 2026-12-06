@@ -10,16 +10,15 @@ brute-force pass over the same records. All timestamps are
 fixed strings; no wall clock, no timing assertions."""
 import json
 import os
-import shutil
 import sqlite3
 import sys
-import tempfile
 import unittest
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from dispatch.ledger import Ledger, canonical_line  # noqa: E402
+import testsupport
 
 UTC = timezone.utc
 
@@ -84,8 +83,8 @@ def brute_grouped(records, epoch, kinds=None):
 
 class LedgerIndexTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="lc2-indexes-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir('lc2-indexes-')
+        self.addCleanup(testsupport.release, self.tmp)
 
     def test_fresh_store_carries_both_indexes(self):
         ledger = Ledger(self.tmp)

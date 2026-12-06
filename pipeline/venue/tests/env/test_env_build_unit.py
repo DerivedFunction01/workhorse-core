@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+import testsupport
 
 REPO = Path(__file__).resolve().parent.parent.parent
 ENV_BUILD = REPO / "adapters" / "colab" / "snippets" / "jobs" / "env_build.sh"
@@ -141,7 +142,8 @@ def make_fixture(tmp_path):
     src = tmp_path / "alpha-src"
     src.mkdir()
     (src / "init_venv.py").write_text(FIXTURE_INIT)
-    for cmd in (["git", "init", "-q"], ["git", "add", "."],
+    testsupport.synthetic_repo_at(src)
+    for cmd in (["git", "add", "."],
                 ["git", "-c", "user.name=T", "-c", "user.email=t@t", "commit", "-qm", "init"]):
         subprocess.run(cmd, cwd=src, check=True, capture_output=True)
     registry = {

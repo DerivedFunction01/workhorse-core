@@ -20,11 +20,11 @@ declaration. Pinned here:
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 
 from gate import importisolation, runner, writeruniqueness as wu
+import testsupport
 
 
 def _git(root, *args):
@@ -49,7 +49,8 @@ VIOLATING = (
 
 class RepoWriterUniquenessTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="repolegs-"))
+        self.root = Path(testsupport.scratch_dir('repolegs-'))
+        self.addCleanup(testsupport.release, self.root)
         self.addCleanup(
             shutil.rmtree, self.root, ignore_errors=True)
         _git(self.root, "init", "-q")
@@ -89,7 +90,8 @@ class RepoImportIsolationTests(unittest.TestCase):
         return pkg
 
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="repolegs-"))
+        self.root = Path(testsupport.scratch_dir('repolegs-'))
+        self.addCleanup(testsupport.release, self.root)
         self.addCleanup(
             shutil.rmtree, self.root, ignore_errors=True)
         (self.root / "pipeline").mkdir()
@@ -138,7 +140,8 @@ class RepoImportIsolationTests(unittest.TestCase):
 
 class RepoScannerDiscoveryTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="repolegs-"))
+        self.root = Path(testsupport.scratch_dir('repolegs-'))
+        self.addCleanup(testsupport.release, self.root)
         self.addCleanup(
             shutil.rmtree, self.root, ignore_errors=True)
         pkg = self.root / "pipeline" / "demo"

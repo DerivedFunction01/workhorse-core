@@ -17,11 +17,10 @@ file outside the scan is not judged. Specimen sources are
 written at runtime into scratch trees so no tracked file
 carries a sibling import for the scan to find."""
 import os
-import shutil
-import tempfile
 import unittest
 
 from gate import importisolation as ii
+import testsupport
 
 SIBLINGS = [
     "dispatch", "evaluation", "gate", "platform",
@@ -105,11 +104,12 @@ class SanctionedFormTests(unittest.TestCase):
         self.assertEqual(findings, [])
 
 
-def _fixture_tree(files):
+def _fixture_tree(case, files):
     """A scratch package tree: {relpath: source} written
     at runtime. Not a git tree — the enumeration's walk
     fallback is the form the scan takes there."""
-    root = tempfile.mkdtemp(prefix="gate-importisolation-")
+    root = testsupport.scratch_dir('gate-importisolation-')
+    case.addCleanup(testsupport.release, root)
     for relpath, source in files.items():
         full = os.path.join(root, relpath)
         os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -120,7 +120,7 @@ def _fixture_tree(files):
 
 class FixtureTreeScanTests(unittest.TestCase):
     def test_clean_attention_shaped_tree_passes(self):
-        root = _fixture_tree({
+        root = _fixture_tree(self, {
             "__init__.py": "",
             "settings.py": "import os\n",
             "infra/store.py": (
@@ -130,7 +130,7 @@ class FixtureTreeScanTests(unittest.TestCase):
                 "from pathlib import Path\n"
                 "from attention.domain import Wait\n"),
         })
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         findings, scanned = ii.scan(root, root, SIBLINGS)
         self.assertEqual(findings, [])
         self.assertEqual(scanned, 4)
@@ -139,13 +139,13 @@ class FixtureTreeScanTests(unittest.TestCase):
             lines, ["import-isolation: ok (4 files scanned)"])
 
     def test_specimen_fails_by_name_content_never_printed(self):
-        root = _fixture_tree({
+        root = _fixture_tree(self, {
             "__init__.py": "",
             "infra/store.py": (
                 "from registry.attention.directory import "
                 "upsert_handler\n"),
         })
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         findings, scanned = ii.scan(root, root, SIBLINGS)
         self.assertEqual(
             findings, [("infra/store.py", 1, "registry")])
@@ -166,13 +166,13 @@ class ExceptionFixtureTests(unittest.TestCase):
         '"bootstrap"}]}]}')
 
     def test_declared_exception_passes_as_a_note(self):
-        root = _fixture_tree({
+        root = _fixture_tree(self, {
             "gate.json": self.GATE_JSON,
             "init_venv.py": (
                 "from gate.venvbuild import build_venv\n"),
             "settings.py": "import os\n",
         })
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         findings, scanned = ii.scan(root, root, SIBLINGS)
         self.assertEqual(findings, [])
         self.assertEqual(
@@ -185,11 +185,11 @@ class ExceptionFixtureTests(unittest.TestCase):
             "import-isolation: ok (2 files scanned)", rendered)
 
     def test_declaration_without_the_import_is_stale(self):
-        root = _fixture_tree({
+        root = _fixture_tree(self, {
             "gate.json": self.GATE_JSON,
             "init_venv.py": "import os\n",
         })
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         findings, scanned = ii.scan(root, root, SIBLINGS)
         self.assertEqual(findings, [("init_venv.py", 0, "gate")])
         rendered = "\n".join(ii.render(findings, scanned))
@@ -198,7 +198,7 @@ class ExceptionFixtureTests(unittest.TestCase):
         self.assertIn("'gate'", rendered)
 
     def test_undeclared_import_beside_the_exception_fails(self):
-        root = _fixture_tree({
+        root = _fixture_tree(self, {
             "gate.json": self.GATE_JSON,
             "init_venv.py": (
                 "from gate.venvbuild import build_venv\n"),
@@ -206,7 +206,7 @@ class ExceptionFixtureTests(unittest.TestCase):
                 "from registry.attention.directory import "
                 "upsert_handler\n"),
         })
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         findings, scanned = ii.scan(root, root, SIBLINGS)
         self.assertEqual(
             findings, [("infra/store.py", 1, "registry")])
@@ -219,13 +219,13 @@ class ExceptionFixtureTests(unittest.TestCase):
         self.assertNotIn("upsert_handler", rendered)
 
     def test_declaration_for_another_root_does_not_suppress(self):
-        root = _fixture_tree({
+        root = _fixture_tree(self, {
             "gate.json": self.GATE_JSON,
             "init_venv.py": (
                 "from registry.attention.directory import "
                 "upsert_handler\n"),
         })
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         findings, scanned = ii.scan(root, root, SIBLINGS)
         # The registry import is an ordinary failure, and
         # the gate declaration — its file scanned, its
@@ -241,7 +241,7 @@ class ExceptionFixtureTests(unittest.TestCase):
         self.assertIn("stale exception", rendered)
 
     def test_declaration_for_an_unscanned_file_is_not_judged(self):
-        root = _fixture_tree({
+        root = _fixture_tree(self, {
             "gate.json": (
                 '{"package": "attention", "legs": [{"leg": '
                 '"importisolation", "exceptions": [{"path": '
@@ -249,7 +249,7 @@ class ExceptionFixtureTests(unittest.TestCase):
                 '"bootstrap"}]}]}'),
             "settings.py": "import os\n",
         })
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         findings, scanned = ii.scan(root, root, SIBLINGS)
         self.assertEqual(findings, [])
         self.assertEqual(findings.notes, [])
@@ -257,8 +257,8 @@ class ExceptionFixtureTests(unittest.TestCase):
 
 class DerivationTests(unittest.TestCase):
     def test_siblings_derive_from_composed_declarations(self):
-        parent = tempfile.mkdtemp(prefix="gate-importisolation-")
-        self.addCleanup(shutil.rmtree, parent, True)
+        parent = testsupport.scratch_dir('gate-importisolation-')
+        self.addCleanup(testsupport.release, parent)
         for name in ("attention", "registry", "venue"):
             pkg = os.path.join(parent, name)
             os.makedirs(pkg)

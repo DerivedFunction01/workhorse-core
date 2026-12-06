@@ -12,12 +12,12 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from evaluation import diffs
+import testsupport
 
 PAST = "2026-10-20T12:00:00+00:00"
 
@@ -46,11 +46,9 @@ class TestZeroCommitDiff(unittest.TestCase):
     The working diff runs against the empty tree."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-dz-"))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-b", "main")
+        self.tmp = testsupport.scratch_dir("wb-dz-")
+        self.addCleanup(testsupport.release, self.tmp)
+        self.repo = testsupport.synthetic_repo_at(self.tmp / "repo")
         (self.repo / "staged.txt").write_text("s0\ns1\n")
         git(self.repo, "add", "staged.txt")
         (self.repo / "loose.txt").write_text("loose\n")
@@ -98,11 +96,9 @@ class TestMissingWorktreePath(unittest.TestCase):
     without `git worktree remove`."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-dg-"))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-b", "main")
+        self.tmp = testsupport.scratch_dir("wb-dg-")
+        self.addCleanup(testsupport.release, self.tmp)
+        self.repo = testsupport.synthetic_repo_at(self.tmp / "repo")
         (self.repo / "a.txt").write_text("a\n")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-m", "base", date=PAST)
@@ -135,11 +131,9 @@ class TestVanishedPlanFiles(unittest.TestCase):
     and ghost.txt (never existed)."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-dp-"))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-b", "main")
+        self.tmp = testsupport.scratch_dir("wb-dp-")
+        self.addCleanup(testsupport.release, self.tmp)
+        self.repo = testsupport.synthetic_repo_at(self.tmp / "repo")
         (self.repo / "a.txt").write_text("one\n")
         (self.repo / "doomed.txt").write_text("doomed\n")
         git(self.repo, "add", ".")

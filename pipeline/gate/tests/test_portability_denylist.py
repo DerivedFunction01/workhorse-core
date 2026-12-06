@@ -18,11 +18,11 @@ import io
 import os
 import re
 import shutil
-import tempfile
 import unittest
 from unittest import mock
 
 from gate import denylist_match, portability
+import testsupport
 
 FIXTURES = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
@@ -39,14 +39,15 @@ def _fixture_literal():
     raise AssertionError("fixture denylist carries no literal")
 
 
-def _scratch_tree(*fixture_names, provisioned):
+def _scratch_tree(*fixture_names, provisioned, case):
     """A scratch scan root holding copies of the named
     fixture files; when provisioned, the fixture denylist
     sits at state/denylist.txt inside the scratch tree and
     the provisioned tests resolve it through the one env
     convention (STARTER_DENYLIST_FILE) — a scratch tree is
     not a repo, so the one-home default cannot resolve."""
-    root = tempfile.mkdtemp(prefix="gate-denylist-")
+    root = str(testsupport.scratch_dir('gate-denylist-'))
+    case.addCleanup(testsupport.release, root)
     for name in fixture_names:
         shutil.copy(os.path.join(FIXTURES, name),
                     os.path.join(root, name))
@@ -76,8 +77,8 @@ def _run_main(root, *extra_argv):
 class ProvisionedLegTests(unittest.TestCase):
     def test_specimen_flagged_by_name_literal_never_printed(self):
         root = _scratch_tree("specimen.md", "clean.md",
-                             provisioned=True)
-        self.addCleanup(shutil.rmtree, root, True)
+                             provisioned=True, case=self)
+        self.addCleanup(testsupport.release, root)
         with mock.patch.dict(os.environ, _provisioned_env(root), clear=True):
             self.assertTrue(portability.denylist_provisioned(root))
             code, output = _run_main(root, "--fail-on-denylist")
@@ -95,8 +96,8 @@ class ProvisionedLegTests(unittest.TestCase):
         # Matching is case-insensitive, consumed from
         # denylist_match (the one home): the fixture
         # literal at lowercase is the same leak.
-        root = _scratch_tree("clean.md", provisioned=True)
-        self.addCleanup(shutil.rmtree, root, True)
+        root = _scratch_tree("clean.md", provisioned=True, case=self)
+        self.addCleanup(testsupport.release, root)
         with open(os.path.join(root, "variant.md"), "w",
                   encoding="utf-8") as fh:
             fh.write("approved by "
@@ -108,8 +109,8 @@ class ProvisionedLegTests(unittest.TestCase):
         self.assertNotIn("clean.md", output)
 
     def test_clean_tree_leg_runs_and_passes_not_skipped(self):
-        root = _scratch_tree("clean.md", provisioned=True)
-        self.addCleanup(shutil.rmtree, root, True)
+        root = _scratch_tree("clean.md", provisioned=True, case=self)
+        self.addCleanup(testsupport.release, root)
         with mock.patch.dict(os.environ, _provisioned_env(root), clear=True):
             self.assertTrue(portability.denylist_provisioned(root))
             code, output = _run_main(root, "--fail-on-denylist")
@@ -124,8 +125,8 @@ class UnprovisionedLegTests(unittest.TestCase):
         # Bare-clone honesty for real trees: no denylist
         # anywhere (env cleared, no repo one-home file) —
         # the leg notices and skips, and the scan passes.
-        root = _scratch_tree("clean.md", provisioned=False)
-        self.addCleanup(shutil.rmtree, root, True)
+        root = _scratch_tree("clean.md", provisioned=False, case=self)
+        self.addCleanup(testsupport.release, root)
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertFalse(
                 portability.denylist_provisioned(root))

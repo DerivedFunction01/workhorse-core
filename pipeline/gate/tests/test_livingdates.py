@@ -18,12 +18,12 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 
 from gate import livingdates as ld
 from gate import runner
+import testsupport
 
 ISO = "2026" + "-11" + "-23"
 
@@ -33,11 +33,12 @@ ISO = "2026" + "-11" + "-23"
 FINISHED_PLAN = "/".join((".plans", "finished", "old-plan.md"))
 
 
-def _fixture_tree(files):
+def _fixture_tree(case, files):
     """A scratch tree: {relpath: text} written at runtime.
     Not a git tree — the enumeration's walk fallback is
     the form the scan takes there."""
-    root = tempfile.mkdtemp(prefix="gate-livingdates-")
+    root = testsupport.scratch_dir('gate-livingdates-')
+    case.addCleanup(testsupport.release, root)
     for relpath, text in files.items():
         full = os.path.join(root, relpath)
         os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -52,8 +53,8 @@ def _rules(rows):
 
 class SurfaceTests(unittest.TestCase):
     def scan_tree(self, files):
-        root = _fixture_tree(files)
-        self.addCleanup(shutil.rmtree, root, True)
+        root = _fixture_tree(self, files)
+        self.addCleanup(testsupport.release, root)
         return ld.scan(root)
 
     def test_dated_python_comment_fails(self):
@@ -204,8 +205,8 @@ def _git(root, *args):
 class TrackedPopulationTests(unittest.TestCase):
     def test_only_tracked_files_are_scanned(self):
         dated = f"shipped {ISO}\n"
-        root = _fixture_tree({})
-        self.addCleanup(shutil.rmtree, root, True)
+        root = _fixture_tree(self, {})
+        self.addCleanup(testsupport.release, root)
         _git(root, "init", "-q")
         Path(root, "tracked.md").write_text(dated, encoding="utf-8")
         _git(root, "add", "tracked.md")
@@ -232,9 +233,9 @@ class WiringTests(unittest.TestCase):
         self.assertIn("livingdates", runner.SCANNER_LEG_KINDS)
 
     def test_runner_dispatch_scans_the_repo_root(self):
-        root = _fixture_tree(
+        root = _fixture_tree(self, 
             {"note.md": "the cache warms before the gate reads it\n"})
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         pkg = runner.Package(
             name="gate", root=Path(root), decl={}, source=Path(root))
         leg = {"leg": "livingdates", "name": "repo living dates"}

@@ -20,14 +20,13 @@ exposes no monolith board producer.
 
 import json
 import os
-import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 
 from lib.writes import bundles as bundle_mod
 from lib import registry as reg
+import testsupport
 
 REPO = Path(__file__).resolve().parent.parent.parent
 PY = REPO / ".venv" / "bin" / "python"
@@ -80,7 +79,7 @@ def make_project(ws: Path, slug: str, name: str,
 class BoardPortionCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = Path(tempfile.mkdtemp(prefix="wb-board-"))
+        cls.tmp = Path(testsupport.scratch_dir('wb-board-'))
         ws = cls.tmp / "ws"
         ws.mkdir()
         cls.alpha = make_project(ws, "alpha", "Alpha", True)
@@ -110,7 +109,7 @@ class BoardPortionCase(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        shutil.rmtree(cls.tmp, ignore_errors=True)
+        testsupport.release(cls.tmp)
 
     def test_portion_shape_counts_and_review(self):
         p = self.out["alpha_board"]

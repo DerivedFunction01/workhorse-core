@@ -8,9 +8,9 @@ import importlib.util
 import json
 import os
 import sqlite3
-import tempfile
 import unittest
 from pathlib import Path
+import testsupport
 
 BIN = Path(__file__).resolve().parents[1] / "bin" / "gap-overview"
 SPEC = importlib.util.spec_from_loader(
@@ -199,7 +199,8 @@ def build_register_db(path):
 
 class GapOverviewCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        self.tmp = Path(testsupport.scratch_dir())
+        self.addCleanup(testsupport.release, self.tmp)
         self.addCleanup(self._cleanup_env)
         self._old_env = dict(os.environ)
         root = self.tmp / "proj"

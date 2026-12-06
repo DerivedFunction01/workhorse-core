@@ -13,6 +13,7 @@ import unittest.mock
 from pathlib import Path
 
 from evaluation import repos as repos_mod
+import testsupport
 
 _GIT_ENV = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1"}
 
@@ -38,7 +39,7 @@ def write(path, text):
 
 def make_repo(path, *, commits=1):
     path.mkdir(parents=True, exist_ok=True)
-    git(path, "init", "-b", "main")
+    testsupport.synthetic_repo_at(path)
     for i in range(commits):
         write(path / "file.txt", f"content {i}\n")
         git(path, "add", "file.txt")
@@ -49,9 +50,7 @@ def make_repo(path, *, commits=1):
 def make_tracked_pair(base):
     """(origin, clone): a bare origin with one commit and
     a clone tracking it, in sync."""
-    origin = base / "origin.git"
-    origin.mkdir(parents=True)
-    git(origin, "init", "--bare", "-b", "main")
+    origin = testsupport.synthetic_bare_repo_at(base / "origin.git")
     seed = base / "seed"
     make_repo(seed)
     git(seed, "remote", "add", "origin", str(origin))
@@ -239,9 +238,8 @@ class TestSummary(unittest.TestCase):
                           "commits": 1, "files": 0})
 
     def test_remote_without_upstream(self):
-        origin = self.root / "origin.git"
-        origin.mkdir(parents=True)
-        git(origin, "init", "--bare", "-b", "main")
+        origin = testsupport.synthetic_bare_repo_at(
+            self.root / "origin.git")
         repo = make_repo(self.root / "no-up")
         git(repo, "remote", "add", "origin", str(origin))
         s = self.summary("no-up")

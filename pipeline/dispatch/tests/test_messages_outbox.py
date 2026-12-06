@@ -13,7 +13,6 @@ message.
 import json
 import os
 import sqlite3
-import tempfile
 import threading
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -23,6 +22,7 @@ from unittest import mock
 
 from dispatch import messages as msg
 from dispatch import notify as notify_mod
+import testsupport
 
 
 def _plant_agent_author(case):
@@ -44,7 +44,8 @@ def _plant_agent_author(case):
 class OutboxCase(unittest.TestCase):
     def setUp(self):
         _plant_agent_author(self)
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-outbox-"))
+        self.tmp = Path(testsupport.scratch_dir('wb-outbox-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.db = self.tmp / "messages.db"
 
     def send_one(self, **kw):
@@ -194,7 +195,8 @@ class OutboxCase(unittest.TestCase):
 
 class NotifyCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-notify-"))
+        self.tmp = Path(testsupport.scratch_dir('wb-notify-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.db = self.tmp / "messages.db"
         msg.create_message(self.db, author="owner", send=True,
                            body="wake up", project_slug="alpha")

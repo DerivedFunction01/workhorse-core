@@ -10,15 +10,14 @@ per-project containment.
 """
 
 import os
-import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 
 from lib.derived import home as home_mod
 from lib import registry as reg
 from lib.discovery import sweep as sweep_mod
+import testsupport
 
 
 def git(cwd, *args):
@@ -87,7 +86,7 @@ def make_gamma(ws) -> Path:
 class TestHomeFeed(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = Path(tempfile.mkdtemp(prefix="wb-home-"))
+        cls.tmp = Path(testsupport.scratch_dir('wb-home-'))
         ws = cls.tmp / "ws"
         ws.mkdir()
         make_alpha(ws)
@@ -101,7 +100,7 @@ class TestHomeFeed(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        shutil.rmtree(cls.tmp, ignore_errors=True)
+        testsupport.release(cls.tmp)
 
     def test_alpha_row(self):
         row = self.rows["alpha"]

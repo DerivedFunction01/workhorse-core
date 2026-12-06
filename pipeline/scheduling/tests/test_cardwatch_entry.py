@@ -13,9 +13,7 @@ import hashlib
 import io
 import json
 import os
-import shutil
 import sys
-import tempfile
 import types
 import unittest
 
@@ -25,6 +23,7 @@ from cli.connector_token import apply_mint  # noqa: E402
 from ops.watches import card_watch  # noqa: E402
 from server import registry  # noqa: E402
 from server.serving import connector  # noqa: E402
+import testsupport
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENTRY_PATH = os.path.join(ROOT, "jobs", "card-watch.yaml")
@@ -33,8 +32,8 @@ FIXTURE_TOKEN = "fixture-token-for-the-card-watch-caller"
 
 class EntryFormTest(unittest.TestCase):
     def _load_entry(self):
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, tmp)
         jobs = os.path.join(tmp, "jobs")
         os.makedirs(jobs)
         with open(ENTRY_PATH, encoding="utf-8") as fh:
@@ -78,8 +77,8 @@ class EntryFormTest(unittest.TestCase):
 
 class CallerProvisioningTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.values = {"home": self.tmp,
                        "workspace_root": os.path.join(self.tmp, "ws")}
 
@@ -137,8 +136,8 @@ class ScopeRefusalTest(unittest.TestCase):
     reaches the bridge queue."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.home = os.path.join(self.tmp, "repo")
         os.makedirs(self.home)
         digest = hashlib.sha256(FIXTURE_TOKEN.encode()).hexdigest()

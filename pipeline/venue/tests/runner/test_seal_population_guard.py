@@ -37,6 +37,7 @@ import types
 from pathlib import Path
 
 import pytest
+import testsupport
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
@@ -77,9 +78,7 @@ def git(repo: Path, *args: str) -> None:
 
 
 def init_repo(root: Path) -> Path:
-    root.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
-    return root
+    return testsupport.synthetic_repo_at(root)
 
 
 def write_job(repo: Path, kind: str, name: str, manifest=None, files=None) -> Path:

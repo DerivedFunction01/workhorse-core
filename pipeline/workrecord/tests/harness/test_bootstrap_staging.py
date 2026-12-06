@@ -11,9 +11,9 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
+import testsupport
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = REPO_ROOT / "ops" / "bootstrap-staging.sh"
@@ -46,7 +46,8 @@ def _git(target: Path, *args: str) -> str:
 class TestBootstrapStaging(unittest.TestCase):
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-bootstrap-"))
+        self.tmp = Path(testsupport.scratch_dir('wb-bootstrap-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.target = self.tmp / "staging"
 
     def tearDown(self):

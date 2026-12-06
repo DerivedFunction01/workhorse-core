@@ -1,4 +1,3 @@
-import shutil
 import json
 import os
 import tempfile
@@ -10,12 +9,13 @@ from server import config as config_mod
 from server.firing.engine import Engine
 from server.serving.http import make_server
 from tests.helpers import T0, Clock, agent_yaml, make_home, write_body, write_entry
+import testsupport
 
 
 class ConfigTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
 
     def _resolve(self, file_text=None, env=None):
         path = os.path.join(self.tmp, "config.json")

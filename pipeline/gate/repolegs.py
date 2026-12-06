@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import argvidioms, foldercensus, importisolation, linecap
-from . import registerrequired, staticlegs, writeruniqueness
+from . import argvidioms, fixturehome, foldercensus, importisolation
+from . import linecap, registerrequired, staticlegs, writeruniqueness
 from .runner import LegOutcome, Package, census_config, load_families
 
 
@@ -70,6 +70,24 @@ def run_repo_writeruniqueness(repo_root: Path,
         print(line)
     return LegOutcome(
         name="repo writer uniqueness", ok=not failures,
+        code=0 if not failures else 1)
+
+
+def run_repo_fixturehome(repo_root: Path,
+                         packages: list[Package]) -> LegOutcome:
+    """The repo-scoped fixture-home leg: the shared
+    component over every tracked test source in the
+    tree, by default; fails on a fixture created outside
+    the unified home (pipeline/testsupport.py) or on a
+    stale recorded exception."""
+    exceptions = repo_leg_config(
+        packages, "repofixturehome").get("exceptions", [])
+    rows, failures, scanned = fixturehome.scan(
+        repo_root, repo_root, exceptions, tracked=True)
+    for line in fixturehome.render(rows, failures, scanned):
+        print(line)
+    return LegOutcome(
+        name="repo fixture home", ok=not failures,
         code=0 if not failures else 1)
 
 

@@ -9,21 +9,20 @@ absolute path, a native DuckDB file, and both caps
 cross join.
 """
 
-import shutil
-import tempfile
 import unittest
 from pathlib import Path
 
 from evaluation.datasets import console as console_mod
 from evaluation.datasets import DatasetError
+import testsupport
 
 
 class ConsoleCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = Path(tempfile.mkdtemp(prefix="wb-console-"))
-        cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
+        cls.tmp = Path(testsupport.scratch_dir('wb-console-'))
+        cls.addClassCleanup(testsupport.release, cls.tmp)
         root = cls.tmp
         (root / "people.csv").write_text(
             "name,age\nada,36\ngrace,85\nalan,41\n"

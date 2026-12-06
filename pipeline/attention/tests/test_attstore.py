@@ -23,11 +23,11 @@ import json
 import os
 import shutil
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 from attention.infra import attstore
+import testsupport
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "held-state.json"
 
@@ -58,8 +58,8 @@ def census(state) -> dict:
 
 class MigrationTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="registry-attstore-"))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = Path(testsupport.scratch_dir('registry-attstore-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.copy = self.tmp / "state.json"
         shutil.copyfile(FIXTURE, self.copy)
 
@@ -110,8 +110,8 @@ class PinnedLoaderTests(unittest.TestCase):
     with registry counts identical to the S1 validation."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="registry-pinned-"))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = Path(testsupport.scratch_dir('registry-pinned-'))
+        self.addCleanup(testsupport.release, self.tmp)
         root = os.environ["ATTENTION_PIN_ROOT"]
         if root not in sys.path:
             sys.path.insert(0, root)

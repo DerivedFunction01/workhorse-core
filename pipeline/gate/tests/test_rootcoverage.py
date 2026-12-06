@@ -25,7 +25,6 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -49,7 +48,6 @@ def _scratch_repo():
     """A fixture git repo: package aa declares a
     portability leg, package bb does not; docs/, apps/
     and a root file sit outside pipeline/."""
-    root = Path(tempfile.mkdtemp(prefix="gate-rootcov-"))
     files = {
         "pipeline/aa/gate.json": json.dumps({
             "package": "aa",
@@ -63,11 +61,7 @@ def _scratch_repo():
         "apps/app.ts": "export {};\n",
         "top.py": "z = 1\n",
     }
-    for relpath, content in files.items():
-        path = root / relpath
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    root = testsupport.synthetic_repo("gate-rootcov-", files=files)
     subprocess.run(["git", "add", "-A"], cwd=root, check=True)
     return root
 

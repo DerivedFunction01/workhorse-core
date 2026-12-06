@@ -8,14 +8,13 @@ real git repo + linked worktree whose .plans/ differ.
 """
 
 import os
-import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 
 from lib.derived import active as active_mod
 from lib.derived import worktrees as wt_mod
+import testsupport
 
 
 def git(cwd, *args):
@@ -55,12 +54,12 @@ def write_bundle(plans: Path, bundle_id: str, *,
 
 class ResolutionCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-active-"))
+        self.tmp = testsupport.scratch_dir("wb-active-")
         self.plans = self.tmp / ".plans"
         self.plans.mkdir()
 
     def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        testsupport.release(self.tmp)
 
     def test_unique_in_progress(self):
         write_bundle(self.plans, "2026-10-25-alpha",
@@ -185,12 +184,10 @@ class ResolutionCase(unittest.TestCase):
 
 class PerWorktreeCase(unittest.TestCase):
     def test_each_worktree_reads_its_own_plans(self):
-        tmp = Path(tempfile.mkdtemp(prefix="wb-active-wt-"))
-        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
-        root = tmp / "proj"
-        root.mkdir()
+        tmp = testsupport.scratch_dir("wb-active-wt-")
+        self.addCleanup(testsupport.release, tmp)
+        root = testsupport.synthetic_repo_at(tmp / "proj")
         (root / "README.md").write_text("x\n")
-        git(root, "init", "-b", "main")
         git(root, "add", ".")
         git(root, "commit", "-m", "base")
         main_plans = root / ".plans"

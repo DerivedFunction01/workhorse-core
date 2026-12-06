@@ -1,10 +1,9 @@
-import shutil
 import json
 import os
 import sys
-import tempfile
 import unittest
 from datetime import datetime, timezone
+import testsupport
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -25,8 +24,8 @@ def record(rid, tool, caller, args=None, status="queued"):
 
 class BridgeWakeCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.bridge = os.path.join(self.tmp, "bridge")
         self.state = os.path.join(self.tmp, "state")
         os.makedirs(self.bridge)

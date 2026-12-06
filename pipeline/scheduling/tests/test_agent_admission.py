@@ -12,11 +12,9 @@ works the pings; a placeholder value fails the same way.
 Liveness: census names, by job, an agent job whose due
 ping stands unclaimed past two of its cadences.
 """
-import shutil
 import contextlib
 import io
 import os
-import tempfile
 import unittest
 from datetime import timedelta
 from unittest import mock
@@ -26,6 +24,7 @@ from dispatch.ledger import iso
 from server import registry
 from tests.helpers import (T0, agent_yaml, make_home, scripted_yaml,
                            seed_tracked_fleet, write_body, write_entry)
+import testsupport
 
 PKG_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -36,8 +35,8 @@ def _load(tmp):
 
 class AdmissionCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         make_home(self.tmp)
         self.script = os.path.join(self.tmp, "job.py")
         with open(self.script, "w", encoding="utf-8") as fh:
@@ -116,8 +115,8 @@ class LivenessCase(unittest.TestCase):
     the census verb that surfaces it."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         make_home(self.tmp)
         self.script = os.path.join(self.tmp, "job.py")
         with open(self.script, "w", encoding="utf-8") as fh:
@@ -204,8 +203,8 @@ class LiveCensusCase(unittest.TestCase):
     neither the fleet nor the refusals."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.tracked_ids = seed_tracked_fleet(self.tmp, PKG_ROOT)
         self.entries, self.errors = _load(self.tmp)
 

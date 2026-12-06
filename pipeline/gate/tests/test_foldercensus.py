@@ -1,7 +1,6 @@
 """The folder census: counts over a fixture tree, the
 warn/fail thresholds, and the family exemption (exact and
 subtree declarations)."""
-import shutil
 import unittest
 
 from gate import foldercensus
@@ -80,12 +79,11 @@ class ScanTests(unittest.TestCase):
         import subprocess
         import tempfile
         from pathlib import Path
-        root = Path(tempfile.mkdtemp(prefix="gate-census-"))
-        self.addCleanup(shutil.rmtree, root, True)
+        root = testsupport.synthetic_repo("gate-census-")
+        self.addCleanup(testsupport.release, root)
         (root / "pkg").mkdir()
         for i in range(17):
             (root / "pkg" / f"m{i:02d}.py").write_text("x = 1\n")
-        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
         subprocess.run(["git", "add", "-A"], cwd=root, check=True)
         rows, failures = foldercensus.scan(
             root, [], warn=16, fail=24)
@@ -96,12 +94,11 @@ class ScanTests(unittest.TestCase):
         import subprocess
         import tempfile
         from pathlib import Path
-        root = Path(tempfile.mkdtemp(prefix="gate-census-untracked-"))
-        self.addCleanup(shutil.rmtree, root, True)
+        root = testsupport.synthetic_repo("gate-census-untracked-")
+        self.addCleanup(testsupport.release, root)
         (root / "pkg").mkdir()
         for i in range(17):
             (root / "pkg" / f"m{i:02d}.py").write_text("x = 1\n")
-        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
         # Nothing staged: the tracked population is empty,
         # so the census reports no folder at the warn line.
         rows, failures = foldercensus.scan(

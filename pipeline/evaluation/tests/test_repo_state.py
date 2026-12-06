@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from evaluation import repo_state
+import testsupport
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -49,8 +50,8 @@ def at(minutes):
 
 class RegistryCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = Path(testsupport.scratch_dir())
+        self.addCleanup(testsupport.release, self.tmp)
         self.path = self.tmp / "registry.json"
         self.root_a = self.tmp / "alpha"
         self.root_a.mkdir()
@@ -192,8 +193,8 @@ class RegistryCase(unittest.TestCase):
 
 class HistoryCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = Path(testsupport.scratch_dir())
+        self.addCleanup(testsupport.release, self.tmp)
         self.path = self.tmp / "history.jsonl"
 
     def lines(self):
@@ -296,8 +297,8 @@ class RecordHistoryIndexCase(unittest.TestCase):
     distinct paths keep distinct indexes."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = Path(testsupport.scratch_dir())
+        self.addCleanup(testsupport.release, self.tmp)
         self.path = self.tmp / "history.jsonl"
 
     def lines(self, path=None):
@@ -450,8 +451,8 @@ def legacy_line(**over):
 
 class ImportCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = Path(testsupport.scratch_dir())
+        self.addCleanup(testsupport.release, self.tmp)
 
     def write_json(self, name, obj):
         path = self.tmp / name
@@ -525,8 +526,8 @@ class RealStateImportCase(unittest.TestCase):
         hist = self.SIBLING / "history.jsonl"
         if not (reg.is_file() and hist.is_file()):
             self.skipTest("legacy state files not present")
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = Path(testsupport.scratch_dir())
+        self.addCleanup(testsupport.release, self.tmp)
         self.reg = self.tmp / "registry.json"
         self.hist = self.tmp / "history.jsonl"
         shutil.copy(reg, self.reg)

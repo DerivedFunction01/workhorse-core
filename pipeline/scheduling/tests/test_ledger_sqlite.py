@@ -1,20 +1,19 @@
-import shutil
 import hashlib
 import json
 import os
-import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
 from dispatch.ledger import Ledger, canonical_line
+import testsupport
 
 UTC = timezone.utc
 
 
 class LedgerSqliteTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.ledger = Ledger(self.tmp)
 
     def test_record_read_all_round_trip(self):

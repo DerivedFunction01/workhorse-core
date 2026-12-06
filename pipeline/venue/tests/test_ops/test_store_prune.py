@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
+import testsupport
 
 REPO = Path(__file__).resolve().parent.parent.parent
 SCRIPT = REPO / "ops" / "store_prune.py"
@@ -292,7 +293,7 @@ def test_tracked_file_in_a_terminal_job_dir_is_untouched(tmp_path):
     job = root / "adapters" / "colab" / "jobs" / "tracked-job"
     _write(job / "wrap-payload.bin", age_s=72 * 3600)    # tracked below: a definition, not a payload
     _write(job / "loose.bin", age_s=72 * 3600)           # untracked control: chosen
-    subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
+    testsupport.synthetic_repo_at(root)
     subprocess.run(["git", "-C", str(root), "add", "adapters/colab/jobs/tracked-job/wrap-payload.bin"], check=True)
     chosen = _plan_paths(root)
     assert "adapters/colab/jobs/tracked-job/wrap-payload.bin" not in chosen

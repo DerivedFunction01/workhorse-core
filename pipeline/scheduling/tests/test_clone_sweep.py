@@ -7,12 +7,11 @@ is the production 3600s.
 """
 import json
 import os
-import shutil
-import tempfile
 import unittest
 from datetime import datetime, timezone
 
 from ops.watches import clone_sweep as sweep
+import testsupport
 
 NOW = datetime(2026, 11, 17, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -86,8 +85,8 @@ class StampCase(unittest.TestCase):
 
 class SweepCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="clone-sweep-test-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir('clone-sweep-test-')
+        self.addCleanup(testsupport.release, self.tmp)
         self.root = os.path.join(self.tmp, "tmp-gate")
         os.makedirs(self.root)
 
@@ -181,8 +180,8 @@ class SweepCase(unittest.TestCase):
 
 class ProbeCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="clone-sweep-probe-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir('clone-sweep-probe-')
+        self.addCleanup(testsupport.release, self.tmp)
         self.root = os.path.join(self.tmp, "tmp-gate")
         os.makedirs(self.root)
 

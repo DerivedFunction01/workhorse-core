@@ -1,19 +1,18 @@
-import shutil
 import json
 import os
-import tempfile
 import unittest
 from datetime import timedelta
 
 from dispatch.ledger import Ledger
 from dispatch.outbox import Outbox
 from tests.helpers import T0
+import testsupport
 
 
 class OutboxTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.ledger = Ledger(self.tmp)
         self.outbox = Outbox(self.tmp, self.ledger)
 

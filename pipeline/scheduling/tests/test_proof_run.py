@@ -7,13 +7,12 @@ level too deep when home is the scheduling root — which made
 every ${WS}-anchored entry unproofable: its argv resolved
 into the pipeline dir instead of the workspace.
 """
-import shutil
 import importlib.util
 import os
-import tempfile
 import unittest
 
 from server import registry
+import testsupport
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPEC = importlib.util.spec_from_file_location(
@@ -34,8 +33,8 @@ class ProofAnchorsTests(unittest.TestCase):
             os.path.dirname(proof_run.paths.WORKSPACE_ROOT))
 
     def test_ws_anchored_entry_argv_expands_against_workspace_root(self):
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, True)
+        tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, tmp)
         jobs = os.path.join(tmp, "jobs")
         os.makedirs(jobs)
         text = (

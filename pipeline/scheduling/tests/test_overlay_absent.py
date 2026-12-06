@@ -10,14 +10,13 @@ missing body however the overlay stands."""
 import contextlib
 import io
 import os
-import shutil
-import tempfile
 import unittest
 from unittest import mock
 
 from cli import registry_cmds
 from server import registry
 from tests.helpers import agent_yaml, scripted_yaml, write_entry
+import testsupport
 
 
 class OverlayAbsentLoadCase(unittest.TestCase):
@@ -25,8 +24,8 @@ class OverlayAbsentLoadCase(unittest.TestCase):
     jobs/ dir and NO bodies/ dir — the clean-clone shape."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.jobs = os.path.join(self.tmp, "jobs")
         os.makedirs(self.jobs)
         self.script = os.path.join(self.tmp, "job.py")
@@ -93,8 +92,8 @@ class OverlayAbsentVerbCase(unittest.TestCase):
     the clean-clone shape; real errors still fail them."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.jobs = os.path.join(self.tmp, "jobs")
         os.makedirs(self.jobs)
         write_entry(self.tmp, "job-b", agent_yaml("job-b"))

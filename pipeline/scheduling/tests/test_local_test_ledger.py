@@ -1,9 +1,9 @@
-import shutil
 import os
 import tempfile
 import unittest
 
 from ops.watches import local_test_watch as watch
+import testsupport
 
 WS = "ws"
 REPO = "ws/programme-b-wt-addressunit"
@@ -15,8 +15,8 @@ class LedgerConsultCase(unittest.TestCase):
     matches strictly against a scratch ledger."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.old = watch.STATE
         watch.STATE = os.path.join(self.tmp, "state.json")
         self.old_disp = watch.DISPOSITIONS

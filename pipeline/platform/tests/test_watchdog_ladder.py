@@ -93,10 +93,10 @@ restore window, one attempt per repair episode:
 import os
 import shutil
 import subprocess
-import tempfile
 import time
 import unittest
 from pathlib import Path
+import testsupport
 
 OPS_DIR = Path(__file__).resolve().parents[1] / "ops"
 
@@ -183,8 +183,7 @@ class WatchdogLadderTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = Path(tempfile.mkdtemp(
-            prefix="watchdog-ladder-"))
+        cls.tmp = Path(testsupport.scratch_dir('watchdog-ladder-'))
         cls.root = cls.tmp / "repo"
         cls.ops = (cls.root / "pipeline" / "platform"
                    / "ops")
@@ -228,7 +227,7 @@ class WatchdogLadderTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        shutil.rmtree(cls.tmp, ignore_errors=True)
+        testsupport.release(cls.tmp)
 
     @classmethod
     def _env(cls):

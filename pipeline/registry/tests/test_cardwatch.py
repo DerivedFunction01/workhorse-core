@@ -51,9 +51,7 @@ timing assertions. Every fixture is fictional.
 import ast
 import importlib
 import json
-import shutil
 import sys
-import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -70,6 +68,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from attention.infra import attstore  # noqa: E402
 from registry.cards import cardsource, cardwatch  # noqa: E402
 from registry.cards import cardwatch_fakes as fakes  # noqa: E402
+import testsupport
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 WAIT_CLASSES = (REPO_ROOT / "contracts" / "fixtures" /
@@ -155,8 +154,8 @@ def served_today(state):
 
 class SurfacingCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="registry-cardwatch-"))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = Path(testsupport.scratch_dir('registry-cardwatch-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.store = cardwatch.WorkbenchStore(self.tmp / "attention.db")
         self.clock = fakes.FakeClock()
         state = attstore.empty_state()
@@ -381,8 +380,8 @@ def _at(stamp):
 
 class SpineCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="registry-cardwatch-"))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = Path(testsupport.scratch_dir('registry-cardwatch-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.path = self.tmp / "attention.db"
         self.store = cardwatch.WorkbenchStore(self.path)
         state = attstore.empty_state()

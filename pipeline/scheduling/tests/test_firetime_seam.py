@@ -38,6 +38,7 @@ from server.firing.engine import Engine
 from tests.helpers import (T0, Clock, make_home, scripted_yaml,
                            seed_specimen_knob_entry, seed_tracked_fleet,
                            write_entry, write_script)
+import testsupport
 
 PKG_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GB = 1024 ** 3
@@ -104,8 +105,8 @@ class DeclarationTests(unittest.TestCase):
         # The tracked fleet, seeded into a fixture home (the
         # bodies its entries reference are instance data and
         # are stubbed by the seed) — never the live registry.
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, tmp)
         seed_tracked_fleet(tmp, PKG_ROOT)
         seed_specimen_knob_entry(tmp)
         return registry.load_dir(os.path.join(tmp, "jobs"), tmp)
@@ -200,8 +201,8 @@ class BuildEnvTests(unittest.TestCase):
 
 class SavePreservesMappingTests(unittest.TestCase):
     def test_save_rewrite_keeps_env_and_the_new_value_resolves(self):
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, tmp)
         values, _sources = make_home(tmp)
         write_entry(tmp, "job-cfg",
                     scripted_yaml("job-cfg", "/bin/true",
@@ -249,8 +250,8 @@ class StorageWatchVerdictTests(unittest.TestCase):
     engine would deliver (low 70 / critical 55 GB)."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.frees = {"/fakehome": 80 * GB, "/faketmp": 512 * MB}
         self.env = {
             "STORAGE_WATCH_STATE_DIR": os.path.join(self.tmp, "state"),
@@ -299,8 +300,8 @@ class EngineFireTests(unittest.TestCase):
     CRITICAL at the saved ones, with no restart anywhere."""
 
     def test_saved_tiers_govern_the_next_fire(self):
-        root = tempfile.mkdtemp(dir=os.path.expanduser("~"))
-        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        root = testsupport.scratch_dir(root=os.path.expanduser("~"))
+        self.addCleanup(testsupport.release, root)
         values, _sources = make_home(root)
         clock = Clock(T0)
         shutil.copy(os.path.join(PKG_ROOT, "ops", "watches", "storage_watch.py"),
@@ -392,8 +393,8 @@ class MemoryWatchdogDeliveryTests(unittest.TestCase):
     delivers the saved values to the process."""
 
     def test_fire_delivers_the_saved_topic_thresholds(self):
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, tmp)
         values, _sources = make_home(tmp)
         clock = Clock(T0)
         marker = os.path.join(tmp, "seen.txt")
@@ -452,7 +453,7 @@ class HarnessTransportResolutionTests(unittest.TestCase):
     None — the fail-closed send gate."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
+        self.tmp = testsupport.scratch_dir()
         self.store_path = os.path.join(self.tmp, "registry.json")
         data = {
             "version": 1,
@@ -478,7 +479,7 @@ class HarnessTransportResolutionTests(unittest.TestCase):
             json.dump(data, fh)
 
     def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        testsupport.release(self.tmp)
 
     def _transport(self, harness_id):
         env = {"PIPELINE_REGISTRY_STORE": self.store_path}

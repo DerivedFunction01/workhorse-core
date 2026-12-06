@@ -23,6 +23,7 @@ from pathlib import Path
 from lib import drain as drain_mod
 from lib.plans import bundles as parser
 from lib.writes import bundles as bundle_mod
+import testsupport
 
 NOW = 1795000000  # fixed fake clock for the trim passes
 
@@ -109,12 +110,7 @@ def _init_repo(path):
     main-checkout resolution lands on the fixture itself
     and never on an ambient repo the temp dir might sit
     inside."""
-    subprocess.run(["git", "init", str(path)],
-                   check=True, capture_output=True, text=True)
-    subprocess.run(
-        ["git", "-C", str(path), "symbolic-ref", "HEAD",
-         "refs/heads/main"],
-        check=True, capture_output=True, text=True)
+    testsupport.synthetic_repo_at(path)
 
 
 class TailRaiseTests(unittest.TestCase):
@@ -310,10 +306,7 @@ def _touch_tree(tree, epoch):
 def _fixture_repo(ws):
     """ws/repo-a (main) + ws/repo-a-wt1..wt4, activity
     staggered oldest wt1 → newest wt4."""
-    repo = ws / "repo-a"
-    repo.mkdir(parents=True)
-    _git(repo, "init")
-    _git(repo, "symbolic-ref", "HEAD", "refs/heads/main")
+    repo = testsupport.synthetic_repo_at(ws / "repo-a")
     (repo / "base.txt").write_text("base\n", encoding="utf-8")
     _git(repo, "add", ".")
     _git(repo, "commit", "-m", "base", epoch=BASE_EPOCH)

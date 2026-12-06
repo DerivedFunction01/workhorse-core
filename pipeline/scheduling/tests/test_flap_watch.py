@@ -1,6 +1,7 @@
 import unittest
 
 from ops.flap import flap_watch
+import testsupport
 
 
 def sample(verdict, placement="placed", denied=None):
@@ -43,14 +44,15 @@ class StateCase(unittest.TestCase):
         import shutil
         import tempfile
         old = flap_watch.STATE
-        scratch = tempfile.mkdtemp()
+        scratch = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, scratch)
         try:
             flap_watch.STATE = os.path.join(
                 scratch, "nope.json")
             self.assertEqual(flap_watch.load_state(), {"arms": {}})
         finally:
             flap_watch.STATE = old
-            shutil.rmtree(scratch, ignore_errors=True)
+            testsupport.release(scratch)
 
 
 if __name__ == "__main__":

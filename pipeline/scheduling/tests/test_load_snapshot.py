@@ -1,11 +1,10 @@
-import shutil
 import json
 import os
-import tempfile
 import unittest
 
 from ops.watches import load_snapshot
 from ops.watches import proc_sample
+import testsupport
 
 TICKS = proc_sample.ticks_per_second()
 PAGE_KB = proc_sample.page_size() // 1024
@@ -59,8 +58,8 @@ def row(pid, ticks, cwd, argv, starttime=None):
 
 class ProcSampleCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.proc = os.path.join(self.tmp, "proc")
         write_proc(self.proc)
 
@@ -101,8 +100,8 @@ class ProcSampleCase(unittest.TestCase):
 
 class LoadSnapshotCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.proc = os.path.join(self.tmp, "proc")
         write_proc(self.proc)
         self.workspace = os.path.join(self.tmp, "ws")

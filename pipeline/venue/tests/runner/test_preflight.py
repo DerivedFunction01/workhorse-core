@@ -17,6 +17,7 @@ seconds — and a sound manifest passes untouched.
 import subprocess
 import sys
 from pathlib import Path
+import testsupport
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
@@ -85,7 +86,7 @@ class FakeRegistry:
 
 
 def git_head(path: Path) -> str:
-    subprocess.run(["git", "init", "-q", str(path)], check=True)
+    testsupport.synthetic_repo_at(path)
     (path / "f.txt").write_text("x\n")
     subprocess.run(["git", "-C", str(path), "-c", "user.name=T", "-c", "user.email=t@t", "add", "."], check=True)
     subprocess.run(["git", "-C", str(path), "-c", "user.name=T", "-c", "user.email=t@t", "commit", "-q", "-m", "one"], check=True)

@@ -8,15 +8,14 @@ NEVER diffed at any mode; a plan-declared file that is
 git-ignored earns the warning.
 """
 
-import shutil
 import os
 import subprocess
-import tempfile
 import time
 import unittest
 from pathlib import Path
 
 from evaluation import diffs
+import testsupport
 
 PAST = "2026-10-20T12:00:00+00:00"
 
@@ -38,11 +37,9 @@ def git(cwd, *args, date=None):
 
 class GroupsCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-diffg-"))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-b", "main")
+        self.tmp = testsupport.scratch_dir("wb-diffg-")
+        self.addCleanup(testsupport.release, self.tmp)
+        self.repo = testsupport.synthetic_repo_at(self.tmp / "repo")
         (self.repo / ".gitignore").write_text(
             "ignored.log\n.env\n")
         (self.repo / "a.txt").write_text("one\ntwo\n")

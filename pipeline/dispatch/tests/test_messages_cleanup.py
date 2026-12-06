@@ -9,12 +9,12 @@ done first, idempotence, and the manual purge controls.
 """
 
 import sqlite3
-import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from dispatch import messages as msg
+import testsupport
 
 NOW = datetime(2026, 10, 25, 12, 0, tzinfo=timezone.utc)
 
@@ -25,7 +25,8 @@ def iso(dt):
 
 class CleanupCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-clean-"))
+        self.tmp = Path(testsupport.scratch_dir('wb-clean-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.db = self.tmp / "messages.db"
 
     def make(self, **kw):

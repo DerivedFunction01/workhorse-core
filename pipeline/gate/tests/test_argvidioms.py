@@ -16,11 +16,10 @@ over a fixture tree. Specimen sources are written at
 runtime into scratch trees so no tracked file carries
 a violating idiom for the scan to find."""
 import os
-import shutil
-import tempfile
 import unittest
 
 from gate import argvidioms as ai
+import testsupport
 
 
 def kinds(findings):
@@ -176,8 +175,9 @@ class ExceptionDisciplineTests(unittest.TestCase):
         self.assertEqual(failures, [])
 
 
-def _fixture_tree(files):
-    root = tempfile.mkdtemp(prefix="gate-argvidioms-")
+def _fixture_tree(case, files):
+    root = testsupport.scratch_dir('gate-argvidioms-')
+    case.addCleanup(testsupport.release, root)
     for relpath, source in files.items():
         full = os.path.join(root, relpath)
         os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -188,13 +188,13 @@ def _fixture_tree(files):
 
 class FixtureTreeScanTests(unittest.TestCase):
     def test_clean_tree_passes(self):
-        root = _fixture_tree({
+        root = _fixture_tree(self, {
             "tool.py": (
                 "import argparse\n"
                 "parser = argparse.ArgumentParser(allow_abbrev=False)\n"),
             "run.sh": "#!/usr/bin/env bash\necho go\n",
         })
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         rows, failures, scanned = ai.scan(root, root)
         self.assertEqual(failures, [])
         self.assertEqual(scanned, 2)
@@ -203,10 +203,10 @@ class FixtureTreeScanTests(unittest.TestCase):
             ["argv-idioms: ok (2 files scanned)"])
 
     def test_specimen_fails_by_name_content_never_printed(self):
-        root = _fixture_tree({
+        root = _fixture_tree(self, {
             "tool.py": "caller = \"--caller\" in argv\n",
         })
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         rows, failures, scanned = ai.scan(root, root)
         self.assertEqual(
             failures, [("tool.py", 1, "membership-flag-test", None)])
@@ -219,7 +219,7 @@ class FixtureTreeScanTests(unittest.TestCase):
         # The plan's seeded-idiom proof: a hand-rolled
         # take planted in a scratch tree fails; a file
         # consuming the unified module passes.
-        root = _fixture_tree({
+        root = _fixture_tree(self, {
             "legacy.py": (
                 "def main(argv):\n"
                 "    return argv[argv.index(\"--max\") + 1]\n"),
@@ -228,7 +228,7 @@ class FixtureTreeScanTests(unittest.TestCase):
                 "def main(argv):\n"
                 "    return uargv.parse_only(DECL, argv)\n"),
         })
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         rows, failures, scanned = ai.scan(root, root)
         self.assertEqual(
             failures, [("legacy.py", 2, "index-flag-extraction", None)])

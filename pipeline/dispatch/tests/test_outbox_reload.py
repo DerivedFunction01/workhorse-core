@@ -6,13 +6,13 @@ terminal pings past the retention horizon while pending
 and recent terminal pings stay.
 """
 
-import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
 import dispatch.outbox as outbox_mod
 from dispatch.outbox import Outbox
 from dispatch.stateio import write_json
+import testsupport
 
 UTC = timezone.utc
 
@@ -37,7 +37,8 @@ def _ping(pid, state, created, acked_at=None):
 
 class ReloadKeyingTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="dispatch-outbox-reload-")
+        self.tmp = testsupport.scratch_dir('dispatch-outbox-reload-')
+        self.addCleanup(testsupport.release, self.tmp)
         self.outbox = Outbox(self.tmp)
 
     def test_unchanged_file_is_not_reread(self):
@@ -67,7 +68,8 @@ class ReloadKeyingTests(unittest.TestCase):
 
 class TerminalRetentionTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="dispatch-outbox-retention-")
+        self.tmp = testsupport.scratch_dir('dispatch-outbox-retention-')
+        self.addCleanup(testsupport.release, self.tmp)
         self.outbox = Outbox(self.tmp)
 
     def test_save_prunes_expired_terminal_pings_only(self):

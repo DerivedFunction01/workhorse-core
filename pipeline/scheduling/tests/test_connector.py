@@ -4,15 +4,14 @@ their in-tree cores, and the bridge queue lifecycle."""
 import hashlib
 import json
 import os
-import shutil
 import sys
-import tempfile
 import types
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from server.serving import connector
+import testsupport
 
 TOKENS = {"venue": "tok-venue", "writer": "tok-writer", "bridge": "tok-bridge",
           "sender": "tok-sender"}
@@ -27,8 +26,8 @@ class FakeOutbox:
 
 class ConnectorCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.home = os.path.join(self.tmp, "repo")
         self.ws = os.path.join(self.tmp, "ws")
         os.makedirs(os.path.join(self.home, "bodies"))
@@ -316,8 +315,8 @@ class WatcherCallerScopeTests(unittest.TestCase):
     TOKEN = "tok-card-watch"
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.home = os.path.join(self.tmp, "repo")
         os.makedirs(os.path.join(self.home, "bodies"))
         os.makedirs(os.path.join(self.home, "ops"))

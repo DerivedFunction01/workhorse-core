@@ -1,10 +1,9 @@
-import shutil
 import json
 import os
-import tempfile
 import unittest
 
 from ops.watches import load_venue_watch as watch
+import testsupport
 
 LIVENESS = """id: venue-liveness-{full}
 title: 'Liveness check - Colab session {full}'
@@ -48,8 +47,8 @@ def row(pid, ticks, cwd, argv):
 
 class LoadVenueWatchCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.jobs = os.path.join(self.tmp, "jobs")
         self.workspace = os.path.join(self.tmp, "ws")
         self.repo = os.path.join(self.workspace, "repo-a")

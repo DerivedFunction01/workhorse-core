@@ -15,11 +15,10 @@ sources and fixture data, written at runtime into
 scratch trees; the live tree's state is never read.
 """
 import os
-import shutil
-import tempfile
 import unittest
 
 from gate import dateuniqueness as du
+import testsupport
 
 PARSE_COPY = (
     "def parse_iso(text):\n"
@@ -216,11 +215,12 @@ class ScopeClassTests(unittest.TestCase):
         self.assertEqual(failures, [])
 
 
-def _fixture_tree(files):
+def _fixture_tree(case, files):
     """A scratch package tree: {relpath: source} written
     at runtime. Not a git tree — the enumeration's walk
     fallback is the form the scan takes there."""
-    root = tempfile.mkdtemp(prefix="gate-dateuniqueness-")
+    root = testsupport.scratch_dir('gate-dateuniqueness-')
+    case.addCleanup(testsupport.release, root)
     for relpath, source in files.items():
         full = os.path.join(root, relpath)
         os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -231,7 +231,7 @@ def _fixture_tree(files):
 
 class FixtureTreeScanTests(unittest.TestCase):
     def test_clean_tree_passes(self):
-        root = _fixture_tree({
+        root = _fixture_tree(self, {
             "store.py": (
                 "def sort_key(record):\n"
                 "    parsed = datetime.fromisoformat("
@@ -242,7 +242,7 @@ class FixtureTreeScanTests(unittest.TestCase):
                 "    with open(path, 'w') as fh:\n"
                 "        fh.write(text)\n"),
         })
-        self.addCleanup(shutil.rmtree, root, True)
+        self.addCleanup(testsupport.release, root)
         rows, failures, scanned = du.scan(root, root)
         self.assertEqual(failures, [])
         self.assertEqual(scanned, 2)
@@ -251,8 +251,8 @@ class FixtureTreeScanTests(unittest.TestCase):
             ["date-uniqueness: ok (2 files scanned)"])
 
     def test_specimen_fails_by_name_content_never_printed(self):
-        root = _fixture_tree({"store.py": PARSE_COPY})
-        self.addCleanup(shutil.rmtree, root, True)
+        root = _fixture_tree(self, {"store.py": PARSE_COPY})
+        self.addCleanup(testsupport.release, root)
         rows, failures, scanned = du.scan(root, root)
         self.assertEqual(
             failures, [("store.py", 1, "parse-copy", None)])

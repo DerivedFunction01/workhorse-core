@@ -1,6 +1,4 @@
-import shutil
 import os
-import tempfile
 import unittest
 from datetime import timedelta
 
@@ -8,12 +6,13 @@ from server.firing.engine import Engine
 from server.serving import api
 from tests.helpers import (T0, Clock, agent_yaml, make_home, scripted_yaml,
                            write_body, write_entry)
+import testsupport
 
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.values, self.sources = make_home(self.tmp)
         self.clock = Clock(T0)
 
@@ -142,8 +141,8 @@ class AgentActivityCase(unittest.TestCase):
     never produce `run` records."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.values, self.sources = make_home(self.tmp)
         self.clock = Clock(T0)
         write_body(self.tmp, "job-b")

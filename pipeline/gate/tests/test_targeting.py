@@ -1,9 +1,7 @@
 """Targeting: the AST lineage over a scratch package, the
 change classifier, and the prose-only filter (the git
 cases build a real scratch repo)."""
-import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,6 +9,7 @@ from gate.targeting.gitdiff import (GitStatusSnapshot,
                                     PackageLayout, classify)
 from gate.targeting.lineage import LineageGraph
 from gate.targeting.prose import is_prose_only, prose_only_python_files
+import testsupport
 
 
 def _write(path: Path, text: str) -> None:
@@ -20,8 +19,8 @@ def _write(path: Path, text: str) -> None:
 
 class LineageTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="gate-lineage-"))
-        self.addCleanup(shutil.rmtree, self.root, True)
+        self.root = testsupport.scratch_dir("gate-lineage-")
+        self.addCleanup(testsupport.release, self.root)
         _write(self.root / "pkg" / "__init__.py", "")
         _write(self.root / "pkg" / "core.py", "VALUE = 1\n")
         _write(self.root / "pkg" / "uses.py",
@@ -101,8 +100,8 @@ class ProseTests(unittest.TestCase):
         self.assertFalse(is_prose_only(base, logic))
 
     def test_prose_only_files_against_head(self):
-        root = Path(tempfile.mkdtemp(prefix="gate-prose-"))
-        self.addCleanup(shutil.rmtree, root, True)
+        root = testsupport.synthetic_repo("gate-prose-")
+        self.addCleanup(testsupport.release, root)
         _write(root / "mod.py", '"""One."""\n\nVALUE = 1\n')
         env = {"GIT_CONFIG_NOSYSTEM": "1",
                "GIT_AUTHOR_NAME": "gate-test",
@@ -111,8 +110,6 @@ class ProseTests(unittest.TestCase):
                "GIT_COMMITTER_EMAIL": "gate-test@localhost"}
         import os
         full_env = {**os.environ, **env}
-        subprocess.run(["git", "init", "-q"], cwd=root,
-                       env=full_env, check=True)
         subprocess.run(["git", "add", "mod.py"], cwd=root,
                        env=full_env, check=True)
         subprocess.run(["git", "commit", "-qm", "base"], cwd=root,

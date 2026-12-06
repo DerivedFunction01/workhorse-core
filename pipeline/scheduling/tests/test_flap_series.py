@@ -1,10 +1,9 @@
-import shutil
 import json
 import os
-import tempfile
 import unittest
 
 from ops.flap import flap_series
+import testsupport
 
 SAMPLE = {"at": "2026-11-09T05:00:00Z", "verdict": "down",
           "exit": 0, "mechanisms": {}, "core_denied": []}
@@ -12,8 +11,8 @@ SAMPLE = {"at": "2026-11-09T05:00:00Z", "verdict": "down",
 
 class FlapSeriesCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.path = os.path.join(self.tmp, "series.jsonl")
 
     def test_append_and_tail_round_trip(self):

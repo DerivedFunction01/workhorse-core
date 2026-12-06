@@ -6,16 +6,17 @@ queues nothing; a terminal record refuses a second
 fulfill.
 """
 
-import tempfile
 import unittest
 from pathlib import Path
 
 from dispatch import bridge
+import testsupport
 
 
 class BridgeCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="dispatch-bridge-"))
+        self.tmp = Path(testsupport.scratch_dir('dispatch-bridge-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.dir = str(self.tmp / "connector-bridge")
 
 

@@ -1,13 +1,12 @@
-import shutil
 import hashlib
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
 from ops.watches import file_registry as reg
+import testsupport
 
 SPECIMEN = """
 roots:
@@ -58,8 +57,8 @@ def manifest_text(files_yaml, roots):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = str(testsupport.scratch_dir())
+        self.addCleanup(testsupport.release, self.tmp)
         self.ws = os.path.join(self.tmp, "ws")
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.ws)
@@ -193,8 +192,8 @@ class RestoreCase(Base):
     def test_tracked_restore_from_git_head(self):
         env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1", HOME=self.tmp)
         target = self.write(self.repo, "spec/keep.md", "committed bytes")
-        for args in (["git", "init", "-q"],
-                     ["git", "-c", "user.email=a@b.c", "-c",
+        testsupport.synthetic_repo_at(self.repo)
+        for args in (["git", "-c", "user.email=a@b.c", "-c",
                       "user.name=fixture", "add", "spec/keep.md"],
                      ["git", "-c", "user.email=a@b.c", "-c",
                       "user.name=fixture", "commit", "-qm", "seed"]):

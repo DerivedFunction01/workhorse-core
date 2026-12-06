@@ -15,8 +15,8 @@ a healthy unit and the watchdog exits 0 while the server is up.
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
+import testsupport
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UNIT_NAME = "scheduler-server.service"
@@ -53,8 +53,8 @@ exit 1
 
 class WatchdogCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="watchdog-test-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir('watchdog-test-')
+        self.addCleanup(testsupport.release, self.tmp)
         self.root = os.path.join(self.tmp, "repo")
         os.makedirs(os.path.join(self.root, "ops", "server-care"))
         for name in ("watchdog.sh", "scheduler-server.service.tmpl"):

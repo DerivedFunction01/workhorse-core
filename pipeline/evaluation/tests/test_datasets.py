@@ -9,16 +9,15 @@ written by the stdlib reader. Path resolution is
 lib/files' — pure path logic, no git needed.
 """
 
-import shutil
 import sqlite3
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 from evaluation import datasets as datasets_mod
 from evaluation.datasets import DatasetError
 from lib.writes.files import FileError_
+import testsupport
 
 PEOPLE = [
     ("ada", 36, "paris"),
@@ -45,8 +44,8 @@ class DatasetCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = Path(tempfile.mkdtemp(prefix="wb-datasets-"))
-        cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
+        cls.tmp = Path(testsupport.scratch_dir('wb-datasets-'))
+        cls.addClassCleanup(testsupport.release, cls.tmp)
         root = cls.tmp
         lines = ["name,age,city"] + [
             f"{name},{'' if age is None else age},{city}"

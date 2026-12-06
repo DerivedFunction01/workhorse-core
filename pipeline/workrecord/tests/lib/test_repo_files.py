@@ -10,11 +10,11 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 
 from lib.writes import files as files_mod
+import testsupport
 
 PAST = "2026-10-20T12:00:00+00:00"
 
@@ -44,7 +44,8 @@ class RepoFilesCase(unittest.TestCase):
     repo, as the server will arrange."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-repofiles-"))
+        self.tmp = Path(testsupport.scratch_dir('wb-repofiles-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.repo = self.tmp / "repo"
         self.repo.mkdir()
         git(self.repo, "init", "-b", "main")

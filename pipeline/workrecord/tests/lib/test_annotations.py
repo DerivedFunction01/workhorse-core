@@ -6,7 +6,6 @@ scoping + pickup context against real fixture projects.
 
 import json
 import shutil
-import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,6 +13,7 @@ from types import SimpleNamespace
 from lib.derived import annotations as ann
 from lib import registry as reg
 from lib.discovery.manifest import Manifest
+import testsupport
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" \
     / "relocation.json"
@@ -80,7 +80,8 @@ class TestRelocateFixtures(unittest.TestCase):
 
 class ContextCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-ann-"))
+        self.tmp = Path(testsupport.scratch_dir('wb-ann-'))
+        self.addCleanup(testsupport.release, self.tmp)
         self.root = self.tmp / "alpha"
         (self.root / ".plans").mkdir(parents=True)
         (self.root / "workbench" / "entries").mkdir(

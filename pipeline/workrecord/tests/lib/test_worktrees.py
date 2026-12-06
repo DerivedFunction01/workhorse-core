@@ -10,13 +10,13 @@ degrade their own entries only.
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 import unittest.mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from lib.derived import worktrees as wt
+import testsupport
 
 NOW = datetime(2026, 10, 25, 12, 0, tzinfo=timezone.utc)
 OLD = (NOW - timedelta(days=30)).strftime(
@@ -55,16 +55,14 @@ def pinned_git_env(boundary):
 
 class RepoCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-wt-"))
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-b", "main")
+        self.tmp = testsupport.scratch_dir("wb-wt-")
+        self.repo = testsupport.synthetic_repo_at(self.tmp / "repo")
         (self.repo / "a.txt").write_text("a\n")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-m", "base", date=FRESH)
 
     def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        testsupport.release(self.tmp)
 
     def commit_file(self, where, name, text, message,
                     date=FRESH):
@@ -138,7 +136,7 @@ class TestDerivations(RepoCase):
         # — the origin preference inflated every lane's
         # behind-count by the whole divergence.
         origin = self.tmp / "origin.git"
-        git(self.tmp, "init", "--bare", str(origin))
+        testsupport.synthetic_bare_repo_at(origin)
         git(self.repo, "remote", "add", "origin", str(origin))
         git(self.repo, "push", "origin", "main")
         git(self.repo, "branch", "--set-upstream-to",
@@ -261,15 +259,13 @@ class TestZeroCommits(unittest.TestCase):
     error text as a reason."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="wb-wt0-"))
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-b", "main")
+        self.tmp = testsupport.scratch_dir("wb-wt0-")
+        self.repo = testsupport.synthetic_repo_at(self.tmp / "repo")
         (self.repo / "a.txt").write_text("a\n")
         (self.repo / "b.txt").write_text("b\n")
 
     def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        testsupport.release(self.tmp)
 
     def test_zero_commit_main_is_a_state(self):
         result = wt.list_worktrees(self.repo, now=NOW)

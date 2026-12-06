@@ -6,7 +6,6 @@ the home row, and `wb activate` over the CLI.
 """
 
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,6 +17,7 @@ from lib.derived import home as home_mod
 from lib.derived import worktrees as wt_mod
 from lib import registry as reg
 from lib.discovery import sweep as sweep_mod
+import testsupport
 
 REPO = Path(__file__).resolve().parent.parent.parent
 WB = REPO / "wb"
@@ -69,8 +69,8 @@ def make_project(ws: Path, *, with_bundles: bool) -> Path:
 
 class HomeTodoSeamCase(unittest.TestCase):
     def row_for(self, with_bundles: bool):
-        ws = Path(tempfile.mkdtemp(prefix="wb-home-todo-"))
-        self.addCleanup(shutil.rmtree, ws, ignore_errors=True)
+        ws = Path(testsupport.scratch_dir('wb-home-todo-'))
+        self.addCleanup(testsupport.release, ws)
         make_project(ws, with_bundles=with_bundles)
         # The fixture workspace is not a git repo. Pin git
         # discovery at its boundary in both modules whose

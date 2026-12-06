@@ -8,14 +8,13 @@ boot started, from what code, and whether it became
 ready — no journal, no live process to interrogate.
 All stamps are injected; nothing here reads the live
 machine, a live home, or a live repo."""
-import shutil
 import json
 import os
-import tempfile
 import unittest
 from datetime import datetime, timezone
 
 from server import bootrecord
+import testsupport
 
 UTC = timezone.utc
 T0 = datetime(2026, 11, 24, 13, 0, 0, tzinfo=UTC)
@@ -24,8 +23,8 @@ T1 = datetime(2026, 11, 24, 13, 0, 7, 250000, tzinfo=UTC)
 
 class BootRecordCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.home = os.path.join(self.tmp, "home")
         os.makedirs(os.path.join(self.home, "state"))
         self.path = bootrecord.record_path(self.home)

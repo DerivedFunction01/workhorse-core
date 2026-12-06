@@ -24,22 +24,22 @@ lines — the lines the formation greps — appear for
 every leg; and a leg filter still only narrows the
 selection.
 """
-import shutil
 import contextlib
 import io
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from gate import runner
+import testsupport
 
 
-def _scratch_package():
+def _scratch_package(case):
     """A fixture package root: one passing suite module
     under tests/, an empty var/ state dir (the isolation
     leg's watched subpath, in the attention form)."""
-    root = Path(tempfile.mkdtemp(prefix="gate-legverdicts-"))
+    root = Path(testsupport.scratch_dir('gate-legverdicts-'))
+    case.addCleanup(testsupport.release, root)
     (root / "tests").mkdir(parents=True)
     (root / "tests" / "__init__.py").write_text(
         "", encoding="utf-8")
@@ -80,8 +80,8 @@ SUITE_LEG = {"leg": "unittest", "name": "fixture suite",
 
 class IndependentVerdictTests(unittest.TestCase):
     def test_failing_early_leg_leaves_no_leg_unverdicted(self):
-        root = _scratch_package()
-        self.addCleanup(shutil.rmtree, root, True)
+        root = _scratch_package(self, )
+        self.addCleanup(testsupport.release, root)
         pkg = _package(root, [
             _command("early failure", 3),
             dict(SUITE_LEG),
@@ -110,8 +110,8 @@ class IndependentVerdictTests(unittest.TestCase):
         # stubbed at the component seam — the composition
         # is what is pinned; the components have their own
         # tests.
-        root = _scratch_package()
-        self.addCleanup(shutil.rmtree, root, True)
+        root = _scratch_package(self, )
+        self.addCleanup(testsupport.release, root)
         pkg = _package(root, [
             {"leg": "ruff-format", "name": "ruff format",
              "targets": ["mod.py"]},
@@ -152,8 +152,8 @@ class IndependentVerdictTests(unittest.TestCase):
             self.assertIn(line, output)
 
     def test_green_package_verdicts_every_leg(self):
-        root = _scratch_package()
-        self.addCleanup(shutil.rmtree, root, True)
+        root = _scratch_package(self, )
+        self.addCleanup(testsupport.release, root)
         pkg = _package(root, [
             _command("first pass", 0),
             _command("second pass", 0),
@@ -164,8 +164,8 @@ class IndependentVerdictTests(unittest.TestCase):
         self.assertTrue(result.ok)
 
     def test_leg_filter_still_only_narrows_the_selection(self):
-        root = _scratch_package()
-        self.addCleanup(shutil.rmtree, root, True)
+        root = _scratch_package(self, )
+        self.addCleanup(testsupport.release, root)
         pkg = _package(root, [
             _command("early failure", 3),
             dict(SUITE_LEG),

@@ -37,9 +37,9 @@ the cure, and these scenarios pin its shape:
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
+import testsupport
 
 OPS_DIR = Path(__file__).resolve().parents[1] / "ops"
 
@@ -128,8 +128,7 @@ class WatchdogSetSurvivalTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = Path(tempfile.mkdtemp(
-            prefix="watchdog-setwide-"))
+        cls.tmp = Path(testsupport.scratch_dir('watchdog-setwide-'))
         cls.root = cls.tmp / "repo"
         cls.ops = (cls.root / "pipeline" / "platform"
                    / "ops")
@@ -168,7 +167,7 @@ class WatchdogSetSurvivalTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        shutil.rmtree(cls.tmp, ignore_errors=True)
+        testsupport.release(cls.tmp)
 
     @classmethod
     def _env(cls):

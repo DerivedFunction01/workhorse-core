@@ -9,12 +9,11 @@ never read from the live overlay registry.
 
 import copy
 import os
-import shutil
-import tempfile
 import unittest
 
 from server import registry
 from server.entries import catalog
+import testsupport
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYER = os.path.join(REPO, "examples", "registry")
@@ -40,8 +39,8 @@ class LoadCase(unittest.TestCase):
             self.assertEqual(row["companion_of"], "example-sweeper-nudge-check")
 
     def test_unclassified_layer_file_is_an_error(self):
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, tmp)
         layer = os.path.join(tmp, "examples", "registry")
         os.makedirs(layer)
         with open(os.path.join(layer, "catalog.yaml"), "w") as fh:
@@ -154,8 +153,8 @@ class SetupCase(unittest.TestCase):
         self.assertEqual(docs, [("doc", "example-sweeper-nudge-check.setup.md")])
 
     def test_missing_setup_doc_is_a_catalog_error(self):
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, tmp)
         layer = os.path.join(tmp, "examples", "registry")
         os.makedirs(layer)
         with open(os.path.join(layer, "catalog.yaml"), "w") as fh:
@@ -175,8 +174,8 @@ class SetupCase(unittest.TestCase):
         self.assertEqual(actions, [("mkdir", "${REPO}/state/storage-watch")])
 
     def test_uncovered_state_path_is_a_catalog_error(self):
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, tmp)
         layer = os.path.join(tmp, "examples", "registry")
         os.makedirs(layer)
         with open(os.path.join(layer, "catalog.yaml"), "w") as fh:
@@ -203,8 +202,8 @@ class MachineStampDriftCase(unittest.TestCase):
     def test_machine_form_source_counts_as_machine_not_adopted(self):
         cat, errors = catalog.load_catalog(REPO)
         self.assertEqual(errors, [])
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, tmp)
         jobs = os.path.join(tmp, "jobs")
         os.makedirs(jobs)
         with open(os.path.join(jobs, "wb-progress-demo-t-1.yaml"), "w") as fh:
@@ -223,8 +222,8 @@ class MachineStampDriftCase(unittest.TestCase):
 
 class DriftCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.jobs = os.path.join(self.tmp, "jobs")
         os.makedirs(self.jobs)
         cat, errors = catalog.load_catalog(REPO)

@@ -11,13 +11,12 @@ import importlib.util
 import io
 import json
 import os
-import shutil
-import tempfile
 import unittest
 from collections import namedtuple
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
 from unittest import mock
+import testsupport
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPEC = importlib.util.spec_from_file_location(
@@ -43,8 +42,8 @@ class LevelCase(unittest.TestCase):
 
 class EpisodeCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.frees = {"/fakehome": 60 * GB, "/faketmp": 512 * MB}
         self.env = {
             "STORAGE_WATCH_STATE_DIR": os.path.join(self.tmp, "state"),
@@ -129,8 +128,8 @@ class RegisterCase(unittest.TestCase):
     the new figure is written back in the same run."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.state = os.path.join(self.tmp, "state")
         os.makedirs(self.state)
         self.store = os.path.join(self.tmp, "store")
@@ -188,8 +187,8 @@ class TrashCase(unittest.TestCase):
     and its .trashinfo stay; fresh entries are untouched."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = testsupport.scratch_dir()
+        self.addCleanup(testsupport.release, self.tmp)
         self.trash = os.path.join(self.tmp, "trash")
         old_stamp = (datetime.now(timezone.utc) - timedelta(days=8)).strftime("%Y%m%d-%H%M%S")
         fresh_stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
