@@ -22,12 +22,15 @@ trim_ns_count() {
 # trim_manifest_bad <store> <cap_dir>: the count
 # of inconsistent rows in the store's cap-dir
 # manifest — a row naming the namespace, a row
-# whose named file does not stand in the dir, a
-# row whose tip the named file's heads do not
-# carry, or a row whose tip stands as a local
-# head in the store (archived and standing at
-# once). No manifest is consistent (nothing was
-# ever archived for the store).
+# whose named file does not stand in the dir, or
+# a row whose tip the named file's heads do not
+# carry. A row whose tip stands again as a local
+# head is not an inconsistency: a live programme
+# re-minting its branch at the same commit leaves
+# the archive record true — the standing head is
+# the population's business, not the manifest's.
+# No manifest is consistent (nothing was ever
+# archived for the store).
 trim_manifest_bad() {
   local store="$1" man="$2/manifest.tsv"
   [ -f "$man" ] || { echo 0; return 0; }
@@ -51,9 +54,6 @@ $msha
 "*) ;;
       *) bad=$(( bad + 1 )); continue ;;
     esac
-    if [ "$($GIT -C "$store" rev-parse --verify --quiet "refs/heads/$mb" 2>/dev/null)" = "$msha" ]; then
-      bad=$(( bad + 1 ))
-    fi
   done <"$man"
   echo "$bad"
 }
@@ -163,20 +163,71 @@ repair_group_once() {
   esac
 }
 
-# verify_and_repair_group: measure, repair once
-# on any failure, re-measure, and record the
-# verdict. A hard failure names its causes on
-# TRIM-HARD-FAIL and ends the worker partial —
-# the one agent-visible surface, consumed by
-# the sweep's class-10 measure from the ledger
-# record this writes.
+# last_cut_complete <side>: the pass's last
+# BRANCH-CAP record for the side left it
+# at-or-under cap by its own count (live minus
+# archived). A residual overage after a complete
+# cut is re-growth — a live programme minting
+# inside the pass — not a cut the trim missed.
+last_cut_complete() {
+  local line live arch
+  line="$(grep "BRANCH-CAP repo=$slug side=$1 " "$RESULT_FILE" 2>/dev/null | tail -1)"
+  [ -n "$line" ] || return 1
+  live="$(printf '%s' "$line" | sed -n 's/.* live=\([0-9]*\) .*/\1/p')"
+  arch="$(printf '%s' "$line" | sed -n 's/.* archived=\([0-9]*\)$/\1/p')"
+  [ -n "$live" ] && [ -n "$arch" ] && [ $(( live - arch )) -le "$V_BCAP" ]
+}
+
+# account_regrown_overages: a branches failure
+# whose side's last cut was complete is accounted
+# in the pass's own record (the BRANCH-CAP-OVER
+# form, survivors=regrown-after-cut) and struck
+# from V_FAILS; the worker ends partial, as the
+# phase's own blocked-overage accounting does.
+# A side whose last cut was incomplete keeps
+# its failure — the hard-fail stands.
+account_regrown_overages() {
+  local kept="" cause over live_now
+  for cause in $V_FAILS; do
+    case "$cause" in
+      branches_local|branches_origin)
+        if [ "$cause" = "branches_local" ]; then
+          live_now="$V_POP_L"
+        else
+          live_now="$V_POP_O"
+        fi
+        if last_cut_complete "${cause#branches_}"; then
+          over=$(( live_now - V_BCAP ))
+          echo "BRANCH-CAP-OVER repo=$slug side=${cause#branches_} live=$live_now cap=$V_BCAP over=$over survivors=regrown-after-cut" >>"$RESULT_FILE"
+          echo "act=branch-cap-over repo=$slug side=${cause#branches_} live=$live_now cap=$V_BCAP over=$over survivors=regrown-after-cut epoch=$NOW" >>"$LEDGER_FILE"
+          partial=3
+        else
+          kept="${kept}${cause} "
+        fi
+        ;;
+      *) kept="${kept}${cause} " ;;
+    esac
+  done
+  V_FAILS="${kept% }"
+}
+
+# verify_and_repair_group: measure, account any
+# re-grown overage, repair once on a remaining
+# failure, re-measure and account again, then
+# record the verdict. A hard failure names its
+# causes on TRIM-HARD-FAIL and ends the worker
+# partial — the one agent-visible surface,
+# consumed by the sweep's class-10 measure from
+# the ledger record this writes.
 verify_and_repair_group() {
   [ "$BRANCH_TRIM" = "on" ] || return 0
   local verdict="ok"
   measure_group_postconditions
+  account_regrown_overages
   if [ -n "$V_FAILS" ]; then
     repair_group_once
     measure_group_postconditions
+    account_regrown_overages
     if [ -n "$V_FAILS" ]; then
       verdict="hard-fail"
     else

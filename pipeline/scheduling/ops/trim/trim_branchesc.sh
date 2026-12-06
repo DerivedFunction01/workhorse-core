@@ -186,20 +186,31 @@ cap_collect_residue_stores() {
 # rows; a legacy four-field row gains the legacy
 # bundle name as its bundle column), prior_file_keys
 # (the subset naming a file that stands in the cap
-# dir — the already-preserved test) and old_side
+# dir and whose heads carry the row's tip — the
+# already-preserved test) and old_side
 # (a re-staged row's side fallback). Called inside
 # the merge lock, so the read is never torn by a
 # concurrent pass's rewrite. Reads the caller's
 # scope: manifest, cap_dir.
 cap_read_prior_manifest() {
   local mb msha mdate mside mbundle
+  local -A heads_of=()
   [ -f "$manifest" ] || return 0
   while IFS=$'\t' read -r mb msha mdate mside mbundle; do
     case "$mb" in ""|\#*|branch) continue ;; esac
     [ -n "$mbundle" ] || mbundle="branches.bundle"
     prior_lines+=("$mb"$'\t'"$msha"$'\t'"$mdate"$'\t'"$mside"$'\t'"$mbundle")
     if [ "$mbundle" != "namespace" ] && [ -f "$cap_dir/$mbundle" ]; then
-      prior_file_keys["$mb|$msha"]=1
+      if [ -z "${heads_of[$mbundle]:-}" ]; then
+        heads_of[$mbundle]="$($GIT -C "$main_dir" bundle list-heads "$cap_dir/$mbundle" 2>/dev/null | awk '{print $1}')"
+      fi
+      case "
+${heads_of[$mbundle]}
+" in
+        *"
+$msha
+"*) prior_file_keys["$mb|$msha"]=1 ;;
+      esac
     fi
     old_side["$mb|$msha"]="$mside"
   done <"$manifest"
@@ -306,11 +317,26 @@ cap_adopt_namespace() {
       case "$aref" in refs/archive-cap/*) aref_pick="$aref" ;; esac
       [ -z "$aref_pick" ] && aref_pick="$aref"
     done
-    [ -z "$aref_pick" ] && aref_pick="$asha"
+    # A row-only unit (no standing ref) is staged
+    # under a build ref for the create — a bundle
+    # cannot be built over a bare sha — and the
+    # build ref is deleted on every outcome.
+    local build_ok=0
+    if [ -z "$aref_pick" ]; then
+      aref_pick="refs/archive-cap-adopt/$akey"
+      $GIT -C "$main_dir" update-ref "$aref_pick" "$asha" 2>/dev/null
+    fi
     local -a uargs=()
     mapfile -t uargs < <(cap_bundle_args "$main_dir" "$base_branch" "$aref_pick")
     if cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle create "$adopt_file" "${uargs[@]}" \
         && cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle verify "$adopt_file"; then
+      build_ok=1
+    fi
+    case "$aref_pick" in
+      refs/archive-cap-adopt/*)
+        $GIT -C "$main_dir" update-ref -d "$aref_pick" 2>/dev/null ;;
+    esac
+    if [ "$build_ok" -eq 1 ]; then
       adopt_rows+=("$akey"$'\t'"$asha"$'\t'"${unit_date[$ustr]}"$'\t'"prior"$'\t'"$(basename "$adopt_file")")
       adopt_keys["$ustr"]=1
       for aref in ${unit_refs[$ustr]}; do adopt_refs+=("$aref"); done

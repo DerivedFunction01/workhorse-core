@@ -541,7 +541,7 @@ cap_execute_store() {
   local cap_lock="$cap_dir/.merge.lock"
   local manifest_tmp="$cap_dir/.manifest.tsv.merge-$$"
   local cap_lock_fd=""
-  local pass_bundle="$cap_dir/branches-$NOW-$$.bundle"
+  local pass_bundle="$cap_dir/branches-$NOW-$$-$(date +%s%N).bundle"
   if [ -z "$cap_fail" ]; then
     if ! : >>"$cap_lock" 2>/dev/null; then
       cap_fail="archive-unwritable"
