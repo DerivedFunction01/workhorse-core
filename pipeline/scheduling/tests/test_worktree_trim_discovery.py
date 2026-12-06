@@ -246,6 +246,38 @@ class TestFsEscalation(DiscoveryFixture):
         self.assertIn("form=fs-remove",
                       (pkgs[0] / "manifest.txt").read_text())
 
+    def test_failed_store_escalates_preserved_copies(self):
+        # The principal's cap execution fails on the git
+        # path (damaged store): its selected copies whose
+        # tips stand on origin are deleted on that
+        # preservation as fs dispositions, and the one
+        # copy preserved nowhere stands, named.
+        blob = _git(self.main, "rev-parse", "HEAD:base.txt",
+                    env=self.env).stdout.strip()
+        for i in range(3):
+            self.add_branch(self.main, f"b-p{i}",
+                            NOW - 9000 + i * 100)
+        _git(self.main, "push", "origin", "b-p0", "b-p1",
+             env=self.env)
+        _delete_object(self.main, blob)
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "1"})
+        self.assertIn("BRANCH-CAP-FAIL repo=repo-a",
+                      out.stdout)
+        self.assertIn("BRANCH-ARCHIVED repo=repo-a "
+                      "branch=b-p0 sides=local", out.stdout)
+        self.assertIn("BRANCH-ARCHIVED repo=repo-a "
+                      "branch=b-p1 sides=local", out.stdout)
+        self.assertIn("form=fs-delete", out.stdout)
+        self.assertIn("BRANCH-CAP-KEPT repo=repo-a "
+                      "side=local branch=b-p2", out.stdout)
+        self.assertIn("reason=store-git-failed",
+                      out.stdout)
+        self.assertFalse(self.branch_exists("b-p0"))
+        self.assertTrue(self.branch_exists("b-p2"))
+        self.assertIn("POPULATION repo=repo-a", out.stdout)
+
     def test_cap_phase_short_circuits_sibling_stores(self):
         # The principal's store is damaged (the base
         # blob is deleted, so its cap bundle cannot be

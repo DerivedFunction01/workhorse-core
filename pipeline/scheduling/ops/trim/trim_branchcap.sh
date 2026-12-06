@@ -467,16 +467,6 @@ cap_execute_store() {
     cap_err="$(printf '%s' "$raw" | tr '\n' ' ' | cut -c 1-300)"
     return "$rc"
   }
-  # cap_bound <want>: a step timeout clamped to the
-  # phase's remaining budget, so no step — and no stack
-  # of steps — runs past the phase deadline.
-  cap_bound() {
-    local want="$1" left
-    left=$(( CAP_DEADLINE_EPOCH - $(date +%s) ))
-    [ "$left" -lt 5 ] && left=5
-    [ "$want" -gt "$left" ] && want="$left"
-    echo "$want"
-  }
   # cap_err_load: fold the stderr a stdout-carrying
   # covered command (list-heads, for-each-ref) left in
   # cap_err_tmp into cap_err, same sanitization.
@@ -702,6 +692,13 @@ cap_execute_store() {
     case "$cap_fail" in
       bundle-*|*-bundle-*|archive-stage-failed) CAP_STORE_GIT_FAILED=1 ;;
     esac
+    if [ "$CAP_STORE_GIT_FAILED" = "1" ]; then
+      # Filesystem escalation for this store's selected
+      # local copies (trim_branchesc.sh): preserved-
+      # elsewhere copies delete on that preservation;
+      # the rest stand named under the failure below.
+      cap_escalate_failed_store
+    fi
     rm -f "$merge_tmp" "$manifest_tmp" "$cap_err_tmp"
     if [ -n "$cap_lock_fd" ]; then
       flock -u "$cap_lock_fd" 2>/dev/null

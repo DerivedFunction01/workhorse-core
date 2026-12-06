@@ -171,6 +171,8 @@ LEDGER_FILE="${ARGV_FLAGS[ledger-file]}"
 . "$OPS_DIR/trim/trim_archive.sh"
 # shellcheck source=trim/trim_transport.sh
 . "$OPS_DIR/trim/trim_transport.sh"
+# shellcheck source=trim/trim_branchesc.sh
+. "$OPS_DIR/trim/trim_branchesc.sh"
 # shellcheck source=trim/trim_branchcap.sh
 . "$OPS_DIR/trim/trim_branchcap.sh"
 
