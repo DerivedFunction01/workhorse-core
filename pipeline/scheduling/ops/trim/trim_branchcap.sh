@@ -161,6 +161,16 @@ branch_cap_phase() {
   local bcap; bcap="$(branch_cap_for "$slug")"
   case "$bcap" in ""|*[!0-9]*) bcap=10 ;; esac
   local e rest nm
+  # The phase is budgeted (owner ruling: a pass never
+  # ends in a timeout on a cleaning act): a deadline the
+  # store executions and every step timeout inside them
+  # clamp to, and a git-failure flag that short-circuits
+  # sibling stores — a group shares its history, so a
+  # store whose bundle path fails on a damaged object
+  # store fails for every sibling in turn, and the
+  # pass's remaining acts outrank the retries.
+  local CAP_DEADLINE_EPOCH=$(( $(date +%s) + ${WT_TRIM_CAP_PHASE_BUDGET:-420} ))
+  local CAP_STORE_GIT_FAILED=0
   # --- per-side populations (group form, 2026-12-05):
   # every surviving branch counts in its side's
   # population, ranked by tip activity. Local rows are
@@ -395,6 +405,16 @@ branch_cap_phase() {
     if ! $GIT -C "$xstore" show-ref --verify --quiet "refs/heads/$xbase" 2>/dev/null; then
       xbase="$($GIT -C "$xstore" branch --show-current 2>/dev/null)"
     fi
+    if [ "$CAP_STORE_GIT_FAILED" = "1" ]; then
+      echo "BRANCH-CAP-SKIP repo=$slug store=$(basename "$xstore") reason=store-git-failed" >>"$RESULT_FILE"
+      partial=3
+      continue
+    fi
+    if [ "$(date +%s)" -ge "$CAP_DEADLINE_EPOCH" ]; then
+      echo "BRANCH-CAP-SKIP repo=$slug store=$(basename "$xstore") reason=phase-budget" >>"$RESULT_FILE"
+      partial=3
+      continue
+    fi
     cap_execute_store "$xstore" "$xdir" "$xbase"
   done
   if [ "${#cap_l_excess[@]}" -gt 0 ]; then
@@ -446,6 +466,16 @@ cap_execute_store() {
     raw="$("$@" 2>&1 >/dev/null)"; rc=$?
     cap_err="$(printf '%s' "$raw" | tr '\n' ' ' | cut -c 1-300)"
     return "$rc"
+  }
+  # cap_bound <want>: a step timeout clamped to the
+  # phase's remaining budget, so no step — and no stack
+  # of steps — runs past the phase deadline.
+  cap_bound() {
+    local want="$1" left
+    left=$(( CAP_DEADLINE_EPOCH - $(date +%s) ))
+    [ "$left" -lt 5 ] && left=5
+    [ "$want" -gt "$left" ] && want="$left"
+    echo "$want"
   }
   # cap_err_load: fold the stderr a stdout-carrying
   # covered command (list-heads, for-each-ref) left in
@@ -554,9 +584,9 @@ cap_execute_store() {
   # failure line.
   if [ -z "$cap_fail" ]; then
     rm -f "$staged_bundle"
-    if ! cap_run $GIT -C "$main_dir" bundle create "$staged_bundle" "${stage_refs[@]}"; then
+    if ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle create "$staged_bundle" "${stage_refs[@]}"; then
       cap_fail="bundle-create-failed"
-    elif ! cap_run $GIT -C "$main_dir" bundle verify "$staged_bundle"; then
+    elif ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle verify "$staged_bundle"; then
       cap_fail="bundle-verify-failed"
     else
       heads_n="$($GIT -C "$main_dir" bundle list-heads "$staged_bundle" 2>"$cap_err_tmp" | wc -l)"
@@ -598,7 +628,7 @@ cap_execute_store() {
     # the bundle read here is the one the rename below
     # replaces: a concurrent pass's merge is either
     # wholly before this read or wholly after it.
-    cap_run timeout "$(cap_fetch_timeout "$bundle")" $GIT -C "$main_dir" fetch --quiet "$bundle" \
+    cap_run timeout "$(cap_bound "$(cap_fetch_timeout "$bundle")")" $GIT -C "$main_dir" fetch --quiet "$bundle" \
       '+refs/archive-cap/*:refs/archive-cap/*'
     local prior_rc=$?
     [ "$prior_rc" -ne 0 ] && cap_fail="$(cap_fetch_fail prior "$prior_rc")"
@@ -618,7 +648,7 @@ cap_execute_store() {
     # failing the whole merge while --quiet swallows
     # the rejection lines, so the failure surfaces with
     # an empty error as a bundle-read failure.
-    cap_run timeout "$(cap_fetch_timeout "$staged_bundle")" $GIT -C "$main_dir" fetch --quiet "$staged_bundle" \
+    cap_run timeout "$(cap_bound "$(cap_fetch_timeout "$staged_bundle")")" $GIT -C "$main_dir" fetch --quiet "$staged_bundle" \
       "+$stage_ns/*:refs/archive-cap/*"
     local staged_rc=$?
     [ "$staged_rc" -ne 0 ] && cap_fail="$(cap_fetch_fail staged "$staged_rc")"
@@ -653,9 +683,9 @@ cap_execute_store() {
       [ -n "$e" ] && ref_args+=("${e%%|*}")
     done
     rm -f "$merge_tmp"
-    if ! cap_run $GIT -C "$main_dir" bundle create "$merge_tmp" "${ref_args[@]}"; then
+    if ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle create "$merge_tmp" "${ref_args[@]}"; then
       cap_fail="bundle-create-failed"
-    elif ! cap_run $GIT -C "$main_dir" bundle verify "$merge_tmp"; then
+    elif ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle verify "$merge_tmp"; then
       cap_fail="bundle-verify-failed"
     else
       heads_n="$($GIT -C "$main_dir" bundle list-heads "$merge_tmp" 2>"$cap_err_tmp" | wc -l)"
@@ -665,6 +695,13 @@ cap_execute_store() {
     fi
   fi
   if [ -n "$cap_fail" ]; then
+    # A git-path failure marks the group's history for
+    # this pass: sibling stores share it, so the phase
+    # skips them by name instead of re-walking the same
+    # damaged store until the worker's bound.
+    case "$cap_fail" in
+      bundle-*|*-bundle-*|archive-stage-failed) CAP_STORE_GIT_FAILED=1 ;;
+    esac
     rm -f "$merge_tmp" "$manifest_tmp" "$cap_err_tmp"
     if [ -n "$cap_lock_fd" ]; then
       flock -u "$cap_lock_fd" 2>/dev/null

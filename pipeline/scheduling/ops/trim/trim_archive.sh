@@ -200,6 +200,30 @@ capture_staged_patch() {
   return 0
 }
 
+# clone_tips_preserved <clone>: every local branch tip
+# of the clone already stands in the principal — an
+# ancestor of the principal's base branch, or the tip
+# of an origin tracking ref there — so the clone's
+# content survives its removal. Probed under short
+# timeouts; any doubt (an unreadable ref list, a probe
+# failure) answers no, and the caller falls to the
+# move form.
+clone_tips_preserved() {
+  local p="$1" tips tip
+  tips="$($GIT -C "$p" for-each-ref --format='%(objectname)' refs/heads 2>/dev/null)" || return 1
+  [ -n "$tips" ] || return 1
+  for tip in $tips; do
+    if timeout 30 $GIT -C "$main_dir" merge-base --is-ancestor "$tip" "$base_branch" >/dev/null 2>&1; then
+      continue
+    fi
+    if [ "$($GIT -C "$main_dir" for-each-ref --format='%(objectname)' refs/remotes/origin 2>/dev/null | grep -c "^$tip$")" -gt 0 ]; then
+      continue
+    fi
+    return 1
+  done
+  return 0
+}
+
 # archive_worktree_act <p> <b> <h> <a> <m> <d> <tname> <via>:
 # the archive of one worktree — mv the tree into the
 # archive folder together with its git admin directory
@@ -209,9 +233,11 @@ capture_staged_patch() {
 # checkout disposition (via="branch-disposition"), which
 # frees an over-cap branch copy by archiving its holding
 # tree. Manifest first: if the admin directory cannot be
-# identified, the manifest cannot be written, or the
-# staged patch cannot be captured, the tree is not
-# touched — never remove what cannot be restored whole.
+# identified or the manifest cannot be written, the
+# tree is not touched — never remove what cannot be
+# restored whole. A staged patch the store cannot
+# capture does not refuse the act: the move preserves
+# the index in place and the manifest notes the form.
 # On success sets last_archive_dir; the ARCHIVED line and
 # the ledger act are written here. The branch is NOT
 # trimmed while the archive stands (2026-11-21 cure): it
@@ -258,12 +284,18 @@ archive_worktree_act() {
     return 1
   fi
   if [ -n "$staged_patch" ]; then
-    if ! $GIT -C "$p" diff --cached --binary >"$staged_patch" 2>/dev/null \
+    if ! timeout 60 $GIT -C "$p" diff --cached --binary >"$staged_patch" 2>/dev/null \
        || [ ! -s "$staged_patch" ]; then
-      rm -rf "$adir"
-      echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=staged-patch-failed" >>"$RESULT_FILE"
-      partial=3
-      return 1
+      # The move preserves the index in place, so a
+      # capture the store cannot serve does not refuse
+      # the act (owner ruling: a pass never ends on a
+      # cleaning act's git path): the staged state
+      # rides inside the moved tree, noted in the
+      # manifest, and no patch file stands.
+      rm -f "$staged_patch"
+      staged_patch=""
+      sed -i '/^staged_patch=/d' "$adir/manifest.txt" 2>/dev/null
+      echo "staged_patch=uncaptured-in-tree" >>"$adir/manifest.txt"
     fi
   fi
   if ! mv "$p" "$adir/tree" || ! mv "$gitdir_path" "$adir/worktree-admin"; then
@@ -279,7 +311,7 @@ archive_worktree_act() {
     partial=3
     return 1
   fi
-  $GIT -C "$main_dir" worktree prune >/dev/null 2>&1
+  timeout 30 $GIT -C "$main_dir" worktree prune >/dev/null 2>&1
   last_archive_dir="$adir"
   local note="branch-kept-until-purge"
   [ "$via" = "branch-disposition" ] && note="branch-drops-this-pass"
@@ -304,7 +336,12 @@ trim_clone_target() {
   # own rows, and a later pass takes the clone once
   # they are gone). Manifest first, bundle verified,
   # then the move — never remove what cannot be
-  # restored whole.
+  # restored whole. A bundle the store cannot create
+  # or verify escalates to filesystem disposition in
+  # the same act (form=fs-remove where every tip is
+  # preserved elsewhere, else form=fs-move of the
+  # whole clone), recorded in the ledger as
+  # act=fs-disposition.
   local p="$1" b="$2" h="$3" a="$4" m="$5" d="$6" tname="$7"
   local wp
   while IFS= read -r wp; do
@@ -340,19 +377,48 @@ trim_clone_target() {
     return
   fi
   if [ -n "$staged_patch" ]; then
-    if ! $GIT -C "$p" diff --cached --binary >"$staged_patch" 2>/dev/null \
+    if ! timeout 60 $GIT -C "$p" diff --cached --binary >"$staged_patch" 2>/dev/null \
        || [ ! -s "$staged_patch" ]; then
-      rm -rf "$adir"
-      echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=staged-patch-failed" >>"$RESULT_FILE"
+      # As the worktree form: the move preserves the
+      # index in place, so an unservable capture is
+      # noted, not a refusal.
+      rm -f "$staged_patch"
+      staged_patch=""
+      sed -i '/^staged_patch=/d' "$adir/manifest.txt" 2>/dev/null
+      echo "staged_patch=uncaptured-in-tree" >>"$adir/manifest.txt"
+    fi
+  fi
+  if ! timeout 120 $GIT -C "$p" bundle create "$adir/branches.bundle" --all >/dev/null 2>&1 \
+    || ! timeout 120 $GIT -C "$p" bundle verify "$adir/branches.bundle" >/dev/null 2>&1; then
+    # Filesystem escalation (owner ruling: rm -rf or
+    # mv as last resort, without waiting on the git
+    # path): the bundle cannot preserve this clone's
+    # refs, so the disposition is direct — the clone is
+    # removed where every tip is preserved elsewhere,
+    # else moved whole into the package, its .git
+    # travelling inside it. The escalation and its form
+    # are recorded in the manifest, the ARCHIVED line,
+    # and the ledger.
+    rm -f "$adir/branches.bundle"
+    local fs_form=""
+    if clone_tips_preserved "$p"; then fs_form="fs-remove"; else fs_form="fs-move"; fi
+    {
+      echo "form=$fs_form"
+      echo "escalation_reason=bundle-unverified"
+      [ "$fs_form" = "fs-remove" ] && echo "restore_note=content preserved in the principal (base/origin); no tree stands in this package"
+    } >>"$adir/manifest.txt"
+    if [ "$fs_form" = "fs-remove" ]; then
+      rm -rf "$p"
+    elif ! mv "$p" "$adir/tree"; then
+      echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=move-failed" >>"$RESULT_FILE"
       partial=3
       return
     fi
-  fi
-  if ! $GIT -C "$p" bundle create "$adir/branches.bundle" --all >/dev/null 2>&1 \
-    || ! $GIT -C "$p" bundle verify "$adir/branches.bundle" >/dev/null 2>&1; then
-    rm -rf "$adir"
-    echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=bundle-unverified" >>"$RESULT_FILE"
-    partial=3
+    local eline="ARCHIVED repo=$slug tree=$tname branch=$b kind=clone form=$fs_form archive=$adir expires=$EXPIRY_ISO note=branch-kept-until-purge restore=ops/worktree_restore.sh"
+    [ -n "$staged_patch" ] && eline="$eline staged_patch=$staged_patch"
+    echo "$eline" >>"$RESULT_FILE"
+    echo "act=trim repo=$slug tree=$tname branch=$b kind=clone archive=$adir expiry_epoch=$EXPIRY_EPOCH epoch=$NOW" >>"$LEDGER_FILE"
+    echo "act=fs-disposition repo=$slug tree=$tname form=$fs_form reason=bundle-unverified epoch=$NOW" >>"$LEDGER_FILE"
     return
   fi
   if ! mv "$p" "$adir/tree"; then

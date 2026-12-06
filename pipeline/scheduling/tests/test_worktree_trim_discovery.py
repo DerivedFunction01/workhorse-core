@@ -179,6 +179,100 @@ class TestDiscoveryBranchCap(DiscoveryFixture):
         self.assertTrue(capdirs, list(root.glob("*/*")))
 
 
+def _delete_object(repo, sha):
+    (repo / ".git" / "objects" / sha[:2] / sha[2:]).unlink()
+
+
+class TestFsEscalation(DiscoveryFixture):
+    def test_damaged_clone_escalates_to_fs_move(self):
+        # The clone's store cannot serve its bundle (a
+        # blob object is deleted): the archive act
+        # escalates in the same pass to a whole-clone
+        # move into the package, recorded in the
+        # manifest, the ARCHIVED line, and the ledger
+        # form — the tree does not stand as a refusal.
+        old = self.add_clone("clone-old", "feat/old",
+                             [("o.txt", "o\n")], NOW - 9000)
+        self.add_clone("clone-new", "feat/new",
+                       [("n.txt", "n\n")], NOW - 1000)
+        blob = _git(old, "rev-parse", "HEAD:o.txt",
+                    env=self.env).stdout.strip()
+        _delete_object(old, blob)
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_CAP_REPO_A": "1"})
+        self.assertIn("ARCHIVED repo=repo-a tree=clone-old",
+                      out.stdout)
+        self.assertIn("kind=clone form=fs-move", out.stdout)
+        self.assertFalse(old.exists())
+        pkgs = sorted((self.ws / "worktree-archive").glob(
+            "*/repo-a__clone-old"))
+        self.assertEqual(len(pkgs), 1, out.stdout)
+        pkg = pkgs[0]
+        self.assertTrue((pkg / "tree").is_dir())
+        self.assertFalse((pkg / "branches.bundle").exists())
+        manifest = (pkg / "manifest.txt").read_text()
+        self.assertIn("form=fs-move", manifest)
+        self.assertIn("escalation_reason=bundle-unverified",
+                      manifest)
+        self.assertIn("POPULATION repo=repo-a", out.stdout)
+
+    def test_preserved_clone_escalates_to_fs_remove(self):
+        # Every tip of the clone already stands in the
+        # principal (its branches sit at the base tip),
+        # so the filesystem disposition is removal: the
+        # package holds the manifest alone.
+        plain = self.ws / "clone-plain"
+        _git(self.ws, "clone", "--branch", "main",
+             str(self.origin), str(plain), env=self.env)
+        _git(plain, "checkout", "-b", "feat/plain",
+             env=self.env)
+        _touch_tree(plain, NOW - 9000)
+        self.add_clone("clone-new", "feat/new",
+                       [("n.txt", "n\n")], NOW - 1000)
+        blob = _git(plain, "rev-parse", "HEAD:base.txt",
+                    env=self.env).stdout.strip()
+        _delete_object(plain, blob)
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_CAP_REPO_A": "1"})
+        self.assertIn("kind=clone form=fs-remove",
+                      out.stdout)
+        self.assertFalse(plain.exists())
+        pkgs = sorted((self.ws / "worktree-archive").glob(
+            "*/repo-a__clone-plain"))
+        self.assertEqual(len(pkgs), 1, out.stdout)
+        self.assertFalse((pkgs[0] / "tree").exists())
+        self.assertIn("form=fs-remove",
+                      (pkgs[0] / "manifest.txt").read_text())
+
+    def test_cap_phase_short_circuits_sibling_stores(self):
+        # The principal's store is damaged (the base
+        # blob is deleted, so its cap bundle cannot be
+        # created): the first store's execution fails on
+        # the git path, the sibling store is skipped by
+        # name instead of re-walking the same history,
+        # and the pass still prints its population proof.
+        blob = _git(self.main, "rev-parse", "HEAD:base.txt",
+                    env=self.env).stdout.strip()
+        for i in range(3):
+            self.add_branch(self.main, f"b-p{i}",
+                            NOW - 9000 + i * 100)
+        clone = self.add_clone("clone-a", "feat/ca",
+                               [("c.txt", "c\n")], NOW - 8000)
+        self.add_branch(clone, "feat/ca-x", NOW - 1000)
+        _delete_object(self.main, blob)
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "1"})
+        self.assertIn("BRANCH-CAP-FAIL repo=repo-a",
+                      out.stdout)
+        self.assertIn("BRANCH-CAP-SKIP repo=repo-a "
+                      "store=clone-a "
+                      "reason=store-git-failed", out.stdout)
+        self.assertIn("POPULATION repo=repo-a", out.stdout)
+
+
 class TestPathOriginPopulation(DiscoveryFixture):
     def test_nonbare_path_origin_counts_tracking_refs_only(self):
         # A clone whose origin is a non-bare working repo:
