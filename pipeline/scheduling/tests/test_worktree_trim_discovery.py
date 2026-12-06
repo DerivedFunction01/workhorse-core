@@ -563,11 +563,22 @@ class TestArchiveSetForm(DiscoveryFixture):
         # pass's own excess branch is not deleted, the
         # namespace ref stands unrowed, and no row
         # names the namespace.
-        self.add_branch(self.main, "b-doomed", NOW - 9000)
+        # b-doomed's file content is unique to its
+        # commit: the fixture's shared "x\n" blob also
+        # stands in origin's history, and the pass's
+        # origin fetch would heal its deletion.
+        _git(self.main, "checkout", "-b", "b-doomed",
+             env=self.env)
+        (self.main / "doomed.txt").write_text(
+            "doomed-unique-content\n")
+        _git(self.main, "add", ".", env=self.env)
+        _git(self.main, "commit", "-m", "work on b-doomed",
+             epoch=NOW - 9000, env=self.env)
+        _git(self.main, "checkout", "main", env=self.env)
         tip = _git(self.main, "rev-parse", "b-doomed",
                    env=self.env).stdout.strip()
         blob = _git(self.main, "rev-parse",
-                    "b-doomed:b-doomed.txt",
+                    "b-doomed:doomed.txt",
                     env=self.env).stdout.strip()
         _git(self.main, "update-ref",
              "refs/archive-cap/b-doomed", tip, env=self.env)

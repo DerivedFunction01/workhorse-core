@@ -183,10 +183,10 @@ cap_adopt_namespace() {
   local -a units=()
   local aref asha aep abase akey ustr lf
   while IFS=$'\t' read -r aref asha aep; do
-    [ -n "$aref" ] || continue
     case "$aref" in
       refs/archive-cap-stage-*) abase="${aref#refs/archive-cap-stage-*/}" ;;
-      *) abase="${aref#refs/archive-cap/}" ;;
+      refs/archive-cap/*) abase="${aref#refs/archive-cap/}" ;;
+      *) continue ;;
     esac
     akey="$abase"; case "$abase" in *@origin) akey="${abase%@origin}" ;; esac
     ustr="$akey|$asha"
@@ -195,7 +195,7 @@ cap_adopt_namespace() {
     fi
     unit_refs["$ustr"]="${unit_refs[$ustr]}$aref "
     unit_date["$ustr"]="$(iso_of "$aep")"
-  done < <($GIT -C "$main_dir" for-each-ref --format='%(refname)%09%(objectname)%09%(committerdate:unix)' refs/archive-cap 'refs/archive-cap-stage-*' 2>"$cap_err_tmp")
+  done < <($GIT -C "$main_dir" for-each-ref --format='%(refname)%09%(objectname)%09%(committerdate:unix)' 2>"$cap_err_tmp")
   local mrow mb msha
   for mrow in "${prior_lines[@]:-}"; do
     [ -n "$mrow" ] || continue
