@@ -175,6 +175,8 @@ LEDGER_FILE="${ARGV_FLAGS[ledger-file]}"
 . "$OPS_DIR/trim/trim_branchesc.sh"
 # shellcheck source=trim/trim_branchcap.sh
 . "$OPS_DIR/trim/trim_branchcap.sh"
+# shellcheck source=trim/trim_verify.sh
+. "$OPS_DIR/trim/trim_verify.sh"
 
 # ------------------------------------------------------------------
 # Worker: one repo's whole pass, serial. Appends report lines
@@ -296,6 +298,10 @@ run_worker() {
   if [ "$BRANCH_TRIM" = "on" ]; then
     branch_sweep
     drain_queue
+    # Self-verification: the pass proves its own
+    # postconditions and repairs what fails in-pass;
+    # the verdict lands in the ledger as act=verify.
+    verify_and_repair_group
   else
     echo "act=branch-standdown repo=$slug epoch=$NOW" >>"$LEDGER_FILE"
   fi

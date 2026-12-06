@@ -1,0 +1,194 @@
+# trim_verify.sh — the pass's self-verification:
+# after the branch phase, the worker measures its
+# own postconditions for the group, repairs what
+# fails inside the same pass, and records the
+# verdict in the ledger (act=verify). The trim
+# manages itself: no agent verifies a routine
+# pass, and the only agent-visible surface is a
+# hard failure the record names. Sourced by
+# ops/worktree_trim.sh; reads the worker's scope
+# (slug, store_roots, main_dir, base_branch,
+# RESULT_FILE, LEDGER_FILE, NOW, ARCHIVE_ROOT,
+# TODAY, BRANCH_TRIM, REPO_TIMEOUT, partial).
+
+# trim_ns_count <store>: refs standing under the
+# archive namespaces (refs/archive-cap and
+# refs/archive-cap-stage-*) in one store.
+trim_ns_count() {
+  $GIT -C "$1" for-each-ref --format='%(refname)' 2>/dev/null \
+    | grep -cE '^refs/archive-cap(/|-stage-)' || true
+}
+
+# trim_manifest_bad <store> <cap_dir>: the count
+# of inconsistent rows in the store's cap-dir
+# manifest — a row naming the namespace, a row
+# whose named file does not stand in the dir, a
+# row whose tip the named file's heads do not
+# carry, or a row whose tip stands as a local
+# head in the store (archived and standing at
+# once). No manifest is consistent (nothing was
+# ever archived for the store).
+trim_manifest_bad() {
+  local store="$1" man="$2/manifest.tsv"
+  [ -f "$man" ] || { echo 0; return 0; }
+  local bad=0 mb msha mdate mside mbundle heads
+  local -A heads_of=()
+  while IFS=$'\t' read -r mb msha mdate mside mbundle; do
+    case "$mb" in ""|\#*|branch) continue ;; esac
+    [ -n "$mbundle" ] || mbundle="branches.bundle"
+    if [ "$mbundle" = "namespace" ] || [ ! -f "$2/$mbundle" ]; then
+      bad=$(( bad + 1 )); continue
+    fi
+    if [ -z "${heads_of[$mbundle]:-}" ]; then
+      heads_of[$mbundle]="$($GIT -C "$store" bundle list-heads "$2/$mbundle" 2>/dev/null | awk '{print $1}')"
+    fi
+    heads="${heads_of[$mbundle]}"
+    case "
+$heads
+" in
+      *"
+$msha
+"*) ;;
+      *) bad=$(( bad + 1 )); continue ;;
+    esac
+    if [ "$($GIT -C "$store" rev-parse --verify --quiet "refs/heads/$mb" 2>/dev/null)" = "$msha" ]; then
+      bad=$(( bad + 1 ))
+    fi
+  done <"$man"
+  echo "$bad"
+}
+
+# measure_group_postconditions: set the V_*
+# measurements and V_FAILS (the failing
+# postconditions, space-joined) from the group's
+# live state and this pass's own result record.
+# An over-cap population the pass already named
+# is a reported state, not a failure: the OVER
+# line (survivors dispositioned on their KEPT
+# lines), a FAIL line (the execution that could
+# not cut it, with its cause), or a SKIP line
+# (the execution the phase budget deferred). An
+# unnamed overage — a population that grew after
+# the census, or a cut nobody recorded — is.
+# over_named <side>: the pass's own record names
+# this side's overage (OVER, FAIL, or SKIP line).
+over_named() {
+  grep -q "BRANCH-CAP-OVER repo=$slug side=$1" "$RESULT_FILE" 2>/dev/null \
+    || grep -q "BRANCH-CAP-FAIL repo=$slug " "$RESULT_FILE" 2>/dev/null \
+    || grep -q "BRANCH-CAP-SKIP repo=$slug " "$RESULT_FILE" 2>/dev/null
+}
+
+measure_group_postconditions() {
+  V_NS=0; V_MAN_BAD=0; V_POP_L=0
+  local sroot sdir ssuffix
+  local -A seen=()
+  for sroot in "${store_roots[@]:-}" "$main_dir"; do
+    [ -n "$sroot" ] && [ -d "$sroot" ] || continue
+    [ -n "${seen[$sroot]:-}" ] && continue
+    seen[$sroot]=1
+    V_NS=$(( V_NS + $(trim_ns_count "$sroot") ))
+    if [ "$sroot" = "$main_dir" ]; then
+      sdir="$ARCHIVE_ROOT/$TODAY/${slug}-branch-cap"
+    else
+      ssuffix="$(basename "$sroot" | tr -c 'a-zA-Z0-9._-' '-')"
+      sdir="$ARCHIVE_ROOT/$TODAY/${slug}-branch-cap-$ssuffix"
+    fi
+    V_MAN_BAD=$(( V_MAN_BAD + $(trim_manifest_bad "$sroot" "$sdir") ))
+    V_POP_L=$(( V_POP_L + $($GIT -C "$sroot" for-each-ref refs/heads 2>/dev/null | wc -l) ))
+  done
+  V_BCAP="$(branch_cap_for "$slug")"
+  case "$V_BCAP" in ""|*[!0-9]*) V_BCAP=10 ;; esac
+  if ! $GIT -C "$main_dir" remote get-url origin >/dev/null 2>&1; then
+    V_POP_O="na"
+  else
+    V_POP_O=0
+    local pop_ref
+    for pop_ref in $($GIT -C "$main_dir" for-each-ref --format='%(refname)' refs/remotes/origin 2>/dev/null); do
+      [ "$pop_ref" = "refs/remotes/origin/HEAD" ] || V_POP_O=$(( V_POP_O + 1 ))
+    done
+  fi
+  V_UNBUILDABLE="$(grep -c "BRANCH-CAP-FAIL repo=$slug " "$RESULT_FILE" 2>/dev/null || true)"
+  V_FAILS=""
+  [ "$V_NS" -gt 0 ] && V_FAILS="${V_FAILS}namespaces "
+  [ "$V_MAN_BAD" -gt 0 ] && V_FAILS="${V_FAILS}manifest "
+  if [ "$V_POP_L" -gt "$V_BCAP" ] && ! over_named local; then
+    V_FAILS="${V_FAILS}branches_local "
+  fi
+  if [ "$V_POP_O" != "na" ] && [ "$V_POP_O" -gt "$V_BCAP" ] \
+      && ! over_named origin; then
+    V_FAILS="${V_FAILS}branches_origin "
+  fi
+  V_FAILS="${V_FAILS% }"
+}
+
+# repair_group_once: the in-pass repair. The
+# adoption re-executes (empty selection) for
+# every store still carrying residue or a bad
+# manifest; an unnamed over-cap population gets
+# one full branch-sweep retry (the sweep lays
+# the phase's census context), only while the
+# worker's budget still holds a phase budget —
+# the repair never trades a named failure for a
+# worker timeout.
+repair_group_once() {
+  CAP_DEADLINE_EPOCH=$(( $(date +%s) + ${WT_TRIM_CAP_PHASE_BUDGET:-420} ))
+  CAP_STORE_GIT_FAILED=0
+  local sroot sdir ssuffix sbase
+  local -A seen=()
+  for sroot in "${store_roots[@]:-}" "$main_dir"; do
+    [ -n "$sroot" ] && [ -d "$sroot" ] || continue
+    [ -n "${seen[$sroot]:-}" ] && continue
+    seen[$sroot]=1
+    if [ "$sroot" = "$main_dir" ]; then
+      sdir="$ARCHIVE_ROOT/$TODAY/${slug}-branch-cap"
+    else
+      ssuffix="$(basename "$sroot" | tr -c 'a-zA-Z0-9._-' '-')"
+      sdir="$ARCHIVE_ROOT/$TODAY/${slug}-branch-cap-$ssuffix"
+    fi
+    if cap_store_has_residue "$sroot" "$sdir" \
+        || [ "$(trim_manifest_bad "$sroot" "$sdir")" -gt 0 ]; then
+      sbase="$base_branch"
+      $GIT -C "$sroot" show-ref --verify --quiet "refs/heads/$sbase" 2>/dev/null \
+        || sbase="$($GIT -C "$sroot" branch --show-current 2>/dev/null)"
+      EXEC_L_EXCESS=(); EXEC_O_EXCESS=()
+      cap_execute_store "$sroot" "$sdir" "$sbase"
+    fi
+  done
+  case " $V_FAILS " in
+    *" branches_local "*|*" branches_origin "*)
+      if [ $(( SECONDS + ${WT_TRIM_CAP_PHASE_BUDGET:-420} + 60 )) -lt "$REPO_TIMEOUT" ]; then
+        branch_sweep
+      fi
+      ;;
+  esac
+}
+
+# verify_and_repair_group: measure, repair once
+# on any failure, re-measure, and record the
+# verdict. A hard failure names its causes on
+# TRIM-HARD-FAIL and ends the worker partial —
+# the one agent-visible surface, consumed by
+# the sweep's class-10 measure from the ledger
+# record this writes.
+verify_and_repair_group() {
+  [ "$BRANCH_TRIM" = "on" ] || return 0
+  local verdict="ok"
+  measure_group_postconditions
+  if [ -n "$V_FAILS" ]; then
+    repair_group_once
+    measure_group_postconditions
+    if [ -n "$V_FAILS" ]; then
+      verdict="hard-fail"
+    else
+      verdict="repaired"
+    fi
+  fi
+  local vline="repo=$slug verdict=$verdict ns=$V_NS manifest_bad=$V_MAN_BAD branches_local=$V_POP_L/$V_BCAP branches_origin=$V_POP_O/$V_BCAP unbuildable=$V_UNBUILDABLE"
+  echo "TRIM-VERIFY $vline" >>"$RESULT_FILE"
+  echo "act=verify $vline epoch=$NOW" >>"$LEDGER_FILE"
+  if [ "$verdict" = "hard-fail" ]; then
+    echo "TRIM-HARD-FAIL repo=$slug causes=$V_FAILS" >>"$RESULT_FILE"
+    echo "act=verify-fail repo=$slug causes=$(printf '%s' "$V_FAILS" | tr ' ' ',') epoch=$NOW" >>"$LEDGER_FILE"
+    partial=3
+  fi
+}
