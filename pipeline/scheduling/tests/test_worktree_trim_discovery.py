@@ -179,5 +179,47 @@ class TestDiscoveryBranchCap(DiscoveryFixture):
         self.assertTrue(capdirs, list(root.glob("*/*")))
 
 
+class TestPathOriginPopulation(DiscoveryFixture):
+    def test_nonbare_path_origin_counts_tracking_refs_only(self):
+        # A clone whose origin is a non-bare working repo:
+        # the source's heads are the source's own local
+        # population, counted in its group. The clone's
+        # group counts its tracking refs as its origin
+        # population, the origin scope does not run
+        # through the path, and no act reaches the source.
+        src = self.ws / "src-repo"
+        _git(self.ws, "init", "-b", "main", "src-repo",
+             env=self.env)
+        (src / "s.txt").write_text("s\n")
+        _git(src, "add", ".", env=self.env)
+        _git(src, "commit", "-m", "source base",
+             epoch=NOW - 9000, env=self.env)
+        for i in range(11):
+            self.add_branch(src, f"b{i:02d}", NOW - 8000)
+        _git(self.ws, "clone", "--single-branch", "--branch",
+             "main", str(src), str(self.ws / "path-clone"),
+             env=self.env)
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_SRC_REPO": "20"})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn(
+            "POPULATION repo=path-clone worktrees=0/10 "
+            "branches_local=1/10 branches_origin=1/10 "
+            "tier=soft", out.stdout)
+        self.assertIn(
+            "BRANCH-REMOTE-SKIP repo=path-clone "
+            "scope=origin reason=path-origin", out.stdout)
+        self.assertNotIn("BRANCH-CAP-OVER repo=path-clone",
+                         out.stdout)
+        self.assertIn(
+            "POPULATION repo=src-repo worktrees=0/10 "
+            "branches_local=12/20 branches_origin=na/20 "
+            "tier=soft", out.stdout)
+        heads = _git(src, "for-each-ref", "refs/heads",
+                     env=self.env).stdout.splitlines()
+        self.assertEqual(len(heads), 12, heads)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -331,13 +331,20 @@ run_worker() {
   # The pass report states the counts it leaves behind,
   # every pass, per repo: a post-pass recount from the
   # live repo (worktrees standing, local branches, and
-  # the origin's own head list), so at-or-under cap is
+  # the origin population), so at-or-under cap is
   # proven in the report itself rather than reconstructed
   # from the act lines — a pass with nothing to act on
-  # still proves its populations. An origin that does
-  # not answer reads na; the sweep's BRANCH-REMOTE-FAIL
-  # already ends such a pass partial.
-  local pop_lb pop_ob pop_bcap pop_raw
+  # still proves its populations. The origin population
+  # is the principal's tracking refs (origin/HEAD
+  # excluded): the same set the branch phase censuses
+  # after its fetch --prune, so this line proves the
+  # population the cap acts on. (A live ls-remote read
+  # diverges for a path origin: it returns the source
+  # repo's own local heads, which are that repo's local
+  # population, counted in its own group.) A store that
+  # does not answer reads na; the sweep's
+  # BRANCH-REMOTE-FAIL already ends such a pass partial.
+  local pop_lb pop_ob pop_bcap pop_raw pop_ref
   pop_lb=0
   for sroot in "${store_roots[@]:-}"; do
     [ -n "$sroot" ] && [ -d "$sroot" ] || continue
@@ -345,12 +352,13 @@ run_worker() {
   done
   pop_bcap="$(branch_cap_for "$slug")"
   case "$pop_bcap" in ""|*[!0-9]*) pop_bcap=10 ;; esac
-  if pop_raw="$($GIT -C "$main_dir" ls-remote --heads origin 2>/dev/null)"; then
-    if [ -n "$pop_raw" ]; then
-      pop_ob="$(printf '%s\n' "$pop_raw" | wc -l)"
-    else
-      pop_ob=0
-    fi
+  if ! $GIT -C "$main_dir" remote get-url origin >/dev/null 2>&1; then
+    pop_ob="na"
+  elif pop_raw="$($GIT -C "$main_dir" for-each-ref --format='%(refname)' refs/remotes/origin 2>/dev/null)"; then
+    pop_ob=0
+    for pop_ref in $pop_raw; do
+      [ "$pop_ref" = "refs/remotes/origin/HEAD" ] || pop_ob=$(( pop_ob + 1 ))
+    done
   else
     pop_ob="na"
   fi

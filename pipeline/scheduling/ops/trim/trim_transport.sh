@@ -204,6 +204,31 @@ push_url() {
   esac
 }
 
+# A local-path origin whose target is a non-bare working
+# repo is not a remote population: its heads are that
+# repo's own local branches, governed by that repo's
+# group, and no act of this group reaches through the
+# path to cut them. Returns 0 when the URL is such a
+# source. A bare path target is a remote store by
+# construction and runs the origin scope as usual; an
+# unreadable target also falls through, and the scope's
+# own fetch failure names it.
+origin_is_nonbare_path() {
+  local u="$1" target=""
+  case "$u" in
+    file://*) target="${u#file://}" ;;
+    /*|./*|../*) target="$u" ;;
+    *://*|*:*) return 1 ;;
+    *) target="$u" ;;
+  esac
+  case "$target" in
+    /*) ;;
+    *) target="$main_dir/$target" ;;
+  esac
+  [ -d "$target" ] || return 1
+  [ "$($GIT -C "$target" rev-parse --is-bare-repository 2>/dev/null)" = "false" ]
+}
+
 # Principal membership (see the derivation at worker
 # start): the base branch or the remote's default
 # branch, in either scope — a local branch carrying the
@@ -429,7 +454,9 @@ branch_sweep() {
   local base_osha
   url="$(push_url)"
   if [ -n "$url" ]; then
-    if ! timeout 120 $GIT -C "$main_dir" fetch --prune origin >/dev/null 2>&1; then
+    if origin_is_nonbare_path "$url"; then
+      echo "BRANCH-REMOTE-SKIP repo=$slug scope=origin reason=path-origin" >>"$RESULT_FILE"
+    elif ! timeout 120 $GIT -C "$main_dir" fetch --prune origin >/dev/null 2>&1; then
       echo "BRANCH-REMOTE-FAIL repo=$slug scope=origin reason=origin-unreachable" >>"$RESULT_FILE"
       partial=3
     else
