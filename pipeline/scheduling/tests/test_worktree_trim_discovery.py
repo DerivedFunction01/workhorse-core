@@ -12,6 +12,7 @@ the population.
 
 import subprocess
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 from tests.test_worktree_trim import (
@@ -326,15 +327,125 @@ class TestFsEscalation(DiscoveryFixture):
         root = self.ws / "worktree-archive"
         capdirs = sorted(root.glob("*/repo-a-branch-cap*"))
         self.assertEqual(len(capdirs), 1, out.stdout)
-        bundle = capdirs[0] / "branches.bundle"
+        rows = [ln.split("\t") for ln in
+                (capdirs[0] / "manifest.tsv").read_text().splitlines()
+                if ln and not ln.startswith("#")
+                and not ln.startswith("branch\t")]
+        self.assertEqual(len(rows), 1, rows)
+        bundle = capdirs[0] / rows[0][4]
         self.assertTrue(bundle.exists())
         header = bundle.read_bytes().split(b"\n\n")[0]
         self.assertTrue(
             any(line.startswith(b"-")
                 for line in header.splitlines()),
             f"the bundle header carries no prerequisite: {header!r}")
-        _git(self.main, "fetch", str(bundle),
-             "refs/archive-cap/b-delta", env=self.env)
+        _git(self.main, "fetch", str(bundle), tip, env=self.env)
+        self.assertEqual(
+            _git(self.main, "rev-parse", "FETCH_HEAD",
+                 env=self.env).stdout.strip(), tip)
+
+
+class TestArchiveSetForm(DiscoveryFixture):
+    def cap_rows(self, capdir):
+        return [ln.split("\t") for ln in
+                (capdir / "manifest.tsv").read_text().splitlines()
+                if ln and not ln.startswith("#")
+                and not ln.startswith("branch\t")]
+
+    def test_two_passes_row_their_own_bundle_files(self):
+        # The standing archive is a set of per-pass
+        # bundle files, never a re-packed union: a
+        # second pass rows its branch against its own
+        # new file, the first pass's file stands
+        # byte-identical, and each tip restores from
+        # the file its row names.
+        self.add_branch(self.main, "b-one", NOW - 9000)
+        tip1 = _git(self.main, "rev-parse", "b-one",
+                    env=self.env).stdout.strip()
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "1"})
+        self.assertIn("POPULATION repo=repo-a", out.stdout)
+        self.assertFalse(self.branch_exists("b-one"))
+        capdirs = sorted((self.ws / "worktree-archive").glob(
+            "*/repo-a-branch-cap*"))
+        self.assertEqual(len(capdirs), 1, out.stdout)
+        capdir = capdirs[0]
+        rows = self.cap_rows(capdir)
+        self.assertEqual(len(rows), 1, rows)
+        first_file = capdir / rows[0][4]
+        self.assertTrue(first_file.exists())
+        first_bytes = first_file.read_bytes()
+        self.add_branch(self.main, "b-two", NOW - 8000)
+        tip2 = _git(self.main, "rev-parse", "b-two",
+                    env=self.env).stdout.strip()
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "1"})
+        self.assertIn("POPULATION repo=repo-a", out.stdout)
+        self.assertFalse(self.branch_exists("b-two"))
+        rows = self.cap_rows(capdir)
+        self.assertEqual(len(rows), 2, rows)
+        by_branch = {r[0]: r for r in rows}
+        self.assertEqual(by_branch["b-one"][4], first_file.name)
+        self.assertNotEqual(by_branch["b-two"][4], first_file.name)
+        self.assertEqual(first_file.read_bytes(), first_bytes)
+        for branch, tip in (("b-one", tip1), ("b-two", tip2)):
+            named = capdir / by_branch[branch][4]
+            _git(self.main, "fetch", str(named), tip, env=self.env)
+            self.assertEqual(
+                _git(self.main, "rev-parse", "FETCH_HEAD",
+                     env=self.env).stdout.strip(), tip)
+
+    def test_failed_union_residue_is_adopted(self):
+        # Residue of the earlier union form: a ref
+        # standing in refs/archive-cap whose branch is
+        # long deleted, covered by a leftover staged
+        # bundle no manifest rows. The next pass rows it
+        # against the renamed bundle file, clears the
+        # namespace ref, and the tip restores from the
+        # adopted file.
+        self.add_branch(self.main, "b-legacy", NOW - 9000)
+        tip = _git(self.main, "rev-parse", "b-legacy",
+                   env=self.env).stdout.strip()
+        _git(self.main, "update-ref",
+             "refs/archive-cap/b-legacy", tip, env=self.env)
+        _git(self.main, "update-ref",
+             "refs/archive-cap-stage-99999/b-legacy", tip,
+             env=self.env)
+        _git(self.main, "branch", "-D", "b-legacy",
+             env=self.env)
+        today = datetime.fromtimestamp(NOW).strftime("%Y-%m-%d")
+        capdir = (self.ws / "worktree-archive" / today
+                  / "repo-a-branch-cap")
+        capdir.mkdir(parents=True)
+        _git(self.main, "bundle", "create",
+             str(capdir / "branches.bundle.staged-99999"),
+             "refs/archive-cap-stage-99999/b-legacy",
+             env=self.env)
+        _git(self.main, "update-ref", "-d",
+             "refs/archive-cap-stage-99999/b-legacy",
+             env=self.env)
+        self.add_branch(self.main, "b-new", NOW - 8000)
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "1"})
+        self.assertIn("BRANCH-CAP-ADOPTED repo=repo-a "
+                      "branch=b-legacy", out.stdout)
+        by_branch = {r[0]: r for r in self.cap_rows(capdir)}
+        self.assertIn("b-legacy", by_branch)
+        self.assertEqual(by_branch["b-legacy"][4],
+                         "branches-adopt-99999.bundle")
+        self.assertTrue(
+            (capdir / "branches-adopt-99999.bundle").exists())
+        self.assertFalse(
+            (capdir / "branches.bundle.staged-99999").exists())
+        refs = _git(self.main, "for-each-ref",
+                    "refs/archive-cap", env=self.env).stdout
+        self.assertNotIn("b-legacy", refs)
+        _git(self.main, "fetch",
+             str(capdir / "branches-adopt-99999.bundle"),
+             tip, env=self.env)
         self.assertEqual(
             _git(self.main, "rev-parse", "FETCH_HEAD",
                  env=self.env).stdout.strip(), tip)

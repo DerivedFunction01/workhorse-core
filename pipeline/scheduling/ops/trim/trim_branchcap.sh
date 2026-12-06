@@ -410,7 +410,6 @@ cap_execute_store() {
   local -a cap_l_excess=("${EXEC_L_EXCESS[@]:-}")
   local -a cap_o_excess=("${EXEC_O_EXCESS[@]:-}")
   # --- archive-before-delete: one bundle per repo per pass
-  local bundle="$cap_dir/branches.bundle"
   local manifest="$cap_dir/manifest.tsv"
   local cap_fail=""
   local cap_err=""
@@ -433,35 +432,6 @@ cap_execute_store() {
   cap_err_load() {
     [ -f "$cap_err_tmp" ] || return 0
     cap_err="$(tr '\n' ' ' <"$cap_err_tmp" | cut -c 1-300)"
-  }
-  # cap_fetch_timeout <bundle-file>: the merge fetch's
-  # bound, priced by the work — a floor of 60s plus 2s
-  # per MiB of bundle, capped at 600s. A fixed bound
-  # misprices the largest repos: their fetches are the
-  # biggest, and a pass's own parallel workers are the
-  # load the fetch runs under (an idle fetch of a 58 MiB
-  # bundle reads in ~1.5s; the same fetch crossed a
-  # fixed 60s under the pass's convoy and died silently,
-  # misreported as an unreadable bundle — the bundle had
-  # already passed bundle verify in the same pass).
-  cap_fetch_timeout() {
-    local sz t
-    sz="$(stat -c %s "$1" 2>/dev/null || echo 0)"
-    t=$((60 + sz / 524288))
-    [ "$t" -gt 600 ] && t=600
-    echo "$t"
-  }
-  # cap_fetch_fail <side> <status>: the merge fetch's
-  # failure reason — a death by the bound (status 124)
-  # is a timeout and names itself; anything else is the
-  # bundle's readability, with the command's error text
-  # already in cap_err.
-  cap_fetch_fail() {
-    if [ "$2" -eq 124 ]; then
-      echo "$1-bundle-timeout"
-    else
-      echo "$1-bundle-unreadable"
-    fi
   }
   # ref -> this pass's sides ("local", "origin", or
   # "local,origin"); a branch whose local and origin tips
@@ -551,19 +521,27 @@ cap_execute_store() {
     done
   fi
   # --- merge into the standing archive, under the
-  # per-archive-directory flock: the standing bundle and
-  # this pass's staged bundle are fetched into the
-  # archive ref namespace, the union bundle is written
-  # to a fresh temp file, verified, and renamed over the
-  # standing bundle; the manifest is rewritten the same
-  # way (temp file, rename) inside the same lock. The
-  # standing archive is only ever replaced whole, by a
-  # verified union — and passes serialize only here,
-  # never on bundle creation above.
+  # per-archive-directory flock: the archive is a SET
+  # of per-pass bundle files, never a re-packed union.
+  # The staged bundle — created and verified above —
+  # is renamed into the set, and the manifest is
+  # rewritten (temp file, rename) to row every head
+  # against the file that carries it. The earlier form
+  # fetched the standing bundle and this pass's staged
+  # bundle into refs/archive-cap and re-packed their
+  # union from the live store on every pass: the
+  # namespace was never cleaned on the failure path,
+  # so each failed pass left its staged refs standing
+  # in it and the next union had to carry them all —
+  # on the derivative store the namespace reached 51
+  # refs and the union create died at its bound on
+  # every pass while the staged create beside it
+  # succeeded. Passes serialize only here, never on
+  # bundle creation above.
   local cap_lock="$cap_dir/.merge.lock"
-  local merge_tmp="$cap_dir/.branches.bundle.merge-$$"
   local manifest_tmp="$cap_dir/.manifest.tsv.merge-$$"
   local cap_lock_fd=""
+  local pass_bundle="$cap_dir/branches-$NOW-$$.bundle"
   if [ -z "$cap_fail" ]; then
     if ! : >>"$cap_lock" 2>/dev/null; then
       cap_fail="archive-unwritable"
@@ -572,81 +550,84 @@ cap_execute_store() {
       flock -x "$cap_lock_fd" 2>/dev/null || cap_fail="archive-lock-failed"
     fi
   fi
-  if [ -z "$cap_fail" ] && [ -f "$bundle" ]; then
-    # union an earlier same-day pass's bundle in: its
-    # refs restage alongside this pass's, and the
-    # rewritten bundle below carries the union — never
-    # a clobber. The read happens inside the lock, so
-    # the bundle read here is the one the rename below
-    # replaces: a concurrent pass's merge is either
-    # wholly before this read or wholly after it.
-    cap_run timeout "$(cap_bound "$(cap_fetch_timeout "$bundle")")" $GIT -C "$main_dir" fetch --quiet "$bundle" \
-      '+refs/archive-cap/*:refs/archive-cap/*'
-    local prior_rc=$?
-    [ "$prior_rc" -ne 0 ] && cap_fail="$(cap_fetch_fail prior "$prior_rc")"
-  fi
-  if [ -z "$cap_fail" ]; then
-    # this pass's staged refs join the namespace under
-    # their final archive names; on a name the standing
-    # bundle also carries, this pass's tip governs —
-    # the newest staging wins, as the pre-lock staging
-    # order had it. The refspec therefore forces the
-    # update (+): an archive ref is a record, not a
-    # branch under fast-forward discipline — a branch
-    # archived once, deleted, and recreated by a lane
-    # with fresh history re-archives at a tip that does
-    # not descend from its archived tip, and an unforced
-    # fetch rejects the update (non-fast-forward),
-    # failing the whole merge while --quiet swallows
-    # the rejection lines, so the failure surfaces with
-    # an empty error as a bundle-read failure.
-    cap_run timeout "$(cap_bound "$(cap_fetch_timeout "$staged_bundle")")" $GIT -C "$main_dir" fetch --quiet "$staged_bundle" \
-      "+$stage_ns/*:refs/archive-cap/*"
-    local staged_rc=$?
-    [ "$staged_rc" -ne 0 ] && cap_fail="$(cap_fetch_fail staged "$staged_rc")"
-  fi
-  # The bundle's rows: every staged archive ref (this
-  # pass's excess unioned with any earlier same-day rows).
-  # Sides for rows this pass did not touch are recovered
-  # from the standing manifest, keyed by branch+sha —
-  # read inside the lock, so the read is never torn by a
+  # The standing manifest's rows, carried forward:
+  # prior_lines verbatim (a legacy four-field row gains
+  # the legacy bundle name as its bundle column),
+  # prior_keys the branch|sha set they row, old_side
+  # their sides for a re-staged row's fallback. Read
+  # inside the lock, so the read is never torn by a
   # concurrent pass's rewrite.
-  local -a staged=()
-  local sref ssha sep mb ms msha mside
-  declare -A old_side=()
+  local -a prior_lines=()
+  local -A prior_keys=() old_side=()
+  local mb msha mdate mside mbundle
+  if [ -z "$cap_fail" ] && [ -f "$manifest" ]; then
+    while IFS=$'\t' read -r mb msha mdate mside mbundle; do
+      case "$mb" in ""|\#*|branch) continue ;; esac
+      [ -n "$mbundle" ] || mbundle="branches.bundle"
+      prior_lines+=("$mb"$'\t'"$msha"$'\t'"$mdate"$'\t'"$mside"$'\t'"$mbundle")
+      prior_keys["$mb|$msha"]=1
+      old_side["$mb|$msha"]="$mside"
+    done <"$manifest"
+  fi
+  # This pass's rows, from the staging bookkeeping:
+  # branch, tip sha, tip date, sides, and the pass
+  # bundle's name — keyed into pass_keys so a carried
+  # prior row for the same branch and tip is
+  # superseded by this pass's row (the newest staging
+  # wins, as the pre-lock staging order had it).
+  local -a pass_rows=()
+  local -A pass_keys=()
+  local sref ssha sep sside bname
   if [ -z "$cap_fail" ]; then
-    if [ -f "$manifest" ]; then
-      while IFS=$'\t' read -r mb msha _ mside; do
-        case "$mb" in ""|\#*|branch) continue ;; esac
-        old_side["$mb|$msha"]="$mside"
-      done <"$manifest"
-    fi
-    while IFS=$'\t' read -r sref ssha sep; do
-      [ -z "$sref" ] && continue
-      staged+=("$sref|$ssha|$sep")
-    done < <($GIT -C "$main_dir" for-each-ref --format='%(refname)%09%(objectname)%09%(committerdate:unix)' refs/archive-cap 2>"$cap_err_tmp")
-    if [ "${#staged[@]}" -eq 0 ]; then
-      cap_fail="archive-stage-failed"; cap_err_load
-    fi
+    for sref in "${!pass_row[@]}"; do
+      ssha="${pass_row[$sref]%%|*}"; sep="${pass_row[$sref]##*|}"
+      bname="${sref#refs/archive-cap/}"
+      sside="${new_side[$sref]:-${old_side[$bname|$ssha]:-prior}}"
+      case "$bname" in
+        *@origin)
+          bname="${bname%@origin}"
+          [ "$sside" = "prior" ] && sside="origin"
+          ;;
+      esac
+      pass_rows+=("$bname"$'\t'"$ssha"$'\t'"$(iso_of "$sep")"$'\t'"$sside"$'\t'"$(basename "$pass_bundle")")
+      pass_keys["$bname|$ssha"]=1
+    done
+  fi
+  local -a adopt_rows=() adopt_refs=()
+  cap_adopt_namespace
+  if [ -z "$cap_fail" ]; then
+    mv "$staged_bundle" "$pass_bundle" 2>/dev/null || cap_fail="archive-unwritable"
   fi
   if [ -z "$cap_fail" ]; then
-    local -a ref_args=()
-    for e in "${staged[@]:-}"; do
-      [ -n "$e" ] && ref_args+=("${e%%|*}")
-    done
-    rm -f "$merge_tmp"
-    local -a merge_args=()
-    mapfile -t merge_args < <(cap_bundle_args "$main_dir" "$base_branch" "${ref_args[@]}")
-    if ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle create "$merge_tmp" "${merge_args[@]}"; then
-      cap_fail="bundle-create-failed"
-    elif ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle verify "$merge_tmp"; then
-      cap_fail="bundle-verify-failed"
-    else
-      heads_n="$($GIT -C "$main_dir" bundle list-heads "$merge_tmp" 2>"$cap_err_tmp" | wc -l)"
-      if [ "$heads_n" -ne "${#staged[@]}" ]; then
-        cap_fail="bundle-verify-failed"; cap_err_load
-      fi
-    fi
+    # Manifest: header carries the restore form; one
+    # row per archived head (branch, tip sha, tip date
+    # ISO, sides trimmed, the bundle file that carries
+    # it). Written to a temp file and renamed over,
+    # inside the lock, so the manifest on disk always
+    # stands whole beside the set it rows.
+    {
+      echo "# branch-cap archive repo=$slug epoch=$NOW"
+      echo "# bundles: one bundle file per pass in this directory; each row's bundle column names the file that carries it"
+      echo "# restore_1=git -C $main_dir fetch <bundle-file> <tip_sha>"
+      echo "# restore_2=git -C $main_dir branch <branch> FETCH_HEAD"
+      echo "# prerequisites: a bundle's negative refs are ancestors of $base_branch; restore where that history stands"
+      printf 'branch\ttip_sha\ttip_date\tsides\tbundle\n'
+      local ln pk prest
+      for ln in "${prior_lines[@]:-}"; do
+        [ -n "$ln" ] || continue
+        prest="${ln#*$'\t'}"
+        pk="${ln%%$'\t'*}|${prest%%$'\t'*}"
+        [ -n "${pass_keys[$pk]:-}" ] && continue
+        printf '%s\n' "$ln"
+      done
+      for ln in "${pass_rows[@]:-}"; do
+        [ -n "$ln" ] && printf '%s\n' "$ln"
+      done
+      for ln in "${adopt_rows[@]:-}"; do
+        [ -n "$ln" ] && printf '%s\n' "$ln"
+      done
+    } >"$manifest_tmp"
+    mv "$manifest_tmp" "$manifest"
   fi
   if [ -n "$cap_fail" ]; then
     # A git-path failure marks the group's history for
@@ -663,51 +644,35 @@ cap_execute_store() {
       # the rest stand named under the failure below.
       cap_escalate_failed_store
     fi
-    rm -f "$merge_tmp" "$manifest_tmp" "$cap_err_tmp"
+    rm -f "$manifest_tmp" "$cap_err_tmp"
     if [ -n "$cap_lock_fd" ]; then
       flock -u "$cap_lock_fd" 2>/dev/null
       exec {cap_lock_fd}>&-
     fi
     # the staged file, when one stands, is left in place
     # and named: it is this pass's only copy of its
-    # excess until a later pass merges it.
-    local fail_line="BRANCH-CAP-FAIL repo=$slug reason=$cap_fail bundle=$bundle"
+    # excess until a later pass rows it by adoption.
+    local fail_line="BRANCH-CAP-FAIL repo=$slug reason=$cap_fail bundle=$cap_dir"
     [ -e "$staged_bundle" ] && fail_line="$fail_line staged=$staged_bundle"
     [ -n "$cap_err" ] && fail_line="$fail_line err=$cap_err"
     echo "$fail_line" >>"$RESULT_FILE"
-    echo "act=branch-cap-fail repo=$slug reason=$cap_fail epoch=$NOW" >>"$LEDGER_FILE"
+    local ledger_err=""
+    [ -n "$cap_err" ] && ledger_err=" err=$(printf '%s' "$cap_err" | tr ' ' '_' | cut -c 1-120)"
+    echo "act=branch-cap-fail repo=$slug reason=$cap_fail epoch=$NOW$ledger_err" >>"$LEDGER_FILE"
     partial=3
     return 0
   fi
-  mv "$merge_tmp" "$bundle"
-  # Manifest: header carries the exact restore commands;
-  # one row per bundle head (branch, tip sha, tip date
-  # ISO, sides trimmed). Written to a temp file and
-  # renamed over, inside the lock, so the manifest on
-  # disk always stands whole beside the bundle it rows.
-  {
-    echo "# branch-cap archive repo=$slug epoch=$NOW"
-    echo "# bundle=$bundle"
-    echo "# restore_1=git -C $main_dir fetch $bundle refs/archive-cap/<branch>"
-    echo "# restore_2=git -C $main_dir branch <branch> FETCH_HEAD"
-    echo "# prerequisites: the bundle's negative refs are ancestors of $base_branch; restore where that history stands"
-    printf 'branch\ttip_sha\ttip_date\tsides\n'
-    local bname sside
-    for e in "${staged[@]:-}"; do
-      [ -z "$e" ] && continue
-      sref="${e%%|*}"; rest="${e#*|}"; ssha="${rest%%|*}"; sep="${rest##*|}"
-      bname="${sref#refs/archive-cap/}"
-      sside="${new_side[$sref]:-${old_side[$bname|$ssha]:-prior}}"
-      case "$bname" in
-        *@origin)
-          bname="${bname%@origin}"
-          [ "$sside" = "prior" ] && sside="origin"
-          ;;
-      esac
-      printf '%s\t%s\t%s\t%s\n' "$bname" "$ssha" "$(iso_of "$sep")" "$sside"
-    done
-  } >"$manifest_tmp"
-  mv "$manifest_tmp" "$manifest"
+  # Rowed namespace refs leave the namespace; a ref
+  # rowed against the namespace itself stands.
+  for aref in "${adopt_refs[@]:-}"; do
+    [ -n "$aref" ] && $GIT -C "$main_dir" update-ref -d "$aref" 2>/dev/null
+  done
+  local aln
+  for aln in "${adopt_rows[@]:-}"; do
+    [ -n "$aln" ] || continue
+    echo "BRANCH-CAP-ADOPTED repo=$slug branch=$(printf '%s' "$aln" | cut -f1) bundle=$(printf '%s' "$aln" | cut -f5)" >>"$RESULT_FILE"
+    echo "act=branch-cap-adopted repo=$slug branch=$(printf '%s' "$aln" | cut -f1) epoch=$NOW" >>"$LEDGER_FILE"
+  done
   # The package's purge manifest (owner ruling,
   # 2026-11-26: bundles are inside the trim regime,
   # past their grace like any archive): the clean
@@ -716,29 +681,24 @@ cap_execute_store() {
   # no branch (its branches are already deleted; the
   # bundle is their record, and the record expires on
   # the archive's own 1-hour grace, refreshed at every
-  # union write).
+  # archive write).
   {
     echo "repo=$slug"
     echo "tree=${slug}-branch-cap"
     echo "kind=branch-cap"
     echo "expiry_epoch=$EXPIRY_EPOCH"
   } >"$cap_dir/manifest.txt"
-  for e in "${staged[@]:-}"; do
-    [ -z "$e" ] && continue
-    sref="${e%%|*}"
-    if [ -n "${new_side[$sref]:-}" ]; then
-      rest="${e#*|}"; ssha="${rest%%|*}"
-      bname="${sref#refs/archive-cap/}"; bname="${bname%@origin}"
-      echo "BRANCH-ARCHIVED repo=$slug branch=$bname sides=${new_side[$sref]} sha=$ssha bundle=$bundle" >>"$RESULT_FILE"
-      echo "act=branch-archived repo=$slug branch=$bname sides=${new_side[$sref]} sha=$ssha epoch=$NOW" >>"$LEDGER_FILE"
-    fi
-    $GIT -C "$main_dir" update-ref -d "$sref" 2>/dev/null
+  local pln
+  for pln in "${pass_rows[@]:-}"; do
+    [ -n "$pln" ] || continue
+    echo "BRANCH-ARCHIVED repo=$slug branch=$(printf '%s' "$pln" | cut -f1) sides=$(printf '%s' "$pln" | cut -f4) sha=$(printf '%s' "$pln" | cut -f2) bundle=$pass_bundle" >>"$RESULT_FILE"
+    echo "act=branch-archived repo=$slug branch=$(printf '%s' "$pln" | cut -f1) sides=$(printf '%s' "$pln" | cut -f4) sha=$(printf '%s' "$pln" | cut -f2) epoch=$NOW" >>"$LEDGER_FILE"
   done
   flock -u "$cap_lock_fd" 2>/dev/null
   exec {cap_lock_fd}>&-
-  # merged: the staged file's copy now stands in the
-  # archive, so the per-pass file goes.
-  rm -f "$staged_bundle" "$cap_err_tmp"
+  # merged: the staged file now stands in the archive
+  # under its pass name (renamed inside the lock).
+  rm -f "$cap_err_tmp"
   # --- deletions, only now that the archive verifies ---
   # No worktree is ever detached to free a ref: a
   # selected copy that was checked out at census had its

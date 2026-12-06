@@ -78,10 +78,15 @@ class TestBranchCapConcurrency(Fixture):
         return rows
 
     def bundle_head_shas(self):
-        bundle = self.cap_dir() / "branches.bundle"
-        out = _git(self.main, "bundle", "list-heads",
-                   str(bundle), env=self.env).stdout
-        return {ln.split()[0] for ln in out.splitlines() if ln}
+        shas = set()
+        for bundle in self.cap_dir().glob("branches*.bundle"):
+            if "staged-" in bundle.name:
+                continue
+            out = _git(self.main, "bundle", "list-heads",
+                       str(bundle), env=self.env).stdout
+            shas |= {ln.split()[0]
+                     for ln in out.splitlines() if ln}
+        return shas
 
     def launch_trim(self, cap):
         env = _env(self.ws,
@@ -95,11 +100,11 @@ class TestBranchCapConcurrency(Fixture):
         # two passes over the same repo at the same time,
         # with different caps, so their excess sets overlap
         # without being equal. Whatever the interleaving,
-        # the standing archive ends as a verified union:
+        # the standing archive ends as a verified set:
         # the earlier pass's tips still in it, every tip
         # either pass deleted recoverable from it, the
-        # manifest rowing exactly the bundle's heads, and
-        # no per-pass file left behind by a merged pass.
+        # manifest rowing exactly the set's heads, and
+        # no staged file left behind by a merged pass.
         # (A pass may still end partial on a drain race —
         # two drains pushing the same origin delete — which
         # is the queue's standing behaviour, not the
@@ -136,10 +141,12 @@ class TestBranchCapConcurrency(Fixture):
         self.assertNotIn("BRANCH-CAP-FAIL", out_a)
         self.assertNotIn("BRANCH-CAP-FAIL", out_b)
         self.assertIn("BRANCH-ARCHIVED", out_a + out_b)
-        bundle = self.cap_dir() / "branches.bundle"
-        verify = _git(self.main, "bundle", "verify", str(bundle),
-                      env=self.env, check=False)
-        self.assertEqual(verify.returncode, 0, verify.stderr)
+        for bundle in self.cap_dir().glob("branches*.bundle"):
+            if "staged-" in bundle.name:
+                continue
+            verify = _git(self.main, "bundle", "verify",
+                          str(bundle), env=self.env, check=False)
+            self.assertEqual(verify.returncode, 0, verify.stderr)
         heads = self.bundle_head_shas()
         rows = self.manifest_rows()
         self.assertEqual(len(rows), len(heads))
@@ -185,10 +192,8 @@ class TestBranchCapConcurrency(Fixture):
         out = self.run_trim("--tier", "soft")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         capdir = self.cap_dir()
-        bundle = capdir / "branches.bundle"
-        manifest = capdir / "manifest.tsv"
-        bundle_bytes = bundle.read_bytes()
-        manifest_text = manifest.read_text()
+        before = {p.name: p.read_bytes()
+                  for p in capdir.iterdir() if p.is_file()}
         more = [f"feat/h{i}" for i in range(4)]
         for i, name in enumerate(more):
             self.add_orphan(name, NOW - 106000 + i * 1000)
@@ -222,8 +227,12 @@ class TestBranchCapConcurrency(Fixture):
         self.assertIn("staged=", fail[0])
         staged_path = Path(fail[0].split("staged=")[1].split()[0])
         self.assertTrue(staged_path.exists())
-        self.assertEqual(bundle.read_bytes(), bundle_bytes)
-        self.assertEqual(manifest.read_text(), manifest_text)
+        after = {p.name: p.read_bytes()
+                 for p in capdir.iterdir() if p.is_file()}
+        for name, data in before.items():
+            self.assertEqual(after.get(name), data)
+        self.assertEqual(set(after) - set(before),
+                         {staged_path.name})
         self.assertEqual(self.local_branches(), local_before)
         self.assertEqual(self.remote_branch_names(), remote_before)
         self.assertEqual(self.queue(), [])

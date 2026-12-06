@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Branch-level support for the branch cap phase: the
 # bundle argument builder, the checkout dispositions,
-# and the filesystem escalation (owner ruling: rm -rf
-# or mv as last resort, without waiting on the git
-# path). Sourced by ops/worktree_trim.sh before
+# the archive-namespace adoption, and the filesystem
+# escalation (owner ruling: rm -rf or mv as last
+# resort, without waiting on the git path). Sourced
+# by ops/worktree_trim.sh before
 # trim_branchcap.sh; the escalation is called from
 # cap_execute_store when a store's cap execution fails
 # on the git path. Reads the caller's scope: slug,
@@ -128,6 +129,94 @@ disposition_clone() {
   [ ! -d "$store" ]
 }
 
+
+# cap_adopt_namespace: row the refs standing in
+# refs/archive-cap (the failed-union residue of the
+# earlier archive form) against the bundle files
+# that carry them, building one adoption bundle
+# for any ref no file covers. Appends to the
+# caller's adopt_rows and adopt_refs (dynamic
+# scope, the leaf's standing pattern); a failure
+# rows the ref against the namespace itself and
+# never sets cap_fail. Reads the caller's scope:
+# cap_dir, staged_bundle, main_dir, base_branch,
+# prior_keys, pass_keys, cap_err_tmp, slug,
+# RESULT_FILE.
+cap_adopt_namespace() {
+# Adoption: refs standing in refs/archive-cap are
+# the residue of failed unions under the earlier
+# form — refs fetched in for a re-pack that never
+# landed, their branches long deleted on the
+# strength of staged bundles that were never rowed.
+# Row each against the leftover staged file whose
+# heads cover it (the file is renamed into the set),
+# or into one adoption bundle when no file covers
+# it; a ref no bundle can be built for rows against
+# the namespace itself — its preservation is the
+# live ref, named, never silently dropped — and an
+# adoption failure never fails this pass. A ref
+# already rowed (standing manifest or this pass) is
+# a duplicate of rowed preservation. Rowed refs
+# leave the namespace below, so the residue cannot
+# grow back.
+local -a uncovered_refs=()
+local -A cover_file=() cover_new=()
+local aref asha aep abase akey lf lhead lsha lref
+if [ -z "$cap_fail" ]; then
+  for lf in "$cap_dir"/branches.bundle.staged-*; do
+    [ -f "$lf" ] || continue
+    [ "$lf" = "$staged_bundle" ] && continue
+    while read -r lsha lref; do
+      [ -n "$lsha" ] || continue
+      cover_file["${lref#refs/archive-cap-stage-*/}|$lsha"]="$lf"
+    done < <($GIT -C "$main_dir" bundle list-heads "$lf" 2>/dev/null)
+  done
+  while IFS=$'\t' read -r aref asha aep; do
+    [ -n "$aref" ] || continue
+    abase="${aref#refs/archive-cap/}"
+    akey="$abase"; case "$abase" in *@origin) akey="${abase%@origin}" ;; esac
+    if [ -n "${prior_keys[$akey|$asha]:-}" ] || [ -n "${pass_keys[$akey|$asha]:-}" ]; then
+      adopt_refs+=("$aref"); continue
+    fi
+    lf="${cover_file[$abase|$asha]:-}"
+    if [ -n "$lf" ]; then
+      if [ -z "${cover_new[$lf]:-}" ]; then
+        cover_new[$lf]="branches-adopt-${lf##*staged-}.bundle"
+        mv "$lf" "$cap_dir/${cover_new[$lf]}" 2>/dev/null || cover_new[$lf]=""
+      fi
+      if [ -n "${cover_new[$lf]:-}" ]; then
+        adopt_rows+=("$akey"$'\t'"$asha"$'\t'"$(iso_of "$aep")"$'\t'"prior"$'\t'"${cover_new[$lf]}")
+        adopt_refs+=("$aref"); continue
+      fi
+    fi
+    uncovered_refs+=("$aref|$asha|$aep")
+  done < <($GIT -C "$main_dir" for-each-ref --format='%(refname)%09%(objectname)%09%(committerdate:unix)' refs/archive-cap 2>"$cap_err_tmp")
+  if [ "${#uncovered_refs[@]}" -gt 0 ]; then
+    local adopt_bundle="$cap_dir/branches-adopt-$NOW-$$.bundle"
+    local -a adopt_args=() uncovered_names=()
+    local urow
+    for urow in "${uncovered_refs[@]}"; do
+      uncovered_names+=("${urow%%|*}")
+    done
+    mapfile -t adopt_args < <(cap_bundle_args "$main_dir" "$base_branch" "${uncovered_names[@]}")
+    local adopt_name="namespace"
+    if cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle create "$adopt_bundle" "${adopt_args[@]}" \
+        && cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle verify "$adopt_bundle"; then
+      adopt_name="$(basename "$adopt_bundle")"
+    else
+      rm -f "$adopt_bundle"
+      echo "BRANCH-CAP-ADOPT-FAIL repo=$slug refs=${#uncovered_refs[@]}" >>"$RESULT_FILE"
+    fi
+    for urow in "${uncovered_refs[@]}"; do
+      aref="${urow%%|*}"; asha="$(printf '%s' "$urow" | cut -d'|' -f2)"; aep="${urow##*|}"
+      abase="${aref#refs/archive-cap/}"
+      akey="$abase"; case "$abase" in *@origin) akey="${abase%@origin}" ;; esac
+      adopt_rows+=("$akey"$'\t'"$asha"$'\t'"$(iso_of "$aep")"$'\t'"prior"$'\t'"$adopt_name")
+      [ "$adopt_name" != "namespace" ] && adopt_refs+=("$aref")
+    done
+  fi
+fi
+}
 
 # cap_escalate_failed_store: the archive bundle
 # cannot be staged from this store, so each selected
