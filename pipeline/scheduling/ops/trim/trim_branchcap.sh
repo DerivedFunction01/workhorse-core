@@ -110,46 +110,6 @@
 #      outcome, not an exemption.
 #
 
-# Checkout dispositions (owner ruling, 2026-12-05): the
-# archive act for the tree holding a selected copy. The
-# worktree form binds main_dir to the tree's own store
-# (its prune context and manifest principal); the clone
-# form archives a member clone root whole — every copy
-# it held leaves the standing population with it, its
-# refs preserved in the clone's verified bundle. Each
-# returns non-zero when the tree still stands, and the
-# caller then unselects the copy.
-disposition_worktree() {
-  local store="$1" nm="$2" holder="$3"
-  local main_dir="$store"
-  local hh aa mm dd
-  hh="$($GIT -C "$store" rev-parse --verify --quiet "refs/heads/$nm" 2>/dev/null)"
-  [ -n "$hh" ] || return 1
-  aa=0; mm=0
-  if $GIT -C "$store" show-ref --verify --quiet "refs/heads/$base_branch" 2>/dev/null; then
-    aa="$($GIT -C "$store" rev-list --count "$base_branch..$nm" 2>/dev/null || echo 0)"
-    $GIT -C "$store" merge-base --is-ancestor "$nm" "$base_branch" 2>/dev/null && mm=1
-  fi
-  dd=0; [ -n "$($GIT -C "$holder" status --porcelain 2>/dev/null)" ] && dd=1
-  archive_worktree_act "$holder" "$nm" "$hh" "$aa" "$mm" "$dd" "$(basename "$holder")" "branch-disposition"
-}
-
-disposition_clone() {
-  local store="$1" nm="$2"
-  local main_dir="$store"
-  local hh aa mm dd
-  hh="$($GIT -C "$store" rev-parse HEAD 2>/dev/null)"
-  [ -n "$hh" ] || return 1
-  aa=0; mm=0
-  if $GIT -C "$store" show-ref --verify --quiet "refs/heads/$base_branch" 2>/dev/null; then
-    aa="$($GIT -C "$store" rev-list --count "$base_branch..HEAD" 2>/dev/null || echo 0)"
-    $GIT -C "$store" merge-base --is-ancestor HEAD "$base_branch" 2>/dev/null && mm=1
-  fi
-  dd=0; [ -n "$($GIT -C "$store" status --porcelain 2>/dev/null)" ] && dd=1
-  trim_clone_target "$store" "$nm" "$hh" "$aa" "$mm" "$dd" "$(basename "$store")"
-  [ ! -d "$store" ]
-}
-
 # Branch cap phase (header point 7): bind each side's
 # surviving population to branch_cap_for(). Reads the
 # sweep's locals (l_surv, o_surv, l_blocked, o_blocked,

@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Branch-level filesystem escalation for the branch
-# cap phase (owner ruling: rm -rf or mv as last
-# resort, without waiting on the git path). Sourced
-# by ops/worktree_trim.sh before trim_branchcap.sh;
-# called from cap_execute_store when a store's cap
-# execution fails on the git path. Reads the caller's
-# scope: slug, main_dir (bound to the executing
-# store), store_dir, cap_l_excess, cap_fail,
-# RESULT_FILE, LEDGER_FILE, NOW.
+# Branch-level support for the branch cap phase: the
+# bundle argument builder, the checkout dispositions,
+# and the filesystem escalation (owner ruling: rm -rf
+# or mv as last resort, without waiting on the git
+# path). Sourced by ops/worktree_trim.sh before
+# trim_branchcap.sh; the escalation is called from
+# cap_execute_store when a store's cap execution fails
+# on the git path. Reads the caller's scope: slug,
+# main_dir (bound to the executing store), store_dir,
+# cap_l_excess, cap_fail, RESULT_FILE, LEDGER_FILE,
+# NOW.
 
 # branch_tip_preserved <name> <sha> <store>: the
 # copy's tip stands outside its own store — the same
@@ -85,6 +87,47 @@ cap_bundle_args() {
     fi
   done
 }
+
+# Checkout dispositions (owner ruling, 2026-12-05): the
+# archive act for the tree holding a selected copy. The
+# worktree form binds main_dir to the tree's own store
+# (its prune context and manifest principal); the clone
+# form archives a member clone root whole — every copy
+# it held leaves the standing population with it, its
+# refs preserved in the clone's verified bundle. Each
+# returns non-zero when the tree still stands, and the
+# caller then unselects the copy.
+disposition_worktree() {
+  local store="$1" nm="$2" holder="$3"
+  local main_dir="$store"
+  local hh aa mm dd
+  hh="$($GIT -C "$store" rev-parse --verify --quiet "refs/heads/$nm" 2>/dev/null)"
+  [ -n "$hh" ] || return 1
+  aa=0; mm=0
+  if $GIT -C "$store" show-ref --verify --quiet "refs/heads/$base_branch" 2>/dev/null; then
+    aa="$($GIT -C "$store" rev-list --count "$base_branch..$nm" 2>/dev/null || echo 0)"
+    $GIT -C "$store" merge-base --is-ancestor "$nm" "$base_branch" 2>/dev/null && mm=1
+  fi
+  dd=0; [ -n "$($GIT -C "$holder" status --porcelain 2>/dev/null)" ] && dd=1
+  archive_worktree_act "$holder" "$nm" "$hh" "$aa" "$mm" "$dd" "$(basename "$holder")" "branch-disposition"
+}
+
+disposition_clone() {
+  local store="$1" nm="$2"
+  local main_dir="$store"
+  local hh aa mm dd
+  hh="$($GIT -C "$store" rev-parse HEAD 2>/dev/null)"
+  [ -n "$hh" ] || return 1
+  aa=0; mm=0
+  if $GIT -C "$store" show-ref --verify --quiet "refs/heads/$base_branch" 2>/dev/null; then
+    aa="$($GIT -C "$store" rev-list --count "$base_branch..HEAD" 2>/dev/null || echo 0)"
+    $GIT -C "$store" merge-base --is-ancestor HEAD "$base_branch" 2>/dev/null && mm=1
+  fi
+  dd=0; [ -n "$($GIT -C "$store" status --porcelain 2>/dev/null)" ] && dd=1
+  trim_clone_target "$store" "$nm" "$hh" "$aa" "$mm" "$dd" "$(basename "$store")"
+  [ ! -d "$store" ]
+}
+
 
 # cap_escalate_failed_store: the archive bundle
 # cannot be staged from this store, so each selected
