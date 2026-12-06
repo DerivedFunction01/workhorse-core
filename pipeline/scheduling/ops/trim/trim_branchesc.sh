@@ -130,6 +130,57 @@ disposition_clone() {
 }
 
 
+# cap_store_has_residue <store> <cap_dir>: whether
+# the store carries archive residue — any ref
+# under refs/archive-cap or
+# refs/archive-cap-stage-*, or a manifest row in
+# its cap dir naming no file (bundle column
+# "namespace"). Residue is a pass trigger in its
+# own right: the adoption runs for the store that
+# carries it whether or not the store holds
+# excess branches this pass.
+cap_store_has_residue() {
+  local sstore="$1" scap="$2"
+  if $GIT -C "$sstore" for-each-ref --format='%(refname)' 2>/dev/null \
+      | grep -qE '^refs/archive-cap(/|-stage-)'; then
+    return 0
+  fi
+  if [ -f "$scap/manifest.tsv" ] \
+      && awk -F'\t' '$5 == "namespace" { f = 1 } END { exit !f }' "$scap/manifest.tsv"; then
+    return 0
+  fi
+  return 1
+}
+
+
+# cap_collect_residue_stores: append every group
+# store carrying archive residue (cap_store_has_
+# residue) to the caller's residue_stores. Residue
+# is a trigger in its own right: a store carrying
+# archive-namespace refs or a file-less manifest
+# row runs its adoption this pass whether or not
+# it holds excess branches — an at-cap repo's
+# residue is otherwise never visited, never
+# adopted, never named as failed. Reads the
+# caller's scope: store_roots, gone_stores,
+# main_dir, ARCHIVE_ROOT, TODAY, slug.
+cap_collect_residue_stores() {
+  local rstore rdir rsuffix
+  for rstore in "${store_roots[@]:-}" "$main_dir"; do
+    [ -n "$rstore" ] || continue
+    is_in "$rstore" "${residue_stores[@]:-}" && continue
+    is_in "$rstore" "${gone_stores[@]:-}" && continue
+    if [ "$rstore" = "$main_dir" ]; then
+      rdir="$ARCHIVE_ROOT/$TODAY/${slug}-branch-cap"
+    else
+      rsuffix="$(basename "$rstore" | tr -c 'a-zA-Z0-9._-' '-')"
+      rdir="$ARCHIVE_ROOT/$TODAY/${slug}-branch-cap-$rsuffix"
+    fi
+    cap_store_has_residue "$rstore" "$rdir" && residue_stores+=("$rstore")
+  done
+}
+
+
 # cap_read_prior_manifest: read the standing
 # manifest into the caller's prior_lines (verbatim
 # rows; a legacy four-field row gains the legacy
@@ -178,6 +229,7 @@ cap_read_prior_manifest() {
 # prior_lines, prior_file_keys, pass_keys,
 # cap_err_tmp.
 cap_adopt_namespace() {
+  [ -n "$cap_fail" ] && return 0
   local -A unit_refs=() unit_date=() unit_seeded=()
   local -A cover_file=() cover_new=()
   local -a units=()

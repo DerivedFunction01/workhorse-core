@@ -121,33 +121,29 @@ branch_cap_phase() {
   local bcap; bcap="$(branch_cap_for "$slug")"
   case "$bcap" in ""|*[!0-9]*) bcap=10 ;; esac
   local e rest nm
-  # The phase is budgeted (owner ruling: a pass never
-  # ends in a timeout on a cleaning act): a deadline the
-  # store executions and every step timeout inside them
-  # clamp to, and a git-failure flag that short-circuits
-  # sibling stores — a group shares its history, so a
-  # store whose bundle path fails on a damaged object
-  # store fails for every sibling in turn, and the
-  # pass's remaining acts outrank the retries.
+  # The phase is budgeted (owner ruling: a pass
+  # never ends in a timeout on a cleaning act): a
+  # deadline every step timeout clamps to, and a
+  # git-failure flag that short-circuits sibling
+  # stores — a group shares its history, so one
+  # store's damaged-object failure is every
+  # sibling's, and the remaining acts outrank
+  # the retries.
   local CAP_DEADLINE_EPOCH=$(( $(date +%s) + ${WT_TRIM_CAP_PHASE_BUDGET:-420} ))
   local CAP_STORE_GIT_FAILED=0
-  # --- per-side populations (group form, 2026-12-05):
-  # every surviving branch counts in its side's
-  # population, ranked by tip activity. Local rows are
-  # epoch|name|sha|store across ALL the group's stores
-  # (l_surv, laid by branch_sweep_store — principals
-  # and store bases included, blocked at census); the
-  # origin side is the principal's census plus its base
-  # row, as before. The excess is drawn from the
-  # selectable rows: a principal-blocked row is never
-  # selected; a local row blocked only by a checkout in
-  # a dispositionable tree is selected together with its
-  # tree's disposition (cap_l_disp). When the selectable
-  # rows cannot cover the excess, the remainder is
-  # reported as BRANCH-CAP-OVER with the blocked
-  # survivors' reasons, each surviving copy is named on
-  # its own BRANCH-CAP-KEPT line with the disposition
-  # that holds it, and the pass ends partial.
+  # --- per-side populations: every surviving
+  # branch counts in its side's population, ranked
+  # by tip activity. Local rows are
+  # epoch|name|sha|store across ALL the group's
+  # stores (l_surv, laid by branch_sweep_store);
+  # the origin side is the principal's census plus
+  # its base row. The excess is drawn from the
+  # selectable rows (a principal-blocked row is
+  # never selected; a checkout-blocked row is
+  # selected with its tree's disposition). An
+  # uncoverable remainder reports BRANCH-CAP-OVER
+  # and names each survivor kept; the pass ends
+  # partial.
   local -a l_pop=() o_pop=()
   for e in "${l_surv[@]:-}"; do
     [ -n "$e" ] && l_pop+=("$e")
@@ -318,10 +314,12 @@ branch_cap_phase() {
       done
     fi
   }
-  if [ "${#cap_l_excess[@]}" -eq 0 ] && [ "${#cap_o_excess[@]}" -eq 0 ]; then
-    # nothing selectable: no archive is staged for refs
-    # that will not move; a blocked overage is reported
-    # and ends the pass partial
+  local -a residue_stores=()
+  cap_collect_residue_stores
+  if [ "${#cap_l_excess[@]}" -eq 0 ] && [ "${#cap_o_excess[@]}" -eq 0 ] \
+      && [ "${#residue_stores[@]}" -eq 0 ]; then
+    # nothing selectable and no residue: a blocked
+    # overage is reported and ends the pass partial
     if [ "$l_over" -gt 0 ] || [ "$o_over" -gt 0 ]; then
       [ "$l_over" -gt 0 ] && emit_cap_over local "$live_local" "$l_over" "$l_surv_reasons"
       [ "$o_over" -gt 0 ] && emit_cap_over origin "$live_origin" "$o_over" "$o_surv_reasons"
@@ -330,12 +328,12 @@ branch_cap_phase() {
     fi
     return 0
   fi
-  # --- execution, per store: the archive-before-delete
-  # machinery runs in the store that holds the excess
-  # (its objects live there), under a per-store cap
-  # directory; the origin excess executes in the
-  # principal's store, whose fetch holds the origin
-  # tips. Summaries are group-level, below.
+  # --- execution, per store: the archive-before-
+  # delete machinery runs in the store that holds
+  # the excess (its objects live there), under a
+  # per-store cap directory; the origin excess
+  # executes in the principal's store. Summaries
+  # are group-level, below.
   local -a exec_stores=()
   for e in "${cap_l_excess[@]:-}"; do
     [ -z "$e" ] && continue
@@ -346,6 +344,9 @@ branch_cap_phase() {
   if [ "${#cap_o_excess[@]}" -gt 0 ]; then
     is_in "$main_dir" "${exec_stores[@]:-}" || exec_stores+=("$main_dir")
   fi
+  for rstore in "${residue_stores[@]:-}"; do
+    [ -n "$rstore" ] && ! is_in "$rstore" "${exec_stores[@]:-}" && exec_stores+=("$rstore")
+  done
   local xstore xbase xdir xsuffix
   for xstore in "${exec_stores[@]:-}"; do
     [ -n "$xstore" ] || continue
@@ -393,15 +394,14 @@ branch_cap_phase() {
   fi
 }
 
-# Archive-before-delete execution for ONE store: stage
-# the store's excess (EXEC_L_EXCESS, plus EXEC_O_EXCESS
-# in the principal's store) into a verified bundle in
-# cap_dir, union it into the standing archive under the
-# merge lock, then delete — local refs from this store,
-# origin refs through the queue. main_dir rebinds to
-# the store for the whole act: the staging refs, the
-# bundle fetches, and the manifest's restore commands
-# all name the store that holds the objects.
+# Archive-before-delete execution for ONE store:
+# stage the store's excess (EXEC_L_EXCESS, plus
+# EXEC_O_EXCESS in the principal's store) into a
+# verified bundle, merge it into the standing
+# archive set under the lock (the adoption runs
+# there), then delete — local refs from this
+# store, origin refs through the queue. main_dir
+# rebinds to the store for the whole act.
 cap_execute_store() {
   local store_dir="$1"
   local cap_dir="$2"
@@ -502,7 +502,7 @@ cap_execute_store() {
   # whatever the outcome — the file, not the namespace,
   # is what a failure leaves behind, named in the
   # failure line.
-  if [ -z "$cap_fail" ]; then
+  if [ -z "$cap_fail" ] && [ "${#stage_refs[@]}" -gt 0 ]; then
     rm -f "$staged_bundle"
     local -a staged_args=()
     mapfile -t staged_args < <(cap_bundle_args "$main_dir" "$base_branch" "${stage_refs[@]}")
@@ -587,7 +587,7 @@ cap_execute_store() {
   local -a adopt_rows=() adopt_refs=()
   local -A adopt_keys=()
   cap_adopt_namespace
-  if [ -z "$cap_fail" ]; then
+  if [ -z "$cap_fail" ] && [ "${#stage_refs[@]}" -gt 0 ]; then
     mv "$staged_bundle" "$pass_bundle" 2>/dev/null || cap_fail="archive-unwritable"
   fi
   if [ -z "$cap_fail" ]; then

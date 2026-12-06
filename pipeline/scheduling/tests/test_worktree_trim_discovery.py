@@ -555,6 +555,77 @@ class TestArchiveSetForm(DiscoveryFixture):
         self.assertNotEqual(rows[0][4], "namespace")
         self.assertTrue((capdir / rows[0][4]).exists())
 
+    def test_at_cap_residue_is_adopted(self):
+        # Residue is a pass trigger in its own right:
+        # a repo AT cap (no excess, no other act)
+        # still runs the adoption for the store that
+        # carries namespace residue — refs in both
+        # namespaces are rowed against built bundles
+        # and cleared in the same pass.
+        self.add_branch(self.main, "b-keep", NOW - 9000)
+        self.add_branch(self.main, "b-res", NOW - 9000)
+        tip = _git(self.main, "rev-parse", "b-res",
+                   env=self.env).stdout.strip()
+        _git(self.main, "update-ref",
+             "refs/archive-cap/b-res", tip, env=self.env)
+        _git(self.main, "update-ref",
+             "refs/archive-cap-stage-777/b-res", tip,
+             env=self.env)
+        _git(self.main, "branch", "-D", "b-res",
+             env=self.env)
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "2"})
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertIn("BRANCH-CAP-ADOPTED repo=repo-a "
+                      "branch=b-res", out.stdout)
+        self.assertIn("POPULATION repo=repo-a",
+                      out.stdout)
+        self.assertIn("branches_local=2/2", out.stdout)
+        refs = _git(self.main, "for-each-ref",
+                    env=self.env).stdout
+        self.assertNotIn("refs/archive-cap", refs)
+        capdir = self.capdir_path()
+        by_branch = {r[0]: r for r in self.cap_rows(capdir)}
+        self.assertIn("b-res", by_branch)
+        self.assertNotEqual(by_branch["b-res"][4],
+                            "namespace")
+
+    def test_at_cap_unbuildable_residue_fails_named(self):
+        # An at-cap repo whose residue cannot be
+        # built fails the pass named — the residue
+        # trigger names its failure exactly where the
+        # excess path does, never leaves it standing
+        # unnamed behind a successful pass.
+        _git(self.main, "checkout", "-b", "b-ruin",
+             env=self.env)
+        (self.main / "ruin.txt").write_text(
+            "ruin-unique-content\n")
+        _git(self.main, "add", ".", env=self.env)
+        _git(self.main, "commit", "-m", "work on b-ruin",
+             epoch=NOW - 9000, env=self.env)
+        _git(self.main, "checkout", "main", env=self.env)
+        tip = _git(self.main, "rev-parse", "b-ruin",
+                   env=self.env).stdout.strip()
+        blob = _git(self.main, "rev-parse",
+                    "b-ruin:ruin.txt",
+                    env=self.env).stdout.strip()
+        _git(self.main, "update-ref",
+             "refs/archive-cap/b-ruin", tip, env=self.env)
+        _git(self.main, "branch", "-D", "b-ruin",
+             env=self.env)
+        _delete_object(self.main, blob)
+        self.add_branch(self.main, "b-keep", NOW - 8000)
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "2"})
+        self.assertEqual(out.returncode, 3, out.stdout)
+        self.assertIn("BRANCH-CAP-FAIL repo=repo-a "
+                      "reason=adopt-bundle-failed", out.stdout)
+        refs = _git(self.main, "for-each-ref",
+                    "refs/archive-cap", env=self.env).stdout
+        self.assertIn("b-ruin", refs)
+
     def test_adoption_failure_fails_the_pass(self):
         # An adoption bundle that cannot be built —
         # the ref's delta object is damaged — is a
