@@ -15,12 +15,15 @@ name carve-outs. Within the containment half alone, the
 default branch itself and, locally, a branch checked out
 in a worktree stand mechanically (git refuses those);
 the cap phase in TestBranchCap ranks the whole
-population by tip activity, but its candidates are the
-selectable rows alone: principal branches (the base;
-the remote's default) and worktree-checked-out branches
-are structurally excluded from candidacy — derived from
-the repo at census, never a name list
-(test_worktree_trim_principal).
+population by tip activity: principal branches (the
+base; the remote's default) are structurally excluded
+from candidacy — derived from the repo at census, never
+a name list (test_worktree_trim_principal) — and a
+local branch blocked only by its checkout in a
+non-principal tree is a candidate together with its
+holding tree's disposition: the tree is archived and
+the copy drops in the same pass
+(test_worktree_trim_disposition).
 """
 
 import subprocess
@@ -159,10 +162,12 @@ class TestBranchCap(Fixture):
     per repo per side, binds the branch population, with
     no exemptions by name). Excess branches are archive-
     before-delete: their tips land in one verified bundle
-    with a manifest before any ref moves. The structural
-    exclusions (principal branches, checked-out branches)
-    bind candidacy, not by name — see
-    TestPrincipalBranches."""
+    with a manifest before any ref moves. Principal
+    branches are structurally excluded from candidacy,
+    not by name — see TestPrincipalBranches; a checked-out
+    local branch is a candidate through its holding
+    tree's disposition — see
+    test_worktree_trim_disposition."""
 
     def add_orphan(self, branch, epoch):
         """An unlanded branch with no standing worktree:
@@ -373,24 +378,22 @@ class TestBranchCap(Fixture):
         self.assertIn('"$1-bundle-timeout"', src)
         self.assertIn('"$1-bundle-unreadable"', src)
 
-    def test_attached_excess_branch_stands_cap_takes_selectable(self):
-        # (h'') A checked-out branch is not cap-selectable
-        # on either side and is not archived by the cap
-        # phase; the excess is taken from the selectable
-        # population instead. Detaching a worktree's HEAD to
-        # free its branch can fail against a tree held as
-        # unlanded — the tenant-repo form
-        # specimen (BRANCH-LOCAL-FAIL
-        # reason=detach-failed) — and leave the pass over
-        # cap on both sides. Same fixture as (h'): per-slug
-        # cap 3; the
-        # population per side is main plus the attached
-        # branch (the oldest tip of all) plus four orphans.
+    def test_attached_excess_branch_dispositions_its_tree(self):
+        # (h'') A checked-out branch is never detached to
+        # free its ref, but being checked out is not an
+        # exemption either (owner ruling, 2026-12-05): a
+        # local copy blocked only by its checkout in a
+        # non-principal tree is cap-selectable together
+        # with the holding tree's disposition — the tree
+        # is archived under the archive form and the copy
+        # drops in the same pass. On the origin side the
+        # checked-out mark still blocks selection. Same
+        # fixture as (h'): per-slug cap 3; the population
+        # per side is main plus the attached branch (the
+        # oldest tip of all) plus four orphans.
         self.add_origin()
         tree = self.add_tree("repo-a-held-wt", "feat/held",
                              [("held.txt", "h\n")], NOW - 130000)
-        held_tip = _git(self.main, "rev-parse", "feat/held",
-                        env=self.env).stdout.strip()
         orphans = [f"feat/o{i}" for i in range(4)]
         for i, name in enumerate(orphans):
             self.add_orphan(name, NOW - 120000 + i * 1000)
@@ -402,13 +405,25 @@ class TestBranchCap(Fixture):
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         # ranked by tip activity: held (NOW-130000), o0..o3
         # (NOW-120000..NOW-117000), main (NOW-100000).
-        # Blocked: main (principal), feat/held (checked
-        # out). The excess of 3 comes from the selectable
-        # orphans alone: o0, o1, o2; keep = o3, held, main.
+        # Local excess of 3: held (via its tree's
+        # disposition), o0, o1; keep = o2, o3, main.
         self.assertEqual(self.local_branches(),
-                         {"main", "feat/held", orphans[3]})
-        self.assertEqual(len(self.local_branches()), 3)
-        self.assertTrue(self.branch_exists("feat/held"))
+                         {"main", orphans[2], orphans[3]})
+        self.assertFalse(self.branch_exists("feat/held"))
+        # the holding tree was archived whole, its content
+        # preserved in the archive — never detached
+        self.assertFalse(tree.is_dir())
+        self.assertIn("ARCHIVED repo=repo-a tree=repo-a-held-wt "
+                      "branch=feat/held", out.stdout)
+        self.assertIn("via=branch-disposition", out.stdout)
+        arch = [m.parent for m in self.archives()
+                if m.parent.name.endswith("repo-a-held-wt")]
+        self.assertEqual(len(arch), 1)
+        self.assertEqual(
+            (arch[0] / "tree" / "held.txt").read_text(), "h\n")
+        # origin excess of 3 comes from the selectable
+        # orphans alone: o0, o1, o2; the attached branch
+        # stands on origin, blocked by its checkout mark
         remote = self.remote_branches()
         self.assertIn("feat/held", remote)
         self.assertNotIn(orphans[0], remote)
@@ -421,31 +436,15 @@ class TestBranchCap(Fixture):
         self.assertIn("BRANCH-CAP repo=repo-a side=origin live=6 "
                       "cap=3 archived=3", out.stdout)
         self.assertNotIn("BRANCH-CAP-OVER", out.stdout)
-        # the bundle holds the selectable excess only —
-        # the attached branch is NOT archived by the cap
-        # phase, on either side
-        self.assertNotIn("BRANCH-ARCHIVED repo=repo-a "
-                         "branch=feat/held", out.stdout)
-        rows = self.manifest_rows()
-        self.assertEqual(len(rows), 3)
-        self.assertEqual([r[0] for r in rows], orphans[:3])
-        self.assertTrue(all(r[3] == "local,origin" for r in rows))
+        rows = {r[0]: r[3] for r in self.manifest_rows()}
+        self.assertEqual(rows, {"feat/held": "local",
+                                orphans[0]: "local,origin",
+                                orphans[1]: "local,origin",
+                                orphans[2]: "origin"})
         bundle = self.cap_dir() / "branches.bundle"
         verify = _git(self.main, "bundle", "verify", str(bundle),
                       env=self.env, check=False)
         self.assertEqual(verify.returncode, 0, verify.stderr)
-        # the worktree still stands, still ON its branch
-        # at the same tip, its files untouched — the cap
-        # never detaches a tree to take its branch
-        self.assertTrue(tree.is_dir())
-        head = _git(tree, "rev-parse", "HEAD",
-                    env=self.env).stdout.strip()
-        self.assertEqual(head, held_tip)
-        sym = _git(tree, "symbolic-ref", "-q", "HEAD",
-                   env=self.env)
-        self.assertEqual(sym.stdout.strip(),
-                         "refs/heads/feat/held")
-        self.assertEqual((tree / "held.txt").read_text(), "h\n")
         self.assertEqual(self.queue(), [])
 
     def test_restore_from_bundle_lands_on_recorded_tip(self):

@@ -14,8 +14,11 @@
 #      admin entry and destroy the index). The archive is a
 #      folder holding tree/, worktree-admin/, and a
 #      manifest.txt carrying expiry = now + 1 hour. No
-#      merging anywhere: no union tree, no bundle, no patch
-#      extraction. Each archived tree prints one ARCHIVED
+#      merging anywhere: no union tree, no bundle. A tree
+#      carrying staged state also carries a staged.patch
+#      record in the package — the staged diff, preserved
+#      as a record, never committed over in place. Each
+#      archived tree prints one ARCHIVED
 #      line — the archive ping's content: the owning lane
 #      has that hour to move back what it actually needs.
 #   4. branches: an archived tree's branch is NOT trimmed
@@ -102,8 +105,9 @@ trim_rank_cut() {
   # permanent refusal either — it enters the trim set in
   # this same selection, and the archive act preserves
   # its staged diff as a patch record in the archive
-  # package. The principal tree keeps the refusal line:
-  # principals never cut.
+  # package. (The principal is never a census row, so it
+  # never reaches this phase; the main_dir guard below
+  # is the backstop, not the mechanism.)
   local -a ranked_rows=()
   local -a staged_paths=()
   while IFS=$'\t' read -r act p b h a m d k; do
@@ -166,66 +170,125 @@ trim_targets() {
       trim_clone_target "$p" "$b" "$h" "$a" "$m" "$d" "$tname"
       continue
     fi
-    # archive = mv the tree into the archive folder together
-    # with its git admin directory (parsed from the tree's
-    # .git file). Manifest first: if the admin directory
-    # cannot be identified or the manifest cannot be written,
-    # the tree is not touched — never remove what cannot be
-    # restored whole.
-    local gitdir_path=""
-    if [ -f "$p/.git" ]; then
-      gitdir_path="$(sed -n 's/^gitdir: //p' "$p/.git" | head -1)"
-    fi
-    if [ -z "$gitdir_path" ] || [ ! -d "$gitdir_path" ]; then
-      echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=admin-dir-unidentified" >>"$RESULT_FILE"
-      partial=3
-      continue
-    fi
-    local admin_id; admin_id="$(basename "$gitdir_path")"
-    local adir="$ARCHIVE_ROOT/$TODAY/${slug}__${tname}"
-    local suffix=2
-    while [ -e "$adir" ]; do adir="$ARCHIVE_ROOT/$TODAY/${slug}__${tname}-${suffix}"; suffix=$((suffix+1)); done
-    local plan=""
-    plan="$(grep -l "$b" "$main_dir"/.plans/*.md 2>/dev/null | head -1 | xargs -r basename)"
-    if ! mkdir -p "$adir" || ! {
-      echo "repo=$slug"; echo "tree=$tname"; echo "path=$p"; echo "branch=$b"
-      echo "head=$h"; echo "base=$base_branch"; echo "ahead=$a"; echo "merged=$m"
-      echo "dirty=$d"; echo "origin_tip=${origin_tips[$b]:-}"
-      echo "principal=$main_dir"
-      echo "plan=$plan"; echo "admin_id=$admin_id"; echo "admin_path=$gitdir_path"
-      echo "restore_1=mv $adir/tree $p"
-      echo "restore_2=mv $adir/worktree-admin $gitdir_path"
-      if [ "$b" != "DETACHED" ]; then echo "restore_3=git -C $main_dir branch $b $h"; fi
-      echo "restore_cmd=ops/worktree_restore.sh $adir"
-      echo "trimmed_epoch=$NOW"; echo "expiry_epoch=$EXPIRY_EPOCH"
-    } >"$adir/manifest.txt"; then
-      rm -rf "$adir"
-      echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=manifest-unwritable" >>"$RESULT_FILE"
-      partial=3
-      continue
-    fi
-    if ! mv "$p" "$adir/tree" || ! mv "$gitdir_path" "$adir/worktree-admin"; then
-      # roll back whatever moved, so the tree stands whole
-      [ -d "$adir/tree" ] && [ ! -e "$p" ] && mv "$adir/tree" "$p"
-      [ -d "$adir/worktree-admin" ] && [ ! -e "$gitdir_path" ] && mv "$adir/worktree-admin" "$gitdir_path"
-      if [ -d "$p" ] && [ -d "$gitdir_path" ]; then
-        rm -rf "$adir"
-        echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=move-failed" >>"$RESULT_FILE"
-      else
-        echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=move-failed-rollback-incomplete archive=$adir" >>"$RESULT_FILE"
-      fi
-      partial=3
-      continue
-    fi
-    $GIT -C "$main_dir" worktree prune >/dev/null 2>&1
-    # The branch is NOT trimmed while the archive stands
-    # (2026-11-21 cure): it is the restore's registration
-    # and the purge's charge — the clean script trims it
-    # (locally when unmoved, on origin via the queue) in
-    # the act that removes the expired archive.
-    echo "ARCHIVED repo=$slug tree=$tname branch=$b archive=$adir expires=$EXPIRY_ISO note=branch-kept-until-purge restore=ops/worktree_restore.sh" >>"$RESULT_FILE"
-    echo "act=trim repo=$slug tree=$tname branch=$b archive=$adir expiry_epoch=$EXPIRY_EPOCH epoch=$NOW" >>"$LEDGER_FILE"
+    archive_worktree_act "$p" "$b" "$h" "$a" "$m" "$d" "$tname" ""
   done
+}
+
+# tree_has_staged <path>: the tree's index differs from
+# its HEAD — foreign staged state the auto-commit never
+# takes. Such state rides an archive as a patch record
+# (the Steam chair's preservation form): the staged diff,
+# captured into the archive package before the move and
+# named in the manifest and the ARCHIVED line.
+tree_has_staged() {
+  $GIT -C "$1" diff --cached --quiet >/dev/null 2>&1
+  [ $? -eq 1 ]
+}
+
+# capture_staged_patch <path> <adir>: write the tree's
+# staged diff to <adir>/staged.patch. Returns 0 with the
+# patch in place, 1 when the tree carries no staged
+# state, 2 when the capture failed — the caller treats
+# 2 as an archive failure: never remove what cannot be
+# preserved whole.
+capture_staged_patch() {
+  tree_has_staged "$1" || return 1
+  if ! $GIT -C "$1" diff --cached --binary >"$2/staged.patch" 2>/dev/null \
+     || [ ! -s "$2/staged.patch" ]; then
+    return 2
+  fi
+  return 0
+}
+
+# archive_worktree_act <p> <b> <h> <a> <m> <d> <tname> <via>:
+# the archive of one worktree — mv the tree into the
+# archive folder together with its git admin directory
+# (parsed from the tree's .git file), the admin directory
+# holding the index, so staged state moves too. Called by
+# the tree phase (via="") and by the branch cap phase's
+# checkout disposition (via="branch-disposition"), which
+# frees an over-cap branch copy by archiving its holding
+# tree. Manifest first: if the admin directory cannot be
+# identified, the manifest cannot be written, or the
+# staged patch cannot be captured, the tree is not
+# touched — never remove what cannot be restored whole.
+# On success sets last_archive_dir; the ARCHIVED line and
+# the ledger act are written here. The branch is NOT
+# trimmed while the archive stands (2026-11-21 cure): it
+# is the restore's registration and the purge's charge —
+# except under via=branch-disposition, where the cap
+# phase deletes the copy in the same pass and the
+# manifest's restore_3 re-creates it at restore time.
+archive_worktree_act() {
+  local p="$1" b="$2" h="$3" a="$4" m="$5" d="$6" tname="$7" via="$8"
+  last_archive_dir=""
+  local gitdir_path=""
+  if [ -f "$p/.git" ]; then
+    gitdir_path="$(sed -n 's/^gitdir: //p' "$p/.git" | head -1)"
+  fi
+  if [ -z "$gitdir_path" ] || [ ! -d "$gitdir_path" ]; then
+    echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=admin-dir-unidentified" >>"$RESULT_FILE"
+    partial=3
+    return 1
+  fi
+  local admin_id; admin_id="$(basename "$gitdir_path")"
+  local adir="$ARCHIVE_ROOT/$TODAY/${slug}__${tname}"
+  local suffix=2
+  while [ -e "$adir" ]; do adir="$ARCHIVE_ROOT/$TODAY/${slug}__${tname}-${suffix}"; suffix=$((suffix+1)); done
+  local plan=""
+  plan="$(grep -l "$b" "$main_dir"/.plans/*.md 2>/dev/null | head -1 | xargs -r basename)"
+  local staged_patch=""
+  tree_has_staged "$p" && staged_patch="$adir/staged.patch"
+  if ! mkdir -p "$adir" || ! {
+    echo "repo=$slug"; echo "tree=$tname"; echo "path=$p"; echo "branch=$b"
+    echo "head=$h"; echo "base=$base_branch"; echo "ahead=$a"; echo "merged=$m"
+    echo "dirty=$d"; echo "origin_tip=${origin_tips[$b]:-}"
+    echo "principal=$main_dir"
+    echo "plan=$plan"; echo "admin_id=$admin_id"; echo "admin_path=$gitdir_path"
+    if [ -n "$staged_patch" ]; then echo "staged_patch=$staged_patch"; fi
+    echo "restore_1=mv $adir/tree $p"
+    echo "restore_2=mv $adir/worktree-admin $gitdir_path"
+    if [ "$b" != "DETACHED" ]; then echo "restore_3=git -C $main_dir branch $b $h"; fi
+    echo "restore_cmd=ops/worktree_restore.sh $adir"
+    echo "trimmed_epoch=$NOW"; echo "expiry_epoch=$EXPIRY_EPOCH"
+  } >"$adir/manifest.txt"; then
+    rm -rf "$adir"
+    echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=manifest-unwritable" >>"$RESULT_FILE"
+    partial=3
+    return 1
+  fi
+  if [ -n "$staged_patch" ]; then
+    if ! $GIT -C "$p" diff --cached --binary >"$staged_patch" 2>/dev/null \
+       || [ ! -s "$staged_patch" ]; then
+      rm -rf "$adir"
+      echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=staged-patch-failed" >>"$RESULT_FILE"
+      partial=3
+      return 1
+    fi
+  fi
+  if ! mv "$p" "$adir/tree" || ! mv "$gitdir_path" "$adir/worktree-admin"; then
+    # roll back whatever moved, so the tree stands whole
+    [ -d "$adir/tree" ] && [ ! -e "$p" ] && mv "$adir/tree" "$p"
+    [ -d "$adir/worktree-admin" ] && [ ! -e "$gitdir_path" ] && mv "$adir/worktree-admin" "$gitdir_path"
+    if [ -d "$p" ] && [ -d "$gitdir_path" ]; then
+      rm -rf "$adir"
+      echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=move-failed" >>"$RESULT_FILE"
+    else
+      echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=move-failed-rollback-incomplete archive=$adir" >>"$RESULT_FILE"
+    fi
+    partial=3
+    return 1
+  fi
+  $GIT -C "$main_dir" worktree prune >/dev/null 2>&1
+  last_archive_dir="$adir"
+  local note="branch-kept-until-purge"
+  [ "$via" = "branch-disposition" ] && note="branch-drops-this-pass"
+  local line="ARCHIVED repo=$slug tree=$tname branch=$b archive=$adir expires=$EXPIRY_ISO note=$note restore=ops/worktree_restore.sh"
+  [ -n "$staged_patch" ] && line="$line staged_patch=$staged_patch"
+  [ "$via" = "branch-disposition" ] && line="$line via=branch-disposition"
+  echo "$line" >>"$RESULT_FILE"
+  echo "act=trim repo=$slug tree=$tname branch=$b archive=$adir expiry_epoch=$EXPIRY_EPOCH epoch=$NOW" >>"$LEDGER_FILE"
+  return 0
 }
 
 trim_clone_target() {
@@ -259,11 +322,14 @@ trim_clone_target() {
   local adir="$ARCHIVE_ROOT/$TODAY/${slug}__${tname}"
   local suffix=2
   while [ -e "$adir" ]; do adir="$ARCHIVE_ROOT/$TODAY/${slug}__${tname}-${suffix}"; suffix=$((suffix+1)); done
+  local staged_patch=""
+  tree_has_staged "$p" && staged_patch="$adir/staged.patch"
   if ! mkdir -p "$adir" || ! {
     echo "repo=$slug"; echo "tree=$tname"; echo "path=$p"; echo "branch=$b"
     echo "head=$h"; echo "base=$base_branch"; echo "ahead=$a"; echo "merged=$m"
     echo "dirty=$d"; echo "origin_tip=${origin_tips[$b]:-}"
     echo "kind=clone"; echo "principal=$main_dir"
+    if [ -n "$staged_patch" ]; then echo "staged_patch=$staged_patch"; fi
     echo "restore_1=mv $adir/tree $p"
     echo "restore_cmd=ops/worktree_restore.sh $adir"
     echo "trimmed_epoch=$NOW"; echo "expiry_epoch=$EXPIRY_EPOCH"
@@ -272,6 +338,15 @@ trim_clone_target() {
     echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=manifest-unwritable" >>"$RESULT_FILE"
     partial=3
     return
+  fi
+  if [ -n "$staged_patch" ]; then
+    if ! $GIT -C "$p" diff --cached --binary >"$staged_patch" 2>/dev/null \
+       || [ ! -s "$staged_patch" ]; then
+      rm -rf "$adir"
+      echo "ARCHIVE-FAIL repo=$slug tree=$tname branch=$b reason=staged-patch-failed" >>"$RESULT_FILE"
+      partial=3
+      return
+    fi
   fi
   if ! $GIT -C "$p" bundle create "$adir/branches.bundle" --all >/dev/null 2>&1 \
     || ! $GIT -C "$p" bundle verify "$adir/branches.bundle" >/dev/null 2>&1; then
@@ -291,6 +366,8 @@ trim_clone_target() {
     partial=3
     return
   fi
-  echo "ARCHIVED repo=$slug tree=$tname branch=$b kind=clone archive=$adir expires=$EXPIRY_ISO note=branch-kept-until-purge restore=ops/worktree_restore.sh" >>"$RESULT_FILE"
+  local aline="ARCHIVED repo=$slug tree=$tname branch=$b kind=clone archive=$adir expires=$EXPIRY_ISO note=branch-kept-until-purge restore=ops/worktree_restore.sh"
+  [ -n "$staged_patch" ] && aline="$aline staged_patch=$staged_patch"
+  echo "$aline" >>"$RESULT_FILE"
   echo "act=trim repo=$slug tree=$tname branch=$b kind=clone archive=$adir expiry_epoch=$EXPIRY_EPOCH epoch=$NOW" >>"$LEDGER_FILE"
 }

@@ -42,9 +42,14 @@
 #     carrying staged changes when the pass arrives —
 #     state staged by anyone else, a staged revert the
 #     classic specimen — is foreign state the trim never
-#     commits; the tree is refused by name (step=add
-#     reason=staged-state-present) and its index rides
-#     the archive preserved. A tree that
+#     commits. On a non-principal tree that state is a
+#     disposition, not a refusal: the tree enters the
+#     cut in the same pass and its staged diff rides the
+#     archive as a patch record (staged.patch in the
+#     archive package, named in the manifest and the
+#     ARCHIVED line). The principal is never a census
+#     row, so its own staged state never reaches this
+#     phase at all. A tree that
 #     cannot be auto-committed (no identity configured,
 #     a switch or commit failure) is reported by name —
 #     AUTOCOMMIT-FAILED with its step and reason — and

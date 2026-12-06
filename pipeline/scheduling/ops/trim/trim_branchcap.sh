@@ -75,16 +75,24 @@
 #        containment verdict the drain could re-verify.
 #        A census cannot take its own reference points
 #        as material.
-#      - checked-out branches (2026-11-23 cure): a branch
-#        with a live worktree checkout is not
-#        cap-selectable on either side and is not
-#        archived by the cap phase. The pre-cure phase
-#        freed an attached excess branch by detaching its
-#        worktree's HEAD at the same tip; the 2026-11-23
-#        pass attempted exactly that against a tree the
-#        same pass held as unlanded and failed
-#        (BRANCH-LOCAL-FAIL reason=detach-failed). The
-#        cap never detaches a tree to take its branch.
+#      - checked-out branches: a branch with a live
+#        worktree checkout is not directly deletable —
+#        git refuses, and the cap never detaches a tree
+#        to take its branch (the pre-cure detach form
+#        failed against a held tree in the 2026-11-23
+#        pass). On the local side the block is resolved
+#        through the holding tree's disposition (owner
+#        ruling, 2026-12-05): a copy blocked only by its
+#        checkout in a non-principal tree is selectable,
+#        and before the store's cap execution the holding
+#        tree is archived under the archive form (staged
+#        state carried as a patch record), freeing the
+#        checkout so the copy drops in the same pass. A
+#        copy checked out in the principal tree itself
+#        has no disposition path and stands, named. On
+#        the origin side a checked-out mark still blocks
+#        selection: the origin ref's deletion does not
+#        ride the local tree's disposition.
 #      (A venue-transport branch hold stood here until
 #      the 2026-11-26 ruling retired every hold that
 #      outranks the cap: a branch a run record names as
@@ -101,6 +109,46 @@
 #      with the remaining excess — a failure line is an
 #      outcome, not an exemption.
 #
+
+# Checkout dispositions (owner ruling, 2026-12-05): the
+# archive act for the tree holding a selected copy. The
+# worktree form binds main_dir to the tree's own store
+# (its prune context and manifest principal); the clone
+# form archives a member clone root whole — every copy
+# it held leaves the standing population with it, its
+# refs preserved in the clone's verified bundle. Each
+# returns non-zero when the tree still stands, and the
+# caller then unselects the copy.
+disposition_worktree() {
+  local store="$1" nm="$2" holder="$3"
+  local main_dir="$store"
+  local hh aa mm dd
+  hh="$($GIT -C "$store" rev-parse --verify --quiet "refs/heads/$nm" 2>/dev/null)"
+  [ -n "$hh" ] || return 1
+  aa=0; mm=0
+  if $GIT -C "$store" show-ref --verify --quiet "refs/heads/$base_branch" 2>/dev/null; then
+    aa="$($GIT -C "$store" rev-list --count "$base_branch..$nm" 2>/dev/null || echo 0)"
+    $GIT -C "$store" merge-base --is-ancestor "$nm" "$base_branch" 2>/dev/null && mm=1
+  fi
+  dd=0; [ -n "$($GIT -C "$holder" status --porcelain 2>/dev/null)" ] && dd=1
+  archive_worktree_act "$holder" "$nm" "$hh" "$aa" "$mm" "$dd" "$(basename "$holder")" "branch-disposition"
+}
+
+disposition_clone() {
+  local store="$1" nm="$2"
+  local main_dir="$store"
+  local hh aa mm dd
+  hh="$($GIT -C "$store" rev-parse HEAD 2>/dev/null)"
+  [ -n "$hh" ] || return 1
+  aa=0; mm=0
+  if $GIT -C "$store" show-ref --verify --quiet "refs/heads/$base_branch" 2>/dev/null; then
+    aa="$($GIT -C "$store" rev-list --count "$base_branch..HEAD" 2>/dev/null || echo 0)"
+    $GIT -C "$store" merge-base --is-ancestor HEAD "$base_branch" 2>/dev/null && mm=1
+  fi
+  dd=0; [ -n "$($GIT -C "$store" status --porcelain 2>/dev/null)" ] && dd=1
+  trim_clone_target "$store" "$nm" "$hh" "$aa" "$mm" "$dd" "$(basename "$store")"
+  [ ! -d "$store" ]
+}
 
 # Branch cap phase (header point 7): bind each side's
 # surviving population to branch_cap_for(). Reads the
@@ -121,13 +169,15 @@ branch_cap_phase() {
   # and store bases included, blocked at census); the
   # origin side is the principal's census plus its base
   # row, as before. The excess is drawn from the
-  # SELECTABLE rows only: a row blocked at census (a
-  # principal branch, or a branch checked out in a
-  # standing worktree — l_blocked/o_blocked) is never
-  # selected and never archived. When the selectable
+  # selectable rows: a principal-blocked row is never
+  # selected; a local row blocked only by a checkout in
+  # a dispositionable tree is selected together with its
+  # tree's disposition (cap_l_disp). When the selectable
   # rows cannot cover the excess, the remainder is
   # reported as BRANCH-CAP-OVER with the blocked
-  # survivors' reasons and the pass ends partial.
+  # survivors' reasons, each surviving copy is named on
+  # its own BRANCH-CAP-KEPT line with the disposition
+  # that holds it, and the pass ends partial.
   local -a l_pop=() o_pop=()
   for e in "${l_surv[@]:-}"; do
     [ -n "$e" ] && l_pop+=("$e")
@@ -158,6 +208,7 @@ branch_cap_phase() {
   # taken. over = the excess the selectable population
   # could not cover.
   local -a cap_l_excess=() cap_o_excess=()
+  local -a cap_l_disp=() cap_l_disp_failed=()
   local nx sel_nm sel_store l_over=0 o_over=0
   local l_surv_reasons="" o_surv_reasons=""
   if [ "$live_local" -gt "$bcap" ]; then
@@ -166,7 +217,21 @@ branch_cap_phase() {
       [ -z "$e" ] && continue
       [ "${#cap_l_excess[@]}" -ge "$nx" ] && break
       rest="${e#*|}"; sel_nm="${rest%%|*}"; sel_store="${e##*|}"
-      [ -n "${l_blocked[$sel_store|$sel_nm]:-}" ] && continue
+      if [ -n "${l_blocked[$sel_store|$sel_nm]:-}" ]; then
+        # a copy blocked only by its checkout in a
+        # dispositionable tree (any holder but the
+        # principal tree itself) is selected together
+        # with the tree's disposition; every other
+        # blocked row is walked past, never taken.
+        if [ "${l_blocked[$sel_store|$sel_nm]}" = "checked-out" ]; then
+          local holder="${l_holder[$sel_store|$sel_nm]:-}"
+          if [ -n "$holder" ] && [ "$holder" != "$main_dir" ]; then
+            cap_l_excess+=("$e")
+            cap_l_disp+=("$sel_store|$sel_nm|$holder")
+          fi
+        fi
+        continue
+      fi
       cap_l_excess+=("$e")
     done
     l_over=$((live_local - bcap - ${#cap_l_excess[@]}))
@@ -200,10 +265,88 @@ branch_cap_phase() {
       o_surv_reasons="$(printf '%s\n' "${rs[@]:-}" | grep -v '^$' | sort -u | paste -sd, -)"
     fi
   fi
+  # --- checkout dispositions: archive each selected
+  # copy's holding tree before any cap execution, so the
+  # copy's checkout no longer stands when its store's
+  # execution runs. A clone disposition removes its
+  # store from the execution set whole. A failed
+  # disposition unselects its copy, which then stands
+  # named among the survivors.
+  local -a gone_stores=()
+  if [ "${#cap_l_disp[@]}" -gt 0 ]; then
+    local de dstore drest dnm dholder
+    for de in "${cap_l_disp[@]:-}"; do
+      [ -z "$de" ] && continue
+      dstore="${de%%|*}"; drest="${de#*|}"; dnm="${drest%%|*}"; dholder="${drest##*|}"
+      if [ "$dholder" = "$dstore" ]; then
+        if disposition_clone "$dstore" "$dnm"; then
+          gone_stores+=("$dstore")
+        else
+          cap_l_disp_failed+=("$dstore|$dnm")
+        fi
+      else
+        disposition_worktree "$dstore" "$dnm" "$dholder" \
+          || cap_l_disp_failed+=("$dstore|$dnm")
+      fi
+    done
+    if [ "${#cap_l_disp_failed[@]}" -gt 0 ]; then
+      local -a new_excess=()
+      for e in "${cap_l_excess[@]:-}"; do
+        [ -z "$e" ] && continue
+        rest="${e#*|}"; sel_nm="${rest%%|*}"; sel_store="${e##*|}"
+        is_in "$sel_store|$sel_nm" "${cap_l_disp_failed[@]:-}" || new_excess+=("$e")
+      done
+      cap_l_excess=()
+      for e in "${new_excess[@]:-}"; do
+        [ -n "$e" ] && cap_l_excess+=("$e")
+      done
+      l_over=$((live_local - bcap - ${#cap_l_excess[@]}))
+      [ "$l_over" -lt 0 ] && l_over=0
+      if [ "$l_over" -gt 0 ]; then
+        local -a rs=()
+        for e in "${l_pop[@]:-}"; do
+          [ -z "$e" ] && continue
+          rest="${e#*|}"; sel_nm="${rest%%|*}"; sel_store="${e##*|}"
+          [ -n "${l_blocked[$sel_store|$sel_nm]:-}" ] && rs+=("${l_blocked[$sel_store|$sel_nm]}")
+        done
+        l_surv_reasons="$(printf '%s\n' "${rs[@]:-}" | grep -v '^$' | sort -u | paste -sd, -)"
+      fi
+    fi
+  fi
   emit_cap_over() {
     # $1 = side, $2 = live, $3 = over, $4 = survivors
     echo "BRANCH-CAP-OVER repo=$slug side=$1 live=$2 cap=$bcap over=$3 survivors=$4" >>"$RESULT_FILE"
     echo "act=branch-cap-over repo=$slug side=$1 live=$2 cap=$bcap over=$3 survivors=$4 epoch=$NOW" >>"$LEDGER_FILE"
+  }
+  emit_cap_kept() {
+    # Name each blocked copy that survives an over-cap
+    # side, with the disposition that holds it.
+    local knm kstore krsn kholder
+    if [ "$l_over" -gt 0 ]; then
+      for e in "${l_pop[@]:-}"; do
+        [ -z "$e" ] && continue
+        rest="${e#*|}"; knm="${rest%%|*}"; kstore="${e##*|}"
+        krsn="${l_blocked[$kstore|$knm]:-}"
+        [ -n "$krsn" ] || continue
+        is_in "$e" "${cap_l_excess[@]:-}" && continue
+        kholder="${l_holder[$kstore|$knm]:-}"
+        if [ "$krsn" = "checked-out" ] && [ -n "$kholder" ]; then
+          echo "BRANCH-CAP-KEPT repo=$slug side=local branch=$knm store=$kstore reason=checked-out holder=$kholder" >>"$RESULT_FILE"
+        else
+          echo "BRANCH-CAP-KEPT repo=$slug side=local branch=$knm store=$kstore reason=$krsn" >>"$RESULT_FILE"
+        fi
+      done
+    fi
+    if [ "$o_over" -gt 0 ]; then
+      for e in "${o_pop[@]:-}"; do
+        [ -z "$e" ] && continue
+        rest="${e#*|}"; knm="${rest%%|*}"
+        krsn="${o_blocked[$knm]:-}"
+        [ -n "$krsn" ] || continue
+        is_in "$e" "${cap_o_excess[@]:-}" && continue
+        echo "BRANCH-CAP-KEPT repo=$slug side=origin branch=$knm reason=$krsn" >>"$RESULT_FILE"
+      done
+    fi
   }
   if [ "${#cap_l_excess[@]}" -eq 0 ] && [ "${#cap_o_excess[@]}" -eq 0 ]; then
     # nothing selectable: no archive is staged for refs
@@ -212,6 +355,7 @@ branch_cap_phase() {
     if [ "$l_over" -gt 0 ] || [ "$o_over" -gt 0 ]; then
       [ "$l_over" -gt 0 ] && emit_cap_over local "$live_local" "$l_over" "$l_surv_reasons"
       [ "$o_over" -gt 0 ] && emit_cap_over origin "$live_origin" "$o_over" "$o_surv_reasons"
+      emit_cap_kept
       partial=3
     fi
     return 0
@@ -226,6 +370,7 @@ branch_cap_phase() {
   for e in "${cap_l_excess[@]:-}"; do
     [ -z "$e" ] && continue
     sel_store="${e##*|}"
+    is_in "$sel_store" "${gone_stores[@]:-}" && continue
     is_in "$sel_store" "${exec_stores[@]:-}" || exec_stores+=("$sel_store")
   done
   if [ "${#cap_o_excess[@]}" -gt 0 ]; then
@@ -263,6 +408,7 @@ branch_cap_phase() {
   if [ "$l_over" -gt 0 ] || [ "$o_over" -gt 0 ]; then
     [ "$l_over" -gt 0 ] && emit_cap_over local "$live_local" "$l_over" "$l_surv_reasons"
     [ "$o_over" -gt 0 ] && emit_cap_over origin "$live_origin" "$o_over" "$o_surv_reasons"
+    emit_cap_kept
     partial=3
   fi
 }
@@ -595,13 +741,12 @@ cap_execute_store() {
   # archive, so the per-pass file goes.
   rm -f "$staged_bundle" "$cap_err_tmp"
   # --- deletions, only now that the archive verifies ---
-  # The selected excess is never a checked-out branch
-  # (blocked at census, above), so no worktree is ever
-  # detached to free a ref — the pre-cure phase did
-  # exactly that, and the 2026-11-23 hourly pass failed
-  # at it against a tree the same pass held as unlanded.
-  # A branch checked out mid-pass (after the census)
-  # fails its delete inside trim_local_branch and
+  # No worktree is ever detached to free a ref: a
+  # selected copy that was checked out at census had its
+  # holding tree archived by the checkout disposition
+  # before this execution, so its checkout no longer
+  # stands. A branch checked out mid-pass (after the
+  # census) fails its delete inside trim_local_branch and
   # records BRANCH-LOCAL-FAIL, as any delete failure
   # does — an outcome, not an exemption.
   for e in "${cap_l_excess[@]:-}"; do
