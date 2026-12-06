@@ -175,7 +175,7 @@ class TestDiscoveryBranchCap(DiscoveryFixture):
         self.assertTrue(self.branch_exists("feat/p0"))
         # a per-store cap archive stands for the clone store
         root = self.ws / "worktree-archive"
-        capdirs = sorted(root.glob("*/repo-a-branch-cap-*"))
+        capdirs = sorted(root.glob("*/repo-a-branch-cap*"))
         self.assertTrue(capdirs, list(root.glob("*/*")))
 
 
@@ -303,6 +303,41 @@ class TestFsEscalation(DiscoveryFixture):
                       "store=clone-a "
                       "reason=store-git-failed", out.stdout)
         self.assertIn("POPULATION repo=repo-a", out.stdout)
+
+    def test_cap_bundle_carries_the_delta_against_the_base(self):
+        # The cap archive bundle is a delta bundle: its
+        # header carries the excess branch's merge-base
+        # with the standing base as a prerequisite, so
+        # the pack holds the branch's own commits rather
+        # than the base's whole history — the form whose
+        # walk prices a large store's cut out of the
+        # pass entirely. The branch still archives and
+        # deletes, and the bundle restores its exact tip
+        # in the principal, whose base history carries
+        # the prerequisite.
+        self.add_branch(self.main, "b-delta", NOW - 9000)
+        tip = _git(self.main, "rev-parse", "b-delta",
+                   env=self.env).stdout.strip()
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "1"})
+        self.assertIn("POPULATION repo=repo-a", out.stdout)
+        self.assertFalse(self.branch_exists("b-delta"))
+        root = self.ws / "worktree-archive"
+        capdirs = sorted(root.glob("*/repo-a-branch-cap*"))
+        self.assertEqual(len(capdirs), 1, out.stdout)
+        bundle = capdirs[0] / "branches.bundle"
+        self.assertTrue(bundle.exists())
+        header = bundle.read_bytes().split(b"\n\n")[0]
+        self.assertTrue(
+            any(line.startswith(b"-")
+                for line in header.splitlines()),
+            f"the bundle header carries no prerequisite: {header!r}")
+        _git(self.main, "fetch", str(bundle),
+             "refs/archive-cap/b-delta", env=self.env)
+        self.assertEqual(
+            _git(self.main, "rev-parse", "FETCH_HEAD",
+                 env=self.env).stdout.strip(), tip)
 
 
 class TestPathOriginPopulation(DiscoveryFixture):

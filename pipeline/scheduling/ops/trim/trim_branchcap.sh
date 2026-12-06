@@ -574,7 +574,9 @@ cap_execute_store() {
   # failure line.
   if [ -z "$cap_fail" ]; then
     rm -f "$staged_bundle"
-    if ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle create "$staged_bundle" "${stage_refs[@]}"; then
+    local -a staged_args=()
+    mapfile -t staged_args < <(cap_bundle_args "$main_dir" "$base_branch" "${stage_refs[@]}")
+    if ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle create "$staged_bundle" "${staged_args[@]}"; then
       cap_fail="bundle-create-failed"
     elif ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle verify "$staged_bundle"; then
       cap_fail="bundle-verify-failed"
@@ -673,7 +675,9 @@ cap_execute_store() {
       [ -n "$e" ] && ref_args+=("${e%%|*}")
     done
     rm -f "$merge_tmp"
-    if ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle create "$merge_tmp" "${ref_args[@]}"; then
+    local -a merge_args=()
+    mapfile -t merge_args < <(cap_bundle_args "$main_dir" "$base_branch" "${ref_args[@]}")
+    if ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle create "$merge_tmp" "${merge_args[@]}"; then
       cap_fail="bundle-create-failed"
     elif ! cap_run timeout "$(cap_bound 300)" $GIT -C "$main_dir" bundle verify "$merge_tmp"; then
       cap_fail="bundle-verify-failed"
@@ -726,6 +730,7 @@ cap_execute_store() {
     echo "# bundle=$bundle"
     echo "# restore_1=git -C $main_dir fetch $bundle refs/archive-cap/<branch>"
     echo "# restore_2=git -C $main_dir branch <branch> FETCH_HEAD"
+    echo "# prerequisites: the bundle's negative refs are ancestors of $base_branch; restore where that history stands"
     printf 'branch\ttip_sha\ttip_date\tsides\n'
     local bname sside
     for e in "${staged[@]:-}"; do
