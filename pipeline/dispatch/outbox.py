@@ -8,7 +8,7 @@ pending ping re-surfaces in the wake set once per ack-timeout
 window, tracked by last_woken_at.
 
 The file is a working set, not the history: the ledger holds
-the ping event sequence at its own retention. Two mechanisms
+the ping event sequence at its own retention. Three mechanisms
 keep the working set cheap to stand behind (the health-
 wedge cure — at 4,119 pings the file cost 0.3–0.6s to
 re-parse on every operation, every operation took the one
@@ -27,7 +27,15 @@ dispatching server as dead):
   once past TERMINAL_RETENTION_DAYS: the file stops
   growing with history, so the parse that a stamp change
   does trigger stays bounded by the working set.
+- A cross-process file lock (flock on outbox.lock,
+  beside the data file) is held across each operation's
+  whole reload->mutate->save window: the stamp keying
+  alone cannot stop two processes that loaded the same
+  base from interleaving saves last-rename-wins and
+  silently dropping one write.
 """
+import contextlib
+import fcntl
 import os
 import threading
 import uuid
@@ -48,11 +56,45 @@ TERMINAL_RETENTION_DAYS = 7
 class Outbox:
     def __init__(self, state_dir, ledger=None):
         self.path = os.path.join(state_dir, "outbox.json")
+        self._lock_path = os.path.join(state_dir, "outbox.lock")
         self.ledger = ledger
         self._lock = threading.RLock()
+        self._file_lock_depth = 0
         self._pings = []
         self._stamp = None
-        self._reload()
+        with self._lock, self._file_lock():
+            self._reload()
+
+    @contextlib.contextmanager
+    def _file_lock(self):
+        # Cross-process mutual exclusion for the
+        # reload->mutate->save window: flock on a dedicated
+        # lock file beside the data file (never the data
+        # file itself — saves replace it by rename, which
+        # would drop the lock). Re-entrant per instance via
+        # the depth counter: ack() calls get() inside its
+        # own locked section, and the nested call shares the
+        # outer acquisition instead of re-acquiring. The
+        # depth counter is only ever touched under
+        # self._lock, so it needs no guard of its own.
+        if self._file_lock_depth:
+            self._file_lock_depth += 1
+            try:
+                yield
+            finally:
+                self._file_lock_depth -= 1
+            return
+        fd = os.open(self._lock_path, os.O_CREAT | os.O_RDWR, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            self._file_lock_depth = 1
+            try:
+                yield
+            finally:
+                self._file_lock_depth = 0
+                fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
 
     def _file_stamp(self):
         try:
@@ -112,7 +154,7 @@ class Outbox:
         if kind not in PING_KINDS:
             raise ValueError(f"bad ping kind {kind!r}")
         now = now or datetime.now(UTC)
-        with self._lock:
+        with self._lock, self._file_lock():
             self._reload()
             for ping in self._pings:
                 if ping["job_id"] == job_id and ping["state"] == "pending" and ping["kind"] == kind:
@@ -142,7 +184,7 @@ class Outbox:
             return ping, True
 
     def pending(self):
-        with self._lock:
+        with self._lock, self._file_lock():
             self._reload()
             return [p for p in self._pings if p["state"] == "pending"]
 
@@ -150,7 +192,7 @@ class Outbox:
         return len(self.pending())
 
     def get(self, ping_id):
-        with self._lock:
+        with self._lock, self._file_lock():
             self._reload()
             for ping in self._pings:
                 if ping["id"] == ping_id:
@@ -170,7 +212,7 @@ class Outbox:
 
     def mark_woken(self, ping_ids, now=None):
         now = now or datetime.now(UTC)
-        with self._lock:
+        with self._lock, self._file_lock():
             self._reload()
             changed = False
             for ping in self._pings:
@@ -184,7 +226,7 @@ class Outbox:
     def ack(self, ping_id):
         """Explicit acknowledgement after the work is done. Acking an
         already-acked or void ping is a no-op, ledgered (Step 4)."""
-        with self._lock:
+        with self._lock, self._file_lock():
             ping = self.get(ping_id)
             if ping is None:
                 return None
@@ -200,7 +242,7 @@ class Outbox:
     def void_for_job(self, job_id, reason="entry_deleted"):
         """Void a job's pending pings (its entry was deleted, spec
         Step 3 / EC-16). Returns how many were voided."""
-        with self._lock:
+        with self._lock, self._file_lock():
             self._reload()
             count = 0
             for ping in self._pings:
