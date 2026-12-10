@@ -14,7 +14,10 @@ an untracked config and are never pinned here.
 """
 
 import copy
+import json
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -363,6 +366,199 @@ class Accessors(unittest.TestCase):
             registry.wb_projects_for(row),
             ["specimen-viewer", "specimen-record"],
         )
+
+
+# The fabricated decision-class set (stall-cure
+# Step 11): the six classes with the plan's ruled
+# deadlines and defaults, in the registry's declared
+# order. Fabricated rows only — the live rows are
+# instance data in the untracked config.
+FABRICATED_DECISION_CLASSES = [
+    {
+        "class": "refire-changed",
+        "deadline_s": 3600,
+        "default": "execute-refire",
+        "review": "new evidence",
+        "enabled": True,
+    },
+    {
+        "class": "lane-reassign",
+        "deadline_s": 900,
+        "default": "spawn-successor",
+        "review": "new evidence",
+        "enabled": True,
+    },
+    {
+        "class": "proof-expand",
+        "deadline_s": 3600,
+        "default": "expand-on-sample",
+        "review": "new evidence",
+        "enabled": True,
+    },
+    {
+        "class": "landing-order",
+        "deadline_s": 900,
+        "default": "gate-complete-first",
+        "review": "new evidence",
+        "enabled": True,
+    },
+    {
+        "class": "unknown-writeoff",
+        "deadline_s": 3600,
+        "default": "write-off",
+        "review": "new evidence",
+        "enabled": True,
+    },
+    {
+        "class": "override-use",
+        "deadline_s": 3600,
+        "default": "execute-override-once",
+        "review": "new evidence",
+        "enabled": True,
+    },
+]
+
+
+class DecisionClasses(unittest.TestCase):
+    def _row(self, slug="refire-changed"):
+        for row in FABRICATED_DECISION_CLASSES:
+            if row["class"] == slug:
+                return copy.deepcopy(row)
+        raise AssertionError(slug)
+
+    def _point_loader_at(self, payload):
+        """Write a fabricated config and point the
+        registry loader at it for one test; the env
+        override restores on cleanup."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "supervision-registry.json"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        old = os.environ.get("ATTENTION_SUPERVISION_REGISTRY")
+        os.environ["ATTENTION_SUPERVISION_REGISTRY"] = str(path)
+
+        def restore():
+            if old is None:
+                os.environ.pop("ATTENTION_SUPERVISION_REGISTRY", None)
+            else:
+                os.environ["ATTENTION_SUPERVISION_REGISTRY"] = old
+
+        self.addCleanup(restore)
+        return path
+
+    def test_the_fabricated_six_validate_whole(self):
+        for row in FABRICATED_DECISION_CLASSES:
+            self.assertIs(registry.validate_decision_class(row), row)
+        self.assertEqual(
+            [row["class"] for row in FABRICATED_DECISION_CLASSES],
+            list(registry.DECISION_CLASSES),
+        )
+        self.assertEqual(
+            [row["default"] for row in FABRICATED_DECISION_CLASSES],
+            list(registry.DECISION_DEFAULTS),
+        )
+
+    def test_each_missing_field_refuses_loudly(self):
+        for field in registry.DECISION_CLASS_FIELDS:
+            row = self._row()
+            del row[field]
+            with self.assertRaises(registry.RegistryError) as caught:
+                registry.validate_decision_class(row)
+            self.assertIn(field, str(caught.exception))
+
+    def test_unknown_class_refuses(self):
+        row = self._row()
+        row["class"] = "landing-orders"
+        with self.assertRaises(registry.RegistryError) as caught:
+            registry.validate_decision_class(row)
+        self.assertIn("class", str(caught.exception))
+
+    def test_a_hard_stop_slug_refuses(self):
+        # The floor never enters this machinery: a
+        # hard-stop class is outside the closed
+        # vocabulary and refuses like any unknown slug.
+        row = self._row()
+        row["class"] = "external-send"
+        with self.assertRaises(registry.RegistryError) as caught:
+            registry.validate_decision_class(row)
+        self.assertIn("class", str(caught.exception))
+
+    def test_unknown_default_verb_refuses(self):
+        row = self._row()
+        row["default"] = "fire-when-ready"
+        with self.assertRaises(registry.RegistryError) as caught:
+            registry.validate_decision_class(row)
+        self.assertIn("default", str(caught.exception))
+
+    def test_non_positive_deadline_refuses(self):
+        for value in (0, -900, "3600"):
+            row = self._row()
+            row["deadline_s"] = value
+            with self.assertRaises(registry.RegistryError) as caught:
+                registry.validate_decision_class(row)
+            self.assertIn("deadline_s", str(caught.exception))
+
+    def test_blank_review_and_non_boolean_enabled_refuse(self):
+        row = self._row()
+        row["review"] = ""
+        with self.assertRaises(registry.RegistryError) as caught:
+            registry.validate_decision_class(row)
+        self.assertIn("review", str(caught.exception))
+        row = self._row()
+        row["enabled"] = "yes"
+        with self.assertRaises(registry.RegistryError) as caught:
+            registry.validate_decision_class(row)
+        self.assertIn("enabled", str(caught.exception))
+
+    def test_a_non_mapping_row_refuses(self):
+        with self.assertRaises(registry.RegistryError):
+            registry.validate_decision_class(["refire-changed"])
+
+    def test_the_specimen_config_carries_no_section(self):
+        # The specimen config is the list form: the
+        # class set loads empty and every lookup misses.
+        self.assertEqual(registry.decision_classes(), [])
+        self.assertIsNone(registry.decision_class_for("refire-changed"))
+
+    def test_the_fabricated_six_load_whole_through_the_loader(self):
+        specimen = Path(__file__).resolve().parent / "fixtures"
+        declarations = json.loads(
+            (specimen / "supervision-registry.specimen.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self._point_loader_at(
+            {
+                "declarations": declarations,
+                "decision_classes": FABRICATED_DECISION_CLASSES,
+            }
+        )
+        rows = registry.decision_classes()
+        self.assertEqual(rows, FABRICATED_DECISION_CLASSES)
+        # The declaration half loads beside the section.
+        self.assertEqual(
+            {r["slug"] for r in registry.declarations()}, EXPECTED_SLUGS
+        )
+        row = registry.decision_class_for("landing-order")
+        self.assertEqual(row["default"], "gate-complete-first")
+        self.assertEqual(row["deadline_s"], 900)
+        self.assertIsNone(registry.decision_class_for("external-send"))
+
+    def test_returned_class_rows_are_copies(self):
+        self._point_loader_at(
+            {"decision_classes": FABRICATED_DECISION_CLASSES}
+        )
+        row = registry.decision_class_for("refire-changed")
+        row["deadline_s"] = 1
+        fresh = registry.decision_class_for("refire-changed")
+        self.assertEqual(fresh["deadline_s"], 3600)
+
+    def test_a_duplicate_class_refuses_at_load(self):
+        rows = FABRICATED_DECISION_CLASSES + [self._row("lane-reassign")]
+        self._point_loader_at({"decision_classes": rows})
+        with self.assertRaises(registry.RegistryError) as caught:
+            registry.decision_classes()
+        self.assertIn("decision_classes", str(caught.exception))
 
 
 if __name__ == "__main__":
