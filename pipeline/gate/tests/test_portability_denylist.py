@@ -120,6 +120,49 @@ class ProvisionedLegTests(unittest.TestCase):
         self.assertNotIn("NOTICE", output)
 
 
+class RequiredLegTests(unittest.TestCase):
+    """The "required" declaration form: a deployment that
+    must gate on its denylist errors when none is
+    provisioned — the ERROR line, never the NOTICE-skip —
+    and behaves exactly like --fail-on-denylist when one
+    is."""
+
+    def test_required_unprovisioned_is_an_error(self):
+        root = _scratch_tree("clean.md", provisioned=False, case=self)
+        self.addCleanup(testsupport.release, root)
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(
+                portability.denylist_provisioned(root))
+            code, output = _run_main(root, "--require-denylist")
+        self.assertEqual(code, 2)
+        self.assertIn(
+            "denylist: ERROR - required but not provisioned",
+            output)
+        self.assertNotIn("personal-literal leg skipped", output)
+
+    def test_required_provisioned_clean_passes(self):
+        root = _scratch_tree("clean.md", provisioned=True, case=self)
+        self.addCleanup(testsupport.release, root)
+        with mock.patch.dict(os.environ, _provisioned_env(root), clear=True):
+            self.assertTrue(portability.denylist_provisioned(root))
+            code, output = _run_main(root, "--require-denylist")
+        self.assertEqual(code, 0)
+        self.assertIn("denylist: 0 finding(s)", output)
+        self.assertNotIn("(advisory)", output)
+        self.assertNotIn("NOTICE", output)
+
+    def test_required_provisioned_hit_fails(self):
+        root = _scratch_tree("specimen.md", "clean.md",
+                             provisioned=True, case=self)
+        self.addCleanup(testsupport.release, root)
+        with mock.patch.dict(os.environ, _provisioned_env(root), clear=True):
+            code, output = _run_main(root, "--require-denylist")
+        self.assertEqual(code, 1)
+        self.assertIn("denylist/personal-literal: specimen.md",
+                      output)
+        self.assertNotIn(_fixture_literal(), output)
+
+
 class UnprovisionedLegTests(unittest.TestCase):
     def test_skip_notice_survives_when_nothing_provisioned(self):
         # Bare-clone honesty for real trees: no denylist
