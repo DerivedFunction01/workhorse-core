@@ -1,0 +1,519 @@
+#!/usr/bin/env python3
+"""Scripted guard leg for the venue CLI plant on this host.
+
+The venue machinery's Colab placement rides one CLI plant:
+uv and the google-colab-cli tool venv, both living under
+the per-user local tree. A VM restart can wipe that tree
+entire (the 2026-12-10 wipe took both in one act), after
+which every Colab placement refuses at the channel until
+a human restores the plant by hand. This leg is that
+restore, scripted: it probes the plant through the venue
+funnel only, and on a failed probe it re-runs the exact
+runbook that restored the plant on 2026-12-10, verifies
+the result, and speaks only on failure.
+
+Configured scope: the leg acts only where the venue
+machinery is configured on this host — the venue tree's
+repo registry stands (config/repos.json under the venue
+tree this script's own tree carries) and at least one
+lease plant file stands under the venue var dir. Anywhere
+else the pass records "unconfigured" and exits 0: nothing
+probed, nothing installed.
+
+Probe: the CLI resolves through the funnel only — the
+venue tree's sync/cli.py, loaded by path, its colab_bin()
+(the one resolution: the COLAB_BIN seam, else the uv tool
+venv binary, else PATH; the removed per-user shim is
+never a resolution target, and this leg never invokes a
+bare colab). uv resolves the way the venv bootstrap's
+find_uv resolves it (PATH, then the per-user install
+locations). Healthy is both resolving AND the resolved
+CLI answering a light probe (--version, 30 s bound,
+exit 0). Healthy records "ok" and exits 0.
+
+Restore, the 2026-12-10 runbook in order:
+  a. uv missing: fetch the uv installer's script from
+     astral.sh and run it (it lands the per-user uv).
+  b. wheelhouse: python3 -m pip download google-colab-cli
+     into a wheelhouse under this leg's own state dir —
+     never /tmp, which is small and wiped without
+     warning — from the Tsinghua mirror (pypi.org was
+     unreachable through the egress proxy in the
+     incident; the mirror answered), retries 10. A
+     previous partial tool state (uv tool list names
+     google-colab-cli while the binary does not answer)
+     is uninstalled before the install.
+  c. uv tool install --no-index --find-links <wheelhouse>
+     google-colab-cli.
+  d. the shim: uv tool install recreates the per-user
+     colab shim beside uv; the venue contract forbids
+     it, so it is deleted when present after install.
+  e. the wheelhouse is cleaned after a successful
+     install.
+
+Verify, before "restored" is recorded: the funnel
+resolves to the tool venv binary itself, the binary
+answers --version, and — when at least one lease stands —
+the venue var dir's route-check answers for one standing
+session without an error exit (route-check is read-only).
+All pass: record "restored", exit 0, no ping.
+
+Failure: any restore step fails, or verify fails after
+the restore — one agent-due ping through the scheduler
+outbox (job id venue-cli-guard, body
+bodies/venue-cli-guard.md, detail naming the failed
+step), planted with add_or_coalesce so a standing failure
+coalesces instead of stacking; record "restore-failed",
+exit 1. That ping is the leg's only speech.
+
+Hard limits, on this job's face: never starts or kills a
+venue session, never pushes, never sends external beyond
+the restore's own package fetches (the uv installer and
+the mirror), never resolves the CLI outside the funnel.
+The pass record stands at state/venue-cli-guard/
+pass-record.json on every run; one summary JSON line
+prints on stdout; exit 2 is a usage refusal only.
+
+Roots derive from this script's own location; the state
+dir, the outbox dir, the venue tree, and the home the
+plant lives under can be re-pointed by env
+(VENUE_CLI_GUARD_*) for tests, and the restore's three
+fetched commands (the uv installer, the pip download,
+the tool install) carry command seams in the same env
+family so specimens never touch the network or the real
+per-user tree.
+"""
+
+import importlib.util as _importlib_util
+import json
+import os
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+SCHED_ROOT = HERE.parents[1]  # pipeline/scheduling
+PIPELINE_ROOT = HERE.parents[2]  # pipeline
+
+BODY_REF = "bodies/venue-cli-guard.md"
+JOB_ID = "venue-cli-guard"
+
+UV_INSTALL_URL = "https://astral.sh/uv/install.sh"
+PIP_INDEX_URL = "https://pypi.tuna.tsinghua.edu.cn/simple"
+
+PROBE_TIMEOUT_S = 30
+UV_INSTALL_TIMEOUT_S = 300
+DOWNLOAD_TIMEOUT_S = 900
+TOOL_TIMEOUT_S = 300
+ROUTE_CHECK_TIMEOUT_S = 120
+
+
+def _env_path(name, default):
+    raw = os.environ.get(name)
+    return Path(raw) if raw else default
+
+
+def stores():
+    return {
+        "state": _env_path(
+            "VENUE_CLI_GUARD_STATE_DIR",
+            SCHED_ROOT / "state" / "venue-cli-guard",
+        ),
+        "outbox_dir": _env_path(
+            "VENUE_CLI_GUARD_OUTBOX_DIR", SCHED_ROOT / "state"
+        ),
+        "venue": _env_path(
+            "VENUE_CLI_GUARD_VENUE_DIR", PIPELINE_ROOT / "venue"
+        ),
+    }
+
+
+def _load_writer():
+    """The pipeline platform's unified writer (contract
+    15), loaded by path — the sibling legs' seam. None
+    when the tree runs standalone; the caller then writes
+    directly."""
+    path = PIPELINE_ROOT / "platform" / "writer.py"
+    if not path.is_file():
+        return None
+    spec = _importlib_util.spec_from_file_location(
+        "pipeline_platform_writer", str(path)
+    )
+    module = _importlib_util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _write_json(writer, path, payload):
+    text = json.dumps(payload, indent=1)
+    if writer is not None:
+        writer.staged_write(str(path), text.encode("utf-8"))
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+def _load_outbox(state_dir):
+    """The scheduler outbox substrate (pipeline/dispatch),
+    the restart-reconcile planting form: Outbox over the
+    state dir with its Ledger. None when the substrate
+    is absent (a standalone tree)."""
+    if str(PIPELINE_ROOT) not in sys.path:
+        sys.path.insert(0, str(PIPELINE_ROOT))
+    try:
+        from dispatch.ledger import Ledger
+        from dispatch.outbox import Outbox
+    except ImportError:
+        return None
+    return Outbox(state_dir, Ledger(state_dir))
+
+
+def _load_funnel(venue_dir):
+    """The venue CLI funnel (sync/cli.py), loaded by
+    path from the venue tree under guard. Loaded fresh
+    each pass — never cached across passes, so a
+    re-pointed tree is the tree read. None when the
+    funnel does not stand."""
+    path = venue_dir / "sync" / "cli.py"
+    if not path.is_file():
+        return None
+    spec = _importlib_util.spec_from_file_location(
+        "venue_cli_guard_funnel", str(path)
+    )
+    module = _importlib_util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception:
+        return None
+    return module
+
+
+def _now():
+    raw = os.environ.get("VENUE_CLI_GUARD_NOW")
+    if raw:
+        try:
+            return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return datetime.now(timezone.utc)
+
+
+def _venv_colab(home):
+    return (
+        home / ".local" / "share" / "uv" / "tools"
+        / "google-colab-cli" / "bin" / "colab"
+    )
+
+
+def _find_uv(home):
+    """uv resolution in the venv bootstrap's find_uv
+    form: PATH first, then the per-user installs."""
+    found = shutil.which("uv")
+    if found:
+        return found
+    for candidate in (
+        home / ".local" / "bin" / "uv",
+        home / ".cargo" / "bin" / "uv",
+    ):
+        if candidate.exists():
+            return str(candidate)
+    return None
+
+
+def _run(argv, timeout, shell=False):
+    """(rc, tail) — rc None when the command could not
+    complete at all (spawn error or the bound hit)."""
+    try:
+        proc = subprocess.run(
+            argv,
+            shell=shell,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+    tail = ((proc.stdout or "") + (proc.stderr or "")).strip()
+    return proc.returncode, tail[-500:]
+
+
+def _answers(binary):
+    rc, _tail = _run([str(binary), "--version"], PROBE_TIMEOUT_S)
+    return rc == 0
+
+
+def _probe(funnel, home):
+    """(colab, uv, healthy, reading) — the funnel is the
+    only resolution route; a funnel that does not load
+    or does not resolve reads as an unhealthy plant."""
+    reading = {"colab": None, "uv": None, "answers": False}
+    colab = None
+    if funnel is not None:
+        try:
+            colab = funnel.colab_bin()
+        except (FileNotFoundError, OSError):
+            colab = None
+    reading["colab"] = colab
+    uv = _find_uv(home)
+    reading["uv"] = uv
+    if colab is None or uv is None:
+        return colab, uv, False, reading
+    reading["answers"] = _answers(colab)
+    return colab, uv, reading["answers"], reading
+
+
+def _leases(venue_dir):
+    var = venue_dir / "var"
+    if not var.is_dir():
+        return []
+    return sorted(var.glob("lease-*.json"))
+
+
+def _configured(venue_dir):
+    if not (venue_dir / "config" / "repos.json").is_file():
+        return False
+    return bool(_leases(venue_dir))
+
+
+def _session_of(lease_path):
+    name = lease_path.name
+    return name[len("lease-"):-len(".json")]
+
+
+def _restore(home, state_dir):
+    """The runbook, in order. Returns (steps, failed) —
+    steps names each step with its status; failed is
+    None on a completed restore, else (step, detail)."""
+    steps = []
+
+    def done(step, status, detail=None):
+        steps.append(
+            {"step": step, "status": status, "detail": detail}
+        )
+
+    uv = _find_uv(home)
+    if uv is None:
+        cmd = os.environ.get("VENUE_CLI_GUARD_UV_INSTALL_CMD") or (
+            f"curl -fsSL {UV_INSTALL_URL} | sh"
+        )
+        rc, tail = _run(cmd, UV_INSTALL_TIMEOUT_S, shell=True)
+        if rc != 0:
+            done("uv-install", "failed", tail)
+            return steps, ("uv-install", tail)
+        done("uv-install", "ok")
+        uv = _find_uv(home)
+        if uv is None:
+            detail = "installer ran but uv still does not resolve"
+            done("uv-install", "failed", detail)
+            return steps, ("uv-install", detail)
+    else:
+        done("uv-install", "not-needed")
+
+    wheelhouse = state_dir / "wheelhouse"
+    wheelhouse.mkdir(parents=True, exist_ok=True)
+    cmd = os.environ.get("VENUE_CLI_GUARD_PIP_DOWNLOAD_CMD")
+    if cmd:
+        rc, tail = _run(
+            cmd.replace("{wheelhouse}", str(wheelhouse)),
+            DOWNLOAD_TIMEOUT_S,
+            shell=True,
+        )
+    else:
+        rc, tail = _run(
+            [
+                sys.executable, "-m", "pip", "download",
+                "google-colab-cli",
+                "-d", str(wheelhouse),
+                "-i", PIP_INDEX_URL,
+                "--retries", "10",
+                "--timeout", "60",
+            ],
+            DOWNLOAD_TIMEOUT_S,
+        )
+    if rc != 0:
+        done("pip-download", "failed", tail)
+        return steps, ("pip-download", tail)
+    done("pip-download", "ok")
+
+    # A previous partial tool state stands in the way of
+    # a clean install: the tool is listed while its
+    # binary does not answer (the probe already read
+    # exactly that). Uninstall it before installing.
+    rc, out = _run([uv, "tool", "list"], TOOL_TIMEOUT_S)
+    listed = rc == 0 and "google-colab-cli" in (out or "")
+    if listed:
+        rc, tail = _run(
+            [uv, "tool", "uninstall", "google-colab-cli"],
+            TOOL_TIMEOUT_S,
+        )
+        if rc != 0:
+            done("uv-tool-uninstall", "failed", tail)
+            return steps, ("uv-tool-uninstall", tail)
+        done("uv-tool-uninstall", "ok")
+    else:
+        done("uv-tool-uninstall", "not-needed")
+
+    cmd = os.environ.get("VENUE_CLI_GUARD_UV_TOOL_INSTALL_CMD")
+    if cmd:
+        rc, tail = _run(
+            cmd.replace("{wheelhouse}", str(wheelhouse)).replace(
+                "{uv}", str(uv)
+            ),
+            TOOL_TIMEOUT_S,
+            shell=True,
+        )
+    else:
+        rc, tail = _run(
+            [
+                uv, "tool", "install", "--no-index",
+                "--find-links", str(wheelhouse),
+                "google-colab-cli",
+            ],
+            TOOL_TIMEOUT_S,
+        )
+    if rc != 0:
+        done("uv-tool-install", "failed", tail)
+        return steps, ("uv-tool-install", tail)
+    done("uv-tool-install", "ok")
+
+    shim = home / ".local" / "bin" / "colab"
+    if shim.exists() or shim.is_symlink():
+        try:
+            shim.unlink()
+        except OSError as exc:
+            detail = f"{type(exc).__name__}: {exc}"
+            done("shim-remove", "failed", detail)
+            return steps, ("shim-remove", detail)
+        done("shim-remove", "ok")
+    else:
+        done("shim-remove", "not-needed")
+
+    shutil.rmtree(wheelhouse, ignore_errors=True)
+    done("wheelhouse-clean", "ok")
+    return steps, None
+
+
+def _verify(funnel, home, venue_dir):
+    """(ok, detail) — the restored plant proves itself:
+    the funnel resolves to the tool venv binary itself,
+    the binary answers, and route-check answers for one
+    standing session when any lease stands."""
+    if funnel is None:
+        return False, "the venue funnel does not load"
+    try:
+        colab = funnel.colab_bin()
+    except (FileNotFoundError, OSError) as exc:
+        return False, f"the funnel does not resolve: {exc}"
+    if Path(colab) != _venv_colab(home):
+        return False, f"the funnel resolved {colab}, not the tool venv binary"
+    if not _answers(colab):
+        return False, "the restored binary does not answer --version"
+    leases = _leases(venue_dir)
+    if leases:
+        route_check = venue_dir / "var" / "route-check.py"
+        session = _session_of(leases[0])
+        rc, tail = _run(
+            [sys.executable, str(route_check), session],
+            ROUTE_CHECK_TIMEOUT_S,
+        )
+        if rc != 0:
+            return False, (
+                f"route-check for {session} exited {rc}: {tail}"
+            )
+    return True, None
+
+
+def main(argv):
+    args = list(argv)
+    while args:
+        head = args.pop(0)
+        if head == "--once":
+            continue
+        print("usage: venue-cli-guard [--once]", file=sys.stderr)
+        return 2
+    now = _now()
+    if now is None:
+        print(
+            "venue-cli-guard: unparseable VENUE_CLI_GUARD_NOW",
+            file=sys.stderr,
+        )
+        return 2
+    st = stores()
+    state_dir = st["state"]
+    venue_dir = st["venue"]
+    writer = _load_writer()
+
+    record = {"as_of": now.isoformat(), "outcome": None}
+    exit_code = 0
+
+    home_override = os.environ.get("VENUE_CLI_GUARD_HOME")
+    old_home = os.environ.get("HOME")
+    if home_override:
+        os.environ["HOME"] = home_override
+    try:
+        home = Path.home()
+        if not _configured(venue_dir):
+            record["outcome"] = "unconfigured"
+        else:
+            funnel = _load_funnel(venue_dir)
+            _colab, _uv, healthy, reading = _probe(funnel, home)
+            record["probe"] = reading
+            if healthy:
+                record["outcome"] = "ok"
+            else:
+                steps, failed = _restore(home, state_dir)
+                record["steps"] = steps
+                if failed is None:
+                    ok, detail = _verify(funnel, home, venue_dir)
+                    if ok:
+                        record["outcome"] = "restored"
+                    else:
+                        failed = ("verify", detail)
+                if failed is not None:
+                    step, detail = failed
+                    record["outcome"] = "restore-failed"
+                    record["failed_step"] = step
+                    record["error"] = detail
+                    ping_id = None
+                    outbox = _load_outbox(str(st["outbox_dir"]))
+                    if outbox is not None:
+                        ping, _created = outbox.add_or_coalesce(
+                            JOB_ID,
+                            now,
+                            "agent-due",
+                            body_ref=BODY_REF,
+                            detail={
+                                "kind": "cli-restore-failure",
+                                "failed_step": step,
+                                "error": detail,
+                            },
+                            now=now,
+                        )
+                        ping_id = ping.get("id")
+                    record["ping_id"] = ping_id
+                    exit_code = 1
+    finally:
+        if home_override:
+            if old_home is None:
+                os.environ.pop("HOME", None)
+            else:
+                os.environ["HOME"] = old_home
+
+    state_dir.mkdir(parents=True, exist_ok=True)
+    _write_json(writer, state_dir / "pass-record.json", record)
+    print(
+        json.dumps(
+            {
+                "as_of": record["as_of"],
+                "outcome": record["outcome"],
+                "failed_step": record.get("failed_step"),
+            }
+        )
+    )
+    return exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
