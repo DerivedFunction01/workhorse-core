@@ -11,7 +11,8 @@ its targeting layout, and its legs in order. Leg kinds:
                  (gate.portability); fail_on_denylist is
                  "auto" (fail exactly when a denylist is
                  provisioned — the retired check.sh rule),
-                 true, or false
+                 "required" (an unprovisioned denylist is
+                 itself a gate error), true, or false
 - importisolation — the import-isolation component
                  (gate.importisolation): the package
                  imports nothing from sibling surfaces
@@ -293,9 +294,11 @@ def run_root_portability(repo_root: Path,
     component (gate.portability) over the root coverage
     set, printed in the component's own forms. The
     denylist leg carries the declaration's
-    fail_on_denylist with the same auto semantics as a
-    package leg — provisioned resolves against the repo
-    root (env first, else state/denylist.txt under it)."""
+    fail_on_denylist with the same semantics as a package
+    leg — provisioned resolves against the repo root (env
+    first, else state/denylist.txt under it); a "required"
+    declaration makes an unprovisioned denylist a leg
+    error (code 2), never a skip."""
     files = root_coverage_files(repo_root, packages)
     findings = portability.scan_generic(str(repo_root), files)
     for rule, relpath, lineno in findings:
@@ -305,7 +308,10 @@ def run_root_portability(repo_root: Path,
                if fail_mode == "auto" else bool(fail_mode))
     denylist_findings, notice, provisioned = portability.scan_denylist(
         str(repo_root), files)
-    if notice:
+    required_missing = fail_mode == "required" and not provisioned
+    if required_missing:
+        print(portability.DENYLIST_REQUIRED_LINE)
+    elif notice:
         print(notice)
     if provisioned:
         for rule, relpath, lineno in denylist_findings:
@@ -314,10 +320,14 @@ def run_root_portability(repo_root: Path,
               + ("" if fail_on else " (advisory)"))
     if not findings:
         print(f"portability: ok ({len(files)} files scanned)")
-    ok = not findings and not (fail_on and denylist_findings)
+    ok = (not findings and not (fail_on and denylist_findings)
+          and not required_missing)
+    if required_missing:
+        code = 2
+    else:
+        code = 0 if ok else 1
     return LegOutcome(
-        name="root portability coverage", ok=ok,
-        code=0 if ok else 1)
+        name="root portability coverage", ok=ok, code=code)
 
 
 from .repolegs import (  # noqa: F401 — re-exported for check.py
@@ -560,6 +570,8 @@ def run_leg(pkg: Package, leg: dict, *, repo_root: Path,
         argv = ["--root", str(pkg.root)]
         if fail_on:
             argv.append("--fail-on-denylist")
+        if fail_mode == "required":
+            argv.append("--require-denylist")
         code = portability.main(argv)
     elif kind == "importisolation":
         siblings = [

@@ -30,6 +30,7 @@ from pathlib import Path
 from unittest import mock
 
 from gate import denylist_match, portability, runner
+import testsupport
 
 FIXTURES = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
@@ -155,6 +156,54 @@ class RootLegTests(unittest.TestCase):
             "denylist/personal-literal: docs/carrier.md:1 "
             "(content withheld)", output)
         self.assertNotIn(_fixture_literal(), output)
+
+
+class RequiredRootLegTests(unittest.TestCase):
+    """The root leg under a "required" declaration: an
+    unprovisioned denylist is a leg error (code 2) with
+    the component's ERROR line, never the NOTICE-skip;
+    provisioned and clean, the leg passes."""
+
+    def _packages(self, root, mode):
+        return [runner.Package(
+            name="gate", root=root,
+            decl={"legs": [{
+                "leg": "rootportability",
+                "name": "root portability coverage",
+                "fail_on_denylist": mode}]},
+            source=root / "gate.json")]
+
+    def test_required_unprovisioned_is_a_leg_error(self):
+        root = _scratch_repo()
+        self.addCleanup(shutil.rmtree, root, True)
+        packages = self._packages(root, "required")
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(
+                portability.denylist_provisioned(str(root)))
+            outcome, output = _run_root_leg(root, packages)
+        self.assertFalse(outcome.ok)
+        self.assertEqual(outcome.code, 2)
+        self.assertIn(
+            "denylist: ERROR - required but not provisioned",
+            output)
+        self.assertNotIn("personal-literal leg skipped", output)
+
+    def test_required_provisioned_clean_passes(self):
+        root = _scratch_repo()
+        self.addCleanup(shutil.rmtree, root, True)
+        state = root / "pipeline" / "platform" / "state"
+        state.mkdir(parents=True)
+        shutil.copy(FIXTURE_DENYLIST, state / "denylist.txt")
+        subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+        packages = self._packages(root, "required")
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(
+                portability.denylist_provisioned(str(root)))
+            outcome, output = _run_root_leg(root, packages)
+        self.assertTrue(outcome.ok)
+        self.assertEqual(outcome.code, 0)
+        self.assertIn("denylist: 0 finding(s)", output)
+        self.assertNotIn("(advisory)", output)
 
 
 class DeclarationTests(unittest.TestCase):

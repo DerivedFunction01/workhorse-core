@@ -41,7 +41,13 @@ Plus the personal-literal leg:
   under --fail-on-denylist, which the gate passes whenever
   a denylist is provisioned — so an installation that has
   one gates on it, and a fresh clone without one stays
-  green. The list files themselves are never scanned. No
+  green. Under --require-denylist (the gate's "required"
+  declaration form) an unprovisioned denylist is an error
+  instead of a skip: the leg prints the ERROR line in
+  place of the NOTICE and the run fails, so a deployment
+  that must gate on its list never silently skips; when
+  provisioned it behaves exactly like --fail-on-denylist.
+  The list files themselves are never scanned. No
   personal literal ever appears in tracked source, split
   or otherwise.
 
@@ -61,7 +67,9 @@ apply to the generic legs only, never to the denylist.
 Findings never print matched content: rule, path, line.
 
 Usage: portability.py [--root DIR] [--fail-on-denylist]
-Exit: 0 = no failing findings; 1 = findings; 2 = usage error.
+       [--require-denylist]
+Exit: 0 = no failing findings; 1 = findings; 2 = usage
+error, or a required denylist not provisioned.
 The gate runner always passes --root (the package root being
 gated); standalone, the root defaults to the current dir.
 """
@@ -285,6 +293,14 @@ def _denylist_paths(root):
     )
 
 
+# The named line both gate surfaces print when a leg
+# declared "required" finds no denylist provisioned: an
+# error, never the NOTICE-skip.
+DENYLIST_REQUIRED_LINE = (
+    "denylist: ERROR - required but not provisioned; "
+    "personal-literal leg cannot run")
+
+
 def scan_denylist(root, files):
     """(findings, notice, provisioned) — findings carry rule,
     path, line; the literal itself is never reported."""
@@ -322,6 +338,7 @@ def denylist_provisioned(root):
 def main(argv):
     root = os.getcwd()
     fail_on_denylist = False
+    require_denylist = False
     # The unified contract's value forms (BT12): the
     # --flag=value form expands to the two-token form, so
     # both are the same flag. (linecap.expand_equals,
@@ -340,25 +357,36 @@ def main(argv):
             root = os.path.abspath(args.pop(0))
         elif arg == "--fail-on-denylist":
             fail_on_denylist = True
+        elif arg == "--require-denylist":
+            require_denylist = True
         else:
             print(f"usage: portability.py [--root DIR] "
-                  f"[--fail-on-denylist]", file=sys.stderr)
+                  f"[--fail-on-denylist] [--require-denylist]",
+                  file=sys.stderr)
             return 2
     files = _tracked_files(root)
     findings = scan_generic(root, files)
     for rule, relpath, lineno in findings:
         print(f"{rule}: {relpath}:{lineno} (content withheld)")
     denylist_findings, notice, provisioned = scan_denylist(root, files)
-    if notice:
+    required_missing = require_denylist and not provisioned
+    if required_missing:
+        print(DENYLIST_REQUIRED_LINE)
+    elif notice:
         print(notice)
     if provisioned:
         for rule, relpath, lineno in denylist_findings:
             print(f"{rule}: {relpath}:{lineno} (content withheld)")
         print(f"denylist: {len(denylist_findings)} finding(s)"
-              + ("" if fail_on_denylist else " (advisory)"))
-    failed = bool(findings) or (fail_on_denylist and bool(denylist_findings))
+              + ("" if (fail_on_denylist or require_denylist)
+                 else " (advisory)"))
+    failed = bool(findings) or (
+        (fail_on_denylist or require_denylist)
+        and bool(denylist_findings))
     if not findings:
         print(f"portability: ok ({len(files)} files scanned)")
+    if required_missing:
+        return 2
     return 1 if failed else 0
 
 

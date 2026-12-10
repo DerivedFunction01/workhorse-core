@@ -43,7 +43,7 @@
  ],
  "legs": [
   {
-   "fail_on_denylist": "auto",
+   "fail_on_denylist": "required",
    "leg": "portability",
    "name": "portability gate (tracked files reference nothing outside this repo)"
   },
@@ -557,7 +557,7 @@
    "name": "repo living dates"
   },
   {
-   "fail_on_denylist": "auto",
+   "fail_on_denylist": "required",
    "leg": "rootportability",
    "name": "root portability coverage"
   },

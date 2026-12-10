@@ -3,6 +3,7 @@ warn/fail thresholds, and the family exemption (exact and
 subtree declarations)."""
 import unittest
 
+import testsupport
 from gate import foldercensus
 
 
