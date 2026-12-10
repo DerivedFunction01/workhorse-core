@@ -77,6 +77,11 @@
    "class": "scripted"
   },
   {
+   "id": "venue-cli-guard",
+   "file": "venue-cli-guard.yaml",
+   "class": "scripted"
+  },
+  {
    "id": "venue-extend-guard",
    "file": "venue-extend-guard.yaml",
    "class": "scripted"

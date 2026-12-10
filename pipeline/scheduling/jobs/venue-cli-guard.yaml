@@ -1,0 +1,22 @@
+id: venue-cli-guard
+title: Venue CLI guard (every 5m) — one scripted pass over this host's venue CLI plant: where the venue machinery is configured here (the venue tree's repo registry stands and at least one lease plant file stands under its var dir) the leg probes the plant through the venue funnel only (sync/cli.py's colab_bin, plus uv in the venv bootstrap's find_uv form, plus the resolved binary answering --version), and on a failed probe it re-runs the 2026-12-10 restore runbook in order — the uv installer from astral.sh when uv is missing, a pip download of google-colab-cli into a wheelhouse under the leg's own state dir from the Tsinghua mirror, a partial tool state's uninstall, uv tool install --no-index --find-links, the recreated per-user shim deleted, the wheelhouse cleaned — then verifies the plant (the funnel resolves to the tool venv binary, the binary answers, and route-check answers for one standing session) before recording restored. A healthy plant records ok; an unconfigured host records unconfigured; both exit 0 and mint nothing. Any restore or verify failure plants one agent-due ping (job id venue-cli-guard, body bodies/venue-cli-guard.md, detail naming the failed step) through the outbox's add_or_coalesce, records restore-failed, and exits 1 — the ping is the leg's only speech.
+kind: scripted
+status: active
+cadence:
+  type: interval
+  every: 5m
+owner: goal:multi-venue-multi-account-venue-runner
+run:
+  argv:
+    - python3
+    - ${REPO}/bin/venue-cli-guard
+    - --once
+timeout_secs: 1800
+report:
+  when: on_failure
+  ok_exit_codes:
+    - 0
+state_paths:
+  - ${REPO}/state/venue-cli-guard/pass-record.json
+classification: 'fixed command (bin/venue-cli-guard --once); every outcome branches on enumerable state or exit codes (the configured-scope plant files, the funnel''s resolution or FileNotFoundError, uv''s resolution, the --version probe''s exit code, each restore command''s exit code, and route-check''s exit code); hard limits on its face: never starts or kills a venue session, never pushes, never approves a hard stop, sends external only to the restore''s own package sources (the uv installer and the declared mirror), and never resolves the CLI outside the venue funnel; exit 0 with the pass record written and one summary JSON line printed (outcomes unconfigured / ok / restored), exit 1 on a restore or verify failure with the failure ping planted, exit 2 a usage refusal; the report rule speaks only on a non-zero exit, which is the leg''s named hard-failure item — no content judgment: whether the restored plant serves placement is the venue machinery''s own next measure, not this leg''s call'
+lifetime: permanent
