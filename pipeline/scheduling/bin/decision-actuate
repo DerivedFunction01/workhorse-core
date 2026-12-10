@@ -1,0 +1,660 @@
+#!/usr/bin/env python3
+"""Scripted actuation leg for the Step 11 decision
+classes.
+
+The supervision registry (pipeline/attention's measure
+registry) pre-authorizes the recurring operational
+decision classes, each with a deadline and a default
+that executes on silence. A decision instance is a
+SOFT PAUSE raised against a class: an agent-due ping in
+the scheduler outbox whose detail carries
+decision_class, deadline (an instant), subject, and
+default_payload (the contract pinned by
+tests/test_decision_contracts.py). The owner surface is
+the veto window — a veto retires the instance
+undecided-by-default: the ping acked or voided before
+its deadline, or a veto marker standing in its detail.
+This leg is the consumer: it scans the outbox for
+standing instances, and for each whose deadline has
+passed with no veto recorded it executes the class's
+registered default:
+
+- write-off (unknown-writeoff): the subject run's
+  standing ping in the outbox is acked — the write-off
+  disposition itself is the journal entry below.
+- execute-refire (refire-changed): one fire through
+  the runner's verb — bin/venue-run <job> --caller
+  <caller> --daemonize, unpinned, the payload naming
+  the job and caller — under the same per-pass fire
+  budget bin/gap-actuate carries: once the budget is
+  spent, the remaining fires record as deferred and a
+  later pass takes them.
+- the agent-act verbs (spawn-successor, expand-on-
+  sample, gate-complete-first, execute-override-once):
+  the act is routed, never performed here — an
+  agent-due ping to the owning thread, resolved
+  through the owners routing the restart-reconcile
+  sweep reads, naming the registered decision, its
+  deadline, and that the default executed.
+
+Every executed default writes one journal entry —
+{class, subject, deadline, outcome, verb, result, at},
+the Step 2 form — through the unified writer to the
+leg's journal (state/decision-actuate/journal.json),
+and the instance ping is acked: the registered
+decision is the record supervision checks execution
+against, and a decided instance never re-fires. A
+refused or deferred fire is named in the pass record
+only and journals nothing — the instance stands for
+the next pass. Every scanned instance is named in
+the pass record (state/decision-actuate/pass-record
+.json) with its status.
+
+Hard limits, on this job's face: never start or kill
+a session (a re-fire binds existing sessions only; no
+validating session is a recorded refusal, never a
+mint), never push, never approve a hard stop, never
+send external. The class vocabulary is the registry's
+closed one — no hard-stop class stands in it, so none
+can be actuated here.
+
+Modes: the leg ships in shadow mode — it computes the
+actuations, records them in its pass record with their
+would-be status, and issues none (no venue-run fire,
+no outbox write, no journal write, no state mutation).
+The flip to live is the job entry's argv:
+jobs/decision-actuate.yaml passes --mode shadow; a
+gated landing changes that one word.
+DECISION_ACTUATE_MODE overrides for tests and drills.
+
+Roots derive from this script's own location; each
+store can be re-pointed by env (DECISION_ACTUATE_*)
+for tests. The registry config rides the registry
+module's own seam (ATTENTION_SUPERVISION_REGISTRY) —
+this leg never parses that config itself. Exit 0 =
+pass record written; exit 1 = the tool's own defect
+(a required store unreadable, the registry or the
+outbox substrate absent in live mode); exit 2 = usage
+refusal. A hard failure stands as the run's non-zero
+exit, which the job entry's report rule carries as
+the named item; ordinary passes are silent.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+SCHED_ROOT = HERE.parents[1]  # pipeline/scheduling
+PIPELINE_ROOT = HERE.parents[2]  # pipeline
+REPO_ROOT = HERE.parents[3]
+
+BODY_REF = "bodies/decision-actuate.md"
+VENUE_RUN_TIMEOUT_S = 120
+# The per-pass fire budget, on bin/gap-actuate's
+# reasoning: fires are sequential and each costs
+# seconds of runner validation, so an unbounded due
+# set spends the job's whole 300 s bound and the pass
+# dies before its record write. Once the budget is
+# spent the remaining fires defer to the next pass.
+# DECISION_ACTUATE_FIRE_BUDGET_S re-points it for
+# tests.
+PASS_FIRE_BUDGET_S = 210.0
+
+# The mechanical verbs execute in-process; the rest
+# are agent acts, routed to the owning thread. The
+# verb vocabulary itself is the registry's
+# (DECISION_DEFAULTS) — this split names only which
+# side of the seam each verb executes on.
+MECHANICAL_VERBS = ("write-off", "execute-refire")
+
+
+def _env_path(name, default):
+    raw = os.environ.get(name)
+    return Path(raw) if raw else default
+
+
+def stores():
+    return {
+        "state": _env_path(
+            "DECISION_ACTUATE_STATE_DIR",
+            SCHED_ROOT / "state" / "decision-actuate",
+        ),
+        "outbox_dir": _env_path(
+            "DECISION_ACTUATE_OUTBOX_DIR", SCHED_ROOT / "state"
+        ),
+        "venue_run": _env_path(
+            "DECISION_ACTUATE_VENUE_RUN",
+            PIPELINE_ROOT / "venue" / "bin" / "venue-run",
+        ),
+        "owners": _env_path(
+            "DECISION_ACTUATE_OWNERS",
+            SCHED_ROOT / "bodies" / "restart-reconcile-owners.yaml",
+        ),
+    }
+
+
+# The parse intent's home for this cluster is the
+# workrecord lib's util — the same seam bin/gap-actuate
+# binds, loaded the same way; never copied here.
+import importlib.util as _importlib_util
+import sys as _sys
+import types as _types
+
+_LIB_DIR = PIPELINE_ROOT / "workrecord" / "lib"
+if "workrecord_lib" not in _sys.modules:
+    _pkg = _types.ModuleType("workrecord_lib")
+    _pkg.__path__ = [str(_LIB_DIR)]
+    _sys.modules["workrecord_lib"] = _pkg
+_util_spec = _importlib_util.spec_from_file_location(
+    "workrecord_lib.util", str(_LIB_DIR / "util.py")
+)
+_util = _importlib_util.module_from_spec(_util_spec)
+_sys.modules["workrecord_lib.util"] = _util
+_util_spec.loader.exec_module(_util)
+
+parse_iso = _util.parse_instant
+
+
+def _load_writer():
+    """The pipeline platform's unified writer (contract
+    15), loaded by path — the ops/paths seam's pattern.
+    None when the tree runs standalone, outside the mega
+    repo."""
+    path = PIPELINE_ROOT / "platform" / "writer.py"
+    if not path.is_file():
+        return None
+    spec = _importlib_util.spec_from_file_location(
+        "pipeline_platform_writer", str(path)
+    )
+    module = _importlib_util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_registry():
+    """The supervision registry module, bound by the
+    path seam bin/gap-actuate's loaders stand on: the
+    module is loaded from its home in the attention
+    tree under its own dotted name, with the pipeline
+    root on sys.path so its attention.settings import
+    resolves — the config itself is read only through
+    the module's accessors, never parsed here. None
+    when the attention tree does not stand beside this
+    one or the module does not load."""
+    if str(PIPELINE_ROOT) not in _sys.path:
+        _sys.path.insert(0, str(PIPELINE_ROOT))
+    name = "attention.services.measure.registry"
+    module = _sys.modules.get(name)
+    if module is not None:
+        return module
+    path = (
+        PIPELINE_ROOT / "attention" / "services"
+        / "measure" / "registry.py"
+    )
+    if not path.is_file():
+        return None
+    spec = _importlib_util.spec_from_file_location(name, str(path))
+    module = _importlib_util.module_from_spec(spec)
+    _sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except Exception:
+        _sys.modules.pop(name, None)
+        return None
+    return module
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def load_owners(path):
+    """(exact, namespaces, prefixes) caller routing from
+    the owners config — the restart-reconcile sweep's
+    form and file, as bin/gap-actuate binds it. A
+    missing or malformed config resolves nobody."""
+    empty = ({}, {}, {})
+    if str(SCHED_ROOT) not in _sys.path:
+        _sys.path.insert(0, str(SCHED_ROOT))
+    try:
+        from server import registry
+    except ImportError:
+        return empty
+    try:
+        with open(path, encoding="utf-8") as fh:
+            config = registry.parse_yaml(fh.read(), str(path))
+    except (OSError, registry.EntryError):
+        return empty
+    if not isinstance(config, dict):
+        return empty
+
+    def chats(section):
+        mapping = config.get(section)
+        if not isinstance(mapping, dict):
+            return {}
+        resolved = {}
+        for caller, spec in mapping.items():
+            if isinstance(spec, dict) \
+                    and isinstance(spec.get("chat"), str) \
+                    and spec["chat"]:
+                resolved[str(caller)] = spec["chat"]
+        return resolved
+
+    return chats("owners"), chats("namespaces"), chats("prefixes")
+
+
+def resolve_owner(caller, owners):
+    """Exact caller first, else the caller's namespace,
+    else the longest dash-family prefix, else None —
+    the restart-reconcile resolution order."""
+    if not caller:
+        return None
+    exact, namespaces, prefixes = owners
+    if caller in exact:
+        return exact[caller]
+    chat = namespaces.get(caller.split(":", 1)[0])
+    if chat:
+        return chat
+    best = None
+    for prefix, chat in prefixes.items():
+        if caller.startswith(prefix):
+            if best is None or len(prefix) > len(best[0]):
+                best = (prefix, chat)
+    return best[1] if best else None
+
+
+def _load_outbox(state_dir):
+    """The scheduler outbox substrate (pipeline/dispatch),
+    the restart-reconcile planting form: Outbox over the
+    state dir with its Ledger. None when the substrate
+    is absent (a standalone tree)."""
+    if str(PIPELINE_ROOT) not in _sys.path:
+        _sys.path.insert(0, str(PIPELINE_ROOT))
+    try:
+        from dispatch.ledger import Ledger
+        from dispatch.outbox import Outbox
+    except ImportError:
+        return None
+    return Outbox(state_dir, Ledger(state_dir))
+
+
+def _fire_refire(venue_run, job, caller):
+    """One re-fire through the runner's verb, unpinned
+    and daemonized — bin/gap-actuate's fire form.
+    Returns (run_id, None) on a claimed fire,
+    (None, detail) on a refusal."""
+    argv = [str(venue_run), job, "--caller", caller, "--daemonize"]
+    try:
+        proc = subprocess.run(
+            argv, capture_output=True, text=True,
+            timeout=VENUE_RUN_TIMEOUT_S,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, f"venue-run did not complete: {exc}"
+    out = (proc.stdout or "").strip()
+    payload = None
+    if out:
+        try:
+            payload = json.loads(out)
+        except json.JSONDecodeError:
+            for line in reversed(out.splitlines()):
+                try:
+                    payload = json.loads(line)
+                    break
+                except json.JSONDecodeError:
+                    continue
+    if proc.returncode == 0 and isinstance(payload, dict) \
+            and payload.get("run_id"):
+        return payload["run_id"], None
+    detail = out or (proc.stderr or "").strip()
+    return None, detail[-500:] or f"venue-run exit {proc.returncode}"
+
+
+def scan_instances(outbox):
+    """The standing decision instances of this outbox:
+    pending agent-due pings whose detail carries a
+    decision_class. A vetoed instance is not standing
+    here — a veto that acked or voided the ping retired
+    it out of the pending set, which is the outbox's
+    own state vocabulary for the veto; a veto marker in
+    a still-pending ping's detail is read at plan time
+    below. Every other ping is not this leg's."""
+    found = []
+    for ping in outbox.pending():
+        if ping.get("kind") != "agent-due":
+            continue
+        detail = ping.get("detail")
+        if not isinstance(detail, dict):
+            continue
+        if not detail.get("decision_class"):
+            continue
+        found.append(ping)
+    return found
+
+
+def plan_instances(instances, classes, journal, now):
+    """Each standing instance with its reading: its
+    class row (None where the class is undeclared or
+    disabled), its deadline reading against now, its
+    veto reading (a marker in the detail — an acked or
+    voided ping never reaches this scan), and its
+    decided reading against the journal (an entry
+    standing for the same class, subject, and deadline
+    is a decision already executed; the instance is
+    never re-actuated). The plan judges nothing beyond
+    these enumerable readings."""
+    decided = {
+        (e.get("class"), e.get("subject"), e.get("deadline"))
+        for e in journal
+    }
+    planned = []
+    for ping in instances:
+        detail = ping["detail"]
+        slug = detail.get("decision_class")
+        row = classes.get(slug)
+        deadline_raw = detail.get("deadline")
+        deadline = parse_iso(deadline_raw)
+        planned.append(
+            {
+                "ping": ping,
+                "detail": detail,
+                "class": slug,
+                "row": row,
+                "subject": detail.get("subject"),
+                "deadline": deadline_raw,
+                "due": bool(
+                    deadline is not None and now >= deadline
+                ),
+                "vetoed": bool(
+                    detail.get("veto") or detail.get("vetoed")
+                ),
+                "decided": (slug, detail.get("subject"), deadline_raw)
+                in decided,
+            }
+        )
+    return planned
+
+
+def _journal_entry(plan, outcome, verb, result, now):
+    """One journal entry in the Step 2 form — the key
+    order is the contract's."""
+    return {
+        "class": plan["class"],
+        "subject": plan["subject"],
+        "deadline": plan["deadline"],
+        "outcome": outcome,
+        "verb": verb,
+        "result": result,
+        "at": now.isoformat(),
+    }
+
+
+def main(argv):
+    mode = os.environ.get("DECISION_ACTUATE_MODE") or "shadow"
+    args = list(argv)
+    while args:
+        head = args.pop(0)
+        if head == "--once":
+            continue
+        if head == "--mode" and args:
+            mode = args.pop(0)
+            continue
+        print("usage: decision-actuate [--once] [--mode shadow|live]",
+              file=sys.stderr)
+        return 2
+    if mode not in ("shadow", "live"):
+        print(f"decision-actuate: unknown mode {mode!r}",
+              file=sys.stderr)
+        return 2
+    live = mode == "live"
+    st = stores()
+    now_raw = os.environ.get("DECISION_ACTUATE_NOW")
+    now = parse_iso(now_raw) if now_raw else datetime.now(timezone.utc)
+    if now is None:
+        print("decision-actuate: unparseable DECISION_ACTUATE_NOW",
+              file=sys.stderr)
+        return 2
+    registry = _load_registry()
+    if registry is None:
+        print("decision-actuate: the supervision registry is absent",
+              file=sys.stderr)
+        return 1
+    try:
+        classes = {
+            row["class"]: row
+            for row in registry.decision_classes()
+            if row.get("enabled")
+        }
+    except Exception as exc:
+        print(f"decision-actuate: the registry refused its config: {exc}",
+              file=sys.stderr)
+        return 1
+    writer = _load_writer()
+    if writer is None:
+        print("decision-actuate: the unified writer is absent",
+              file=sys.stderr)
+        return 1
+    state_dir = st["state"]
+    state_dir.mkdir(parents=True, exist_ok=True)
+    journal_path = state_dir / "journal.json"
+    journal = []
+    if journal_path.is_file():
+        try:
+            prior_journal = read_json(journal_path)
+            if isinstance(prior_journal, list):
+                journal = prior_journal
+        except (OSError, json.JSONDecodeError):
+            pass
+    owners = load_owners(st["owners"])
+    outbox = _load_outbox(st["outbox_dir"])
+    if outbox is None:
+        print("decision-actuate: the outbox substrate is absent",
+              file=sys.stderr)
+        return 1
+    try:
+        fire_budget_s = float(
+            os.environ.get("DECISION_ACTUATE_FIRE_BUDGET_S")
+            or PASS_FIRE_BUDGET_S
+        )
+    except ValueError:
+        fire_budget_s = PASS_FIRE_BUDGET_S
+    pass_started = time.monotonic()
+    new_entries = []
+    actuations = []
+
+    for plan in plan_instances(
+        scan_instances(outbox), classes, journal, now
+    ):
+        ping = plan["ping"]
+        detail = plan["detail"]
+        row = plan["row"]
+        verb = row.get("default") if row else None
+        payload = detail.get("default_payload")
+        if not isinstance(payload, dict):
+            payload = {}
+        entry = {
+            "kind": "decision",
+            "ping_id": ping.get("id"),
+            "class": plan["class"],
+            "subject": plan["subject"],
+            "deadline": plan["deadline"],
+            "verb": verb,
+            "status": None,
+        }
+        if plan["vetoed"]:
+            # A veto recorded on the standing ping: the
+            # instance retires undecided-by-default. No
+            # journal entry — the journal records
+            # executions, and supervision reads the
+            # veto from the ping itself.
+            entry["status"] = "vetoed"
+        elif plan["decided"]:
+            entry["status"] = "already-decided"
+        elif row is None:
+            entry["status"] = "no-class-row"
+            entry["detail"] = (
+                "the class is not declared (or not enabled) "
+                "in the supervision registry"
+            )
+        elif not plan["due"]:
+            entry["status"] = "pending"
+        elif not live:
+            entry["status"] = "would-actuate"
+        elif verb == "write-off":
+            subject = plan["subject"]
+            standing = [
+                p for p in outbox.pending()
+                if p.get("id") != ping.get("id")
+                and isinstance(p.get("detail"), dict)
+                and (
+                    p["detail"].get("run_id") == subject
+                    or p["detail"].get("subject") == subject
+                )
+            ]
+            for target in standing:
+                outbox.ack(target["id"])
+            if standing:
+                result = (
+                    "written off at deadline; the subject's "
+                    f"standing ping {standing[0]['id']} acked"
+                )
+            else:
+                result = (
+                    "written off at deadline; no standing ping "
+                    "for the subject stood"
+                )
+            entry["status"] = "defaulted"
+            entry["result"] = result
+            new_entries.append(
+                _journal_entry(plan, "defaulted", verb, result, now)
+            )
+            outbox.ack(ping["id"])
+        elif verb == "execute-refire":
+            job = payload.get("job")
+            caller = payload.get("caller")
+            if not job or not caller:
+                entry["status"] = "unfireable"
+                entry["detail"] = (
+                    "the default payload names no job/caller"
+                )
+            elif time.monotonic() - pass_started > fire_budget_s:
+                entry["status"] = "deferred"
+                entry["detail"] = (
+                    "the pass fire budget is spent; "
+                    "the next pass takes this instance"
+                )
+            else:
+                run_id, fire_detail = _fire_refire(
+                    st["venue_run"], job, caller
+                )
+                if run_id:
+                    result = f"re-fired at deadline as {run_id}"
+                    entry["status"] = "defaulted"
+                    entry["result"] = result
+                    entry["successor_run_id"] = run_id
+                    new_entries.append(
+                        _journal_entry(
+                            plan, "defaulted", verb, result, now
+                        )
+                    )
+                    outbox.ack(ping["id"])
+                else:
+                    entry["status"] = "refused"
+                    entry["detail"] = fire_detail
+        elif verb in (
+            "spawn-successor", "expand-on-sample",
+            "gate-complete-first", "execute-override-once",
+        ):
+            caller = payload.get("caller") or detail.get("caller")
+            target_chat = resolve_owner(caller, owners)
+            routed_detail = {
+                "kind": "decision-default",
+                "target_chat": target_chat,
+                "decision_class": plan["class"],
+                "subject": plan["subject"],
+                "deadline": plan["deadline"],
+                "verb": verb,
+                "default_payload": payload,
+                "instance_ping_id": ping.get("id"),
+                "decision": (
+                    f"the registered {plan['class']} decision "
+                    f"defaulted at its deadline {plan['deadline']}; "
+                    f"the default {verb} executed on silence"
+                ),
+            }
+            routed, _created = outbox.add_or_coalesce(
+                f"decision-act-{plan['class']}-{plan['subject']}",
+                now, "agent-due", body_ref=BODY_REF,
+                detail=routed_detail, now=now,
+            )
+            result = (
+                f"the default {verb} routed to the owning "
+                f"thread as ping {routed.get('id')}"
+            )
+            entry["status"] = "defaulted"
+            entry["result"] = result
+            entry["routed_ping_id"] = routed.get("id")
+            entry["target_chat"] = target_chat
+            new_entries.append(
+                _journal_entry(plan, "defaulted", verb, result, now)
+            )
+            outbox.ack(ping["id"])
+        else:
+            entry["status"] = "no-class-row"
+            entry["detail"] = f"the class default {verb!r} names no verb"
+        actuations.append(entry)
+
+    if live and new_entries:
+        journal.extend(new_entries)
+        writer.staged_write(
+            str(journal_path),
+            json.dumps(journal, indent=1).encode("utf-8"),
+        )
+    record = {
+        "as_of": now.isoformat(),
+        "mode": mode,
+        "actuations": actuations,
+    }
+    writer.staged_write(
+        str(state_dir / "pass-record.json"),
+        json.dumps(record, indent=1).encode("utf-8"),
+    )
+    print(
+        json.dumps(
+            {
+                "as_of": record["as_of"],
+                "mode": mode,
+                "actuations": len(actuations),
+                "defaulted": sum(
+                    1 for a in actuations if a["status"] == "defaulted"
+                ),
+                "would_actuate": sum(
+                    1 for a in actuations
+                    if a["status"] == "would-actuate"
+                ),
+                "refused": sum(
+                    1 for a in actuations if a["status"] == "refused"
+                ),
+                "deferred": sum(
+                    1 for a in actuations if a["status"] == "deferred"
+                ),
+                "vetoed": sum(
+                    1 for a in actuations if a["status"] == "vetoed"
+                ),
+                "pending": sum(
+                    1 for a in actuations if a["status"] == "pending"
+                ),
+            }
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

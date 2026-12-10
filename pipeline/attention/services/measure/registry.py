@@ -21,6 +21,16 @@ The registry is data the measures read; no measure
 hardcodes a program. The generic rule text lives in
 the spec (docs/supervision-rules.md) and passes down
 to these declarations; it is never re-authored here.
+
+The same config carries the decision-class section
+(the stall-cure Step 11 machinery): the recurring
+operational decision classes, each with its deadline
+and its pre-authorized default, validated by the
+same loud-refusal contract. The config's list form
+carries declarations only; the mapping form carries
+both sections — {"declarations": [...],
+"decision_classes": [...]} — and a config with no
+decision-class section loads as an empty class set.
 """
 
 from __future__ import annotations
@@ -59,6 +69,42 @@ DEFAULT_DRAIN_TAIL = (
     {"key": "consolidation", "title": "Consolidation"},
     {"key": "doc-updates", "title": "Doc updates"},
     {"key": "performance", "title": "Performance pass"},
+)
+
+# The decision classes (stall-cure Step 11): the
+# recurring operational classes the spec pre-
+# authorizes in this registry, each with a deadline
+# and a default that executes on silence. The class
+# vocabulary is closed — a slug outside it is
+# refused, which is also what keeps the hard-stop
+# floor out of this machinery: no floor class is
+# in the vocabulary, so no row may name one. Each
+# class's default verb is its own vocabulary entry
+# below; a row naming any other verb is refused.
+DECISION_CLASSES = (
+    "refire-changed",
+    "lane-reassign",
+    "proof-expand",
+    "landing-order",
+    "unknown-writeoff",
+    "override-use",
+)
+
+DECISION_DEFAULTS = (
+    "execute-refire",
+    "spawn-successor",
+    "expand-on-sample",
+    "gate-complete-first",
+    "write-off",
+    "execute-override-once",
+)
+
+DECISION_CLASS_FIELDS = (
+    "class",
+    "deadline_s",
+    "default",
+    "review",
+    "enabled",
 )
 
 REQUIRED_FIELDS = (
@@ -359,6 +405,46 @@ def validate_declaration(row) -> dict:
     return row
 
 
+def validate_decision_class(row) -> dict:
+    """One decision-class row, checked whole: every
+    required field present and well-formed, or a
+    RegistryError naming each problem. Returns the
+    row unchanged. The class vocabulary is closed
+    (DECISION_CLASSES) — an unknown slug, a hard-stop
+    slug included, refuses here; duplicate classes
+    are the loader's check, over the whole section."""
+    if not isinstance(row, dict):
+        raise RegistryError(f"decision class is not a mapping: {row!r}")
+    name = row.get("class") or "<unnamed>"
+    problems: list = []
+    for field in DECISION_CLASS_FIELDS:
+        if field not in row:
+            problems.append(f"{name}.{field}: is required")
+    if row.get("class") not in DECISION_CLASSES:
+        problems.append(
+            f"{name}.class: one of {list(DECISION_CLASSES)} — "
+            "the vocabulary is closed, and no hard-stop class stands in it"
+        )
+    if not _is_number(row.get("deadline_s")) or row["deadline_s"] <= 0:
+        problems.append(f"{name}.deadline_s: a positive number")
+    if row.get("default") not in DECISION_DEFAULTS:
+        problems.append(
+            f"{name}.default: one of {list(DECISION_DEFAULTS)}"
+        )
+    if not isinstance(row.get("review"), str) or not row.get("review"):
+        problems.append(
+            f"{name}.review: a non-empty string — a review date "
+            "or a named re-open condition"
+        )
+    if not isinstance(row.get("enabled"), bool):
+        problems.append(f"{name}.enabled: a boolean")
+    if problems:
+        raise RegistryError(
+            "supervision decision class refused: " + "; ".join(problems)
+        )
+    return row
+
+
 # The lane record's state vocabulary (lane-records
 # plan): a lane is declared, running, waiting in a
 # declared gap, at hand-back, or terminated — and
@@ -379,15 +465,19 @@ LANE_RECORD_STATES = (
 _LOAD_CACHE: dict = {}
 
 
-def _load_rows() -> list:
-    """The configured declaration rows, validated whole
-    at load. An absent config file is an empty registry;
-    a present but malformed one refuses loudly."""
+def _load() -> tuple:
+    """The configured registry, validated whole at
+    load: (declaration rows, decision-class rows).
+    An absent config file is an empty registry; a
+    present but malformed one refuses loudly. The
+    list form carries declarations only; the mapping
+    form carries both sections, and either section
+    may be absent from it."""
     path = Settings.from_env().supervision_registry_path
     try:
         stat = path.stat()
     except OSError:
-        return []
+        return [], []
     key = (str(path), stat.st_mtime_ns, stat.st_size)
     if _LOAD_CACHE.get("key") != key:
         try:
@@ -396,20 +486,46 @@ def _load_rows() -> list:
             raise RegistryError(
                 f"supervision registry at {path} is not valid JSON: {exc}"
             ) from exc
-        if not isinstance(data, list):
+        if isinstance(data, list):
+            declared, classes = data, []
+        elif isinstance(data, dict):
+            declared = data.get("declarations") or []
+            classes = data.get("decision_classes") or []
+            if not isinstance(declared, list) or not isinstance(classes, list):
+                raise RegistryError(
+                    f"supervision registry at {path}: the mapping form's "
+                    "sections are lists of rows"
+                )
+        else:
             raise RegistryError(
-                f"supervision registry at {path}: a list of declaration rows"
+                f"supervision registry at {path}: a list of declaration "
+                "rows, or the mapping form carrying the sections"
             )
-        rows = [validate_declaration(copy.deepcopy(row)) for row in data]
+        rows = [validate_declaration(copy.deepcopy(row)) for row in declared]
         targets = [r["slug"] for r in rows if r.get("venue_fold_target") is True]
         if len(targets) > 1:
             raise RegistryError(
                 "supervision registry refused: venue_fold_target "
                 f"marks more than one programme: {targets}"
             )
+        class_rows = [
+            validate_decision_class(copy.deepcopy(row)) for row in classes
+        ]
+        names = [r["class"] for r in class_rows]
+        if len(set(names)) != len(names):
+            raise RegistryError(
+                "supervision registry refused: decision_classes "
+                f"declares a class more than once: {names}"
+            )
         _LOAD_CACHE.clear()
-        _LOAD_CACHE.update(key=key, rows=rows)
-    return _LOAD_CACHE["rows"]
+        _LOAD_CACHE.update(key=key, rows=rows, decision_classes=class_rows)
+    return _LOAD_CACHE["rows"], _LOAD_CACHE["decision_classes"]
+
+
+def _load_rows() -> list:
+    """The configured declaration rows (the loader's
+    declaration half; see _load)."""
+    return _load()[0]
 
 
 def declarations() -> list:
@@ -417,6 +533,24 @@ def declarations() -> list:
     at load and returned as deep copies — a caller
     mutating a row never corrupts the registry."""
     return copy.deepcopy(_load_rows())
+
+
+def decision_classes() -> list:
+    """Every configured decision-class row, validated
+    at load and returned as deep copies, in the
+    config's declared order. An empty list where the
+    config carries no decision-class section — the
+    machinery stands inert until rows are declared."""
+    return copy.deepcopy(_load()[1])
+
+
+def decision_class_for(slug: str) -> dict | None:
+    """The decision-class row for one class slug, or
+    None where the class is not declared."""
+    for row in decision_classes():
+        if row["class"] == slug:
+            return row
+    return None
 
 
 def active_declarations() -> list:
