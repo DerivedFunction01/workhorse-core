@@ -1,5 +1,5 @@
 id: decision-actuate
-title: Decision-class actuation leg (every 5m, shadow mode) — one scripted pass over the scheduler outbox, actuating the supervision registry's pre-authorized decision classes at their deadlines: a standing decision instance (an agent-due ping whose detail carries decision_class, deadline, subject, and default_payload) whose deadline has passed with no veto recorded gets its class's registered default executed — the write-off and re-fire verbs in-process (the subject's standing ping acked; bin/venue-run unpinned, --daemonize, under a per-pass fire budget), the agent-act verbs (successor spawn, proof expansion, landing order, override use) routed to the owning thread by agent-due ping naming the registered decision — and every executed default is journaled in the leg's own state (state/decision-actuate/journal.json) and named in its pass record. Actuations are computed, recorded, and issued; the mode rides this entry's argv --mode word, set by a gated landing. The interval grid anchors at this entry's first persisted next_due, admitted after gap-overview's, which is the offset the sweep's legs carry — the leg consumes the newest outbox and registry standing.
+title: Decision-class actuation leg (every 5m, live mode) — one scripted pass over the scheduler outbox, actuating the supervision registry's pre-authorized decision classes at their deadlines: a standing decision instance (an agent-due ping whose detail carries decision_class, deadline, subject, and default_payload) whose deadline has passed with no veto recorded gets its class's registered default executed — the write-off and re-fire verbs in-process (the subject's standing ping acked; bin/venue-run unpinned, --daemonize, under a per-pass fire budget), the agent-act verbs (successor spawn, proof expansion, landing order, override use) routed to the owning thread by agent-due ping naming the registered decision — and every executed default is journaled in the leg's own state (state/decision-actuate/journal.json) and named in its pass record. Actuations are computed, recorded, and issued; the mode rides this entry's argv --mode word, set by a gated landing. The interval grid anchors at this entry's first persisted next_due, admitted after gap-overview's, which is the offset the sweep's legs carry — the leg consumes the newest outbox and registry standing.
 kind: scripted
 status: active
 cadence:
@@ -12,7 +12,7 @@ run:
     - ${REPO}/bin/decision-actuate
     - --once
     - --mode
-    - shadow
+    - live
 timeout_secs: 300
 report:
   when: on_failure
@@ -21,9 +21,5 @@ report:
 state_paths:
   - ${REPO}/state/decision-actuate/pass-record.json
   - ${REPO}/state/decision-actuate/journal.json
-classification: 'fixed command (bin/decision-actuate --once --mode shadow); every outcome branches on enumerable state (the registry''s decision-class rows read through the registry module, the outbox''s standing decision instances and their deadline/veto/decided readings, the owners routing file, and venue-run''s exit code and JSON claim); hard limits on its face: never starts or kills a session (a re-fire binds existing sessions only; no validating session is a recorded refusal, never a mint), never pushes, never approves a hard stop, never sends external, and never actuates a class outside the registry''s closed vocabulary — no hard-stop class stands in it; shadow mode issues each actuation as computed-but-unissued (no venue-run fire, no outbox write, no journal write) and records each with its would-actuate status; exit 0 with the pass record written and one summary JSON line printed, exit 1 reserved for the tool''s own store defects, exit 2 a usage refusal; the report rule speaks only on a non-zero exit, which is the leg''s named hard-failure item — no content judgment: the defaults are the registry''s pre-authorized decisions, and every judgment class stays with the sweep''s agent pass'
+classification: 'fixed command (bin/decision-actuate --once --mode live); every outcome branches on enumerable state (the registry''s decision-class rows read through the registry module, the outbox''s standing decision instances and their deadline/veto/decided readings, the owners routing file, and venue-run''s exit code and JSON claim); hard limits on its face: never starts or kills a session (a re-fire binds existing sessions only; no validating session is a recorded refusal, never a mint), never pushes, never approves a hard stop, never sends external, and never actuates a class outside the registry''s closed vocabulary — no hard-stop class stands in it; live mode issues each actuation as computed — venue-run fires, outbox writes, and journal entries — and records each with its issued status; exit 0 with the pass record written and one summary JSON line printed, exit 1 reserved for the tool''s own store defects, exit 2 a usage refusal; the report rule speaks only on a non-zero exit, which is the leg''s named hard-failure item — no content judgment: the defaults are the registry''s pre-authorized decisions, and every judgment class stays with the sweep''s agent pass'
 lifetime: permanent
-catalog:
-  origin: hand
-  generality: generic
-  use_case: fleet-health

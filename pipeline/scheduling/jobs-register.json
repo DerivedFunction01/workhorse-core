@@ -37,6 +37,11 @@
    "class": "scripted"
   },
   {
+   "id": "decision-actuate",
+   "file": "decision-actuate.yaml",
+   "class": "scripted"
+  },
+  {
    "id": "gap-actuate",
    "file": "gap-actuate.yaml",
    "class": "scripted"
