@@ -1,0 +1,92 @@
+{
+  "run_id": "specimen-ci-formtest-build-gateC-20260806T112608Z",
+  "job": "specimen-ci-formtest-build-gateC",
+  "shape": "cpu-highram",
+  "state": "complete",
+  "started_at": "2026-08-06T11:26:08.359102+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T11:30:14.252499+00:00",
+  "venue": "colab",
+  "session_pin": "quiet-ridge-11",
+  "lease_action": "adopted",
+  "session": "quiet-ridge-11",
+  "launch_phase": "launching",
+  "remote_out": "specimen-ci-formtest-build-gateC-out-specimen-ci-formtest-build-gateC-20260806T112608Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T11:27:46.947363+00:00",
+  "launch_unconfirmed_at": "2026-08-06T11:29:53.960506+00:00",
+  "last_poll_error": "checkpoint poll timed out at 2026-08-06T11:29:53.960454+00:00",
+  "collector_at": "2026-08-06T11:30:30.232009+00:00",
+  "collector": "specimen:specimen-lane",
+  "detached_launch": true,
+  "usage_before": "Current balance: 210.68 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "pulled": [
+    {
+      "path": "formtest-build-gateC-log.txt",
+      "bytes": 62588,
+      "sha256": "417f4a59f307119b903b1932cbe42aecd58d178bdd65496f5ac0ea343a97e90a",
+      "route": "misplaced"
+    },
+    {
+      "path": "formtest-build-gateC-result.json",
+      "bytes": 2454,
+      "sha256": "d8e32d562b7700faf24dde5dec9fc2e34e4048beb1b08ef0f74077efef5ad955",
+      "route": "misplaced"
+    },
+    {
+      "path": "formtest-build-gateC-check.txt",
+      "bytes": 1624,
+      "sha256": "fb702e551c5270c0dcf71fe5e118c51d9459b6c6763ce03e95a8a5e4beb6a172",
+      "route": "misplaced"
+    },
+    {
+      "path": "formtest-build-gateC-out.json",
+      "bytes": 189,
+      "sha256": "823d0ae05d5a7625b4af1e0f41241bde0e0b78b2554079e781a89bc7084cf0e3",
+      "route": "misplaced"
+    }
+  ],
+  "misplaced_outputs": [
+    {
+      "name": "formtest-build-gateC-log.txt",
+      "path": "/content/formtest-build-gateC-log.txt",
+      "bytes": 62588,
+      "mtime": 1786015716.0581234,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "formtest-build-gateC-result.json",
+      "path": "/content/formtest-build-gateC-result.json",
+      "bytes": 2454,
+      "mtime": 1786015716.0581234,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "formtest-build-gateC-check.txt",
+      "path": "/content/formtest-build-gateC-check.txt",
+      "bytes": 1624,
+      "mtime": 1786015716.0571234,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "formtest-build-gateC-out.json",
+      "path": "/content/formtest-build-gateC-out.json",
+      "bytes": 189,
+      "mtime": 1786015716.0571234,
+      "fresh": true,
+      "collected": true
+    }
+  ],
+  "finished_at": "2026-08-06T11:32:01.781547+00:00",
+  "usage_after": "Current balance: 210.41 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "complete",
+  "terminal_event_at": "2026-08-06T11:32:02.143830+00:00"
+}

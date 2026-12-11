@@ -1,0 +1,1346 @@
+#!/usr/bin/env python3
+"""Scripted no-progress overview for the gap-closure sweep.
+
+One pass over the ground-truth stores the sweep measures
+from, emitting the flagged set so the sweep's agent pass
+spends itself only on judgment and actuators:
+
+- the work record's armed rows (every project, every
+  program — discovered from the armed directory and the
+  repos registry, never a program list) and their todo
+  files' conforming progress-checkpoint stamps, aged
+  against each row's own cadence;
+- declared stop lines in those todo files, carried as
+  intake for the stop classifier (parsed here, verdicted
+  by the agent pass through the attention classifier);
+- the lane status records of every registered repo that
+  carries a lanes/ directory: the same stop-line form
+  in those files is declared-stop intake on the same
+  terms, and the lane population stands in the
+  coverage census;
+- the venue run-record store: non-terminal records aged
+  against their evidence and their own bounds, and recent
+  terminal records as unconsumed candidates (the
+  underivable shape — named, never asserted);
+- the per-caller lane roll-up over that store: every
+  caller with a live or stalled run, an unconsumed
+  terminal, or any run inside the lane lookback stands as
+  a measured lane, so a lane whose phase completed — or
+  that no program register names — stays in the set;
+- the attention dataset in the workbench store (the
+  folded attention.db, read read-only): its handler
+  register, its waits, its source health, and the
+  past-due owner items its digest assembly carries;
+- the work register in the workbench store (register.db,
+  read read-only): per-program open / ready / doing
+  counts riding the coverage rows as the doing-nothing
+  denominator, claimable rows unclaimed past one
+  cadence flagged as gaps, and claimed rows past their
+  checkpoint due flagged for the stall path;
+- the scheduler outbox: agent-due restart-reconcile
+  pings still unacked, aged against their ack bound —
+  measured like any other gap, not left to the
+  keeper's relay;
+- the watcher sources: local-test-watch episodes and
+  dispositions, and derivative-watcher state — open
+  undispositioned episodes as named lines, an episode
+  surviving its bound as a defect-class flag;
+- the venue-state files the sampler writes: which venues
+  stand live, and their per-job verdicts (the husk face
+  bin/gap_husk.py joins to the runs).
+- per non-terminal run: a frozen_evidence flag (the
+  run's evidence not advancing for one cadence-plus —
+  900 s — whatever its own timeout bound says), carried
+  on a runs section naming every non-terminal run, so
+  the actuation leg reads the frozen set without
+  re-measuring — and per held run its hold face and
+  admission reading (bin/gap_held.py), counted held,
+  never live, never frozen;
+- per run family its attendant face (bin/gap_attendant.py):
+  the population one standing attendant driver works,
+  keyed by the caller and the collector name its
+  records' collector stamps carry — the family's
+  freshest collector stamp, its age, and whether the
+  attendant stands fresh on the records layer's own
+  bound — carried as an attendants section, and joined
+  to each run entry whose record names that collector,
+  so the actuation leg reads a run's attendant standing
+  without re-measuring;
+- per session: the sampler's sample age from the
+  venue-state file's sampled_at, with a sampler_stale
+  flag at the same 900 s scoped to the sessions the
+  sampler still carries (a gone session's file never
+  advances by design and never flags), and the tenant
+  census (live
+  jobs per session from the lease records) with its
+  concentration face — a live session at three or more
+  tenants while another live session carries none.
+
+Expectation checks ride the previous overview: a flagged
+item still flagged is persisting (its first-flagged stamp
+carries), a prior flag no longer flagged is resolved, a
+flag with no prior is new. The overview is a measure, not
+a verdict: blocked-basis verification, provenance, and
+every actuation stay with the agent pass.
+
+Roots derive from this script's own location; each store
+can be re-pointed by env (GAP_OVERVIEW_*) for tests.
+Exit 0 = overview written; exit 1 = the tool's own defect
+(a required store unreadable); exit 2 = usage refusal.
+"""
+
+import json
+import os
+import sqlite3
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+SCHED_ROOT = HERE.parents[1]  # pipeline/scheduling
+PIPELINE_ROOT = HERE.parents[2]  # pipeline
+REPO_ROOT = HERE.parents[3]
+WS_ROOT = REPO_ROOT.parent
+
+EVIDENCE_STALE_S = 1800  # two cadences: evidence not advancing
+TERMINAL_WINDOW_S = 14400  # unconsumed candidates look back 4h
+LANE_LOOKBACK_S = 86400  # a caller stays a measured lane 24h past its newest run
+LOCAL_TEST_EPISODE_BOUND_S = 86400  # an undispositioned episode defects at 24h
+PING_ACK_BOUND_S = 3600  # four cadences: disposition posted + reconcile ping acked
+RECONCILE_BODY_REF = "bodies/restart-reconcile.md"
+FROZEN_EVIDENCE_S = 900  # one cadence: a non-terminal run's evidence frozen
+SAMPLER_STALE_S = 900  # one cadence: a venue-state sample aged out
+CONCENTRATION_TENANTS = 3  # a live session at/above this, beside an empty one, concentrates
+
+
+def _env_path(name, default):
+    raw = os.environ.get(name)
+    return Path(raw) if raw else default
+
+
+def stores():
+    return {
+        "armed": _env_path(
+            "GAP_OVERVIEW_ARMED_DIR",
+            PIPELINE_ROOT / "workrecord" / "armed",
+        ),
+        "repos_registry": _env_path(
+            "GAP_OVERVIEW_REPOS_REGISTRY",
+            PIPELINE_ROOT / "workrecord" / "state" / "repos-registry.json",
+        ),
+        "runs": _env_path(
+            "GAP_OVERVIEW_RUNS_DIR",
+            PIPELINE_ROOT / "venue" / "results" / "runs",
+        ),
+        "callers": _env_path(
+            "GAP_OVERVIEW_CALLERS",
+            PIPELINE_ROOT / "venue" / "config" / "callers.json",
+        ),
+        "attention_db": _env_path(
+            "GAP_OVERVIEW_ATTENTION_DB",
+            PIPELINE_ROOT / "workrecord" / "state" / "attention.db",
+        ),
+        "register_db": _env_path(
+            "GAP_OVERVIEW_REGISTER_DB",
+            PIPELINE_ROOT / "workrecord" / "state" / "register.db",
+        ),
+        "local_test_dispositions": _env_path(
+            "GAP_OVERVIEW_LOCAL_TEST_DISPOSITIONS",
+            SCHED_ROOT / "state" / "local-test-watch-dispositions.json",
+        ),
+        "derivative_state": _env_path(
+            "GAP_OVERVIEW_DERIVATIVE_STATE",
+            SCHED_ROOT / "state" / "derivative-watcher" / "state.json",
+        ),
+        "derivative_heartbeat": _env_path(
+            "GAP_OVERVIEW_DERIVATIVE_HEARTBEAT",
+            SCHED_ROOT / "state" / "derivative-watcher" / "heartbeat.jsonl",
+        ),
+        "outbox": _env_path(
+            "GAP_OVERVIEW_OUTBOX", SCHED_ROOT / "state" / "outbox.json"
+        ),
+        "venue_var": _env_path(
+            "GAP_OVERVIEW_VENUE_VAR", PIPELINE_ROOT / "venue" / "var"
+        ),
+        "state": _env_path(
+            "GAP_OVERVIEW_STATE_DIR", SCHED_ROOT / "state" / "gap-overview"
+        ),
+    }
+
+
+# The parse intent's home for this cluster is the
+# workrecord lib's util (the date-family map: scheduling
+# ops bind it by derived path) — the tolerant instant
+# parse lives there, never copied here. util is a package
+# module (it imports its sibling paths relatively), so it
+# is loaded under a synthetic package rooted at the lib
+# dir, the local_test_ledger seam's form.
+import importlib.util as _importlib_util
+import sys as _sys
+import types as _types
+
+_LIB_DIR = PIPELINE_ROOT / "workrecord" / "lib"
+if "workrecord_lib" not in _sys.modules:
+    _pkg = _types.ModuleType("workrecord_lib")
+    _pkg.__path__ = [str(_LIB_DIR)]
+    _sys.modules["workrecord_lib"] = _pkg
+_util_spec = _importlib_util.spec_from_file_location(
+    "workrecord_lib.util", str(_LIB_DIR / "util.py")
+)
+_util = _importlib_util.module_from_spec(_util_spec)
+_sys.modules["workrecord_lib.util"] = _util
+_util_spec.loader.exec_module(_util)
+
+parse_iso = _util.parse_instant
+
+_husk_spec = _importlib_util.spec_from_file_location(
+    "gap_husk", str(HERE.parent / "gap_husk.py"))
+_husk = _importlib_util.module_from_spec(_husk_spec)
+_husk_spec.loader.exec_module(_husk)
+
+_held_spec = _importlib_util.spec_from_file_location(
+    "gap_held", str(HERE.parent / "gap_held.py"))
+_held = _importlib_util.module_from_spec(_held_spec)
+_held_spec.loader.exec_module(_held)
+
+_attendant_spec = _importlib_util.spec_from_file_location(
+    "gap_attendant", str(HERE.parent / "gap_attendant.py"))
+_attendant = _importlib_util.module_from_spec(_attendant_spec)
+_attendant_spec.loader.exec_module(_attendant)
+
+
+def _load_writer():
+    """The pipeline platform's unified writer (contract
+    15), loaded by path. None when the tree runs
+    standalone, outside the mega repo."""
+    path = PIPELINE_ROOT / "platform" / "writer.py"
+    if not path.is_file():
+        return None
+    spec = _importlib_util.spec_from_file_location(
+        "pipeline_platform_writer", str(path)
+    )
+    module = _importlib_util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def project_roots(registry_path):
+    """project name -> root, from the work record's repos
+    registry (keyed by repo directory name)."""
+    roots = {}
+    try:
+        data = read_json(registry_path)
+    except (OSError, json.JSONDecodeError):
+        return roots
+    for key, entry in (data.get("repos") or {}).items():
+        root = entry.get("root")
+        if not root:
+            continue
+        roots[key] = root
+        if entry.get("project"):
+            roots[entry["project"]] = root
+        roots[Path(root).name] = root
+    return roots
+
+
+CHECKPOINT_PREFIX = "progress-checkpoint:"
+
+
+def todo_measure(todo_path):
+    """(status, newest checkpoint, stop line) from a todo
+    file; (None, None, None) when the file is absent."""
+    try:
+        lines = Path(todo_path).read_text(
+            encoding="utf-8", errors="replace"
+        ).splitlines()
+    except OSError:
+        return None, None, None
+    status = None
+    newest = None
+    stop = None
+    for line in lines:
+        if status is None and line.startswith("status:"):
+            status = line.split(":", 1)[1].strip()
+        elif line.startswith(CHECKPOINT_PREFIX):
+            stamp = line[len(CHECKPOINT_PREFIX):].split("—", 1)[0].strip()
+            dt = parse_iso(stamp)
+            if dt and (newest is None or dt > newest):
+                newest = dt
+        elif line.startswith("stop:"):
+            stop = line[len("stop:"):].strip()
+    return status, newest, stop
+
+
+def measure_todos(st, now):
+    """Flagged doing todos past their cadence, declared
+    stops as intake, and per-program coverage counts."""
+    flagged = []
+    stops = []
+    coverage = {}
+    roots = project_roots(st["repos_registry"])
+    armed_files = sorted(st["armed"].glob("*.json"))
+    for path in armed_files:
+        try:
+            row = read_json(path)
+        except (OSError, json.JSONDecodeError):
+            continue
+        programme = row.get("programme") or row.get("project") or "?"
+        cov = coverage.setdefault(
+            programme, {"armed": 0, "doing": 0, "flagged": 0}
+        )
+        cov["armed"] += 1
+        if row.get("status") != "doing":
+            continue
+        cov["doing"] += 1
+        root = roots.get(row.get("project") or "")
+        todo_path = None
+        if root:
+            todo_path = (
+                Path(root)
+                / ".plans"
+                / (row.get("bundle") or "")
+                / "todos"
+                / f"{row.get('todo')}.md"
+            )
+        status, newest, stop = (
+            todo_measure(todo_path)
+            if todo_path
+            else (None, None, None)
+        )
+        cadence_s = int(row.get("cadence_minutes") or 15) * 60
+        basis = newest or parse_iso(row.get("armed_at"))
+        age_s = (now - basis).total_seconds() if basis else None
+        item_id = f"todo:{row.get('project')}:{row.get('todo')}"
+        if stop:
+            parsed = None
+            try:
+                parsed = json.loads(stop)
+            except json.JSONDecodeError:
+                parsed = None
+            stops.append(
+                {
+                    "id": item_id,
+                    "programme": programme,
+                    "stop": parsed,
+                    "stop_raw_present": parsed is None,
+                }
+            )
+        if age_s is not None and age_s > cadence_s:
+            cov["flagged"] += 1
+            flagged.append(
+                {
+                    "kind": "todo",
+                    "id": item_id,
+                    "programme": programme,
+                    "project": row.get("project"),
+                    "todo": row.get("todo"),
+                    "title": row.get("title"),
+                    "age_s": int(age_s),
+                    "bound_s": cadence_s,
+                    "last_progress_at": basis.isoformat()
+                    if basis
+                    else None,
+                    "todo_status": status,
+                    "source": str(todo_path) if todo_path else None,
+                }
+            )
+    return flagged, stops, coverage
+
+
+def measure_lanes(st):
+    """Declared stops and coverage from lane status
+    records: every registered repo whose root carries a
+    lanes/ directory contributes its lane files (the
+    population of programs whose lanes work from lane
+    goal files, not armed todos). A lane file's stop line
+    is intake in the todo form — same parse, same entry
+    shape, a lane: id. Lane checkpoint aging stays with
+    each program's own watcher; this leg carries the
+    stop intake and the population census only."""
+    stops = []
+    coverage = {}
+    try:
+        data = read_json(st["repos_registry"])
+    except (OSError, json.JSONDecodeError):
+        return stops, coverage
+    seen_roots = set()
+    for key, entry in sorted((data.get("repos") or {}).items()):
+        root = entry.get("root")
+        if not root or root in seen_roots:
+            continue
+        lanes_dir = Path(root) / "lanes"
+        if not lanes_dir.is_dir():
+            continue
+        seen_roots.add(root)
+        cov = coverage.setdefault(key, {"lanes": 0, "lanes_stopped": 0})
+        for path in sorted(lanes_dir.glob("*.md")):
+            cov["lanes"] += 1
+            _status, _newest, stop = todo_measure(path)
+            if not stop:
+                continue
+            cov["lanes_stopped"] += 1
+            parsed = None
+            try:
+                parsed = json.loads(stop)
+            except json.JSONDecodeError:
+                parsed = None
+            stops.append(
+                {
+                    "id": f"lane:{key}:{path.stem}",
+                    "programme": key,
+                    "stop": parsed,
+                    "stop_raw_present": parsed is None,
+                }
+            )
+    return stops, coverage
+
+
+def measure_runs(st, now):
+    """Non-terminal records aged against evidence/bounds,
+    recent terminal records as unconsumed candidates,
+    per-program active-worker counts, and the per-caller
+    lane roll-up: every caller with a live, held, or
+    stalled run, an unconsumed terminal, or any run
+    inside the lane lookback is a measured lane in its
+    own right. A held run counts held, never live.
+
+    Unconsumed means the terminal outcome never came
+    home: the record carries none of the stamps that
+    bring it home — no collected_at / delivered_at, no
+    collector attendance (collector_at), and no terminal
+    settlement (finished_at, the stamp the runner's
+    settle writes with the outcome captured in the
+    record); whether a lane then builds on a settled
+    outcome is that lane's own checkpoint business."""
+    flagged = []
+    terminal_candidates = []
+    run_entries = []
+    active_by_programme = {}
+    lanes = {}
+    attendant_records = []
+    attendant_join = {}
+
+    def lane_for(caller, programme):
+        return lanes.setdefault(
+            caller,
+            {
+                "caller": caller,
+                "programme": programme,
+                "live": 0,
+                "held": 0,
+                "stalled": 0,
+                "terminal_unconsumed": 0,
+                "newest_run_at": None,
+                "newest_terminal_at": None,
+            },
+        )
+    try:
+        callers = read_json(st["callers"])
+        caller_programme = callers.get("programmes") or {}
+    except (OSError, json.JSONDecodeError):
+        caller_programme = {}
+    verdicts = _husk.verdicts_by_run(st["venue_var"])
+    for path in sorted(st["runs"].glob("*.json")):
+        try:
+            rec = read_json(path)
+        except (OSError, json.JSONDecodeError):
+            continue
+        state = rec.get("state")
+        caller = rec.get("caller") or "?"
+        programme = caller_programme.get(caller, caller)
+        if state not in ("succeeded", "failed", "complete",
+                         "orphaned"):
+            attendant_records.append(rec)
+        started = parse_iso(rec.get("started_at"))
+        evidence = parse_iso(rec.get("last_evidence_at"))
+        lane = lane_for(caller, programme)
+        if started is not None and (
+            lane["newest_run_at"] is None
+            or rec.get("started_at") > lane["newest_run_at"]
+        ):
+            lane["newest_run_at"] = rec.get("started_at")
+        if state in ("starting", "running", "polling"):
+            lane["live"] += 1
+            active_by_programme[programme] = (
+                active_by_programme.get(programme, 0) + 1
+            )
+            evidence_age = (
+                int((now - evidence).total_seconds())
+                if evidence is not None
+                else None
+            )
+            run_entries.append(_husk.entry(
+                rec, caller, programme, verdicts, now,
+                FROZEN_EVIDENCE_S))
+            attendant_join[rec.get("run_id")] = rec
+            timeout_s = float(rec.get("timeout_s") or 18000)
+            never_evidenced = (
+                not rec.get("collector_at")
+                and evidence is not None
+                and started is not None
+                and evidence == started
+            )
+            if (
+                never_evidenced
+                and started
+                and (now - started).total_seconds() > timeout_s
+            ):
+                lane["stalled"] += 1
+                flagged.append(
+                    {
+                        "kind": "run",
+                        "class": "orphan-never-evidenced",
+                        "id": f"run:{rec.get('run_id')}",
+                        "programme": programme,
+                        "caller": caller,
+                        "age_s": int((now - started).total_seconds()),
+                        "bound_s": int(timeout_s),
+                        "evidence_age_s": evidence_age,
+                        "frozen_evidence": (
+                            evidence_age is not None
+                            and evidence_age >= FROZEN_EVIDENCE_S
+                        ),
+                        "last_progress_at": rec.get("started_at"),
+                        "source": str(path),
+                    }
+                )
+            elif (
+                evidence is not None
+                and (now - evidence).total_seconds() > EVIDENCE_STALE_S
+            ):
+                lane["stalled"] += 1
+                flagged.append(
+                    {
+                        "kind": "run",
+                        "class": "orphan-stale-evidence",
+                        "id": f"run:{rec.get('run_id')}",
+                        "programme": programme,
+                        "caller": caller,
+                        "age_s": int((now - evidence).total_seconds()),
+                        "bound_s": EVIDENCE_STALE_S,
+                        "evidence_age_s": evidence_age,
+                        "frozen_evidence": (
+                            evidence_age is not None
+                            and evidence_age >= FROZEN_EVIDENCE_S
+                        ),
+                        "last_progress_at": rec.get("last_evidence_at"),
+                        "source": str(path),
+                    }
+                )
+        elif state == "held":
+            lane["held"] += 1
+            run_entries.append(_held.entry(
+                rec, caller, programme, st["venue_var"], now))
+        elif state == "claiming" and rec.get("run_id") in verdicts:
+            run_entries.append(_husk.entry(
+                rec, caller, programme, verdicts, now,
+                FROZEN_EVIDENCE_S))
+            attendant_join[rec.get("run_id")] = rec
+        elif state in ("succeeded", "failed", "complete", "orphaned"):
+            term_at = parse_iso(rec.get("terminal_event_at"))
+            if term_at and (
+                lane["newest_terminal_at"] is None
+                or rec.get("terminal_event_at")
+                > lane["newest_terminal_at"]
+            ):
+                lane["newest_terminal_at"] = rec.get(
+                    "terminal_event_at"
+                )
+            home = (
+                rec.get("collected_at")
+                or rec.get("delivered_at")
+                or rec.get("collector_at")
+                or rec.get("finished_at")
+            )
+            if (
+                term_at
+                and 0 <= (now - term_at).total_seconds()
+                < TERMINAL_WINDOW_S
+                and not home
+            ):
+                lane["terminal_unconsumed"] += 1
+                terminal_candidates.append(
+                    {
+                        "id": f"run:{rec.get('run_id')}",
+                        "run_id": rec.get("run_id"),
+                        "job": rec.get("job"),
+                        "session": rec.get("session"),
+                        "programme": programme,
+                        "caller": caller,
+                        "terminal_state": state,
+                        "terminal_at": rec.get("terminal_event_at"),
+                    }
+                )
+    lane_list = []
+    for lane in lanes.values():
+        newest = parse_iso(lane["newest_run_at"])
+        recent = (
+            newest is not None
+            and 0 <= (now - newest).total_seconds() < LANE_LOOKBACK_S
+        )
+        if (
+            lane["live"] or lane["held"]
+            or lane["stalled"]
+            or lane["terminal_unconsumed"]
+            or recent
+        ):
+            lane_list.append(lane)
+    attendant_faces = _attendant.family_faces(
+        attendant_records, now)
+    for entry in run_entries:
+        rec = attendant_join.get(entry.get("run_id"))
+        if rec is None:
+            continue
+        face = _attendant.reading(rec, attendant_faces)
+        if face is not None:
+            entry["attendant"] = face
+    attendant_list = [
+        attendant_faces[key] for key in sorted(attendant_faces)
+    ]
+    lane_list.sort(key=lambda entry: entry["caller"])
+    run_entries.sort(key=lambda entry: entry["run_id"] or "")
+    return flagged, terminal_candidates, active_by_programme, \
+        lane_list, run_entries, attendant_list
+
+
+def _json_or_none(raw):
+    try:
+        return json.loads(raw) if raw else None
+    except (TypeError, json.JSONDecodeError):
+        return None
+
+
+def _carried_ids(node, found):
+    if isinstance(node, dict):
+        for value in node.values():
+            _carried_ids(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _carried_ids(value, found)
+    elif isinstance(node, str):
+        found.add(node)
+
+
+def _past_due_digest_items(items, digest, now):
+    """Overview lines for open store items past their
+    due_at that the digest assembly carries: the digest
+    is the sweep's report-to-main surface, so a past-due
+    item it does not carry earns no digest line."""
+    carried = set()
+    _carried_ids(digest, carried)
+    lines = []
+    for item in items:
+        if item["archived"] or item["id"] not in carried:
+            continue
+        due = parse_iso(item["due_at"])
+        if due is None or due >= now:
+            continue
+        record = item["record"] or {}
+        lines.append(
+            {
+                "id": f"item:{item['id']}",
+                "item": item["id"],
+                "handle": record.get("handle"),
+                "kind": record.get("kind"),
+                "title": record.get("title"),
+                "due_at": item["due_at"],
+                "age_s": int((now - due).total_seconds()),
+            }
+        )
+    return lines
+
+
+def measure_attention(st, now):
+    """The attention dataset in the workbench store as
+    inputs of record: a direct read-only sqlite read of
+    the minimal SCHEMA_V1 subset (items, handlers, kv,
+    shapes — the shapes/kv forms of
+    workrecord/lib/attention/constants.py), never the
+    retired state file and with no JSON fallback. Waits
+    and non-ok source health ride the kv table as flags;
+    a missing or unreadable store is itself flagged,
+    never a silent absence."""
+    flagged = []
+    try:
+        conn = sqlite3.connect(
+            f"file:{st['attention_db']}?mode=ro", uri=True
+        )
+        conn.row_factory = sqlite3.Row
+        try:
+            handlers = conn.execute(
+                "SELECT COUNT(*) FROM handlers"
+            ).fetchone()[0]
+            rows = conn.execute(
+                "SELECT id, due_at, archived, record FROM items"
+                " ORDER BY id"
+            ).fetchall()
+            kv = {
+                row["key"]: _json_or_none(row["record"])
+                for row in conn.execute("SELECT key, record FROM kv")
+            }
+            shape = conn.execute(
+                "SELECT payload FROM shapes"
+                " WHERE name = 'digest_assembly'"
+            ).fetchone()
+        finally:
+            conn.close()
+    except (OSError, sqlite3.Error):
+        flagged.append(
+            {
+                "kind": "attention-store",
+                "id": "attention:store-unreadable",
+                "detail": {"path": str(st["attention_db"])},
+            }
+        )
+        return {"present": False, "past_due_digest_items": 0}, flagged, []
+    waits = kv.get("waits") or []
+    if isinstance(waits, dict):
+        waits = list(waits.values())
+    for wait in waits:
+        flagged.append(
+            {
+                "kind": "attention-wait",
+                "id": f"wait:{wait.get('id') or wait.get('handle')}",
+                "detail": wait,
+            }
+        )
+    health = kv.get("source_health") or {}
+    if isinstance(health, dict):
+        for name, entry in health.items():
+            status = (
+                entry.get("status") if isinstance(entry, dict) else None
+            )
+            if status and status not in ("ok", "healthy", "live"):
+                flagged.append(
+                    {
+                        "kind": "attention-source",
+                        "id": f"source:{name}",
+                        "detail": {"status": status},
+                    }
+                )
+    items = [
+        {
+            "id": row["id"],
+            "due_at": row["due_at"],
+            "archived": bool(row["archived"]),
+            "record": _json_or_none(row["record"]),
+        }
+        for row in rows
+    ]
+    digest = _json_or_none(bytes(shape["payload"])) if shape else None
+    if isinstance(digest, dict) and isinstance(
+        digest.get("payload"), dict
+    ):
+        digest = digest["payload"]
+    past_due = (
+        _past_due_digest_items(items, digest, now) if digest else []
+    )
+    summary = {
+        "present": True,
+        "handlers": handlers,
+        "items_total": len(items),
+        "items_open": sum(1 for i in items if not i["archived"]),
+        "waits": len(waits),
+        "past_due_digest_items": len(past_due),
+    }
+    return summary, flagged, past_due
+
+
+REGISTER_READY_BOUND_S = 300  # one cadence: claimable, unclaimed past it
+REGISTER_OPEN_STATES = ("ready", "claimed", "doing",
+                        "blocked_verified", "deferred")
+
+
+def measure_register(st, now):
+    """The work register in the workbench store
+    (register.db, read read-only; the schema subset of
+    workrecord/lib/register/store.py): per-program
+    counts and the two gap readings. A claimable row
+    (state ready, every prereq done) unclaimed past one
+    cadence flags register-ready-unclaimed — the gap
+    the sweep actuates like IDLE; a claimed or doing
+    row past its checkpoint due flags
+    register-checkpoint-overdue for the stall path.
+    The counts ride the coverage rows as
+    register_open / register_ready / register_doing:
+    open register rows are the doing-nothing
+    denominator, so a program with open rows and no
+    active worker scores idle instead of vanishing.
+    A missing store is the register's boot state (the
+    workbench service autoinits it on start): the
+    summary reads absent and nothing flags. An existing
+    but unreadable store is itself flagged, never a
+    silent absence."""
+    flagged = []
+    if not st["register_db"].is_file():
+        return {"present": False, "programmes": {}}, flagged, {}
+    try:
+        conn = sqlite3.connect(
+            f"file:{st['register_db']}?mode=ro", uri=True
+        )
+        conn.row_factory = sqlite3.Row
+        try:
+            items = conn.execute(
+                "SELECT id, programme, family, title, state,"
+                " prereq_ids, claim_lane, checkpoint_due"
+                " FROM items ORDER BY programme, id"
+            ).fetchall()
+            ready_since = {
+                row["item_id"]: row["ts"]
+                for row in conn.execute(
+                    "SELECT item_id, MAX(ts) AS ts FROM events"
+                    " WHERE kind IN ('created', 'ready')"
+                    " GROUP BY item_id"
+                )
+            }
+            slugs = [
+                row["slug"]
+                for row in conn.execute(
+                    "SELECT slug FROM programmes ORDER BY slug"
+                )
+            ]
+        finally:
+            conn.close()
+    except (OSError, sqlite3.Error):
+        flagged.append(
+            {
+                "kind": "register-store",
+                "id": "register:store-unreadable",
+                "detail": {"path": str(st["register_db"])},
+            }
+        )
+        return {"present": False, "programmes": {}}, flagged, {}
+    done_ids = {row["id"] for row in items if row["state"] == "done"}
+    counts = {}
+    for slug in slugs:
+        counts[slug] = {"open": 0, "ready": 0, "doing": 0,
+                        "claimable": 0}
+    for row in items:
+        cov = counts.setdefault(
+            row["programme"],
+            {"open": 0, "ready": 0, "doing": 0, "claimable": 0},
+        )
+        state = row["state"]
+        if state in REGISTER_OPEN_STATES:
+            cov["open"] += 1
+        if state == "ready":
+            cov["ready"] += 1
+            prereqs = json.loads(row["prereq_ids"] or "[]")
+            if all(pid in done_ids for pid in prereqs):
+                cov["claimable"] += 1
+                since = parse_iso(ready_since.get(row["id"]))
+                if since is not None:
+                    age = int((now - since).total_seconds())
+                    if age > REGISTER_READY_BOUND_S:
+                        flagged.append(
+                            {
+                                "kind": "register-ready-unclaimed",
+                                "id": f"register:{row['id']}",
+                                "detail": {
+                                    "programme": row["programme"],
+                                    "family": row["family"],
+                                    "title": row["title"],
+                                    "age_s": age,
+                                },
+                            }
+                        )
+        if state in ("claimed", "doing"):
+            cov["doing"] += 1
+            due = parse_iso(row["checkpoint_due"])
+            if due is not None and due < now:
+                flagged.append(
+                    {
+                        "kind": "register-checkpoint-overdue",
+                        "id": f"register:{row['id']}",
+                        "detail": {
+                            "programme": row["programme"],
+                            "family": row["family"],
+                            "title": row["title"],
+                            "lane": row["claim_lane"],
+                            "checkpoint_due": row["checkpoint_due"],
+                            "age_s": int(
+                                (now - due).total_seconds()),
+                        },
+                    }
+                )
+    coverage = {
+        slug: {
+            "register_open": cov["open"],
+            "register_ready": cov["ready"],
+            "register_doing": cov["doing"],
+        }
+        for slug, cov in counts.items()
+    }
+    summary = {"present": True, "programmes": counts}
+    return summary, flagged, coverage
+
+
+def _last_heartbeat_lanes(path):
+    try:
+        lines = Path(path).read_text(
+            encoding="utf-8", errors="replace"
+        ).splitlines()
+    except OSError:
+        return []
+    for line in reversed(lines):
+        if not line.strip():
+            continue
+        try:
+            return json.loads(line).get("lanes") or []
+        except json.JSONDecodeError:
+            return []
+    return []
+
+
+def measure_watchers(st, now):
+    """The watcher sources the sweep lacked: local-test-
+    watch dispositions and derivative-watcher state.
+    Open undispositioned episodes stand as named lines
+    in watcher_episodes; a local-test episode surviving
+    LOCAL_TEST_EPISODE_BOUND_S and a derivative lane
+    standing past-interval / returned-incomplete with no
+    replaced or commissioned entry are flagged as
+    watcher-episode defects in the flagged-set form."""
+    episodes = []
+    flagged = []
+    local_open = 0
+    local_over = 0
+    try:
+        dispositions = (
+            read_json(st["local_test_dispositions"]).get(
+                "dispositions"
+            )
+            or {}
+        )
+    except (OSError, json.JSONDecodeError):
+        dispositions = {}
+    for sig, entry in sorted(dispositions.items()):
+        if entry.get("status") != "open" or entry.get("disposition"):
+            continue
+        local_open += 1
+        opened = entry.get("opened_at") or entry.get("last_raised_at")
+        opened_dt = parse_iso(opened)
+        age_s = (
+            int((now - opened_dt).total_seconds()) if opened_dt else None
+        )
+        episodes.append(
+            {
+                "source": "local-test-watch",
+                "id": f"local-test:{sig}",
+                "signature": sig,
+                "programme": entry.get("programme"),
+                "opened_at": opened,
+                "age_s": age_s,
+                "finding": entry.get("finding"),
+            }
+        )
+        if age_s is not None and age_s > LOCAL_TEST_EPISODE_BOUND_S:
+            local_over += 1
+            flagged.append(
+                {
+                    "kind": "watcher-episode",
+                    "id": f"watcher:local-test:{sig}",
+                    "detail": {
+                        "source": "local-test-watch",
+                        "signature": sig,
+                        "age_s": age_s,
+                        "bound_s": LOCAL_TEST_EPISODE_BOUND_S,
+                        "opened_at": opened,
+                    },
+                }
+            )
+    standing = 0
+    try:
+        state = read_json(st["derivative_state"])
+    except (OSError, json.JSONDecodeError):
+        state = {}
+    lanes = (state.get("last_heartbeat") or {}).get("lanes")
+    if lanes is None:
+        lanes = _last_heartbeat_lanes(st["derivative_heartbeat"])
+    replaced = state.get("replaced") or {}
+    commissioned = state.get("commissioned") or {}
+    for lane in lanes or []:
+        slug = lane.get("slug")
+        if lane.get("state") not in (
+            "past-interval",
+            "returned-incomplete",
+        ):
+            continue
+        if slug in replaced or slug in commissioned:
+            continue
+        standing += 1
+        episodes.append(
+            {
+                "source": "derivative-watcher",
+                "id": f"derivative:{slug}",
+                "slug": slug,
+                "state": lane.get("state"),
+                "last_record_at": lane.get("last_record_at"),
+            }
+        )
+        flagged.append(
+            {
+                "kind": "watcher-episode",
+                "id": f"watcher:derivative:{slug}",
+                "detail": {
+                    "source": "derivative-watcher",
+                    "slug": slug,
+                    "state": lane.get("state"),
+                    "last_record_at": lane.get("last_record_at"),
+                },
+            }
+        )
+    summary = {
+        "local_test_open": local_open,
+        "local_test_over_bound": local_over,
+        "derivative_standing": standing,
+        "episodes": len(episodes),
+    }
+    return summary, episodes, flagged
+
+
+def measure_pings(st, now):
+    """The scheduler outbox's agent-due restart-
+    reconcile pings, aged against the ack bound.
+    Planting and routing are the reconcile sweep's
+    and the keeper's; the account that follows —
+    the owner thread's posted disposition and its
+    ack — is this measure's: a ping standing
+    unacked past the bound flags
+    reconcile-ping-overdue with its age, its
+    target chat, and its item count, and the
+    summary carries the whole unacked population
+    so the pass record shows the measure even
+    under the bound. A missing outbox is the
+    scheduler's boot state (nothing planted yet):
+    the summary reads absent and nothing flags.
+    An existing but unreadable outbox is itself
+    flagged, never a silent absence."""
+    flagged = []
+    if not st["outbox"].is_file():
+        return {"present": False, "unacked": 0, "overdue": 0,
+                "oldest_age_s": None, "bound_s": PING_ACK_BOUND_S}, flagged
+    try:
+        data = read_json(st["outbox"])
+        pings = data.get("pings") or []
+    except (OSError, json.JSONDecodeError):
+        flagged.append(
+            {
+                "kind": "ping-store",
+                "id": "ping:store-unreadable",
+                "detail": {"path": str(st["outbox"])},
+            }
+        )
+        return {"present": False, "unacked": 0, "overdue": 0,
+                "oldest_age_s": None, "bound_s": PING_ACK_BOUND_S}, flagged
+    unacked = 0
+    overdue = 0
+    oldest = None
+    for ping in pings:
+        if not isinstance(ping, dict):
+            continue
+        if ping.get("kind") != "agent-due" \
+                or ping.get("body_ref") != RECONCILE_BODY_REF \
+                or ping.get("state") == "acked":
+            continue
+        planted = parse_iso(ping.get("created") or ping.get("due"))
+        if planted is None:
+            continue
+        age = int((now - planted).total_seconds())
+        if age < 0:
+            continue
+        unacked += 1
+        if oldest is None or age > oldest:
+            oldest = age
+        if age > PING_ACK_BOUND_S:
+            overdue += 1
+            detail = ping.get("detail") or {}
+            if not isinstance(detail, dict):
+                detail = {}
+            items = detail.get("items") or []
+            flagged.append(
+                {
+                    "kind": "ping",
+                    "class": "reconcile-ping-overdue",
+                    "id": f"ping:{ping.get('id')}",
+                    "age_s": age,
+                    "bound_s": PING_ACK_BOUND_S,
+                    "planted_at": ping.get("created"),
+                    "target_chat": detail.get("target_chat"),
+                    "boot_id": detail.get("boot_id"),
+                    "items": len(items)
+                    + int(detail.get("more") or 0),
+                    "source": str(st["outbox"]),
+                }
+            )
+    summary = {
+        "present": True,
+        "unacked": unacked,
+        "overdue": overdue,
+        "oldest_age_s": oldest,
+        "bound_s": PING_ACK_BOUND_S,
+    }
+    return summary, flagged
+
+
+def measure_venues(st):
+    venues = {}
+    for path in sorted(st["venue_var"].glob("venue-state-*.json")):
+        try:
+            data = read_json(path)
+        except (OSError, json.JSONDecodeError):
+            continue
+        name = path.name[len("venue-state-"):-len(".json")]
+        venues[name] = data.get("classification") or data.get("state")
+    return venues
+
+
+def measure_sessions(st, now):
+    """Per-session sampler and tenancy readings: for
+    every session carrying a venue-state file or a lease
+    record — the sample age from the state file's
+    sampled_at with its sampler_stale flag at one
+    cadence, the flag scoped to live sessions (a gone
+    session's file never advances by design, so its age
+    never flags; the age rides every entry regardless),
+    and the tenant census from the lease record's jobs
+    list (registration adds, finish removes). A session
+    is live when its classification stands and is not
+    gone, or its lease record stands."""
+    sessions = {}
+    for path in sorted(st["venue_var"].glob("venue-state-*.json")):
+        try:
+            data = read_json(path)
+        except (OSError, json.JSONDecodeError):
+            continue
+        name = path.name[len("venue-state-"):-len(".json")]
+        if not name or name == "colab":
+            continue
+        sampled = parse_iso(data.get("sampled_at"))
+        age_s = (
+            int((now - sampled).total_seconds())
+            if sampled is not None
+            else None
+        )
+        entry = sessions.setdefault(name, {"session": name})
+        entry["state"] = data.get("classification") or data.get("state")
+        entry["sampled_at"] = data.get("sampled_at")
+        entry["sample_age_s"] = age_s
+        entry["sampler_stale"] = (
+            age_s is not None and age_s >= SAMPLER_STALE_S
+        )
+    for path in sorted(st["venue_var"].glob("lease-*.json")):
+        if path.name in ("lease-spend.json", "lease-request.json"):
+            continue
+        try:
+            rec = read_json(path)
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(rec, dict):
+            continue
+        name = rec.get("session") or path.name[
+            len("lease-"):-len(".json")
+        ]
+        if not name:
+            continue
+        entry = sessions.setdefault(name, {"session": name})
+        entry["lease_present"] = True
+        entry["tenants"] = len(rec.get("jobs") or [])
+    entries = []
+    for name in sorted(sessions):
+        entry = sessions[name]
+        entry.setdefault("state", None)
+        entry.setdefault("sampled_at", None)
+        entry.setdefault("sample_age_s", None)
+        entry.setdefault("sampler_stale", False)
+        entry.setdefault("lease_present", False)
+        entry.setdefault("tenants", 0)
+        entry["live"] = bool(
+            entry["lease_present"]
+            or (entry["state"] is not None and entry["state"] != "gone")
+        )
+        # Staleness is a claim about a session the sampler
+        # still carries: a session that is not live here is
+        # gone — its lease record left the store and its
+        # state file terminalized in place, so its sample
+        # never advances again by design and its age is
+        # not neglect. The age itself rides the entry
+        # regardless; only the flag is scoped. A carried
+        # session keeps the face entire, whatever its
+        # state file still says (dark, or gone in the
+        # return window before its first fresh sample):
+        # its un-advanced sample is a true reading.
+        if not entry["live"]:
+            entry["sampler_stale"] = False
+        entries.append(entry)
+    heavy = [
+        e["session"]
+        for e in entries
+        if e["live"] and e["tenants"] >= CONCENTRATION_TENANTS
+    ]
+    empty = [
+        e["session"] for e in entries if e["live"] and e["tenants"] == 0
+    ]
+    concentration = {
+        "concentrated": bool(heavy and empty),
+        "tenant_bound": CONCENTRATION_TENANTS,
+        "heavy": heavy,
+        "empty": empty,
+    }
+    return entries, concentration
+
+
+def expectation_check(previous, flagged):
+    """Compare this pass's flagged ids with the previous
+    overview's: persisting, resolved, new."""
+    prev = {}
+    if previous:
+        for item in previous.get("flagged") or []:
+            prev[item["id"]] = item.get("first_flagged_at")
+    now_ids = {item["id"] for item in flagged}
+    persisting = []
+    new = []
+    for item in flagged:
+        if item["id"] in prev:
+            item["first_flagged_at"] = prev[item["id"]]
+            persisting.append(item["id"])
+        else:
+            new.append(item["id"])
+    resolved = [pid for pid in prev if pid not in now_ids]
+    return {
+        "persisting": persisting,
+        "resolved": resolved,
+        "new": new,
+    }
+
+
+def main(argv):
+    if argv and argv != ["--once"]:
+        print("usage: gap-overview [--once]", file=sys.stderr)
+        return 2
+    st = stores()
+    now_raw = os.environ.get("GAP_OVERVIEW_NOW")
+    now = parse_iso(now_raw) if now_raw else datetime.now(timezone.utc)
+    if now is None:
+        print("gap-overview: unparseable GAP_OVERVIEW_NOW",
+              file=sys.stderr)
+        return 2
+    if not st["armed"].is_dir() or not st["runs"].is_dir():
+        print("gap-overview: a required store is unreadable",
+              file=sys.stderr)
+        return 1
+    todo_flags, stops, coverage = measure_todos(st, now)
+    lane_stops, lane_coverage = measure_lanes(st)
+    stops = stops + lane_stops
+    for programme, lane_cov in lane_coverage.items():
+        cov = coverage.setdefault(
+            programme, {"armed": 0, "doing": 0, "flagged": 0}
+        )
+        cov.update(lane_cov)
+    run_flags, terminal_candidates, active, lanes, run_entries, \
+        attendant_faces = measure_runs(st, now)
+    attention_summary, attention_flags, past_due = measure_attention(
+        st, now
+    )
+    register_summary, register_flags, register_coverage = \
+        measure_register(st, now)
+    for programme, reg_cov in register_coverage.items():
+        cov = coverage.setdefault(
+            programme, {"armed": 0, "doing": 0, "flagged": 0}
+        )
+        cov.update(reg_cov)
+    watcher_summary, watcher_episodes, watcher_flags = measure_watchers(
+        st, now
+    )
+    ping_summary, ping_flags = measure_pings(st, now)
+    venues = measure_venues(st)
+    session_entries, concentration = measure_sessions(st, now)
+    for programme, count in active.items():
+        cov = coverage.setdefault(
+            programme, {"armed": 0, "doing": 0, "flagged": 0}
+        )
+        cov["active_runs"] = count
+    flagged = todo_flags + run_flags + attention_flags + watcher_flags \
+        + register_flags + ping_flags
+    state_dir = st["state"]
+    state_dir.mkdir(parents=True, exist_ok=True)
+    previous = None
+    prev_path = state_dir / "overview.json"
+    if prev_path.is_file():
+        try:
+            previous = read_json(prev_path)
+        except (OSError, json.JSONDecodeError):
+            previous = None
+    expectations = expectation_check(previous, flagged)
+    for item in flagged:
+        item.setdefault("first_flagged_at", now.isoformat())
+    overview = {
+        "as_of": now.isoformat(),
+        "flagged": flagged,
+        "declared_stops": stops,
+        "terminal_unconsumed_candidates": terminal_candidates,
+        "runs": run_entries,
+        "attendants": attendant_faces,
+        "lanes": lanes,
+        "coverage": coverage,
+        "venues": venues,
+        "sessions": session_entries,
+        "concentration": concentration,
+        "attention": attention_summary,
+        "register": register_summary,
+        "watchers": watcher_summary,
+        "pings": ping_summary,
+        "watcher_episodes": watcher_episodes,
+        "past_due_digest_items": past_due,
+        "expectations": expectations,
+    }
+    writer = _load_writer()
+    if writer is None:
+        print("gap-overview: the unified writer is absent",
+              file=sys.stderr)
+        return 1
+    writer.staged_write(
+        str(prev_path),
+        json.dumps(overview, indent=1).encode("utf-8"),
+    )
+    print(
+        json.dumps(
+            {
+                "as_of": overview["as_of"],
+                "flagged": len(flagged),
+                "todo_flags": len(todo_flags),
+                "run_flags": len(run_flags),
+                "register_flags": len(register_flags),
+                "declared_stops": len(stops),
+                "terminal_candidates": len(terminal_candidates),
+                "frozen_runs": sum(
+                    1 for r in run_entries if r["frozen_evidence"]
+                ),
+                "husk_runs": sum(
+                    1 for r in run_entries if r["husk_ripened"]
+                ),
+                "held_runs": sum(
+                    1 for r in run_entries if r["state"] == "held"
+                ),
+                "stale_samplers": sum(
+                    1 for s in session_entries if s["sampler_stale"]
+                ),
+                "concentration": concentration["concentrated"],
+                "ping_overdue": ping_summary["overdue"],
+                "lanes": len(lanes),
+                "persisting": len(expectations["persisting"]),
+                "resolved": len(expectations["resolved"]),
+                "new": len(expectations["new"]),
+            }
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

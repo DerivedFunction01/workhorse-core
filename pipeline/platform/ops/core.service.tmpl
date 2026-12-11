@@ -1,0 +1,47 @@
+# Template — render before installing: the freeze render
+# substitutes @ROOT@ (the mega repo root), @PYTHON@ and
+# @HOME@ for the host. The rendered unit is a
+# machine-local artefact, never tracked.
+#
+# The coupled unit (owner ruling, 2026-11-14, refined
+# by coupling, 2026-11-15): the scheduling surface
+# (8796) serves in this one process, the repo-root
+# run.py serve on the platform serving core, with the
+# scheduler tick as a supervised thread inside it. The
+# attention surface is NOT in this unit: it folded
+# into the workbench (attention-system fold plan) —
+# its dataset, endpoint, and sensing workers serve in
+# the workbench process under workbench.service.tmpl,
+# and no :8797 surface stands. The workbench is NOT in
+# this unit either: its feeds assembly
+# saturation must not be able to starve this surface's
+# health. The lease panel is NOT in
+# this unit either: its state reads shell out
+# synchronously to the lease core and it faces the
+# heaviest polling of the surfaces, so it serves in its
+# own process under venue.service.tmpl. Each split
+# surface carries its own unit and its own health
+# verdict, and no probe or shim joins the processes. A
+# worker fault exits this process non-zero, so the
+# Restart below is the supervision: the process comes
+# back loudly rather than serving with a dead engine.
+[Unit]
+Description=Platform core — coupled process (scheduler)
+After=network.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+Type=simple
+WorkingDirectory=@ROOT@
+EnvironmentFile=-@ROOT@/core.env
+Environment=HOME=@HOME@
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=@PYTHON@ @ROOT@/run.py serve
+Restart=always
+RestartSec=2
+StandardOutput=append:@ROOT@/pipeline/platform/var/core.log
+StandardError=append:@ROOT@/pipeline/platform/var/core.log
+
+[Install]
+WantedBy=default.target

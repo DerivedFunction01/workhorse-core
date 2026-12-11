@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""The replacement candidacy of the gap actuation leg:
+which frozen or husk-ripened runs may be re-placed,
+and on what basis — the candidacy cure's home, a leaf
+of bin/gap-actuate in the gap_husk / gap_held form.
+
+The defect this leaf cures: candidacy once rested on
+the run record's evidence clock alone — frozen_evidence
+in the overview is (now − last_evidence_at) past a
+bound — and the leg fired any candidate standing on
+it. A venue-attended run's evidence clock freezes at
+launch (evidence advances only on runner-side
+attendance: a poll, a reconcile, a collection), so
+the basis convicted live, driver-managed runs whose
+only fault was that nothing runner-side had touched
+their records — the s01 duplicate fire, a second
+carrier launched against a driver-managed run still
+polling on its venue, is the standing specimen.
+
+The split this leaf plans on:
+
+- A candidate whose ONLY basis is the evidence clock
+  — frozen evidence with no corroboration behind it,
+  or a husk ripening whose face is an evidence face
+  (the overview's husk_face, bin/gap_husk.py: the
+  ripening stands on the projection leg's evidence
+  names, not on a process read) — is NOT fireable.
+  The plan marks it evidence-only; the pass records
+  it as a named measure and delivers it to the run's
+  owning lane (post_evidence_only, the
+  sampler-staleness form), and issues no fire.
+- A fire requires a corroborated basis: a husk
+  ripening on a process face (the sampler's per-tree
+  read — the local leg's form, and the Colab process
+  read as it lands), or an attendant-absence face
+  (the run's registered attendant standing stale on
+  the overview's attendant face, bin/gap_attendant.py:
+  the attendant stood, and stopped).
+- A run whose attendant stands fresh is never a
+  candidate on any basis: it enters no plan at all.
+  Its replacement belongs to its attendant.
+- A run whose job matches a declared family
+  exclusion is never a candidate on any basis
+  either: the family is retired, so even a true
+  stall fires nothing — the family has no live
+  form to succeed into, and a successor could
+  only duplicate work another form carries. The
+  declarations are the operator's, held in the
+  leg's state dir (exclusions.json) and handed
+  to this leaf by bin/gap-actuate each pass; an
+  absent or unreadable declaration excludes
+  nothing, and a malformed entry excludes
+  nothing it cannot compile to.
+
+Every other leg behavior — held admissions, collects,
+the pass fire budget, the recorded-successor dedup —
+is unchanged in form and stays in bin/gap-actuate.
+This leaf licenses no reap and fires nothing itself:
+it plans, and it posts the one measure ping.
+"""
+
+import re
+
+
+def _exclusion_patterns(exclusions):
+    """The compiled job patterns of the declared
+    family exclusions: each entry names its family
+    as a "job" regex, matched from the job name's
+    head. An entry that is not a mapping, names no
+    pattern, or names one that does not compile is
+    skipped — it excludes nothing."""
+    patterns = []
+    for entry in exclusions or []:
+        if not isinstance(entry, dict):
+            continue
+        pattern = entry.get("job")
+        if not isinstance(pattern, str) or not pattern:
+            continue
+        try:
+            patterns.append(re.compile(pattern))
+        except re.error:
+            continue
+    return patterns
+
+
+def plan_replacements(overview, state, exclusions=()):
+    """The candidate runs of this overview — frozen on
+    their evidence clock, or husk-ripened on the
+    sampler's verdict — each with its basis, its
+    corroboration reading, and its dedup reading
+    against the leg's replacement state: a candidate
+    whose recorded successor stands non-terminal in
+    this same overview is already re-placed and is not
+    re-fired. A candidate is fireable only on a
+    corroborated basis (a process-face husk ripening,
+    or an attendant-absence face); a candidate with
+    neither is planned evidence-only. A run whose
+    attendant stands fresh is excluded entirely, and
+    so is a run whose job matches a declared family
+    exclusion — the exclusion is consulted at the
+    head of the plan, before any basis is read. The
+    candidate's record is left to terminalize on its
+    own clock either way — this leg never reaps, so
+    the wedged verdict's corroboration-gated reap
+    stays at venue_actuate's decision seam."""
+    excluded = _exclusion_patterns(exclusions)
+    standing = {r.get("run_id") for r in overview.get("runs") or []}
+    planned = []
+    for run in overview.get("runs") or []:
+        job = run.get("job")
+        if isinstance(job, str) and any(
+            pattern.match(job) for pattern in excluded
+        ):
+            continue
+        frozen = bool(run.get("frozen_evidence"))
+        husk = bool(run.get("husk_ripened"))
+        if not (frozen or husk):
+            continue
+        attendant = run.get("attendant")
+        if not isinstance(attendant, dict):
+            attendant = None
+        if attendant is not None and attendant.get("fresh"):
+            continue
+        basis = "+".join(
+            part
+            for part, stands in (
+                ("frozen-evidence", frozen),
+                ("husk-verdict", husk),
+            )
+            if stands
+        )
+        corroboration = None
+        if husk and run.get("husk_face") != "evidence":
+            corroboration = "process-face"
+        elif attendant is not None:
+            corroboration = "attendant-absence"
+        prior = (state.get("replacements") or {}).get(run.get("run_id"))
+        successor = prior.get("successor_run_id") if prior else None
+        planned.append(
+            {
+                "run": run,
+                "basis": basis,
+                "fireable": corroboration is not None,
+                "corroboration": corroboration,
+                "attendant": attendant,
+                "successor_standing": bool(
+                    successor and successor in standing
+                ),
+                "prior_successor": successor,
+            }
+        )
+    return planned
+
+
+def post_evidence_only(outbox, run, plan, target_chat, now,
+                       body_ref):
+    """The evidence-only measure's delivery: an
+    agent-due ping in the scheduler outbox for the
+    run's owning lane, in the sampler-staleness form —
+    coalesced per run while it stands, so a candidate
+    that stays evidence-only across passes is one
+    standing item, never a stream. Returns the ping
+    id."""
+    detail = {
+        "kind": "evidence-only",
+        "target_chat": target_chat,
+        "run_id": run.get("run_id"),
+        "job": run.get("job"),
+        "caller": run.get("caller"),
+        "programme": run.get("programme"),
+        "basis": plan["basis"],
+        "evidence_age_s": run.get("evidence_age_s"),
+        "verdict": run.get("verdict"),
+    }
+    ping, _created = outbox.add_or_coalesce(
+        f"gap-actuate-evidence-only-{run.get('run_id')}",
+        now, "agent-due", body_ref=body_ref,
+        detail=detail, now=now,
+    )
+    return ping.get("id")

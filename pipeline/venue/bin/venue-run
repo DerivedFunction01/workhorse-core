@@ -1,0 +1,779 @@
+#!/usr/bin/env python3
+"""Run a named job on a venue: the unified run entry.
+
+Usage: venue-run <job-name> [--caller TAG] [--detach] [-- <job args>...]
+       venue-run <job-name> [--resume RUN_ID] [--seed] [--daemonize] [--session NAME] [--caller TAG]
+       venue-run --poll RUN_ID | --wait RUN_ID [--max SECONDS] | --sweep | --collect-stale
+       venue-run plant-git-identity --session NAME --repo ID_OR_PATH --tree SESSION_TREE [--caller TAG]
+       venue-run <job-name> --union BRANCH=SHA --union BRANCH=SHA [--check-path PATH ...] [--caller TAG] [--detach]
+       venue-run --envelope <name> [--caller TAG] [--detach]
+       venue-run --seal <job-name> --evidence TEXT | venue-run --verify-sealed <job-name>
+
+One entry over the shared runner core (sync/runner/) for
+both venue kinds. The invocation's kind — read from its
+form and its target by sync/runner/entry_dispatch.py —
+routes it, untouched, to the kind's own main, so each
+kind keeps its exact flag surface, defaults, and refusal
+forms: the Colab kind is the runner package's main (the
+thin twin's body), the local kind is this module's own
+(below, the fat twin's body). --poll exits 0 complete, 1
+failed, 3 still running; --wait the same at its bound —
+the still-running exit the two forms share, the bound's
+default the one both kinds carry (3600). --caller TAG
+(or the manifest's "caller" key, or $VENUE_CALLER)
+attributes the run to its thread on both forms.
+
+
+Colab form: sync in, execute detached, poll, pull
+results, stop the session on every exit path. --session
+NAME (or $VENUE_RUN_SESSION) pins the run to the named
+lease — it adopts that session or fails pin-unavailable,
+never a silent substitution. --daemonize fires the launch
+in its own session and returns {run_id, state:
+"daemonized", log} at once, the parent claiming the run
+record itself before spawning the child (single-flight,
+sync/runner/claims.py); --detach returns at once with
+{run_id, session, state} and the record then advances
+only when something reconciles it — --poll (one bounded
+reconcile), a later launch's --resume, or --sweep.
+plant-git-identity plants a source repo's configured git
+identity repo-locally in a session tree formed outside the
+seed path, on its own run record. Job manifest:
+adapters/colab/jobs/<name>/job.json.
+
+Local form: job dispatch to the local venue, over SSH. A
+union dispatch names at least two gate-ready constituents
+and at least one scoped check path; the dispatcher stages
+a generated constituents.json beside the job's script and
+stamps the constituents, in the order given, on the run
+record. An envelope dispatch (--envelope <name>) composes
+the jobs declared in adapters/local/jobs/<name>/
+envelope.json into ONE launch on the declaration's venue
+(budget leaf sync/runner/envelope.py; composition
+sync/runner/envelope_dispatch.py). --poll and --wait
+ATTACH to an existing run and never dispatch, wherever
+the flag sits: the attach target is a run id, or a job
+name, which attaches to that job's newest run. A
+--resume RUN_ID dispatch re-drives an existing run of
+the job under the claims discipline (verdict leaf
+sync/runner/local_resume.py): it attaches to a live
+execution, takes over a decidable-lost claim, and
+relaunches the rest into the same run dir. A fresh
+dispatch whose target's venue-state file reads saturated
+on a fresh sample is parked in its record as held instead
+of refused (the held state's local entry; birth leaf
+sync/runner/local_birth.py), and a held record's resume
+is the hold's own fire — the resume leaf's held
+composition re-reads the target's face at fire time and
+governs. --target NAME pins the launch to the named local
+target: an unknown or unanswering pin refuses before any
+record birth, never a silent substitution. A manifest may
+declare transport {kind: branch, repo, branch, sha} — the
+runner drives the clone into the run dir before launch
+and asserts the fetched tip — or {kind: ssh-tree}, the
+standing upload form named; every local birth stamps the
+transport form used. --seed stages a snapshot bundle into
+the run dir before launch (seed leaf sync/runner/
+local_seed.py); a settled run's declared outputs pull into
+results/<run_id>/ at its finalize, and a
+checkpoint_pull_seconds declaration takes interim pulls
+on the attach poll (pull leaf sync/runner/local_pull.py).
+
+A job named in adapters/local/sealed-register.json is
+sealed: its script files stand in the tree only as
+<name>.sealed blobs under the runner's server-side key
+(var/sealed.key). Dispatch opens the blob in memory and
+ships the bytes; a plaintext reappearing beside a sealed
+job's manifest refuses dispatch. --seal classes a newly
+flagged job in the same movement as the flag report,
+which the register entry carries as its evidence.
+
+A local job is a manifest at adapters/local/jobs/<name>/
+job.json: {"script": "run.sh", "caller"?, "shape"?,
+"timeout_s"?, "uploads"?} — the script beside the
+manifest ships to the venue over SSH and runs detached
+in the container under ~/runs/<run_id>/. The optional
+"uploads" list names files relative to the venue root
+that ship beside the script into the run dir under their
+basenames before launch; a declared upload that is absent
+at dispatch refuses the fire, naming the file; the run
+record carries the basenames, never their contents.
+Detached launch here is the dispatcher's drop-safety
+form, not a channel constraint: the local venue's sshd
+admits concurrent connections, and the short control
+calls are ordinary synchronous SSH. The run's record is
+the runner's own record shape, written through the
+runner's record machinery with venue "local"; its
+terminal transition emits the runner's one run-terminal
+event, so the runs portion serves a local run beside
+every Colab run. The lease is the local venue's
+registration (sync/lease's acquire_local): the container
+is the venue — nothing is created, priced, or kept alive;
+the record names the caller and the window.
+
+Record truth is the container's: polls read the run dir
+through the lease core's tri-state reader, a finished run
+finalizes from its exit file, and even a terminal record
+face is re-derived when the exit file contradicts it —
+the record never outranks the run dir (the attach path
+lives in sync/runner/local_attach.py). Launch transport
+warmup is the dispatch's own discipline: an SSH step that
+times out retries with bounded backoff inside the same
+fire, and a refusal after the bound names the warmup,
+never the venue. Pre-dispatch validation is the one pass
+the Colab entries consume (manifest_shape.preflight_error),
+folded over this entry's seams at the dispatch below — a
+defect refuses in seconds, naming itself, before the
+lease registration or any SSH step.
+"""
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _load  # noqa: E402
+
+runner = _load.sync("runner")
+for _name in runner.__all__:
+    globals()[_name] = getattr(runner, _name)
+del _name
+
+# The Colab kind's main, captured before this module's
+# own main (the unified dispatcher, below) shadows the
+# name: the loop above binds the package's main here, and
+# the dispatcher's Colab route calls it untouched.
+colab_main = main
+
+argv_mod = _load.platform_argv()
+
+# The operator surface, declared once for the unified
+# argument parser (pipeline/platform/argv.py): help is
+# generated from this declaration, and anything outside it
+# — an unknown flag, a surplus positional, a value flag
+# with no value — is a usage refusal at exit 2, never
+# silently ignored or forwarded (BT5). The four modes are
+# one mutually exclusive mode group; --detach and --caller
+# ride the dispatch mode, --max bounds the --wait mode,
+# and --union/--check-path ride it as repeatable value
+# flags whose occurrences the parse collects in order for
+# the union validator. Declared verdict code: 3 is the
+# still-running exit the two run twins share (a --poll, or
+# a bounded --wait, that finds the run still running).
+DECL = {
+    "name": "venue-run",
+    "summary": "The local form of the unified venue-run entry: job dispatch to the local venue, over SSH. A bare job name dispatches; --poll/--wait attach to an existing run and never dispatch.",
+    "flags": {
+        "poll": {"help": "attach: one poll of an existing run (run id, or a job name's newest run)"},
+        "wait": {"help": "attach: wait for an existing run to settle"},
+        "seal": {"help": "seal a job's script files in place"},
+        "verify-sealed": {"help": "verify a sealed job's blobs against the register"},
+        "detach": {"help": "dispatch and return at once (dispatch is detached on the venue either way)"},
+        "caller": {"takes_value": True, "help": "caller tag"},
+        "seed": {"help": "dispatch with a bundle seed: the job's target repo reaches the venue as a snapshot bundle built from the local registry checkout, applied in the run dir before launch (the seed's --repo/--variant ride after --)"},
+        "resume": {"takes_value": True, "help": "re-drive an existing run of this job under its run id: attach to a live execution, take over a decidable-lost claim, relaunch the rest into the same run dir"},
+        "target": {"takes_value": True, "help": "pin the launch to the named local target (config/lease.json venue_targets.local): an unknown or unanswering pin refuses before any record birth, never a silent substitution"},
+        "union": {"takes_value": True, "repeatable": True, "help": "union dispatch constituent as BRANCH=SHA (repeatable; at least two, with at least one --check-path)"},
+        "envelope": {"takes_value": True, "help": "grouped envelope dispatch: the envelope declaration's name under adapters/local/jobs"},
+        "shards": {"takes_value": True, "help": "shard-set dispatch: submit this job as a set of N solo runs under one parent record — admitted on the venue's fragility class or on a fragile failure history for the job's family; a persistent venue with no such history refuses by name and fires whole"},
+        "refire": {"takes_value": True, "help": "shard-set re-fire: re-fire only the named parent record's incomplete shards (missing, failed, or orphaned); complete and running shards are untouched"},
+        "failure-history": {"help": "serve the failure-history reading for the named job's family on this venue: the record store's drops, failures, and orphanings in the recent window, with the derived history class the granularity price stands on"},
+        "check-path": {"takes_value": True, "repeatable": True, "help": "scoped check path for a union dispatch (repeatable)"},
+        "max": {"takes_value": True, "help": "--wait bound in seconds (default 3600)"},
+        "evidence": {"takes_value": True, "help": "the flag class and count that class a job for --seal (function only)"},
+    },
+    "positionals": [{"name": "target"}],
+    "mode_groups": [{"name": "mode", "flags": ["poll", "wait", "seal", "verify-sealed"]}],
+    "verdict_codes": {"3": "still running (--poll, or --wait at its bound)"},
+}
+
+_spec_l = importlib.util.spec_from_file_location("lease", REPO / "sync" / "lease" / "__init__.py", submodule_search_locations=[str(REPO / "sync" / "lease")])
+lease = importlib.util.module_from_spec(_spec_l)
+sys.modules["lease"] = lease
+_spec_l.loader.exec_module(lease)
+local_venue = lease.local_venue
+venue_actuate = importlib.import_module("runner.venue_actuate")
+surrogate_bridge = importlib.import_module("runner.surrogate_bridge")
+claims = importlib.import_module("runner.claims")
+held = importlib.import_module("runner.held")
+placement = importlib.import_module("runner.placement")
+local_pull = importlib.import_module("runner.local_pull")
+local_transport = importlib.import_module("runner.local_transport")
+local_seed = importlib.import_module("runner.local_seed")
+repeatcheck = importlib.import_module("runner.repeatcheck")
+sealed = _load.sync("sealed")
+
+
+def _load_runner_leaf(name):
+    spec = importlib.util.spec_from_file_location(name, REPO / "sync" / "runner" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+manifest_shape = _load_runner_leaf("manifest_shape")
+results_form = _load_runner_leaf("results_form")
+envelope = _load_runner_leaf("envelope")
+envelope_dispatch = _load_runner_leaf("envelope_dispatch")
+shard_dispatch = _load_runner_leaf("shard_dispatch")
+local_adapter = _load_runner_leaf("local_adapter")
+local_attach = _load_runner_leaf("local_attach")
+local_seal = _load_runner_leaf("local_seal")
+local_union = _load_runner_leaf("local_union")
+local_resume = _load_runner_leaf("local_resume")
+local_surrogate = _load_runner_leaf("local_surrogate")
+local_birth = _load_runner_leaf("local_birth")
+local_launch = _load_runner_leaf("local_launch")
+local_seams = _load_runner_leaf("local_seams")
+local_prelaunch = _load_runner_leaf("local_prelaunch")
+local_modes = _load_runner_leaf("local_modes")
+local_venue_legs = _load_runner_leaf("local_venue_legs")
+routecheck = _load_runner_leaf("routecheck")
+entry_dispatch = _load_runner_leaf("entry_dispatch")
+JOBS = REPO / "adapters" / "local" / "jobs"
+COLAB_JOBS = REPO / "adapters" / "colab" / "jobs"
+
+
+def _fail(msg: str, code: int = 2) -> int:
+    print(f"venue-run: {msg}", file=sys.stderr)
+    return code
+
+
+def _ssh(target: dict, remote: str, input_bytes: bytes | None = None, timeout: int = 90) -> subprocess.CompletedProcess:
+    return local_launch.ssh(REPO, local_venue, target, remote, input_bytes, timeout)
+
+
+# The launch warmup discipline lives in the runner leaf
+# sync/runner/local_launch.py; these bindings keep the
+# entry's own names (and its module globals — a patched
+# LAUNCH_BACKOFF_S or _ssh is the binding the launch
+# reads) over the leaf's primitives.
+LAUNCH_ATTEMPTS = local_launch.LAUNCH_ATTEMPTS
+LAUNCH_BACKOFF_S = local_launch.LAUNCH_BACKOFF_S
+
+
+def _launch_step(step) -> tuple[str | None, bool]:
+    return local_launch.launch_step(
+        step, local_adapter._setup_failure, LAUNCH_ATTEMPTS, LAUNCH_BACKOFF_S)
+
+
+def _launch(rec: dict, script: bytes, target: dict, uploads=(), redrive=False) -> str | None:
+    """The dispatch's launch seam: ship the script and launch
+    it detached on the venue; returns an error string, or
+    None on a confirmed launch. The sequence itself is the
+    local adapter's one home (sync/runner/local_adapter.py);
+    this binding hands it the entry's own primitives,
+    resolved from this module's globals at call time, so
+    the seams the envelope launch also consumes stay the
+    bindings every caller shares. A re-drive (a --resume
+    of an existing run) passes redrive through."""
+    adapter = local_adapter.LocalAdapter(repo=REPO, venue=local_venue)
+    receipt = adapter.launch(
+        rec, script, target, uploads,
+        ssh=lambda remote, input_bytes=None, timeout=90: _ssh(target, remote, input_bytes=input_bytes, timeout=timeout),
+        launch_step=_launch_step, redrive=redrive)
+    return None if receipt["launched"] else receipt["error"]
+
+
+# The attach path — the container-state readers, the
+# attach resolution, and the --poll/--wait route — lives in
+# the runner leaf sync/runner/local_attach.py, loaded above.
+# The bindings below keep this entry's own names for it,
+# each resolving the leaf's seams from this module's
+# globals at call time, so a monkeypatched global is the
+# binding the leaf calls.
+READ_BACKOFF_S = local_attach.READ_BACKOFF_S
+
+
+def _attach_seams() -> dict:
+    return local_seams.attach_seams(globals())
+
+
+def _record_target(rec):
+    return local_attach.record_target(rec, _attach_seams())
+
+
+def _newest_record_for_job(job_name: str) -> dict | None:
+    """The attach leaf's seam-scoped form of the core
+    store's newest-for-job resolution: the same rule read
+    through this entry's store bindings, scoped to local
+    records — the only kind this entry's attach serves."""
+    return local_attach.newest_record_for_job(job_name, _attach_seams())
+
+
+def _poll(rec: dict, target: dict) -> dict:
+    return local_attach.poll(rec, target, _attach_seams())
+
+
+def _rederive(rec: dict, target: dict) -> dict | None:
+    return local_attach.rederive(rec, target, _attach_seams())
+
+
+def _wait(rec: dict, target: dict, max_s: int, timeout_s: int) -> int:
+    return local_attach.wait(rec, target, max_s, timeout_s, _attach_seams())
+
+
+def _birth_seams() -> dict:
+    return local_seams.birth_seams(globals())
+
+
+def _surrogate_seams() -> dict:
+    return local_seams.surrogate_seams(globals())
+
+
+def _resume_seams() -> dict:
+    return local_seams.resume_seams(globals())
+
+
+def _union_payload(union_values, check_paths):
+    """The union validator (sync/runner/local_union.py),
+    bound here under the entry's own name: the dispatch
+    below calls this binding, and a monkeypatched binding
+    is the validator the dispatch reads."""
+    return local_union.union_payload(union_values, check_paths)
+
+
+def _clone_src() -> str:
+    """The union gate's clone source (local_union.clone_src
+    over this entry's repo), under the entry's own name."""
+    return local_union.clone_src(REPO)
+
+
+def _seal_seams() -> dict:
+    """The seams the seal leaf (sync/runner/local_seal.py)
+    consumes, bound at call time."""
+    return {
+        "fail": _fail,
+        "jobs_dir": JOBS,
+        "repo": REPO,
+        "sealed": sealed,
+        "now": now,
+    }
+
+
+def _seal_job(job_name: str, evidence: str | None) -> int:
+    return local_seal.seal_job(job_name, evidence, _seal_seams())
+
+
+def _verify_sealed(job_name: str) -> int:
+    return local_seal.verify_sealed(job_name, _seal_seams())
+
+
+def _envelope_seams() -> dict:
+    """The seams the envelope dispatch composition consumes,
+    bound from this entry's own machinery at call time."""
+    return {
+        "fail": _fail,
+        "envelope": envelope,
+        "jobs_dir": JOBS,
+        "repo": REPO,
+        "load_manifest": load_manifest,
+        "manifest_unreadable": ManifestUnreadable,
+        "preflight_error": preflight_error,
+        "results_error": results_form.results_error,
+        "staged_uploads": manifest_shape.staged_uploads,
+        "heartbeat_of": manifest_shape.heartbeat_of, "heartbeat_max_age_of": manifest_shape.heartbeat_max_age_of,
+        "lease": lease,
+        "sealed": sealed,
+        "save_record": save_record,
+        "claim_first_save": claim_first_save,
+        "mark_terminal": mark_terminal,
+        "now": now,
+        "record_target": _record_target,
+        "ensure_transport": local_venue.ensure_transport,
+        "ssh": _ssh,
+        "launch_step": _launch_step,
+        "wait": _wait,
+        "caller_env": os.environ.get("VENUE_CALLER"),
+    }
+
+
+def _shard_seams() -> dict:
+    """The local entry's shard seams: built by the leaf
+    (sync/runner/shard_dispatch.py, build_local_seams)
+    from this entry's primitives."""
+    return shard_dispatch.build_local_seams({
+        "fail": _fail,
+        "jobs_dir": JOBS,
+        "repo": REPO,
+        "bin_path": Path(__file__).resolve(),
+        "load_manifest": load_manifest,
+        "manifest_unreadable": ManifestUnreadable,
+        "save_record": save_record,
+        "claim_first_save": claim_first_save,
+        "mark_terminal": mark_terminal,
+        "load_run_record": load_run_record,
+        "stamp_parent": stamp_parent,
+        "is_shard_parent": is_shard_parent,
+        "terminal_states": TERMINAL_STATES,
+        "venue_fragility": venue_fragility,
+        "failure_history": lambda job, venue: store_failure_history(job=job, venue=venue),
+        "now": now,
+        "caller_env": os.environ.get("VENUE_CALLER"),
+    })
+
+
+def _dispatch_seams() -> dict:
+    """The classifier's seams, bound from this module's
+    globals at call time: a monkeypatched global is the
+    binding classify reads."""
+    return {
+        "local_jobs": JOBS,
+        "colab_jobs": COLAB_JOBS,
+        "runs": RUNS,
+        "load_run_record": load_run_record,
+    }
+
+
+def main() -> int:
+    """The unified dispatcher: classify the invocation
+    (sync/runner/entry_dispatch.py) and hand it, untouched,
+    to its kind's main — the local body below, or the
+    runner package's main for the Colab kind."""
+    try:
+        kind = entry_dispatch.classify(sys.argv[1:], _dispatch_seams())
+    except entry_dispatch.VenueIndeterminate as exc:
+        return _fail(f"venue-indeterminate: {exc}")
+    return _local_main() if kind == "local" else colab_main()
+
+
+def _failure_history(job_name: str) -> int:
+    """The failure-history reading, served from the record
+    store alone (the mode router's reading seam)."""
+    print(json.dumps(store_failure_history(job=job_name, venue="local"), indent=2))
+    return 0
+
+
+def _mode_seams() -> dict:
+    """The seams the mode router (sync/runner/local_modes.py)
+    consumes, bound at call time."""
+    return {
+        "fail": _fail,
+        "seal_job": _seal_job,
+        "verify_sealed": _verify_sealed,
+        "attach": local_attach.attach,
+        "attach_seams": _attach_seams,
+        "envelope_dispatch": envelope_dispatch.dispatch,
+        "envelope_seams": _envelope_seams,
+        "failure_history": _failure_history,
+        "shard_dispatch": shard_dispatch.dispatch,
+        "shard_seams": _shard_seams,
+    }
+
+
+def _venue_legs_seams() -> dict:
+    """The seams the venue-state legs (sync/runner/
+    local_venue_legs.py) consume, bound at call time."""
+    return {
+        "shape_target": lambda shape_id: local_venue.shape_target(REPO, shape_id),
+        "local_targets": lambda: local_venue.local_targets(REPO),
+        "ensure_transport": local_venue.ensure_transport,
+        "load_state": lambda target_id: venue_actuate.load_state(
+            Path(os.environ.get("VENUE_RUNNER_VAR", REPO / "var")), target_id),
+        "saturation_reading": lambda state: held.saturation_reading(state, now_epoch=time.time()),
+        "load_run_record": load_run_record,
+        "default_session": local_venue.DEFAULT_SESSION,
+        "route_refusal": lambda session_name: routecheck.refusal_for(
+            session_name or local_venue.DEFAULT_SESSION,
+            var_dir=str(Path(os.environ.get("VENUE_RUNNER_VAR", REPO / "var"))),
+            runs_dir=str(RUNS)),
+    }
+
+
+def _prelaunch_seams() -> dict:
+    return {
+        "drive_branch": local_transport.drive_branch,
+        "build_seed": local_seed.build,
+        "stage_seed": local_seed.stage,
+        "make_adapter": lambda: local_adapter.LocalAdapter(repo=REPO, venue=local_venue),
+    }
+
+
+def _local_main() -> int:
+    # The seed argv split (local_prelaunch), before the
+    # local parse can fold a --seed tail into positionals.
+    argv, seed_extra_args = local_prelaunch.split_seed_args(sys.argv[1:])
+    try:
+        parsed = argv_mod.parse(DECL, argv)
+    except argv_mod.UsageError as exc:
+        print(str(exc), file=sys.stderr)
+        print(argv_mod.help_text(DECL), file=sys.stderr)
+        return 2
+    if "help" in parsed:
+        print(parsed["help"])
+        return 0
+    flags = parsed["flags"]
+    target_token = parsed["positionals"].get("target")
+    # The mode router (local_modes): non-dispatch invocations route there; None falls to the tail.
+    routed = local_modes.route_modes(flags, target_token, _mode_seams())
+    if routed is not None:
+        return routed
+    if target_token is None:
+        print(argv_mod.help_text(DECL), file=sys.stderr)
+        return 2
+    job_name = target_token
+    # The union form validates here, off the parse's
+    # repeatable-flag lists, before the manifest load or
+    # any other dispatch work: a defective constituent list
+    # refuses in seconds, naming itself.
+    union = _union_payload(flags["union"], flags["check-path"])
+    union_payload = None
+    if union is not None:
+        union_payload, union_error = union
+        if union_error is not None:
+            return _fail(union_error)
+    resume_id = flags.get("resume")
+    if resume_id is not None and union_payload is not None:
+        return _fail("--union does not ride a resume dispatch")
+    if resume_id is not None and flags.get("target") is not None:
+        return _fail("--target does not ride a resume dispatch: the resumed run's own record names its machine")
+    manifest_path = JOBS / job_name / "job.json"
+    if not manifest_path.exists():
+        return _fail(f"no job manifest at {manifest_path}")
+    try:
+        job = load_manifest(manifest_path)
+    except ManifestUnreadable as exc:
+        return _fail(f"no job manifest at {manifest_path}" if exc.missing else str(exc))
+    if job.get("venue") not in (None, "local"):
+        return _fail(f"job {job_name}: venue {job.get('venue')!r} is not the local venue — dispatch it on its own venue's runner")
+    script_name = job.get("script") or "run.sh"
+    script_path = manifest_path.parent / script_name
+    script_bytes = None
+    seal_entry = sealed.entry_for(sealed.load_register(REPO), job_name)
+    caller_flag = flags.get("caller")
+    claim_raw = caller_flag if caller_flag is not None else job.get("caller")
+    # Pre-dispatch validation (wall-clock plan, step 2): the
+    # one pass the Colab entries consume (manifest_shape.
+    # preflight_error), folded over this entry's seams — the
+    # script beside the manifest (a sealed job: its blob),
+    # the uploads beside it too (the loader's canonical
+    # manifest-relative form), the caller claim's registration,
+    # and the branch transport declaration's pin (census
+    # 3.3/2.9 — unresolvable refuses dispatch). A defect
+    # refuses here, in seconds, before the lease registration
+    # or any SSH step; the staging rules below keep their own
+    # refusals (basenames, the sealed plaintext ban) as the
+    # staging seam's, and the pass owns presence.
+    field_err = None
+    if "script" in job and not isinstance(job.get("script"), str):
+        field_err = f"manifest script must be a string, got {job.get('script')!r}"
+    preflight = preflight_error(
+        job,
+        script_path=(manifest_path.parent / (script_name + ".sealed")) if seal_entry is not None else script_path,
+        uploads_base=manifest_path.parent,
+        claim_error=lease.caller_claim_error(REPO, flag=claim_raw, env=os.environ.get("VENUE_CALLER")),
+        pin_error=manifest_shape.pin_resolution_error(
+            manifest_shape.parse_transport(job), repo=REPO, repo_registry=repo_registry),
+        shape_error=field_err,
+        sealed_files={f["name"] for f in seal_entry["files"]} if seal_entry is not None else (),
+    )
+    if preflight:
+        return _fail(f"job {job_name}: {preflight}")
+    # The run's named transport (census 3.3), resolved once here for the birth stamp and the launch drive.
+    transport_decl = manifest_shape.parse_local_transport(job)
+    conflict = local_prelaunch.transport_conflict(job_name, flags["seed"], resume_id, transport_decl)
+    if conflict is not None:
+        return _fail(conflict)
+    # Venue-state legs (local_venue_legs): target, pin,
+    # and the saturation read, before the lease step.
+    target_pin = flags.get("target")
+    legs_error, legs = local_venue_legs.venue_state_legs(job_name, job, target_pin, _venue_legs_seams(), resume_id=resume_id)
+    if legs_error is not None:
+        return _fail(legs_error)
+    shape_id, shape_entry, target_id, venue_state = (
+        legs["shape_id"], legs["shape_entry"], legs["target_id"], legs["venue_state"])
+    if legs.get("hold") is not None:
+        # The held park (held-state plan, step 6): the
+        # record is born held through the birth leaf's
+        # held form and the dispatch exits on the held
+        # print — no lease registration, no transport
+        # step, no launch. A placement refusal at the
+        # birth was recorded by the leaf; the fire fails
+        # with its line, as dispatch's leg fails.
+        held_rec, held_refusal = local_birth.birth_held_record(
+            job_name, job,
+            {"target_pin": target_pin, "target_id": target_id, "session": legs["hold"]["session"],
+             "shape_id": shape_id, "shape_entry": shape_entry, "venue_state": venue_state,
+             "caller": lease.resolve_caller(REPO, flag=claim_raw, env=os.environ.get("VENUE_CALLER")),
+             "hold": legs["hold"]},
+            _birth_seams())
+        if held_refusal is not None:
+            return _fail(f"job {job_name}: {held_refusal}")
+        print(json.dumps({"run_id": held_rec["run_id"], "state": "held", "hold": held_rec["hold"]}))
+        return 0
+    sealed_bytes = None
+    if seal_entry is not None:
+        # A sealed job dispatches from its blobs, opened in
+        # memory by the seal leaf (local_seal.open_for_dispatch):
+        # the plaintext ban and the hash check are its refusals.
+        opened = local_seal.open_for_dispatch(
+            job_name, seal_entry, script_name, manifest_path.parent, _seal_seams())
+        if opened["error"] is not None:
+            return _fail(opened["error"])
+        sealed_bytes = opened["sealed_bytes"]
+        script_bytes = opened["script_bytes"]
+    uploads, stage_error = manifest_shape.staged_uploads(
+        job, manifest_dir=manifest_path.parent, venue_root=REPO, reserved={script_name},
+        sealed_bytes=sealed_bytes,
+    )
+    if stage_error is not None:
+        return _fail(f"job {job_name}: {stage_error}")
+    seen = {script_name} | {name for name, _data in uploads}
+    if union_payload is not None:
+        # The generated union file rides the launch uploads
+        # seam as its last staged file, after the preflight
+        # pass and the manifest's own uploads (local_union).
+        constituents_error = local_union.stage_constituents(
+            job_name, union_payload, seen, uploads, _clone_src)
+        if constituents_error is not None:
+            return _fail(constituents_error)
+    # Shard composition: a fire the shard-set leaf stamped
+    # through the dispatch environment carries its parent
+    # and index on the record (records.shard_stamp_from_env
+    # — one reader for the entry, the leaf, and the tests);
+    # a defective trio refuses here, before the lease or any
+    # SSH step, like every pre-dispatch defect.
+    try:
+        shard_stamp = shard_stamp_from_env(os.environ)
+    except ValueError as exc:
+        return _fail(f"job {job_name}: {exc}")
+    resume_rec, held_child = None, False
+    if resume_id is not None:
+        # The resume preparation (sync/runner/
+        # local_resume.py): the verdict half of the
+        # re-drive, decided under the claims discipline
+        # before the lease registration or any launch
+        # work — an attach or a refusal returns here; a
+        # proceed decision hands the tail the stamped
+        # record (or None, for the fresh birth under the
+        # resume id).
+        prepared = local_resume.prepare_resume(job_name, resume_id, _resume_seams())
+        if prepared["action"] == "exit":
+            return prepared["code"]
+        if prepared["action"] == "terminal":
+            # The held terminal bound (held-state plan,
+            # step 6): the composition closed the hold at
+            # its bound; the close is the birth leaf's
+            # pre-launch failure close, in its one form.
+            print(json.dumps(local_birth.close_failed_dispatch(
+                prepared["record"], prepared["error"],
+                lease.resolve_caller(REPO, flag=claim_raw, env=os.environ.get("VENUE_CALLER")),
+                "held terminal bound", _birth_seams()), indent=2))
+            return 1
+        resume_rec = prepared["record"]
+        held_child = bool(prepared.get("held_child"))
+    caller = lease.resolve_caller(REPO, flag=claim_raw, env=os.environ.get("VENUE_CALLER"))
+    shape_id = job.get("shape") or "local"
+    if resume_rec is not None:
+        # The lease registration refreshes under the
+        # record's own shape: the run being re-driven is
+        # its shape's own history.
+        shape_id = resume_rec.get("shape") or shape_id
+    if target_pin is not None:
+        acquired = lease.acquire_local(REPO, shape_id, caller=caller, hours=job.get("hours"), target_id=target_pin)
+    else:
+        acquired = lease.acquire_local(REPO, shape_id, caller=caller, hours=job.get("hours"))
+    if acquired.get("action") not in ("created", "adopted"):
+        return _fail(f"local lease refused: {acquired.get('reason') or acquired.get('action')}")
+    session = acquired["record"]["session"]
+    target = _record_target(resume_rec) if resume_rec is not None else None
+    if target is None:
+        target = _record_target(acquired["record"])
+    if target is None:
+        return _fail("no local venue target resolves for this shape (config/lease.json venue_targets.local)")
+    local_venue.ensure_transport(target)
+    if resume_rec is not None:
+        # The re-driven run's binding is its own record's:
+        # the registration above is the refresh, not a
+        # re-homing — the run's session stamp stands.
+        session = resume_rec.get("session") or session
+    if resume_id is None:
+        # Repeat-failure leg (repeatcheck.dispatch_gate):
+        # a fresh local fire standing convicted by executed
+        # failures in the record store refuses here, before
+        # the birth below claims its record — the local
+        # entry's form of the dispatch path's refusal. A
+        # resume is a continuation, never a re-fire.
+        _repeat_block = lease.load_config(REPO).get("repeat_refusal")
+        _verdict, _override, _refusal = repeatcheck.dispatch_gate(
+            job_name, job, runs_dir=RUNS,
+            config=_repeat_block if isinstance(_repeat_block, dict) else None,
+            target_venue="local", target_session=session)
+        if _refusal is not None:
+            return _fail(f"job {job_name}: {_refusal}")
+    # Record birth (sync/runner/local_birth.py): the
+    # run-id resolution, the daemon-claim adoption, the
+    # birth facts and stamps, the share stamp, and the
+    # birth save, composed over the dispatch's facts.
+    rec, run_id = local_birth.birth_record(
+        job_name, job,
+        {"resume_id": resume_id, "resume_rec": resume_rec, "target_pin": target_pin,
+         "session": session, "shape_id": shape_id, "caller": caller,
+         "acquired_record": acquired["record"], "uploads": uploads,
+         "transport": local_transport.stamp_for(transport_decl),
+         "shard_stamp": shard_stamp, "seal_entry": seal_entry,
+         "union_payload": union_payload, "venue_state": venue_state,
+         "shape_entry": shape_entry},
+        _birth_seams())
+    if held_child:
+        # The admission's binding names the hold's exit
+        # session (held-state plan, step 6; dispatch's
+        # own naming at its bind): the exit was stamped
+        # at the fire-time reading, before the acquire
+        # bound, and the binding completes the face.
+        held.name_exit_session(rec, session)
+        save_record(rec)
+    if script_bytes is None:
+        script_bytes = script_path.read_bytes()
+    if resume_rec is not None and rec.get("surrogate"):
+        # A resumed run's bridge died with its launcher:
+        # stop the stale bridge the record names first.
+        surrogate_bridge.stop_bridge(REPO, rec)
+        rec.pop("surrogate", None)
+    if job.get("surrogate"):
+        # The surrogate bridge staging (sync/runner/
+        # local_surrogate.py): the bridge starts and
+        # verifies before anything launches; any failure
+        # is a dispatch refusal on the record.
+        bridge_error = local_surrogate.stage_bridge(
+            job_name, job, rec, run_id, seen, uploads, target, _surrogate_seams())
+        if bridge_error is not None:
+            print(json.dumps(local_birth.close_failed_dispatch(rec, bridge_error, caller, "surrogate bridge staging", _birth_seams()), indent=2))
+            return 1
+    # The pre-launch windows (local_prelaunch): branch
+    # drive and seed window, after birth, before launch.
+    prelaunch_error = local_prelaunch.run_prelaunch(
+        rec,
+        {"transport_decl": transport_decl, "seed": flags["seed"],
+         "seed_extra_args": seed_extra_args, "resume_rec": resume_rec,
+         "resume_id": resume_id, "target": target},
+        _prelaunch_seams())
+    if prelaunch_error is not None:
+        print(json.dumps(local_birth.close_failed_dispatch(rec, prelaunch_error, caller, "prelaunch/transport window", _birth_seams()), indent=2))
+        return 1
+    # A resumed run re-drives (the adapter clears the
+    # prior launch's artifacts first); a plain dispatch
+    # calls the launch in its standing shape.
+    if resume_rec is not None:
+        err = _launch(rec, script_bytes, target, uploads, redrive=True)
+    else:
+        err = _launch(rec, script_bytes, target, uploads)
+    if err is not None:
+        if rec.get("surrogate"):
+            surrogate_bridge.stop_bridge(REPO, rec)
+        print(json.dumps(local_birth.close_failed_dispatch(rec, err, caller, "launch upload/launch step", _birth_seams()), indent=2))
+        return 1
+    rec.update(state="running")
+    save_record(rec)
+    if flags["detach"]:
+        print(json.dumps({"run_id": run_id, "state": "running", "session": session}, indent=2))
+        return 0
+    return _wait(rec, target, int(job.get("timeout_s") or 18000), int(job.get("timeout_s") or 18000))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

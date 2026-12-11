@@ -1,0 +1,157 @@
+"""Lease unit tests: acquire_local's parity ports (venue
+parity Batch B1; census 5.9, 5.3, 1.6/5.2).
+
+The pins, against the scratch fixture repo:
+
+1. every local acquire journals one caller-claims line —
+   seam "acquire" on a registration, "adopt" on an
+   adoption — carrying the Colab journal line's fields
+   (ts, session, caller, seam);
+2. an adoption first verifies its target's transport
+   (the bind-probe analog): a transport that does not
+   answer refuses the adoption with the failure named
+   and journals nothing; a live one proceeds;
+3. a target pin (target_id) binds exactly the named
+   target — its session, its record stamp — and an
+   unknown pin refuses pin-unavailable, creating and
+   journaling nothing.
+"""
+
+import json
+
+from unit_harness import NOW, cp, lease, repo  # noqa: F401
+
+
+def _var(tmp_path, monkeypatch):
+    var = tmp_path / "var"
+    var.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("VENUE_RUNNER_VAR", str(var))
+    return var
+
+
+def _config(repo):
+    return json.loads((repo / "config" / "lease.json").read_text())
+
+
+def _write_config(repo, cfg):
+    (repo / "config" / "lease.json").write_text(json.dumps(cfg, sort_keys=True, separators=(",", ":")))
+
+
+def _claims(var):
+    path = var / "caller-claims.jsonl"
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def _plain_config(repo):
+    cfg = _config(repo)
+    cfg["venue_shapes"] = {"local": [{"id": "local", "label": "Local machine"}]}
+    _write_config(repo, cfg)
+
+
+def _bound_config(repo):
+    cfg = _config(repo)
+    cfg["venue_shapes"] = {"local": [{"id": "local", "label": "Local machine", "target": "machine-a"}]}
+    cfg["venue_targets"] = {"local": {
+        "machine-a": {"host": "a.invalid", "user": "agent", "session": "local-a"},
+        "machine-b": {"host": "b.invalid", "user": "agent", "session": "local-b"},
+    }}
+    _write_config(repo, cfg)
+
+
+def test_acquire_local_journals_created_and_adopted(repo, tmp_path, monkeypatch):
+    var = _var(tmp_path, monkeypatch)
+    _plain_config(repo)
+    out = lease.acquire_local(repo, "local", caller="alpha", hours=2, now_dt=NOW)
+    assert out["action"] == "created"
+    claims = _claims(var)
+    assert len(claims) == 1
+    assert claims[0]["session"] == "local-main"
+    assert claims[0]["caller"] == "alpha"
+    assert claims[0]["seam"] == "acquire"
+    assert claims[0]["ts"]
+    out2 = lease.acquire_local(repo, "local", caller="beta", hours=2, now_dt=NOW)
+    assert out2["action"] == "adopted"
+    claims = _claims(var)
+    assert len(claims) == 2
+    assert claims[1]["session"] == "local-main"
+    assert claims[1]["caller"] == "beta"
+    assert claims[1]["seam"] == "adopt"
+
+
+def test_adopt_over_a_dead_transport_refuses(repo, tmp_path, monkeypatch):
+    var = _var(tmp_path, monkeypatch)
+    _bound_config(repo)
+    out = lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW)
+    assert out["action"] == "created"
+    monkeypatch.setattr(lease.local_venue, "ensure_transport", lambda target: False)
+    monkeypatch.setattr(lease.local_venue, "ADOPT_ENSURE_PAUSE_S", 0)
+    out2 = lease.acquire_local(repo, "local", caller="beta", now_dt=NOW)
+    assert out2["action"] == "refused-transport"
+    assert "transport" in out2["reason"]
+    # The refusal journals no adoption, and the standing
+    # registration is untouched.
+    assert [c["seam"] for c in _claims(var)] == ["acquire"]
+    assert lease.load_record(repo, "local-a") is not None
+
+
+def test_adopt_over_a_live_transport_proceeds(repo, tmp_path, monkeypatch):
+    var = _var(tmp_path, monkeypatch)
+    _bound_config(repo)
+    out = lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW)
+    assert out["action"] == "created"
+    monkeypatch.setattr(lease.local_venue, "ensure_transport", lambda target: True)
+    out2 = lease.acquire_local(repo, "local", caller="beta", now_dt=NOW)
+    assert out2["action"] == "adopted"
+    assert [c["seam"] for c in _claims(var)] == ["acquire", "adopt"]
+
+
+def test_acquire_local_unknown_pin_refuses(repo, tmp_path, monkeypatch):
+    var = _var(tmp_path, monkeypatch)
+    _bound_config(repo)
+    out = lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW, target_id="ghost")
+    assert out["action"] == "pin-unavailable"
+    assert "ghost" in out["reason"]
+    # Nothing registered, nothing journaled: the pin is
+    # never silently substituted with the shape's binding.
+    assert lease.load_record(repo, "local-a") is None
+    assert lease.load_record(repo, "local-main") is None
+    assert _claims(var) == []
+
+
+def test_acquire_local_pin_binds_the_named_target(repo, tmp_path, monkeypatch):
+    var = _var(tmp_path, monkeypatch)
+    _bound_config(repo)
+    out = lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW, target_id="machine-b")
+    assert out["action"] == "created"
+    rec = out["record"]
+    assert rec["target"] == "machine-b"
+    assert rec["session"] == "local-b"
+    claims = _claims(var)
+    assert len(claims) == 1
+    assert claims[0]["session"] == "local-b"
+    assert claims[0]["seam"] == "acquire"
+
+
+def test_adopt_over_a_flapping_transport_retries_the_ensure(repo, tmp_path, monkeypatch):
+    """Route cure, second leg: the adoption
+    ensure is consulted under a bounded retry — a route
+    whose establishment flaps at minute scale answers
+    False inside the window and True on the next ensure,
+    and the adoption takes the second answer instead of
+    refusing on the first."""
+    var = _var(tmp_path, monkeypatch)
+    _bound_config(repo)
+    out = lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW)
+    assert out["action"] == "created"
+    answers = iter([False, False, True])
+    calls = []
+    def flaky(target):
+        calls.append(target)
+        return next(answers)
+    monkeypatch.setattr(lease.local_venue, "ensure_transport", flaky)
+    monkeypatch.setattr(lease.local_venue, "ADOPT_ENSURE_PAUSE_S", 0)
+    out2 = lease.acquire_local(repo, "local", caller="beta", now_dt=NOW)
+    assert out2["action"] == "adopted"
+    assert len(calls) == 3

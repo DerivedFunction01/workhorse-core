@@ -1,0 +1,13 @@
+{
+ "caller": "workhorse",
+ "name": "auth-bridge-probe",
+ "outputs": [],
+ "script": "run.sh",
+ "shape": "local",
+ "timeout_s": 900,
+ "uploads": [],
+ "venue": "local",
+ "surrogate": {
+  "credential": "llm-provider"
+ }
+}

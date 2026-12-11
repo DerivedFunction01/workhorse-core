@@ -1,0 +1,100 @@
+{
+  "run_id": "specimen-ci-cobalt-price-20260806T120033Z",
+  "job": "specimen-ci-cobalt-price",
+  "shape": "cpu-highram",
+  "state": "failed",
+  "started_at": "2026-08-06T12:00:33.763105+00:00",
+  "resumed": true,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T12:14:40.809903+00:00",
+  "venue": "colab",
+  "session_pin": "quiet-ridge-11",
+  "lease_action": "adopted",
+  "health_degraded": true,
+  "session": "quiet-ridge-11",
+  "launch_phase": "launching",
+  "resumed_at": "2026-08-06T12:09:15.859118+00:00",
+  "remote_out": "specimen-ci-cobalt-price-out-specimen-ci-cobalt-price-20260806T120033Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T12:11:37.491664+00:00",
+  "launch_unconfirmed_at": "2026-08-06T12:13:51.383781+00:00",
+  "last_poll_error": "checkpoint poll timed out at 2026-08-06T12:13:51.383734+00:00",
+  "collector_at": "2026-08-06T12:14:57.540101+00:00",
+  "collector": "specimen:specimen-lane",
+  "detached_launch": true,
+  "usage_before": "Current balance: 208.83 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "output_name_warnings": [
+    {
+      "name": "cobalt-parta.json",
+      "shared_with": "specimen-ci-cobalt-price-20260806T114515Z"
+    },
+    {
+      "name": "cobalt-price-log.txt",
+      "shared_with": "specimen-ci-cobalt-price-20260806T114515Z"
+    },
+    {
+      "name": "cobalt-price-result.json",
+      "shared_with": "specimen-ci-cobalt-price-20260806T114515Z"
+    },
+    {
+      "name": "cobalt-price.json",
+      "shared_with": "specimen-ci-cobalt-price-20260806T114515Z"
+    },
+    {
+      "name": "extract-b-cur.json",
+      "shared_with": "specimen-ci-cobalt-price-20260806T114515Z"
+    },
+    {
+      "name": "extract-d-cur.json",
+      "shared_with": "specimen-ci-cobalt-price-20260806T114515Z"
+    }
+  ],
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "misplaced_outputs": [
+    {
+      "name": "cobalt-parta.json",
+      "path": "/content/cobalt-parta.json",
+      "bytes": 15240,
+      "mtime": 1786013253.4373386,
+      "fresh": false,
+      "collected": false
+    },
+    {
+      "name": "cobalt-price-log.txt",
+      "path": "/content/cobalt-price-log.txt",
+      "bytes": 196,
+      "mtime": 1786018304.4367955,
+      "fresh": true,
+      "contended": true,
+      "contended_with": "specimen-ci-cobalt-price-20260806T114515Z",
+      "collected": false
+    },
+    {
+      "name": "cobalt-price-result.json",
+      "path": "/content/cobalt-price-result.json",
+      "bytes": 158,
+      "mtime": 1786018304.4367955,
+      "fresh": true,
+      "contended": true,
+      "contended_with": "specimen-ci-cobalt-price-20260806T114515Z",
+      "collected": false
+    }
+  ],
+  "missing_outputs": [
+    "cobalt-price.json",
+    "cobalt-parta.json",
+    "extract-b-cur.json",
+    "extract-d-cur.json",
+    "cobalt-price-log.txt",
+    "cobalt-price-result.json"
+  ],
+  "finished_at": "2026-08-06T12:15:52.895336+00:00",
+  "error": "job payload exited 1",
+  "pulled": [],
+  "usage_after": "Current balance: 208.74 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "failed",
+  "terminal_event_at": "2026-08-06T12:15:53.008932+00:00"
+}

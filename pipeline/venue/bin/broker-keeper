@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Broker keeper: the venue HostBroker's standing keeper.
+
+Usage: broker-keeper [--venue-root PATH] [--bundle-dir PATH]
+
+The argv is a declared surface on the unified argument
+contract (pipeline/platform/argv.py): an unknown flag, a
+missing value, or a surplus positional is a loud usage
+refusal (exit 2), never silently ignored.
+
+The host-local HostBroker on local-main serves every
+brokered fetch on the fleet from a home (venue-broker/ in
+the venue home) that stands as an ordinary directory in a
+tree walked by sweeps, trims, and cleanups — on 2026-12-07
+it was deleted entire under its live process and every
+brokered fetch died at connect until a human restored it.
+This keeper is the self-managing cure, in the beacon
+family's form (cf. bin/local-fwd-beacon): run from a shell
+with live venue access on a cadence, it probes the broker
+(socket stands, the pid file's resident is alive, and a
+healthcheck fetch over the socket answers); a healthy
+broker is a verdict line and nothing more. An unhealthy
+one is restored in the same pass: the bundle of record
+(its manifest, broker-bundle.json in the bundle
+directory, names the file set and the restored
+package's module paths — deployment data, never
+tracked literals) is mirrored to the venue
+staging (broker-restore/) wherever it is missing or
+digest-stale, the generalized restore
+(adapters/local/broker-restore.sh) rebuilds the home and
+relaunches, and the pass re-probes. One JSON verdict goes
+to stdout; the exit code is 0 only when the broker probes
+healthy after the pass. No agent sits in the loop.
+"""
+
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _load  # noqa: E402
+
+lease = _load._exec_package("lease", _load.REPO / "sync" / "lease")
+local_venue = lease.local_venue
+
+_argv = _load._exec("platform_argv", _load.REPO.parent / "platform" / "argv.py")
+
+DECLARATION = {
+    "name": "broker-keeper",
+    "summary": "Probe the venue HostBroker; restore its home from the bundle of record and relaunch when the probe fails.",
+    "flags": {
+        "venue-root": {"takes_value": True, "help": "venue repo root (default: this repo)"},
+        "bundle-dir": {"takes_value": True, "help": "the bundle of record's directory (default: $HOME/workspace/scratch-broker-restore)"},
+    },
+}
+
+BROKER_SESSION = "local-main"
+MANIFEST_NAME = "broker-bundle.json"
+RESTORE_ASSET = "broker-restore.sh"  # adapters/local/, shipped as restore.sh
+
+
+def _load_manifest(bundle_dir: Path) -> "dict | None":
+    """The bundle of record's manifest: the file set and
+    the restored package's module paths are deployment
+    data named by the bundle itself (broker-bundle.json
+    in the bundle directory). A missing or malformed
+    manifest is the unconfigured state, never a crash."""
+    try:
+        data = json.loads((bundle_dir / MANIFEST_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not data.get("files"):
+        return None
+    return data
+
+
+def _probe_script(manifest: dict) -> str:
+    """The venue-side healthcheck probe, built from the
+    manifest's module paths: the restored package's own
+    client fetches its healthcheck URL over the socket."""
+    return f"""set -u
+DST="$HOME/venue-broker"
+[ -S "$DST/broker.sock" ] || {{ echo "BROKER-DOWN socket-missing"; exit 0; }}
+pid="$(cat "$DST/broker.pid" 2>/dev/null || true)"
+case "$pid" in *[!0-9]*|"") echo "BROKER-DOWN pid-file-unreadable"; exit 0 ;; esac
+kill -0 "$pid" 2>/dev/null || {{ echo "BROKER-DOWN resident-dead"; exit 0; }}
+timeout 60 python3 - "$DST" <<'PYEOF'
+import importlib
+import sys
+from pathlib import Path
+dst = Path(sys.argv[1])
+sys.path.insert(0, str(dst / "pylibs"))
+sys.path.insert(0, str(dst / "pkg"))
+try:
+    client_mod = importlib.import_module("{manifest["probe_client_module"]}")
+    broker_mod = importlib.import_module("{manifest["probe_broker_module"]}")
+    client = client_mod.{manifest["probe_client_class"]}(dst / "broker.sock")
+    res = client.fetch(getattr(broker_mod, "{manifest.get("probe_url_attr", "HEALTHCHECK_URL")}"))
+    ok = isinstance(res, dict) and bool(res.get("status"))
+except Exception:
+    ok = False
+print("BROKER-HEALTHY" if ok else "BROKER-DOWN healthcheck-failed")
+PYEOF
+"""
+
+RESTORE_RUN = "bash $HOME/broker-restore/restore.sh"
+
+
+def _parse(argv: list[str]) -> dict:
+    return _argv.parse(DECLARATION, list(argv))
+
+
+CONNECT_TIMEOUT_S = 90
+# The keeper's connect patience: the shared ssh_args bound
+# (20s) prices an idle venue's banner, but under sustained
+# load the banner through the tunnel runs past it (measured
+# ~52s on 2026-12-07, when a 20s probe read a live broker
+# as down). The keeper's legs carry the wider bound; the
+# shared helper's own bound is the runner's to widen.
+
+
+def _keeper_ssh_args(repo: Path, target: dict) -> list[str]:
+    """ssh_args with the connect bound raised to the
+    keeper's patience: the option pair is replaced in
+    place, the rest of the argv is the shared form."""
+    args = local_venue.ssh_args(repo, target)
+    out: list[str] = []
+    i = 0
+    while i < len(args):
+        if args[i] == "-o" and i + 1 < len(args) and args[i + 1].startswith("ConnectTimeout="):
+            out += ["-o", f"ConnectTimeout={CONNECT_TIMEOUT_S}"]
+            i += 2
+        else:
+            out.append(args[i])
+            i += 1
+    return out
+
+
+def _ssh(repo: Path, target: dict, script: str, timeout: int) -> tuple[int, str]:
+    proc = subprocess.run(
+        _keeper_ssh_args(repo, target) + [script],
+        capture_output=True, text=True, timeout=timeout)
+    return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+
+
+def _scp(repo: Path, target: dict, local: Path, remote_path: str) -> bool:
+    args = ["scp", "-o", "BatchMode=yes",
+            "-o", f"ConnectTimeout={CONNECT_TIMEOUT_S}",
+            "-o", "StrictHostKeyChecking=accept-new"]
+    if target.get("port"):
+        args += ["-P", str(target["port"])]
+    if target.get("identity_file"):
+        args += ["-i", str(target["identity_file"])]
+    args += [str(local), f"{target['user']}@{target['host']}:{remote_path}"]
+    for _attempt in (1, 2):
+        proc = subprocess.run(args, capture_output=True, text=True, timeout=300)
+        if proc.returncode == 0:
+            return True
+    return False
+
+
+def _probe_once(repo: Path, target: dict, probe_script: str) -> tuple[bool, str]:
+    try:
+        _rc, out = _ssh(repo, target, probe_script, timeout=300)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return False, f"probe-unreachable: {exc.__class__.__name__}"
+    for line in out.splitlines():
+        if line.startswith("BROKER-HEALTHY"):
+            return True, "healthy"
+        if line.startswith("BROKER-DOWN"):
+            return False, line.split(" ", 1)[1] if " " in line else "down"
+    return False, "probe-unreadable"
+
+
+def _probe(repo: Path, target: dict, probe_script: str) -> tuple[bool, str]:
+    """One probe, retried once when it produced no answer:
+    an unreadable or unreachable probe is a transport
+    reading, not a broker verdict — under load it is the
+    tunnel's banner latency, and a live broker must not be
+    restored (or reported down) on it. A BROKER-DOWN line
+    is an answer and is never retried."""
+    healthy, reason = _probe_once(repo, target, probe_script)
+    if healthy or not (reason == "probe-unreadable"
+                       or reason.startswith("probe-unreachable")):
+        return healthy, reason
+    return _probe_once(repo, target, probe_script)
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _mirror(repo: Path, target: dict, bundle_dir: Path,
+            restore_asset: Path, manifest: dict) -> tuple[bool, list[str]]:
+    """Ship every bundle file whose venue copy is missing or
+    digest-stale; returns (ok, shipped names)."""
+    wanted: dict[str, Path] = {name: bundle_dir / name for name in manifest["files"]}
+    wanted[MANIFEST_NAME] = bundle_dir / MANIFEST_NAME
+    wanted["restore.sh"] = restore_asset
+    for name, path in wanted.items():
+        if not path.is_file():
+            return False, [f"bundle-incomplete: {name} missing at {path}"]
+    try:
+        _rc, out = _ssh(
+            repo, target,
+            "mkdir -p $HOME/broker-restore && cd $HOME/broker-restore && "
+            f"sha256sum {' '.join(wanted)} 2>/dev/null || true",
+            timeout=300)
+    except (subprocess.TimeoutExpired, OSError):
+        return False, ["mirror-unreachable"]
+    venue_digests = {}
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) == 2:
+            venue_digests[parts[1].lstrip("*")] = parts[0]
+    shipped = []
+    for name, path in wanted.items():
+        if venue_digests.get(name) != _sha256(path):
+            if not _scp(repo, target, path, f"broker-restore/{name}"):
+                return False, shipped + [f"ship-failed: {name}"]
+            shipped.append(name)
+    return True, shipped
+
+
+def _restore(repo: Path, target: dict) -> tuple[bool, str]:
+    try:
+        rc, out = _ssh(repo, target, RESTORE_RUN, timeout=420)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return False, f"restore-unreachable: {exc.__class__.__name__}"
+    tail = out.strip().splitlines()[-1] if out.strip() else ""
+    return rc == 0 and "socket stands" in out, tail
+
+
+def keeper_pass(repo: Path, target: dict, bundle_dir: Path,
+                restore_asset: Path) -> dict:
+    manifest = _load_manifest(bundle_dir)
+    if manifest is None:
+        return {"broker": "unconfigured",
+                "note": f"no bundle manifest at {bundle_dir / MANIFEST_NAME}"}
+    probe_script = _probe_script(manifest)
+    healthy, reason = _probe(repo, target, probe_script)
+    if healthy:
+        return {"broker": "healthy", "probe": reason}
+    ok, shipped = _mirror(repo, target, bundle_dir, restore_asset, manifest)
+    if not ok:
+        return {"broker": "down", "probe": reason, "mirror": shipped}
+    restored, tail = _restore(repo, target)
+    if not restored:
+        return {"broker": "down", "probe": reason, "shipped": shipped,
+                "restore": tail}
+    healthy_after, reason_after = _probe(repo, target, probe_script)
+    return {"broker": "restored" if healthy_after else "down",
+            "probe": reason, "shipped": shipped,
+            "probe_after": reason_after}
+
+
+def main(argv: list[str]) -> int:
+    try:
+        parsed = _parse(argv)
+    except _argv.UsageError as exc:
+        print(f"broker-keeper: {exc}", file=sys.stderr)
+        print(_argv.help_text(DECLARATION), file=sys.stderr, end="")
+        return _argv.USAGE_EXIT
+    if "help" in parsed:
+        print(parsed["help"], end="")
+        return 0
+    repo = _load.REPO
+    if parsed["flags"].get("venue-root"):
+        repo = Path(parsed["flags"]["venue-root"]).resolve()
+    bundle_dir = (Path.home() / "workspace" / "scratch-broker-restore")
+    if parsed["flags"].get("bundle-dir"):
+        bundle_dir = Path(parsed["flags"]["bundle-dir"]).resolve()
+    restore_asset = repo / "adapters" / "local" / RESTORE_ASSET
+    targets = local_venue.local_targets(repo)
+    target = None
+    for tid, candidate in targets.items():
+        if candidate.get("session") == BROKER_SESSION:
+            target = candidate
+            break
+    if target is None:
+        print(json.dumps({"broker": "unconfigured",
+                          "note": f"no local target with session {BROKER_SESSION}"}))
+        return 0
+    verdict = keeper_pass(repo, target, bundle_dir, restore_asset)
+    print(json.dumps(verdict))
+    return 0 if verdict["broker"] in ("healthy", "restored", "unconfigured") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

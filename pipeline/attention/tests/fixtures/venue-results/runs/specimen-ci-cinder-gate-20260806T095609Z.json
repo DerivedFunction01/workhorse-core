@@ -1,0 +1,100 @@
+{
+  "run_id": "specimen-ci-cinder-gate-20260806T095609Z",
+  "job": "specimen-ci-cinder-gate",
+  "shape": "cpu-highram",
+  "state": "failed",
+  "started_at": "2026-08-06T09:56:09.667899+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T10:08:53.373581+00:00",
+  "venue": "colab",
+  "session_pin": "quiet-ridge-11",
+  "lease_action": "adopted",
+  "health_degraded": true,
+  "session": "quiet-ridge-11",
+  "launch_phase": "launched",
+  "remote_out": "specimen-ci-cinder-gate-out-specimen-ci-cinder-gate-20260806T095609Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T10:00:32.881805+00:00",
+  "launch_confirmed_at": "2026-08-06T10:02:01.346691+00:00",
+  "collector_at": "2026-08-06T10:09:14.987396+00:00",
+  "collector": "specimen:specimen-lane",
+  "measured_shape": {
+    "nproc": 8,
+    "mem_total_bytes": 54750392320,
+    "mem_limit_bytes": null,
+    "cpu_limit": null,
+    "at": "2026-08-06T10:02:01.346691+00:00"
+  },
+  "detached_launch": true,
+  "usage_before": "Current balance: 212.26 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "pulled": [
+    {
+      "path": "cinder-gate-out.json",
+      "bytes": 1146,
+      "sha256": "9269c2dd78da408f14ba5eac3fa9cc69ddd91d2ee8deb7dd1d68adea67df2d05",
+      "route": "misplaced"
+    },
+    {
+      "path": "cinder-gate-log.txt",
+      "bytes": 41570,
+      "sha256": "16104e08beb113bcc48f1a96e81848b754e56c33e3a9af9b5b88f06fd0f8252e",
+      "route": "misplaced"
+    },
+    {
+      "path": "cinder-gate-result.json",
+      "bytes": 1673,
+      "sha256": "8c0ddcb55874b7a5621443788b10452d324b6fe21d39f4827dda3c090e1029b7",
+      "route": "misplaced"
+    },
+    {
+      "path": "cinder-gate-check.txt",
+      "bytes": 450,
+      "sha256": "339510b2e53be91e9cc8662a7709fdbe70857dcb81bcfcd527c22b79a95df75d",
+      "route": "misplaced"
+    }
+  ],
+  "misplaced_outputs": [
+    {
+      "name": "cinder-gate-out.json",
+      "path": "/content/cinder-gate-out.json",
+      "bytes": 1146,
+      "mtime": 1786010491.5338373,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "cinder-gate-log.txt",
+      "path": "/content/cinder-gate-log.txt",
+      "bytes": 41570,
+      "mtime": 1786010491.5338373,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "cinder-gate-result.json",
+      "path": "/content/cinder-gate-result.json",
+      "bytes": 1673,
+      "mtime": 1786010491.5338373,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "cinder-gate-check.txt",
+      "path": "/content/cinder-gate-check.txt",
+      "bytes": 450,
+      "mtime": 1786010491.5328374,
+      "fresh": true,
+      "collected": true
+    }
+  ],
+  "finished_at": "2026-08-06T10:10:38.338438+00:00",
+  "error": "job payload exited 1",
+  "usage_after": "Current balance: 211.99 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "failed",
+  "terminal_event_at": "2026-08-06T10:10:38.872876+00:00"
+}

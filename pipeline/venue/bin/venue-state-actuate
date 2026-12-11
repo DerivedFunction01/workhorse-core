@@ -1,0 +1,513 @@
+#!/usr/bin/env python3
+"""Venue-state actuator: the reap half of the venue-state
+mechanism.
+
+Usage: venue-state-actuate [--target TARGET ...] [--once] [--var-dir PATH]
+
+The argv is a declared surface on the unified argument
+contract (pipeline/platform/argv.py): an unknown flag, a
+missing value, or a surplus positional is a loud usage
+refusal (exit 2), never silently ignored.
+
+One pass per invocation — a cron in the sampler's family
+supplies the cadence. Each pass, per target — a local
+target or a Colab session (venue unification, W4: the
+actuator iterates both venue kinds) — read the venue's
+state file (var/venue-state-<target>.json, written by
+bin/venue-state-sample for the local targets, and by the
+lease reap pass for the Colab sessions), take the reap
+decisions the actuator leaf licenses from it
+(sync/runner/venue_actuate.py — a wedged verdict, or a
+live tree past its record's timeout), and execute each
+reap over the venue's own channel:
+
+- Local: one SSH exec whose payload sweeps the run's
+  whole match (the root's tree, its process group, and
+  every process naming the run dir — a tree can outlive
+  its root, reparented to init and invisible to a
+  root-pid read), TERMs it, waits the grace, KILLs
+  survivors, and writes the exit file (143) only after
+  verifying no process still names the run dir. A
+  verified reap settles the record through the runner's
+  shared local finalize — the poll path's own seam. A
+  run whose record declares a heartbeat is checked by
+  the payload before any signal: a heartbeat fresh
+  inside its window holds the reap, the pass stamps the
+  record's heartbeat_at / last_evidence_at (and its
+  heartbeat_progress, when the reading carries one)
+  from the payload's reading, and nothing settles — the
+  Colab leg's hold, on this venue's own channel.
+- Colab (sync/runner/colab_actuate.py): the decisions
+  read pidless (a Colab state file carries no process
+  table); the reap is an in-session payload through the
+  CLI funnel whose selection is the launch stamp's own
+  (the run's directories scope the kill), and the settle
+  terminalizes from the reader's state through
+  records.mark_terminal — never the local finalize,
+  whose exit file this venue does not have.
+
+Either venue: the decision's evidence (the verdict and
+the two CPU samples) is stamped on the settled record as
+`reaped`; that stamp plus the liveness checker's
+escalation surface is the owning lane's notification. A
+reap that leaves a survivor settles nothing and is
+reported as held. A run whose caller's program stands
+under a reap suspension (venue_actuate's declaration) is
+never reaped: the pass reports it reap-suspended with
+the reason it would have decided, and nothing settles —
+classification and sampling for the population continue
+unchanged; only the kill is held. A wedged decision on
+either venue additionally requires corroborating death
+evidence from a fresh face (venue_actuate's seam): the
+local pass takes one fresh sampler probe of the target
+when a wedged candidate stands — a candidate standing
+in the fresh table reads its root's liveness, one
+absent from it reads its run directory gone — and a
+candidate the seam withholds is reported
+reap-uncorroborated with how its face read, and nothing
+settles. An unread probe corroborates nothing.
+
+A state file that is absent or stale licenses nothing: the
+sampler's freshness is the actuator's licence, and a dark
+surface reaps nothing. Exit 1 is reserved for this tool's
+own defects; one JSON line per target goes to stdout.
+
+The rebind ride (reaper self-healing plan): on a full
+pass, before the target loop, every standing Colab lease
+identity with no current rebind record gets its rebind
+(sync/lease/lifecycle/reap_rebind.py — liveness, settle
+coverage, the cured classifier, the GitHub plant, the
+evidence-keyed suspension re-read, self-verified before
+coverage arms); its findings print as their own lines. A
+session whose standing rebind record leaves reap
+DISARMED is skipped in the target loop and reported
+reap-disarmed-rebind — the disarm is read on every pass,
+the rebind itself runs on the full pass only, like the
+results-branch retirement below.
+"""
+
+import importlib
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _load  # noqa: E402
+
+_argv = _load.platform_argv()
+
+DECLARATION = {
+    "name": "venue-state-actuate",
+    "summary": "Reap wedged and timed-out job trees on each venue — local targets and Colab sessions — from its state file, settling their records with the samples as evidence.",
+    "flags": {
+        "target": {
+            "takes_value": True,
+            "repeatable": True,
+            "help": "local target or Colab session to act on (repeatable; default: every configured local target and every Colab session with a state file)",
+        },
+        "once": {
+            "help": "single pass (the only form; the calling cron supplies the cadence)"
+        },
+        "var-dir": {
+            "takes_value": True,
+            "help": "state directory (default: the runner var dir)",
+        },
+    },
+}
+
+# One reap exec's bound: the payload's TERM grace is ~8 s
+# with a KILL and two table reads behind it; a venue that
+# cannot answer inside this bound is unread for this pass,
+# and an unread reap is a hold, never a settle.
+REAP_TIMEOUT_S = 90
+
+# The state file's freshness licence for acting at all:
+# two sampler cycles plus slack. (The leaf's own freshness
+# bound governs the refusal/share legs; a reap acts on a
+# wedged verdict, which the sampler reached over two
+# samples already, so this entry's bound is the looser one
+# — and still minutes, never hours.)
+ACTUATE_FRESH_S = 600
+
+
+def _load_runner_modules():
+    """The runner package and the leaves this entry drives,
+    loaded through the one bin loader (the sampler entry's
+    form): a tree without a leaf fails as this tool's
+    defect with the module named."""
+    _load.sync("runner")
+    return {
+        "actuate": importlib.import_module("runner.venue_actuate"),
+        "colab_actuate": importlib.import_module("runner.colab_actuate"),
+        "records": importlib.import_module("runner.records"),
+        "sample": importlib.import_module("runner.venue_sample"),
+        "results_lifecycle": importlib.import_module("runner.results_lifecycle"),
+        "sweep": importlib.import_module("runner.sweep"),
+        "foundation": importlib.import_module("runner.foundation"),
+    }
+
+
+def _execute_reap(mods, local_venue, repo, target, decision, rec=None):
+    """Run one reap payload and return its parsed verdict,
+    or None when the exec never produced one (transport
+    down, timeout, unparseable output). The record's
+    heartbeat declaration rides into the payload (the
+    Colab leg's write_reap_payload form: rec.get reads,
+    stamped on the record at launch) — the payload stats
+    it venue-side before it signals anything."""
+    if not local_venue.ensure_transport(target):
+        return None
+    rec = rec or {}
+    args = local_venue.ssh_args(repo, target)
+    args.append(
+        mods["actuate"].build_reap_command(
+            decision["run_id"],
+            decision["root_pid"],
+            heartbeat=rec.get("heartbeat"),
+            heartbeat_max_age_s=rec.get("heartbeat_max_age_s"),
+            remote_out=rec.get("remote_out"),
+        )
+    )
+    try:
+        proc = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            timeout=REAP_TIMEOUT_S,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    return mods["actuate"].parse_reap_output(proc.stdout)
+
+
+def _settle(mods, decision, exit_code):
+    """Settle one reaped run's record through the shared
+    local finalize (the poll path's seam: terminal state
+    from the exit code, the one terminal event), then stamp
+    the reap evidence — the verdict, the two CPU samples,
+    the age and the timeout it was judged against — as the
+    record's `reaped` block, the owning lane's notification
+    on the record face. Returns the settled state, or None
+    when the record already stands terminal (settled
+    elsewhere between the state write and this pass)."""
+    rec = mods["records"].load_run_record(decision["run_id"])
+    if rec is None or rec.get("state") in mods["records"].TERMINAL_STATES:
+        return None
+    reading = {
+        "exit_code": exit_code,
+        "output_tail": "",
+        "finished_at": mods["foundation"].now(),
+    }
+    state = mods["sweep"].finalize_local_record(rec, reading)
+    rec = mods["records"].load_run_record(decision["run_id"]) or rec
+    rec["reaped"] = {
+        "reason": decision["reason"],
+        "at": mods["foundation"].now(),
+        "exit_code": exit_code,
+        **decision["evidence"],
+    }
+    mods["records"].save_record(rec)
+    return state
+
+
+def _hold_heartbeat(mods, decision, parsed):
+    """Bookkeep one heartbeat-held reap: the payload
+    proved life venue-side at the moment of the kill, so
+    nothing settles — the proof stamps the record's
+    evidence clocks (heartbeat_at from the payload's own
+    mtime reading, last_evidence_at at the pass's now,
+    and heartbeat_progress when the reading carried the
+    payload's progress), so the next samples read the run
+    advancing and the frozen-evidence verdict clears on
+    its own. The Colab pass's bookkeeping
+    (colab_actuate.pass_session), on the local record.
+    Returns False when the record already stands terminal
+    (settled elsewhere between the state write and this
+    pass) — the pass then reports it already-terminal,
+    like the settle leg."""
+    rec = mods["records"].load_run_record(decision["run_id"])
+    if rec is None or rec.get("state") in mods["records"].TERMINAL_STATES:
+        return False
+    mtime = parsed.get("heartbeat_mtime")
+    if mtime is not None:
+        rec["heartbeat_at"] = datetime.fromtimestamp(
+            float(mtime), tz=timezone.utc
+        ).isoformat()
+    if parsed.get("heartbeat_progress") is not None:
+        rec["heartbeat_progress"] = parsed["heartbeat_progress"]
+    rec["last_evidence_at"] = mods["foundation"].now()
+    mods["records"].save_record(rec)
+    return True
+
+
+def _fresh_faces(mods, local_venue, repo, target, state, records_by_run_id):
+    """The corroboration faces for one target's wedged
+    candidates: one fresh probe of the venue — the
+    sampler's own payload, over the target's transport —
+    parsed into a face per candidate. A candidate standing
+    in the fresh table reads its root's liveness; a
+    candidate absent from it reads its run directory gone
+    (the probe lists only run dirs carrying their root.pid
+    stamp, so an absent candidate's tree no longer stands
+    as the sampler reads trees). No candidate, no probe;
+    an unread probe (transport down, timeout, a failed
+    exec) leaves every face absent, and an absent face
+    corroborates nothing — the decision seam withholds."""
+    candidates = []
+    for job in state.get("jobs", []):
+        run_id = job.get("run_id")
+        if (
+            run_id is None
+            or job.get("verdict") != "wedged"
+            or not job.get("tree_alive")
+        ):
+            continue
+        rec = records_by_run_id.get(run_id) or {}
+        if rec.get("state") in mods["records"].TERMINAL_STATES:
+            continue
+        candidates.append(run_id)
+    if not candidates:
+        return {}
+    if not local_venue.ensure_transport(target):
+        return {}
+    args = local_venue.ssh_args(repo, target)
+    args.append(mods["sample"].build_probe_command())
+    try:
+        proc = subprocess.run(
+            args, capture_output=True, text=True, timeout=REAP_TIMEOUT_S
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    if proc.returncode != 0:
+        return {}
+    fresh = mods["sample"].parse_sample(
+        proc.stdout, state.get("venue") or "", mods["foundation"].now()
+    )
+    by_id = {job.get("run_id"): job for job in fresh.get("jobs", [])}
+    faces = {}
+    for run_id in candidates:
+        row = by_id.get(run_id)
+        if row is None:
+            faces[run_id] = {"root_pid_alive": None, "run_dir_present": False}
+        else:
+            faces[run_id] = {
+                "root_pid_alive": bool(row.get("tree_alive")),
+                "run_dir_present": True,
+            }
+    return faces
+
+
+def _pass_target(target_id, target, repo, var_dir, mods, local_venue) -> dict:
+    """Act on one target's state file. Returns the pass's
+    report line. Raises on this tool's own defects."""
+    actuate = mods["actuate"]
+    state = actuate.load_state(var_dir, target_id)
+    if state is None:
+        return {"target": target_id, "action": "no-state"}
+    sampled = actuate.epoch(state.get("sampled_at"))
+    if sampled is None or time.time() - sampled > ACTUATE_FRESH_S:
+        return {"target": target_id, "action": "stale-state"}
+    records_by_run_id = {}
+    for job in state.get("jobs", []):
+        run_id = job.get("run_id")
+        if run_id is not None:
+            records_by_run_id[run_id] = mods["records"].load_run_record(run_id) or {}
+    corroboration = _fresh_faces(
+        mods, local_venue, repo, target, state, records_by_run_id
+    )
+    decisions, suspended, uncorroborated = actuate.reap_decisions(
+        state, records_by_run_id, now_epoch=time.time(), corroboration=corroboration
+    )
+    results = []
+    for entry in suspended:
+        results.append(
+            {
+                "run_id": entry["run_id"],
+                "action": "reap-suspended",
+                "caller": entry["caller"],
+                "reason": entry["reason"],
+            }
+        )
+    for entry in uncorroborated:
+        results.append(
+            {
+                "run_id": entry["run_id"],
+                "action": "reap-uncorroborated",
+                "caller": entry["caller"],
+                "reason": entry["reason"],
+                "face": entry["face"],
+            }
+        )
+    for decision in decisions:
+        rec = records_by_run_id.get(decision["run_id"]) or {}
+        parsed = _execute_reap(mods, local_venue, repo, target, decision, rec)
+        if parsed and parsed.get("held_heartbeat"):
+            held = _hold_heartbeat(mods, decision, parsed)
+            results.append(
+                {
+                    "run_id": decision["run_id"],
+                    "action": "reap-held-heartbeat" if held else "already-terminal",
+                    "reason": decision["reason"],
+                    "heartbeat_mtime": parsed.get("heartbeat_mtime"),
+                }
+            )
+            continue
+        action, detail = actuate.settle_action(parsed)
+        if action == "settle":
+            settled = _settle(mods, decision, detail)
+            results.append(
+                {
+                    "run_id": decision["run_id"],
+                    "action": "reaped" if settled else "already-terminal",
+                    "reason": decision["reason"],
+                    "exit_code": detail,
+                }
+            )
+        else:
+            results.append(
+                {
+                    "run_id": decision["run_id"],
+                    "action": "reap-held",
+                    "reason": decision["reason"],
+                    "survivors": detail,
+                }
+            )
+    return {"target": target_id, "state": state.get("state"), "reaps": results}
+
+
+def main(argv: list[str]) -> int:
+    try:
+        parsed = _argv.parse(DECLARATION, list(argv))
+    except _argv.UsageError as exc:
+        print(f"venue-state-actuate: {exc}", file=sys.stderr)
+        print(_argv.help_text(DECLARATION), file=sys.stderr, end="")
+        return _argv.USAGE_EXIT
+    if "help" in parsed:
+        print(parsed["help"], end="")
+        return 0
+    repo = _load.REPO
+    lease = _load.sync("lease")
+    local_venue = lease.local_venue
+    if parsed["flags"].get("var-dir"):
+        var_dir = Path(parsed["flags"]["var-dir"])
+    else:
+        var_dir = Path(os.environ.get("VENUE_RUNNER_VAR", repo / "var"))
+    try:
+        mods = _load_runner_modules()
+    except Exception as exc:
+        print(
+            f"venue-state-actuate: cannot load the runner modules: {exc}",
+            file=sys.stderr,
+        )
+        return 1
+    targets_by_id = local_venue.local_targets(repo)
+    sessions = mods["colab_actuate"].colab_state_sessions(var_dir, set(targets_by_id))
+    known = sorted(targets_by_id) + sessions
+    targets = parsed["flags"].get("target") or known
+    unknown = [t for t in targets if t not in known]
+    if unknown:
+        print(
+            f"venue-state-actuate: unknown target(s) {unknown}; "
+            f"configured local targets: {sorted(targets_by_id)}; "
+            f"Colab sessions with a state file: {sessions}",
+            file=sys.stderr,
+        )
+        return _argv.USAGE_EXIT
+    defect = False
+    # The rebind ride: first-sight rebinds for standing
+    # Colab lease identities, on the full pass only (a
+    # --target invocation stays scoped to its target, as
+    # the retirement pass below does). The production
+    # seams are bin/venue-reap-rebind's own wiring, loaded
+    # by path (the _load.venue_run form). A rebind that
+    # cannot run is an error line of the target's shape
+    # and never breaks the reap pass; the disarm read
+    # below stands on every pass, scoped or full.
+    reap_rebind = lease.reap_rebind
+    if not parsed["flags"].get("target"):
+        try:
+            import importlib.util
+            from importlib.machinery import SourceFileLoader
+
+            if parsed["flags"].get("var-dir"):
+                os.environ["VENUE_RUNNER_VAR"] = parsed["flags"]["var-dir"]
+
+            rebind_bin = importlib.util.module_from_spec(
+                importlib.util.spec_from_loader(
+                    "venue_reap_rebind_bin",
+                    SourceFileLoader(
+                        "venue_reap_rebind_bin", str(_load.BIN / "venue-reap-rebind")
+                    ),
+                )
+            )
+            rebind_bin.__spec__.loader.exec_module(rebind_bin)
+            for record in reap_rebind.ensure_rebound(
+                repo,
+                trigger="venue-state-actuate first sight",
+                seams=rebind_bin.production_seams(repo),
+            ):
+                print(
+                    json.dumps(
+                        {
+                            "target": record["session"],
+                            "action": "rebind",
+                            "generation": record["generation"],
+                            "coverage": record["coverage"],
+                            "failed_leg": record["failed_leg"],
+                            "plant": record["legs"]["git_plant"]["standing"],
+                        }
+                    )
+                )
+        except Exception as exc:
+            defect = True
+            print(json.dumps({"target": "rebind", "action": "error", "error": str(exc)}))
+    try:
+        disarmed = reap_rebind.disarmed_sessions(repo)
+    except Exception:  # noqa: BLE001 — an unread disarm set disarms nothing
+        disarmed = set()
+    for target_id in targets:
+        try:
+            if target_id not in targets_by_id and target_id in disarmed:
+                report = {"target": target_id, "action": "reap-disarmed-rebind"}
+            elif target_id in targets_by_id:
+                report = _pass_target(
+                    target_id, targets_by_id[target_id], repo, var_dir, mods, local_venue
+                )
+            else:
+                report = mods["colab_actuate"].pass_session(
+                    target_id, var_dir, now_epoch=time.time()
+                )
+        except Exception as exc:
+            defect = True
+            print(
+                json.dumps({"target": target_id, "action": "error", "error": str(exc)})
+            )
+            continue
+        print(json.dumps(report))
+    # The results-branch retirement pass (results_lifecycle):
+    # a results branch whose work is done — every naming
+    # record terminal with its results face settled, past
+    # the grace — is deleted from origin here, on this
+    # surface's cadence, never by hand. It rides the full
+    # pass only: a --target invocation stays scoped to its
+    # target. Its findings print as their own lines; a
+    # failed deletion is a finding, and a pass that cannot
+    # run is an error line of the same shape as a target's.
+    if not parsed["flags"].get("target"):
+        try:
+            for finding in mods["results_lifecycle"].retire_due_branches():
+                print(json.dumps({"target": "origin", **finding}))
+        except Exception as exc:
+            defect = True
+            print(json.dumps({"target": "origin", "action": "error", "error": str(exc)}))
+    return 1 if defect else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

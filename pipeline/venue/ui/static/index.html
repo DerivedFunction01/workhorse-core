@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colab Lease</title>
+<script>
+/* Theme boot: resolve the saved palette + mode onto <html> before
+ * first paint. Stored on-device only; the server never sees it.
+ * data-mode holds the RESOLVED mode (light|dark). */
+(function () {
+  var palette = "olive", mode = "system";
+  try {
+    palette = localStorage.getItem("lease-ui-palette") || "olive";
+    mode = localStorage.getItem("lease-ui-mode") || "system";
+  } catch (e) { /* storage unavailable: defaults */ }
+  if (["olive", "colab", "google", "teal"].indexOf(palette) < 0) palette = "olive";
+  if (["system", "light", "dark"].indexOf(mode) < 0) mode = "system";
+  var resolved = mode === "system"
+    ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    : mode;
+  document.documentElement.setAttribute("data-palette", palette);
+  document.documentElement.setAttribute("data-mode", resolved);
+})();
+</script>
+<link rel="icon" type="image/svg+xml" href="/static/venue-icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/venue-icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/venue-icon-180.png">
+<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-icon" src="/static/venue-icon.svg" alt="" width="28" height="28">
+      <h1>Colab Lease</h1>
+    </div>
+    <div class="topbar-actions">
+      <div class="theme-anchor">
+        <button id="theme-btn" class="icon-btn" type="button" aria-haspopup="true" aria-expanded="false" title="Theme" aria-label="Theme">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.55-.22-1.05-.59-1.41-.37-.37-.58-.86-.58-1.34 0-1.1.9-2 2-2H17a4.99 4.99 0 0 0 5-5c0-3.87-4.48-7-10-7Zm-5 9.5A1.75 1.75 0 1 1 8.75 10 1.76 1.76 0 0 1 7 12.5Zm3.5-4A1.75 1.75 0 1 1 12.25 6 1.76 1.76 0 0 1 10.5 8.5Zm5 0A1.75 1.75 0 1 1 17.25 6 1.76 1.76 0 0 1 15.5 8.5ZM8.13 16.75A1.75 1.75 0 1 1 9.88 15a1.76 1.76 0 0 1-1.75 1.75Z"/></svg>
+        </button>
+        <div id="theme-menu" class="theme-menu card" hidden>
+          <div class="lab">Mode</div>
+          <div class="seg" id="theme-mode-seg">
+            <button type="button" data-tmode="system">System</button>
+            <button type="button" data-tmode="light">Light</button>
+            <button type="button" data-tmode="dark">Dark</button>
+          </div>
+          <div class="lab">Palette</div>
+          <div id="theme-palette-list"></div>
+        </div>
+      </div>
+      <span id="balance-chip" class="chip ok num" hidden>Balance — CU</span>
+    </div>
+  </header>
+  <p id="notice" class="notice" hidden></p>
+
+  <div id="degraded" class="card degraded" hidden>
+    <b>Lease server unreachable</b>
+    <p class="kvline">The panel can't reach the lease server on this machine.
+      Any running lease is unaffected — its deadline is enforced whether or not
+      this page loads. Sections that already loaded keep their last data,
+      labeled with its age.</p>
+    <div class="degraded-actions">
+      <button id="retry-btn" class="primary" type="button">Try again</button>
+      <button id="restart-btn" class="ghost" type="button">Restart lease server</button>
+    </div>
+  </div>
+
+  <div id="layout" class="layout">
+    <div class="col-main">
+      <section id="slot-leases">
+        <p class="part-status" data-part-status="grant">Loading…</p>
+        <div id="grant-card"></div>
+        <p class="part-status" data-part-status="records">Loading…</p>
+        <div id="lease-cards" class="cards"><p class="kvline muted">Loading leases…</p></div>
+        <div id="access-list"></div>
+      </section>
+      <section id="slot-orphans" hidden>
+        <p class="part-status" data-part-status="orphans">Loading…</p>
+        <div id="orphan-cards" class="cards"></div>
+      </section>
+      <section id="slot-events">
+        <div class="card">
+          <div class="logs-head">
+            <b>Logs</b>
+            <span class="part-status inline" data-part-status="logs">Loading…</span>
+          </div>
+          <div id="logs-legend" class="logs-legend"></div>
+          <div class="chips logs-filters" id="logs-filters">
+            <button type="button" data-lfilter="all">All</button>
+            <button type="button" data-lfilter="leases">Leases</button>
+            <button type="button" data-lfilter="grants">Grants</button>
+            <button type="button" data-lfilter="budget">Budget</button>
+            <button type="button" data-lfilter="errors">Errors</button>
+          </div>
+          <div id="logs-body"><p class="kvline muted">Loading logs…</p></div>
+          <p id="logs-foot" class="kvline muted"></p>
+        </div>
+      </section>
+    </div>
+    <div class="col-rail">
+      <section id="slot-budget">
+        <p class="part-status" data-part-status="budget">Loading…</p>
+        <div id="budget-card"><div class="card"><p class="kvline muted">Loading budget…</p></div></div>
+      </section>
+      <section id="slot-control">
+        <div class="card">
+          <p class="part-status" data-part-status="specs">Loading…</p>
+          <div class="seg" role="tablist">
+            <button id="mode-normal" class="selected" type="button">Normal lease</button>
+            <button id="mode-grant" type="button">Two-tier grant</button>
+          </div>
+
+          <div id="normal-controls">
+            <div id="shape-specs" class="spec-list"><p class="kvline muted">Loading specs…</p></div>
+            <div class="chips" id="normal-presets">
+              <button type="button" data-hours="1">1h</button>
+              <button type="button" data-hours="2">2h</button>
+              <button type="button" data-hours="4">4h</button>
+              <button type="button" data-hours="8" class="selected">8h</button>
+              <button type="button" data-hours="12">12h</button>
+              <button type="button" data-hours="16">16h</button>
+              <button type="button" data-hours="24">24h</button>
+              <button type="button" data-hours="24">1d</button>
+              <button type="button" data-hours="48">2d</button>
+              <button type="button" data-hours="72">3d</button>
+              <input id="normal-custom" class="custom" type="number" min="0.25" step="0.25" placeholder="Custom (hours)">
+            </div>
+            <p class="projected">Projected cost <strong id="normal-projected" class="num">—</strong></p>
+            <button id="start-btn" class="primary block" type="button">Start lease</button>
+          </div>
+
+          <div id="grant-controls" hidden>
+            <div id="grant-form">
+              <div id="burst-specs" class="spec-list"><p class="kvline muted">Loading specs…</p></div>
+              <div class="chips" id="grant-presets">
+                <button type="button" data-hours="1">1h</button>
+                <button type="button" data-hours="2">2h</button>
+                <button type="button" data-hours="4">4h</button>
+                <button type="button" data-hours="8" class="selected">8h</button>
+                <button type="button" data-hours="12">12h</button>
+                <button type="button" data-hours="16">16h</button>
+                <button type="button" data-hours="24">24h</button>
+                <button type="button" data-hours="24">1d</button>
+                <button type="button" data-hours="48">2d</button>
+                <button type="button" data-hours="72">3d</button>
+                <input id="grant-custom" class="custom" type="number" min="0.25" step="0.25" placeholder="Custom (hours)">
+              </div>
+              <button id="grant-btn" class="primary block" type="button">Start grant</button>
+            </div>
+            <div id="grant-active" hidden>
+              <p class="kvline">Grant active until <strong id="grant-until" class="num">—</strong>.
+                The lobby is held by the standing duty; revoke from the grant card.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="slot-settings">
+        <div class="card">
+          <b>Settings</b>
+          <div class="lab settings-lab">Appearance</div>
+          <div class="seg" id="settings-mode-seg">
+            <button type="button" data-tmode="system">System</button>
+            <button type="button" data-tmode="light">Light</button>
+            <button type="button" data-tmode="dark">Dark</button>
+          </div>
+          <div class="lab settings-lab">Palette</div>
+          <div id="settings-palette-list"></div>
+          <p class="kvline muted">Theme is stored on this device only.</p>
+          <div class="lab settings-lab">Server</div>
+          <button id="settings-restart-btn" class="ghost" type="button">Restart lease server</button></p>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="/static/app.js"></script>
+<script src="/static/venue.js"></script>
+<script src="/static/logs.js"></script>
+<script src="/static/controls.js"></script>
+<script src="/static/poll.js"></script>
+<script src="/static/theme.js"></script>
+<script src="/static/orphans.js"></script>
+</body>
+</html>

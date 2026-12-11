@@ -1,0 +1,1410 @@
+{
+ "register": "venue-parity",
+ "provenance": "Supersedes the venue-parity census of 2026-12-01 (76 rows, six layers, taken read-only before Batches A-D landed). Each census row keeps its census id; the supplementary entries G1-G3 carry the parity programme's named gap register (G4, the wedged-reap verdict, was retired by its cure). Statuses are as of the Batches A-D tree: a one-leg census row the batches ported reads 'both' today, with probes against the landed form. Backfilled 2026-12-07 (rows G4-G8) with December's one-sided landings, plus the surface_files set the venueparitydiff gate leg triggers on.",
+ "statuses": [
+  "both",
+  "intrinsic-exception",
+  "known-gap"
+ ],
+ "summary": {
+  "both": 68,
+  "intrinsic-exception": 14,
+  "known-gap": 5,
+  "total": 87
+ },
+ "rows": [
+  {
+   "id": "1.1",
+   "layer": 1,
+   "name": "Plain launch",
+   "status": "both",
+   "note": "One entry (bin/venue-run) routes to each kind's own main.",
+   "probes": [
+    {
+     "file": "bin/venue-run",
+     "pattern": "def _local_main"
+    },
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "def launch"
+    }
+   ]
+  },
+  {
+   "id": "1.2",
+   "layer": 1,
+   "name": "--detach (return at once, run continues)",
+   "status": "both",
+   "note": "Declared on the local entry; the Colab launch stamps the detached form at execute.",
+   "probes": [
+    {
+     "file": "bin/venue-run",
+     "pattern": "--detach"
+    },
+    {
+     "file": "sync/runner/execute.py",
+     "pattern": "detached_launch"
+    }
+   ]
+  },
+  {
+   "id": "1.3",
+   "layer": 1,
+   "name": "--daemonize (parent pre-claims, child adopts)",
+   "status": "both",
+   "note": "Pre-claim resolution shared (entry_dispatch.resolve_job); the daemonize pre-claim settles union/sealed forms through the same seams as the attached pass (Batch D). The claim-to-child trace gap is G2.",
+   "probes": [
+    {
+     "file": "sync/runner/claims.py",
+     "pattern": "def spawn_daemon"
+    },
+    {
+     "file": "sync/runner/claims.py",
+     "pattern": "def pre_claim"
+    },
+    {
+     "file": "bin/venue-run",
+     "pattern": "daemonize"
+    }
+   ]
+  },
+  {
+   "id": "1.4",
+   "layer": 1,
+   "name": "--resume (re-drive a named run)",
+   "status": "both",
+   "capability": "resume_form",
+   "note": "Census COLAB-ONLY; ported Batch B (local_resume over claims.attach_verdict/stamp_takeover). Both adapters declare resume_form 'flag'; entry routing resolves the kind by job/record, not token.",
+   "probes": [
+    {
+     "adapter": "local",
+     "capability": "resume_form",
+     "value": "flag"
+    },
+    {
+     "adapter": "colab",
+     "capability": "resume_form",
+     "value": "flag"
+    },
+    {
+     "file": "sync/runner/local_resume.py",
+     "pattern": "def prepare_resume"
+    },
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "attach_verdict"
+    }
+   ]
+  },
+  {
+   "id": "1.5",
+   "layer": 1,
+   "name": "--seed (bundle-seeded snapshot, entry)",
+   "status": "both",
+   "note": "Census COLAB-ONLY; ported Batch C (local_seed). --seed routes by kind (KIND_FLAG_TOKENS), the job deciding by the manifest trees.",
+   "probes": [
+    {
+     "file": "sync/runner/entry_dispatch.py",
+     "pattern": "KIND_FLAG_TOKENS"
+    },
+    {
+     "file": "sync/runner/local_seed.py",
+     "pattern": "def build"
+    },
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "build_seed_ctx"
+    }
+   ]
+  },
+  {
+   "id": "1.6",
+   "layer": 1,
+   "name": "Session/target pin (adopt named venue or refuse)",
+   "status": "both",
+   "note": "Census COLAB-ONLY (--session); ported Batch B as the local --target pin over local_targets, refusing pin-unavailable rather than substituting.",
+   "probes": [
+    {
+     "file": "sync/runner/entry_dispatch.py",
+     "pattern": "--target"
+    },
+    {
+     "file": "sync/runner/entry_dispatch.py",
+     "pattern": "--session"
+    },
+    {
+     "file": "sync/lease/lifecycle/local_venue.py",
+     "pattern": "pin-unavailable"
+    }
+   ]
+  },
+  {
+   "id": "1.7",
+   "layer": 1,
+   "name": "--caller attribution",
+   "status": "both",
+   "note": "One caller registry (lease.resolve_caller) consumed by both entries.",
+   "probes": [
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "resolve_caller"
+    },
+    {
+     "file": "bin/venue-run",
+     "pattern": "resolve_caller"
+    }
+   ]
+  },
+  {
+   "id": "1.8",
+   "layer": 1,
+   "name": "--union / --check-path (union gate dispatch)",
+   "status": "both",
+   "note": "Census LOCAL-ONLY; ported Batch D \u2014 the Colab dispatch stages local_union's constituents payload through its launch window and stamps the record.",
+   "probes": [
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "stage_constituents"
+    },
+    {
+     "file": "sync/runner/local_union.py",
+     "pattern": "stage_constituents"
+    }
+   ]
+  },
+  {
+   "id": "1.9",
+   "layer": 1,
+   "name": "--envelope (grouped jobs, one launch)",
+   "status": "both",
+   "note": "Census LOCAL-ONLY; ported Batch D (colab_envelope.launch_grouped as the composition's Colab launch leg; mixed-venue envelopes refuse).",
+   "probes": [
+    {
+     "file": "sync/runner/colab_envelope.py",
+     "pattern": "def launch_grouped"
+    },
+    {
+     "file": "sync/runner/envelope_dispatch.py",
+     "pattern": "launch_grouped"
+    }
+   ]
+  },
+  {
+   "id": "1.10",
+   "layer": 1,
+   "name": "Sealed job scripts (dispatch form)",
+   "status": "both",
+   "note": "Census LOCAL-ONLY; ported Batch D \u2014 the Colab dispatch opens the register's blobs in memory and ships bytes, stamping 'sealed'. The --seal/--verify-sealed authoring verbs stay local-only tokens by design (the register's files are authored on the local tree).",
+   "probes": [
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "seal_entry_for"
+    },
+    {
+     "file": "sync/runner/local_seal.py",
+     "pattern": "open_for_dispatch"
+    },
+    {
+     "file": "sync/sealed.py",
+     "pattern": "SORSEAL1"
+    }
+   ]
+  },
+  {
+   "id": "1.11",
+   "layer": 1,
+   "name": "plant-git-identity",
+   "status": "intrinsic-exception",
+   "note": "Named exception (census 1.11 note): the verb plants a git identity into a session tree formed outside the seed path \u2014 the Colab session is an ephemeral remote tree the runner itself formed, so the plant is the only way identity arrives. A local venue is the owner's persistent container whose identity is planted once by its lease-config/plant script; the need is kind-shaped, so the scanner carries it as a named exception, not a gap."
+  },
+  {
+   "id": "1.12",
+   "layer": 1,
+   "name": "--shards / --refire (shard-set dispatch)",
+   "status": "both",
+   "note": "One leaf (shard_dispatch.dispatch) driven by both entries, kind-priced admission.",
+   "probes": [
+    {
+     "file": "sync/runner/shard_dispatch.py",
+     "pattern": "def dispatch"
+    },
+    {
+     "file": "sync/runner/main.py",
+     "pattern": "shard_dispatch"
+    },
+    {
+     "file": "bin/venue-run",
+     "pattern": "shard_dispatch"
+    }
+   ]
+  },
+  {
+   "id": "1.13",
+   "layer": 1,
+   "name": "--poll (one bounded reconcile)",
+   "status": "both",
+   "note": "Local: local_attach.poll (exit-file truth, two agreeing reads). Colab: verbs.poll_run (reader-pass truth).",
+   "probes": [
+    {
+     "file": "sync/runner/local_attach.py",
+     "pattern": "def poll"
+    },
+    {
+     "file": "sync/runner/verbs.py",
+     "pattern": "def poll_run"
+    }
+   ]
+  },
+  {
+   "id": "1.14",
+   "layer": 1,
+   "name": "--wait (bounded wait)",
+   "status": "both",
+   "note": "The one --wait default bound (3600) is shared: local_attach.WAIT_DEFAULT_MAX_S documents it as both kinds' bound.",
+   "probes": [
+    {
+     "file": "sync/runner/local_attach.py",
+     "pattern": "WAIT_DEFAULT_MAX_S = 3600"
+    },
+    {
+     "file": "sync/runner/verbs.py",
+     "pattern": "def wait_run"
+    }
+   ]
+  },
+  {
+   "id": "1.15",
+   "layer": 1,
+   "name": "--sweep (orphan/reconcile sweep)",
+   "status": "both",
+   "note": "One verb: orphan_sweep reconciles local records first, then the Colab census branches.",
+   "probes": [
+    {
+     "file": "sync/runner/sweep.py",
+     "pattern": "def orphan_sweep"
+    },
+    {
+     "file": "sync/runner/entry_dispatch.py",
+     "pattern": "--sweep"
+    }
+   ]
+  },
+  {
+   "id": "1.16",
+   "layer": 1,
+   "name": "--collect-stale (standing collector pass)",
+   "status": "both",
+   "note": "collect_stale_detached drives local candidates through _local_reconcile and Colab candidates through poll_run in the same pass.",
+   "probes": [
+    {
+     "file": "sync/runner/sweep.py",
+     "pattern": "def collect_stale_detached"
+    },
+    {
+     "file": "sync/runner/sweep.py",
+     "pattern": "_local_reconcile"
+    }
+   ]
+  },
+  {
+   "id": "1.17",
+   "layer": 1,
+   "name": "--failure-history (family history reading)",
+   "status": "both",
+   "note": "One store (records.store_failure_history), served per venue by both entries.",
+   "probes": [
+    {
+     "file": "sync/runner/records.py",
+     "pattern": "def store_failure_history"
+    },
+    {
+     "file": "sync/runner/main.py",
+     "pattern": "failure_history"
+    },
+    {
+     "file": "bin/venue-run",
+     "pattern": "failure_history"
+    }
+   ]
+  },
+  {
+   "id": "1.18",
+   "layer": 1,
+   "name": "Pre-dispatch preflight validation",
+   "status": "both",
+   "note": "One composed pass (manifest_shape.preflight_error) consumed by both dispatch entries; the Colab pass carries the pin/transport legs, the local pass the target-pin leg (1.6).",
+   "probes": [
+    {
+     "file": "sync/runner/manifest_shape.py",
+     "pattern": "def preflight_error"
+    },
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "preflight_error"
+    },
+    {
+     "file": "bin/venue-run",
+     "pattern": "preflight_error"
+    }
+   ]
+  },
+  {
+   "id": "1.19",
+   "layer": 1,
+   "name": "Venue-state saturation disposition at dispatch",
+   "status": "both",
+   "note": "Census LOCAL-ONLY; ported Batch B \u2014 the Colab dispatch reads the venue-state file (fleet and pinned-session legs) on the same saturation verdict. The held-state plan converts the Colab seams to the held park (step 1: held.saturation_reading at both seams); the local entry gains the same park at its birth in the plan's step 6 (local_venue_legs' saturation leg surfaces the reading; local_birth.birth_held_record stamps the park and the placement block); the refusal survives on the local entry for a non-held record's resume and as the hold's terminal bound.",
+   "probes": [
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "saturation_reading"
+    },
+    {
+     "file": "sync/runner/venue_actuate.py",
+     "pattern": "def saturation_refusal"
+    },
+    {
+     "file": "sync/runner/local_venue_legs.py",
+     "pattern": "saturation_reading"
+    },
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "birth_held_record"
+    }
+   ]
+  },
+  {
+   "id": "2.1",
+   "layer": 2,
+   "name": "Birth stamp: state (starting / claiming)",
+   "status": "both",
+   "note": "Local birth record (local_birth) and the Colab claim (dispatch) both open at 'starting'; daemonize claims open at 'claiming' via claims.pre_claim on both kinds.",
+   "probes": [
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "\"state\": \"starting\""
+    },
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "starting"
+    }
+   ]
+  },
+  {
+   "id": "2.2",
+   "layer": 2,
+   "name": "Birth stamp: detached_launch",
+   "status": "both",
+   "note": "The contract's rule: detached_launch stamped on both kinds (adapter_contract, record birth).",
+   "probes": [
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "\"detached_launch\": True"
+    },
+    {
+     "file": "sync/runner/execute.py",
+     "pattern": "detached_launch"
+    }
+   ]
+  },
+  {
+   "id": "2.3",
+   "layer": 2,
+   "name": "Birth stamps: heartbeat / heartbeat_max_age_s",
+   "status": "both",
+   "note": "Both births stamp the manifest's heartbeat declaration (local at birth, Colab at the launch stamp).",
+   "probes": [
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "heartbeat"
+    },
+    {
+     "file": "sync/runner/execute.py",
+     "pattern": "heartbeat"
+    }
+   ]
+  },
+  {
+   "id": "2.4",
+   "layer": 2,
+   "name": "Birth stamp: timeout_s",
+   "status": "both",
+   "note": "Both births stamp the manifest's timeout (timeout_s_of).",
+   "probes": [
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "timeout_s"
+    },
+    {
+     "file": "sync/runner/execute.py",
+     "pattern": "timeout_s"
+    }
+   ]
+  },
+  {
+   "id": "2.5",
+   "layer": 2,
+   "name": "Birth stamp: caller",
+   "status": "both",
+   "note": "Both births carry the resolved caller.",
+   "probes": [
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "rec\\[\"caller\"\\]"
+    },
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "caller"
+    }
+   ]
+  },
+  {
+   "id": "2.6",
+   "layer": 2,
+   "name": "Birth stamp: venue (explicit kind)",
+   "status": "both",
+   "note": "Both births stamp their kind explicitly (Batch B narrowed the Colab stamp to the literal 'colab'; daemonize claims stamp the resolved kind).",
+   "probes": [
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "\"venue\": \"colab\""
+    },
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "\"venue\": \"local\""
+    }
+   ]
+  },
+  {
+   "id": "2.7",
+   "layer": 2,
+   "name": "Birth stamps: session / target",
+   "status": "both",
+   "note": "Field shapes differ by kind (local carries session + target, the Colab session name does both jobs) \u2014 the identity of the venue ridden is stamped on both.",
+   "probes": [
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "target_pin"
+    },
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "rec\\[\"session\"\\]"
+    }
+   ]
+  },
+  {
+   "id": "2.8",
+   "layer": 2,
+   "name": "Birth stamp: share (parallelism share) + GATE_WORKERS env",
+   "status": "both",
+   "note": "Census: the record stamp was BOTH, env propagation local-only in effect. Batch B closed the env half: execute's env seam stamps GATE_WORKERS into the Colab run env from the record.",
+   "probes": [
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "rec\\[\"share\"\\]"
+    },
+    {
+     "file": "sync/runner/execute.py",
+     "pattern": "GATE_WORKERS"
+    }
+   ]
+  },
+  {
+   "id": "2.9",
+   "layer": 2,
+   "name": "Birth stamp: transport block",
+   "status": "both",
+   "note": "Census COLAB-ONLY; ported Batch C \u2014 every local birth stamps the transport form used ({kind: ssh-tree} or the branch form in launch.stamp_transport's shape).",
+   "probes": [
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "rec\\[\"transport\"\\]"
+    },
+    {
+     "file": "sync/runner/launch.py",
+     "pattern": "def stamp_transport"
+    }
+   ]
+  },
+  {
+   "id": "2.10",
+   "layer": 2,
+   "name": "Birth stamp: surrogate block",
+   "status": "intrinsic-exception",
+   "note": "Derived exception (follows census 3.1): the block stamps the surrogate bridge's launch state (local_surrogate writes rec['surrogate']). The bridge is kind-intrinsic \u2014 no bridge exists on the Colab leg to stamp \u2014 and the Colab credential form is a planted key file the job's own code reads, which carries no runner stamp. Census classed the row LOCAL-ONLY with no port note; its absence is 3.1's consequence, not a port candidate."
+  },
+  {
+   "id": "2.11",
+   "layer": 2,
+   "name": "Birth stamps: shard trio (shard_parent/index/count)",
+   "status": "both",
+   "note": "One reader (records.shard_stamp_from_env) stamps both births from the env trio.",
+   "probes": [
+    {
+     "file": "sync/runner/records.py",
+     "pattern": "shard_stamp_from_env"
+    },
+    {
+     "file": "bin/venue-run",
+     "pattern": "shard_stamp_from_env"
+    }
+   ]
+  },
+  {
+   "id": "2.12",
+   "layer": 2,
+   "name": "Birth stamp: constituents (union)",
+   "status": "both",
+   "note": "Follows 1.8: the Colab union birth stamps constituents exactly as the local birth does.",
+   "probes": [
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "rec\\[\"constituents\"\\]"
+    },
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "rec\\[\"constituents\"\\]"
+    }
+   ]
+  },
+  {
+   "id": "2.13",
+   "layer": 2,
+   "name": "Birth stamp: sealed",
+   "status": "both",
+   "note": "Follows 1.10: a sealed job's birth stamps sealed=True on both kinds.",
+   "probes": [
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "rec\\[\"sealed\"\\] = True"
+    },
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "rec\\[\"sealed\"\\] = True"
+    }
+   ]
+  },
+  {
+   "id": "2.14",
+   "layer": 2,
+   "name": "Birth stamp: uploads (shipped basenames)",
+   "status": "both",
+   "note": "Census LOCAL-ONLY; ported Batch B \u2014 execute's upload window stamps the shipped basenames on the Colab record.",
+   "probes": [
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "rec\\[\"uploads\"\\]"
+    },
+    {
+     "file": "sync/runner/execute.py",
+     "pattern": "rec\\[\"uploads\"\\] = shipped"
+    }
+   ]
+  },
+  {
+   "id": "2.15",
+   "layer": 2,
+   "name": "Claim fields: claim_by / daemon_child_pid / claim_adopted_at",
+   "status": "both",
+   "note": "One claims module serves both kinds' pre-claim and adoption.",
+   "probes": [
+    {
+     "file": "sync/runner/claims.py",
+     "pattern": "def pre_claim"
+    },
+    {
+     "file": "sync/runner/claims.py",
+     "pattern": "claim_adopted_at"
+    }
+   ]
+  },
+  {
+   "id": "2.16",
+   "layer": 2,
+   "name": "Envelope birth fields (incl. heartbeat declaration)",
+   "status": "both",
+   "note": "Census LOCAL-ONLY with an internal gap (envelope births stamped no heartbeat declaration). Batch A closed the stamp half (envelope_dispatch births carry heartbeat/heartbeat_max_age_s); Batch D gave the envelope a Colab form (1.9), so envelope births on both kinds carry the declaration.",
+   "probes": [
+    {
+     "file": "sync/runner/envelope_dispatch.py",
+     "pattern": "\"heartbeat\":"
+    },
+    {
+     "file": "sync/runner/envelope_dispatch.py",
+     "pattern": "constituents"
+    }
+   ]
+  },
+  {
+   "id": "2.17",
+   "layer": 2,
+   "name": "Birth stamps: remote_out / launch_session / launch_phase",
+   "status": "intrinsic-exception",
+   "note": "Kind-intrinsic (census 2.17): the fields name the Colab session's /content layout; the local leg's addressing is (target, run_id) and needs no equivalent field."
+  },
+  {
+   "id": "2.18",
+   "layer": 2,
+   "name": "Birth stamps: pin / lease state (session_pin, pin_resolved, lease_action)",
+   "status": "both",
+   "note": "Census COLAB-ONLY (followed the pin gap); ported Batch B \u2014 the local birth stamps the pin pair (target_pin / pin_resolved) as the Colab birth stamps session_pin / pin_resolved.",
+   "probes": [
+    {
+     "file": "sync/runner/local_birth.py",
+     "pattern": "pin_resolved"
+    },
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "session_pin"
+    }
+   ]
+  },
+  {
+   "id": "3.1",
+   "layer": 3,
+   "name": "Surrogate credential bridge",
+   "status": "intrinsic-exception",
+   "note": "Kind-intrinsic for the bridge as built (census 3.1): it rides an SSH channel with reverse forwards; the Colab channel is CLI exec/upload with no reverse-forward facility and the runtime offers no inbound SSH (surrogate_bridge.py header, probed 2026-11-30). A credential route to Colab would be a different construction, not a port of this one. The bridge's re-establishment behaviour is gap G1."
+  },
+  {
+   "id": "3.2",
+   "layer": 3,
+   "name": "Transport: tree shipment (bundle / ssh-tree forms)",
+   "status": "both",
+   "note": "Each leg ships the tree to its venue (Colab's bundle form when no transport is declared; the local leg's ssh-tree upload form); the named, record-stamped kind system is rows 2.9/3.3.",
+   "probes": [
+    {
+     "file": "sync/runner/launch.py",
+     "pattern": "def stamp_transport"
+    },
+    {
+     "file": "sync/runner/local_transport.py",
+     "pattern": "ssh-tree"
+    }
+   ]
+  },
+  {
+   "id": "3.3",
+   "layer": 3,
+   "name": "Transport: branch-on-origin (runner-declared)",
+   "status": "both",
+   "note": "Census COLAB-ONLY as a runner feature; ported Batch C \u2014 a manifest transport declaration for local jobs, resolved at dispatch (local_transport.stamp_for / drive_branch), the clone driven by the runner with its HEAD asserted.",
+   "probes": [
+    {
+     "file": "sync/runner/local_transport.py",
+     "pattern": "def stamp_for"
+    },
+    {
+     "file": "sync/runner/local_transport.py",
+     "pattern": "drive_branch"
+    },
+    {
+     "file": "sync/runner/launch.py",
+     "pattern": "def prepare_branch"
+    }
+   ]
+  },
+  {
+   "id": "3.4",
+   "layer": 3,
+   "name": "Uploads handling (declared uploads shipped, absent refuses)",
+   "status": "both",
+   "note": "One staging shape (manifest_shape.staged_uploads); local ships as launch steps under the warmup discipline, Colab through execute's upload window (chunked for large files).",
+   "probes": [
+    {
+     "file": "sync/runner/manifest_shape.py",
+     "pattern": "def staged_uploads"
+    },
+    {
+     "file": "sync/runner/local_adapter.py",
+     "pattern": "LAUNCH_ATTEMPTS"
+    },
+    {
+     "file": "sync/runner/launch.py",
+     "pattern": "upload_one"
+    }
+   ]
+  },
+  {
+   "id": "3.5",
+   "layer": 3,
+   "name": "Declared outputs + pull at settle",
+   "status": "both",
+   "capability": "collect_is_noop",
+   "note": "Census COLAB-ONLY; ported Batch C \u2014 a local run's finalize (records.finalize_local_record) pulls the manifest's declared outputs via local_pull into results/<run_id>/ with pull.py's field shapes. The collection leg is what AdapterCapabilities.collect_is_noop declares per kind (the local pull rides the core finalize; the adapter collect stays noop). The Colab pull's outputs-home failure class is gap G3.",
+   "probes": [
+    {
+     "file": "sync/runner/local_pull.py",
+     "pattern": "def finalize_pull"
+    },
+    {
+     "file": "sync/runner/pull.py",
+     "pattern": "def pull_outputs"
+    },
+    {
+     "file": "sync/runner/records.py",
+     "pattern": "def finalize_local_record"
+    }
+   ]
+  },
+  {
+   "id": "3.6",
+   "layer": 3,
+   "name": "Checkpoint pulls (checkpoint_pull_seconds + progress stamps)",
+   "status": "both",
+   "note": "Census COLAB-ONLY; ported Batch C \u2014 the local attach poll takes interim pulls on its cadence for a job declaring checkpoint_pull_seconds, stamping last_checkpoint_pull_at / last_checkpoint_units in the Colab shapes.",
+   "probes": [
+    {
+     "file": "sync/runner/local_pull.py",
+     "pattern": "last_checkpoint_pull_at"
+    },
+    {
+     "file": "sync/runner/execute.py",
+     "pattern": "checkpoint_pull_seconds"
+    }
+   ]
+  },
+  {
+   "id": "3.7",
+   "layer": 3,
+   "name": "Heartbeat mirroring / surfacing",
+   "status": "both",
+   "note": "Both in effect at census and still: the declaration + hold are parity (4.8); the mirror mechanism is job-side on local (run.sh mirrors to the run-dir root, read by the actuator), runner-side on Colab (reader/checkpoint path surfaces heartbeat evidence to the reap payload).",
+   "probes": [
+    {
+     "file": "sync/runner/colab_actuate.py",
+     "pattern": "held_heartbeat"
+    },
+    {
+     "file": "sync/runner/venue_actuate.py",
+     "pattern": "heartbeat_at"
+    }
+   ]
+  },
+  {
+   "id": "3.8",
+   "layer": 3,
+   "name": "Timeout enforcement",
+   "status": "both",
+   "note": "Record timeout_s + the actuator's timeout reap on both kinds; Colab additionally carries an in-launch deadline (execute).",
+   "probes": [
+    {
+     "file": "sync/runner/venue_actuate.py",
+     "pattern": "timeout_s"
+    },
+    {
+     "file": "sync/runner/execute.py",
+     "pattern": "timeout_s_of"
+    }
+   ]
+  },
+  {
+   "id": "3.9",
+   "layer": 3,
+   "name": "Seeded runs (execution)",
+   "status": "both",
+   "note": "The execution row of 1.5: local_seed stages the Colab seed window's file set over SSH and runs the apply before the job's steps.",
+   "probes": [
+    {
+     "file": "sync/runner/local_seed.py",
+     "pattern": "def stage"
+    },
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "build_seed_ctx"
+    }
+   ]
+  },
+  {
+   "id": "3.10",
+   "layer": 3,
+   "name": "Launch warmup discipline (timed-out step retries with backoff)",
+   "status": "both",
+   "note": "Local launch steps retry under LAUNCH_ATTEMPTS with backoff (local_adapter._launch_step); the Colab upload/exec paths carry their own retry forms (launch).",
+   "probes": [
+    {
+     "file": "sync/runner/local_adapter.py",
+     "pattern": "LAUNCH_ATTEMPTS"
+    },
+    {
+     "file": "sync/runner/launch.py",
+     "pattern": "for attempt"
+    }
+   ]
+  },
+  {
+   "id": "3.11",
+   "layer": 3,
+   "name": "Resource stops during execution (saturation / disk)",
+   "status": "both",
+   "note": "Census LOCAL-ONLY in form (sampler disk budgets per local target), its Colab analog named as the spend budget (5.4). The shared stop path is both today: resource state feeds per-target/per-session venue-state files (5.11) that the actuator and the dispatch refusal (1.19, ported Batch B) read on both kinds. The disk instrument remains the local form; no per-session disk reading exists on the Colab leg.",
+   "probes": [
+    {
+     "file": "sync/runner/venue_sample.py",
+     "pattern": "disk_block"
+    },
+    {
+     "file": "sync/runner/venue_actuate.py",
+     "pattern": "def saturation_refusal"
+    },
+    {
+     "file": "sync/lease/lifecycle/venue_state.py",
+     "pattern": "def classify_and_write"
+    }
+   ]
+  },
+  {
+   "id": "4.1",
+   "layer": 4,
+   "name": "Exit settle (confirmed exit -> terminal)",
+   "status": "both",
+   "capability": "confirmation_reads",
+   "note": "Local: _local_reconcile's exit leg -> finalize_local_record on two agreeing reads. Colab: poll/finalize via the reader exit stamp (pull.finalize_run). The agreeing-reads count is AdapterCapabilities.confirmation_reads, declared per kind.",
+   "probes": [
+    {
+     "file": "sync/runner/sweep.py",
+     "pattern": "_local_reconcile"
+    },
+    {
+     "file": "sync/runner/pull.py",
+     "pattern": "def finalize_run"
+    },
+    {
+     "file": "sync/runner/local_attach.py",
+     "pattern": "confirmation"
+    }
+   ]
+  },
+  {
+   "id": "4.2",
+   "layer": 4,
+   "name": "Absence settle (run/session gone -> orphaned)",
+   "status": "both",
+   "note": "Different clocks, one outcome: local orphans past the record's own timeout_s; Colab over the confirmed-absence window (ABSENT_CONFIRM_S) on the live list.",
+   "probes": [
+    {
+     "file": "sync/runner/sweep.py",
+     "pattern": "ABSENT_CONFIRM_S"
+    },
+    {
+     "file": "sync/runner/sweep.py",
+     "pattern": "_past_own_bound"
+    }
+   ]
+  },
+  {
+   "id": "4.3",
+   "layer": 4,
+   "name": "Stale-starting settle (launcher died pre-launch)",
+   "status": "both",
+   "note": "Local: _local_starting_launch_test inside _local_reconcile. Colab: the census branch gated on STALE_STARTING_S over the record's session evidence.",
+   "probes": [
+    {
+     "file": "sync/runner/local_settle.py",
+     "pattern": "def _local_starting_launch_test"
+    },
+    {
+     "file": "sync/runner/sweep.py",
+     "pattern": "STALE_STARTING_S"
+    }
+   ]
+  },
+  {
+   "id": "4.4",
+   "layer": 4,
+   "name": "Stale-running rescue (reader pass over a running record)",
+   "status": "both",
+   "note": "Census COLAB-ONLY; ported Batch A \u2014 _local_stale_running_test gives a 'running' local record the same one-reader-pass rescue (footprint -> polling, absence -> launch_lost) the Colab branch (gated on launch_confirmed_at) gives its records.",
+   "probes": [
+    {
+     "file": "sync/runner/local_settle.py",
+     "pattern": "def _local_stale_running_test"
+    },
+    {
+     "file": "sync/runner/sweep.py",
+     "pattern": "launch_confirmed_at"
+    }
+   ]
+  },
+  {
+   "id": "4.5",
+   "layer": 4,
+   "name": "Daemon-orphan settle (dead daemon child -> failed/launch_lost)",
+   "status": "both",
+   "note": "Census COLAB-ONLY in effect (the branch's gates excluded local records twice over); ported Batch A \u2014 the verdict family is homed in claims.daemon_orphan and the local reconcile runs it for claiming/starting local records on the standing cadence.",
+   "probes": [
+    {
+     "file": "sync/runner/claims.py",
+     "pattern": "def daemon_orphan"
+    },
+    {
+     "file": "sync/runner/sweep.py",
+     "pattern": "daemon_orphan"
+    }
+   ]
+  },
+  {
+   "id": "4.6",
+   "layer": 4,
+   "name": "Never-evidenced settle (terminal_stale_never_evidenced)",
+   "status": "both",
+   "note": "One pass over either venue's records, keyed on the record's own evidence stamps, called from the sweep's close and the collector pass.",
+   "probes": [
+    {
+     "file": "sync/runner/sweep.py",
+     "pattern": "def terminal_stale_never_evidenced"
+    }
+   ]
+  },
+  {
+   "id": "4.7",
+   "layer": 4,
+   "name": "Wedge reap (frozen CPU tree -> kill + settle)",
+   "status": "both",
+   "note": "One classifier (venue_classify, GRACE_S) + shared reap_decisions; local execution over SSH, Colab execution in-session. The Colab verdict's CPU-delta-only evidence was gap G4, cured: the verdict now stats declared outputs, reads the current incarnation on a resume, and refuses across an instance change.",
+   "probes": [
+    {
+     "file": "sync/runner/venue_actuate.py",
+     "pattern": "def reap_decisions"
+    },
+    {
+     "file": "sync/runner/venue_classify.py",
+     "pattern": "GRACE_S"
+    },
+    {
+     "file": "sync/runner/colab_actuate.py",
+     "pattern": "reap"
+    }
+   ]
+  },
+  {
+   "id": "4.8",
+   "layer": 4,
+   "name": "Heartbeat hold (fresh declared heartbeat holds the reap)",
+   "status": "both",
+   "note": "Both reap payloads stat the declared heartbeat before signalling and stamp the hold (local venue_actuate; Colab colab_actuate, held_heartbeat).",
+   "probes": [
+    {
+     "file": "sync/runner/colab_actuate.py",
+     "pattern": "held_heartbeat"
+    },
+    {
+     "file": "sync/runner/venue_actuate.py",
+     "pattern": "heartbeat_at"
+    }
+   ]
+  },
+  {
+   "id": "4.9",
+   "layer": 4,
+   "name": "Collector pass (collect_stale_detached)",
+   "status": "both",
+   "note": "Candidates by detached_launch + collector-stale, driven per venue kind in the one pass (see 1.16).",
+   "probes": [
+    {
+     "file": "sync/runner/sweep.py",
+     "pattern": "def collect_stale_detached"
+    }
+   ]
+  },
+  {
+   "id": "4.10",
+   "layer": 4,
+   "name": "Orphan (terminal) event emission",
+   "status": "both",
+   "note": "records.emit_terminal_event fires from the mark_terminal paths and the sweep's orphan branch for either venue's records \u2014 exactly one run-terminal event per run.",
+   "probes": [
+    {
+     "file": "sync/runner/records.py",
+     "pattern": "def emit_terminal_event"
+    }
+   ]
+  },
+  {
+   "id": "4.11",
+   "layer": 4,
+   "name": "Record-face re-derivation (exit evidence contradicts a terminal face)",
+   "status": "both",
+   "note": "Both in effect (census): the local attach carries the named, stricter form (local_attach.rederive); the Colab poll carries its own face-correction legs inside poll_run.",
+   "probes": [
+    {
+     "file": "sync/runner/local_attach.py",
+     "pattern": "def rederive"
+    },
+    {
+     "file": "sync/runner/verbs.py",
+     "pattern": "def poll_run"
+    }
+   ]
+  },
+  {
+   "id": "4.12",
+   "layer": 4,
+   "name": "Lease lifecycle reap (deadline/idle/grant-expired release, renewal)",
+   "status": "intrinsic-exception",
+   "capability": "ending_semantics",
+   "note": "Kind-intrinsic in the lifecycle half (census 4.12): a local container is a persistent owned machine, not a leased ephemeral session \u2014 there is no deadline to reap against. The registration-cleanup half is portable bookkeeping and exists (release_local). What the one release verb does per kind is AdapterCapabilities.ending_semantics (local 'record-only', Colab 'stop-runtime')."
+  },
+  {
+   "id": "5.1",
+   "layer": 5,
+   "name": "Acquire / adopt a lease",
+   "status": "both",
+   "note": "acquire_local mirrors acquire's result shape ({created, adopted}): register-or-adopt a named registration against adopt-or-create over live sessions.",
+   "probes": [
+    {
+     "file": "sync/lease/lifecycle/local_venue.py",
+     "pattern": "def acquire_local"
+    },
+    {
+     "file": "sync/lease/lifecycle/lifecycle.py",
+     "pattern": "def acquire"
+    }
+   ]
+  },
+  {
+   "id": "5.2",
+   "layer": 5,
+   "name": "Pin resolution + pin refusal",
+   "status": "both",
+   "note": "Census COLAB-ONLY; ported Batch B \u2014 an unknown or unanswering local target pin refuses pin-unavailable at acquire_local and at the dispatch's own pre-birth check, never silently substituted, as the Colab pin path refuses (bindprobe.pin_refusal).",
+   "probes": [
+    {
+     "file": "sync/lease/lifecycle/local_venue.py",
+     "pattern": "pin-unavailable"
+    },
+    {
+     "file": "sync/lease/lifecycle/bindprobe.py",
+     "pattern": "pin_refusal"
+    }
+   ]
+  },
+  {
+   "id": "5.3",
+   "layer": 5,
+   "name": "Bind probe (channel liveness before adopting)",
+   "status": "both",
+   "note": "Census COLAB-ONLY; ported Batch B \u2014 acquire_local's adoption is transport-verified (ensure_transport) and the pinned form refuses when the named target's transport cannot be ensured (local_venue_legs), the local shape of bind_probe's per-adoption channel verdict.",
+   "probes": [
+    {
+     "file": "sync/lease/lifecycle/bindprobe.py",
+     "pattern": "def bind_probe"
+    },
+    {
+     "file": "sync/lease/lifecycle/local_venue.py",
+     "pattern": "def ensure_transport"
+    },
+    {
+     "file": "sync/runner/local_venue_legs.py",
+     "pattern": "pin-unavailable"
+    }
+   ]
+  },
+  {
+   "id": "5.4",
+   "layer": 5,
+   "name": "Budget check + caps (spend)",
+   "status": "intrinsic-exception",
+   "note": "Kind-intrinsic (census 5.4): spend caps price a metered cloud account; an owned machine has no per-hour rate to cap (local registrations carry rate_cu_per_hour: None). The local leg's resource guard is the disk/saturation surface (3.11)."
+  },
+  {
+   "id": "5.5",
+   "layer": 5,
+   "name": "Keepalive",
+   "status": "intrinsic-exception",
+   "note": "Kind-intrinsic (census 5.5): a Colab session dies without its keepalive page; a persistent container has no equivalent death, so there is nothing to keep alive."
+  },
+  {
+   "id": "5.6",
+   "layer": 5,
+   "name": "Provisioning (per-session setup verdict + retry)",
+   "status": "intrinsic-exception",
+   "note": "Kind-intrinsic in form (census 5.6): per-session because sessions are ephemeral. The local container's provisioning is its one-time plant (key + git config); the plant's verification could be periodic \u2014 noted at census, not a port."
+  },
+  {
+   "id": "5.7",
+   "layer": 5,
+   "name": "Identity capture (runtime identity baseline)",
+   "status": "both",
+   "note": "Census COLAB-ONLY; ported Batch D \u2014 local_identity captures a local target's boot-identity baseline at acquire and re-checks it (the replacement-check consumer), beside the Colab session form (identity.ensure_identity).",
+   "probes": [
+    {
+     "file": "sync/lease/lifecycle/local_identity.py",
+     "pattern": "def capture"
+    },
+    {
+     "file": "sync/lease/sessions/identity.py",
+     "pattern": "def ensure_identity"
+    }
+   ]
+  },
+  {
+   "id": "5.8",
+   "layer": 5,
+   "name": "Spend journal",
+   "status": "intrinsic-exception",
+   "note": "Kind-intrinsic (census 5.8, follows 5.4): the journal prices metered session time; owned machines accrue no spend to journal."
+  },
+  {
+   "id": "5.9",
+   "layer": 5,
+   "name": "Caller claims journal",
+   "status": "both",
+   "note": "Census COLAB-ONLY in form; ported Batch B \u2014 acquire_local journals the caller's claim (append_caller_claim on both the adopt and acquire outcomes), unifying attribution evidence.",
+   "probes": [
+    {
+     "file": "sync/lease/lifecycle/local_venue.py",
+     "pattern": "append_caller_claim"
+    },
+    {
+     "file": "sync/lease/core/callers.py",
+     "pattern": "def append_caller_claim"
+    }
+   ]
+  },
+  {
+   "id": "5.10",
+   "layer": 5,
+   "name": "Session/target transport ensure (ensure_transport)",
+   "status": "intrinsic-exception",
+   "note": "Kind-intrinsic (census 5.10): the local venues sit behind a tailnet + egress-proxy forwarder whose lifecycle the runner owns; Colab is reached through its CLI's own channel and needs no tunnel. No Colab analog exists or can."
+  },
+  {
+   "id": "5.11",
+   "layer": 5,
+   "name": "Saturation / free-fraction state per target",
+   "status": "both",
+   "note": "Venue-state files per local target (sampler-written) and per Colab session (the reap cycle's classify_and_write), read by both kinds' dispatch refusal and share stamps.",
+   "probes": [
+    {
+     "file": "sync/lease/lifecycle/venue_state.py",
+     "pattern": "def classify_and_write"
+    },
+    {
+     "file": "sync/lease/lifecycle/venue_state.py",
+     "pattern": "def session_sample"
+    },
+    {
+     "file": "bin/venue-state-sample",
+     "pattern": "venue_sample"
+    }
+   ]
+  },
+  {
+   "id": "6.1",
+   "layer": 6,
+   "name": "Venue-state sampling",
+   "status": "both",
+   "note": "Different evidence channels, one classifier (venue_classify): local samples ride an SSH probe payload per target (venue_sample); Colab samples are composed from lease + reader evidence (venue_state.session_sample).",
+   "probes": [
+    {
+     "file": "sync/runner/venue_sample.py",
+     "pattern": "def build_probe_command"
+    },
+    {
+     "file": "sync/lease/lifecycle/venue_state.py",
+     "pattern": "def session_sample"
+    }
+   ]
+  },
+  {
+   "id": "6.2",
+   "layer": 6,
+   "name": "Failure history store",
+   "status": "both",
+   "note": "One store (records.failure_history / store_failure_history), served per venue (see 1.17).",
+   "probes": [
+    {
+     "file": "sync/runner/records.py",
+     "pattern": "def failure_history"
+    }
+   ]
+  },
+  {
+   "id": "6.3",
+   "layer": 6,
+   "name": "Run listing / reading (one record store)",
+   "status": "both",
+   "note": "One record store (results/runs/<id>.json) and one reader serve both kinds' records.",
+   "probes": [
+    {
+     "file": "sync/runner/records.py",
+     "pattern": "def load_run_record"
+    }
+   ]
+  },
+  {
+   "id": "6.4",
+   "layer": 6,
+   "name": "Outcome classification",
+   "status": "both",
+   "note": "outcome.classify_outcome is shared, with kind-specific error faces named in one table (local transport faces beside Colab's).",
+   "probes": [
+    {
+     "file": "sync/runner/outcome.py",
+     "pattern": "def classify_outcome"
+    }
+   ]
+  },
+  {
+   "id": "6.5",
+   "layer": 6,
+   "name": "Adapter contract (declared capabilities per kind)",
+   "status": "both",
+   "note": "The contract this register is checked against: capabilities are declared per adapter (AdapterCapabilities), never inferred from kind. The guard cross-checks this register against the contract's field set in both directions.",
+   "probes": [
+    {
+     "file": "sync/runner/adapter_contract.py",
+     "pattern": "class AdapterCapabilities"
+    },
+    {
+     "file": "sync/runner/local_adapter.py",
+     "pattern": "class LocalAdapter"
+    },
+    {
+     "file": "sync/runner/colab_adapter.py",
+     "pattern": "class ColabAdapter"
+    }
+   ]
+  },
+  {
+   "id": "G1",
+   "layer": 3,
+   "name": "Known gap: surrogate bridge re-establishment after transport death",
+   "status": "known-gap",
+   "gap": "bridge-reestablishment",
+   "note": "Named gap (parity programme gap register): when the local forwarder/transport dies mid-run, the surrogate bridge (3.1) is not re-established \u2014 the run's credential channel stays severed (three live presentations, incl. the 2026-12-01 19:33Z forwarder turnover that zeroed a shard driver's calls). Unbuilt; the bridge's bind-liveness cure covers launch-time collisions only."
+  },
+  {
+   "id": "G2",
+   "layer": 1,
+   "name": "Known gap: daemonized Colab launch record-claim",
+   "status": "known-gap",
+   "gap": "daemonize-record-claim",
+   "note": "Named gap: a daemonized Colab launch once minted a run id yet left neither a run record, a session footprint, nor a log (derivative-scan-stale-t1 T190805Z; the fire was re-issued in --detach form). The pre-claim's job resolution and form settlement are cured (b849cf66; Batch D daemonize pins), but no pin covers the claim-to-child handoff leaving no trace, so the gap stays named until one does."
+  },
+  {
+   "id": "G3",
+   "layer": 3,
+   "name": "Known gap: missed collect / outputs-home mismatch (Colab)",
+   "status": "known-gap",
+   "gap": "outputs-home-missed-collect",
+   "note": "Named gap: the automatic collect reads a run's declared outputs from one home while some Colab job forms leave them in the other (run dir vs /content/<remote_out>, with sibling .log/.exit-code/.reap.json at the /content root), so settled runs cross nothing until a hand collect pulls from the right home. Repeated live instances across scan/capture/replay job forms; the pull exists (3.5) \u2014 its home resolution is the defect class."
+  },
+  {
+   "id": "G4",
+   "layer": 1,
+   "name": "Known gap: launch setup-retry (Colab execute leg)",
+   "status": "known-gap",
+   "gap": "launch-setup-retry",
+   "note": "Named gap (backfilled 2026-12-07): the local launch warmup retries connection-setup failures (banner-exchange timeouts, kex resets) inside the fire (sync/runner/local_adapter.py _launch_step, SETUP_FAILURE_FORMS; landed f8f2444b), and the adoption legs retry a flapping transport ensure. The Colab execute leg (sync/runner/execute.py) has no setup-retry form: its launch steps fail on the first transient. The gap is named until the execute leg carries the same discipline or the register reclassifies it."
+  },
+  {
+   "id": "G5",
+   "layer": 5,
+   "name": "Venue-resident machinery (broker keeper, venue-trim protections)",
+   "status": "intrinsic-exception",
+   "note": "Intrinsic: a venue-resident host exists only on the local kind \u2014 the HostBroker home on local-main and its self-managing keeper (bin/broker-keeper, landed bb1b3eeb), and the in-venue trim's protected roots for that home. A Colab session is a rented runtime with no resident host surface to keep; the Colab-side broker stand-up is a different surface (a session payload), not this machinery's counterpart."
+  },
+  {
+   "id": "G6",
+   "layer": 2,
+   "name": "Chunked upload: per-part retry and cross-fire resume",
+   "status": "both",
+   "note": "Both kinds ship large parts in verified chunks with per-part retry and resume across fires: the Colab transfer leg (sync/transfer.py) carried the discipline first; the local leg reached it at e7801c77 (sync/runner/local_upload.py put_bytes, staged parts under the venue's runs-parts root). Probes pin one pattern per leg.",
+   "probes": [
+    {
+     "file": "sync/transfer.py",
+     "pattern": "PART_ATTEMPTS"
+    },
+    {
+     "file": "sync/runner/local_upload.py",
+     "pattern": "def put_bytes"
+    }
+   ]
+  },
+  {
+   "id": "G7",
+   "layer": 4,
+   "name": "Known gap: dead-run reading production (Colab read path)",
+   "status": "known-gap",
+   "gap": "dead-reading-production",
+   "note": "Named gap (backfilled 2026-12-07): the shared adapter contract carries the 'dead' run reading (adapter_contract READING_KINDS, landed b31308e7) and the local reader produces it (a standing run dir whose root pid is dead), letting the collector settle verified-dead runs in the pass that reads them. The Colab read path never produces 'dead' \u2014 a dead Colab run reads through its session state instead. The vocabulary is both; the production is local-only until the Colab reader gains the verdict or the register reclassifies it."
+  },
+  {
+   "id": "G8",
+   "layer": 1,
+   "name": "Script declared among uploads (sealed form)",
+   "status": "intrinsic-exception",
+   "note": "Intrinsic: on the Colab form a payload's run script executes from the run's upload directory, so a job may declare its runner script among its uploads and the dispatch ships the script's opened bytes there (0ee46948). On the local form the adapter launches the script from the run directory itself, the shape cannot arise, and the staging seam refuses a script-named upload by its reserved-basename rule \u2014 loudly, at staging, never silently."
+  },
+  {
+   "id": "G9",
+   "layer": 4,
+   "name": "Placement validation at dispatch (route refusal)",
+   "status": "both",
+   "note": "Both kinds refuse a fresh fire whose named target verdicts STALE or UNKNOWN on the route-check semantics (sync/runner/routecheck.py over the sampler's liveness files and the run records), before any upload or claim, naming the verdict, the last evidence, and the live alternative: the Colab entry for a session pin (dispatch.py), the local entry for a --target pin (local_venue_legs.py). BUSY never refuses here; adoption keeps the bind_idle rule.",
+   "probes": [
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "_route_refusal_for"
+    },
+    {
+     "file": "sync/runner/local_venue_legs.py",
+     "pattern": "route_refusal"
+    }
+   ]
+  },
+  {
+   "id": "G10",
+   "layer": 4,
+   "name": "Payload-leg partition validation (payload refusal)",
+   "status": "intrinsic-exception",
+   "note": "Kind-intrinsic: the Colab exec channel's measured single-file ceiling (50 MB) has no local analog \u2014 the local SSH channel carries singular files. The Colab dispatch measures every declared upload leg (sync/runner/payloadcheck.py) and refuses a leg singular over the cap with no partition form or transfer routing on the job's face; the local entry carries no such leg.",
+   "probes": [
+    {
+     "file": "sync/runner/dispatch.py",
+     "pattern": "_payload_refusal_for_uploads"
+    }
+   ]
+  },
+  {
+   "id": "G11",
+   "layer": 1,
+   "name": "--reclaim-content (mid-session content reclamation)",
+   "status": "intrinsic-exception",
+   "note": "Kind-intrinsic: a Colab session is a rented runtime whose /content is the session's own disk — it fills with terminal runs' upload trees independently of this machine's store, and until this leg no governed form reclaimed it mid-session (gate fires died at run-dir create, Errno 28, on both live sessions). The leg (sync/runner/content_reclaim.py, the --reclaim-content verb) removes exactly the trees whose record stands terminal and names the session — the runs/ upload trees and the top-level detached output trees the record's own remote_out field names — journaling each outcome on its record. A local venue is the owner's persistent container: its run trees stand on the owner's disk under the local store prune and venue trim, the session-disk class cannot arise, and the local entry carries no such verb."
+  }
+ ],
+ "surface_files": [
+  "bin/broker-keeper",
+  "bin/venue-run",
+  "sync/lease/lifecycle/local_identity.py",
+  "sync/lease/lifecycle/local_venue.py",
+  "sync/lease/lifecycle/run_state.py",
+  "sync/lease/lifecycle/transport_revival.py",
+  "sync/runner/adapter_contract.py",
+  "sync/runner/colab_actuate.py",
+  "sync/runner/colab_adapter.py",
+  "sync/runner/colab_envelope.py",
+  "sync/runner/dispatch.py",
+  "sync/runner/execute.py",
+  "sync/runner/local_adapter.py",
+  "sync/runner/local_attach.py",
+  "sync/runner/local_birth.py",
+  "sync/runner/local_modes.py",
+  "sync/runner/local_prelaunch.py",
+  "sync/runner/local_pull.py",
+  "sync/runner/local_resume.py",
+  "sync/runner/local_seal.py",
+  "sync/runner/local_seed.py",
+  "sync/runner/local_settle.py",
+  "sync/runner/local_surrogate.py",
+  "sync/runner/local_transport.py",
+  "sync/runner/local_union.py",
+  "sync/runner/local_upload.py",
+  "sync/runner/local_venue_legs.py",
+  "sync/runner/surrogate_bridge.py",
+  "sync/transfer.py"
+ ]
+}

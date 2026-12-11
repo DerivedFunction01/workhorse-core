@@ -1,0 +1,84 @@
+{
+  "run_id": "specimen-ci-ember-repro-20260806T120735Z",
+  "job": "specimen-ci-ember-repro",
+  "shape": "cpu-highram",
+  "state": "complete",
+  "started_at": "2026-08-06T12:07:35.178510+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T12:10:27.134641+00:00",
+  "venue": "colab",
+  "session_pin": "quiet-ridge-11",
+  "lease_action": "adopted",
+  "session": "quiet-ridge-11",
+  "launch_phase": "launched",
+  "remote_out": "specimen-ci-ember-repro-out-specimen-ci-ember-repro-20260806T120735Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T12:09:44.251172+00:00",
+  "launch_confirmed_at": "2026-08-06T12:10:01.876693+00:00",
+  "collector_at": "2026-08-06T12:10:49.606889+00:00",
+  "collector": "specimen:specimen-lane",
+  "measured_shape": {
+    "nproc": 8,
+    "mem_total_bytes": 54750392320,
+    "mem_limit_bytes": null,
+    "cpu_limit": null,
+    "at": "2026-08-06T12:10:01.876693+00:00"
+  },
+  "detached_launch": true,
+  "usage_before": "Current balance: 211.59 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "pulled": [
+    {
+      "path": "ember-repro.json",
+      "bytes": 14197,
+      "sha256": "cbf39f4187c3aa0976a78b6839a00b52357f6f34dc3224517679d38476f2a32a",
+      "route": "misplaced"
+    },
+    {
+      "path": "ember-repro-log.txt",
+      "bytes": 56546,
+      "sha256": "1c2374282f7b783b13f189aac9d767fcd556ef61ba019965ac01b9e794087f76",
+      "route": "misplaced"
+    },
+    {
+      "path": "ember-repro-result.json",
+      "bytes": 80,
+      "sha256": "b098b706003f7b914fc03a4aba29b3f1f410cc126dd2cfdab977ec15a88410bd",
+      "route": "misplaced"
+    }
+  ],
+  "misplaced_outputs": [
+    {
+      "name": "ember-repro.json",
+      "path": "/content/ember-repro.json",
+      "bytes": 14197,
+      "mtime": 1786018195.5178933,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "ember-repro-log.txt",
+      "path": "/content/ember-repro-log.txt",
+      "bytes": 56546,
+      "mtime": 1786018195.5178933,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "ember-repro-result.json",
+      "path": "/content/ember-repro-result.json",
+      "bytes": 80,
+      "mtime": 1786018195.5178933,
+      "fresh": true,
+      "collected": true
+    }
+  ],
+  "finished_at": "2026-08-06T12:11:12.932758+00:00",
+  "usage_after": "Current balance: 211.41 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "complete",
+  "terminal_event_at": "2026-08-06T12:11:13.299088+00:00"
+}

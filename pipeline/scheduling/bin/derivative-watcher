@@ -1,0 +1,699 @@
+#!/usr/bin/env python3
+"""A program's external watcher (SPEC.md S8): a
+scripted scheduler bin on the program's 15-minute lane
+interval. It is not an agent conversation; it reads only
+records and actuates in the same cycle. The program it
+watches is a deployment binding — the routes file's
+programme_root, or the DERIVATIVE_WATCHER_PROGRAMME env
+override — never a literal in this tracked bin.
+
+Reads, all from the program repo (its root re-pointable
+by env for tests):
+- the lane roster: lanes/*.md, one goal file per lane;
+- lane records under harvest/ and pricing/ (pass reports,
+  checkpoints, hand-backs, wherever lanes write them),
+  attributed by a record's `lane` field, a filename
+  carrying the lane slug or its distinguishing segment,
+  or a filename opening with the lane's family token;
+- each lane's own goal file as its checkpoint evidence:
+  its mtime is the lane's latest sign of life whenever no
+  newer work record exists;
+- register counts: register/knowns.csv rows and the
+  register/FEATURES.md registry;
+- store counts: files under data/, by partition.
+
+Actuations (each planted the cycle it is detected, never
+carried as a report for a later reader):
+- a staffed lane whose newest record is past its interval
+  and is not a terminal hand-back gets a replacement order:
+  an attention item on the register;
+- a finished lane's hand-back that names its next step
+  gets that step commissioned the same way, once per
+  hand-back record;
+- a below-bar or exhaustion hand-back is checked against
+  the S8 checklist mechanically (no judgement): complete
+  only with (a) exploration forms actually tried, each
+  from S7's enumerated list, (b) the residue's composition
+  (specimens, killed by what, priced how), (c) the next
+  exploration or a specimen-level undecidability proof.
+  An exhaustion claim additionally requires combination
+  pricing on record; single-feature pricing is returned
+  incomplete on sight. An incomplete hand-back is returned
+  on the spot: a return record in the watcher's state and
+  an attention item naming the missing pieces.
+
+A lane is staffed when it has any work record, a chat in
+the routes file, or a goal file touched within its
+interval; unstaffed lanes are counted, never flagged, so
+the watcher runs clean at zero staffed lanes. A lane
+whose only evidence is a goal file older than its
+interval reads dormant: commissioned but never started,
+counted like an unstaffed lane and never chased — the
+watcher replaces stalls, it does not staff first runs.
+The coordinator lane's own orders route to main.
+
+The watcher is watched: every cycle appends one heartbeat
+record to its state and mirrors the same record to
+harvest/watcher-status.jsonl in the program repo, so
+the program's own records carry the watcher's state; a
+cycle that finds the previous heartbeat more than two
+cycles stale plants a watcher-defect escalation to the
+main chat (handle main) in that same cycle. A mirror
+write failure is a watcher store defect like any other.
+
+Roots derive from this script's own location; every store
+re-points by env (DERIVATIVE_WATCHER_*) for tests.
+Exit 0 = cycle complete (heartbeat written, one summary
+JSON line printed); exit 1 = the watcher's own store
+defect; exit 2 = usage refusal.
+"""
+
+import csv
+import hashlib
+import importlib.util
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+SCHED_ROOT = HERE.parents[1]  # pipeline/scheduling
+PIPELINE_ROOT = HERE.parents[2]  # pipeline
+REPO_ROOT = HERE.parents[3]
+WS_ROOT = REPO_ROOT.parent
+
+CADENCE_S = 900  # the program's 15-minute lane interval
+CALLER = "derivative-watcher"
+
+# S7's enumerated exploration forms, as match keys: a
+# hand-back's forms-tried entry counts as from the list
+# when it carries one of these keys.
+FORM_KEYS = (
+    "anchor",
+    "near width",
+    "probe-series",
+    "probe series",
+    "risk-phrase",
+    "risk phrase",
+    "era split",
+    "class split",
+    "threshold",
+    "disagreement-band",
+    "disagreement band",
+)
+
+TERMINAL_VERDICTS = ("at-bar", "closed", "complete")
+
+
+def _env_path(name, default):
+    raw = os.environ.get(name)
+    return Path(raw) if raw else default
+
+
+def programme_root():
+    """The watched program's checkout: the env override
+    wins; else the routes file's programme_root (the
+    untracked binding layer — a workspace-relative name
+    resolves against the workspace root); absent both,
+    refuse by name. There is no built-in program."""
+    override = os.environ.get("DERIVATIVE_WATCHER_PROGRAMME")
+    if override:
+        return Path(override)
+    bound = load_routes().get("programme_root")
+    if bound:
+        root = Path(bound)
+        return root if root.is_absolute() else WS_ROOT / root
+    raise SystemExit(
+        "derivative-watcher: no programme binding — set "
+        "programme_root in the routes file "
+        "(state/derivative-watcher/routes.json) or "
+        "DERIVATIVE_WATCHER_PROGRAMME in the environment"
+    )
+
+
+def state_dir():
+    return _env_path(
+        "DERIVATIVE_WATCHER_STATE", SCHED_ROOT / "state" / "derivative-watcher"
+    )
+
+
+def routes_path():
+    return _env_path(
+        "DERIVATIVE_WATCHER_ROUTES", state_dir() / "routes.json"
+    )
+
+
+def attention_store_path():
+    """The folded attention store (the workbench store,
+    lib/attention over attention.db): the env seam when
+    set, else the workbench store home. The env seam's
+    name predates the fold; what it names is the store
+    file, in whichever form stands there."""
+    return _env_path(
+        "DERIVATIVE_WATCHER_ATTENTION",
+        PIPELINE_ROOT / "workrecord" / "state" / "attention.db",
+    )
+
+
+def _bind_parse_instant():
+    """The parse family's homed parse_instant (the workrecord
+    lib util), bound by derived path — the scheduling cluster
+    binds the home this way, never a local copy."""
+    sys.path.insert(0, str(PIPELINE_ROOT / "workrecord"))
+    try:
+        from lib.util import parse_instant
+    finally:
+        sys.path.pop(0)
+    return parse_instant
+
+
+parse_instant = _bind_parse_instant()
+
+
+def _load_module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_writer():
+    """The platform staged writer, loaded by path (its one
+    home); absent is the watcher's own defect."""
+    path = PIPELINE_ROOT / "platform" / "writer.py"
+    if not path.is_file():
+        return None
+    return _load_module("platform_writer", path)
+
+
+def load_routes():
+    try:
+        data = json.loads(routes_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+# -- program records ------------------------------------
+
+
+def discover_lanes(root):
+    """The roster: one entry per lanes/*.md goal file."""
+    lanes = []
+    lanes_dir = root / "lanes"
+    if lanes_dir.is_dir():
+        for path in sorted(lanes_dir.glob("*.md")):
+            name = path.stem
+            title = name
+            try:
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    if line.startswith("# "):
+                        title = line[2:].strip()
+                        break
+            except OSError:
+                pass
+            goal_mtime = datetime.fromtimestamp(
+                path.stat().st_mtime, tz=timezone.utc
+            )
+            lanes.append({
+                "slug": name, "title": title, "goal_mtime": goal_mtime,
+            })
+    return lanes
+
+
+RECORD_DIRS = ("harvest", "pricing")
+
+
+def scan_records(root):
+    """Every record under the record dirs (harvest/ and
+    pricing/): JSON records parsed, other files carried by
+    stamp only. A record belongs to a lane when its `lane`
+    field or its filename names the lane slug."""
+    records = []
+    paths = []
+    for name in RECORD_DIRS:
+        base = root / name
+        if base.is_dir():
+            paths.extend(base.rglob("*"))
+    for path in sorted(paths):
+        if not path.is_file():
+            continue
+        rec = {
+            "path": str(path.relative_to(root)),
+            "mtime": datetime.fromtimestamp(
+                path.stat().st_mtime, tz=timezone.utc
+            ),
+            "data": None,
+        }
+        if path.suffix == ".json":
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = None
+            if isinstance(data, dict):
+                rec["data"] = data
+                stamp = parse_instant(
+                    data.get("ts") or data.get("at") or data.get("stamp")
+                )
+                if stamp is not None:
+                    rec["mtime"] = stamp
+        records.append(rec)
+    return records
+
+
+def record_lane(rec, lane_slugs):
+    data = rec.get("data") or {}
+    lane = data.get("lane")
+    if isinstance(lane, str) and lane in lane_slugs:
+        return lane
+    name = Path(rec["path"]).name
+    for slug in lane_slugs:
+        if slug in name:
+            return slug
+    for slug in lane_slugs:
+        segment = slug.split("-", 1)[1] if "-" in slug else slug
+        if segment and segment in name:
+            return slug
+    for slug in lane_slugs:
+        segment = slug.split("-", 1)[1] if "-" in slug else slug
+        head = segment.split("-", 1)[0]
+        if len(head) >= 2 and (
+            name.startswith(head + "-") or name.startswith(head + "_")
+        ):
+            return slug
+    return None
+
+
+def register_counts(root):
+    counts = {}
+    knowns = root / "register" / "knowns.csv"
+    if knowns.is_file():
+        try:
+            with open(knowns, newline="", encoding="utf-8") as fh:
+                rows = list(csv.reader(fh))
+            counts["knowns_rows"] = max(0, len(rows) - 1)
+        except OSError:
+            counts["knowns_rows"] = None
+    features = root / "register" / "FEATURES.md"
+    if features.is_file():
+        try:
+            text = features.read_text(encoding="utf-8")
+            counts["feature_rows"] = sum(
+                1 for line in text.splitlines() if line.startswith("| `")
+            )
+        except OSError:
+            counts["feature_rows"] = None
+    return counts
+
+
+def store_counts(root):
+    counts = {}
+    data = root / "data"
+    if data.is_dir():
+        for child in sorted(data.iterdir()):
+            if child.is_dir():
+                counts[child.name] = sum(
+                    1 for p in child.rglob("*") if p.is_file()
+                )
+            elif child.is_file():
+                counts[child.name] = 1
+    return counts
+
+
+# -- the hand-back checklist (S8, mechanical) ---------------
+
+
+def check_handback(data):
+    """Missing pieces of a below-bar / exhaustion
+    hand-back, as a list of named gaps; empty = complete.
+    Fields: verdict; forms_tried[]; residue {specimens[],
+    killed_by, pricing}; next_exploration or
+    undecidability_proof; combination_pricing for any
+    exhaustion claim; pricing_features ("single" returns
+    on sight)."""
+    missing = []
+    verdict = str(data.get("verdict") or "").lower()
+    forms = data.get("forms_tried")
+    if not isinstance(forms, list) or not forms:
+        missing.append("forms_tried: none recorded")
+    else:
+        for entry in forms:
+            text = str(entry).lower()
+            if not any(key in text for key in FORM_KEYS):
+                missing.append(
+                    "forms_tried entry not from S7's enumerated "
+                    "list: %s" % entry
+                )
+    residue = data.get("residue")
+    if not isinstance(residue, dict):
+        missing.append("residue: composition not recorded")
+    else:
+        specimens = residue.get("specimens")
+        if not isinstance(specimens, list) or not specimens:
+            missing.append("residue.specimens: none recorded")
+        if not residue.get("killed_by"):
+            missing.append("residue.killed_by: not recorded")
+        if not residue.get("pricing"):
+            missing.append("residue.pricing: not recorded")
+    if not data.get("next_exploration") and not data.get(
+        "undecidability_proof"
+    ):
+        missing.append(
+            "next step: neither next_exploration nor an "
+            "undecidability_proof recorded"
+        )
+    if str(data.get("pricing_features") or "").lower() == "single":
+        missing.append(
+            "pricing: single-feature pricing is provisional "
+            "on sight (S8) — combination pricing required"
+        )
+    if "exhaust" in verdict and not data.get("combination_pricing"):
+        missing.append(
+            "exhaustion: combination_pricing not on record"
+        )
+    return missing
+
+
+def record_key(rec):
+    raw = json.dumps(rec.get("data") or {}, sort_keys=True, default=str)
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    return "%s:%s" % (rec["path"], digest)
+
+
+# -- actuation seams ----------------------------------------
+
+
+def default_poster():
+    """An attention item poster(payload, at) over the live
+    store, or None when unconfigured (the cycle records the
+    outcome and never fails). The write is the workbench
+    store's posting seam (lib/attention posting): the same
+    ingest validation and handle + source_ref dedupe, over
+    the folded store."""
+    path = attention_store_path()
+    if not path.is_file():
+        return None
+
+    def poster(payload, at):
+        sys.path.insert(0, str(PIPELINE_ROOT / "workrecord"))
+        try:
+            from lib.attention import posting
+        finally:
+            sys.path.pop(0)
+        return posting.post_item(
+            str(path), payload, parse_instant(at))
+
+    return poster
+
+
+def actuate(state, poster, *, kind, lane_slug, title,
+            source_ref):
+    """Plant one actuation: an attention item on the
+    register (attention fold A4: the item is the actuation's
+    only output — the bridge chat_send route is retired).
+    Outcomes recorded, never raised."""
+    outcome = {"kind": kind, "lane": lane_slug, "item": None}
+    if poster is not None:
+        try:
+            poster(
+                {
+                    "handle": "main",
+                    "source_ref": source_ref,
+                    "kind": "defect",
+                    "title": title,
+                    "provenance": "commission",
+                    "clears_at_source": False,
+                    "routing": {
+                        "workhorse": "scheduler",
+                        "thread": lane_slug,
+                        "evidence": source_ref,
+                    },
+                    "repo": programme_root().name,
+                },
+                state["now_iso"],
+            )
+            outcome["item"] = "posted"
+        except Exception as exc:  # never fail the cycle
+            outcome["item"] = "failed:%s" % type(exc).__name__
+    else:
+        outcome["item"] = "unconfigured"
+    return outcome
+
+
+# -- the cycle ----------------------------------------------
+
+
+def run_cycle(now, poster=None):
+    root = programme_root()
+    if not root.is_dir():
+        raise FileNotFoundError("programme repo unreadable: %s" % root)
+    sdir = state_dir()
+    sdir.mkdir(parents=True, exist_ok=True)
+    writer = load_writer()
+    if writer is None:
+        raise FileNotFoundError("platform writer unreadable")
+    routes = load_routes()
+    now_iso = now.astimezone(timezone.utc).isoformat()
+
+    state_path = sdir / "state.json"
+    prior = {}
+    if state_path.is_file():
+        try:
+            prior = json.loads(state_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            prior = {}
+    returned = dict(prior.get("returned") or {})
+    commissioned = dict(prior.get("commissioned") or {})
+    replaced = dict(prior.get("replaced") or {})
+
+    cycle = {
+        "now_iso": now_iso,
+        "actuations": [],
+        "escalations": [],
+    }
+
+    # The watcher is watched: a previous heartbeat more
+    # than two cycles stale escalates in this cycle.
+    hb_path = sdir / "heartbeat.jsonl"
+    last_hb = None
+    if hb_path.is_file():
+        try:
+            lines = hb_path.read_text(encoding="utf-8").splitlines()
+            if lines:
+                last_hb = parse_instant(
+                    json.loads(lines[-1]).get("ts")
+                )
+        except (OSError, ValueError):
+            last_hb = None
+    if last_hb is not None:
+        gap_s = (now - last_hb).total_seconds()
+        if gap_s > 3 * CADENCE_S:
+            missed = int(gap_s // CADENCE_S) - 1
+            cycle["escalations"].append(
+                {"missed_cycles": missed, "gap_s": int(gap_s)}
+            )
+            cycle["actuations"].append(
+                actuate(
+                    cycle, poster,
+                    kind="watcher-defect",
+                    lane_slug="01-coordinator",
+                    title=(
+                        "WATCHER DEFECT derivative-watcher: %d "
+                        "missed cycles (gap %ds) detected at %s"
+                        % (missed, int(gap_s), now_iso)
+                    ),
+                    source_ref="derivative-watcher-missed-%s"
+                    % last_hb.strftime("%Y%m%dT%H%M%SZ"),
+                )
+            )
+
+    lanes = discover_lanes(root)
+    lane_slugs = [lane["slug"] for lane in lanes]
+    records = scan_records(root)
+    by_lane = {slug: [] for slug in lane_slugs}
+    for rec in records:
+        slug = record_lane(rec, lane_slugs)
+        if slug is not None:
+            by_lane[slug].append(rec)
+    routed = set((routes.get("lanes") or {}).keys())
+
+    lane_states = []
+    for lane in lanes:
+        slug = lane["slug"]
+        mine = sorted(by_lane[slug], key=lambda r: r["mtime"])
+        goal_rec = None
+        if lane.get("goal_mtime") is not None:
+            goal_rec = {
+                "path": "lanes/%s.md" % slug,
+                "mtime": lane["goal_mtime"],
+                "data": None,
+            }
+        evidence = list(mine)
+        if goal_rec is not None:
+            evidence.append(goal_rec)
+        evidence.sort(key=lambda r: r["mtime"])
+        goal_age_s = (
+            (now - goal_rec["mtime"]).total_seconds()
+            if goal_rec is not None else None
+        )
+        staffed = (
+            bool(mine) or slug in routed
+            or (goal_age_s is not None and goal_age_s <= CADENCE_S)
+        )
+        entry = {
+            "slug": slug,
+            "staffed": staffed,
+            "records": len(mine),
+            "last_record_at": (
+                evidence[-1]["mtime"].isoformat() if evidence else None
+            ),
+            "state": "unstaffed",
+        }
+        if not staffed and goal_rec is not None and not mine:
+            entry["state"] = "dormant"
+        if staffed:
+            entry["state"] = "live"
+            newest = evidence[-1] if evidence else None
+            data = (newest.get("data") or {}) if newest else {}
+            verdict = str(data.get("verdict") or "").lower()
+            age_s = (
+                (now - newest["mtime"]).total_seconds()
+                if newest
+                else None
+            )
+            is_handback = (
+                data.get("kind") == "hand-back"
+                or "verdict" in data
+            )
+            if is_handback and verdict in TERMINAL_VERDICTS:
+                entry["state"] = "finished"
+                nxt = data.get("next_step") or data.get(
+                    "next_exploration"
+                )
+                key = record_key(newest)
+                if nxt and key not in commissioned:
+                    commissioned[key] = now_iso
+                    cycle["actuations"].append(
+                        actuate(
+                            cycle, poster,
+                            kind="commission-next-step",
+                            lane_slug=slug,
+                            title=(
+                                "COMMISSION %s: finished lane's "
+                                "named next step — %s"
+                                % (slug, nxt)
+                            ),
+                            source_ref="derivative-watcher-next-%s"
+                            % key.replace(":", "-"),
+                        )
+                    )
+            elif is_handback and (
+                "below" in verdict or "exhaust" in verdict
+            ):
+                missing = check_handback(data)
+                key = record_key(newest)
+                if missing and returned.get(key) != missing:
+                    returned[key] = missing
+                    entry["state"] = "returned-incomplete"
+                    cycle["actuations"].append(
+                        actuate(
+                            cycle, poster,
+                            kind="return-incomplete",
+                            lane_slug=slug,
+                            title=(
+                                "RETURNED INCOMPLETE %s hand-back "
+                                "%s: %s"
+                                % (slug, newest["path"],
+                                   "; ".join(missing))
+                            ),
+                            source_ref="derivative-watcher-return-%s"
+                            % key.replace(":", "-"),
+                        )
+                    )
+                elif not missing:
+                    entry["state"] = "finished"
+            elif age_s is not None and age_s > CADENCE_S:
+                entry["state"] = "past-interval"
+                mark = newest["path"]
+                if replaced.get(slug) != mark:
+                    replaced[slug] = mark
+                    cycle["actuations"].append(
+                        actuate(
+                            cycle, poster,
+                            kind="replace-lane",
+                            lane_slug=slug,
+                            title=(
+                                "REPLACE %s: past its interval "
+                                "(newest record %s, age %ds) — "
+                                "successor on the same goal in "
+                                "the same movement"
+                                % (slug, mark, int(age_s))
+                            ),
+                            source_ref="derivative-watcher-replace-%s"
+                            % slug,
+                        )
+                    )
+        lane_states.append(entry)
+
+    heartbeat = {
+        "ts": now_iso,
+        "lanes_total": len(lanes),
+        "lanes_staffed": sum(
+            1 for e in lane_states if e["staffed"]
+        ),
+        "lanes": lane_states,
+        "register_counts": register_counts(root),
+        "store_counts": store_counts(root),
+        "harvest_records": len(records),
+        "actuations": cycle["actuations"],
+        "escalations": cycle["escalations"],
+    }
+    line = json.dumps(heartbeat, sort_keys=True) + "\n"
+    with open(hb_path, "a", encoding="utf-8") as fh:
+        fh.write(line)
+    mirror = root / "harvest" / "watcher-status.jsonl"
+    mirror.parent.mkdir(parents=True, exist_ok=True)
+    with open(mirror, "a", encoding="utf-8") as fh:
+        fh.write(line)
+    out_state = {
+        "updated_at": now_iso,
+        "returned": returned,
+        "commissioned": commissioned,
+        "replaced": replaced,
+        "last_heartbeat": heartbeat,
+    }
+    writer.staged_write(
+        state_path,
+        json.dumps(out_state, indent=1, sort_keys=True).encode("utf-8"),
+    )
+    return heartbeat
+
+
+def main(argv):
+    if argv and argv != ["--once"]:
+        print("usage: derivative-watcher [--once]", file=sys.stderr)
+        return 2
+    now = datetime.now(timezone.utc)
+    try:
+        heartbeat = run_cycle(now, poster=default_poster())
+    except (OSError, ValueError) as exc:
+        print("derivative-watcher defect: %s" % exc, file=sys.stderr)
+        return 1
+    print(
+        json.dumps(
+            {
+                "lanes_total": heartbeat["lanes_total"],
+                "lanes_staffed": heartbeat["lanes_staffed"],
+                "actuations": len(heartbeat["actuations"]),
+                "escalations": len(heartbeat["escalations"]),
+                "harvest_records": heartbeat["harvest_records"],
+            },
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

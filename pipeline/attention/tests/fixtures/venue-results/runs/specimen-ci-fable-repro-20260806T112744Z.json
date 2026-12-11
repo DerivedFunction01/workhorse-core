@@ -1,0 +1,15 @@
+{
+  "run_id": "specimen-ci-fable-repro-20260806T112744Z",
+  "job": "specimen-ci-fable-repro",
+  "shape": "cpu-highram",
+  "state": "failed",
+  "started_at": "2026-08-06T11:27:44.537105+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T11:27:44.537105+00:00",
+  "venue": "colab",
+  "launch_lost": true,
+  "error": "record still 'starting' 131 min after its freshest stamp: the launcher died before the launch landed; relaunch with --resume specimen-ci-fable-repro-20260806T112744Z to retry",
+  "terminal_event_state": "failed",
+  "terminal_event_at": "2026-08-06T13:38:58.178970+00:00"
+}

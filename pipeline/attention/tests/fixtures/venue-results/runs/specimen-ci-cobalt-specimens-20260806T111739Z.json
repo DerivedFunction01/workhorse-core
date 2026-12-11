@@ -1,0 +1,65 @@
+{
+  "run_id": "specimen-ci-cobalt-specimens-20260806T111739Z",
+  "job": "specimen-ci-cobalt-specimens",
+  "shape": "cpu-highram",
+  "state": "failed",
+  "started_at": "2026-08-06T11:17:39.244939+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T11:20:30.078186+00:00",
+  "venue": "colab",
+  "session_pin": "quiet-ridge-11",
+  "lease_action": "adopted",
+  "session": "quiet-ridge-11",
+  "launch_phase": "launching",
+  "remote_out": "specimen-ci-cobalt-specimens-out-specimen-ci-cobalt-specimens-20260806T111739Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T11:18:06.994059+00:00",
+  "launch_unconfirmed_at": "2026-08-06T11:20:10.022590+00:00",
+  "last_poll_error": "checkpoint poll timed out at 2026-08-06T11:20:10.022536+00:00",
+  "collector_at": "2026-08-06T11:21:07.964437+00:00",
+  "collector": "specimen:specimen-lane",
+  "detached_launch": true,
+  "usage_before": "Current balance: 212.26 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "pulled": [
+    {
+      "path": "cobalt-specimens.json",
+      "bytes": 8468,
+      "sha256": "04862111d6f1cdee621a7946af781bc38acd0fd0ef99aeb026e048a2f6ee5c1f",
+      "route": "misplaced"
+    },
+    {
+      "path": "cobalt-specimens-log.txt",
+      "bytes": 79,
+      "sha256": "4e7cdbc98d9f7d7633104819fb5fdbc4eb48348500c38f93695aa3fbe362d383",
+      "route": "misplaced"
+    }
+  ],
+  "misplaced_outputs": [
+    {
+      "name": "cobalt-specimens.json",
+      "path": "/content/cobalt-specimens.json",
+      "bytes": 8468,
+      "mtime": 1786015090.430686,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "cobalt-specimens-log.txt",
+      "path": "/content/cobalt-specimens-log.txt",
+      "bytes": 79,
+      "mtime": 1786015090.430686,
+      "fresh": true,
+      "collected": true
+    }
+  ],
+  "finished_at": "2026-08-06T11:22:02.663760+00:00",
+  "error": "job payload exited 2",
+  "usage_after": "Current balance: 211.99 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "failed",
+  "terminal_event_at": "2026-08-06T11:22:02.701609+00:00"
+}

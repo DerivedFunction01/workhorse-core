@@ -1,0 +1,236 @@
+"""The no-checkpoint finalize (collector cure): a
+branch-route finalize whose reader state carries no
+checkpoint — or no reader state at all — finalizes on
+the faces that stand, with the checkpoint's absence
+named on the results stamp. Never a crash, never a
+silent green.
+
+The convicted construction: the foreground poll loop
+assigns a failed poll's None into its state before it
+branches on it, so a deadline exit after a failed poll
+hands finalize_run a reader state of None; the branch
+leg delegated to finalize_results_branch, whose verdict
+read rode the guarded form ((reader_state or {})) while
+its checkpoint read called reader_state.get directly —
+AttributeError, the launcher dead, the record left
+polling (specimen: gate-specimens-20261209T123948Z,
+whose daemon log carries the traceback). A payload that
+never wrote a checkpoint reaches the same leg with the
+checkpoint key at None by the reader's own construction.
+
+The pins: a None reader state and a checkpoint-None
+reader state each finalize without raising against a
+verified origin push, closing complete with checkpoint
+"absent" named on the results stamp; with nothing
+standing on origin the same states close failed,
+results-push-failed, the absence still named; an
+unreadable origin holds in the standing collection-hold
+form with the absence named; and the checkpoint-present
+path finalizes exactly as before, no absence stamped.
+
+The runner modules load against a stub foundation
+rooted in a tmp dir, test_results_branch's loader shape;
+git acts run against a local bare repo standing as
+origin, the run's tree pushed with plain git.
+"""
+
+import hashlib
+import json
+import subprocess as sp
+import sys
+import types
+from datetime import datetime, timezone
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(REPO / "tests" / "fixtures"))
+from module_loader import load_module  # noqa: E402
+
+STARTED = "2026-12-09T12:00:00+00:00"
+BRANCH = "results/results-program"
+RUN_ID = "job-20261209T120000Z"
+FILES = {"counts.json": b'{"a": 1}'}
+
+
+def _epoch(value):
+    try:
+        return datetime.fromisoformat(str(value)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def load_pkg(tmp: Path):
+    """The finalize leg's modules under one stub package
+    rooted at tmp: foundation (REPO/RUNS in tmp, a colab
+    stub), then outcome, records, results_verify."""
+    package = types.ModuleType("runner_finalize_unit")
+    package.__path__ = [str(REPO / "sync" / "runner")]
+    sys.modules["runner_finalize_unit"] = package
+    foundation = types.ModuleType("runner_finalize_unit.foundation")
+    foundation.REPO = tmp
+    foundation.RUNS = tmp / "runs"
+    foundation.RUNS.mkdir(parents=True, exist_ok=True)
+    foundation.JOBS = tmp / "jobs"
+    foundation.VENUE = "test-venue"
+    foundation.now = lambda: STARTED
+    foundation.epoch = _epoch
+    foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
+    foundation.colab = lambda *a, **kw: types.SimpleNamespace(stdout="", returncode=0)
+    sys.modules["runner_finalize_unit.foundation"] = foundation
+    mods = {"foundation": foundation}
+    for name in ("outcome", "records", "results_verify"):
+        mods[name] = load_module(f"runner_finalize_unit.{name}", REPO / "sync" / "runner" / f"{name}.py", register=True)
+    return mods
+
+
+def _git(cwd, *args):
+    r = sp.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
+    assert r.returncode == 0, (args, r.stderr)
+    return r.stdout.strip()
+
+
+def _bare_origin(tmp: Path) -> Path:
+    """A local bare repo standing as origin."""
+    seed = tmp / "seed"
+    seed.mkdir(parents=True, exist_ok=True)
+    _git(seed, "init", "-q")
+    (seed / "seed.txt").write_text("seed\n")
+    _git(seed, "add", ".")
+    _git(seed, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "seed")
+    origin = tmp / "origin.git"
+    sp.run(["git", "clone", "-q", "--bare", str(seed), str(origin)], check=True)
+    return origin
+
+
+def _push_run(tmp: Path, origin: Path, run_id: str, files: dict) -> str:
+    """Land a run's results tree on the results branch
+    with plain git — <run_id>/ files beside a
+    result-manifest.json carrying size and SHA-256, the
+    venue push's own layout — and return the tip."""
+    work = tmp / f"push-{run_id}"
+    sp.run(["git", "clone", "-q", str(origin), str(work)], check=True)
+    _git(work, "checkout", "-q", "-B", BRANCH)
+    out_dir = work / run_id
+    out_dir.mkdir(parents=True)
+    entries = []
+    for name, data in files.items():
+        (out_dir / name).write_bytes(data)
+        entries.append({"path": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+    (out_dir / "result-manifest.json").write_text(json.dumps({"files": entries}))
+    _git(work, "add", ".")
+    _git(work, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", f"results {run_id}")
+    _git(work, "push", "-q", "origin", BRANCH)
+    return sp.run(["git", "ls-remote", str(origin), f"refs/heads/{BRANCH}"], capture_output=True, text=True).stdout.split()[0]
+
+
+def _stamped_rec(origin: Path, run_id: str) -> dict:
+    return {
+        "run_id": run_id,
+        "job": "job",
+        "state": "polling",
+        "started_at": STARTED,
+        "results": {
+            "route": "branch",
+            "repo": "results-repo",
+            "branch": BRANCH,
+            "source": "program-default",
+            "clone_url": str(origin),
+            "push_spec": {"clone_url": str(origin), "branch": BRANCH, "outputs": ["counts.json"]},
+        },
+    }
+
+
+def test_none_reader_state_finalizes_on_the_branch_face(tmp_path):
+    """THE CONVICTED CONSTRUCTION: reader_state is None —
+    the foreground loop's deadline exit after a failed
+    poll. The finalize does not raise; it verdicts on the
+    branch face that stands (the origin verification),
+    closes complete, and names the checkpoint's absence
+    on the results stamp."""
+    mods = load_pkg(tmp_path)
+    origin = _bare_origin(tmp_path)
+    tip = _push_run(tmp_path, origin, RUN_ID, FILES)
+    rec = _stamped_rec(origin, RUN_ID)
+    rc, result = mods["results_verify"].finalize_results_branch(rec, {"outputs": ["counts.json"]}, "sess", "job-out-x", None, "")
+    assert rc == 0
+    assert result["state"] == "complete"
+    assert rec["state"] == "complete"
+    assert rec["results"]["checkpoint"] == "absent"
+    assert rec["results"]["commit"] == tip
+    assert result["pulled"] == [{"path": "counts.json", "bytes": 8, "sha256": hashlib.sha256(b'{"a": 1}').hexdigest(), "route": "branch"}]
+    on_disk = json.loads((tmp_path / "runs" / f"{RUN_ID}.json").read_text())
+    assert on_disk["state"] == "complete" and on_disk["results"]["checkpoint"] == "absent"
+
+
+def test_checkpoint_none_finalizes_without_raising(tmp_path):
+    """The commissioned case: a reader state whose
+    checkpoint key holds None explicitly (the reader's
+    own construction for a payload that wrote none), no
+    exit stamp, no push verdict. Same close as the None
+    state: verified from origin, absence named."""
+    mods = load_pkg(tmp_path)
+    origin = _bare_origin(tmp_path)
+    tip = _push_run(tmp_path, origin, RUN_ID, FILES)
+    rec = _stamped_rec(origin, RUN_ID)
+    state = {"checkpoint": None, "exit_stamp": None, "results_push": None}
+    rc, result = mods["results_verify"].finalize_results_branch(rec, {"outputs": ["counts.json"]}, "sess", "job-out-x", state, "")
+    assert rc == 0
+    assert result["state"] == "complete"
+    assert rec["results"]["checkpoint"] == "absent"
+    assert rec["results"]["commit"] == tip
+
+
+def test_no_checkpoint_with_nothing_on_origin_fails_named(tmp_path):
+    """No silent green: with no checkpoint and no results
+    standing on origin, the finalize closes failed,
+    results-push-failed — the verdict of the face that
+    stands — and the checkpoint's absence is still named
+    on the stamp."""
+    mods = load_pkg(tmp_path)
+    origin = _bare_origin(tmp_path)
+    rec = _stamped_rec(origin, RUN_ID)
+    rc, result = mods["results_verify"].finalize_results_branch(rec, {"outputs": ["counts.json"]}, "sess", "job-out-x", None, "")
+    assert rc == 1
+    assert result["state"] == "failed"
+    assert rec["state"] == "failed"
+    assert rec["error"].startswith("results-push-failed:")
+    assert rec["results"]["checkpoint"] == "absent"
+
+
+def test_no_checkpoint_holds_on_unreadable_origin(tmp_path):
+    """An origin that cannot be read holds the record in
+    the standing collection-hold form — non-terminal,
+    collection_pending named — and the checkpoint's
+    absence is named on the stamp on that path too."""
+    mods = load_pkg(tmp_path)
+    rec = _stamped_rec(tmp_path / "no-such-origin.git", RUN_ID)
+    rc, result = mods["results_verify"].finalize_results_branch(rec, {"outputs": ["counts.json"]}, "sess", "job-out-x", None, "")
+    assert rc == 3
+    assert result["state"] == "collecting"
+    assert rec["state"] == "polling"
+    assert rec["collection_pending"] == ["counts.json"]
+    assert rec["results"]["checkpoint"] == "absent"
+    assert "verify_error" in rec["results"]
+
+
+def test_checkpoint_present_path_unchanged(tmp_path):
+    """The control: a checkpoint carrying its exit_code
+    and a standing push verdict finalize exactly as
+    before the cure — complete on the verified commit,
+    the push verdict on the stamp, and no absence named,
+    because a checkpoint stands."""
+    mods = load_pkg(tmp_path)
+    origin = _bare_origin(tmp_path)
+    tip = _push_run(tmp_path, origin, RUN_ID, FILES)
+    rec = _stamped_rec(origin, RUN_ID)
+    state = {
+        "checkpoint": {"exit_code": 0},
+        "exit_stamp": 0,
+        "results_push": {"ok": True, "branch": BRANCH},
+    }
+    rc, result = mods["results_verify"].finalize_results_branch(rec, {"outputs": ["counts.json"]}, "sess", "job-out-x", state, "")
+    assert rc == 0
+    assert result["state"] == "complete"
+    assert rec["results"]["commit"] == tip
+    assert rec["results"]["push"]["ok"] is True
+    assert "checkpoint" not in rec["results"]

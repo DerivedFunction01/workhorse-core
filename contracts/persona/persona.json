@@ -1,0 +1,204 @@
+{
+  "pack": "persona",
+  "charter": "The canonical fictional world for tests, fixtures, seeds, sample data, and code examples. Every name, handle, business, balance, and session here is invented. Real programme handlers, seat bindings, and workload data live only in untracked binding layers, never in tracked code, tests, or fixtures.",
+  "operator": {
+    "name": "A U Thor",
+    "handle": "@author",
+    "email": "author@example.invalid",
+    "git_identity": {
+      "name": "A U Thor",
+      "email": "author@example.invalid"
+    }
+  },
+  "builtin_handlers": [
+    "calendar",
+    "mail"
+  ],
+  "programmes": [
+    {
+      "id": "aldergrove",
+      "kind": "data-engine programme",
+      "repos": [
+        "aldergrove-engine",
+        "aldergrove-forms",
+        "aldergrove-remplan",
+        "aldergrove-packaging"
+      ],
+      "handlers": [
+        "@aldergrove-engine",
+        "@aldergrove-forms"
+      ],
+      "callers": [
+        "cap-engine",
+        "cap-forms",
+        "cap-remplan",
+        "cap-packaging"
+      ],
+      "seats": [
+        "coordinator",
+        "lane"
+      ],
+      "jobs": [
+        "aldergrove-gate",
+        "aldergrove-harvest"
+      ]
+    },
+    {
+      "id": "marlowe",
+      "kind": "client programme",
+      "client": {
+        "business": "Marlowe Print Co.",
+        "contact": "M. Marlowe"
+      },
+      "handlers": [
+        "@marlowe-chair",
+        "@marlowe-employee",
+        "@marlowe-customer"
+      ],
+      "seats": [
+        "chair",
+        "employee",
+        "customer"
+      ],
+      "jobs": [
+        "marlowe-gate",
+        "marlowe-catalog-watch"
+      ]
+    },
+    {
+      "id": "specimen",
+      "kind": "specimen CI programme (the venue-results fixtures' world)",
+      "handlers": [
+        "@specimen-viewer",
+        "@specimen-field",
+        "@specimen-panel"
+      ],
+      "callers": [
+        "specimen:specimen-lane"
+      ],
+      "job_pattern": "specimen-ci-<family>-<shape>",
+      "families": [
+        "cinder",
+        "cobalt",
+        "ember",
+        "fable",
+        "formtest",
+        "group3",
+        "ledger-cobalt",
+        "phase10",
+        "rapids",
+        "tier-level"
+      ],
+      "sessions": [
+        "quiet-ridge-11",
+        "amber-cliff-23",
+        "brisk-dune-37"
+      ]
+    },
+    {
+      "id": "paymonitor",
+      "kind": "pay-monitoring programme (frontend seed world)",
+      "jobs": [
+        "paymonitor-lane-watchdog",
+        "paymonitor-daily-scheduler",
+        "paymonitor-deferral-retries"
+      ]
+    },
+    {
+      "id": "personal-ops",
+      "kind": "operator workflow jobs",
+      "jobs": [
+        "weekly-mail-cleanup",
+        "weekly-mail-stale-jobs-cleanup",
+        "mail-reply-drafter"
+      ]
+    },
+    {
+      "id": "workbench-programmes",
+      "kind": "workbench progress seed world",
+      "jobs": [
+        "wb-progress-programme-a-t-01k8r0000000000000000000b1",
+        "wb-progress-programme-b-t-01k8r0000000000000000000b2"
+      ]
+    },
+    {
+      "id": "platform",
+      "kind": "the platform's own machinery, as demo material",
+      "jobs": [
+        "memory-index-watchdog",
+        "attention-healthcheck",
+        "workbench-viewer-healthcheck",
+        "bridge-drain",
+        "bridge-wake"
+      ]
+    }
+  ],
+  "venues": {
+    "local_targets": [
+      "host-a",
+      "host-b"
+    ],
+    "liveness_sessions": [
+      "brisk-rocket-38",
+      "cozy-pilot-61-r1794547171",
+      "dawn-tower-93"
+    ],
+    "cloud_account": {
+      "unit": "compute units",
+      "usage_rates_per_hour": [
+        0.78,
+        0.86
+      ],
+      "balance_readings": [
+        212.4,
+        212.26,
+        211.99,
+        211.9,
+        211.59,
+        211.41,
+        211.19,
+        211.08,
+        210.82,
+        210.68,
+        210.41,
+        210.32,
+        210.01,
+        209.83,
+        209.61,
+        209.5,
+        209.24,
+        209.1,
+        208.83,
+        208.74,
+        208.43,
+        208.25,
+        208.03,
+        207.92,
+        207.66,
+        207.52,
+        207.25,
+        207.16,
+        206.85,
+        206.67,
+        206.45,
+        206.34,
+        206.08,
+        205.94,
+        205.67,
+        205.58,
+        205.27,
+        205.09,
+        204.87,
+        204.76,
+        204.5,
+        204.36,
+        204.09,
+        204.0,
+        203.69,
+        203.51,
+        203.29,
+        203.18
+      ]
+    }
+  }
+}

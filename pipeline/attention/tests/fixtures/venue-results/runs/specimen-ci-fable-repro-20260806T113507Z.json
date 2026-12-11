@@ -1,0 +1,90 @@
+{
+  "run_id": "specimen-ci-fable-repro-20260806T113507Z",
+  "job": "specimen-ci-fable-repro",
+  "shape": "cpu-highram",
+  "state": "complete",
+  "started_at": "2026-08-06T11:35:07.310325+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T11:39:27.705957+00:00",
+  "venue": "colab",
+  "session_pin": "quiet-ridge-11",
+  "lease_action": "adopted",
+  "session": "quiet-ridge-11",
+  "launch_phase": "launched",
+  "remote_out": "specimen-ci-fable-repro-out-specimen-ci-fable-repro-20260806T113507Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T11:38:10.561134+00:00",
+  "launch_confirmed_at": "2026-08-06T11:38:46.741595+00:00",
+  "collector_at": "2026-08-06T11:39:34.953330+00:00",
+  "collector": "specimen:specimen-lane",
+  "measured_shape": {
+    "nproc": 8,
+    "mem_total_bytes": 54750392320,
+    "mem_limit_bytes": null,
+    "cpu_limit": null,
+    "at": "2026-08-06T11:38:46.741595+00:00"
+  },
+  "detached_launch": true,
+  "usage_before": "Current balance: 210.82 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "output_name_warnings": [
+    {
+      "name": "fable-repro-log.txt",
+      "shared_with": "specimen-ci-fable-repro-20260806T112937Z"
+    },
+    {
+      "name": "fable-repro-result.json",
+      "shared_with": "specimen-ci-fable-repro-20260806T112937Z"
+    },
+    {
+      "name": "fable-repro.json",
+      "shared_with": "specimen-ci-fable-repro-20260806T112937Z"
+    }
+  ],
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "misplaced_outputs": [
+    {
+      "name": "fable-repro.json",
+      "path": "/content/fable-repro.json",
+      "bytes": 11838,
+      "mtime": 1786016296.906601,
+      "fresh": true,
+      "contended": true,
+      "contended_with": "specimen-ci-fable-repro-20260806T112937Z",
+      "collected": false
+    },
+    {
+      "name": "fable-repro-log.txt",
+      "path": "/content/fable-repro-log.txt",
+      "bytes": 104131,
+      "mtime": 1786016296.906601,
+      "fresh": true,
+      "contended": true,
+      "contended_with": "specimen-ci-fable-repro-20260806T112937Z",
+      "collected": false
+    },
+    {
+      "name": "fable-repro-result.json",
+      "path": "/content/fable-repro-result.json",
+      "bytes": 80,
+      "mtime": 1786016296.906601,
+      "fresh": true,
+      "contended": true,
+      "contended_with": "specimen-ci-fable-repro-20260806T112937Z",
+      "collected": false
+    }
+  ],
+  "missing_outputs": [
+    "fable-repro.json",
+    "fable-repro-log.txt",
+    "fable-repro-result.json"
+  ],
+  "finished_at": "2026-08-06T11:40:28.281153+00:00",
+  "pulled": [],
+  "usage_after": "Current balance: 210.68 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "complete",
+  "terminal_event_at": "2026-08-06T11:40:28.551739+00:00"
+}

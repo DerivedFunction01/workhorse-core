@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Reaper self-healing on venue replacement: the operator
+form of the rebind leg (sync/lease/lifecycle/reap_rebind.py).
+
+Usage: venue-reap-rebind [--session NAME] [--var-dir PATH]
+
+The venue-state actuation pass runs the same leg on its
+own cadence for every standing Colab lease identity with
+no current rebind record (the trigger); this entry runs
+it by hand for one session, or for every identity when no
+session is named. One JSON line per fresh rebind goes to
+stdout; an identity whose record already stands is a
+no-op read and prints nothing. Exit 1 is reserved for
+this tool's own defects, and for a rebind that lands
+disarmed (its DEFECT item is the agent-visible surface;
+the exit carries the same fact to a calling pass).
+
+The production seams the leg takes are wired here: the
+plant's verification on the runner's own face
+(launch.verify_git_plant), the re-plant as a daemonized
+fire of the plant-github-key job pinned to the session
+with its record polled to terminal, and the DEFECT post
+on the attention surface (pipeline/attention's posting
+client, loaded by path — the machinery's item surface).
+"""
+
+import importlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _load  # noqa: E402
+
+_argv = _load.platform_argv()
+
+DECLARATION = {
+    "name": "venue-reap-rebind",
+    "summary": "Re-establish the reaper setup for a replaced session: liveness, settle coverage, the cured classifier, the GitHub plant, and the evidence-keyed suspension re-read, self-verified before coverage arms.",
+    "flags": {
+        "session": {
+            "takes_value": True,
+            "help": "session to rebind (default: every standing Colab lease identity with no current rebind record)",
+        },
+        "var-dir": {
+            "takes_value": True,
+            "help": "state directory (default: the runner var dir)",
+        },
+    },
+}
+
+# The plant job's own bound: its manifest timeout is
+# 900 s; the wait allows that plus the settle slack.
+PLANT_WAIT_S = 1200
+PLANT_POLL_S = 15
+
+
+def _post_defect(repo: Path):
+    """The DEFECT post on the attention surface. The
+    posting client is caller-attributed; the venue
+    machinery's caller stands in ATTN_CALLER or the
+    caller record, exactly as the attn CLI reads them.
+    A posting failure raises to the leg, which records
+    the unposted defect on the rebind record's face."""
+
+    def post(title: str, detail: str) -> None:
+        import importlib.util as ilu
+
+        client_path = repo.parent / "attention" / "client.py"
+        spec = ilu.spec_from_file_location("attention_client", client_path)
+        client = ilu.module_from_spec(spec)
+        spec.loader.exec_module(client)
+        client.post_item(
+            {
+                "source_ref": f"venue-reap-rebind:{title}",
+                "kind": "DEFECT",
+                "title": title,
+                "status_code": "open",
+                "source_url": "",
+                "clears_at_source": False,
+                "provenance": detail,
+            }
+        )
+
+    return post
+
+
+def production_seams(repo: Path) -> dict:
+    """The venue-touching acts, wired to their production
+    forms. verify rides the runner package the bin loader
+    loads; the re-plant fires bin/venue-run itself, the
+    runner's own fire form, pinned to the session."""
+    _load.sync("runner")
+    launch = importlib.import_module("runner.launch")
+    records = importlib.import_module("runner.records")
+
+    def fire_plant(session: str):
+        proc = subprocess.run(
+            [
+                str(_load.BIN / "venue-run"),
+                "plant-github-key",
+                "--daemonize",
+                "--session",
+                session,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        out = (proc.stdout or "").strip()
+        try:
+            face = json.loads(out.splitlines()[-1])
+        except (ValueError, IndexError):
+            face = {}
+        run_id = face.get("run_id")
+        if not run_id:
+            raise RuntimeError(
+                f"the plant fire on session {session} returned no run id: "
+                f"{out[-200:] or proc.stderr[-200:]}"
+            )
+        return run_id
+
+    def wait_plant(run_id: str):
+        deadline = time.time() + PLANT_WAIT_S
+        while time.time() < deadline:
+            rec = records.load_run_record(run_id)
+            if rec is not None and rec.get("state") in records.TERMINAL_STATES:
+                return rec
+            time.sleep(PLANT_POLL_S)
+        return None
+
+    return {
+        "verify_git_plant": launch.verify_git_plant,
+        "fire_plant": fire_plant,
+        "wait_plant": wait_plant,
+        "post_defect": _post_defect(repo),
+    }
+
+
+def main(argv: list[str]) -> int:
+    try:
+        parsed = _argv.parse(DECLARATION, list(argv))
+    except _argv.UsageError as exc:
+        print(f"venue-reap-rebind: {exc}", file=sys.stderr)
+        print(_argv.help_text(DECLARATION), file=sys.stderr, end="")
+        return _argv.USAGE_EXIT
+    if "help" in parsed:
+        print(parsed["help"], end="")
+        return 0
+    repo = _load.REPO
+    if parsed["flags"].get("var-dir"):
+        os.environ["VENUE_RUNNER_VAR"] = parsed["flags"]["var-dir"]
+    lease = _load.sync("lease")
+    reap_rebind = lease.reap_rebind
+    seams = production_seams(repo)
+    session = parsed["flags"].get("session")
+    disarmed = False
+    try:
+        if session:
+            rec = lease.load_record(repo, session)
+            if rec is None:
+                print(
+                    f"venue-reap-rebind: no lease record stands for session {session}",
+                    file=sys.stderr,
+                )
+                return _argv.USAGE_EXIT
+            record = reap_rebind.rebind(
+                repo, rec, trigger="venue-reap-rebind", seams=seams
+            )
+            records = [] if record.get("noop") else [record]
+        else:
+            records = reap_rebind.ensure_rebound(
+                repo, trigger="venue-reap-rebind", seams=seams
+            )
+    except Exception as exc:
+        print(f"venue-reap-rebind: {exc}", file=sys.stderr)
+        return 1
+    for record in records:
+        if record.get("coverage") == "disarmed":
+            disarmed = True
+        print(
+            json.dumps(
+                {
+                    "target": record["session"],
+                    "action": "rebind",
+                    "generation": record["generation"],
+                    "coverage": record["coverage"],
+                    "failed_leg": record["failed_leg"],
+                    "plant": record["legs"]["git_plant"]["standing"],
+                }
+            )
+        )
+    return 1 if disarmed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

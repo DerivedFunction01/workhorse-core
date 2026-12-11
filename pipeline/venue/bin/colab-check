@@ -1,0 +1,488 @@
+#!/usr/bin/env python3
+"""Gate job: ship the selected repo's current tree by snapshot bundle and
+run check.py remotely with the probed worker count. Returns verdict + wall
+time.
+
+This wrapper ships the working tree as it stands — the bundle form,
+for a genuinely uncommitted tree. A committed, pushed tree is gated
+in branch form instead: name it in a job manifest's transport
+declaration and fire it with bin/venue-run (docs/README-runner.md) —
+branches are throwaway working surfaces, and the main lineage
+carries finalized clean work only.
+
+Usage: colab-check <check.py paths...> [--repo ID] [--variant NAME]
+       [--shape SHAPE] [--caller TAG]
+The caller claim resolves exactly as venue-run's does, minus the
+manifest tier (a gate names no job): --caller over $VENUE_CALLER,
+validated against the caller registry before anything starts. The
+claim is what the gate's lease acquire adopts under — a gate for a
+thread runs under that thread's caller, so it shares the lease the
+demand duty created for it.
+The repo comes from the local registry (config/repos.json): --repo, else
+its default_repo — no repo is named in this file. Its entry supplies the
+local checkout, the clone URL, the remote dest, the venv path, and the
+version checks the gate substrate must satisfy.
+Staged behind the operator's login, like the probe drivers.
+
+Verdict reuse (proportional proof): a gate's verdict is a function of
+the shipped tree and the check form. Before any lease is acquired, the
+bundle manifest's tree sha + the check form are looked up in the
+run-record store (sync/runner/gate_verdicts.py — the store's verb
+surface, no separate cache); a standing verdict is returned as-is,
+with its basis stamped on the output. A fresh run's verdict is
+stamped back into the same store on its own run record as it settles.
+The per-run record under var/gate-<lease_id>/ stays the working
+record of the run itself; the store is the verdict's home.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _load
+
+REPO = _load.REPO
+import importlib.util
+
+from importlib.machinery import SourceFileLoader
+
+spec = importlib.util.spec_from_loader("venue_run", SourceFileLoader("venue_run", str(REPO / "bin" / "venue-run")))
+cr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cr)
+
+TOKEN = Path.home() / ".config" / "colab-cli" / "token.json"
+
+spec_l = importlib.util.spec_from_file_location(
+    "lease", REPO / "sync" / "lease" / "__init__.py",
+    submodule_search_locations=[str(REPO / "sync" / "lease")])
+lease = importlib.util.module_from_spec(spec_l)
+sys.modules["lease"] = lease
+spec_l.loader.exec_module(lease)
+
+spec_r = importlib.util.spec_from_file_location("repo_registry", REPO / "sync" / "repo_registry.py")
+registry_mod = importlib.util.module_from_spec(spec_r)
+spec_r.loader.exec_module(registry_mod)
+
+argv_mod = _load.platform_argv()
+
+# The operator surface, declared once for the unified
+# argument parser (pipeline/platform/argv.py): help is
+# generated from this declaration, and anything outside it
+# — an unknown flag, a value flag with no value — is a
+# usage refusal at exit 2. The verdict declaration is the
+# propagation contract: the remote gate's own rc is this
+# tool's exit code, so a red remote gate is a non-zero
+# exit here, never a green 0.
+DECL = {
+    "name": "colab-check",
+    "summary": "Gate job: ship the selected repo's current tree by snapshot bundle and run check.py remotely with the probed worker count.",
+    "flags": {
+        "repo": {"takes_value": True, "help": "repo id from the local registry (default: its default_repo)"},
+        "variant": {"takes_value": True, "help": "variant name"},
+        "shape": {"takes_value": True, "help": "shape id (default: the config's default shape)"},
+        "caller": {"takes_value": True, "help": "caller tag"},
+    },
+    "positionals": [{"name": "paths", "required": True, "variadic": True}],
+    "verdict_codes": {
+        "0": "the remote gate ran green",
+        "1": "the gate failed before the remote check ran (bundle, lease, upload, apply), or the remote run reported no result",
+        "remote": "a red remote gate propagates the remote check's own rc verbatim",
+    },
+}
+
+
+# Declared outputs of the remote gate (its heartbeat and
+# checkpoint, per the job harness contract) are pulled at
+# this cadence while the gate runs — the runner's pull
+# form — so a long gate is supervised from its progress
+# records, not from one blocking exec's final output.
+PULL_CADENCE_S = 120
+
+
+def _last_json(stdout: str) -> dict | None:
+    """The last JSON object line in a remote exec's stdout, or None."""
+    for line in reversed((stdout or "").splitlines()):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(obj, dict):
+            return obj
+    return None
+
+
+def _remote_rc(stdout: str) -> int | None:
+    """The gate result's rc: the last JSON object line in
+    the remote exec's stdout that carries one (the gate
+    script prints its result JSON last; its substrate
+    refusals print a JSON carrying rc 2). None when the
+    remote run reported no result at all."""
+    for line in reversed(stdout.splitlines()):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and isinstance(obj.get("rc"), int):
+            return obj["rc"]
+    return None
+
+
+def _verdict_store():
+    """The gate-verdict verb surface over the run-record
+    store (the runner package's gate_verdicts + records
+    leaves), or None when the store cannot load. Reuse is
+    best-effort by design: a gate whose store is
+    unavailable executes — it never fails on its cache."""
+    try:
+        gv = importlib.import_module("runner.gate_verdicts")
+        rec_mod = importlib.import_module("runner.records")
+    except Exception:
+        return None
+    return gv, rec_mod
+
+
+def _check_form(paths, variant) -> list:
+    """The check form a verdict keys on: the scoped paths,
+    plus the variant when one is named (a variant changes
+    the gated environment, so its verdicts key apart)."""
+    form = list(paths)
+    if variant:
+        form.append(f"variant:{variant}")
+    return form
+
+
+def main() -> int:
+    try:
+        parsed = argv_mod.parse(DECL, sys.argv[1:])
+    except argv_mod.UsageError as exc:
+        print(str(exc), file=sys.stderr)
+        print(argv_mod.help_text(DECL), file=sys.stderr)
+        return 2
+    if "help" in parsed:
+        print(parsed["help"])
+        return 0
+    flags = parsed["flags"]
+    paths = parsed["positionals"]["paths"]
+    if not paths:
+        # A required variadic still parses empty; the gate
+        # needs at least one path, as before.
+        print("usage: colab-check <paths...> [--repo ID] [--variant NAME] [--shape SHAPE] [--caller TAG]", file=sys.stderr)
+        return 2
+    if not TOKEN.exists() and not os.environ.get("COLAB_BIN"):
+        print("colab-check: STAGED — no colab login yet (see README).", file=sys.stderr)
+        return 2
+    # Caller claim: flag over $VENUE_CALLER; a presented but
+    # unregistered claim is refused at claim time, before anything
+    # starts (the same helpers venue-run resolves through).
+    caller_flag = flags.get("caller")
+    claim_err = lease.caller_claim_error(REPO, flag=caller_flag, env=os.environ.get("VENUE_CALLER"))
+    if claim_err:
+        print(f"colab-check: {claim_err}", file=sys.stderr)
+        return 2
+    caller = lease.resolve_caller(REPO, flag=caller_flag, env=os.environ.get("VENUE_CALLER"))
+    if flags.get("shape") is not None:
+        shape_id = flags["shape"]
+    else:
+        # The default shape comes only from the config; no shape
+        # is hardcoded here.
+        shape_id = lease.default_shape(REPO)
+    shapes = lease.catalog_shapes(REPO, cr.colab)
+    if not shape_id or shape_id not in shapes:
+        print("colab-check: no usable shape (--shape ID or config default_shape required)", file=sys.stderr)
+        return 2
+    shape = shapes[shape_id]
+
+    registry = registry_mod.load_local_registry(REPO)
+    repo_id = flags.get("repo")
+    variant = flags.get("variant")
+    try:
+        repo_id, entry = registry_mod.get_entry(registry, repo_id)
+        dest = registry_mod.variant_dest(entry, variant)
+    except ValueError as exc:
+        print(f"colab-check: {exc}", file=sys.stderr)
+        return 2
+    local_checkout = Path(os.path.expanduser(entry["local_path"]))
+    venv_rel = entry["venv"]
+    version_checks = entry.get("version_checks") or {}
+
+    bundle_env = dict(os.environ)
+    bundle_env["VENUE_REPO_SRC"] = str(local_checkout)
+    bundle = subprocess.run(["bash", str(REPO / "sync" / "make_snapshot_bundle.sh")], capture_output=True, text=True, env=bundle_env)
+    if bundle.returncode != 0:
+        print(bundle.stderr[-500:], file=sys.stderr)
+        return 1
+    manifest = json.loads(bundle.stdout)
+    bundle_path = Path(manifest["bundle"])
+    # Standing-verdict reuse, before any lease is acquired:
+    # the shipped tree's sha + this check form may already
+    # carry a verdict in the run-record store. A hit returns
+    # that verdict with its basis stamped; the gate does
+    # not re-execute, and no session is acquired or held.
+    store = _verdict_store()
+    check_form = _check_form(paths, variant)
+    if store is not None:
+        gv, _rec_mod = store
+        try:
+            standing = gv.store_lookup_verdict(tree_sha=manifest["tree"], check_form=check_form)
+        except Exception:
+            standing = None
+        if standing is not None:
+            print(json.dumps({"gate": "standing-verdict", "tree": manifest["tree"], "check_form": standing["check_form"], "check_rc": standing["check_rc"], "source_run_id": standing["source_run_id"], "basis": standing["basis"]}))
+            return int(standing["check_rc"])
+    repo_url = subprocess.run(["git", "-C", str(local_checkout), "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+    # Lease model (sync/lease/): share the shape's lease session and
+    # leave it up; a per-run session only when the lease is disabled.
+    use_lease = bool(lease.load_config(REPO).get("enabled"))
+    lease_id = f"check-{int(time.time())}"
+    session = lease_id  # the lease-disabled fallback's per-run session
+    if use_lease:
+        got = lease.acquire(cr.colab, REPO, shape_id, via="runner", caller=caller)
+        if got["action"] in ("refused-budget", "create-failed", "shape-refused", "shape-mismatch", "caller-start-refused", "unknown-shape"):
+            print(json.dumps({"gate": "lease-failed", "detail": got}))
+            return 1
+        session = got["record"]["session"]
+        lease.touch_job(REPO, lease_id)
+    try:
+        if not use_lease:
+            cr.colab("new", "-s", session, *lease._session_shape_args(shape), timeout=600)
+        cr.colab("upload", "-s", session, str(REPO / "sync" / "base_clone.sh"), "/content/base_clone.sh", timeout=300)
+        cr.colab("upload", "-s", session, str(REPO / "sync" / "apply_bundle_remote.py"), "/content/apply_bundle_remote.py", timeout=300)
+        # The apply payload loads the unified argv module from
+        # beside itself (sync/apply_bundle_remote.py's loader);
+        # every other apply consumer ships argv.py alongside
+        # (sync/runner/launch.py, sync/runner/local_seed.py).
+        # Without this upload the apply dies at import on the VM.
+        cr.colab("upload", "-s", session, str(REPO.parent / "platform" / "argv.py"), "/content/argv.py", timeout=300)
+        # The bundle is ~95 MB: above the single-file ceiling, so it moves in
+        # 32 MB chunks and is reassembled + hash-verified on the VM.
+        spec_t = importlib.util.spec_from_file_location("transfer", REPO / "sync" / "transfer.py")
+        xfer = importlib.util.module_from_spec(spec_t)
+        spec_t.loader.exec_module(xfer)
+        up = xfer.chunked_upload(session, bundle_path, bundle_path.name)
+        if not up["ok"]:
+            print(json.dumps({"gate": "upload-failed", "detail": up}))
+            return 1
+        cr.colab("upload", "-s", session, str(bundle_path) + ".manifest.json", f"/content/{bundle_path.name}.manifest.json", timeout=300)
+        setup = REPO / "var" / "gate-setup.py"
+        setup.parent.mkdir(parents=True, exist_ok=True)
+        setup.write_text(
+            "import subprocess, json\n"
+            f"base = subprocess.run(['bash','base_clone.sh','{repo_url}','/content/{dest}'], capture_output=True, text=True)\n"
+            "if base.returncode != 0:\n"
+            "    print('base clone failed; seeding from the snapshot bundle'); print(base.stderr[-300:])\n"
+            f"r = subprocess.run(['python3','apply_bundle_remote.py','{bundle_path.name}','{dest}','--origin-url','{repo_url}'], capture_output=True, text=True)\n"
+            "print(r.stdout); print(r.stderr[-500:])\n"
+        )
+        r = cr.colab("exec", "-s", session, "--timeout", "1800", "-f", str(setup), timeout=1900)
+        print(r.stdout.strip()[-1000:])
+        if '"applied": true' not in r.stdout or manifest["tree"] not in r.stdout:
+            print(json.dumps({"gate": "apply-failed", "detail": "snapshot apply did not verify the shipped tree; refusing to gate a stale clone"}))
+            return 1
+        checks_json = json.dumps(version_checks)
+        # The gate runs detached under the job harness contract:
+        # a worker process on the VM writes heartbeat.log and
+        # checkpoint.json into its out dir while the check runs,
+        # and this wrapper polls and pulls those declared outputs
+        # at PULL_CADENCE_S instead of holding one blocking exec
+        # open for the gate's whole life.
+        remote_out = f"/content/gate-out-{lease_id}"
+        worker_remote = f"/content/gate-worker-{lease_id}.py"
+        worker = REPO / "var" / "gate-worker.py"
+        worker.write_text(
+            "import json, subprocess, sys, time\n"
+            "from pathlib import Path\n"
+            "sys.path.insert(0, '/content')\n"
+            "from job_harness import beat, write_checkpoint\n"
+            f"out = Path({remote_out!r})\n"
+            "out.mkdir(parents=True, exist_ok=True)\n"
+            "log = out / 'gate.log'\n"
+            "def finish(rc, **fields):\n"
+            "    result = {'rc': rc, **fields}\n"
+            "    (out / 'result.json').write_text(json.dumps(result) + '\\n')\n"
+            "    write_checkpoint(out, rc)\n"
+            "    beat(out, f'complete rc={rc}')\n"
+            "beat(out, 'gate started')\n"
+            "probe = subprocess.run(['python3', 'probe_resources.py'], capture_output=True, text=True)\n"
+            "workers = 2\n"
+            "workers_basis = 'fallback-default: probe_resources gave no derive_resources workers'\n"
+            "try:\n    workers = int(json.loads(probe.stdout)['derive_resources']['workers'])\n    workers_basis = 'probe_resources derive_resources.workers'\nexcept Exception:\n    pass\n"
+            # The gate must run under the repo venv the env-build created;
+            # the kernel's system python silently substitutes a different
+            # interpreter and dependency set. Refuse loudly instead, and
+            # refuse a substrate whose checked versions are out of spec.
+            f"py = Path('/content/{dest}/{venv_rel}/bin/python')\n"
+            "if not py.exists():\n"
+            f"    finish(2, error='repo venv missing at /content/{dest}/{venv_rel}; refusing to gate under the system python', workers=workers, workers_basis=workers_basis)\n"
+            "    raise SystemExit(2)\n"
+            f"checks = json.loads({checks_json!r})\n"
+            "def parse(t):\n"
+            "    out = []\n"
+            "    for piece in str(t).split('.'):\n"
+            "        num = ''\n"
+            "        for ch in piece:\n"
+            "            if ch.isdigit(): num += ch\n"
+            "            else: break\n"
+            "        out.append(int(num) if num else 0)\n"
+            "    return tuple(out)\n"
+            "def satisfies(ver, spec):\n"
+            "    v = parse(ver)\n"
+            "    for clause in spec.split(','):\n"
+            "        clause = clause.strip()\n"
+            "        if not clause: continue\n"
+            "        op = next((o for o in ('==','!=','>=','<=','>','<') if clause.startswith(o)), None)\n"
+            "        if op is None: return False\n"
+            "        want = parse(clause[len(op):])\n"
+            "        n = max(len(v), len(want)); a = v + (0,)*(n-len(v)); b = want + (0,)*(n-len(want))\n"
+            "        if not {'==': a==b, '!=': a!=b, '>=': a>=b, '<=': a<=b, '>': a>b, '<': a<b}[op]: return False\n"
+            "    return True\n"
+            "probe_code = \"import importlib.metadata as m, json, sys; pkgs = json.loads(sys.argv[1]); have = {(d.metadata.get('Name') or '').lower(): d.version for d in m.distributions() if d.metadata.get('Name')}; print(sys.version.split()[0]); print(json.dumps({p: have.get(p.lower()) for p in pkgs}))\"\n"
+            "ver_probe = subprocess.run([str(py), '-c', probe_code, json.dumps(list(checks))], capture_output=True, text=True)\n"
+            "ver_lines = ver_probe.stdout.strip().split('\\n')\n"
+            "pyver = ver_lines[0] if ver_lines else ''\n"
+            "installed = {}\n"
+            "try:\n    installed = {k.lower(): v for k, v in json.loads(ver_lines[-1]).items()}\n"
+            "except Exception:\n    pass\n"
+            "bad = []\n"
+            "for pkg, cspec in checks.items():\n"
+            "    got_v = installed.get(pkg.lower())\n"
+            "    if not got_v or not satisfies(got_v, cspec):\n"
+            "        bad.append(pkg + '=' + str(got_v) + ' vs ' + cspec)\n"
+            "if bad:\n"
+            "    finish(2, error='checked versions out of spec: ' + '; '.join(bad) + '; refusing to gate on an unconformed substrate', workers=workers, workers_basis=workers_basis)\n"
+            "    raise SystemExit(2)\n"
+            "substrate = pyver + ' ' + ' '.join(f'{p}=={installed.get(p.lower())}' for p in checks)\n"
+            "beat(out, f'check starting workers={workers} basis={workers_basis}')\n"
+            "t0 = time.time()\n"
+            "with log.open('w') as log_fh:\n"
+            f"    p = subprocess.Popen([str(py), 'check.py'] + {paths!r} + ['--workers', str(workers)], cwd='{dest}', stdout=log_fh, stderr=subprocess.STDOUT)\n"
+            "    while p.poll() is None:\n"
+            "        time.sleep(30)\n"
+            "        beat(out, f'check running elapsed={int(time.time() - t0)}s log_bytes={log.stat().st_size}')\n"
+            "tail = log.read_text(errors='replace')[-1500:]\n"
+            "finish(p.returncode, workers=workers, workers_basis=workers_basis, substrate=substrate, seconds=round(time.time() - t0, 1), tail=tail)\n"
+        )
+        gate = REPO / "var" / "gate-run.py"
+        gate.write_text(
+            "import json, subprocess, sys\n"
+            "from pathlib import Path\n"
+            f"Path({remote_out!r}).mkdir(parents=True, exist_ok=True)\n"
+            f"log = open({remote_out + '/launcher.log'!r}, 'ab')\n"
+            f"p = subprocess.Popen(['python3', {worker_remote!r}], cwd='/content', start_new_session=True, stdout=log, stderr=subprocess.STDOUT)\n"
+            f"print(json.dumps({{'launched': True, 'out': {remote_out!r}, 'pid': p.pid}}))\n"
+        )
+        poll = REPO / "var" / "gate-poll.py"
+        poll.write_text(
+            "import json\n"
+            "from pathlib import Path\n"
+            f"out = Path({remote_out!r})\n"
+            "def read(name):\n"
+            "    try:\n        return (out / name).read_text(errors='replace')\n"
+            "    except OSError:\n        return ''\n"
+            "def load(name):\n"
+            "    try:\n        return json.loads(read(name))\n"
+            "    except Exception:\n        return None\n"
+            "checkpoint = load('checkpoint.json')\n"
+            "print(json.dumps({'done': checkpoint is not None, 'heartbeat': read('heartbeat.log'), 'checkpoint': checkpoint, 'result': load('result.json'), 'log_tail': read('gate.log')[-2000:]}))\n"
+        )
+        cr.colab("upload", "-s", session, str(REPO / "adapters" / "colab" / "snippets" / "probes" / "probe_resources.py"), "/content/probe_resources.py", timeout=300)
+        cr.colab("upload", "-s", session, str(REPO / "adapters" / "colab" / "snippets" / "jobs" / "job_harness.py"), "/content/job_harness.py", timeout=300)
+        cr.colab("upload", "-s", session, str(worker), worker_remote, timeout=300)
+        t0 = time.time()
+        launch = cr.colab("exec", "-s", session, "--timeout", "300", "-f", str(gate), timeout=400)
+        launched = _last_json(launch.stdout)
+        if not launched or not launched.get("launched"):
+            print(json.dumps({"gate": "launch-failed", "detail": (launch.stdout or "")[-1000:]}))
+            return 1
+        # Poll the detached worker and pull its declared outputs
+        # (heartbeat + checkpoint) to a local record at cadence
+        # until its checkpoint lands or the shape's timeout —
+        # the gate's overall bound — expires. A failed poll is
+        # noted and the loop continues; it never breaks the run.
+        deadline = t0 + int(shape.get("timeout", 18000))
+        local_out = REPO / "var" / f"gate-{lease_id}"
+        local_out.mkdir(parents=True, exist_ok=True)
+        status = None
+        poll_failures = 0
+        last_poll_error = None
+        last_beat_line = None
+        while time.time() < deadline:
+            time.sleep(min(PULL_CADENCE_S, max(1, deadline - time.time())))
+            try:
+                polled = cr.colab("exec", "-s", session, "--timeout", "300", "-f", str(poll), timeout=400)
+                candidate = _last_json(polled.stdout)
+                if candidate is None:
+                    raise ValueError("poll reported no status JSON")
+                status = candidate
+            except Exception as exc:
+                poll_failures += 1
+                last_poll_error = str(exc)
+                continue
+            (local_out / "heartbeat.log").write_text(status.get("heartbeat") or "")
+            if status.get("checkpoint") is not None:
+                (local_out / "checkpoint.json").write_text(json.dumps(status["checkpoint"]) + "\n")
+            beat_lines = (status.get("heartbeat") or "").strip().splitlines()
+            if beat_lines and beat_lines[-1] != last_beat_line:
+                last_beat_line = beat_lines[-1]
+                print(f"colab-check: {last_beat_line}")
+            if status.get("done"):
+                break
+        if not status or not status.get("done") or not status.get("result"):
+            print(json.dumps({"gate": "no-result", "detail": "the remote gate run produced no checkpoint/result by its deadline; treating as failure", "poll_failures": poll_failures, "last_poll_error": last_poll_error}))
+            return 1
+        result = status["result"]
+        print(json.dumps(result))
+        print(json.dumps({"gate": "remote", "repo": repo_id, "variant": variant, "paths": paths, "workers": result.get("workers"), "workers_basis": result.get("workers_basis"), "outer_seconds": round(time.time() - t0, 1)}))
+        # The verdict propagates (declared in DECL): the
+        # remote check's rc is this tool's exit code. A run
+        # that reported no result is a failure, not a green.
+        rc = _remote_rc(json.dumps(result))
+        if rc is None:
+            print(json.dumps({"gate": "no-result", "detail": "the remote gate run reported no result JSON; treating as failure"}))
+            return 1
+        # Stamp the fresh verdict into the run-record store
+        # on this run's own record, so the next fire of the
+        # same tree + form reads it standing instead of
+        # re-executing. Best-effort, like the store read
+        # above: a stamp failure never changes the verdict.
+        if store is not None:
+            gv, rec_mod = store
+            try:
+                from datetime import datetime, timezone
+
+                rec = {
+                    "run_id": f"colab-check-{lease_id}",
+                    "job": "colab-check",
+                    "caller": caller,
+                    "state": "complete" if rc == 0 else "failed",
+                    "exit_code": rc,
+                    "started_at": datetime.fromtimestamp(t0, timezone.utc).isoformat(),
+                    "finished_at": datetime.now(timezone.utc).isoformat(),
+                    "session": session,
+                    "shape": shape_id,
+                    "venue": "colab",
+                    "transport": {"kind": "bundle", "tree": manifest["tree"]},
+                }
+                if gv.stamp_verdict(rec, tree_sha=manifest["tree"], check_form=check_form, check_rc=rc) is not None:
+                    rec_mod.save_record(rec)
+            except Exception as exc:
+                print(f"colab-check: verdict stamp failed ({exc}); the gate verdict stands, unstamped", file=sys.stderr)
+        return rc
+    finally:
+        if use_lease:
+            lease.finish_job(REPO, lease_id)
+        else:
+            cr.colab("stop", "-s", session, timeout=120)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

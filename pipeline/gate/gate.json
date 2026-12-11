@@ -1,0 +1,561 @@
+{
+ "families": [
+  {
+   "kind": "contract documents",
+   "path": "contracts"
+  },
+  {
+   "kind": "fixtures",
+   "path": "contracts/fixtures"
+  },
+  {
+   "kind": "schemas",
+   "path": "contracts/schemas"
+  },
+  {
+   "kind": "held copies",
+   "path": "docs/overlay/holding/**"
+  },
+  {
+   "kind": "gate scanners",
+   "path": "pipeline/gate"
+  },
+  {
+   "kind": "bin scripts",
+   "path": "pipeline/venue/bin"
+  },
+  {
+   "kind": "snippets",
+   "path": "pipeline/venue/adapters/colab/snippets"
+  },
+  {
+   "kind": "test fixtures",
+   "path": "pipeline/venue/tests/test_lease_unit"
+  },
+  {
+   "kind": "vendored kit components",
+   "path": "kit/components"
+  },
+  {
+   "kind": "vendored kit fonts",
+   "path": "kit/assets/fonts"
+  }
+ ],
+ "legs": [
+  {
+   "fail_on_denylist": "auto",
+   "leg": "portability",
+   "name": "portability gate (tracked files reference nothing outside this repo)"
+  },
+  {
+   "exceptions": [
+    {
+     "kind": "test fixture location (census class (d))",
+     "path": "pipeline/gate/tests/**"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/linecap.py"
+    },
+    {
+     "kind": "the portability scanner's own shape table; its CLI main shares the invocation-directory default root",
+     "path": "pipeline/gate/portability.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/importisolation.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/writeruniqueness.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/fixturehome.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/fixturebudget.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/venueparity.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/argvidioms.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/dateuniqueness.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/livingdates.py"
+    },
+    {
+     "kind": "isolation probe source template: the cwd call is text executed in the probed tree, not a derivation in this file",
+     "path": "pipeline/gate/staticlegs.py"
+    },
+    {
+     "kind": "git targeting helper: the default repo is the invocation directory; gate callers pass the root explicitly",
+     "path": "pipeline/gate/targeting/gitdiff.py"
+    }
+   ],
+   "leg": "pathdiscipline",
+   "name": "paths discipline"
+  },
+  {
+   "leg": "unittest",
+   "name": "gate test suite",
+   "start": "tests",
+   "top": ".."
+  },
+  {
+   "fail": 24,
+   "leg": "foldercensus",
+   "name": "folder census",
+   "warn": 16
+  },
+  {
+   "band": 700,
+   "cap": 800,
+   "leg": "repolinecap",
+   "name": "repo line cap"
+  },
+  {
+   "exceptions": [
+    {
+     "kind": "test fixture location (census class (d))",
+     "path": "pipeline/venue/tests/**"
+    },
+    {
+     "kind": "venue adapter material: payload, snippets and probes run on or against a venue under its own conventions (census: venue-runtime class)",
+     "path": "pipeline/venue/adapters/**"
+    },
+    {
+     "kind": "exec-staging payloads: gate setup/run scripts staged under var/ solely to feed a session exec; regenerated per run, no durable state",
+     "path": "pipeline/venue/bin/colab-check"
+    },
+    {
+     "kind": "exec-staging payloads and the relay lock/log files: staged scripts feed session execs; the lock's flock is the mechanism and its bytes are diagnostic; the wait log is subprocess output, append-class in spirit",
+     "path": "pipeline/venue/sync/harness.py"
+    },
+    {
+     "kind": "exec-staging payload: the upload verify probe, staged under var/ to feed a session exec; regenerated per call",
+     "path": "pipeline/venue/sync/runner/launch.py"
+    },
+    {
+     "kind": "exec-staging payload: the generated driver script staged under var/ to feed a session exec; regenerated per run, no durable state",
+     "path": "pipeline/venue/sync/runner/payload_clone.py"
+    },
+    {
+     "kind": "exec-staging payload: the generated probe scripts staged under var/ to feed a session exec; regenerated per call, no durable state",
+     "path": "pipeline/venue/sync/runner/run_dir.py"
+    },
+    {
+     "kind": "exec-staging payload: the reclamation census and removal scripts staged under var/ to feed a session exec; regenerated per call, no durable state",
+     "path": "pipeline/venue/sync/runner/content_reclaim.py"
+    },
+    {
+     "kind": "exec-staging payload: the window evidence probe, staged under var/ to feed a session exec; regenerated per call, no durable state",
+     "path": "pipeline/venue/sync/runner/window_resume.py"
+    },
+    {
+     "kind": "exec-staging payload: the batched window probe, staged under var/ to feed a session exec; regenerated per call, no durable state",
+     "path": "pipeline/venue/sync/runner/upload_batch.py"
+    },
+    {
+     "kind": "exec-staging payloads: seed and launcher scripts staged under var/ to feed session execs; run records ride the lease core's writer seam",
+     "path": "pipeline/venue/sync/runner/execute.py"
+    },
+    {
+     "kind": "exec-staging payload: the misplaced-output probe, staged under var/ to feed a session exec; regenerated per call",
+     "path": "pipeline/venue/sync/runner/pull.py"
+    },
+    {
+     "kind": "exec-staging payload: the per-run reader script, staged under var/ to feed a session exec; regenerated per poll",
+     "path": "pipeline/venue/sync/runner/reader.py"
+    },
+    {
+     "kind": "exec-staging payload: the per-run reap script, staged under var/ to feed a session exec; regenerated per reap",
+     "path": "pipeline/venue/sync/runner/colab_actuate.py"
+    },
+    {
+     "kind": "exec-staging payload: the git-identity plant script, staged under var/ to feed a session exec; the plant record rides the runner's writer seam",
+     "path": "pipeline/venue/sync/runner/verbs.py"
+    },
+    {
+     "kind": "exec-staging payloads and hash-verified chunk parts: staged scripts feed session execs; chunk parts under var/chunks are verified per-part by SHA-256 before assembly, so their integrity does not rest on write atomicity",
+     "path": "pipeline/venue/sync/transfer.py"
+    },
+    {
+     "kind": "standalone fallback seam \u2014 the ops tree's one staged-write home: delegates to the platform writer in-tree, performs the same protocol inline where the ops tree runs standalone",
+     "path": "pipeline/scheduling/ops/paths.py"
+    },
+    {
+     "kind": "standalone fallback seam \u2014 the venue-side caller registration record; the script runs on a venue host outside the pipeline tree and performs the protocol inline",
+     "path": "pipeline/attention/register_caller.py"
+    },
+    {
+     "kind": "test fixture \u2014 writes dataset fixtures only inside the suite's temporary directory",
+     "path": "pipeline/evaluation/tests/test_datasets.py"
+    },
+    {
+     "kind": "test fixture \u2014 writes a history log only inside a TemporaryDirectory",
+     "path": "pipeline/evaluation/tests/test_repo_state.py"
+    },
+    {
+     "kind": "append-only evidence log \u2014 the derivative watcher heartbeat (one JSON line per cycle in its state dir) is diagnostic evidence, not a state store: the watcher's state file rides the platform staged writer; a torn final heartbeat line loses one cycle's evidence and corrupts nothing, so the staged-write protocol has nothing to protect there",
+     "path": "pipeline/scheduling/bin/derivative-watcher"
+    },
+    {
+     "kind": "test fixture \u2014 seeds a prior-pass ledger only inside the suite's temporary directory",
+     "path": "pipeline/scheduling/tests/test_worktree_trim_verify.py"
+    }
+   ],
+   "leg": "repowriteruniqueness",
+   "name": "repo writer uniqueness",
+   "priced_exceptions": [
+    {
+     "kind": "one-shot provisioning \u2014 creates the live config from the shipped example only when absent, refuses overwrite, performed with the server stopped; not a state-mutation path, and the component cannot see its opaquely computed target, so it is recorded priced here rather than as a scan exception (S, accepted 2026-11-21)",
+     "path": "pipeline/scheduling/cli/config_init.py"
+    }
+   ]
+  },
+  {
+   "leg": "repoargvidioms",
+   "name": "argv idioms (hand-rolled argument parsing outside the unified argv implementations)",
+   "exceptions": [
+    {
+     "kind": "remote-executed payload: snippet code runs on the venue under its own conventions; not an operator entry point (unified argv plan exclusion)",
+     "path": "pipeline/venue/adapters/colab/snippets/**"
+    },
+    {
+     "kind": "test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for",
+     "path": "pipeline/venue/tests/**"
+    }
+   ]
+  },
+  {
+   "exceptions": [],
+   "leg": "repofixturehome",
+   "name": "repo fixture home"
+  },
+  {
+   "exceptions": [],
+   "leg": "repofixturebudget",
+   "manifest": "pipeline/gate/fixture-manifest.json",
+   "name": "repo fixture budget (fixture population growth past the recorded manifest face is a gate error; growth lands only by updating the manifest in the same change with its reason restated)"
+  },
+  {
+   "exceptions": [],
+   "leg": "repovenueparitydiff",
+   "name": "repo venue parity diff"
+  },
+  {
+   "exceptions": [
+    {
+     "kind": "bootstrap",
+     "path": "pipeline/attention/init_venv.py",
+     "root": "gate"
+    },
+    {
+     "kind": "doctor composition \u2014 the evaluation doctor reads the dispatch message store to diagnose it, by design",
+     "path": "pipeline/evaluation/doctor.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "test mirror \u2014 the card watch's tests exercise its dispatch and attention seams",
+     "path": "pipeline/registry/tests/test_cardwatch.py",
+     "root": "attention"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/cli/state_cmds.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/bin/gap-actuate",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/cli/registry_cmds.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/tests/test_agent_admission.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/ops/bridge/bridge_wake.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/ops/server-care/restart_reconcile.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "bridge watch \u2014 the card watch reads the registry card store and the attention store to post card updates, by design",
+     "path": "pipeline/scheduling/ops/watches/card_watch.py",
+     "root": "registry"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/server/bootrecord.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/server/firing/engine.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/server/main.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/server/serving/api.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/server/serving/connector.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/tests/test_api.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/tests/test_bridge_wake.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "test mirror \u2014 the card-watch entry tests exercise the watch's registry seam",
+     "path": "pipeline/scheduling/tests/test_cardwatch_entry.py",
+     "root": "registry"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/tests/test_ledger_sqlite.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/tests/test_outbox.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/tests/test_gap_actuate.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/tests/test_gap_actuate_candidacy.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/jobs/specimen-ci-freshverdict-hello/hello-wrap.py",
+     "root": "platform"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/jobs/specimen-ci-freshverdict2-hello/hello-wrap.py",
+     "root": "platform"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/jobs/specimen-ci-ladder-touch/hello.py",
+     "root": "platform"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/jobs/specimen-ci-ppeframe-touch/hello.py",
+     "root": "platform"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/jobs/specimen-ci-rollforward-hello/rollforward-hello-wrap.py",
+     "root": "platform"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/jobs/specimen-ci-rollover-touch/hello.py",
+     "root": "platform"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/jobs/specimen-ci-taxprice-touch/hello.py",
+     "root": "platform"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/jobs/specimen-ci-threadc-valcont-hello/threadc-valcont-hello-wrap.py",
+     "root": "platform"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/jobs/specimen-ci-threadc-valuation-hello/threadc-valuation-hello-wrap.py",
+     "root": "platform"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/jobs/specimen-ci-valuation-hello/valuation-hello-wrap.py",
+     "root": "platform"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/jobs/workhorse-rollover-touch/hello.py",
+     "root": "platform"
+    },
+    {
+     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
+     "path": "pipeline/venue/adapters/colab/snippets/jobs/facade_memory_profiler.py",
+     "root": "platform"
+    },
+    {
+     "kind": "bootstrap",
+     "path": "pipeline/workrecord/init_venv.py",
+     "root": "gate"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/lib/writes/files.py",
+     "root": "evaluation"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/server/feeds.py",
+     "root": "evaluation"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/server/messages_api.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/server/projects_feed.py",
+     "root": "evaluation"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/server/repos_feed.py",
+     "root": "evaluation"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/server/serving.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/server/serving.py",
+     "root": "evaluation"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/tests/harness/test_doctor.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/tests/harness/test_doctor.py",
+     "root": "evaluation"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/tests/harness/test_doctor_estimates.py",
+     "root": "evaluation"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/tests/harness/test_progress_schedule.py",
+     "root": "evaluation"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/tests/server/fixture_ws.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/tests/server/test_server_feeds.py",
+     "root": "evaluation"
+    },
+    {
+     "kind": "aggregation seam \u2014 the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise",
+     "path": "pipeline/workrecord/wbcli/context.py",
+     "root": "evaluation"
+    },
+    {
+     "kind": "fold seam \u2014 the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design",
+     "path": "pipeline/workrecord/server/attention_api.py",
+     "root": "attention"
+    },
+    {
+     "kind": "fold seam \u2014 the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design",
+     "path": "pipeline/workrecord/server/attention_workers.py",
+     "root": "attention"
+    },
+    {
+     "kind": "fold seam \u2014 the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design",
+     "path": "pipeline/workrecord/lib/attention/posting.py",
+     "root": "attention"
+    }
+   ],
+   "leg": "repoimportisolation",
+   "name": "repo import isolation"
+  },
+  {
+   "leg": "reposcanners",
+   "name": "repo scanner runners"
+  },
+  {
+   "leg": "registerrequired",
+   "name": "tracked register coverage"
+  },
+  {
+   "leg": "livingdates",
+   "name": "repo living dates"
+  },
+  {
+   "fail_on_denylist": "auto",
+   "leg": "rootportability",
+   "name": "root portability coverage"
+  },
+  {
+   "leg": "dateuniqueness",
+   "name": "date uniqueness"
+  }
+ ],
+ "note": " The repowriteruniqueness, repoimportisolation, and reposcanners legs (2026-11-21, the default-on reversal) are this package's repo-leg config declarations in the repolinecap form: they carry recorded exceptions and values as data, coverage is the whole tracked tree by default, and run_package skips them \u2014 the root check executes each once per run.",
+ "package": "gate",
+ "python": "system",
+ "targeting": {
+  "full_suite_triggers": [
+   "gate.json"
+  ],
+  "import_roots": [
+   ".."
+  ],
+  "scan_dirs": [
+   "."
+  ],
+  "test_dirs": [
+   "tests"
+  ]
+ }
+}

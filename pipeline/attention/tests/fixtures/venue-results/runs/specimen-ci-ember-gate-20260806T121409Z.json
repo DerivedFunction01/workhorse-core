@@ -1,0 +1,100 @@
+{
+  "run_id": "specimen-ci-ember-gate-20260806T121409Z",
+  "job": "specimen-ci-ember-gate",
+  "shape": "cpu-highram",
+  "state": "failed",
+  "started_at": "2026-08-06T12:14:09.428058+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T12:16:07.647291+00:00",
+  "venue": "colab",
+  "session_pin": "quiet-ridge-11",
+  "lease_action": "adopted",
+  "health_degraded": true,
+  "session": "quiet-ridge-11",
+  "launch_phase": "launched",
+  "remote_out": "specimen-ci-ember-gate-out-specimen-ci-ember-gate-20260806T121409Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T12:14:51.638676+00:00",
+  "launch_confirmed_at": "2026-08-06T12:15:13.392177+00:00",
+  "collector_at": "2026-08-06T12:16:19.673190+00:00",
+  "collector": "specimen:specimen-lane",
+  "measured_shape": {
+    "nproc": 8,
+    "mem_total_bytes": 54750392320,
+    "mem_limit_bytes": null,
+    "cpu_limit": null,
+    "at": "2026-08-06T12:15:13.392177+00:00"
+  },
+  "detached_launch": true,
+  "usage_before": "Current balance: 209.24 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "pulled": [
+    {
+      "path": "ember-gate-out.json",
+      "bytes": 1670,
+      "sha256": "e1f39d97bd93e6362e067a06566255cdaab4a581a23f41dd061b5bf73c3f796e",
+      "route": "misplaced"
+    },
+    {
+      "path": "ember-gate-log.txt",
+      "bytes": 86341,
+      "sha256": "9419292dd8d099e21900284669604e5ba84e01cc14ac977ccccbc971cc7ab261",
+      "route": "misplaced"
+    },
+    {
+      "path": "ember-gate-result.json",
+      "bytes": 4840,
+      "sha256": "4243af3fb17c1e86ae8dcb7d3d9a873c1204663a0368460f323d9230c5226459",
+      "route": "misplaced"
+    },
+    {
+      "path": "ember-gate-check.txt",
+      "bytes": 3685,
+      "sha256": "ef58bee22408d66cba253f62c23fa1495760e5c111c4424bcc044d1c29ba1494",
+      "route": "misplaced"
+    }
+  ],
+  "misplaced_outputs": [
+    {
+      "name": "ember-gate-out.json",
+      "path": "/content/ember-gate-out.json",
+      "bytes": 1670,
+      "mtime": 1786018536.079586,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "ember-gate-log.txt",
+      "path": "/content/ember-gate-log.txt",
+      "bytes": 86341,
+      "mtime": 1786018536.079586,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "ember-gate-result.json",
+      "path": "/content/ember-gate-result.json",
+      "bytes": 4840,
+      "mtime": 1786018536.079586,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "ember-gate-check.txt",
+      "path": "/content/ember-gate-check.txt",
+      "bytes": 3685,
+      "mtime": 1786018536.0785859,
+      "fresh": true,
+      "collected": true
+    }
+  ],
+  "finished_at": "2026-08-06T12:17:40.870447+00:00",
+  "error": "job payload exited 1",
+  "usage_after": "Current balance: 209.10 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "failed",
+  "terminal_event_at": "2026-08-06T12:17:41.188582+00:00"
+}

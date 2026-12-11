@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Move one bulk file between this machine and a Colab session.
+
+Usage: colab-xfer up   -s SESSION LOCAL_PATH REMOTE_NAME [--caller TAG] [--id XFER_ID]
+       colab-xfer down -s SESSION REMOTE_NAME LOCAL_PATH [--caller TAG] [--id XFER_ID]
+       colab-xfer status XFER_ID
+
+The chunked machinery (32 MB parts, per-part SHA-256, resume in
+both directions) is sync/transfer.py; this verb is its operator
+surface, built for the moves that sit outside any job's declared
+outputs — the class of move that used to be hand-assembled part by
+part through agent turns. REMOTE_NAME is a bare file name at
+/content (a leading /content/ is accepted and stripped); the parts
+and the assembled file live under that name.
+
+Every move keeps a transfer record at results/xfers/<id>.json,
+written as the parts land (a poller reading it mid-move sees the
+part progress), and finished with the terminal state:
+complete/failed, the end-to-end SHA-256, and the part counts.
+Re-invoking a move with the same --id continues its record; the
+parts themselves resume by hash inside the library, so a killed or
+failed move re-run later — with or without the same id — moves only
+the parts that never landed verified. `status` prints a record
+without touching a session (exit 0 when found, 2 when not).
+
+The caller claim resolves exactly as the other wrappers' does:
+--caller over $VENUE_CALLER, validated against the caller registry
+before anything starts, and stamped on the record.
+
+Exit codes: for a move, 0 = completed, 1 = failed (the record
+carries the stage), 2 = usage error. For status, the exit code
+carries the record's state: 0 = complete, 1 = failed, 3 = still
+in flight (starting/running), 2 = no such record.
+
+Every move also prints a one-line verdict to stderr (complete
+with the hash, or FAILED with the stage). The record's verdict
+fields sit at its top and its hash fields at its end, so a
+trimmed capture of the printed record alone can read as a
+success-shaped null — the stderr line and the exit code are the
+surfaces that survive trimming (2026-11-11: the oa18 specimen,
+three failed ember attempts read as successes from a
+tail-trimmed capture).
+"""
+
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _load
+
+REPO = _load.REPO
+XFERS = REPO / "results" / "xfers"
+
+lease = _load.sync("lease")
+transfer = _load.sync("transfer")
+writer = _load.platform_writer()
+argv_mod = _load.platform_argv()
+
+# The verb surface, declared once for the unified argument
+# parser (pipeline/platform/argv.py): help is generated
+# from this declaration, and anything outside it is a
+# usage refusal at exit 2. The status exit vocabulary is
+# the declared verdict set.
+_MOVE_FLAGS = {
+    "session": {"takes_value": True, "short": "s", "required": True, "help": "session name"},
+    "caller": {"takes_value": True, "help": "caller claim (default: $VENUE_CALLER)"},
+    "id": {"takes_value": True, "help": "transfer id (default: generated); reuse an id to continue its record"},
+}
+DECL = {
+    "name": "colab-xfer",
+    "summary": "Move one bulk file between this machine and a Colab session, in 32 MB parts.",
+    "verbs": {
+        "up": {"flags": dict(_MOVE_FLAGS), "positionals": [{"name": "local", "required": True}, {"name": "remote", "required": True}]},
+        "down": {"flags": dict(_MOVE_FLAGS), "positionals": [{"name": "remote", "required": True}, {"name": "local", "required": True}]},
+        "status": {"positionals": [{"name": "xfer_id", "required": True}]},
+    },
+    "verdict_codes": {
+        "1": "a move failed (the record carries the stage), or a status read found a failed record",
+        "3": "status only: the record is still in flight (starting/running)",
+    },
+}
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def save_record(rec: dict) -> None:
+    """Write the transfer record through the platform's
+    unified writer (stage, read back, rename over), so a
+    poller never reads it half-written and a denied write
+    leaves the previous record byte-identical."""
+    XFERS.mkdir(parents=True, exist_ok=True)
+    writer.staged_write(str(XFERS / f"{rec['xfer_id']}.json"), json.dumps(rec, indent=2).encode())
+
+
+def load_record(xfer_id: str) -> dict | None:
+    try:
+        return json.loads((XFERS / f"{xfer_id}.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def remote_name(raw: str) -> str | None:
+    """The library's remote contract is a bare name at /content;
+    accept a /content-absolute spelling and strip it."""
+    name = raw[len("/content/"):] if raw.startswith("/content/") else raw
+    if not name or "/" in name:
+        return None
+    return name
+
+
+def run_move(args) -> int:
+    claim_err = lease.caller_claim_error(REPO, flag=args.caller, env=os.environ.get("VENUE_CALLER"))
+    if claim_err:
+        print(f"colab-xfer: {claim_err}", file=sys.stderr)
+        return 2
+    caller = lease.resolve_caller(REPO, flag=args.caller, env=os.environ.get("VENUE_CALLER"))
+    name = remote_name(args.remote)
+    if name is None:
+        print(f"colab-xfer: remote must be a bare file name at /content, got {args.remote!r}", file=sys.stderr)
+        return 2
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    xfer_id = args.id or f"{args.op}-{stamp}-{os.getpid()}"
+    rec = load_record(xfer_id) or {}
+    rec.update(
+        xfer_id=xfer_id,
+        direction=args.op,
+        session=args.session,
+        caller=caller,
+        local_path=args.local,
+        remote_name=name,
+        state="starting",
+        started_at=rec.get("started_at") or now(),
+        finished_at=None,
+        error=None,
+    )
+    if args.op == "up":
+        local = Path(args.local)
+        if not local.is_file():
+            print(f"colab-xfer: no such local file: {args.local}", file=sys.stderr)
+            return 2
+        rec["bytes"] = local.stat().st_size
+    save_record(rec)
+    rec["state"] = "running"
+    save_record(rec)
+
+    def progress(p: dict) -> None:
+        rec.update(parts=p["parts"], parts_done=p["parts_done"],
+                   resumed_parts=p["resumed_parts"], moved_parts=p["moved_parts"])
+        save_record(rec)
+
+    moved_key = "uploaded_parts" if args.op == "up" else "downloaded_parts"
+    try:
+        if args.op == "up":
+            result = transfer.chunked_upload(args.session, Path(args.local), name, progress=progress)
+        else:
+            result = transfer.chunked_download(args.session, name, Path(args.local), progress=progress)
+    except subprocess.TimeoutExpired:
+        # Last-resort net: the transfer library bounds and names
+        # its own phases, but no timeout may ever escape this
+        # verb and strand the record at "running" — the record
+        # is the caller's only progress surface while a move runs.
+        result = {"ok": False, "stage": "timeout", "stderr": "transfer exceeded its subprocess bound"}
+    rec.update(
+        parts=result.get("parts", rec.get("parts")),
+        resumed_parts=result.get("resumed_parts", rec.get("resumed_parts")),
+        moved_parts=result.get(moved_key, rec.get("moved_parts")),
+        retried_parts=result.get("retried_parts"),
+        sha256=result.get("sha256"),
+        remote_sha256=result.get("remote_sha256"),
+    )
+    if "parts" in result:
+        rec["parts_done"] = (result.get("resumed_parts") or 0) + (result.get(moved_key) or 0)
+    if args.op == "down" and result.get("bytes") is not None:
+        rec["bytes"] = result["bytes"]
+    if result.get("ok"):
+        rec["state"] = "complete"
+    else:
+        rec["state"] = "failed"
+        rec["error"] = {"stage": result.get("stage"), "attempts": result.get("attempts"),
+                        "stderr": result.get("stderr") or result.get("stdout")}
+    rec["finished_at"] = now()
+    save_record(rec)
+    print(json.dumps(rec, indent=2))
+    if result.get("ok"):
+        print(f"colab-xfer: {args.op} complete {name} sha256 {rec.get('sha256')}", file=sys.stderr)
+    else:
+        print(f"colab-xfer: {args.op} FAILED {name} stage {result.get('stage')}", file=sys.stderr)
+    return 0 if result.get("ok") else 1
+
+
+def run_status(args) -> int:
+    rec = load_record(args.xfer_id)
+    if rec is None:
+        print(f"colab-xfer: no transfer record {args.xfer_id!r}", file=sys.stderr)
+        return 2
+    print(json.dumps(rec, indent=2))
+    # The exit code carries the state, so a poller keying on it
+    # cannot read a failed or still-running move as a success
+    # (the pre-2026-11-11 shape exited 0 for any record found).
+    state = rec.get("state")
+    if state == "complete":
+        return 0
+    if state == "failed":
+        return 1
+    return 3
+
+
+def main(argv=None) -> int:
+    try:
+        parsed = argv_mod.parse(DECL, sys.argv[1:] if argv is None else argv)
+    except argv_mod.UsageError as exc:
+        print(str(exc), file=sys.stderr)
+        print(argv_mod.help_text(DECL), file=sys.stderr)
+        return 2
+    if "help" in parsed:
+        print(parsed["help"])
+        return 0
+    flags = parsed["flags"]
+    pos = parsed["positionals"]
+    args = SimpleNamespace(
+        op=parsed["verb"],
+        session=flags.get("session"),
+        caller=flags.get("caller"),
+        id=flags.get("id"),
+        local=pos.get("local"),
+        remote=pos.get("remote"),
+        xfer_id=pos.get("xfer_id"),
+    )
+    if args.op == "status":
+        return run_status(args)
+    return run_move(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

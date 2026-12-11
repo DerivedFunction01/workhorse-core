@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Hourly work-register roll-up (work-register plan
+§4 S7).
+
+One read of the register through its endpoint client,
+printed as the completion record's headline: one line
+per program —
+
+  <slug> open=<n> ready=<n> doing=<n>
+
+— and a total line. A program's register is its
+completion record (the goal completes at zero open
+rows); this print is how the counts are read off the
+register rather than narrated. The client home is the
+workrecord lib's register package, loaded by derived
+path (the gap-overview seam's form). Exit 0 = printed;
+exit 1 = the endpoint did not answer (the register's
+writer is the workbench service; its absence is the
+finding).
+"""
+
+import importlib.util as _importlib_util
+import sys
+import types as _types
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+PIPELINE_ROOT = HERE.parents[2]
+
+_LIB_DIR = PIPELINE_ROOT / "workrecord" / "lib"
+if "workrecord_lib" not in sys.modules:
+    _pkg = _types.ModuleType("workrecord_lib")
+    _pkg.__path__ = [str(_LIB_DIR)]
+    sys.modules["workrecord_lib"] = _pkg
+for _name, _rel, _search in (
+    ("util", "util.py", None),
+    ("register", "register/__init__.py", [str(_LIB_DIR / "register")]),
+    ("register.client", "register/client.py", None),
+):
+    _spec = _importlib_util.spec_from_file_location(
+        f"workrecord_lib.{_name}", str(_LIB_DIR / _rel),
+        submodule_search_locations=_search,
+    )
+    _mod = _importlib_util.module_from_spec(_spec)
+    sys.modules[f"workrecord_lib.{_name}"] = _mod
+    _spec.loader.exec_module(_mod)
+client = sys.modules["workrecord_lib.register.client"]
+
+
+def format_rollup(programmes):
+    """The print, pure: per-program lines in slug
+    order, then the total. Counts ride the endpoint's
+    own roll-up read (open / ready / doing headline)."""
+    lines = []
+    total = {"open": 0, "ready": 0, "doing": 0}
+    for row in sorted(programmes, key=lambda r: r["slug"]):
+        lines.append(
+            f"{row['slug']} open={row['open']} ready={row['ready']}"
+            f" doing={row['doing']}"
+        )
+        for key in total:
+            total[key] += row[key]
+    lines.append(
+        f"total open={total['open']} ready={total['ready']}"
+        f" doing={total['doing']}"
+    )
+    return lines
+
+
+def main(argv):
+    if argv:
+        print("usage: register-rollup", file=sys.stderr)
+        return 2
+    try:
+        payload = client.list_programmes()
+    except Exception as err:
+        print(f"register-rollup: endpoint unreadable: {err}",
+              file=sys.stderr)
+        return 1
+    for line in format_rollup(payload.get("programmes", [])):
+        print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

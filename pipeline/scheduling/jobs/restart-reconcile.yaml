@@ -1,0 +1,27 @@
+id: restart-reconcile
+title: Restart reconciliation — orphaned runner runs become a pushed event per owning thread
+kind: scripted
+status: active
+cadence:
+  type: interval
+  every: 5m
+owner: none
+owner_reason: Owner-escalated fleet defect (2026-11-12, via a programme thread): VM restarts silently orphan in-flight work — detached runs survive session-side but their collector lanes die with the old VM and nothing notices. Restart detection already reports each boot (vm-restart-detector); this job is the reconciliation leg, and orphaned work belongs to every programme on the machine, so no single goal owns it.
+run:
+  argv:
+    - python3
+    - ${REPO}/ops/server-care/restart_reconcile.py
+timeout_secs: 120
+report:
+  when: on_output
+  ok_exit_codes:
+    - 0
+    - 3
+state_paths:
+  - ${REPO}/state/restart-reconcile.json
+classification: 'fixed command (one Python script): every outcome branches on mechanical reads alone — the kernel boot id against this job''s recorded boot (restart leg: a non-terminal runner record whose collector heartbeat — collector_at once the runner stamps it, last_evidence_at before — predates the boot time was orphaned by the restart) and heartbeat age against a fixed 30-minute bound (stuck leg, restart or not). The second population is the scheduler''s own fired jobs, read from its ledger: a run_started event with no completion (run) or mark (interrupted) event for its (job, due) pair is a fire in a non-terminal state, judged by the same legs — its start predates a changed boot (restart leg), or it stands past its recorded timeout budget plus the 30-minute bound (budget leg). A judged fire is marked, not just reported: the script appends its terminal event (kind interrupted, the cause on the record) to the ledger, closing the pair for every later pass, and never re-drives the owed work. On new orphans it plants one addressed outbox ping per resolved owning thread (caller -> chat from bodies/restart-reconcile-owners.yaml, exact caller then caller namespace — the segment before its first colon — then dash-family prefix; a fired job resolves by its job id through the same maps; unresolved callers are never guessed and print as UNRESOLVED) and prints one summary; a record reports once per episode (episode state in state/restart-reconcile.json), closes silently when its record reaches a terminal state, and re-reports under a new boot. Exit 3 when the boot-id source, the run-record store, or the fired ledger is unreadable. Speaking is fully determined by those branches; the script enumerates and routes facts and judges nothing beyond the matchers.'
+lifetime: permanent
+catalog:
+  origin: hand
+  generality: deployment-specific
+  use_case: fleet-health
