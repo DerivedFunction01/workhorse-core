@@ -1,0 +1,22 @@
+id: gap-overview
+title: Gap-closure no-progress overview (every 5m) — one scripted pass over the ground-truth stores the gap-closure sweep measures from (the work record's armed rows and their todo files' checkpoint stamps, the venue run-record store, the attention system's registers, the sampler's venue-state files, the scheduler outbox's unacked agent-due reconcile pings aged against their ack bound), writing state/gap-overview/overview.json with the flagged set (items past their interval, with ages), declared-stop intake, terminal-unconsumed candidates, per-program coverage counts, the ping summary, and expectation checks against the previous overview — the measure the sweep's agent pass consumes, so the agent spends itself only on judgment and actuators
+kind: scripted
+status: active
+cadence:
+  type: interval
+  every: 5m
+owner: goal:15-minute-gap-closure-sweep
+run:
+  argv:
+    - python3
+    - ${REPO}/bin/gap-overview
+    - --once
+timeout_secs: 300
+report:
+  when: on_failure
+  ok_exit_codes:
+    - 0
+state_paths:
+  - ${REPO}/state/gap-overview/overview.json
+classification: 'fixed command (bin/gap-overview --once); every outcome branches on enumerable state or exit codes (each store read branches on timestamps, counts, and stated text only — the outbox read counts unacked agent-due pings carrying the restart-reconcile body and flags each past the one-hour ack bound with its age, target chat, and item count; exit 0 with the overview written and one summary JSON line printed, exit 1 reserved for the tool''s own store defects, exit 2 a usage refusal); the report rule speaks only on a non-zero exit — no content judgment: blocked-basis verification, provenance, and every actuation stay with the sweep''s agent pass'
+lifetime: permanent

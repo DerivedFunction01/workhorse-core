@@ -1,0 +1,52 @@
+{
+  "run_id": "specimen-ci-ledger-cobalt-enum-20260806T083334Z",
+  "job": "specimen-ci-ledger-cobalt-enum",
+  "shape": "cpu-highram",
+  "state": "complete",
+  "started_at": "2026-08-06T08:33:34.382254+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T10:36:15.504656+00:00",
+  "venue": "colab",
+  "session_pin": "brisk-dune-37",
+  "lease_action": "adopted",
+  "session": "brisk-dune-37",
+  "launch_phase": "launched",
+  "remote_out": "specimen-ci-ledger-cobalt-enum-out-specimen-ci-ledger-cobalt-enum-20260806T083334Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T08:35:47.325043+00:00",
+  "launch_confirmed_at": "2026-08-06T08:36:46.977669+00:00",
+  "collector_at": "2026-08-06T10:36:40.290782+00:00",
+  "collector": "collector-sweep",
+  "measured_shape": {
+    "nproc": 8,
+    "mem_total_bytes": 54750392320,
+    "mem_limit_bytes": null,
+    "cpu_limit": null,
+    "at": "2026-08-06T08:36:46.977669+00:00"
+  },
+  "detached_launch": true,
+  "usage_before": "Current balance: 209.10 compute units\nUsage rate: 0.86/hr\nActive assignments: 4",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "misplaced_outputs": [
+    {
+      "name": "coci-enum-result.json",
+      "path": "/content/coci-enum-result.json",
+      "bytes": 9246,
+      "mtime": 1786005356.4415934,
+      "fresh": true,
+      "collected": false
+    }
+  ],
+  "missing_outputs": [
+    "coci-enum-result.json"
+  ],
+  "finished_at": "2026-08-06T10:37:03.161157+00:00",
+  "pulled": [],
+  "usage_after": "Current balance: 208.83 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "complete",
+  "terminal_event_at": "2026-08-06T10:37:03.258728+00:00"
+}

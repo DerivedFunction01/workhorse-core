@@ -1,0 +1,26 @@
+id: worktree-trim-hourly
+title: Worktree trim (hourly, soft cap) — oldest lane worktrees that miss the cut — no state exempts a tree or a branch from the cap, not uncommitted or unlanded work, not a live process, not a run record, not an explicit hold (uncommitted work is auto-committed in place by the trim in the same pass, onto trim/autocommit-<tree> for a detached tree; a failed auto-commit is reported by name, and a repo still over cap at pass end is reported as CAP-OVER) are moved to the archive folder, permanently removed 1 hour later, and their branches trimmed at that purge only when provably the archive's own
+kind: scripted
+status: active
+cadence:
+  type: interval
+  every: 1h
+owner: goal:workhorse-superapp-build
+run:
+  argv:
+    - bash
+    - ${REPO}/ops/worktree_trim.sh
+    - --tier
+    - soft
+timeout_secs: 1800
+refire_on_interrupt: true
+report:
+  when: on_output
+  ok_exit_codes:
+    - 0
+    - 3
+state_paths:
+  - ${REPO}/state/worktree-trim
+  - ${WS}/worktree-archive
+classification: 'fixed command sequence (two bash scripts: ops/worktree_trim.sh runs ops/worktree_archive_clean.sh first, then discovery of the workspace population (every checkout under the workspace root, worktrees folded into their principals, standalone clones grouped by origin — the configured slug set is only the test seam and the source of caps and declared principals), census, auto-commit of dirty trees, ranking, and mv-archive per group in one worker process per group; the purge charges branch trims, the queue drain deletes origin branches); every outcome branches on enumerable git/filesystem/process state or exit codes (cap math over last-activity stamps, dirty/ahead/merged census facts, auto-commit success or failure (a detached tree's deterministic trim branch, the repo's configured identity — its absence is the named no-identity failure; an index already carrying staged changes on arrival is never committed — on a non-principal tree it is preserved as a patch record in the tree's archive as the tree is dispositioned into the cut in the same pass, and an over-cap branch copy blocked only by its checkout in a non-principal tree is freed by archiving the holding tree in the same pass; the principal is never a census row, so its own staged state never reaches the pass), mv success or failure, branch tip vs manifest head and base ancestry at purge, origin reachable or queued for retry); speech is fully determined by those branches — one POPULATION line per group every pass, stating the post-pass recount (trees standing across the group's stores, local branch copies across its stores, origin branches, each against its cap) so the report itself proves at-or-under cap, plus one structured line per act, with each AUTOCOMMIT line naming the tree, branch, and new head, each AUTOCOMMIT-FAILED line naming the tree with its step and reason, each ARCHIVED line naming the archive path, its 1-hour expiry as the owning lanes rescue window, and the mechanical restore verb (ops/worktree_restore.sh), and each CAP-OVER line naming the group still over its cap at pass end; the pass then verifies its own postconditions per group (archive namespaces empty, manifest rows consistent with the standing refs, populations at-or-under cap or named in the pass record), repairs a failure inside the same pass, and records the verdict as an act=verify ledger line (ok, repaired, or hard-fail with its causes) — a hard failure is the only agent-visible outcome'
+lifetime: permanent

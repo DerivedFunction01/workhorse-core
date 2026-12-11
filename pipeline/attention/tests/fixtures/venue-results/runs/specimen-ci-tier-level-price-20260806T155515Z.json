@@ -1,0 +1,17 @@
+{
+  "run_id": "specimen-ci-tier-level-price-20260806T155515Z",
+  "job": "specimen-ci-tier-level-price",
+  "shape": "cpu-highram",
+  "state": "failed",
+  "started_at": "2026-08-06T15:55:15.098039+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T15:55:15.098039+00:00",
+  "venue": "colab",
+  "session_pin": "brisk-dune-37",
+  "lease_action": "adopted",
+  "health_degraded": true,
+  "session": "brisk-dune-37",
+  "launch_phase": "uploading",
+  "error": "runner script upload: upload failed (rc 1): [colab] Upload failed: File or directory not found: /content/specimen-ci-tier-level-price-20260806T155515Z-issl-price-wrap.py"
+}

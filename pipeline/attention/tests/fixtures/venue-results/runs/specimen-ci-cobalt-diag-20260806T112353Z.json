@@ -1,0 +1,70 @@
+{
+  "run_id": "specimen-ci-cobalt-diag-20260806T112353Z",
+  "job": "specimen-ci-cobalt-diag",
+  "shape": "cpu-highram",
+  "state": "complete",
+  "started_at": "2026-08-06T11:23:53.250417+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T11:24:45.623638+00:00",
+  "venue": "colab",
+  "session_pin": "quiet-ridge-11",
+  "lease_action": "adopted",
+  "session": "quiet-ridge-11",
+  "launch_phase": "launched",
+  "remote_out": "specimen-ci-cobalt-diag-out-specimen-ci-cobalt-diag-20260806T112353Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T11:24:18.399642+00:00",
+  "launch_confirmed_at": "2026-08-06T11:24:30.598882+00:00",
+  "collector_at": "2026-08-06T11:24:50.849346+00:00",
+  "collector": "specimen:specimen-lane",
+  "measured_shape": {
+    "nproc": 8,
+    "mem_total_bytes": 54750392320,
+    "mem_limit_bytes": null,
+    "cpu_limit": null,
+    "at": "2026-08-06T11:24:30.598882+00:00"
+  },
+  "detached_launch": true,
+  "usage_before": "Current balance: 209.50 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "pulled": [
+    {
+      "path": "cobalt-diag.json",
+      "bytes": 1212,
+      "sha256": "d269b535cbf4073dbda5bd78d8399c41df9dafd9cfdbb046819bf44456386ae9",
+      "route": "misplaced"
+    },
+    {
+      "path": "cobalt-diag-log.txt",
+      "bytes": 1128,
+      "sha256": "f7961dcf01b428a3ad803e4400547b4d95a7dfbf5078f7c4b48b30914d312ff3",
+      "route": "misplaced"
+    }
+  ],
+  "misplaced_outputs": [
+    {
+      "name": "cobalt-diag.json",
+      "path": "/content/cobalt-diag.json",
+      "bytes": 1212,
+      "mtime": 1786015464.24735,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "cobalt-diag-log.txt",
+      "path": "/content/cobalt-diag-log.txt",
+      "bytes": 1128,
+      "mtime": 1786015464.24735,
+      "fresh": true,
+      "collected": true
+    }
+  ],
+  "finished_at": "2026-08-06T11:25:24.281605+00:00",
+  "usage_after": "Current balance: 209.50 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "complete",
+  "terminal_event_at": "2026-08-06T11:25:24.454906+00:00"
+}

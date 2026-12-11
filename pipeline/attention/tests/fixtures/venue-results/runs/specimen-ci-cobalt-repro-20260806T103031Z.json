@@ -1,0 +1,75 @@
+{
+  "run_id": "specimen-ci-cobalt-repro-20260806T103031Z",
+  "job": "specimen-ci-cobalt-repro",
+  "shape": "cpu-highram",
+  "state": "failed",
+  "started_at": "2026-08-06T10:30:31.370736+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T10:33:45.169632+00:00",
+  "venue": "colab",
+  "session_pin": "quiet-ridge-11",
+  "lease_action": "adopted",
+  "session": "quiet-ridge-11",
+  "launch_phase": "launched",
+  "remote_out": "specimen-ci-cobalt-repro-out-specimen-ci-cobalt-repro-20260806T103031Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T10:33:09.254989+00:00",
+  "launch_confirmed_at": "2026-08-06T10:33:28.332301+00:00",
+  "collector_at": "2026-08-06T10:34:20.532017+00:00",
+  "collector": "specimen:specimen-lane",
+  "measured_shape": {
+    "nproc": 8,
+    "mem_total_bytes": 54750392320,
+    "mem_limit_bytes": null,
+    "cpu_limit": null,
+    "at": "2026-08-06T10:33:28.332301+00:00"
+  },
+  "detached_launch": true,
+  "usage_before": "Current balance: 212.40 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "pulled": [
+    {
+      "path": "cobalt-repro-log.txt",
+      "bytes": 68826,
+      "sha256": "8ecca5672b1efd184b8787bedbc8a286ca81047356051a1bec1eb16737d78317",
+      "route": "misplaced"
+    },
+    {
+      "path": "cobalt-repro-result.json",
+      "bytes": 120,
+      "sha256": "7ea39785ea846961247c0cc7a372789cf0cb7abebf16dbf2988c4c3a54d529a8",
+      "route": "misplaced"
+    }
+  ],
+  "misplaced_outputs": [
+    {
+      "name": "cobalt-repro-log.txt",
+      "path": "/content/cobalt-repro-log.txt",
+      "bytes": 68826,
+      "mtime": 1786012396.9171085,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "cobalt-repro-result.json",
+      "path": "/content/cobalt-repro-result.json",
+      "bytes": 120,
+      "mtime": 1786012396.9171085,
+      "fresh": true,
+      "collected": true
+    }
+  ],
+  "missing_outputs": [
+    "cobalt-repro.json",
+    "cobalt-parta.json"
+  ],
+  "finished_at": "2026-08-06T10:35:29.392079+00:00",
+  "error": "job payload exited 4",
+  "usage_after": "Current balance: 212.26 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "failed",
+  "terminal_event_at": "2026-08-06T10:35:29.458335+00:00"
+}

@@ -1,0 +1,76 @@
+{
+  "run_id": "specimen-ci-cobalt-gate-20260806T151414Z",
+  "job": "specimen-ci-cobalt-gate",
+  "shape": "cpu-highram",
+  "state": "failed",
+  "started_at": "2026-08-06T15:14:14.498177+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T15:27:20.077520+00:00",
+  "venue": "colab",
+  "session_pin": "quiet-ridge-11",
+  "lease_action": "adopted",
+  "session": "quiet-ridge-11",
+  "launch_phase": "launched",
+  "remote_out": "specimen-ci-cobalt-gate-out-specimen-ci-cobalt-gate-20260806T151414Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T15:14:57.445673+00:00",
+  "launch_confirmed_at": "2026-08-06T15:15:06.404242+00:00",
+  "collector_at": "2026-08-06T15:27:35.381965+00:00",
+  "collector": "specimen:specimen-lane",
+  "measured_shape": {
+    "nproc": 8,
+    "mem_total_bytes": 54750392320,
+    "mem_limit_bytes": null,
+    "cpu_limit": null,
+    "at": "2026-08-06T15:15:06.404242+00:00"
+  },
+  "detached_launch": true,
+  "usage_before": "Current balance: 209.24 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "last_poll_error": "checkpoint poll timed out at 2026-08-06T15:26:00.169545+00:00",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "pulled": [
+    {
+      "path": "cobalt-gate-log.txt",
+      "bytes": 35901,
+      "sha256": "661ec85fc987c5e495e13a577031982f997d7742c14226fe8fbe7f941d6cf9cf",
+      "route": "misplaced"
+    },
+    {
+      "path": "cobalt-gate-result.json",
+      "bytes": 710,
+      "sha256": "55c267ee6ab86281dc60ff7e1335312428217d905b68b2ecaa44d936fcf1adad",
+      "route": "misplaced"
+    }
+  ],
+  "misplaced_outputs": [
+    {
+      "name": "cobalt-gate-log.txt",
+      "path": "/content/cobalt-gate-log.txt",
+      "bytes": 35901,
+      "mtime": 1786029303.4168792,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "cobalt-gate-result.json",
+      "path": "/content/cobalt-gate-result.json",
+      "bytes": 710,
+      "mtime": 1786029303.4168792,
+      "fresh": true,
+      "collected": true
+    }
+  ],
+  "missing_outputs": [
+    "cobalt-gate-out.json",
+    "cobalt-gate-check.txt"
+  ],
+  "finished_at": "2026-08-06T15:28:08.494234+00:00",
+  "error": "job payload exited 2",
+  "usage_after": "Current balance: 209.10 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "failed",
+  "terminal_event_at": "2026-08-06T15:28:08.535993+00:00"
+}

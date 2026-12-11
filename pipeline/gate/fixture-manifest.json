@@ -1,0 +1,701 @@
+{
+ "files": {
+  "apps/runner/frontend/scripts/fixtures/panel-records-recordless.json": {
+   "bytes": 6786,
+   "lines": 242
+  },
+  "apps/runner/frontend/src/venue/seed/access-log.json": {
+   "bytes": 299,
+   "lines": 0
+  },
+  "apps/runner/frontend/src/venue/seed/callers.json": {
+   "bytes": 384,
+   "lines": 0
+  },
+  "apps/runner/frontend/src/venue/seed/events.json": {
+   "bytes": 1447,
+   "lines": 0
+  },
+  "apps/runner/frontend/src/venue/seed/evidence.json": {
+   "bytes": 1213,
+   "lines": 0
+  },
+  "apps/runner/frontend/src/venue/seed/journal.json": {
+   "bytes": 460,
+   "lines": 0
+  },
+  "apps/runner/frontend/src/venue/seed/leases.json": {
+   "bytes": 1240,
+   "lines": 0
+  },
+  "apps/runner/frontend/src/venue/seed/runs.json": {
+   "bytes": 1844,
+   "lines": 0
+  },
+  "apps/runner/frontend/src/venue/seed/specs.json": {
+   "bytes": 1190,
+   "lines": 0
+  },
+  "apps/scheduler/frontend/src/mock/mock-adapter.ts": {
+   "bytes": 15264,
+   "lines": 497
+  },
+  "apps/scheduler/frontend/src/mock/mock-config.ts": {
+   "bytes": 4759,
+   "lines": 149
+  },
+  "apps/scheduler/frontend/src/mock/mock-views.ts": {
+   "bytes": 11877,
+   "lines": 340
+  },
+  "apps/scheduler/frontend/src/mock/seed-entries.json": {
+   "bytes": 39658,
+   "lines": 909
+  },
+  "apps/scheduler/frontend/src/mock/seeds.ts": {
+   "bytes": 23592,
+   "lines": 767
+  },
+  "apps/scheduler/frontend/tools/live/payloads-current.json": {
+   "bytes": 92717,
+   "lines": 3280
+  },
+  "apps/scheduler/frontend/tools/live/seed-ledger.jsonl": {
+   "bytes": 6402,
+   "lines": 36
+  },
+  "apps/scheduler/frontend/tools/live/seed-outbox.json": {
+   "bytes": 1662,
+   "lines": 0
+  },
+  "apps/workbench/frontend/src/lib/seed/entries.ts": {
+   "bytes": 5010,
+   "lines": 174
+  },
+  "apps/workbench/frontend/src/lib/seed/goals.ts": {
+   "bytes": 5022,
+   "lines": 97
+  },
+  "apps/workbench/frontend/src/lib/seed/messages.ts": {
+   "bytes": 5780,
+   "lines": 184
+  },
+  "apps/workbench/frontend/src/lib/seed/plans.ts": {
+   "bytes": 12143,
+   "lines": 246
+  },
+  "apps/workbench/frontend/src/lib/seed/projects.ts": {
+   "bytes": 1803,
+   "lines": 51
+  },
+  "apps/workbench/frontend/src/lib/seed/repos.ts": {
+   "bytes": 9190,
+   "lines": 173
+  },
+  "apps/workbench/frontend/src/lib/seed/time.ts": {
+   "bytes": 442,
+   "lines": 15
+  },
+  "apps/workbench/frontend/src/lib/seed/todos.ts": {
+   "bytes": 7833,
+   "lines": 121
+  },
+  "contracts/fixtures/armed-row.json": {
+   "bytes": 415,
+   "lines": 18
+  },
+  "contracts/fixtures/attention-handler.json": {
+   "bytes": 111,
+   "lines": 6
+  },
+  "contracts/fixtures/attention-presence.json": {
+   "bytes": 66,
+   "lines": 5
+  },
+  "contracts/fixtures/attention-programme.json": {
+   "bytes": 222,
+   "lines": 14
+  },
+  "contracts/fixtures/attention-send.json": {
+   "bytes": 490,
+   "lines": 24
+  },
+  "contracts/fixtures/attention-status-codes.json": {
+   "bytes": 1054,
+   "lines": 58
+  },
+  "contracts/fixtures/attention-templates.json": {
+   "bytes": 3752,
+   "lines": 180
+  },
+  "contracts/fixtures/attention-wait-classes.json": {
+   "bytes": 1026,
+   "lines": 70
+  },
+  "contracts/fixtures/attention-wait.json": {
+   "bytes": 193,
+   "lines": 8
+  },
+  "contracts/fixtures/bridge-record.json": {
+   "bytes": 250,
+   "lines": 12
+  },
+  "contracts/fixtures/bridge-wake-owners.example.yaml": {
+   "bytes": 61,
+   "lines": 4
+  },
+  "contracts/fixtures/bundle-manifest.json": {
+   "bytes": 447,
+   "lines": 0
+  },
+  "contracts/fixtures/callers.example.json": {
+   "bytes": 885,
+   "lines": 0
+  },
+  "contracts/fixtures/catalog.yaml": {
+   "bytes": 4559,
+   "lines": 145
+  },
+  "contracts/fixtures/entry-segments.json": {
+   "bytes": 3224,
+   "lines": 149
+  },
+  "contracts/fixtures/file-registry.example.yaml": {
+   "bytes": 1442,
+   "lines": 47
+  },
+  "contracts/fixtures/file-todo.md": {
+   "bytes": 170,
+   "lines": 11
+  },
+  "contracts/fixtures/harness-bindings.example.json": {
+   "bytes": 1455,
+   "lines": 0
+  },
+  "contracts/fixtures/lease-config.example.json": {
+   "bytes": 1109,
+   "lines": 55
+  },
+  "contracts/fixtures/lease-record.json": {
+   "bytes": 303,
+   "lines": 14
+  },
+  "contracts/fixtures/ledger-events.jsonl": {
+   "bytes": 312,
+   "lines": 2
+  },
+  "contracts/fixtures/notify-routes.example.json": {
+   "bytes": 522,
+   "lines": 0
+  },
+  "contracts/fixtures/outbox-ping.json": {
+   "bytes": 425,
+   "lines": 17
+  },
+  "contracts/fixtures/owner-item.json": {
+   "bytes": 430,
+   "lines": 0
+  },
+  "contracts/fixtures/repos.example.json": {
+   "bytes": 751,
+   "lines": 0
+  },
+  "contracts/fixtures/run-record.json": {
+   "bytes": 140,
+   "lines": 0
+  },
+  "contracts/fixtures/scheduler-config.example.json": {
+   "bytes": 323,
+   "lines": 0
+  },
+  "contracts/fixtures/scheduler-entry-bridge-drain.yaml": {
+   "bytes": 1977,
+   "lines": 19
+  },
+  "contracts/fixtures/scheduler-entry-bridge-wake.yaml": {
+   "bytes": 2929,
+   "lines": 32
+  },
+  "contracts/fixtures/scheduler-entry-catalog-example.yaml": {
+   "bytes": 558,
+   "lines": 26
+  },
+  "contracts/fixtures/scheduler-entry-venue-liveness.yaml": {
+   "bytes": 1699,
+   "lines": 35
+  },
+  "contracts/fixtures/scheduler-entry-wb-progress.yaml": {
+   "bytes": 1328,
+   "lines": 36
+  },
+  "contracts/fixtures/session-evidence.json": {
+   "bytes": 221,
+   "lines": 12
+  },
+  "contracts/fixtures/status-post.json": {
+   "bytes": 202,
+   "lines": 13
+  },
+  "contracts/fixtures/token-status-table.json": {
+   "bytes": 7046,
+   "lines": 326
+  },
+  "contracts/fixtures/viewer.env.example": {
+   "bytes": 709,
+   "lines": 16
+  },
+  "contracts/fixtures/workbench-config.example.json": {
+   "bytes": 1232,
+   "lines": 41
+  },
+  "contracts/fixtures/workbench-manifest.yaml": {
+   "bytes": 1273,
+   "lines": 30
+  },
+  "contracts/persona/persona.json": {
+   "bytes": 4386,
+   "lines": 204
+  },
+  "pipeline/attention/tests/fixtures/held-state.json": {
+   "bytes": 125124,
+   "lines": 4900
+  },
+  "pipeline/attention/tests/fixtures/supervision-registry.specimen.json": {
+   "bytes": 8127,
+   "lines": 327
+  },
+  "pipeline/attention/tests/fixtures/venue-results/detached/20260806T031259Z-c2f2.json": {
+   "bytes": 250,
+   "lines": 8
+  },
+  "pipeline/attention/tests/fixtures/venue-results/detached/20260806T031350Z-d5e5.json": {
+   "bytes": 250,
+   "lines": 8
+  },
+  "pipeline/attention/tests/fixtures/venue-results/detached/20260806T032218Z-55e6.json": {
+   "bytes": 250,
+   "lines": 8
+  },
+  "pipeline/attention/tests/fixtures/venue-results/detached/20260806T032328Z-eb24.json": {
+   "bytes": 250,
+   "lines": 8
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cinder-fmt-20260806T091603Z.json": {
+   "bytes": 2341,
+   "lines": 74
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cinder-fmt-20260806T092858Z.json": {
+   "bytes": 3042,
+   "lines": 98
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cinder-gate-20260806T085605Z.json": {
+   "bytes": 3043,
+   "lines": 98
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cinder-gate-20260806T095609Z.json": {
+   "bytes": 3068,
+   "lines": 99
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cinder-gate-20260806T101558Z.json": {
+   "bytes": 3012,
+   "lines": 97
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-diag-20260806T112353Z.json": {
+   "bytes": 2218,
+   "lines": 69
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-diag-d-20260806T112613Z.json": {
+   "bytes": 2232,
+   "lines": 69
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-diag2-20260806T144102Z.json": {
+   "bytes": 2622,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-gate-20260806T151414Z.json": {
+   "bytes": 2444,
+   "lines": 75
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-gate-probe-20260806T154152Z.json": {
+   "bytes": 1476,
+   "lines": 36
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-plain-20260806T143304Z.json": {
+   "bytes": 1589,
+   "lines": 44
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-price-20260806T114515Z.json": {
+   "bytes": 765,
+   "lines": 18
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-price-20260806T114601Z.json": {
+   "bytes": 2613,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-price-20260806T115855Z.json": {
+   "bytes": 730,
+   "lines": 17
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-price-20260806T120033Z.json": {
+   "bytes": 3198,
+   "lines": 99
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-price-20260806T121823Z.json": {
+   "bytes": 3284,
+   "lines": 105
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-price-20260806T124815Z.json": {
+   "bytes": 4143,
+   "lines": 134
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-probe-20260806T091359Z.json": {
+   "bytes": 1459,
+   "lines": 37
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-repro-20260806T100808Z.json": {
+   "bytes": 2361,
+   "lines": 74
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-repro-20260806T102303Z.json": {
+   "bytes": 2361,
+   "lines": 74
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-repro-20260806T103031Z.json": {
+   "bytes": 2361,
+   "lines": 74
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-repro-20260806T103650Z.json": {
+   "bytes": 3118,
+   "lines": 99
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-repro-20260806T134517Z.json": {
+   "bytes": 3114,
+   "lines": 98
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-specimens-20260806T111739Z.json": {
+   "bytes": 2210,
+   "lines": 64
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-cobalt-trace-20260806T155547Z.json": {
+   "bytes": 2376,
+   "lines": 74
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ember-fmt-20260806T100312Z.json": {
+   "bytes": 1680,
+   "lines": 45
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ember-gate-20260806T085651Z.json": {
+   "bytes": 1744,
+   "lines": 47
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ember-gate-20260806T111407Z.json": {
+   "bytes": 3020,
+   "lines": 98
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ember-gate-20260806T121409Z.json": {
+   "bytes": 3051,
+   "lines": 99
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ember-gate-20260806T122435Z.json": {
+   "bytes": 3027,
+   "lines": 98
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ember-gate-20260806T122935Z.json": {
+   "bytes": 3084,
+   "lines": 98
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ember-repro-20260806T105204Z.json": {
+   "bytes": 2606,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ember-repro-20260806T120735Z.json": {
+   "bytes": 2613,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-fmt-20260806T091946Z.json": {
+   "bytes": 2608,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-gate-20260806T085302Z.json": {
+   "bytes": 3025,
+   "lines": 98
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-gate-20260806T093952Z.json": {
+   "bytes": 3105,
+   "lines": 100
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-gate-20260806T103304Z.json": {
+   "bytes": 2992,
+   "lines": 97
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-gate-20260806T105256Z.json": {
+   "bytes": 3109,
+   "lines": 99
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-gate-20260806T114132Z.json": {
+   "bytes": 2747,
+   "lines": 90
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-gate-20260806T114544Z.json": {
+   "bytes": 3047,
+   "lines": 98
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-repro-20260806T102734Z.json": {
+   "bytes": 2613,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-repro-20260806T104550Z.json": {
+   "bytes": 2482,
+   "lines": 80
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-repro-20260806T112744Z.json": {
+   "bytes": 636,
+   "lines": 14
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-repro-20260806T112937Z.json": {
+   "bytes": 762,
+   "lines": 18
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-fable-repro-20260806T113507Z.json": {
+   "bytes": 2828,
+   "lines": 89
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-formtest-build-enumC-b-20260806T101207Z.json": {
+   "bytes": 2353,
+   "lines": 69
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-formtest-build-gateC-20260806T110245Z.json": {
+   "bytes": 3182,
+   "lines": 98
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-formtest-build-gateC-20260806T112608Z.json": {
+   "bytes": 3067,
+   "lines": 91
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-formtest-build-reproC-b-20260806T101611Z.json": {
+   "bytes": 1747,
+   "lines": 46
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-formtest-build-reproE-b-20260806T104647Z.json": {
+   "bytes": 3994,
+   "lines": 125
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-group3-cascade-20260806T154924Z.json": {
+   "bytes": 2652,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ledger-cobalt-enum-20260806T083334Z.json": {
+   "bytes": 1748,
+   "lines": 51
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ledger-cobalt-enum-20260806T085328Z.json": {
+   "bytes": 1868,
+   "lines": 50
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ledger-cobalt-enum-20260806T104544Z.json": {
+   "bytes": 1886,
+   "lines": 55
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ledger-cobalt-extract-d-20260806T101100Z.json": {
+   "bytes": 3262,
+   "lines": 100
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ledger-cobalt-price-20260806T084117Z.json": {
+   "bytes": 2356,
+   "lines": 70
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ledger-cobalt-price-20260806T104859Z.json": {
+   "bytes": 2639,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ledger-cobalt-price-20260806T104957Z.json": {
+   "bytes": 2646,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ledger-cobalt-price-20260806T105847Z.json": {
+   "bytes": 2646,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-ledger-cobalt-price-20260806T110449Z.json": {
+   "bytes": 2510,
+   "lines": 75
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-phase10-draw-b-20260806T085622Z.json": {
+   "bytes": 5225,
+   "lines": 174
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-rapids-g1-price-20260806T154437Z.json": {
+   "bytes": 2671,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-rapids-g1-price2-20260806T155442Z.json": {
+   "bytes": 2681,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-rapids-g2-price-20260806T155246Z.json": {
+   "bytes": 727,
+   "lines": 17
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-rapids-g2-price-20260806T155601Z.json": {
+   "bytes": 676,
+   "lines": 16
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-rapids-g4-20260806T155058Z.json": {
+   "bytes": 2611,
+   "lines": 83
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-rapids-g5-price-20260806T155413Z.json": {
+   "bytes": 719,
+   "lines": 17
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-tier-level-price-20260806T155053Z.json": {
+   "bytes": 725,
+   "lines": 17
+  },
+  "pipeline/attention/tests/fixtures/venue-results/runs/specimen-ci-tier-level-price-20260806T155515Z.json": {
+   "bytes": 674,
+   "lines": 16
+  },
+  "pipeline/gate/tests/fixtures/denylist/clean.md": {
+   "bytes": 272,
+   "lines": 6
+  },
+  "pipeline/gate/tests/fixtures/denylist/denylist.txt": {
+   "bytes": 387,
+   "lines": 8
+  },
+  "pipeline/gate/tests/fixtures/denylist/specimen.md": {
+   "bytes": 322,
+   "lines": 7
+  },
+  "pipeline/venue/tests/fixtures/env_fixtures.py": {
+   "bytes": 5976,
+   "lines": 137
+  },
+  "pipeline/venue/tests/fixtures/fake_colab.py": {
+   "bytes": 5917,
+   "lines": 145
+  },
+  "pipeline/venue/tests/fixtures/module_loader.py": {
+   "bytes": 2159,
+   "lines": 54
+  },
+  "pipeline/venue/tests/fixtures/probe_hold_fixture.py": {
+   "bytes": 2910,
+   "lines": 77
+  },
+  "pipeline/venue/tests/fixtures/repo_fixture.py": {
+   "bytes": 10456,
+   "lines": 214
+  },
+  "pipeline/venue/tests/fixtures/stub_lease_bin.py": {
+   "bytes": 11000,
+   "lines": 247
+  },
+  "pipeline/venue/tests/fixtures/venue_preflight_fixture.py": {
+   "bytes": 10949,
+   "lines": 259
+  },
+  "pipeline/workrecord/tests/fixtures/conforming-plan.md": {
+   "bytes": 2694,
+   "lines": 87
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/bound-stated-in-rulings.md": {
+   "bytes": 705,
+   "lines": 35
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/cycle.md": {
+   "bytes": 639,
+   "lines": 42
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/dangling-edge.md": {
+   "bytes": 415,
+   "lines": 26
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/described-anti-pattern.md": {
+   "bytes": 1173,
+   "lines": 51
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/est-mismatch.md": {
+   "bytes": 384,
+   "lines": 26
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/fanout-serial-both.md": {
+   "bytes": 431,
+   "lines": 27
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/fanout-serial-neither.md": {
+   "bytes": 371,
+   "lines": 25
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/missing-closing-lines.md": {
+   "bytes": 341,
+   "lines": 24
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/missing-requires.md": {
+   "bytes": 474,
+   "lines": 27
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/missing-status.md": {
+   "bytes": 411,
+   "lines": 26
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/passing-plan.md": {
+   "bytes": 1324,
+   "lines": 74
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/per-item-gate.md": {
+   "bytes": 468,
+   "lines": 27
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/per-row-formation.md": {
+   "bytes": 753,
+   "lines": 43
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/prose-only-step.md": {
+   "bytes": 421,
+   "lines": 21
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/question-no-recommended.md": {
+   "bytes": 559,
+   "lines": 36
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/stated-total-over.md": {
+   "bytes": 1011,
+   "lines": 61
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/stated-total-serial-sum.md": {
+   "bytes": 1075,
+   "lines": 62
+  },
+  "pipeline/workrecord/tests/fixtures/plan-check/stated-total-within.md": {
+   "bytes": 1023,
+   "lines": 61
+  },
+  "pipeline/workrecord/tests/fixtures/relocation.json": {
+   "bytes": 3872,
+   "lines": 125
+  }
+ },
+ "kind": "fixture-population-budget",
+ "reason": "Gemini audit cure (verdict on 3a7fcba, owner-commissioned): the panel-records fixture's tunnel hosts are genericized, the harness-bindings example's broker field is renamed, the payloads capture is renamed payloads-current.json, and the workbench seed entries are re-measured to their standing sizes; this manifest update records those deliberate changes in the same change.",
+ "roots": [
+  "contracts/persona/persona.json",
+  "contracts/fixtures",
+  "apps/scheduler/frontend/src/mock",
+  "apps/scheduler/frontend/tools/live",
+  "apps/runner/frontend/src/venue/seed",
+  "apps/runner/frontend/scripts/fixtures",
+  "apps/workbench/frontend/src/lib/seed",
+  "pipeline/attention/tests/fixtures",
+  "pipeline/gate/tests/fixtures",
+  "pipeline/venue/tests/fixtures",
+  "pipeline/workrecord/tests/fixtures",
+  "pipeline/*/tests/fixtures"
+ ],
+ "totals": {
+  "bytes": 676081,
+  "lines": 21389,
+  "files": 169
+ }
+}

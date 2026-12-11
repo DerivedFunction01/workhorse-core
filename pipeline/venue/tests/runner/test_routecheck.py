@@ -1,0 +1,344 @@
+"""Placement validation (routecheck): the dispatch refusal's
+verdict matrix over fabricated ground truth.
+
+The sampler's liveness files and the run records are the
+fleet's own evidence; the leaf reads them and nothing else.
+Pins: a blocking open episode verdicts STALE even with
+live jobs standing (the episode trumps), aged evidence
+verdicts STALE, no evidence verdicts UNKNOWN, fresh
+evidence and live jobs verdict OK, BUSY is a fresh-read
+verdict only and never a refusal, and a refusal names
+the live alternative when one stands. The idle-capacity
+episode is the sampler's affirmative capacity finding:
+standing alone it resolves OK at any sampler-file age,
+and it never masks a blocking episode, a live job tree,
+or runs the face itself names in flight.
+"""
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(REPO / "tests" / "fixtures"))
+from module_loader import load_module  # noqa: E402
+
+rc = load_module("routecheck", REPO / "sync" / "runner" / "routecheck.py")
+NOW = 1_800_000_000.0
+
+
+def _roots(tmp_path):
+    var = tmp_path / "var"
+    runs = tmp_path / "runs"
+    var.mkdir()
+    runs.mkdir()
+    return str(var), str(runs)
+
+
+def _liveness(var, name, payload, age_s=0):
+    p = Path(var) / f"liveness-{name}.json"
+    p.write_text(json.dumps(payload))
+    stamp = NOW - age_s
+    os.utime(p, (stamp, stamp))
+
+
+def _run(runs, run_id, session, state, age_s=0):
+    p = Path(runs) / f"{run_id}.json"
+    p.write_text(json.dumps({"run_id": run_id, "session": session, "state": state}))
+    stamp = NOW - age_s
+    os.utime(p, (stamp, stamp))
+
+
+def test_open_episode_verdicts_stale_and_refuses(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-main", {"open": {"pulse-failing": {"since": "2026-12-08T01:49:40Z", "detail": "last pulse 'unreachable'"}}})
+    _run(runs, "job-1", "sess-main", "running")  # live jobs do not clear an episode
+    verdict, why = rc.session_verdict("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "STALE" and "pulse-failing" in why
+    refusal = rc.refusal_for("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert refusal is not None and "STALE" in refusal
+
+
+def test_fresh_sampler_evidence_verdicts_ok(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-alpha", {"open": {}}, age_s=60)
+    verdict, _why = rc.session_verdict("sess-alpha", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK"
+    assert rc.refusal_for("sess-alpha", var_dir=var, runs_dir=runs, now=NOW) is None
+
+
+def test_live_jobs_verdict_ok_and_busy_only_on_a_fresh_read(tmp_path):
+    var, runs = _roots(tmp_path)
+    _run(runs, "job-9", "sess-alpha", "polling")
+    verdict, _ = rc.session_verdict("sess-alpha", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK"
+    verdict, why = rc.session_verdict("sess-alpha", var_dir=var, runs_dir=runs, fresh=True, now=NOW)
+    assert verdict == "BUSY" and "job-9" in why
+    # BUSY is never a dispatch refusal: adoption is bind_idle's rule.
+    assert rc.refusal_for("sess-alpha", var_dir=var, runs_dir=runs, now=NOW) is None
+
+
+def test_aged_evidence_verdicts_stale(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-peer", {"open": {}}, age_s=3600)
+    verdict, why = rc.session_verdict("sess-peer", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "STALE" and "age" in why
+
+
+def test_no_evidence_verdicts_unknown_and_refuses(tmp_path):
+    var, runs = _roots(tmp_path)
+    verdict, _ = rc.session_verdict("sess-absent", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "UNKNOWN"
+    refusal = rc.refusal_for("sess-absent", var_dir=var, runs_dir=runs, now=NOW)
+    assert refusal is not None and "UNKNOWN" in refusal
+
+
+def test_terminal_and_stale_runs_are_not_evidence(tmp_path):
+    var, runs = _roots(tmp_path)
+    _run(runs, "job-old", "sess-alpha", "running", age_s=3600)  # aged past the cadence
+    _run(runs, "job-done", "sess-alpha", "completed")           # terminal
+    verdict, _ = rc.session_verdict("sess-alpha", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "UNKNOWN"
+
+
+def test_refusal_names_the_live_alternative(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-main", {"open": {"pulse-failing": {"since": "2026-12-08T01:49:40Z", "detail": "unreachable"}}})
+    _liveness(var, "sess-alpha", {"open": {}}, age_s=30)
+    refusal = rc.refusal_for("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert refusal is not None and "live alternative: sess-alpha" in refusal
+
+
+def test_renewed_generation_resolves_and_verdicts_ok(tmp_path):
+    # The sampler-stall specimen: a renewal renamed the
+    # session and the old name's liveness file froze; the
+    # placement naming the family verdicts on the live
+    # generation, never STALE against the leftovers.
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-gamma", {"open": {}}, age_s=7200)  # frozen at the rename
+    _liveness(var, "sess-gamma-r1000000001", {"open": {}}, age_s=30)
+    _run(runs, "job-live", "sess-gamma-r1000000001", "running")
+    verdict, why = rc.session_verdict("sess-gamma", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK"
+    assert "resolved sess-gamma -> sess-gamma-r1000000001" in why
+    assert rc.refusal_for("sess-gamma", var_dir=var, runs_dir=runs, now=NOW) is None
+
+
+def test_exact_name_with_current_evidence_stands_unresolved(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-gamma", {"open": {}}, age_s=30)
+    _liveness(var, "sess-gamma-r1000000001", {"open": {}}, age_s=10)
+    verdict, why = rc.session_verdict("sess-gamma", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK"
+    assert "resolved" not in why
+
+
+def test_family_without_a_live_generation_stands_as_written(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-gamma", {"open": {}}, age_s=7200)  # aged, no successor
+    verdict, why = rc.session_verdict("sess-gamma", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "STALE"
+    assert "resolved" not in why
+
+
+def test_idle_capacity_alone_resolves_ok_at_any_age(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-beta", {"open": {"idle-capacity": {
+        "since": "2027-01-15T05:00:00Z",
+        "detail": "venue sess-beta idle: no live job trees — capacity available"}}},
+        age_s=10800)  # the sampler file aged 3h; the episode is the state
+    verdict, why = rc.session_verdict("sess-beta", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK" and "idle-capacity" in why and "age 10800s" in why
+    verdict, _ = rc.session_verdict("sess-beta", var_dir=var, runs_dir=runs, fresh=True, now=NOW)
+    assert verdict == "OK"  # a fresh read of an idle venue is not BUSY
+    assert rc.refusal_for("sess-beta", var_dir=var, runs_dir=runs, now=NOW) is None
+
+
+def test_idle_capacity_never_masks_a_blocking_episode(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-beta", {"open": {
+        "idle-capacity": {"since": "2027-01-15T05:00:00Z", "detail": "capacity available"},
+        "pulse-stale": {"since": "2027-01-15T07:00:00Z", "detail": "no pulse in cadence"}}})
+    verdict, why = rc.session_verdict("sess-beta", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "STALE" and "pulse-stale" in why and "idle" not in why
+
+
+def test_idle_capacity_with_live_jobs_reads_the_jobs_face(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-beta", {"open": {"idle-capacity": {
+        "since": "2027-01-15T05:00:00Z", "detail": "capacity available"}}})
+    _run(runs, "job-7", "sess-beta", "running")
+    verdict, why = rc.session_verdict("sess-beta", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK" and "live job tree" in why and "idle-capacity episode" not in why
+    verdict, _ = rc.session_verdict("sess-beta", var_dir=var, runs_dir=runs, fresh=True, now=NOW)
+    assert verdict == "BUSY"
+
+
+def test_verdict_face_carries_the_verdict_entire(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-alpha", {"open": {}}, age_s=60)
+    face = rc.verdict_face("sess-alpha", var_dir=var, runs_dir=runs, now=NOW)
+    assert face["target"] == "sess-alpha"
+    assert face["resolved"] == "sess-alpha"
+    assert face["verdict"] == "OK"
+    assert face["evidence"]  # the why, in the verdict's own terms
+    assert face["refusal"] is None
+
+
+def test_verdict_face_refusal_line_is_refusal_fors_line(tmp_path):
+    # The face a refusal stamps and the line a refusal
+    # prints are one verdict: the face's refusal line is
+    # refusal_for's line, byte for byte.
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-main", {"open": {"pulse-failing": {"since": "2026-12-08T01:49:40Z", "detail": "unreachable"}}})
+    _liveness(var, "sess-alpha", {"open": {}}, age_s=30)
+    face = rc.verdict_face("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert face["verdict"] == "STALE"
+    assert face["refusal"] == rc.refusal_for("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert "live alternative: sess-alpha" in face["refusal"]
+
+
+def test_verdict_face_names_the_resolved_generation(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-gamma", {"open": {}}, age_s=7200)  # frozen at the rename
+    _liveness(var, "sess-gamma-r1000000001", {"open": {}}, age_s=30)
+    face = rc.verdict_face("sess-gamma", var_dir=var, runs_dir=runs, now=NOW)
+    assert face["target"] == "sess-gamma"
+    assert face["resolved"] == "sess-gamma-r1000000001"
+    assert face["verdict"] == "OK"
+
+
+def test_idle_capacity_with_work_in_flight_falls_through(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-beta", {
+        "open": {"idle-capacity": {"since": "2027-01-15T05:00:00Z", "detail": "capacity available"}},
+        "work": {"runs_in_flight": ["job-9"]}}, age_s=10800)
+    verdict, why = rc.session_verdict("sess-beta", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "STALE" and "no fresh evidence" in why
+
+
+# --- Power-of-two-choices placement (Step 6) ---
+# All names below are fictional: no real session, job,
+# or payload specimens stand in these fixtures.
+
+
+class _StubRng:
+    """A sampler that returns a fixed pair, so a test can
+    prove the choice is made over the sample, never over
+    a scan of every session."""
+
+    def __init__(self, pair):
+        self._pair = pair
+
+    def sample(self, pool, k):
+        assert k == 2 and all(n in pool for n in self._pair)
+        return list(self._pair)
+
+
+def _run_job(runs, run_id, session, job, age_s=0):
+    p = Path(runs) / f"{run_id}.json"
+    p.write_text(json.dumps({"run_id": run_id, "session": session,
+                             "state": "running", "job": job}))
+    stamp = NOW - age_s
+    os.utime(p, (stamp, stamp))
+
+
+def test_p2c_places_on_the_less_loaded_of_the_sample(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-one", {"open": {}}, age_s=30)
+    _liveness(var, "sess-two", {"open": {}}, age_s=30)
+    for i in range(3):
+        _run(runs, f"other-{i}", "sess-one", "running")
+    choice = rc.choose_session(var_dir=var, runs_dir=runs, now=NOW)
+    assert choice["session"] == "sess-two"
+    assert sorted(choice["sampled"]) == ["sess-one", "sess-two"]
+    assert choice["loads"] == {"sess-one": 3, "sess-two": 0}
+    assert "power-of-two-choices" in choice["basis"]
+
+
+def test_p2c_never_scans_for_the_global_minimum(tmp_path):
+    var, runs = _roots(tmp_path)
+    for name in ("sess-a", "sess-b", "sess-c"):
+        _liveness(var, name, {"open": {}}, age_s=30)
+    for i in range(5):
+        _run(runs, f"a-{i}", "sess-a", "running")
+    _run(runs, "b-0", "sess-b", "running")
+    # sess-c is the global minimum (load 0) but stands
+    # outside the sample: the choice is sess-b, the less
+    # loaded of the two sampled — P2C, not a herd scan.
+    choice = rc.choose_session(var_dir=var, runs_dir=runs, now=NOW,
+                               rng=_StubRng(["sess-a", "sess-b"]))
+    assert choice["session"] == "sess-b"
+    assert choice["sampled"] == ["sess-a", "sess-b"]
+
+
+def test_p2c_funnel_seven_same_tree_jobs_spread(tmp_path):
+    # The funnel specimen: seven jobs of one tree placed
+    # in sequence, each landing written as a run record
+    # before the next choice (the dispatch order). Before
+    # the cure they stacked on one session while another
+    # stood idle; P2C under the spread cap spreads them.
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-a", {"open": {}}, age_s=30)
+    _liveness(var, "sess-b", {"open": {}}, age_s=30)
+    placed = {"sess-a": 0, "sess-b": 0}
+    for i in range(7):
+        choice = rc.choose_session(var_dir=var, runs_dir=runs, now=NOW,
+                                   tree="tree-x")
+        assert choice is not None
+        placed[choice["session"]] += 1
+        _run_job(runs, f"tree-x-{i}", choice["session"], f"tree-x-{i}")
+    assert set(placed) == {"sess-a", "sess-b"}  # both sessions carry the tree
+    assert max(placed.values()) <= 4            # nothing stacks to 7
+    assert min(placed.values()) >= 3            # and the idle session is used
+
+
+def test_spread_cap_excludes_a_session_at_cap(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-a", {"open": {}}, age_s=30)
+    _liveness(var, "sess-b", {"open": {}}, age_s=30)
+    for i in range(3):
+        _run_job(runs, f"tree-x-a{i}", "sess-a", f"tree-x-{i}")
+    for i in range(5):
+        _run_job(runs, f"other-b{i}", "sess-b", f"other-{i}")
+    # sess-a is less loaded but already carries the cap
+    # of tree-x jobs; the cap moves the choice to sess-b.
+    choice = rc.choose_session(var_dir=var, runs_dir=runs, now=NOW, tree="tree-x")
+    assert choice["session"] == "sess-b"
+
+
+def test_spread_cap_is_soft_when_every_session_is_at_cap(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-a", {"open": {}}, age_s=30)
+    _liveness(var, "sess-b", {"open": {}}, age_s=30)
+    for i in range(3):
+        _run_job(runs, f"tree-x-a{i}", "sess-a", f"tree-x-{i}")
+        _run_job(runs, f"tree-x-b{i}", "sess-b", f"tree-x-{i}")
+    _run_job(runs, "extra-a", "sess-a", "other-1")  # sess-a the more loaded
+    choice = rc.choose_session(var_dir=var, runs_dir=runs, now=NOW, tree="tree-x")
+    assert choice["session"] == "sess-b"  # load decides; the cap does not strand
+    assert "relaxed" in choice["basis"]
+
+
+def test_choose_session_none_when_no_session_is_eligible(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-down", {"open": {"pulse-failing": {
+        "since": "2026-12-08T01:49:40Z", "detail": "unreachable"}}})
+    assert rc.choose_session(var_dir=var, runs_dir=runs, now=NOW) is None
+    assert rc.best_alternative(var_dir=var, runs_dir=runs, skip="sess-x", now=NOW) is None
+
+
+def test_best_alternative_is_the_p2c_choice(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-stale", {"open": {"pulse-failing": {
+        "since": "2026-12-08T01:49:40Z", "detail": "unreachable"}}})
+    _liveness(var, "sess-a", {"open": {}}, age_s=30)
+    _liveness(var, "sess-b", {"open": {}}, age_s=30)
+    for i in range(2):
+        _run(runs, f"a-{i}", "sess-a", "running")
+    alt = rc.best_alternative(var_dir=var, runs_dir=runs, skip="sess-stale", now=NOW)
+    assert alt == "sess-b"  # the less loaded eligible session, not the first listed
+    refusal = rc.refusal_for("sess-stale", var_dir=var, runs_dir=runs, now=NOW)
+    assert refusal is not None and "live alternative: sess-b" in refusal

@@ -1,0 +1,8 @@
+# The venue-trim dispatch set for this deployment: one
+# line per local venue — <runner job> <ssh port> <venue
+# label>. Copy this file to venue-trim-targets.txt beside
+# it (untracked) and supply the deployment's own venues;
+# the dispatch script reads only the untracked copy and
+# refuses by name when it is absent.
+venue-trim-a 2201 host-a
+venue-trim-b 2202 host-b

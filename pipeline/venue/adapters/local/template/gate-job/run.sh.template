@@ -1,0 +1,265 @@
+#!/usr/bin/env bash
+# __JOB_NAME__ — scoped gate formed from the canonical gate-job
+# template (template/gate-job/ in the local adapter). Formation
+# substitutes the __TOKENS__ below; the template README is the
+# formation form.
+#
+# Order is the discipline: form the tree hermetically in the
+# job-private DEST, assert its composition by sha BEFORE any
+# verdict is read, then run the scoped check once — one
+# re-proof on red, in the same fire — and emit the products.
+# The verdict is read from products/gate-result.json, never
+# from the log alone.
+#
+# Proportional proof is the form: the check is scoped to
+# the delta (change-aware selection — check.py <paths>,
+# never --all), a smoke subset runs first when one is
+# declared, and a verdict already standing in the
+# run-record store for this exact tree + check form is
+# reused instead of re-executed. A full run is never a
+# gate: where one is owed it is a separate scheduled
+# backstop fire, named as such, off the gate's path.
+set -uo pipefail
+
+JOB="__JOB_NAME__"
+BRANCH="__BRANCH__"          # clone source branch
+WANT="__WANT_SHA__"          # the tree the gate judges, full sha
+ASSERT_TIP="__ASSERT_TIP__"  # 1: branch tip must equal WANT
+                             # (transport-branch form); 0: landed
+                             # tree — the HEAD assertion binds
+CHECK_PATHS="__CHECK_PATHS__"
+SMOKE_PATHS="__SMOKE_PATHS__"  # smoke subset of CHECK_PATHS,
+                             # run first; empty = no smoke leg
+SAMPLE_CONFIDENCE="__SAMPLE_CONFIDENCE__"  # sample-based
+SAMPLE_TOLERANCE="__SAMPLE_TOLERANCE__"    # proof pair, or
+                             # both empty when the gate's
+                             # proof is not sample-based
+WORKERS="__WORKERS__"        # sized from the venue resource
+THREADS="__THREADS__"        # probe at formation, never copied
+
+RUN_DIR=$(pwd)
+PROD=$RUN_DIR/products
+WORK=$RUN_DIR/work
+DEST=$WORK/tree
+mkdir -p "$PROD" "$WORK"
+exec > >(tee -a "$PROD/gate-log.txt") 2>&1
+export PATH="$HOME/.local/bin:$PATH"
+
+# The clone source is a formation value, never a template
+# literal: REPO_URL from the environment, or the job dir's
+# planted repo-url.txt (untracked; repo-url.txt.example is
+# the tracked form).
+if [ -z "${REPO_URL:-}" ] && [ -f "$RUN_DIR/repo-url.txt" ]; then
+  REPO_URL=$(cat "$RUN_DIR/repo-url.txt")
+fi
+[ -n "${REPO_URL:-}" ] || { echo "REPO_URL unset: formation value missing"; exit 2; }
+
+# Composition expectations, populated at formation from the
+# gated head: every listed file's sha256 equals the head's
+# content, every listed path is absent. Empty lists assert
+# nothing beyond the HEAD sha.
+declare -A EXPECTED_SHA256=(
+  # "path/in/tree" "sha256-of-head-content"
+)
+EXPECTED_ABSENT=(
+  # "path/that/must/be/absent"
+)
+
+write_result() {
+  JOB="$JOB" RESULT_STATE="$1" WANT="$WANT" HEAD="${HEAD:-}" \
+  TREE_SHA="${TREE_SHA:-}" CHECK_FORM="$CHECK_PATHS" \
+  VERDICT_BASIS="${VERDICT_BASIS:-executed}" \
+  SAMPLE_CONFIDENCE="${SAMPLE_CONFIDENCE:-}" \
+  SAMPLE_TOLERANCE="${SAMPLE_TOLERANCE:-}" \
+  COMPOSITION="${COMPOSITION:-}" SHA_ASSERTED="${SHA_ASSERTED:-0}" \
+  ABSENT_ASSERTED="${ABSENT_ASSERTED:-0}" CHECK_RC="${CHECK_RC:-}" \
+  TESTS_PASSED="${TESTS_PASSED:-}" TESTS_FAILED="${TESTS_FAILED:-}" \
+  VERDICT_SOURCE="${VERDICT_FILE:-}" \
+  python3 - "$PROD/gate-result.json" <<'PYEOF'
+import json, os, sys
+
+def num(name):
+    v = os.environ.get(name, "")
+    return int(v) if v.lstrip("-").isdigit() else None
+
+def pair(name):
+    v = os.environ.get(name, "")
+    try:
+        return float(v) if v else None
+    except ValueError:
+        return None
+
+doc = {
+    "job": os.environ["JOB"],
+    "state": os.environ["RESULT_STATE"],
+    "want": os.environ["WANT"],
+    "head": os.environ["HEAD"] or None,
+    "tree_sha": os.environ["TREE_SHA"] or None,
+    "check_form": os.environ["CHECK_FORM"].split(),
+    "verdict_basis": os.environ["VERDICT_BASIS"],
+    "sample_confidence": pair("SAMPLE_CONFIDENCE"),
+    "sample_tolerance": pair("SAMPLE_TOLERANCE"),
+    "composition": os.environ["COMPOSITION"] or None,
+    "sha_asserted": int(os.environ["SHA_ASSERTED"]),
+    "absent_asserted": int(os.environ["ABSENT_ASSERTED"]),
+    "check_rc": num("CHECK_RC"),
+    "verdict_source": os.environ["VERDICT_SOURCE"] or None,
+    "tests_passed": num("TESTS_PASSED"),
+    "tests_failed": num("TESTS_FAILED"),
+}
+with open(sys.argv[1], "w") as fh:
+    json.dump(doc, fh, indent=1)
+PYEOF
+}
+
+fail() {
+  echo "WRAP FAIL: $1"
+  write_result failed
+  exit 2
+}
+
+# A full run is a scheduled backstop, not a gate: a
+# formation naming --all as its check form is refused
+# here, before any venue time is spent forming the tree.
+case " $CHECK_PATHS " in
+  *" --all "*) fail "check form names --all: a full run is a scheduled backstop, not a gate" ;;
+esac
+
+# Hermetic formation: DEST is rebuilt from the clone alone,
+# so no previous tenant's files linger in the gated tree.
+rm -rf "$DEST"
+git clone -q -b "$BRANCH" "$REPO_URL" "$DEST" || fail "clone failed"
+cd "$DEST" || exit 2
+if [ "$ASSERT_TIP" = "1" ]; then
+  REMOTE=$(git ls-remote "$REPO_URL" "refs/heads/$BRANCH" | cut -f1)
+  echo "ls-remote $BRANCH: $REMOTE"
+  [ "$REMOTE" = "$WANT" ] || fail "branch tip mismatch, want $WANT"
+fi
+git checkout -q "$WANT" || fail "checkout of $WANT failed"
+HEAD=$(git rev-parse HEAD)
+echo "gate tree: $HEAD"
+[ "$HEAD" = "$WANT" ] || fail "HEAD mismatch, want $WANT"
+TREE_SHA=$(git rev-parse 'HEAD^{tree}')
+echo "gate tree sha: $TREE_SHA"
+
+# Composition assertion, before any verdict is read.
+SHA_ASSERTED=0
+for path in "${!EXPECTED_SHA256[@]}"; do
+  [ -f "$path" ] || fail "expected file missing: $path"
+  actual=$(sha256sum "$path" | cut -d' ' -f1)
+  [ "$actual" = "${EXPECTED_SHA256[$path]}" ] || fail "sha mismatch: $path"
+  SHA_ASSERTED=$((SHA_ASSERTED + 1))
+done
+ABSENT_ASSERTED=0
+for path in "${EXPECTED_ABSENT[@]}"; do
+  [ ! -e "$path" ] || fail "expected-absent path present: $path"
+  ABSENT_ASSERTED=$((ABSENT_ASSERTED + 1))
+done
+COMPOSITION=exact
+echo "composition exact: $SHA_ASSERTED file sha(s), $ABSENT_ASSERTED absence(s)"
+
+# Standing-verdict reuse: formation may stage a verdict
+# read from the run-record store (the runner's
+# gate_verdicts lookup, keyed on tree sha + check form)
+# beside this script as standing-verdict.json. When it
+# names THIS tree and THIS check form, its verdict is
+# this gate's verdict — the check is not re-executed.
+# A staged verdict naming any other tree or form is a
+# stale formation claim: it is noted, never trusted, and
+# the gate executes. The store is the only cache; this
+# file is a per-run staging of one lookup, not a store.
+if [ -f "$RUN_DIR/standing-verdict.json" ]; then
+  STANDING=$(TREE_SHA="$TREE_SHA" CHECK_PATHS="$CHECK_PATHS" \
+    python3 - "$RUN_DIR/standing-verdict.json" <<'PYEOF'
+import json, os, sys
+
+try:
+    doc = json.load(open(sys.argv[1]))
+except Exception:
+    doc = None
+ok = (
+    isinstance(doc, dict)
+    and str(doc.get("tree_sha") or "").lower() == os.environ["TREE_SHA"].lower()
+    and sorted(set(doc.get("check_form") or []))
+        == sorted(set(os.environ["CHECK_PATHS"].split()))
+    and isinstance(doc.get("check_rc"), int)
+    and not doc.get("invalidated")
+)
+if ok:
+    print(f"{doc['check_rc']} {doc.get('source_run_id') or ''}")
+PYEOF
+)
+  if [ -n "$STANDING" ]; then
+    CHECK_RC=${STANDING%% *}
+    VERDICT_FILE="standing-verdict:${STANDING#* }"
+    VERDICT_BASIS="standing-verdict"
+    echo "standing verdict reused for tree $TREE_SHA (source run ${STANDING#* }, rc=$CHECK_RC); check not re-executed"
+    if [ "$CHECK_RC" -eq 0 ]; then
+      write_result complete
+      echo "GATE GREEN"
+    else
+      write_result failed
+      echo "GATE RED"
+    fi
+    echo DONE
+    exit "$CHECK_RC"
+  fi
+  echo "staged standing-verdict.json does not name this tree + check form; executing the gate"
+fi
+write_result composed
+
+# Seed venv, formed by the tree's own builder when absent —
+# in the hermetic DEST it is always formed fresh.
+python3 init_venv.py > "$PROD/venv-log.txt" 2>&1 \
+  || fail "venv formation failed (see venv-log.txt)"
+export TMPDIR="$WORK/tmp"
+mkdir -p "$TMPDIR"
+export POLARS_MAX_THREADS=$THREADS OMP_NUM_THREADS=$THREADS \
+       OMP_THREAD_LIMIT=$THREADS OPENBLAS_NUM_THREADS=$THREADS \
+       MKL_NUM_THREADS=$THREADS RAYON_NUM_THREADS=$THREADS \
+       NUMEXPR_NUM_THREADS=$THREADS VECLIB_MAXIMUM_THREADS=$THREADS
+
+# Smoke first, when formation declared a smoke subset:
+# the subset runs for the fast signal (its output stands
+# in the products as check-smoke.txt; it is never the
+# verdict source), and the scoped selection then runs
+# regardless — on smoke red that run IS the expansion.
+# A smoke set equal to the scoped set is not run twice.
+if [ -n "$SMOKE_PATHS" ] && [ "$SMOKE_PATHS" != "$CHECK_PATHS" ]; then
+  .venv/bin/python check.py $SMOKE_PATHS --workers "$WORKERS" \
+    > "$PROD/check-smoke.txt" 2>&1
+  SMOKE_RC=$?
+  if [ $SMOKE_RC -ne 0 ]; then
+    echo "smoke red (rc=$SMOKE_RC); expanding to the scoped selection"
+  else
+    echo "smoke green; running the scoped selection"
+  fi
+fi
+
+# Scoped check, once; one re-proof on red in the same fire.
+# Both runs stand in the products; the result record names
+# the verdict source.
+.venv/bin/python check.py $CHECK_PATHS --workers "$WORKERS" \
+  > "$PROD/check.txt" 2>&1
+CHECK_RC=$?
+VERDICT_FILE=check.txt
+if [ $CHECK_RC -ne 0 ]; then
+  echo "first run red (rc=$CHECK_RC); re-proof once in the same fire"
+  .venv/bin/python check.py $CHECK_PATHS --workers "$WORKERS" \
+    > "$PROD/check-reproof.txt" 2>&1
+  CHECK_RC=$?
+  VERDICT_FILE=check-reproof.txt
+fi
+TESTS_PASSED=$(grep -oE "[0-9]+ passed" "$PROD/$VERDICT_FILE" | tail -1 | grep -oE "^[0-9]+") || true
+TESTS_FAILED=$(grep -oE "[0-9]+ failed" "$PROD/$VERDICT_FILE" | tail -1 | grep -oE "^[0-9]+") || true
+TESTS_FAILED=${TESTS_FAILED:-0}
+if [ $CHECK_RC -eq 0 ]; then
+  write_result complete
+  echo "GATE GREEN"
+else
+  write_result failed
+  echo "GATE RED"
+  grep -E "^FAILED|^ERROR" "$PROD/$VERDICT_FILE" | head -15 || true
+fi
+echo DONE
+exit $CHECK_RC

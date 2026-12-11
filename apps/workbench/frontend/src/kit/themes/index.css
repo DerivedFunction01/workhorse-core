@@ -1,0 +1,168 @@
+/* GENERATED from tokens/tokens.json by viewer/tools/gen-tokens.mjs — do not edit by hand. */
+@import "tailwindcss";
+@import "./fonts.css";
+@import "./olive.css";
+@import "./teal.css";
+
+:root {
+  --ui-olive-50: #f4f5ec;
+  --ui-olive-100: #e3e7cf;
+  --ui-olive-200: #c2d199;
+  --ui-olive-300: #9db45c;
+  --ui-olive-400: #67742f;
+  --ui-olive-500: #4b5320;
+  --ui-olive-600: #40491b;
+  --ui-olive-700: #363d16;
+  --ui-olive-800: #2a2e12;
+  --ui-olive-900: #1d200c;
+  --ui-teal-50: #effaf8;
+  --ui-teal-100: #d7f5f0;
+  --ui-teal-200: #99e5da;
+  --ui-teal-300: #2dd4bf;
+  --ui-teal-400: #14b8a6;
+  --ui-teal-500: #0f766e;
+  --ui-teal-600: #0b5e57;
+  --ui-teal-700: #084f4a;
+  --ui-teal-800: #063f3b;
+  --ui-teal-900: #042f2c;
+  --ui-okabe-blue: #0072B2;
+  --ui-okabe-sky-blue: #56B4E9;
+  --ui-okabe-bluish-green: #009E73;
+  --ui-okabe-orange: #E69F00;
+  --ui-okabe-vermilion: #D55E00;
+  --ui-okabe-reddish-purple: #CC79A7;
+  --ui-okabe-yellow: #F0E442;
+  --ui-gray-olive-500: #6f7263;
+  --ui-space-4: 4px;
+  --ui-space-8: 8px;
+  --ui-space-12: 12px;
+  --ui-space-16: 16px;
+  --ui-space-24: 24px;
+  --ui-space-32: 32px;
+  --ui-radius-sm: 6px;
+  --ui-radius-md: 10px;
+  --ui-radius-lg: 12px;
+  --ui-radius-pill: 9999px;
+  --ui-font-ui: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ui-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ui-font-size-xs: 12px;
+  --ui-font-size-sm: 14px;
+  --ui-font-size-base: 16px;
+  --ui-font-size-lg: 18px;
+  --ui-font-size-xl: 20px;
+  --ui-font-size-2xl: 24px;
+  --ui-line-height-xs: 16px;
+  --ui-line-height-sm: 20px;
+  --ui-line-height-base: 24px;
+  --ui-line-height-lg: 28px;
+  --ui-line-height-xl: 28px;
+  --ui-line-height-2xl: 32px;
+  --ui-motion-duration-pop: 160ms;
+  --ui-motion-duration-sheet: 200ms;
+  --ui-motion-duration-panel: 160ms;
+  --ui-motion-ease: ease-out;
+  --ui-chart-1: #0072B2;
+  --ui-chart-2: #E69F00;
+  --ui-chart-3: #009E73;
+  --ui-chart-4: #D55E00;
+  --ui-chart-5: #56B4E9;
+  --ui-chart-6: #CC79A7;
+  --ui-chart-7: #F0E442;
+  scrollbar-color: var(--ui-border-default) transparent;
+  scrollbar-width: thin;
+}
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html {
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: var(--ui-font-ui);
+  background: var(--ui-surface-canvas);
+  color: var(--ui-content-primary);
+  overscroll-behavior: none;
+}
+
+.num {
+  font-feature-settings: "tnum";
+}
+
+.mono {
+  font-family: var(--ui-font-mono);
+  font-feature-settings: "zero";
+}
+
+.ui-prose li:has(> input[type="checkbox"]) {
+  list-style: none;
+}
+
+.ui-prose li > input[type="checkbox"] {
+  accent-color: var(--ui-accent);
+  margin-right: var(--ui-space-8);
+  vertical-align: -0.12em;
+}
+
+.ui-prose a {
+  color: var(--ui-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+}
+
+.ui-segmented-input:focus-visible + .ui-segmented-segment {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+
+.ui-toggle:focus-visible .ui-toggle-track {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 1px;
+  box-shadow: inset 0 0 0 2px var(--ui-on-accent);
+}
+
+.ui-checkbox:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 1px;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:root, [data-density="comfortable"] {
+  --ui-card-padding: var(--ui-space-16);
+  --ui-panel-padding: var(--ui-space-24);
+  --ui-section-gap: var(--ui-space-24);
+  --ui-page-padding: var(--ui-space-24);
+  --ui-content-gap: var(--ui-space-16);
+  --ui-row-height: 40px;
+}
+
+[data-density="compact"] {
+  --ui-card-padding: var(--ui-space-12);
+  --ui-panel-padding: var(--ui-space-16);
+  --ui-section-gap: var(--ui-space-16);
+  --ui-page-padding: var(--ui-space-16);
+  --ui-content-gap: var(--ui-space-12);
+  --ui-row-height: 32px;
+}

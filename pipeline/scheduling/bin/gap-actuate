@@ -1,0 +1,863 @@
+#!/usr/bin/env python3
+"""Scripted actuation leg for the gap-closure sweep.
+
+Consumes the overview bin/gap-overview just wrote
+(state/gap-overview/overview.json) and issues the deterministic
+actuations, each a pure function of the overview's predicates:
+
+- class 8b hard clock: a non-terminal run whose
+  frozen_evidence stands — or whose husk face stands
+  ripened on the sampler's verdict (bin/gap_husk.py:
+  a wedged verdict past its grace anchor, a pre-launch
+  verdict past its legitimate hold, the claiming and
+  gone-session populations the evidence clock never
+  reaches) — is a replacement candidate, and the
+  candidate's basis decides whether it may fire
+  (the candidacy cure, planned in bin/gap_replace.py):
+  a candidate whose only basis is the record's
+  evidence clock is NOT fireable — the pass records
+  it as a named measure, status evidence-only,
+  delivered to the run's owning lane in the
+  sampler-staleness form below, and issues no fire
+  (a venue-attended run's evidence clock freezes at
+  launch, so the frozen clock alone convicts live,
+  driver-managed runs — the s01 duplicate fire is
+  the standing specimen). A fire requires a
+  corroborated basis: a process-face verdict or an
+  attendant-absence face. A run whose attendant
+  stands fresh is never a candidate on any basis.
+  A corroborated candidate gets its re-placement
+  issued through the runner's own verb — bin/venue-run
+  <job> --caller <the frozen run's caller> --daemonize,
+  unpinned (attempt-time validation across live
+  sessions, lightest first; a pin is a preference,
+  never a queue). The fresh fire is the run of record;
+  the frozen record is left to terminalize on its own
+  clock. Both run ids stand in the pass record's
+  actuations section. One re-placement per frozen run
+  per pass; a successor standing non-terminal in this
+  overview is not re-fired.
+  A refusal (no session validates) is recorded and
+  mints nothing.
+- sampler staleness: a session whose sample stands
+  stale (sampler_stale) posts a named defect item to
+  the sampler's owning seat — an agent-due ping in the
+  scheduler outbox, body bodies/gap-actuate.md, its
+  target resolved through the owners routing the
+  restart-reconcile sweep reads (the venue-runner seat
+  is the owners entry named venue-runner).
+- A1 self-collect: a terminal-unconsumed candidate is
+  delivered to its owning thread in the pass it
+  terminal-stands — an agent-due ping naming the run,
+  its terminal face, and its session — and marked
+  consumed in this leg's own state, so no later pass
+  re-delivers it.
+- held admissions (held-state plan, step 4; live since
+  the owner's flip word): a held run in the overview
+  (bin/gap_held.py's face: its hold block, its
+  admission_open reading, its own timeout_s) gets its
+  exit fired beside the replacement plan — terminal
+  past its bound, re-placement on a refusal-grade
+  target verdict or on age over a still-saturated
+  target with an admitting alternative, admission on
+  the open reading — through the runner's
+  daemonize-resume combination (venue-run <job>
+  --caller <caller> --resume <run_id> --daemonize,
+  the directive riding VENUE_RUN_HELD_EXIT),
+  journaled with its dedup reading against the leg's
+  admissions state, which the issuing pass writes: a
+  fire standing for the same directive on the same
+  hold instance is not re-fired. A held run never
+  enters the replacement plan — its entry carries
+  frozen_evidence unset and no husk ripening, by
+  construction.
+
+Hard limits, on this job's face: never start or kill a
+session (the re-placement binds existing sessions only;
+no validating session is a recorded refusal, never a
+mint), never push, never approve a hard stop, never
+send external. Job-level re-placement only.
+
+Modes: the leg ships in shadow mode — it computes the
+actuations, records them in its pass record with their
+would-be status, and issues none (no venue-run fire,
+no outbox write, no state mutation). The flip to live
+is the job entry's argv: jobs/gap-actuate.yaml passes
+--mode shadow; a gated landing changes that one word.
+GAP_ACTUATE_MODE overrides for tests and drills.
+
+Roots derive from this script's own location; each store
+can be re-pointed by env (GAP_ACTUATE_*) for tests.
+Exit 0 = pass record written; exit 1 = the tool's own
+defect (a required store unreadable, the outbox
+substrate absent in live mode); exit 2 = usage refusal.
+A hard failure stands as the run's non-zero exit, which
+the job entry's report rule carries as the named item;
+ordinary passes are silent.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+SCHED_ROOT = HERE.parents[1]  # pipeline/scheduling
+PIPELINE_ROOT = HERE.parents[2]  # pipeline
+REPO_ROOT = HERE.parents[3]
+
+BODY_REF = "bodies/gap-actuate.md"
+SAMPLER_SEAT_CALLER = "venue-runner"
+VENUE_RUN_TIMEOUT_S = 120
+# A pass fires its re-placements sequentially, and each
+# fire costs seconds of runner validation; an unbounded
+# candidate set (a fleet-wide freeze can name ~90) spends
+# the job's whole 300 s bound on fires and the pass dies
+# before its record write — losing every issued successor
+# with it. The pass therefore carries a fire budget: once
+# it is spent, the remaining candidates record as
+# deferred and the next pass (5 min cadence) takes them.
+# GAP_ACTUATE_FIRE_BUDGET_S re-points it for tests.
+PASS_FIRE_BUDGET_S = 210.0
+
+
+def _env_path(name, default):
+    raw = os.environ.get(name)
+    return Path(raw) if raw else default
+
+
+def stores():
+    return {
+        "overview": _env_path(
+            "GAP_ACTUATE_OVERVIEW",
+            SCHED_ROOT / "state" / "gap-overview" / "overview.json",
+        ),
+        "state": _env_path(
+            "GAP_ACTUATE_STATE_DIR", SCHED_ROOT / "state" / "gap-actuate"
+        ),
+        "outbox_dir": _env_path(
+            "GAP_ACTUATE_OUTBOX_DIR", SCHED_ROOT / "state"
+        ),
+        "venue_run": _env_path(
+            "GAP_ACTUATE_VENUE_RUN",
+            PIPELINE_ROOT / "venue" / "bin" / "venue-run",
+        ),
+        "venue_var": _env_path(
+            "GAP_ACTUATE_VENUE_VAR", PIPELINE_ROOT / "venue" / "var"
+        ),
+        "venue_runs": _env_path(
+            "GAP_ACTUATE_VENUE_RUNS",
+            PIPELINE_ROOT / "venue" / "results" / "runs",
+        ),
+        "owners": _env_path(
+            "GAP_ACTUATE_OWNERS",
+            SCHED_ROOT / "bodies" / "restart-reconcile-owners.yaml",
+        ),
+    }
+
+
+# The parse intent's home for this cluster is the
+# workrecord lib's util — the same seam bin/gap-overview
+# binds, loaded the same way; never copied here.
+import importlib.util as _importlib_util
+import sys as _sys
+import types as _types
+from importlib.machinery import SourceFileLoader as _SourceFileLoader
+
+_LIB_DIR = PIPELINE_ROOT / "workrecord" / "lib"
+if "workrecord_lib" not in _sys.modules:
+    _pkg = _types.ModuleType("workrecord_lib")
+    _pkg.__path__ = [str(_LIB_DIR)]
+    _sys.modules["workrecord_lib"] = _pkg
+_util_spec = _importlib_util.spec_from_file_location(
+    "workrecord_lib.util", str(_LIB_DIR / "util.py")
+)
+_util = _importlib_util.module_from_spec(_util_spec)
+_sys.modules["workrecord_lib.util"] = _util
+_util_spec.loader.exec_module(_util)
+
+parse_iso = _util.parse_instant
+
+
+def _load_writer():
+    """The pipeline platform's unified writer (contract
+    15), loaded by path — the ops/paths seam's pattern.
+    None when the tree runs standalone, outside the mega
+    repo."""
+    path = PIPELINE_ROOT / "platform" / "writer.py"
+    if not path.is_file():
+        return None
+    spec = _importlib_util.spec_from_file_location(
+        "pipeline_platform_writer", str(path)
+    )
+    module = _importlib_util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _routecheck():
+    """routecheck loaded from its home in the venue
+    tree under the synthetic venue_runner package —
+    the seam bin/gap_held's loader stands on, shared
+    with it: the package either bin minted is reused,
+    never re-minted. None when the venue tree does
+    not stand beside this one, or the leaf does not
+    load: no home, no verdict — the re-place
+    conditions price nothing."""
+    runner = PIPELINE_ROOT / "venue" / "sync" / "runner"
+    if not (runner / "routecheck.py").is_file():
+        return None
+    if "venue_runner" not in _sys.modules:
+        pkg = _types.ModuleType("venue_runner")
+        pkg.__path__ = [str(runner)]
+        _sys.modules["venue_runner"] = pkg
+    full = "venue_runner.routecheck"
+    module = _sys.modules.get(full)
+    if module is not None:
+        return module
+    spec = _importlib_util.spec_from_file_location(
+        full, str(runner / "routecheck.py")
+    )
+    module = _importlib_util.module_from_spec(spec)
+    _sys.modules[full] = module
+    try:
+        spec.loader.exec_module(module)
+    except Exception:
+        _sys.modules.pop(full, None)
+        return None
+    return module
+
+
+_FROZEN_BOUND = "unread"
+
+
+def _frozen_bound_s():
+    """FROZEN_EVIDENCE_S loaded from its home,
+    bin/gap-overview — the overview's one-cadence
+    bound the re-place condition prices the hold's
+    age against — never restated here. None when the
+    home does not stand beside this leg or does not
+    load: the aged condition then prices nothing, an
+    honest absence."""
+    global _FROZEN_BOUND
+    if _FROZEN_BOUND != "unread":
+        return _FROZEN_BOUND
+    _FROZEN_BOUND = None
+    path = HERE.parent / "gap-overview"
+    if path.is_file():
+        spec = _importlib_util.spec_from_loader(
+            "gap_actuate_overview_home",
+            _SourceFileLoader("gap_actuate_overview_home", str(path)),
+        )
+        module = _importlib_util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(module)
+            bound = getattr(module, "FROZEN_EVIDENCE_S", None)
+            if isinstance(bound, (int, float)):
+                _FROZEN_BOUND = bound
+        except Exception:
+            _FROZEN_BOUND = None
+    return _FROZEN_BOUND
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def load_owners(path):
+    """(exact, namespaces, prefixes) caller routing from
+    the owners config — the restart-reconcile sweep's
+    form and file: `owners` maps a full caller name to
+    {chat}; `namespaces` maps a caller's namespace (the
+    segment before its first colon) to {chat}; `prefixes`
+    maps a caller-name prefix to {chat}. A missing or
+    malformed config resolves nobody."""
+    empty = ({}, {}, {})
+    if str(SCHED_ROOT) not in _sys.path:
+        _sys.path.insert(0, str(SCHED_ROOT))
+    try:
+        from server import registry
+    except ImportError:
+        return empty
+    try:
+        with open(path, encoding="utf-8") as fh:
+            config = registry.parse_yaml(fh.read(), str(path))
+    except (OSError, registry.EntryError):
+        return empty
+    if not isinstance(config, dict):
+        return empty
+
+    def chats(section):
+        mapping = config.get(section)
+        if not isinstance(mapping, dict):
+            return {}
+        resolved = {}
+        for caller, spec in mapping.items():
+            if isinstance(spec, dict) \
+                    and isinstance(spec.get("chat"), str) \
+                    and spec["chat"]:
+                resolved[str(caller)] = spec["chat"]
+        return resolved
+
+    return chats("owners"), chats("namespaces"), chats("prefixes")
+
+
+def resolve_owner(caller, owners):
+    """Exact caller first, else the caller's namespace,
+    else the longest dash-family prefix, else None —
+    the restart-reconcile resolution order."""
+    if not caller:
+        return None
+    exact, namespaces, prefixes = owners
+    if caller in exact:
+        return exact[caller]
+    chat = namespaces.get(caller.split(":", 1)[0])
+    if chat:
+        return chat
+    best = None
+    for prefix, chat in prefixes.items():
+        if caller.startswith(prefix):
+            if best is None or len(prefix) > len(best[0]):
+                best = (prefix, chat)
+    return best[1] if best else None
+
+
+def _load_outbox(state_dir):
+    """The scheduler outbox substrate (pipeline/dispatch),
+    the restart-reconcile planting form: Outbox over the
+    state dir with its Ledger. None when the substrate
+    is absent (a standalone tree)."""
+    if str(PIPELINE_ROOT) not in _sys.path:
+        _sys.path.insert(0, str(PIPELINE_ROOT))
+    try:
+        from dispatch.ledger import Ledger
+        from dispatch.outbox import Outbox
+    except ImportError:
+        return None
+    return Outbox(state_dir, Ledger(state_dir))
+
+
+def _fire_replacement(venue_run, job, caller):
+    """One re-placement fire through the runner's verb,
+    unpinned and daemonized. Returns (run_id, None) on a
+    claimed fire, (None, detail) on a refusal — a
+    refusal mints nothing and is the caller's to record."""
+    argv = [str(venue_run), job, "--caller", caller, "--daemonize"]
+    try:
+        proc = subprocess.run(
+            argv, capture_output=True, text=True,
+            timeout=VENUE_RUN_TIMEOUT_S,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, f"venue-run did not complete: {exc}"
+    out = (proc.stdout or "").strip()
+    payload = None
+    if out:
+        try:
+            payload = json.loads(out)
+        except json.JSONDecodeError:
+            for line in reversed(out.splitlines()):
+                try:
+                    payload = json.loads(line)
+                    break
+                except json.JSONDecodeError:
+                    continue
+    if proc.returncode == 0 and isinstance(payload, dict) \
+            and payload.get("run_id"):
+        return payload["run_id"], None
+    detail = out or (proc.stderr or "").strip()
+    return None, detail[-500:] or f"venue-run exit {proc.returncode}"
+
+
+def _fire_admission(venue_run, job, caller, run_id, directive):
+    """One admission fire through the runner's
+    daemonize-resume combination (held-state plan,
+    Decision 3): venue-run <job> --caller <caller>
+    --resume <run_id> --daemonize, the directive
+    riding VENUE_RUN_HELD_EXIT (unset for admit).
+    The parent verifies the record stands held and
+    prints the fire's face naming the same run id —
+    no run is minted, so the echo is the issued face.
+    (True, None) issued; (False, detail) refused."""
+    argv = [str(venue_run), job, "--caller", caller,
+            "--resume", run_id, "--daemonize"]
+    env = dict(os.environ)
+    if directive == "admit":
+        env.pop("VENUE_RUN_HELD_EXIT", None)
+    else:
+        env["VENUE_RUN_HELD_EXIT"] = directive
+    try:
+        proc = subprocess.run(
+            argv, capture_output=True, text=True,
+            timeout=VENUE_RUN_TIMEOUT_S, env=env,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"venue-run did not complete: {exc}"
+    out = (proc.stdout or "").strip()
+    payload = None
+    if out:
+        try:
+            payload = json.loads(out)
+        except json.JSONDecodeError:
+            payload = None
+    if proc.returncode == 0 and isinstance(payload, dict) \
+            and payload.get("run_id") == run_id:
+        return True, None
+    detail = out or (proc.stderr or "").strip()
+    return False, detail[-500:] or f"venue-run exit {proc.returncode}"
+
+
+# The replacement candidacy — which candidates may
+# fire, and on what corroborated basis — is the
+# candidacy leaf's (bin/gap_replace.py), loaded by
+# path in the cluster's leaf form and re-exported
+# under its standing names.
+_replace_spec = _importlib_util.spec_from_file_location(
+    "gap_replace", str(HERE.parent / "gap_replace.py"))
+_replace = _importlib_util.module_from_spec(_replace_spec)
+_replace_spec.loader.exec_module(_replace)
+
+plan_replacements = _replace.plan_replacements
+
+
+def plan_admissions(overview, state, now, var_dir, runs_dir):
+    """The held runs of this overview, each with the
+    exit the driver plans for it (held-state plan,
+    Decision 3), priced in the bound's own order:
+
+    - terminal: the hold's age is at or past the
+      record's own timeout_s, read from held_at — a
+      hold that outlives its job's declared window
+      has no window left to run in, whatever admits;
+    - replace, on the target's route verdict:
+      refusal-grade (STALE or UNKNOWN,
+      routecheck.verdict_face over the fleet's faces)
+      — it cannot be bound even drained, so an
+      admission fire's pin would refuse; no wait;
+    - admit: the overview's admission_open reading
+      stands — the target's face admits;
+    - replace, on age: the hold aged at or past the
+      overview's one-cadence bound (FROZEN_EVIDENCE_S,
+      loaded from its home) while the target still
+      reads saturated and another session's face
+      admits (routecheck.best_alternative).
+
+    A held run meeting no condition plans nothing —
+    it stands held for the next pass. Each entry
+    carries its dedup reading against the leg's
+    admissions state: a fire already standing for the
+    same directive on the same hold instance (held_at
+    and held_count unmoved since it fired) is not
+    re-planned — its child is the hold's driver until
+    the hold moves. The plan fires nothing itself:
+    main issues the planned fires in live mode and
+    writes the admissions state they stand on."""
+    routecheck = _routecheck()
+    frozen_bound = _frozen_bound_s()
+    planned = []
+    for run in overview.get("runs") or []:
+        if run.get("state") != "held":
+            continue
+        hold = run.get("hold")
+        if not isinstance(hold, dict):
+            continue
+        held_at = parse_iso(hold.get("held_at"))
+        age = (
+            int((now - held_at).total_seconds())
+            if held_at is not None
+            else None
+        )
+        try:
+            timeout_s = float(run.get("timeout_s") or 18000)
+        except (TypeError, ValueError):
+            timeout_s = 18000.0
+        target = hold.get("target")
+        directive = None
+        basis = None
+        verdict = None
+        alternative = None
+        if age is not None and age >= timeout_s:
+            directive, basis = "terminal", "bound-crossed"
+        elif target and routecheck is not None:
+            face = routecheck.verdict_face(
+                target, var_dir=str(var_dir),
+                runs_dir=str(runs_dir), now=now.timestamp())
+            verdict = face["verdict"]
+            if verdict in ("STALE", "UNKNOWN"):
+                directive, basis = "replace", "target-verdict"
+        if directive is None and run.get("admission_open") is True:
+            directive, basis = "admit", "admission-open"
+        if (
+            directive is None
+            and age is not None
+            and frozen_bound is not None
+            and age >= frozen_bound
+            and run.get("admission_open") is False
+            and routecheck is not None
+        ):
+            alternative = routecheck.best_alternative(
+                var_dir=str(var_dir), runs_dir=str(runs_dir),
+                skip=target, now=now.timestamp())
+            if alternative is not None:
+                directive, basis = "replace", "aged-saturated"
+        if directive is None:
+            continue
+        prior = (state.get("admissions") or {}).get(run.get("run_id"))
+        fire_standing = bool(
+            prior
+            and prior.get("directive") == directive
+            and prior.get("held_at") == hold.get("held_at")
+            and prior.get("held_count") == hold.get("held_count")
+        )
+        planned.append(
+            {
+                "run": run,
+                "directive": directive,
+                "basis": basis,
+                "target": target,
+                "verdict": verdict,
+                "alternative": alternative,
+                "held_age_s": age,
+                "timeout_s": int(timeout_s),
+                "fire_standing": fire_standing,
+                "prior": prior,
+            }
+        )
+    return planned
+
+
+def main(argv):
+    mode = os.environ.get("GAP_ACTUATE_MODE") or "shadow"
+    args = list(argv)
+    while args:
+        head = args.pop(0)
+        if head == "--once":
+            continue
+        if head == "--mode" and args:
+            mode = args.pop(0)
+            continue
+        print("usage: gap-actuate [--once] [--mode shadow|live]",
+              file=sys.stderr)
+        return 2
+    if mode not in ("shadow", "live"):
+        print(f"gap-actuate: unknown mode {mode!r}", file=sys.stderr)
+        return 2
+    live = mode == "live"
+    st = stores()
+    now_raw = os.environ.get("GAP_ACTUATE_NOW")
+    now = parse_iso(now_raw) if now_raw else datetime.now(timezone.utc)
+    if now is None:
+        print("gap-actuate: unparseable GAP_ACTUATE_NOW",
+              file=sys.stderr)
+        return 2
+    try:
+        overview = read_json(st["overview"])
+    except (OSError, json.JSONDecodeError):
+        print("gap-actuate: the overview is unreadable",
+              file=sys.stderr)
+        return 1
+    writer = _load_writer()
+    if writer is None:
+        print("gap-actuate: the unified writer is absent",
+              file=sys.stderr)
+        return 1
+    state_dir = st["state"]
+    state_dir.mkdir(parents=True, exist_ok=True)
+    state_path = state_dir / "state.json"
+    state = {"replacements": {}, "collected": {}, "admissions": {}}
+    if state_path.is_file():
+        try:
+            prior_state = read_json(state_path)
+            if isinstance(prior_state, dict):
+                state.update(prior_state)
+        except (OSError, json.JSONDecodeError):
+            pass
+    owners = load_owners(st["owners"])
+    # The family exclusions are the operator's
+    # declaration, held beside this leg's state and
+    # re-read every pass, so a retirement binds from
+    # the next pass without a code change: a family
+    # named there is retired, and the candidacy leaf
+    # plans no replacement for its runs on any basis.
+    # An absent or unreadable declaration excludes
+    # nothing. The declaration is never written back:
+    # state.json carries the leg's own state only.
+    exclusions = []
+    exclusions_path = state_dir / "exclusions.json"
+    if exclusions_path.is_file():
+        try:
+            declaration = read_json(exclusions_path)
+            if isinstance(declaration, dict) and isinstance(
+                declaration.get("families"), list
+            ):
+                exclusions = declaration["families"]
+        except (OSError, json.JSONDecodeError):
+            pass
+    outbox = None
+    if live:
+        outbox = _load_outbox(st["outbox_dir"])
+        if outbox is None:
+            print("gap-actuate: the outbox substrate is absent",
+                  file=sys.stderr)
+            return 1
+    try:
+        fire_budget_s = float(
+            os.environ.get("GAP_ACTUATE_FIRE_BUDGET_S")
+            or PASS_FIRE_BUDGET_S
+        )
+    except ValueError:
+        fire_budget_s = PASS_FIRE_BUDGET_S
+    pass_started = time.monotonic()
+    actuations = []
+
+    for plan in plan_replacements(overview, state, exclusions):
+        run = plan["run"]
+        entry = {
+            "kind": "replacement",
+            "frozen_run_id": run.get("run_id"),
+            "job": run.get("job"),
+            "caller": run.get("caller"),
+            "programme": run.get("programme"),
+            "evidence_age_s": run.get("evidence_age_s"),
+            "basis": plan["basis"],
+            "corroboration": plan["corroboration"],
+            "attendant": plan["attendant"],
+            "verdict": run.get("verdict"),
+            "verdict_age_s": run.get("verdict_age_s"),
+            "successor_run_id": None,
+        }
+        if plan["successor_standing"]:
+            entry["status"] = "already-replaced"
+            entry["successor_run_id"] = plan["prior_successor"]
+        elif not run.get("job") or not run.get("caller"):
+            entry["status"] = "unfireable"
+            entry["detail"] = "the frozen record names no job/caller"
+        elif not plan["fireable"]:
+            # The candidacy cure's measure: the basis
+            # is the evidence clock alone, so no fire
+            # issues in either mode — the candidate is
+            # recorded as a named measure and, in live
+            # mode, delivered to its owning lane in the
+            # sampler-staleness form (an agent-due ping,
+            # coalesced per run while it stands).
+            entry["status"] = "evidence-only"
+            entry["target_chat"] = resolve_owner(
+                run.get("caller"), owners
+            )
+            entry["ping_id"] = None
+            if live:
+                entry["ping_id"] = _replace.post_evidence_only(
+                    outbox, run, plan, entry["target_chat"],
+                    now, BODY_REF,
+                )
+        elif not live:
+            entry["status"] = "would-issue"
+        elif time.monotonic() - pass_started > fire_budget_s:
+            entry["status"] = "deferred"
+            entry["detail"] = (
+                "the pass fire budget is spent; "
+                "the next pass takes this candidate"
+            )
+        else:
+            run_id, detail = _fire_replacement(
+                st["venue_run"], run["job"], run["caller"]
+            )
+            if run_id:
+                entry["status"] = "issued"
+                entry["successor_run_id"] = run_id
+                state["replacements"][run.get("run_id")] = {
+                    "successor_run_id": run_id,
+                    "job": run.get("job"),
+                    "caller": run.get("caller"),
+                    "at": now.isoformat(),
+                }
+                # Persist the issued successor at once: a
+                # pass killed later must never lose it and
+                # re-fire this frozen run on the next pass.
+                writer.staged_write(
+                    str(state_path),
+                    json.dumps(state, indent=1).encode("utf-8"),
+                )
+            else:
+                entry["status"] = "refused"
+                entry["detail"] = detail
+        actuations.append(entry)
+
+    for plan in plan_admissions(
+        overview, state, now, st["venue_var"], st["venue_runs"]
+    ):
+        run = plan["run"]
+        entry = {
+            "kind": "admission",
+            "run_id": run.get("run_id"),
+            "job": run.get("job"),
+            "caller": run.get("caller"),
+            "programme": run.get("programme"),
+            "directive": plan["directive"],
+            "basis": plan["basis"],
+            "target": plan["target"],
+            "verdict": plan["verdict"],
+            "alternative": plan["alternative"],
+            "held_age_s": plan["held_age_s"],
+            "timeout_s": plan["timeout_s"],
+        }
+        if plan["fire_standing"]:
+            entry["status"] = "already-fired"
+        elif not run.get("job") or not run.get("caller"):
+            entry["status"] = "unfireable"
+            entry["detail"] = "the held record names no job/caller"
+        elif not live:
+            entry["status"] = "would-issue"
+        else:
+            issued, detail = _fire_admission(
+                st["venue_run"], run["job"], run["caller"],
+                run.get("run_id"), plan["directive"],
+            )
+            if issued:
+                entry["status"] = "issued"
+                hold = run.get("hold") or {}
+                state["admissions"][run.get("run_id")] = {
+                    "directive": plan["directive"],
+                    "held_at": hold.get("held_at"),
+                    "held_count": hold.get("held_count"),
+                    "attempts": int((plan["prior"] or {}).get("attempts") or 0) + 1,
+                    "last_fire": now.isoformat(),
+                    "last_directive": plan["directive"],
+                }
+            else:
+                entry["status"] = "refused"
+                entry["detail"] = detail
+        actuations.append(entry)
+
+    for session in overview.get("sessions") or []:
+        if not session.get("sampler_stale"):
+            continue
+        entry = {
+            "kind": "sampler-staleness",
+            "session": session.get("session"),
+            "sampled_at": session.get("sampled_at"),
+            "sample_age_s": session.get("sample_age_s"),
+            "target_chat": resolve_owner(SAMPLER_SEAT_CALLER, owners),
+            "ping_id": None,
+        }
+        if not live:
+            entry["status"] = "would-post"
+        else:
+            detail = {
+                "kind": "sampler-staleness",
+                "seat": SAMPLER_SEAT_CALLER,
+                "target_chat": entry["target_chat"],
+                "session": session.get("session"),
+                "sampled_at": session.get("sampled_at"),
+                "sample_age_s": session.get("sample_age_s"),
+            }
+            ping, _created = outbox.add_or_coalesce(
+                f"gap-actuate-sampler-stale-{session.get('session')}",
+                now, "agent-due", body_ref=BODY_REF,
+                detail=detail, now=now,
+            )
+            entry["status"] = "posted"
+            entry["ping_id"] = ping.get("id")
+        actuations.append(entry)
+
+    for cand in overview.get("terminal_unconsumed_candidates") or []:
+        run_id = cand.get("run_id")
+        entry = {
+            "kind": "collect",
+            "run_id": run_id,
+            "job": cand.get("job"),
+            "caller": cand.get("caller"),
+            "programme": cand.get("programme"),
+            "session": cand.get("session"),
+            "terminal_state": cand.get("terminal_state"),
+            "terminal_at": cand.get("terminal_at"),
+            "target_chat": resolve_owner(cand.get("caller"), owners),
+            "ping_id": None,
+        }
+        if run_id in (state.get("collected") or {}):
+            entry["status"] = "already-collected"
+            entry["ping_id"] = state["collected"][run_id].get("ping_id")
+        elif not live:
+            entry["status"] = "would-deliver"
+        else:
+            detail = {
+                "kind": "terminal-collect",
+                "target_chat": entry["target_chat"],
+                "run_id": run_id,
+                "job": cand.get("job"),
+                "caller": cand.get("caller"),
+                "programme": cand.get("programme"),
+                "session": cand.get("session"),
+                "terminal_state": cand.get("terminal_state"),
+                "terminal_at": cand.get("terminal_at"),
+            }
+            ping, _created = outbox.add_or_coalesce(
+                f"gap-actuate-collect-{run_id}",
+                now, "agent-due", body_ref=BODY_REF,
+                detail=detail, now=now,
+            )
+            entry["status"] = "delivered"
+            entry["ping_id"] = ping.get("id")
+            state["collected"][run_id] = {
+                "ping_id": ping.get("id"),
+                "terminal_state": cand.get("terminal_state"),
+                "at": now.isoformat(),
+            }
+        actuations.append(entry)
+
+    if live:
+        writer.staged_write(
+            str(state_path),
+            json.dumps(state, indent=1).encode("utf-8"),
+        )
+    record = {
+        "as_of": now.isoformat(),
+        "mode": mode,
+        "overview_as_of": overview.get("as_of"),
+        "actuations": actuations,
+    }
+    writer.staged_write(
+        str(state_dir / "pass-record.json"),
+        json.dumps(record, indent=1).encode("utf-8"),
+    )
+    print(
+        json.dumps(
+            {
+                "as_of": record["as_of"],
+                "mode": mode,
+                "actuations": len(actuations),
+                "replacements": sum(
+                    1 for a in actuations
+                    if a["kind"] == "replacement"
+                ),
+                "issued": sum(
+                    1 for a in actuations if a["status"] == "issued"
+                ),
+                "refused": sum(
+                    1 for a in actuations if a["status"] == "refused"
+                ),
+                "deferred": sum(
+                    1 for a in actuations if a["status"] == "deferred"
+                ),
+                "evidence_only": sum(
+                    1 for a in actuations
+                    if a["status"] == "evidence-only"
+                ),
+                "posted": sum(
+                    1 for a in actuations if a["status"] == "posted"
+                ),
+                "delivered": sum(
+                    1 for a in actuations if a["status"] == "delivered"
+                ),
+            }
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

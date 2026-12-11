@@ -1,0 +1,84 @@
+{
+  "run_id": "specimen-ci-rapids-g1-price-20260806T154437Z",
+  "job": "specimen-ci-rapids-g1-price",
+  "shape": "cpu-highram",
+  "state": "complete",
+  "started_at": "2026-08-06T15:44:37.886360+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T15:48:44.104699+00:00",
+  "venue": "colab",
+  "session_pin": "amber-cliff-23",
+  "lease_action": "adopted",
+  "session": "amber-cliff-23",
+  "launch_phase": "launched",
+  "remote_out": "specimen-ci-rapids-g1-price-out-specimen-ci-rapids-g1-price-20260806T154437Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T15:46:05.355883+00:00",
+  "launch_confirmed_at": "2026-08-06T15:46:19.832621+00:00",
+  "collector_at": "2026-08-06T15:49:12.880791+00:00",
+  "collector": "specimen:specimen-lane",
+  "measured_shape": {
+    "nproc": 8,
+    "mem_total_bytes": 54750392320,
+    "mem_limit_bytes": null,
+    "cpu_limit": null,
+    "at": "2026-08-06T15:46:19.832621+00:00"
+  },
+  "detached_launch": true,
+  "usage_before": "Current balance: 211.08 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "pulled": [
+    {
+      "path": "rapids-g1-pricing.json",
+      "bytes": 40824,
+      "sha256": "be5453593f41174334a25e7cf3e171961ac272b79568290338b7ebf38e26e860",
+      "route": "misplaced"
+    },
+    {
+      "path": "rapids-g1-price-log.txt",
+      "bytes": 12930,
+      "sha256": "66fcda3426a09919d6f2e2e4229d5b78029dcfb6f1c4210fe87a29511d1e1392",
+      "route": "misplaced"
+    },
+    {
+      "path": "rapids-g1-price-result.json",
+      "bytes": 66,
+      "sha256": "e4e0db2ccdece99afad7cd37c0860e7179ab0c88c48ac62a260bf228f1ea549b",
+      "route": "misplaced"
+    }
+  ],
+  "misplaced_outputs": [
+    {
+      "name": "rapids-g1-pricing.json",
+      "path": "/content/rapids-g1-pricing.json",
+      "bytes": 40824,
+      "mtime": 1786031171.7364788,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "rapids-g1-price-log.txt",
+      "path": "/content/rapids-g1-price-log.txt",
+      "bytes": 12930,
+      "mtime": 1786031171.7364788,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "rapids-g1-price-result.json",
+      "path": "/content/rapids-g1-price-result.json",
+      "bytes": 66,
+      "mtime": 1786031171.7364788,
+      "fresh": true,
+      "collected": true
+    }
+  ],
+  "finished_at": "2026-08-06T15:50:10.403496+00:00",
+  "usage_after": "Current balance: 210.82 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "complete",
+  "terminal_event_at": "2026-08-06T15:50:10.586044+00:00"
+}

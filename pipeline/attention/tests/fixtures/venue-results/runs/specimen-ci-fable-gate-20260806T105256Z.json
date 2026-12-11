@@ -1,0 +1,100 @@
+{
+  "run_id": "specimen-ci-fable-gate-20260806T105256Z",
+  "job": "specimen-ci-fable-gate",
+  "shape": "cpu-highram",
+  "state": "failed",
+  "started_at": "2026-08-06T10:52:56.673716+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T11:02:53.364354+00:00",
+  "venue": "colab",
+  "session_pin": "quiet-ridge-11",
+  "lease_action": "adopted",
+  "session": "quiet-ridge-11",
+  "launch_phase": "launched",
+  "remote_out": "specimen-ci-fable-gate-out-specimen-ci-fable-gate-20260806T105256Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T10:54:06.473336+00:00",
+  "launch_confirmed_at": "2026-08-06T10:54:26.474649+00:00",
+  "collector_at": "2026-08-06T11:03:34.351270+00:00",
+  "collector": "specimen:specimen-lane",
+  "measured_shape": {
+    "nproc": 8,
+    "mem_total_bytes": 54750392320,
+    "mem_limit_bytes": null,
+    "cpu_limit": null,
+    "at": "2026-08-06T10:54:26.474649+00:00"
+  },
+  "detached_launch": true,
+  "usage_before": "Current balance: 208.74 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "last_poll_error": "checkpoint poll timed out at 2026-08-06T11:02:27.633066+00:00",
+  "pull_failures": {},
+  "pulled": [
+    {
+      "path": "fable-gate-out.json",
+      "bytes": 1080,
+      "sha256": "afb8e5e60036c97f37dc3aab0d545dbe5da84a3fdd07bc34a6a4328ef8d0f2fe",
+      "route": "misplaced"
+    },
+    {
+      "path": "fable-gate-log.txt",
+      "bytes": 98396,
+      "sha256": "6ff42ecff8dfa85dce59e0e3a108b6acce860c39a62bd8d3ee9d901aa888b804",
+      "route": "misplaced"
+    },
+    {
+      "path": "fable-gate-result.json",
+      "bytes": 1543,
+      "sha256": "5aff040c0ef8443386199aeb409ef97f8be71fa114c39f3eb48535d2ce0779a0",
+      "route": "misplaced"
+    },
+    {
+      "path": "fable-gate-check.txt",
+      "bytes": 386,
+      "sha256": "8572613c6c95163ee0dc8e05758ee5138f3ad366ad4f7dd04288e3ff3745d25a",
+      "route": "misplaced"
+    }
+  ],
+  "misplaced_outputs": [
+    {
+      "name": "fable-gate-out.json",
+      "path": "/content/fable-gate-out.json",
+      "bytes": 1080,
+      "mtime": 1786013698.806938,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "fable-gate-log.txt",
+      "path": "/content/fable-gate-log.txt",
+      "bytes": 98396,
+      "mtime": 1786013698.8079379,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "fable-gate-result.json",
+      "path": "/content/fable-gate-result.json",
+      "bytes": 1543,
+      "mtime": 1786013698.8079379,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "fable-gate-check.txt",
+      "path": "/content/fable-gate-check.txt",
+      "bytes": 386,
+      "mtime": 1786013698.806938,
+      "fresh": true,
+      "collected": true
+    }
+  ],
+  "finished_at": "2026-08-06T11:04:43.668658+00:00",
+  "error": "job payload exited 1",
+  "usage_after": "Current balance: 208.43 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "failed",
+  "terminal_event_at": "2026-08-06T11:04:43.694437+00:00"
+}

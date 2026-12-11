@@ -1,0 +1,389 @@
+/* Lease control UI theme — primitives mirrored from the workbench viewer
+ * (its client themes: index.css scales, olive.css — the viewer's default
+ * palette, fonts.css font stacks). Token names and values are the workbench's own
+ * (--ui-*), so this page reads as a sibling of the workbench.
+ * Deviation: the viewer's bundled woff2 @font-face files are NOT copied
+ * (this UI ships no external assets); the font stacks below fall back to
+ * the identical system fonts named in the same stacks. */
+
+/* ---- Scales (workbench themes/index.css :root) ---- */
+:root {
+  --ui-olive-50: #f4f5ec;
+  --ui-olive-100: #e3e7cf;
+  --ui-olive-200: #c2d199;
+  --ui-olive-300: #9db45c;
+  --ui-olive-400: #67742f;
+  --ui-olive-500: #4b5320;
+  --ui-olive-600: #40491b;
+  --ui-olive-700: #363d16;
+  --ui-olive-800: #2a2e12;
+  --ui-olive-900: #1d200c;
+  --ui-teal-50: #effaf8;
+  --ui-teal-100: #d7f5f0;
+  --ui-teal-200: #99e5da;
+  --ui-teal-300: #2dd4bf;
+  --ui-teal-400: #14b8a6;
+  --ui-teal-500: #0f766e;
+  --ui-teal-600: #0b5e57;
+  --ui-teal-700: #084f4a;
+  --ui-teal-800: #063f3b;
+  --ui-teal-900: #042f2c;
+  --ui-okabe-blue: #0072B2;
+  --ui-okabe-sky-blue: #56B4E9;
+  --ui-okabe-bluish-green: #009E73;
+  --ui-okabe-orange: #E69F00;
+  --ui-okabe-vermilion: #D55E00;
+  --ui-okabe-reddish-purple: #CC79A7;
+  --ui-okabe-yellow: #F0E442;
+  --ui-gray-olive-500: #6f7263;
+  --ui-space-4: 4px;
+  --ui-space-8: 8px;
+  --ui-space-12: 12px;
+  --ui-space-16: 16px;
+  --ui-space-24: 24px;
+  --ui-space-32: 32px;
+  --ui-radius-sm: 6px;
+  --ui-radius-md: 10px;
+  --ui-radius-lg: 12px;
+  --ui-radius-pill: 9999px;
+  --ui-font-ui: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ui-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ui-font-size-xs: 12px;
+  --ui-font-size-sm: 14px;
+  --ui-font-size-base: 16px;
+  --ui-font-size-lg: 18px;
+  --ui-font-size-xl: 20px;
+  --ui-font-size-2xl: 24px;
+  --ui-line-height-xs: 16px;
+  --ui-line-height-sm: 20px;
+  --ui-line-height-base: 24px;
+  --ui-line-height-lg: 28px;
+  --ui-line-height-xl: 28px;
+  --ui-line-height-2xl: 32px;
+  --ui-motion-duration-pop: 160ms;
+  --ui-motion-duration-sheet: 200ms;
+  --ui-motion-duration-panel: 160ms;
+  --ui-motion-ease: ease-out;
+  scrollbar-color: var(--ui-border-default) transparent;
+  scrollbar-width: thin;
+}
+
+/* ---- Olive palette, light (workbench themes/olive.css) ---- */
+:root {
+  color-scheme: light;
+  --ui-surface-1: #f7f7ee;
+  --ui-surface-2: #ffffff;
+  --ui-surface-3: #ffffff;
+  --ui-surface-canvas: #edeee3;
+  --ui-surface-sunken: #e4e5d3;
+  --ui-content-primary: #22251a;
+  --ui-content-secondary: #5c604e;
+  --ui-content-muted: #83876f;
+  --ui-border-default: #c9cbb4;
+  --ui-border-strong: #a9ac8f;
+  --ui-accent: var(--ui-olive-500);
+  --ui-accent-hover: #40491b;
+  --ui-on-accent: #ffffff;
+  --ui-focus-ring: var(--ui-accent);
+  --ui-danger: #b03a22;
+  --ui-unknown: #5b6b7a;
+  --ui-shadow-overlay: 0 8px 24px rgb(34 37 26 / 0.14);
+  --ui-status-ok: var(--ui-okabe-bluish-green);
+  --ui-status-ok-text: #006e52;
+  --ui-status-info: var(--ui-okabe-blue);
+  --ui-status-info-text: #005f94;
+  --ui-status-warn: var(--ui-okabe-orange);
+  --ui-status-warn-text: #7d5200;
+  --ui-status-bad: var(--ui-okabe-vermilion);
+  --ui-status-bad-text: #a63f00;
+  --ui-chip-radius: var(--ui-radius-pill);
+  --ui-card-bg: var(--ui-surface-2);
+  --ui-card-radius: var(--ui-radius-md);
+  --ui-card-padding: var(--ui-space-16);
+  --ui-button-radius: var(--ui-radius-sm);
+  --ui-frame-radius: var(--ui-radius-md);
+  --ui-panel-radius: var(--ui-radius-lg);
+  --ui-panel-padding: var(--ui-space-24);
+  --ui-layout-section-gap: var(--ui-space-24);
+  --ui-layout-page-padding: var(--ui-space-24);
+  --ui-layout-content-gap: var(--ui-space-16);
+  --ui-row-height: 40px;
+}
+
+/* ---- Olive palette, dark (workbench themes/olive.css) ---- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ui-surface-1: #171912;
+    --ui-surface-2: #21241b;
+    --ui-surface-3: #2a2e21;
+    --ui-surface-canvas: #101208;
+    --ui-surface-sunken: #12140c;
+    --ui-content-primary: #eceeda;
+    --ui-content-secondary: #a9ad97;
+    --ui-content-muted: #82856f;
+    --ui-border-default: #3a3e2e;
+    --ui-border-strong: #4c5138;
+    --ui-accent: var(--ui-olive-300);
+    --ui-accent-hover: #aabd72;
+    --ui-on-accent: #15170f;
+    --ui-focus-ring: var(--ui-accent);
+    --ui-danger: #e07a5f;
+    --ui-unknown: #93a7ba;
+    --ui-shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.45);
+    --ui-status-ok: var(--ui-okabe-bluish-green);
+    --ui-status-ok-text: #45c493;
+    --ui-status-info: var(--ui-okabe-blue);
+    --ui-status-info-text: #56B4E9;
+    --ui-status-warn: var(--ui-okabe-orange);
+    --ui-status-warn-text: #e8a33d;
+    --ui-status-bad: var(--ui-okabe-vermilion);
+    --ui-status-bad-text: #f0854c;
+  }
+}
+
+/* ---- Base (workbench themes/index.css body rules) ---- */
+html {
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: var(--ui-font-ui);
+  background: var(--ui-surface-canvas);
+  color: var(--ui-content-primary);
+  overscroll-behavior: none;
+}
+
+.num {
+  font-feature-settings: "tnum";
+}
+
+.mono {
+  font-family: var(--ui-font-mono);
+  font-feature-settings: "zero";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- Palette + mode overrides (themes, approved mockup 2026-11-03) ----
+ * The boot script in index.html always sets data-palette and the
+ * RESOLVED data-mode (light|dark) on <html> before first paint, from
+ * the on-device saved choice (default: olive palette, system mode).
+ * With no attributes the blocks above govern, exactly as before.
+ * Status hues are the same Okabe–Ito set in every palette; each block
+ * restates the mode's status TEXT variants so a forced mode never
+ * mixes one mode's surfaces with the other's text colors. */
+
+/* Olive, forced modes (values identical to the base blocks above). */
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --ui-surface-1: #171912;
+  --ui-surface-2: #21241b;
+  --ui-surface-3: #2a2e21;
+  --ui-surface-canvas: #101208;
+  --ui-surface-sunken: #12140c;
+  --ui-content-primary: #eceeda;
+  --ui-content-secondary: #a9ad97;
+  --ui-content-muted: #82856f;
+  --ui-border-default: #3a3e2e;
+  --ui-border-strong: #4c5138;
+  --ui-accent: var(--ui-olive-300);
+  --ui-accent-hover: #aabd72;
+  --ui-on-accent: #15170f;
+  --ui-focus-ring: var(--ui-accent);
+  --ui-danger: #e07a5f;
+  --ui-unknown: #93a7ba;
+  --ui-shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.45);
+  --ui-status-ok-text: #45c493;
+  --ui-status-info-text: #56B4E9;
+  --ui-status-warn-text: #e8a33d;
+  --ui-status-bad-text: #f0854c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-mode="light"] {
+    color-scheme: light;
+    --ui-surface-1: #f7f7ee;
+    --ui-surface-2: #ffffff;
+    --ui-surface-3: #ffffff;
+    --ui-surface-canvas: #edeee3;
+    --ui-surface-sunken: #e4e5d3;
+    --ui-content-primary: #22251a;
+    --ui-content-secondary: #5c604e;
+    --ui-content-muted: #83876f;
+    --ui-border-default: #c9cbb4;
+    --ui-border-strong: #a9ac8f;
+    --ui-accent: var(--ui-olive-500);
+    --ui-accent-hover: #40491b;
+    --ui-on-accent: #ffffff;
+    --ui-focus-ring: var(--ui-accent);
+    --ui-danger: #b03a22;
+    --ui-unknown: #5b6b7a;
+    --ui-shadow-overlay: 0 8px 24px rgb(34 37 26 / 0.14);
+    --ui-status-ok-text: #006e52;
+    --ui-status-info-text: #005f94;
+    --ui-status-warn-text: #7d5200;
+    --ui-status-bad-text: #a63f00;
+  }
+}
+
+/* Colab palette — Google Material surfaces, Colab amber accent,
+ * Google blue for focus/interactive rings. */
+:root[data-palette="colab"] {
+  color-scheme: light;
+  --ui-font-ui: Roboto, Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ui-surface-1: #f1f3f4;
+  --ui-surface-2: #ffffff;
+  --ui-surface-3: #ffffff;
+  --ui-surface-canvas: #f8f9fa;
+  --ui-surface-sunken: #e8eaed;
+  --ui-content-primary: #202124;
+  --ui-content-secondary: #5f6368;
+  --ui-content-muted: #80868b;
+  --ui-border-default: #dadce0;
+  --ui-border-strong: #bdc1c6;
+  --ui-accent: #f9ab00;
+  --ui-accent-hover: #e37400;
+  --ui-on-accent: #202124;
+  --ui-focus-ring: #1a73e8;
+  --ui-danger: #d93025;
+  --ui-unknown: #5f6368;
+  --ui-shadow-overlay: 0 8px 24px rgb(32 33 36 / 0.16);
+  --ui-status-ok-text: #006e52;
+  --ui-status-info-text: #005f94;
+  --ui-status-warn-text: #7d5200;
+  --ui-status-bad-text: #a63f00;
+}
+
+:root[data-palette="colab"][data-mode="dark"] {
+  color-scheme: dark;
+  --ui-surface-1: #292a2d;
+  --ui-surface-2: #303134;
+  --ui-surface-3: #3c4043;
+  --ui-surface-canvas: #202124;
+  --ui-surface-sunken: #17181a;
+  --ui-content-primary: #e8eaed;
+  --ui-content-secondary: #9aa0a6;
+  --ui-content-muted: #80868b;
+  --ui-border-default: #3c4043;
+  --ui-border-strong: #5f6368;
+  --ui-accent: #f9ab00;
+  --ui-accent-hover: #fbbc04;
+  --ui-on-accent: #202124;
+  --ui-focus-ring: #8ab4f8;
+  --ui-danger: #f28b82;
+  --ui-unknown: #9aa0a6;
+  --ui-shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.45);
+  --ui-status-ok-text: #45c493;
+  --ui-status-info-text: #56B4E9;
+  --ui-status-warn-text: #e8a33d;
+  --ui-status-bad-text: #f0854c;
+}
+
+/* Google palette — Material blue-led. */
+:root[data-palette="google"] {
+  color-scheme: light;
+  --ui-font-ui: Roboto, Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ui-surface-1: #f1f3f4;
+  --ui-surface-2: #ffffff;
+  --ui-surface-3: #ffffff;
+  --ui-surface-canvas: #f8f9fa;
+  --ui-surface-sunken: #e8f0fe;
+  --ui-content-primary: #202124;
+  --ui-content-secondary: #5f6368;
+  --ui-content-muted: #80868b;
+  --ui-border-default: #dadce0;
+  --ui-border-strong: #bdc1c6;
+  --ui-accent: #1a73e8;
+  --ui-accent-hover: #1765cc;
+  --ui-on-accent: #ffffff;
+  --ui-focus-ring: #1a73e8;
+  --ui-danger: #d93025;
+  --ui-unknown: #5f6368;
+  --ui-shadow-overlay: 0 8px 24px rgb(32 33 36 / 0.16);
+  --ui-status-ok-text: #006e52;
+  --ui-status-info-text: #005f94;
+  --ui-status-warn-text: #7d5200;
+  --ui-status-bad-text: #a63f00;
+}
+
+:root[data-palette="google"][data-mode="dark"] {
+  color-scheme: dark;
+  --ui-surface-1: #292a2d;
+  --ui-surface-2: #303134;
+  --ui-surface-3: #3c4043;
+  --ui-surface-canvas: #202124;
+  --ui-surface-sunken: #17181a;
+  --ui-content-primary: #e8eaed;
+  --ui-content-secondary: #9aa0a6;
+  --ui-content-muted: #80868b;
+  --ui-border-default: #3c4043;
+  --ui-border-strong: #5f6368;
+  --ui-accent: #8ab4f8;
+  --ui-accent-hover: #aecbfa;
+  --ui-on-accent: #202124;
+  --ui-focus-ring: #8ab4f8;
+  --ui-danger: #f28b82;
+  --ui-unknown: #9aa0a6;
+  --ui-shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.45);
+  --ui-status-ok-text: #45c493;
+  --ui-status-info-text: #56B4E9;
+  --ui-status-warn-text: #e8a33d;
+  --ui-status-bad-text: #f0854c;
+}
+
+/* Teal palette — the workbench viewer's second palette family. */
+:root[data-palette="teal"] {
+  color-scheme: light;
+  --ui-surface-1: #f4faf8;
+  --ui-surface-2: #ffffff;
+  --ui-surface-3: #ffffff;
+  --ui-surface-canvas: #e9f2f0;
+  --ui-surface-sunken: #d9e9e5;
+  --ui-content-primary: #12211e;
+  --ui-content-secondary: #47635c;
+  --ui-content-muted: #71867f;
+  --ui-border-default: #bfd8d2;
+  --ui-border-strong: #93bbb2;
+  --ui-accent: var(--ui-teal-500);
+  --ui-accent-hover: #0b5e57;
+  --ui-on-accent: #ffffff;
+  --ui-focus-ring: var(--ui-accent);
+  --ui-danger: #b03a22;
+  --ui-unknown: #5b6b7a;
+  --ui-shadow-overlay: 0 8px 24px rgb(18 33 30 / 0.14);
+  --ui-status-ok-text: #006e52;
+  --ui-status-info-text: #005f94;
+  --ui-status-warn-text: #7d5200;
+  --ui-status-bad-text: #a63f00;
+}
+
+:root[data-palette="teal"][data-mode="dark"] {
+  color-scheme: dark;
+  --ui-surface-1: #062e29;
+  --ui-surface-2: #083832;
+  --ui-surface-3: #0b443c;
+  --ui-surface-canvas: #03211d;
+  --ui-surface-sunken: #021a17;
+  --ui-content-primary: #e2f2ee;
+  --ui-content-secondary: #9dbfb7;
+  --ui-content-muted: #6f938a;
+  --ui-border-default: #12463d;
+  --ui-border-strong: #1c5a4f;
+  --ui-accent: var(--ui-teal-300);
+  --ui-accent-hover: #5eead4;
+  --ui-on-accent: #03211d;
+  --ui-focus-ring: var(--ui-accent);
+  --ui-danger: #e07a5f;
+  --ui-unknown: #93a7ba;
+  --ui-shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.45);
+  --ui-status-ok-text: #45c493;
+  --ui-status-info-text: #56B4E9;
+  --ui-status-warn-text: #e8a33d;
+  --ui-status-bad-text: #f0854c;
+}

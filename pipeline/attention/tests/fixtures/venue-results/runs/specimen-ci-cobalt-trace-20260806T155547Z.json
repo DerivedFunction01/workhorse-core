@@ -1,0 +1,75 @@
+{
+  "run_id": "specimen-ci-cobalt-trace-20260806T155547Z",
+  "job": "specimen-ci-cobalt-trace",
+  "shape": "cpu-highram",
+  "state": "failed",
+  "started_at": "2026-08-06T15:55:47.494489+00:00",
+  "resumed": false,
+  "caller": "specimen:specimen-lane",
+  "last_evidence_at": "2026-08-06T16:01:53.091699+00:00",
+  "venue": "colab",
+  "session_pin": "amber-cliff-23",
+  "lease_action": "adopted",
+  "session": "amber-cliff-23",
+  "launch_phase": "launched",
+  "remote_out": "specimen-ci-cobalt-trace-out-specimen-ci-cobalt-trace-20260806T155547Z",
+  "extra_args": [],
+  "launch_at": "2026-08-06T16:01:00.994439+00:00",
+  "launch_confirmed_at": "2026-08-06T16:01:16.491213+00:00",
+  "collector_at": "2026-08-06T16:02:28.917944+00:00",
+  "collector": "specimen:specimen-lane",
+  "measured_shape": {
+    "nproc": 8,
+    "mem_total_bytes": 54750392320,
+    "mem_limit_bytes": null,
+    "cpu_limit": null,
+    "at": "2026-08-06T16:01:16.491213+00:00"
+  },
+  "detached_launch": true,
+  "usage_before": "Current balance: 210.82 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "poll_failures": 0,
+  "last_checkpoint_units": 0,
+  "output_stats": {},
+  "pull_failures": {},
+  "pulled": [
+    {
+      "path": "cobalt-trace-log.txt",
+      "bytes": 1144,
+      "sha256": "ed09a696b53f66c50570032c76bcdf15eca1267f873383ac5f7b1d8570079d9a",
+      "route": "misplaced"
+    },
+    {
+      "path": "cobalt-trace-result.json",
+      "bytes": 1470,
+      "sha256": "7cae4f642520858df6a8453b0740505688de1296f43e1b63284d5178b2929e85",
+      "route": "misplaced"
+    }
+  ],
+  "misplaced_outputs": [
+    {
+      "name": "cobalt-trace-log.txt",
+      "path": "/content/cobalt-trace-log.txt",
+      "bytes": 1144,
+      "mtime": 1786032073.9911926,
+      "fresh": true,
+      "collected": true
+    },
+    {
+      "name": "cobalt-trace-result.json",
+      "path": "/content/cobalt-trace-result.json",
+      "bytes": 1470,
+      "mtime": 1786032073.9911926,
+      "fresh": true,
+      "collected": true
+    }
+  ],
+  "missing_outputs": [
+    "cobalt-diag2p-priced.json",
+    "cobalt-diag2p-build.json"
+  ],
+  "finished_at": "2026-08-06T16:03:38.177113+00:00",
+  "error": "job payload exited 1",
+  "usage_after": "Current balance: 210.68 compute units\nUsage rate: 0.78/hr\nActive assignments: 3",
+  "terminal_event_state": "failed",
+  "terminal_event_at": "2026-08-06T16:03:38.308992+00:00"
+}

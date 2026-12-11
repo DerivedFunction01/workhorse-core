@@ -1,0 +1,9 @@
+{
+  "id": "20260806T032328Z-eb24",
+  "session": "pale-river-53",
+  "caller": "specimen:specimen-lane",
+  "state": "failed",
+  "exit_code": null,
+  "started_at": "2026-08-06T03:23:28.034070+00:00",
+  "finished_at": "2026-08-06T03:24:19.245592+00:00"
+}
