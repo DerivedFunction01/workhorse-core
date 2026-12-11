@@ -428,9 +428,7 @@ def validate_decision_class(row) -> dict:
     if not _is_number(row.get("deadline_s")) or row["deadline_s"] <= 0:
         problems.append(f"{name}.deadline_s: a positive number")
     if row.get("default") not in DECISION_DEFAULTS:
-        problems.append(
-            f"{name}.default: one of {list(DECISION_DEFAULTS)}"
-        )
+        problems.append(f"{name}.default: one of {list(DECISION_DEFAULTS)}")
     if not isinstance(row.get("review"), str) or not row.get("review"):
         problems.append(
             f"{name}.review: a non-empty string — a review date "
@@ -508,9 +506,7 @@ def _load() -> tuple:
                 "supervision registry refused: venue_fold_target "
                 f"marks more than one programme: {targets}"
             )
-        class_rows = [
-            validate_decision_class(copy.deepcopy(row)) for row in classes
-        ]
+        class_rows = [validate_decision_class(copy.deepcopy(row)) for row in classes]
         names = [r["class"] for r in class_rows]
         if len(set(names)) != len(names):
             raise RegistryError(
