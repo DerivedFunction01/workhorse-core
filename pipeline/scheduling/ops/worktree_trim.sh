@@ -514,6 +514,15 @@ if [ "$DRY_RUN" -eq 0 ]; then
   bundle_roots="${WORKTREE_TRIM_BUNDLE_ROOTS:-$WS_ROOT/.wv-scratch:$WS_ROOT}"
   bundle_census_timeout="${WORKTREE_TRIM_BUNDLE_CENSUS_TIMEOUT_SECS:-300}"
   old_ifs="$IFS"; IFS=':'; read -ra broots <<< "$bundle_roots"; IFS="$old_ifs"
+  # The census carries its own scratch dir: the
+  # worker tmpdir above is already removed by the
+  # time this leg runs, and a list file written
+  # into it failed every pass — the census never
+  # ran and every root read walk-incomplete. The
+  # leg's dir is removed when the leg ends, on
+  # the skip paths as on the disposition path.
+  bundle_tmpdir="$(mktemp -d)"
+  blist="$bundle_tmpdir/bundle-census.txt"
   for broot in "${broots[@]}"; do
     [ -d "$broot" ] || continue
     bdepth=8; [ "$broot" = "$WS_ROOT" ] && bdepth=3
@@ -525,9 +534,21 @@ if [ "$DRY_RUN" -eq 0 ]; then
     # exceeds the bound is skipped whole for this
     # pass — no partial disposition — and named on
     # the report stream; the next pass retries it.
-    blist="$tmpdir/bundle-census.txt"
-    if ! timeout "$bundle_census_timeout" find "$broot" -maxdepth "$bdepth" -path '*/.git' -prune -o -name '*.bundle' -type f -print >"$blist" 2>/dev/null; then
-      echo "BUNDLE-CENSUS-SKIP root=$broot reason=walk-incomplete bound=${bundle_census_timeout}s"
+    # A skip names its actual failure: the list
+    # file unwritable, the walk over its bound, or
+    # the walk failing outright.
+    if ! : >"$blist" 2>/dev/null; then
+      echo "BUNDLE-CENSUS-SKIP root=$broot reason=output-unavailable bound=${bundle_census_timeout}s"
+      continue
+    fi
+    timeout "$bundle_census_timeout" find "$broot" -maxdepth "$bdepth" -path '*/.git' -prune -o -name '*.bundle' -type f -print >"$blist" 2>/dev/null
+    brc=$?
+    if [ "$brc" -eq 124 ]; then
+      echo "BUNDLE-CENSUS-SKIP root=$broot reason=walk-timeout bound=${bundle_census_timeout}s"
+      continue
+    fi
+    if [ "$brc" -ne 0 ]; then
+      echo "BUNDLE-CENSUS-SKIP root=$broot reason=walk-failed rc=$brc bound=${bundle_census_timeout}s"
       continue
     fi
     while IFS= read -r bf; do
@@ -543,6 +564,7 @@ if [ "$DRY_RUN" -eq 0 ]; then
       fi
     done <"$blist"
   done
+  rm -rf "$bundle_tmpdir"
 fi
 
 if [ "$DRY_RUN" -eq 0 ]; then
