@@ -300,7 +300,63 @@ class TestSelfVerification(DiscoveryFixture):
                 "WORKTREE_TRIM_BUNDLE_ROOTS": str(scratch),
                 "WORKTREE_TRIM_BUNDLE_CENSUS_TIMEOUT_SECS": "0.5"})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.assertIn("BUNDLE-CENSUS-SKIP root=" + str(scratch),
+        self.assertIn("BUNDLE-CENSUS-SKIP root=" + str(scratch)
+                      + " reason=walk-timeout bound=0.5s",
+                      out.stdout)
+        self.assertTrue(old.exists())
+        self.assertIn(f"act=pass-complete epoch={NOW} ",
+                      self.ledger())
+
+    def test_bundle_census_runs_after_worker_tmpdir_removed(self):
+        # The defect form this convicts: the pass
+        # removes its worker tmpdir before the census
+        # leg, and a census list written into that
+        # removed dir failed every pass — every root
+        # read BUNDLE-CENSUS-SKIP walk-incomplete and
+        # no bundle was ever cut. The census carries
+        # its own scratch dir now: a stale bundle is
+        # listed and cut, no root is skipped, and the
+        # pass completes.
+        scratch = self.ws / "bundle-scratch"
+        scratch.mkdir()
+        old = scratch / "lane-old.bundle"
+        old.write_bytes(b"bundle\n")
+        os.utime(old, (NOW - 90000, NOW - 90000))
+        young = scratch / "lane-young.bundle"
+        young.write_bytes(b"bundle\n")
+        os.utime(young, (NOW - 60, NOW - 60))
+        out = self.run_trim(
+            "--tier", "soft",
+            extra_env={
+                "WORKTREE_TRIM_BUNDLE_ROOTS": str(scratch)})
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn(f"BUNDLE-CUT path={old}", out.stdout)
+        self.assertFalse(old.exists())
+        self.assertTrue(young.exists())
+        self.assertNotIn("BUNDLE-CENSUS-SKIP", out.stdout)
+        self.assertIn(f"act=pass-complete epoch={NOW} ",
+                      self.ledger())
+
+    def test_bundle_census_failed_walk_names_its_rc(self):
+        # A walk that fails outright (here the bound
+        # itself is unusable, so the bounded find
+        # never runs and timeout exits 125) is
+        # skipped with its rc named — not folded
+        # into a blanket reason — its bundle stands,
+        # and the pass still completes.
+        scratch = self.ws / "bundle-scratch"
+        scratch.mkdir()
+        old = scratch / "lane-old.bundle"
+        old.write_bytes(b"bundle\n")
+        os.utime(old, (NOW - 90000, NOW - 90000))
+        out = self.run_trim(
+            "--tier", "soft",
+            extra_env={
+                "WORKTREE_TRIM_BUNDLE_ROOTS": str(scratch),
+                "WORKTREE_TRIM_BUNDLE_CENSUS_TIMEOUT_SECS": "bogus"})
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("BUNDLE-CENSUS-SKIP root=" + str(scratch)
+                      + " reason=walk-failed rc=125",
                       out.stdout)
         self.assertTrue(old.exists())
         self.assertIn(f"act=pass-complete epoch={NOW} ",
