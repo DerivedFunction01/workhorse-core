@@ -52,24 +52,32 @@ binding.
 
 ## The binding's two halves
 
-The Muse binding below is one example `agent-platform`
-binding. Its registry registration is a `harnesses` row
-of the fixture's `example-agent` shape — a `cli`
-transport carrying the client's send argv — and the
-table is the tool half of that same binding: where a
-generic file names a capability, a Muse agent uses:
+A harness's binding has two halves, joined by one id. The
+tool half is `harness/<id>/binding.json`: how the harness
+performs each capability the generic files name, validated
+against `harness/capabilities.json` and rendered into
+`harness/README.md` (synced from the starter). The runtime
+half is the `harnesses` row with the same id in the
+registry store, as above.
 
-Beside it, the fixture's `cron-hook` is the
-dumb-machine example: no tool table at all, just a
+The Muse binding is one example `agent-platform`
+binding: its tool half is `harness/muse/binding.json`, and
+its registry registration is a `harnesses` row of the
+fixture's `example-agent` shape — a `cli` transport
+carrying the client's send argv. An agent platform that
+reads its delivery records on its own schedule registers
+the fixture's `example-routine-agent` shape instead — a
+`stdout` transport — beside its own tool half.
+
+Beside them, the fixture's `cron-hook` is the
+dumb-machine example: no tool half at all, just a
 `harnesses` row — `kind: dumb-machine`,
 `role: machine`, a `webhook` transport at its delivery
 URL. That row is its entire binding.
 
-Another harness's tool table is a table of the same
-shape, kept with that harness's own configuration, not
-in this repo's generic files. Its runtime bindings, by
-contrast, are registrations in the registry store,
-exactly as above — never literals in tracked code.
+Tool halves are tracked data in `harness/`; runtime
+halves are registrations in the registry store, exactly
+as above — never literals in tracked code.
 
 ## Connectors
 
@@ -82,7 +90,8 @@ mechanism is contract 01's registration section
 tracked fictional seed is
 `contracts/fixtures/harness-bindings.example.json`. An
 agentic platform registers as an `agent-platform`
-harness and discovers connectors as below; a dumb
+harness and discovers connectors as its binding's
+section of `harness/connectors.md` says; a dumb
 machine registers a `webhook` or CLI send transport
 instead and consumes delivery records directly, with
 no connector discovery at all.
