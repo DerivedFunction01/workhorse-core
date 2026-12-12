@@ -37,6 +37,22 @@ results_defaults map — program data, never a tracked
 literal); else the fire refuses, named. A new fire never
 takes the pull form silently.
 
+The declared-pull form (the plant commission, owner
+2026-12-12): a manifest may declare the pull route
+itself — results {route: "pull"}, no branch, no repo —
+and then no results branch is ever published for the
+run: its outputs collect through the standing pull into
+the local results store, and its facts live on its run
+record. The form exists for jobs whose payload is a
+report on the venue machinery itself (the plant's
+greeting and probe verdicts), whose home origin must
+carry no results branch for them — a branch deleted by
+hand is re-created by the next fire, so the cure is the
+declaration, never the deletion. The declared pull is
+stamped at claim (route "pull", source "declared") so
+the fired face names it, distinct from the pre-ruling
+class below, which carries no stamp at all.
+
 The denylist legs (the fixture-sanitization commission):
 a results face carrying a provisioned banned literal
 refuses at fire time, and a results payload carrying
@@ -65,8 +81,10 @@ face): runs formed and fired before this form landed carry
 no results stamp, and their collection completes under the
 form they were fired in. The class is keyed on the fired
 face — the stamp's absence — never on a date: see
-results_route. No post-landing claim can stamp the pull
-route; the stamp writes only the branch form.
+results_route. No post-landing claim can stamp a pull
+route onto a record that was not fired in it; the stamp
+writes the branch form, or the declared-pull form where
+the manifest itself declared it.
 
 This module is a leaf: it imports nothing from the package,
 and the seams it needs (the repos registry, the registry
@@ -132,7 +150,9 @@ def results_error(job) -> "str | None":
     non-empty string, well-formed; a repo field, when one
     stands, a non-empty string (the standing tracked form
     is branch-only — the repo resolves from the job's home
-    in the untracked registry, see home_repo_key). The
+    in the untracked registry, see home_repo_key); or the
+    declared-pull form, a route field naming "pull" with
+    neither branch nor repo beside it. The
     form is the Colab form — a local manifest's results
     move with its standing local collection, so a
     declaration there refuses, named, rather than stamping
@@ -146,6 +166,13 @@ def results_error(job) -> "str | None":
         return "manifest results: the results-branch form is the Colab form; a local manifest's results move with its standing local collection — remove the declaration"
     if not isinstance(declared, dict):
         return f"manifest results must be an object, got {type(declared).__name__}"
+    route = declared.get("route")
+    if route is not None:
+        if route != "pull":
+            return f"manifest results route must be \"pull\" when it stands, got {route!r} — the branch form is declared by its branch field, with no route field"
+        if declared.get("branch") is not None or declared.get("repo") is not None:
+            return "manifest results declares the pull route and a branch/repo beside it — the pull form carries neither; name one form"
+        return None
     branch = declared.get("branch")
     if branch is None:
         return "manifest results is missing its branch field"
@@ -160,16 +187,20 @@ def results_error(job) -> "str | None":
 def parse_results(job) -> "dict | None":
     """The manifest's results declaration as a plain dict
     — {"repo": a registry key or None, "branch": the
-    branch} — or None when the job names no usable
-    declaration (no object, or no branch standing;
-    results_error names the defect in the composed pass,
-    and the parse never raises on the declaration's
-    shape, as parse_transport's does not). A repo field
-    that stands malformed parses as None here and is
-    refused by results_error in the composed pass."""
+    branch} for the branch form, {"route": "pull"} for
+    the declared-pull form — or None when the job names
+    no usable declaration (no object, or no branch
+    standing; results_error names the defect in the
+    composed pass, and the parse never raises on the
+    declaration's shape, as parse_transport's does not).
+    A repo field that stands malformed parses as None
+    here and is refused by results_error in the composed
+    pass."""
     declared = job.get("results")
     if not isinstance(declared, dict):
         return None
+    if declared.get("route") == "pull" and declared.get("branch") is None and declared.get("repo") is None:
+        return {"route": "pull"}
     branch = declared.get("branch")
     if not isinstance(branch, str) or not branch:
         return None
@@ -259,6 +290,8 @@ def resolve_results(job, caller, registry, home_repo=None) -> "tuple[dict | None
         return None, None
     declared = parse_results(job)
     if declared is not None:
+        if declared.get("route") == "pull":
+            return {"route": "pull"}, "declared"
         if declared["repo"] is not None:
             return declared, "declared"
         if home_repo:
@@ -607,6 +640,13 @@ def results_fire_error(job, caller, *, repo, repo_registry) -> "str | None":
         return err
     if job.get("venue") == "local":
         return None
+    declared = parse_results(job)
+    if declared is not None and declared.get("route") == "pull":
+        # The declared-pull form resolves on its face: no
+        # home, no heads read, no cap — nothing is
+        # published for the run, so nothing stands to
+        # verify.
+        return None
     try:
         registry = repo_registry.load_local_registry(repo)
     except Exception as exc:  # noqa: BLE001 — an unreadable registry is a named refusal, never a crash at fire time
@@ -648,9 +688,9 @@ def stamp_results(rec, job, decl, source, clone_url) -> None:
     form the run was fired in, with the venue-side push
     spec baked onto it (the launch stamp wrapper reads the
     spec from the record, so the push leg's material is
-    fixed at claim, as the transport stamp's is). The
-    stamp writes only the branch form — the pull route is
-    never stamped (see results_route)."""
+    fixed at claim, as the transport stamp's is). This
+    stamp writes the branch form; the declared-pull form
+    stamps through stamp_results_pull."""
     outputs = [name for name in job.get("outputs") or [] if isinstance(name, str)]
     rec["results"] = {
         "route": "branch",
@@ -664,16 +704,69 @@ def stamp_results(rec, job, decl, source, clone_url) -> None:
             "outputs": outputs,
         },
     }
+    # The venue-side publish leg's denylist flag, fixed
+    # at claim like the rest of the spec: the publisher
+    # reads it venue-side and, when it binds, scans the
+    # staged outputs against the lists standing on the
+    # session before the push may land.
+    try:
+        from .foundation import REPO as _venue_repo
+    except Exception:  # noqa: BLE001 — no foundation seam: the leg binds, fail-closed
+        _venue_repo = None
+    rec["results"]["push_spec"]["denylist_binds"] = denylist_leg_binds(rec["results"], _venue_repo)
+
+
+def stamp_results_pull(rec, source) -> None:
+    """Stamp the record's results face at claim for the
+    declared-pull form: route "pull" and the declaration's
+    source, and nothing else — no repo, no branch, and no
+    push_spec, so the launch stamp carries no venue-side
+    publisher for the run (execute reads the push_spec
+    alone) and no results branch is ever created for it.
+    The finalize collects the run's outputs through the
+    standing pull into the local results store."""
+    rec["results"] = {"route": "pull", "source": source}
+
+
+def denylist_leg_binds(stamp, venue_repo) -> bool:
+    """Whether the payload denylist legs bind a run with
+    this results stamp: the legs guard the home repo's
+    origin, so the leg binds when the run's stamped
+    destination is the checkout's own repo (the home the
+    untracked registry resolves), and does not bind a
+    foreign program's payload bound for its own repo's
+    origin — that repo's gate is its law. The registry
+    seam is read at call time; where the seam does not
+    stand, or the stamp names no resolvable destination,
+    the leg binds (the fail-closed default). One home
+    for the test: the settle leg (results_verify) and
+    the claim stamp (stamp_results, for the venue-side
+    publish leg) both read it here."""
+    try:
+        from .foundation import repo_registry
+    except ImportError:
+        return True
+    try:
+        registry = repo_registry.load_local_registry(venue_repo)
+    except Exception:  # noqa: BLE001 — an unreadable registry leaves the leg bound, never silently unbound
+        return True
+    home = home_repo_key(venue_repo, registry)
+    if home is None:
+        return True
+    return stamp.get("repo") == home
 
 
 def results_route(rec) -> str:
     """The collection route a record's fired face names:
     "branch" for a record stamped with the results-branch
-    form at claim; "pull" for the pre-ruling fired class
-    (PRE_RULING_FIRED_CLASS) — a record with no results
-    stamp, formed and fired before the form landed, whose
-    collection completes under the standing pull it was
-    fired in. The collector keys on this face alone."""
+    form at claim; "pull" for the two pull classes — the
+    declared-pull form (a stamp carrying route "pull",
+    stamped at claim from the manifest's own declaration)
+    and the pre-ruling fired class (PRE_RULING_FIRED_CLASS)
+    — a record with no results stamp, formed and fired
+    before the form landed, whose collection completes
+    under the standing pull it was fired in. The collector
+    keys on this face alone."""
     stamp = rec.get("results")
     if isinstance(stamp, dict) and stamp.get("route") == "branch":
         return "branch"
