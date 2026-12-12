@@ -121,15 +121,24 @@ for f in Dockerfile docker-compose.yml entrypoint.sh disk-guard.sh runs-guard.sh
 done
 chmod +x "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh"
 # Non-readable form for the generated scripts: no read bit for
-# anyone. The disk guard's only consumer is the host cron, which
-# installs in root's crontab below, so its form is safe. The
-# entrypoint is NOT stripped: it is a build-context input, and
-# the docker CLI streams the context as the invoking user — an
-# owner-unreadable file ships to the builder empty, and the
-# image's /entrypoint.sh lands at 0 bytes (the container then
-# exits 0 silently in a restart loop; measured on the MSI
-# install, 2026-12-11). A build input stays readable.
-chmod a-r "$TARGET/disk-guard.sh"
+# anyone. Their consumers are unaffected — the image build and
+# the in-image entrypoint run as root, and the disk guard's cron
+# installs in root's crontab below for the same reason.
+chmod a-r "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh"
+
+# The container backend's data file, where the backend keeps
+# one outside the instance folder (the WSL / Docker Desktop
+# backend: docker_data.vhdx under the Windows profile, reached
+# through the /mnt/c mount). The disk guard's estate measure
+# includes it (DISK_GUARD_VHDX); on backends with no such file
+# the seam stays unwritten and the folder measure stands.
+VHDX_PATH=""
+for candidate in /mnt/c/Users/*/AppData/Local/Docker/wsl/disk/docker_data.vhdx; do
+  if [ -f "$candidate" ]; then
+    VHDX_PATH="$candidate"
+    break
+  fi
+done
 
 # Instance files: .env is the only place the key and limits live.
 {
@@ -140,6 +149,7 @@ chmod a-r "$TARGET/disk-guard.sh"
   echo "COMPUTE_PIDS=$PIDS"
   echo "DISK_WARN_GB=$((TOTAL_GB - 8))"
   echo "DISK_STOP_GB=$TOTAL_GB"
+  [ -n "$VHDX_PATH" ] && echo "DISK_GUARD_VHDX=$VHDX_PATH"
 } > "$TARGET/.env"
 chmod 600 "$TARGET/.env"
 [ -n "$AUTH_KEY_LINE" ] && printf '%s\n' "$AUTH_KEY_LINE" > "$TARGET/authorized_keys"
