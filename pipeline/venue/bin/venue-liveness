@@ -79,6 +79,7 @@ idleness duty, which reads the threads' turns.
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -132,6 +133,22 @@ SESSION_GRACE_S = int(os.environ.get("VENUE_LIVENESS_SESSION_GRACE_S", "900"))
 # and a dark surface is no finding.
 VENUE_STATE_STALE_S = int(os.environ.get("VENUE_LIVENESS_VENUE_STATE_STALE_S", "900"))
 TERMINAL_RUN_STATES = {"complete", "failed", "orphaned"}
+# The work-facts freshness bound: a run record untouched
+# for longer than this is not in-flight evidence, however
+# its state reads — the collector stamps a live run at
+# least once a pull interval (the longest standing pull
+# cadence is 1800 s), so an hour of silence is a dead or
+# settled run, not work. work_facts stats before it
+# parses on this bound: the runs store grows
+# monotonically, and a pass that parses every record it
+# has ever written crosses the job's 120 s timeout under
+# load and dies before its write — the liveness file
+# freezes while the checker is being killed for slowness
+# (specimen: local-main, 2026-12-12 — three consecutive
+# passes killed at the timeout 15:25Z / 15:40Z / 15:57Z,
+# the file frozen from 15:08Z, route-check STALE at
+# 2,258 s while the host stood up).
+WORK_FRESH_S = int(os.environ.get("VENUE_LIVENESS_WORK_FRESH_S", "3600"))
 
 
 def _load(path: Path, default):
@@ -417,7 +434,13 @@ def work_facts(session: str) -> dict:
     runs = []
     runs_dir = REPO / "results" / "runs"
     if runs_dir.is_dir():
+        now = time.time()
         for f in sorted(runs_dir.glob("*.json")):
+            try:
+                if now - f.stat().st_mtime > WORK_FRESH_S:
+                    continue
+            except OSError:
+                continue
             rec = _load(f, {})
             if isinstance(rec, dict) and rec.get("session") == session and rec.get("state") not in TERMINAL_RUN_STATES:
                 runs.append({"run_id": rec.get("run_id"), "job": rec.get("job"), "state": rec.get("state")})
