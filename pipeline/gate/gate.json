@@ -276,6 +276,21 @@
      "root": "dispatch"
     },
     {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/bin/decision-actuate",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/tests/test_decision_actuate.py",
+     "root": "dispatch"
+    },
+    {
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/tests/test_decision_contracts.py",
+     "root": "dispatch"
+    },
+    {
      "kind": "ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
      "path": "pipeline/scheduling/bin/gap-actuate",
      "root": "dispatch"
