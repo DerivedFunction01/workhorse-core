@@ -1,0 +1,73 @@
+{
+  "id": "grok-bot",
+  "display": "Grok Bot",
+  "version": 1,
+  "skill_format": "frontmatter",
+  "flag_tokens": [
+    "Grok Bot",
+    "bot/box",
+    "bot/pages"
+  ],
+  "tool_prefixes": [],
+  "capabilities": {
+    "file.read": {
+      "form": "tool",
+      "name": "Read"
+    },
+    "file.write": {
+      "form": "tool",
+      "name": "writeFile"
+    },
+    "file.edit": {
+      "form": "none",
+      "fallback": "read the file, then rewrite the whole file with the write tool"
+    },
+    "shell.exec": {
+      "form": "tool",
+      "name": "Shell"
+    },
+    "file.present": {
+      "form": "convention",
+      "text": "a file attachment or a Page",
+      "fallback": "a labeled link to the file"
+    },
+    "options.offer": {
+      "form": "convention",
+      "text": "a question card",
+      "fallback": "numbered options in prose"
+    },
+    "connector.find": {
+      "form": "convention",
+      "text": "the connector catalog, through plugin search"
+    },
+    "skill.find": {
+      "form": "convention",
+      "text": "the Skill tool, called with a query"
+    },
+    "approval.card": {
+      "form": "convention",
+      "text": "an approval card, raised by the call that needs it"
+    },
+    "schedule.recurring": {
+      "form": "convention",
+      "text": "a routine"
+    },
+    "agent.spawn": {
+      "form": "convention",
+      "text": "a background subagent"
+    },
+    "vcs.remote": {
+      "form": "convention",
+      "text": "git over SSH on port 443; no gh CLI",
+      "fallback": "hand the branch to the owner to open the pull request"
+    },
+    "plan.viewer": {
+      "form": "none",
+      "fallback": "validate plan sentinels by hand against the plan skill's list"
+    }
+  },
+  "connectors": [
+    "The GitHub connector for read-only access to\n  repositories, issues and pull requests; clone, fetch and\n  push run through git over SSH, and pull requests are opened\n  by the owner.",
+    "Search the connector catalog for other connectors and\n  call the Skill tool with a query to find related skills."
+  ]
+}

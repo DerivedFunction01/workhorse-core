@@ -28,6 +28,17 @@ carries the inline class plus a pointer to
 `docs/supervision-rules.md`, and the full generic text
 lives in this repo at `docs/supervision-rules.md`.
 
+## Synced harness bindings
+
+The harness folder is a second synced set, by the same
+mechanism and the same discipline: `harness/capabilities.json`
+(the capability vocabulary), `harness/<id>/binding.json` (one
+binding per harness), and the two docs rendered from them,
+`harness/README.md` and `harness/connectors.md`. The starter
+validates the bindings and renders the docs; this repo
+carries byte-identical copies and edits none of them in
+place.
+
 ## Restatements retire into pointers
 
 The workbench's former six-file `context/` set

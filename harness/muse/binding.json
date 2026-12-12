@@ -1,0 +1,51 @@
+{
+  "id": "muse",
+  "display": "Muse",
+  "version": 1,
+  "skill_format": "manifest",
+  "flag_tokens": [
+    "Muse"
+  ],
+  "tool_prefixes": [
+    "muse."
+  ],
+  "capabilities": {
+    "file.read": {
+      "form": "tool",
+      "name": "muse.read"
+    },
+    "file.write": {
+      "form": "tool",
+      "name": "muse.write"
+    },
+    "file.edit": {
+      "form": "tool",
+      "name": "muse.edit"
+    },
+    "shell.exec": {
+      "form": "tool",
+      "name": "muse.exec"
+    },
+    "file.present": {
+      "form": "markup",
+      "text": "an attachment line: `![<name>](sandbox://workspace/<path>)`"
+    },
+    "options.offer": {
+      "form": "tool",
+      "name": "muse.create_options"
+    },
+    "connector.find": {
+      "form": "tool",
+      "name": "muse.connector_search"
+    },
+    "skill.find": {
+      "form": "tool",
+      "name": "muse.skill_search"
+    }
+  },
+  "connectors": [
+    "The GitHub connector for reading and working with\n  repositories, files, issues and pull requests when the\n  codebase lives on GitHub.",
+    "Use `muse.connector_search` to find other connectors and\n  `muse.skill_search` to find related skills.",
+    "If nothing here fits, look on the web for a maintained API\n  or MCP server and set it up with the harness's\n  custom-connector setup skill, or build a custom connector."
+  ]
+}
