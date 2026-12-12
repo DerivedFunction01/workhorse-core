@@ -284,15 +284,24 @@ and the container overlay the host's.
   workspace) by the guard below plus prune discipline
   (`docker system df` / `docker system prune`), not by a hard cap.
 - **Guard:** `disk-guard.sh` in the template, on a 15-minute WSL
-  cron — it sums the instance folder's storage against the
+  cron — it sums the instance's whole footprint against the
   assigned cap: warns at total−8 GB, stops the workspace container
   at the total (thresholds read from the instance `.env`). The
-  measure is the folder itself and reads no host-drive paths, so
-  the guard works the same on a pure-Linux host. On Windows
-  this is the primary enforcement for the Docker share, not a
-  backstop. Docker Desktop's Resource Saver (Settings > Resources)
-  additionally idles Docker's own CPU/RAM when no container is
-  running; it does not bound disk.
+  footprint is the instance folder plus the container backend's
+  data file where the backend keeps one outside the folder: on
+  the WSL / Docker Desktop backend the containers' writable
+  layers live in `docker_data.vhdx`, whose physical size
+  `docker system df` under-reports by orders of magnitude (it
+  accounts live objects, not the file — MSI 2026-12-12: system
+  df 1.768 GB against a 701.9 GB file while a folder-only guard
+  watched the folder cross its cap and the host drive filled
+  past the allowance). setup.sh writes the data file's path
+  into the instance `.env` (`DISK_GUARD_VHDX`) when it finds
+  one; with none configured, the measure is the folder alone.
+  On Windows this is the primary enforcement for the Docker
+  share, not a backstop. Docker Desktop's Resource Saver
+  (Settings > Resources) additionally idles Docker's own
+  CPU/RAM when no container is running; it does not bound disk.
 - `/tmp` in the workspace container is a 2G tmpfs (inside the Docker
   cap): temp files cannot fill the host disk and vanish on removal.
 - `/dev/shm` is 2G (`shm_size` in compose), not the 64M Docker

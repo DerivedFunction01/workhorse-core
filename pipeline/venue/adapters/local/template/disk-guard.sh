@@ -1,12 +1,19 @@
 #!/bin/bash
 # Host-side guard for the instance's total disk budget: the sum of
-# the instance folder's storage against the assigned cap (WARN and
-# STOP thresholds from the instance .env). The measure is the folder
-# itself, so the guard is host-OS-agnostic — it reads no host-drive
-# paths and works the same on a pure-Linux host. The workspace image
-# inside the folder is a hard cap; Docker storage has no hard cap on
-# the host's container backend, so at STOP the guard stops the workspace
-# container before the instance's growth threatens the host disk.
+# the instance's whole footprint against the assigned cap (WARN and
+# STOP thresholds from the instance .env). The footprint is the
+# instance folder PLUS the container backend's data file where the
+# backend keeps one: on the WSL / Docker Desktop backend the
+# containers' writable layers — the job trees included — live in
+# docker_data.vhdx, outside the folder, and `docker system df`
+# under-reports that estate by orders of magnitude (it accounts
+# live objects, not the physical file: specimen MSI 2026-12-12,
+# system df 1.768 GB against a 701.9 GB vhdx, while the guard
+# watched only the folder and the host drive filled past the
+# allowance). setup.sh writes the backend data file's path into
+# the instance .env (DISK_GUARD_VHDX) when it finds one; with no
+# path configured the measure is the folder alone, the form for
+# backends whose storage stands inside the folder.
 # Cron: */15 * * * *  <instance>/disk-guard.sh
 set -u
 # Argument surface: none. This is the vendored
@@ -38,19 +45,39 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 if [ -f "$DIR/.env" ]; then
   DISK_WARN_GB="${DISK_WARN_GB:-$(grep -oP '^DISK_WARN_GB=\K.+' "$DIR/.env" || true)}"
   DISK_STOP_GB="${DISK_STOP_GB:-$(grep -oP '^DISK_STOP_GB=\K.+' "$DIR/.env" || true)}"
+  DISK_GUARD_VHDX="${DISK_GUARD_VHDX:-$(grep -oP '^DISK_GUARD_VHDX=\K.+' "$DIR/.env" || true)}"
 fi
 WARN_GB="${DISK_WARN_GB:-120}"
 STOP_GB="${DISK_STOP_GB:-128}"
 LOG="$DIR/disk-guard.log"
 
-total_kb=$(du -sk "$DIR" 2>/dev/null | cut -f1); total_kb=${total_kb:-0}
-docker_bytes=$(docker system df --format '{{.Size}}' 2>/dev/null | head -1)
+folder_kb=$(du -sk "$DIR" 2>/dev/null | cut -f1); folder_kb=${folder_kb:-0}
+# The backend data file's physical size is the host truth for
+# the container estate: the file's length is its allocated
+# footprint, including blocks freed inside the guest but not
+# yet reclaimed by compaction — the allowance binds what the
+# host actually carries, not what the guest accounts.
+vhdx_kb=0
+vhdx_face="none"
+if [ -n "${DISK_GUARD_VHDX:-}" ]; then
+  vhdx_face=""
+  for vhdx_path in $DISK_GUARD_VHDX; do
+    if [ -f "$vhdx_path" ]; then
+      vhdx_bytes=$(stat -c %s "$vhdx_path" 2>/dev/null || echo 0)
+      vhdx_kb=$(( vhdx_kb + vhdx_bytes / 1024 ))
+      vhdx_face="${vhdx_face}${vhdx_path##*/} "
+    else
+      vhdx_face="${vhdx_face}missing:${vhdx_path##*/} "
+    fi
+  done
+fi
+total_kb=$(( folder_kb + vhdx_kb ))
 total_gb=$(( total_kb / 1024 / 1024 ))
 stamp=$(date -Is)
 
 if [ "$total_gb" -ge "$STOP_GB" ]; then
-  echo "$stamp STOP folder=${total_kb}K docker-system-df=${docker_bytes:-?} total=${total_gb}G >= ${STOP_GB}G" >> "$LOG"
+  echo "$stamp STOP folder=${folder_kb}K vhdx=${vhdx_kb}K (${vhdx_face}) total=${total_gb}G >= ${STOP_GB}G" >> "$LOG"
   (cd "$DIR" && docker compose stop ubuntu) >> "$LOG" 2>&1
 elif [ "$total_gb" -ge "$WARN_GB" ]; then
-  echo "$stamp WARN folder=${total_kb}K docker-system-df=${docker_bytes:-?} total=${total_gb}G >= ${WARN_GB}G" >> "$LOG"
+  echo "$stamp WARN folder=${folder_kb}K vhdx=${vhdx_kb}K (${vhdx_face}) total=${total_gb}G >= ${WARN_GB}G" >> "$LOG"
 fi
