@@ -377,7 +377,8 @@ def _reap_pass(colab, repo: Path, now_dt: datetime | None = None, gate: GateScop
     gate (see the phase itself); then the pulse phase dials
     every kept record's cadenced kernel pulse — and, on a
     probe pass, each due pending record's one gate probe
-    pulse — also unconditionally (see the phase itself); then
+    pulse, and every local record's cadenced SSH-probe
+    stamp — also unconditionally (see the phase itself); then
     the furniture phases (per-record identity/keepalive, the
     deferred keepalive launches, the listener census) run
     under the budget's remaining time, skipping-and-reporting
@@ -538,6 +539,44 @@ def _reap_pass(colab, repo: Path, now_dt: datetime | None = None, gate: GateScop
             continue
         else:
             _reap_pulse(colab, repo, cfg, rec, entry, now_dt)
+    # Local-venue pulse, in the pulse phase with the kernel
+    # pulses: the local venue's pulse verdict is its SSH
+    # probe, and this pass is the one periodic writer that
+    # visits local records — stamp the verdict here, on a
+    # fresh load (the pulse discipline above), at the
+    # keepalive pulse cadence. The stamp is the venue's own
+    # liveness evidence for the checker; the pass still
+    # never classifies or reaps the record. A stamp failure
+    # leaves the record unstamped — the checker's
+    # pulse-stale reading stays the report. The leg stood
+    # at the pass's tail behind the budget-gated furniture
+    # until this move: on passes whose furniture burned
+    # the cycle budget against slow channels the tail was
+    # never reached, so the local stamps starved while the
+    # venues answered their probes in seconds (specimen:
+    # local-main, 2026-12-12 — probes cached true while
+    # the record's stamp froze at 16:01:54Z and the
+    # checker convicted pulse-stale at 2,466 s). Ungated
+    # like the rest of the phase: its cost is a cached
+    # probe and a file stamp.
+    for rec in recs:
+        if (rec.get("venue") or foundation.VENUE) != "local":
+            continue
+        try:
+            pulse_every = float(cfg.get("keepalive", {}).get("pulse_seconds", 600))
+            last_pulse = rec.get("last_pulse_at")
+            due = last_pulse is None or (now_dt - foundation.parse_dt(last_pulse)).total_seconds() >= pulse_every
+            if not due:
+                continue
+            probed = local_venue.probe_for_record(repo, rec, now_dt=now_dt)
+            if probed is None:
+                continue
+            fresh_rec = records.load_record(repo, rec["session"]) or rec
+            fresh_rec["last_pulse_at"] = now_dt.isoformat()
+            fresh_rec["last_pulse_result"] = "ok" if probed else "unreachable"
+            records.save_record(repo, fresh_rec)
+        except Exception:  # noqa: BLE001
+            pass
     launch_requests = []
     for rec, entry in kept_pairs:
         if not budget.check(f"furniture:{rec['session']}"):
@@ -572,34 +611,6 @@ def _reap_pass(colab, repo: Path, now_dt: datetime | None = None, gate: GateScop
             continue
         try:
             listeners.maybe_collect(colab, repo, rec, now_dt)
-        except Exception:  # noqa: BLE001
-            pass
-    # Local-venue pulse: the local venue's pulse verdict is its
-    # SSH probe, and this pass is the one periodic writer that
-    # visits local records — stamp the verdict here, on a fresh
-    # load (the pulse discipline above), at the keepalive pulse
-    # cadence. The stamp is the venue's own liveness evidence
-    # for the checker; the pass still never classifies or reaps
-    # the record. A stamp failure leaves the record unstamped —
-    # the checker's pulse-stale reading stays the report.
-    for rec in recs:
-        if (rec.get("venue") or foundation.VENUE) != "local":
-            continue
-        if not budget.check(f"local-pulse:{rec['session']}"):
-            continue
-        try:
-            pulse_every = float(cfg.get("keepalive", {}).get("pulse_seconds", 600))
-            last_pulse = rec.get("last_pulse_at")
-            due = last_pulse is None or (now_dt - foundation.parse_dt(last_pulse)).total_seconds() >= pulse_every
-            if not due:
-                continue
-            probed = local_venue.probe_for_record(repo, rec, now_dt=now_dt)
-            if probed is None:
-                continue
-            fresh_rec = records.load_record(repo, rec["session"]) or rec
-            fresh_rec["last_pulse_at"] = now_dt.isoformat()
-            fresh_rec["last_pulse_result"] = "ok" if probed else "unreachable"
-            records.save_record(repo, fresh_rec)
         except Exception:  # noqa: BLE001
             pass
     top = results[0] if len(results) == 1 else None
