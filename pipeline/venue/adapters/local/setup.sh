@@ -124,7 +124,7 @@ chmod +x "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh"
 # anyone. Their consumers are unaffected — the image build and
 # the in-image entrypoint run as root, and the disk guard's cron
 # installs in root's crontab below for the same reason.
-chmod a-r "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh"
+chmod a-r "$TARGET/disk-guard.sh"
 
 # The container backend's data file, where the backend keeps
 # one outside the instance folder (the WSL / Docker Desktop
