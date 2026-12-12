@@ -3,7 +3,7 @@
 The coding skills (`skills/coding_plan/`,
 `skills/coding_implementation/`, `skills/coding_compaction/`)
 work against external services through whatever connectors
-the agent's harness provides. This file is the host-side
+the agent's harness provides. This file is the Muse-side
 binding those skills point at; another harness substitutes
 its own service integrations for the same roles.
 
