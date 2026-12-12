@@ -354,11 +354,11 @@ class CensusTests(unittest.TestCase):
         for row in registry.programmes():
             self.assertEqual(directory.validate_programme_row(row), [])
         # The binding sections seed from the fictional
-        # fixture: one agent-platform harness on a cli
-        # transport, one dumb-machine on a webhook, three
-        # broker modes, one watch target — all valid, all
-        # resolving by exact id.
-        self.assertEqual(len(registry.harnesses()), 2)
+        # fixture: agent-platform harnesses on cli and
+        # stdout transports, one dumb-machine on a webhook,
+        # three broker modes, one watch target — all valid,
+        # all resolving by exact id.
+        self.assertEqual(len(registry.harnesses()), 3)
         self.assertEqual(len(registry.brokers()), 3)
         self.assertEqual(len(registry.watch_targets()), 1)
         for row in registry.harnesses():
@@ -381,6 +381,13 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(
             bindings.author_identity_for(registry, "example-agent"),
             {"label": "Agent", "role": "agent"})
+        routine = bindings.harness_for(registry,
+                                       "example-routine-agent")
+        self.assertEqual(routine["kind"], "agent-platform")
+        self.assertEqual(
+            bindings.send_transport_for(registry,
+                                        "example-routine-agent"),
+            {"mode": "stdout"})
         hook = bindings.harness_for(registry, "cron-hook")
         self.assertEqual(hook["kind"], "dumb-machine")
         self.assertEqual(
