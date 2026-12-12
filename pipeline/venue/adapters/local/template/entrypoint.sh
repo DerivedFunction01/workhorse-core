@@ -37,8 +37,13 @@ fi
 # the instance's key and the pinned host keys are mounted read-only
 # at /run/secrets (setup.sh places them in the instance folder),
 # and the agent's git config is rewritten to match — a container
-# rebuild never strands jobs without clone auth.
-if [ -s /run/secrets/id_venue ] && [ -f /run/secrets/known_hosts_venue ]; then
+# rebuild never strands jobs without clone auth. The -f test on
+# id_venue is load-bearing: a missing host-side key file makes
+# Docker create a DIRECTORY at the bind source, a directory passes
+# a bare -s test, and the cp below then refuses it under set -e —
+# an absent optional secret must skip the plant, never kill the
+# start (MSI reinstall, 2026-12-11).
+if [ -f /run/secrets/id_venue ] && [ -s /run/secrets/id_venue ] && [ -f /run/secrets/known_hosts_venue ]; then
   AGENT_HOME="$(getent passwd agent | cut -d: -f6)"
   cp /run/secrets/id_venue "$AGENT_HOME/.ssh/id_venue"
   cp /run/secrets/known_hosts_venue "$AGENT_HOME/.ssh/known_hosts_venue"
