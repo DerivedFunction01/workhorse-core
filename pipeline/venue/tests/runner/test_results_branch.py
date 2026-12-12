@@ -242,7 +242,7 @@ def test_fire_verdict_against_fake_origin(tmp_path):
     undeclared = {"venue": "colab"}
     assert form.results_fire_error(undeclared, "results-program:lane-02", repo=tmp_path, repo_registry=FakeRegistry) is None
     err = form.results_fire_error(undeclared, "other-program:lane-01", repo=tmp_path, repo_registry=FakeRegistry)
-    assert "declares no results branch" in err and "the pull form is retired for new fires" in err
+    assert "declares no results branch" in err and "the pull form is never taken undeclared" in err
     heads = _heads(origin)
     form.origin_heads = lambda _url: (heads + [f"x{i}" for i in range(form.RESULTS_HEAD_CAP)], None)
     err = form.results_fire_error({"venue": "colab", "results": {"repo": "results-repo", "branch": "results/other"}}, "results-program:lane-02", repo=tmp_path, repo_registry=FakeRegistry)
@@ -751,7 +751,7 @@ def test_preclaim_caller_resolution(tmp_path):
         assert preclaim.results_preclaim_error({"venue": "colab"}, ["job-name", "--caller", "results-program:lane-02"], None, repo=tmp_path) is None
         # (c) no caller anywhere: the standing refusal.
         err = preclaim.results_preclaim_error({"venue": "colab"}, args, None, repo=tmp_path)
-        assert "declares no results branch" in err and "the pull form is retired for new fires" in err
+        assert "declares no results branch" in err and "the pull form is never taken undeclared" in err
         # (d) the manifest's caller names a program
         # with no default standing: the standing
         # refusal, naming that program.

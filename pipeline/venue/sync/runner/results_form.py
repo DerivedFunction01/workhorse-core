@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
-"""The results-branch form (owner ruling): a
-run's declared outputs return on a dedicated branch of the
-job's home repo, pushed venue-side to origin, and consumers
-fetch them from origin. The colab CLI download/exec pull
-back to this machine is retired as the results route.
+"""The results forms (owner ruling): a run's
+declared outputs return by the route its manifest
+declares. In the branch form they return on a dedicated
+branch of the job's home repo, pushed venue-side to
+origin, and consumers fetch them from origin. In the
+declared-pull form (results {route: "pull"}) no branch
+is published: the outputs collect through the pull
+channel into the local results store, and the run's
+facts live on its record. The colab CLI download/exec
+pull back to this machine is retired as the route an
+undeclared fire takes — it stands only where a manifest
+declares it, and for the pre-ruling fired class below.
 
 The declaration mirrors the branch-transport declaration's
 shapes, one level over: the manifest names a results
@@ -21,9 +28,14 @@ results {branch} — and its repo resolves at fire time
 from untracked material: the job's home repo, the
 registry entry whose local path (or origin) is the
 checkout this venue tree stands in. Home is a property
-of the job's tree, not of the caller, so the shared
-job-zero fired by every program lands its report on its
-own repo's branch whoever fires it. A declaration that
+of the job's tree, not of the caller: a branch
+declaration lands on the declaring job's own home
+origin, never on another repo's, and no standing
+declaration in this tree names a branch on the
+workhorse origin — the machinery's own jobs (the
+plant, job zero) declare the pull route, and a
+program's branch lands on that program's own origin
+or does not stand. A declaration that
 still carries a repo field (an untracked or legacy
 manifest) resolves as declared; a branch-only declaration
 whose home does not resolve refuses, named — it never
@@ -666,8 +678,9 @@ def results_fire_error(job, caller, *, repo, repo_registry) -> "str | None":
         return (
             f"results: the manifest declares no results branch and no program default stands "
             f"for {program} — name results {{branch}} on the manifest (its repo resolves "
-            "from the job's home repo in the repos registry) or stand the "
-            "program default in the repos registry; the pull form is retired for new fires"
+            "from the job's home repo in the repos registry), declare the pull route "
+            "itself (results {route: \"pull\"}), or stand the program default in the "
+            "repos registry; the pull form is never taken undeclared"
         )
     if decl["repo"] == home:
         deny_err = manifest_denylist_error(job, repo)
