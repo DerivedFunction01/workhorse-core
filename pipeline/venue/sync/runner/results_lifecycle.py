@@ -48,14 +48,19 @@ def _settled_epoch(rec) -> "float | None":
     """A branch-naming record's settled face, as an epoch:
     its verification stamp, or — for a run whose push
     failed terminally — its terminal stamp, the absence
-    being its settled fact. None when the record's results
-    face stands unsettled (a terminal run whose collection
-    was never verified and never failed named)."""
+    being its settled fact. The push-failed face stands
+    either on the record's error (the verdict-failed
+    path) or on the results stamp's own push_outcome
+    (the payload-failed path, whose record error is the
+    payload's and whose verification now runs at settle
+    too). None when the record's results face stands
+    unsettled (a terminal run whose collection was never
+    verified and never failed named)."""
     stamp = rec.get("results") or {}
     verified = epoch(stamp.get("verified_at"))
     if verified is not None:
         return verified
-    if "results-push-failed" in str(rec.get("error") or ""):
+    if "results-push-failed" in str(rec.get("error") or "") or stamp.get("push_outcome") == "push-failed":
         return epoch(rec.get("finished_at")) or epoch(rec.get("terminal_event_at"))
     return None
 
@@ -213,6 +218,27 @@ def _git_env(url) -> "tuple[dict | None, str | None]":
     return env, None
 
 
+def _delete_branch(clone_url, branch) -> "tuple[str, str | None]":
+    """The retirement act for one branch: delete it from
+    origin on the act's explicit ssh wiring. Returns
+    (action, error): ("retired", None) or
+    ("retire-failed", the named cause). One home for
+    the act — the cadence pass and the settle-time
+    retirement both ride it."""
+    env, wiring_err = _git_env(clone_url)
+    if wiring_err is not None:
+        return "retire-failed", wiring_err
+    try:
+        r = subprocess.run(
+            ["git", "push", clone_url, "--delete", branch],
+            capture_output=True, text=True, timeout=300, env=env)
+        if r.returncode == 0:
+            return "retired", None
+        return "retire-failed", (r.stderr or "").strip()[-200:]
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return "retire-failed", f"{type(exc).__name__}: {exc}"
+
+
 def retire_due_branches() -> list:
     """The actuation surface's pass: compute the due set
     over the standing records and delete each due branch
@@ -224,23 +250,59 @@ def retire_due_branches() -> list:
     findings = []
     for due in retirement_due(_all_records()):
         finding = {"branch": due["branch"], "repo": due["repo"], "runs": due["runs"]}
-        env, wiring_err = _git_env(due["clone_url"])
-        if wiring_err is not None:
-            finding["action"] = "retire-failed"
-            finding["error"] = wiring_err
-            findings.append(finding)
-            continue
-        try:
-            r = subprocess.run(
-                ["git", "push", due["clone_url"], "--delete", due["branch"]],
-                capture_output=True, text=True, timeout=300, env=env)
-            if r.returncode == 0:
-                finding["action"] = "retired"
-            else:
-                finding["action"] = "retire-failed"
-                finding["error"] = (r.stderr or "").strip()[-200:]
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            finding["action"] = "retire-failed"
-            finding["error"] = f"{type(exc).__name__}: {exc}"
+        action, error = _delete_branch(due["clone_url"], due["branch"])
+        finding["action"] = action
+        if error is not None:
+            finding["error"] = error
         findings.append(finding)
     return findings
+
+
+# Branches the settle-time retirement never touches:
+# the plant-key branch stands with its prior ruled
+# reason (it carries the plant for future sessions —
+# its readers are future runs by design).
+SETTLE_EXCLUDED_BRANCHES = {"results/plant-github-key"}
+
+
+def retire_branch_at_settle(rec) -> "dict | None":
+    """The settle-time retirement (the transport cure):
+    when a run's finalize has verified its results and
+    its delivery has consumed it, the branch it stands
+    on retires as part of the settle — once every record
+    naming the branch is terminal, its results face
+    settled, and consumed (collected_at standing). A
+    branch with a live reader or an unconsumed run is
+    untouched; the cadence pass above remains the
+    backstop for branches whose settle predates the
+    cure or whose consumption lands through the
+    evidence path. Returns the finding {branch, repo,
+    runs, action, error?} when it acted, else None."""
+    stamp = rec.get("results")
+    if not isinstance(stamp, dict) or stamp.get("route") != "branch":
+        return None
+    branch = stamp.get("branch")
+    if not branch or branch in SETTLE_EXCLUDED_BRANCHES:
+        return None
+    repo = stamp.get("repo")
+    group = []
+    for other in _all_records():
+        ostamp = other.get("results")
+        if not isinstance(ostamp, dict) or ostamp.get("route") != "branch":
+            continue
+        if ostamp.get("repo") == repo and ostamp.get("branch") == branch:
+            group.append(other)
+    if not group:
+        return None
+    for other in group:
+        if other.get("state") not in TERMINAL_STATES:
+            return None
+        if _settled_epoch(other) is None:
+            return None
+        if not other.get("collected_at"):
+            return None
+    action, error = _delete_branch(stamp.get("clone_url"), branch)
+    finding = {"branch": branch, "repo": repo, "runs": [o["run_id"] for o in group], "action": action}
+    if error is not None:
+        finding["error"] = error
+    return finding
