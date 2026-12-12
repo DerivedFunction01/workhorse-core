@@ -567,6 +567,21 @@ def test_orphan_advisory_names_the_adopt_verb(tmp_path, monkeypatch, capsys):
     assert "no lease record (orphaned)" in err and "bin/venue-lease adopt alpha" in err
 
 
+def test_orphan_advisory_silent_when_record_stands_under_rotation_name(tmp_path, monkeypatch, capsys):
+    """The bare-name defect (compiler successor 10's resolution,
+    2026-12-11): the advisory resolved the name exactly, so a
+    lease standing under its rotation name read as no record and
+    a healthy lease drew a false orphan note naming adoption as
+    the cure. The advisory resolves the lineage's live record —
+    a bare name whose rotation record stands draws no note."""
+    monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
+    monkeypatch.delenv("VENUE_CALLER", raising=False)
+    _plant_record(tmp_path, "alpha-r1234567890", "2026-11-08T12:00:00+00:00")
+    fake = FakeRun(rc=0)
+    assert run_main(monkeypatch, fake, ["-s", "alpha", "echo", "hi"], tmp_path) == 0
+    assert "orphaned" not in capsys.readouterr().err
+
+
 # --- Detached registration (E8) and local waits (E13) ---
 
 

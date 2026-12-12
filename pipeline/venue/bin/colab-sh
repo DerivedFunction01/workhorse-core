@@ -238,7 +238,7 @@ def orphan_advisory(session: str) -> None:
     job path. Name the state and the verb that routes it back;
     the attach itself proceeds. Best-effort, stderr only."""
     try:
-        if _lease_module().load_record(REPO, session) is None:
+        if _lease_module().resolve_session_record(REPO, session) is None:
             print(
                 f"colab-sh: note: session {session!r} is live but has no lease record (orphaned) — "
                 f"it sits outside lease governance; adopt it with: bin/venue-lease adopt {session}",
@@ -398,8 +398,9 @@ def _register_detached(session: str, did: str, caller: str | None, started_at: s
             "id": did, "session": session, "caller": caller, "state": "running",
             "exit_code": None, "started_at": started_at, "finished_at": None,
         })
-        rec = lease.load_record(REPO, session)
-        if rec is not None:
+        resolved = lease.resolve_session_record(REPO, session)
+        if resolved is not None:
+            rec = resolved["record"]
             jobs = rec.setdefault("jobs", [])
             if f"detached:{did}" not in jobs:
                 jobs.append(f"detached:{did}")
@@ -414,10 +415,12 @@ def _mark_detached_terminal(session: str, did: str, state: str, exit_code) -> No
         marked = lease.syncclaims.mark_detached_terminal(REPO, did, state, exit_code)
         if marked is None:
             return  # another machine's launch: not ours to unregister
-        rec = lease.load_record(REPO, session)
-        if rec is not None and f"detached:{did}" in (rec.get("jobs") or []):
-            rec["jobs"] = [j for j in rec["jobs"] if j != f"detached:{did}"]
-            lease.save_record(REPO, rec)
+        resolved = lease.resolve_session_record(REPO, session)
+        if resolved is not None:
+            rec = resolved["record"]
+            if f"detached:{did}" in (rec.get("jobs") or []):
+                rec["jobs"] = [j for j in rec["jobs"] if j != f"detached:{did}"]
+                lease.save_record(REPO, rec)
     except Exception:  # noqa: BLE001
         pass
 
