@@ -121,10 +121,15 @@ for f in Dockerfile docker-compose.yml entrypoint.sh disk-guard.sh runs-guard.sh
 done
 chmod +x "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh"
 # Non-readable form for the generated scripts: no read bit for
-# anyone. Their consumers are unaffected — the image build and
-# the in-image entrypoint run as root, and the disk guard's cron
-# installs in root's crontab below for the same reason.
-chmod a-r "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh"
+# anyone. The disk guard's only consumer is the host cron, which
+# installs in root's crontab below, so its form is safe. The
+# entrypoint is NOT stripped: it is a build-context input, and
+# the docker CLI streams the context as the invoking user — an
+# owner-unreadable file ships to the builder empty, and the
+# image's /entrypoint.sh lands at 0 bytes (the container then
+# exits 0 silently in a restart loop; measured on the MSI
+# install, 2026-12-11). A build input stays readable.
+chmod a-r "$TARGET/disk-guard.sh"
 
 # Instance files: .env is the only place the key and limits live.
 {
