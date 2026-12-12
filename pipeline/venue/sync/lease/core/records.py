@@ -192,7 +192,15 @@ def load_record(repo: Path, session: str | None = None) -> dict | None:
 # (results/detached/<id>.json) exists and is non-terminal.
 # The state vocabularies are the consumers' own: the runner's
 # terminal states for runs, and a detached record is live only
-# in its running state with no finish stamp.
+# in its running state with no finish stamp. A backing record
+# that names a different session is that session's work, never
+# this one's: a registration carried across a renewal onto a
+# successor generation's record otherwise counts forever when
+# its own generation died before its finish was written (the
+# 24 detached registrations carried on teal r1797077631 read
+# as 24 tenants while the sampler read the session idle,
+# pids 0). detached_activity already filters by session; the
+# projection now does too, on both legs.
 
 RUN_NONTERMINAL_STATES = ("starting", "running", "polling")
 DETACHED_LIVE_STATES = ("running",)
@@ -239,7 +247,7 @@ def detached_activity(repo: Path, session: str) -> str | None:
     return latest
 
 
-def job_entry(repo: Path, job_id: str) -> dict | None:
+def job_entry(repo: Path, job_id: str, session: str | None = None) -> dict | None:
     """One registration resolved against its backing record:
     {id, kind, state, started_at} while the backing record
     exists and is non-terminal, else None (pruned). A backing
@@ -247,7 +255,13 @@ def job_entry(repo: Path, job_id: str) -> dict | None:
     never dead — and the registration stands with state
     "unknown". A registration with no backing-record kind (a
     bare name that is neither a run id nor `detached:<id>`)
-    resolves against the runs directory like any run id."""
+    resolves against the runs directory like any run id.
+    When the lease record's session is given, a backing
+    record that names a different session is pruned: it is
+    that session's work, and a finish its own generation
+    died before writing must not make it this session's
+    tenant forever. A backing with no session named falls
+    through to the state checks, as before."""
     if not isinstance(job_id, str):
         return None
     if job_id.startswith("detached:"):
@@ -255,6 +269,8 @@ def job_entry(repo: Path, job_id: str) -> dict | None:
         det, exists = detached_backing(repo, det_id)
         if det is None:
             return {"id": job_id, "kind": "detached", "state": "unknown", "started_at": None} if exists else None
+        if session is not None and det.get("session") not in (None, session):
+            return None
         if det.get("finished_at"):
             return None
         state = det.get("state", "running")
@@ -264,6 +280,8 @@ def job_entry(repo: Path, job_id: str) -> dict | None:
     run, exists = run_backing(repo, job_id)
     if run is None:
         return {"id": job_id, "kind": "run", "state": "unknown", "started_at": None} if exists else None
+    if session is not None and run.get("session") not in (None, session):
+        return None
     state = run.get("state")
     if state not in RUN_NONTERMINAL_STATES:
         return None
@@ -278,7 +296,7 @@ def live_jobs(repo: Path, rec: dict) -> list[dict]:
     the reap's idle test — reads this, never the raw list."""
     out = []
     for job_id in rec.get("jobs") or []:
-        entry = job_entry(repo, job_id)
+        entry = job_entry(repo, job_id, session=rec.get("session"))
         if entry is not None:
             out.append(entry)
     return out
