@@ -53,7 +53,11 @@ The pins, by leg:
   results stamp — the pre-ruling fired exception class)
   collects under the pull it was fired in; a post-landing
   fire without a declaration stamps the program default
-  branch, route "branch", never the pull route.
+  branch, route "branch", never the pull route; a fire
+  whose manifest declares the pull route (results
+  {route: "pull"}) stamps route "pull" with no push
+  spec and collects under the pull on its own
+  declaration.
 - the lifecycle: a branch retires only when every record
   naming it is terminal with its results face settled,
   past the grace.
@@ -122,6 +126,47 @@ def test_branch_name_and_declaration_shapes(tmp_path):
     assert form.parse_results({"results": {"branch": "b"}}) == {"repo": None, "branch": "b"}
     assert form.parse_results({"results": {"repo": "r"}}) is None
     assert form.parse_results({}) is None
+
+
+def test_declared_pull_form(tmp_path):
+    """The declared-pull form (owner 2026-12-12, the plant
+    commission): a manifest may declare the pull route
+    itself — results {route: "pull"}, no branch, no repo —
+    and then nothing is published for the run. The form
+    parses, resolves on its face (no home, no default),
+    passes the fire verdict without touching the registry
+    or origin, and stamps route "pull" with no push_spec,
+    so the launch stamp carries no venue-side publisher
+    and the collector takes the standing pull. A route
+    standing beside a branch/repo, or naming anything but
+    "pull", refuses named."""
+    mods = load_pkg(tmp_path)
+    form = mods["results_form"]
+    job = {"venue": "colab", "results": {"route": "pull"}}
+    assert form.results_error(job) is None
+    assert form.parse_results(job) == {"route": "pull"}
+    decl, source = form.resolve_results(job, "panel", REGISTRY)
+    assert decl == {"route": "pull"} and source == "declared"
+    # A declared pull wins over a program default standing
+    # for the caller, and resolves with no home at all.
+    decl, source = form.resolve_results(job, "results-program:lane-02", REGISTRY, home_repo=None)
+    assert decl == {"route": "pull"} and source == "declared"
+
+    class ExplodingRegistry:
+        @staticmethod
+        def load_local_registry(_root):
+            raise AssertionError("the declared-pull fire verdict reads no registry")
+
+    assert form.results_fire_error(job, "panel", repo=tmp_path, repo_registry=ExplodingRegistry) is None
+    rec = {"run_id": "pull-run"}
+    form.stamp_results_pull(rec, source)
+    assert rec["results"] == {"route": "pull", "source": "declared"}
+    assert form.results_route(rec) == "pull"
+    both = {"venue": "colab", "results": {"route": "pull", "branch": BRANCH}}
+    assert "name one form" in form.results_error(both)
+    assert form.parse_results(both) is None
+    assert "must be \"pull\"" in form.results_error({"venue": "colab", "results": {"route": "branch", "branch": BRANCH}})
+    assert "must be \"pull\"" in form.results_error({"venue": "colab", "results": {"route": 7}})
 
 
 def test_cap_verdict_and_grouped_share(tmp_path):
