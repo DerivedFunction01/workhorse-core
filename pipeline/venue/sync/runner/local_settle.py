@@ -80,7 +80,7 @@ def _local_starting_launch_test(rec: dict) -> dict | None:
         if confirm.get("root_pid") is not None and rec.get("root_pid") is None:
             rec["root_pid"] = confirm["root_pid"]
         rec.update(state="running", launch_confirmed_at=_foundation().now())
-        _records().save_record(rec)
+        _records().save_collector_evidence(rec, rec.get("caller"))
         return None
     if confirm.get("verdict") != "absent":
         return None
@@ -125,7 +125,7 @@ def _local_stale_running_test(rec: dict) -> dict | None:
         if confirm.get("root_pid") is not None and rec.get("root_pid") is None:
             rec["root_pid"] = confirm["root_pid"]
         rec["launch_confirmed_at"] = _foundation().now()
-        _records().save_record(rec)
+        _records().save_collector_evidence(rec, rec.get("caller"))
         return None
     if confirm.get("verdict") != "absent":
         return None

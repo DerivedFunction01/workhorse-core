@@ -11,7 +11,7 @@ import time
 from datetime import datetime, timezone
 
 from .foundation import JOBS, REPO, RUNS, colab, epoch, now, transfer
-from .records import TERMINAL_STATES, mark_terminal, register_terminal_hook, save_record
+from .records import TERMINAL_STATES, mark_terminal, register_terminal_hook, save_collector_evidence, save_record
 from .results_form import results_route
 
 
@@ -530,7 +530,7 @@ def finalize_run(rec: dict, job: dict, session: str, remote_out: str, reader_sta
     if present_uncollected and hold:
         rec["collection_pending"] = sorted(present_uncollected)
         rec.setdefault("collection_since", now())
-        save_record(rec)
+        save_collector_evidence(rec, rec.get("caller"))
         result = {"run_id": rec["run_id"], "state": "collecting", "collection_pending": sorted(present_uncollected), "pulled": pulled}
         if missing:
             result["missing_outputs"] = missing
@@ -628,7 +628,7 @@ def _refinalize_collection(rec: dict, session: str) -> None:
         rec["missing_outputs"] = still_missing
     else:
         rec.pop("missing_outputs", None)
-    save_record(rec)
+    save_collector_evidence(rec, rec.get("caller"))
 
 
 def _reoffer_contended(terminal_rec: dict) -> None:

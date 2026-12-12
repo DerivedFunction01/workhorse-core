@@ -29,7 +29,7 @@ from .manifest_shape import heartbeat_max_age_of, heartbeat_of, manifest_entry_p
 from .payload_clone import drive_payload_leg, parse_payload_sources, payload_leg_face, transfer_leg_face
 from .pull import finalize_run, pull_outputs, results_route
 from .reader import _absence_grace_s, _launch_age_s, read_reader, register_poll_failure, write_reader
-from .records import mark_terminal, save_record, stamp_collector, stamp_consumption
+from .records import mark_terminal, save_collector_evidence, save_record, stamp_collector, stamp_consumption
 from .warnings import name_warnings
 
 
@@ -109,7 +109,7 @@ def execute(ctx: dict) -> int:
     # write never kills the window; beat.py carries the
     # semantics, the transient classes, and the clock's
     # pricing.
-    _beat = LaunchBeat(rec, save_record, _daemon_log_line)
+    _beat = LaunchBeat(rec, lambda r: save_collector_evidence(r, r.get("caller")), _daemon_log_line)
 
     try:
         if not use_lease:
@@ -412,7 +412,7 @@ def execute(ctx: dict) -> int:
             name for name in job.get("outputs") or [] if isinstance(name, str)
         ]
         rec.update(state="running", remote_out=remote_out, launch_session=session, extra_args=extra_args, launch_phase="launching", timeout_s=timeout_s_of(job), heartbeat=heartbeat_of(job), heartbeat_max_age_s=heartbeat_max_age_of(job))
-        save_record(rec)
+        save_collector_evidence(rec, rec.get("caller"))
         _daemon_log_line(rec, f"phase launching on {session}")
         # Detached launch (default pending the kill-matrix verdict): a short
         # exec starts the job under nohup; the CLI is never the job's lifeline.
@@ -593,7 +593,7 @@ def execute(ctx: dict) -> int:
             machine = cstate.get("machine")
             if isinstance(machine, dict):
                 rec["measured_shape"] = {**machine, "at": rec["launch_confirmed_at"]}
-            save_record(rec)
+            save_collector_evidence(rec, rec.get("caller"))
         elif cstate is not None:
             # The channel answered and there is no footprint:
             # the launch is lost, and the record closes honestly
@@ -619,7 +619,7 @@ def execute(ctx: dict) -> int:
             rec["launch_unconfirmed_at"] = now()
             rec["last_poll_error"] = _confirm_error
             stamp_collector(rec, rec.get("caller"))
-            save_record(rec)
+            save_collector_evidence(rec, rec.get("caller"))
         else:
             # The launch exec itself failed AND the confirmation
             # read is unreadable: nothing is known, and the
@@ -630,10 +630,10 @@ def execute(ctx: dict) -> int:
             rec["launch_unconfirmed_at"] = now()
             rec["last_poll_error"] = _confirm_error
             stamp_collector(rec, rec.get("caller"))
-            save_record(rec)
+            save_collector_evidence(rec, rec.get("caller"))
         # The claim→launch span (branch transport plan; launch.stamp_transport_span).
         stamp_transport_span(rec)
-        save_record(rec)
+        save_collector_evidence(rec, rec.get("caller"))
         if detach_flag:
             # E5: launch exactly as the foreground form, write
             # the record, return. usage_before is stamped now —
@@ -645,7 +645,7 @@ def execute(ctx: dict) -> int:
             detached = True
             rec["detached_launch"] = True
             rec["usage_before"] = usage_before
-            save_record(rec)
+            save_collector_evidence(rec, rec.get("caller"))
             # The launch result prints BEFORE any advisory
             # pass runs (commission supplement:
             # the overlap crash's worst property was eating the
@@ -693,10 +693,10 @@ def execute(ctx: dict) -> int:
             rec["last_evidence_at"] = now()
             stamp_collector(rec, rec.get("caller"))
             rec["poll_failures"] = 0
-            save_record(rec)
+            save_collector_evidence(rec, rec.get("caller"))
             if job.get("outputs") and results_route(rec) != "branch":
                 pull_outputs(rec, job, session, remote_out, state)
-                save_record(rec)
+                save_collector_evidence(rec, rec.get("caller"))
             log = state.get("heartbeat_tail") or []
             # The checkpoint exit_code leg mirrors --poll's: a
             # payload whose checkpoint is its last act while its

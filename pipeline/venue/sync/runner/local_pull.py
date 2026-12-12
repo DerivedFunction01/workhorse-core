@@ -54,7 +54,7 @@ from pathlib import Path
 
 from .foundation import LOCAL_JOBS, REPO, epoch, now
 from .pull import declared_outputs
-from .records import save_record
+from .records import save_collector_evidence, save_record
 
 
 def local_job(job_name, repo=None) -> "dict | None":
@@ -193,7 +193,7 @@ def finalize_pull(rec: dict) -> bool:
         target = adapter.resolve_target(rec)
         if target is None:
             rec["last_pull_error"] = f"declared-output pull attempted at {now()}: no local target resolves for the record"
-            save_record(rec)
+            save_collector_evidence(rec, rec.get("caller"))
             return True
         pull_local_outputs(rec, job, adapter, target)
     except Exception as exc:  # noqa: BLE001 — the leg's failure is stamped below, never swallowed silently
@@ -204,7 +204,7 @@ def finalize_pull(rec: dict) -> bool:
         rec["missing_outputs"] = missing
     else:
         rec.pop("missing_outputs", None)
-    save_record(rec)
+    save_collector_evidence(rec, rec.get("caller"))
     return True
 
 
@@ -252,5 +252,5 @@ def checkpoint_pull(rec: dict, target, seams: dict) -> bool:
                 if isinstance(units, (int, float)) and not isinstance(units, bool):
                     rec["last_checkpoint_units"] = units
     rec["last_checkpoint_pull_at"] = now()
-    save_record(rec)
+    save_collector_evidence(rec, rec.get("caller"))
     return True

@@ -18,7 +18,7 @@ from .foundation import JOBS, REPO, RUNS, TOKEN, lease, mirror, now
 from .manifest_shape import timeout_s_of
 from .pull import finalize_run, normalize_manifest_outputs, pull_outputs, results_route
 from .reader import _absence_grace_s, _launch_age_s, read_reader, register_poll_failure, write_reader
-from .records import TERMINAL_STATES, claim_first_save, collector_stale, is_shard_parent, load_run_record, mark_terminal, newest_record_for_job, save_record, shard_set_state, stamp_collector, stamp_consumption
+from .records import TERMINAL_STATES, claim_first_save, collector_stale, is_shard_parent, load_run_record, mark_terminal, newest_record_for_job, save_collector_evidence, save_record, shard_set_state, stamp_collector, stamp_consumption
 from .sweep import finalize_local_record, orphan_sweep
 
 
@@ -305,11 +305,10 @@ def poll_run(run_id: str) -> int:
     done_units = (state.get("checkpoint") or {}).get("completed_units", 0)
     rec["last_checkpoint_units"] = done_units
     rec["last_evidence_at"] = now()
-    stamp_collector(rec, os.environ.get("VENUE_CALLER"))
-    save_record(rec)
+    save_collector_evidence(rec, os.environ.get("VENUE_CALLER"))
     if job.get("outputs") and results_route(rec) != "branch":
         pull_outputs(rec, job, session, remote_out, state)
-        save_record(rec)
+        save_collector_evidence(rec, os.environ.get("VENUE_CALLER"))
     log = state.get("heartbeat_tail") or []
     # The checkpoint's exit_code is a terminal leg of its own:
     # finalize treats it as the authoritative outcome, and a

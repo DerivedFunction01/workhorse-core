@@ -79,6 +79,52 @@ def _prepare(rec: dict) -> None:
         rec.pop("outcome_class", None)
 
 
+class TerminalWriteRefused(Exception):
+    """A write that would displace a standing terminal
+    record's terminal pair is refused at the write layer."""
+
+
+# The terminal pair: the fields a terminal transition
+# stamps and no later write rewinds — state, its error
+# and exit code, the finish stamp, the terminal-event
+# stamps, and the derived outcome class.
+TERMINAL_PAIR = ("state", "error", "exit_code", "finished_at", "terminal_event_state", "terminal_event_at", "outcome_class")
+
+
+def _terminal_guard(rec: dict, target: Path) -> None:
+    """Terminal monotonicity at the one write layer: a
+    standing terminal record's terminal pair is never
+    rewound by a later save. A same-state terminal write
+    passes (the disposition and consumption stamp forms);
+    a resume re-drive passes on its own form (resumed
+    stamped, the terminal-event stamps cleared — every
+    re-drive site stamps it); anything else that would
+    carry a terminal record back to a non-terminal state,
+    or to a different terminal state, is refused here,
+    named. The specimen is the collector's stale whole-
+    record save displacing a settle's terminal mark
+    entire (d3-remainder T141449Z, 2026-12-12): the
+    displaced record read polling again, and a later
+    re-terminalization would have emitted a second
+    terminal event."""
+    try:
+        standing = json.loads(target.read_text())
+    except (OSError, ValueError):
+        return
+    if not isinstance(standing, dict) or standing.get("state") not in TERMINAL_STATES:
+        return
+    if rec.get("state") == standing.get("state"):
+        return
+    if rec.get("resumed") is True and "terminal_event_state" not in rec:
+        return
+    raise TerminalWriteRefused(
+        f"record {rec.get('run_id')}: standing record is terminal ({standing.get('state')}); "
+        f"a write carrying state {rec.get('state')!r} would displace its terminal pair — "
+        "post-terminal evidence lands through stamp_consumption / "
+        "stamp_terminal_consumption_evidence, or the collector's save_collector_evidence"
+    )
+
+
 def write_record(rec: dict, runs_dir) -> None:
     """Write one record into a named record store: the
     _prepare stamps plus the unified writer, addressed
@@ -90,7 +136,9 @@ def write_record(rec: dict, runs_dir) -> None:
     _prepare(rec)
     store = Path(runs_dir)
     store.mkdir(parents=True, exist_ok=True)
-    staged_write(store / f"{rec['run_id']}.json", json.dumps(rec, indent=2).encode())
+    target = store / f"{rec['run_id']}.json"
+    _terminal_guard(rec, target)
+    staged_write(target, json.dumps(rec, indent=2).encode())
 
 
 def save_record(rec: dict) -> None:
@@ -205,6 +253,45 @@ def stamp_collector(rec: dict, caller: "str | None" = None) -> None:
     rec["collector_at"] = now()
     if caller:
         rec["collector"] = caller
+
+
+def save_collector_evidence(rec: dict, caller: "str | None" = None) -> dict:
+    """The collector's write, replacing the bare save at
+    every collector/finalize write path: attendance is
+    stamped (stamp_collector) and the write MERGES
+    against the standing record instead of replacing it,
+    so a collector carrying a stale in-memory dict —
+    loaded before a settle landed, or before another
+    writer's stamp — cannot displace what it never saw.
+    Against a standing terminal record, the writer's
+    evidence lands on the standing record with the
+    terminal pair (TERMINAL_PAIR) held from the standing
+    side — the post-terminal landing the write layer's
+    guard names — and the merged record is what saves
+    (a same-state terminal write, which the guard
+    passes). Against a live record, fields the writer's
+    dict lacks are preserved from the standing side.
+    Returns the record as saved."""
+    stamp_collector(rec, caller)
+    standing = load_run_record(rec["run_id"])
+    if standing is None:
+        save_record(rec)
+        return rec
+    if standing.get("state") in TERMINAL_STATES:
+        if rec.get("state") == standing.get("state"):
+            save_record(rec)
+            return rec
+        merged = dict(standing)
+        for key, value in rec.items():
+            if key not in TERMINAL_PAIR:
+                merged[key] = value
+        stamp_collector(merged, caller)
+        save_record(merged)
+        return merged
+    for key, value in standing.items():
+        rec.setdefault(key, value)
+    save_record(rec)
+    return rec
 
 
 def progress_units(rec: dict) -> "int | None":

@@ -33,7 +33,7 @@ from datetime import datetime, timezone
 from .foundation import REPO, RUNS, colab, lease, now
 from .birth import settle_launch_losts
 from .claims import daemon_orphan, settle_daemon_orphan, settle_daemon_orphans
-from .records import TERMINAL_STATES, collector_stale, emit_terminal_event, finalize_local_record, mark_terminal, progress_units, save_record, stamp_collector, stamp_terminal_consumption_evidence
+from .records import TERMINAL_STATES, collector_stale, emit_terminal_event, finalize_local_record, mark_terminal, progress_units, save_record, save_collector_evidence, stamp_collector, stamp_terminal_consumption_evidence
 from .unknown_settle import settle_unknown
 from .reader import POLL_FAILURE_BOUND, launch_reading, read_reader, write_reader
 from .starting_settle import STALE_STARTING_S, _colab_starting_launch_test, _freshest_launcher_stamp
@@ -738,8 +738,7 @@ def collect_stale_detached(budget_s: int = COLLECT_PASS_BUDGET_S, max_records: i
             before = rec.get("collector_at") or rec.get("last_evidence_at")
             try:
                 if is_local:
-                    stamp_collector(rec, COLLECTOR_CALLER)
-                    save_record(rec)
+                    save_collector_evidence(rec, COLLECTOR_CALLER)
                     _local_reconcile(rec)
                 else:
                     with contextlib.redirect_stdout(io.StringIO()):
