@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "forms": [
+    "tool",
+    "markup",
+    "convention",
+    "none"
+  ],
+  "capabilities": {
+    "file.read": {
+      "label": "Read a file",
+      "required": true,
+      "summary": "Read a file's text from the working tree."
+    },
+    "file.write": {
+      "label": "Write a new file",
+      "required": true,
+      "summary": "Create a file with given contents."
+    },
+    "file.edit": {
+      "label": "Edit a file in place",
+      "required": true,
+      "summary": "Change part of an existing file."
+    },
+    "shell.exec": {
+      "label": "Run a shell command",
+      "required": true,
+      "summary": "Run a command and read its output."
+    },
+    "file.present": {
+      "label": "Present a file in chat",
+      "required": true,
+      "summary": "Show the owner a produced file."
+    },
+    "options.offer": {
+      "label": "Offer tappable next actions",
+      "required": true,
+      "summary": "Offer the owner a closed set of next actions."
+    },
+    "connector.find": {
+      "label": "Find a connector",
+      "required": false,
+      "summary": "Discover an integration with an external service."
+    },
+    "skill.find": {
+      "label": "Find a skill",
+      "required": false,
+      "summary": "Discover a skill by topic."
+    },
+    "approval.card": {
+      "label": "Ask the owner to approve a hard-stop action",
+      "required": false,
+      "summary": "The surface a hard-stop wait class waits on."
+    },
+    "schedule.recurring": {
+      "label": "Run work on a schedule or trigger",
+      "required": false,
+      "summary": "Recurring or event-driven agent work."
+    },
+    "agent.spawn": {
+      "label": "Start a background agent",
+      "required": false,
+      "summary": "Delegate a lane to another agent."
+    },
+    "vcs.remote": {
+      "label": "Reach the remote repository",
+      "required": false,
+      "summary": "Fetch, push and open pull requests."
+    },
+    "plan.viewer": {
+      "label": "Validate and track plans",
+      "required": false,
+      "summary": "A checker and viewer for plan sentinels and todos."
+    },
+    "thread.wake": {
+      "label": "Wake an agent thread",
+      "required": false,
+      "summary": "Deliver a due item to the agent that owns it."
+    }
+  }
+}
