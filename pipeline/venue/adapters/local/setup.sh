@@ -125,6 +125,15 @@ chmod +x "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh"
 # the in-image entrypoint run as root, and the disk guard's cron
 # installs in root's crontab below for the same reason.
 chmod a-r "$TARGET/disk-guard.sh"
+# The entrypoint is the build's input, not a guarded
+# script: the docker CLI streams the build context as the
+# invoking user, so an unreadable entrypoint ships 0-byte
+# into the image and the container exit-0-loops. cp onto
+# an existing target keeps the target's mode, so a re-run
+# over an instance an older setup stripped would carry
+# the poison forward under the cured chmod alone — the
+# read bit is restored explicitly on every run.
+chmod u+r "$TARGET/entrypoint.sh"
 
 # The container backend's data file, where the backend keeps
 # one outside the instance folder (the WSL / Docker Desktop
