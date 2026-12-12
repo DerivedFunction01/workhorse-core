@@ -671,12 +671,23 @@ def spawn_daemon(job_name: str, args: list, manifest_path, venue=None) -> tuple[
     from .foundation import lease as _lease
 
     _extra_args = []
+    _repeat_override = None
     for _i, _a in enumerate(args):
         if _a == "--":
             # Everything after -- is the job's own argv
             # (dispatch's extraction idiom).
             _extra_args = args[_i + 1:]
             break
+        if _a == "--repeat-override" and _i + 1 < len(args):
+            # The fire's presented override (dispatch's own
+            # extraction): the parent's gate below must
+            # receive it — without the forward, the flag
+            # reached only the child's gate, which a
+            # convicted fire never lives to see (the
+            # daemonize form's override path inert; lane
+            # 02's d1 re-fire, 2026-12-11, proceeded only
+            # on a journaled store grant).
+            _repeat_override = args[_i + 1]
     _repeat_block = None
     if _lease is not None:
         _cfg = _lease.load_config(REPO)
@@ -688,6 +699,7 @@ def spawn_daemon(job_name: str, args: list, manifest_path, venue=None) -> tuple[
         runs_dir=RUNS,
         config=_repeat_block if isinstance(_repeat_block, dict) else None,
         target_venue=venue,
+        override_reason=_repeat_override,
     )
     if _refusal is not None:
         raise ValueError(_refusal)

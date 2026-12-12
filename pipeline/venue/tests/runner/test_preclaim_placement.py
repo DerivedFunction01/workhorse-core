@@ -264,6 +264,47 @@ def test_spawn_daemon_proceeds_unnamed_untouched(tmp_path, monkeypatch):
     assert not (runs / "refusals").exists()
 
 
+def test_spawn_daemon_repeat_override_reaches_the_parent_gate(tmp_path, monkeypatch):
+    """The daemonize form's inert override (lane 02's d1
+    re-fire, 2026-12-11): --repeat-override reached only the
+    child's dispatch gate, which a convicted fire never lives
+    to see — the parent's pre-claim gate called dispatch_gate
+    with no override reason and refused, and the fire
+    proceeded only on a journaled store grant. The parent now
+    forwards the presented reason: without the flag the
+    convicted fire refuses at the parent (no claim, no
+    child); with it, the gate admits and the claim proceeds."""
+    import pytest
+
+    runs = tmp_path / "runs"
+    claims = load_claims(runs)
+    fleet(tmp_path, monkeypatch)
+    repeatcheck = load_module(
+        "runner_preclaim_placement_unit.repeatcheck",
+        REPO / "sync" / "runner" / "repeatcheck.py", register=True)
+    calls = []
+
+    def fake_gate(job_name, job, **kwargs):
+        calls.append(kwargs.get("override_reason"))
+        if kwargs.get("override_reason") is None:
+            return {"verdict": "CONVICTED"}, None, "repeat-failure refusal: fictional conviction"
+        return {"verdict": "OVERRIDE"}, {"reason": kwargs["override_reason"]}, None
+
+    monkeypatch.setattr(repeatcheck, "dispatch_gate", fake_gate)
+    patcher, spawned = fake_child(claims)
+    with patcher:
+        with pytest.raises(ValueError, match="repeat-failure refusal"):
+            claims.spawn_daemon("job", ["job"], manifest(tmp_path))
+        assert calls == [None]
+        assert spawned == []
+        claimed, _log_path = claims.spawn_daemon(
+            "job", ["job", "--repeat-override", "row_segments cure landed"], manifest(tmp_path))
+    assert calls == [None, "row_segments cure landed"]
+    assert len(spawned) == 1
+    rec = json.loads((runs / f"{claimed}.json").read_text())
+    assert rec["state"] == "claiming"
+
+
 def load_placement():
     """The placement leaf loaded under the suite's stub
     package, registered so the pre-claim's call-time
