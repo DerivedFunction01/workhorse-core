@@ -16,20 +16,18 @@ envelope's per-constituent files under per-job subdirs).
 """
 
 import json
-import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 from .beat import LaunchBeat
+from .execute_launch import drive_launch
+from .execute_poll import poll_and_finalize
 from .foundation import REPO, colab, lease, mirror, now
 from .launch import UPLOAD_CHUNK_THRESHOLD_BYTES, build_launch_stamp, drive_branch_window, ensure_run_dir, rewrite_upload_args, run_upload_dir, stamp_transport_span, upload_one, upload_seed_files
 from .manifest_shape import heartbeat_max_age_of, heartbeat_of, manifest_entry_path, timeout_s_of
 from .payload_clone import drive_payload_leg, parse_payload_sources, payload_leg_face, transfer_leg_face
-from .pull import finalize_run, pull_outputs, results_route
-from .reader import _absence_grace_s, _launch_age_s, read_reader, register_poll_failure, write_reader
-from .records import mark_terminal, save_collector_evidence, save_record, stamp_collector, stamp_consumption
+from .records import mark_terminal, save_collector_evidence, save_record, stamp_consumption
 from .warnings import name_warnings
 
 
@@ -462,175 +460,9 @@ def execute(ctx: dict) -> int:
         launcher.write_text(launch + "\nprint('launched')\n")
         rec["launch_at"] = now()
         _beat.witness_save()
-        # The launch exec's outcome is CHECKED, and the launch is
-        # then confirmed against the venue before the record may
-        # claim polling. Until this existed the exec's result was
-        # ignored entirely — and its timeout re-raised through
-        # the launcher — so a launch that never landed (the
-        # daemon's exec lost under kernel saturation) left a
-        # record claiming a run that did not exist, forever
-        # (the consol records). The stamp wrapper opens
-        # the job's log at spawn, so a landed launch has a
-        # footprint (pids, log, checkpoint, or exit stamp) on
-        # the first reader pass; total absence is a lost launch.
-        reader = write_reader(run_id, remote_out, job.get("outputs", []))
-        # The confirmation is a reader pass and shares the poll
-        # timeout's discipline (a test that shrinks poll timeouts
-        # shrinks this one too), capped at 120 s so a wedged
-        # channel cannot hold the launcher for a full poll bound.
-        confirm_timeout = int(os.environ.get("VENUE_RUN_CONFIRM_TIMEOUT_S") or min(int(os.environ.get("VENUE_RUN_POLL_TIMEOUT_S", "300")), 120))
-
-        def _footprint_of(state) -> bool:
-            return bool(state) and bool(state.get("job_pids") or state.get("exit_stamp") is not None or state.get("job_log_tail") or state.get("checkpoint"))
-
-        # A launch-exec TIMEOUT is not a failed launch: the
-        # exec rides the same stalling channel as the uploads
-        # (the upload wedge reached it solo — two resumes
-        # died on "launch exec timed out" inside one stall
-        # episode while the instance answered a probe exec in
-        # seconds), and a timed-out bootstrap may already have
-        # spawned the job, so re-firing blindly would spawn a
-        # duplicate. The timeout discipline is the window's
-        # wall-budget form (upload_window) carried to the
-        # launch exec: read the footprint on a fresh call —
-        # present, the launch confirms on that reading and no
-        # second exec fires; absent, the bootstrap re-fires
-        # ONCE inside the launch wall budget; still absent
-        # after the re-fire's own timeout, the launch fails
-        # with the named channel-stall error. The budget
-        # (VENUE_RUN_LAUNCH_BUDGET_S, default 900) prices the
-        # whole sequence: two execs at their 300 s bound plus
-        # two confirmation reads at their 120 s cap.
-        launch_error = None
-        launch_timeout = int(os.environ.get("VENUE_RUN_LAUNCH_TIMEOUT_S", "300"))
-        launch_budget_s = float(os.environ.get("VENUE_RUN_LAUNCH_BUDGET_S", "900"))
-        launch_started = time.monotonic()
-        lr = None
-        cstate = None
-        _confirm_error = None
-        fires = 0
-        stall_failed = False
-        while True:
-            fires += 1
-            fire_timed_out = False
-            launch_error = None  # each fire's outcome stands on its own
-            _beat()
-            try:
-                lr = colab("exec", "-s", session, "--timeout", "120", "-f", str(launcher), timeout=launch_timeout)
-                if lr.returncode != 0 or "launched" not in lr.stdout:
-                    launch_error = f"launch exec rc {lr.returncode}: {(lr.stderr or lr.stdout).strip()[-200:]}"
-            except subprocess.TimeoutExpired:
-                fire_timed_out = True
-                launch_error = "launch exec timed out"
-            if not fire_timed_out:
-                break
-            cstate, _confirm_error = read_reader(session, reader, confirm_timeout)
-            if _footprint_of(cstate):
-                # The timed-out exec landed: the launch
-                # confirms on this very reading, and no
-                # second bootstrap ever fires.
-                launch_error = None
-                break
-            if fires >= 2 or time.monotonic() - launch_started > launch_budget_s:
-                stall_failed = True
-                break
-            # Absent, with budget for the one re-fire: the
-            # reading just taken is spent — the re-fired
-            # launch earns a fresh confirmation below.
-            cstate = None
-            _confirm_error = None
-        if stall_failed:
-            elapsed = time.monotonic() - launch_started
-            stall_error = (f"channel stall: launch exec for {run_id} timed out on {fires} fire(s) across "
-                           f"{elapsed:.0f}s with no job footprint on {session} (phase: launch exec) — the "
-                           f"session's exec channel is stalling; the launch failed fast instead of stacking retries")
-            lease.append_launch_outcome(REPO, session, "launch", False, "launch exec channel stall")
-            mark_terminal(rec, "failed", error=stall_error)
-            stamp_consumption(
-                rec,
-                f"closed by venue-runner: channel-stall failure delivered to the launching "
-                f"caller ({rec.get('caller')}) at the foreground poll — the launch exec "
-                "timed out with no job footprint; no payload ran",
-                collector=rec.get("caller"))
-            print(json.dumps({"run_id": run_id, "state": "failed", "error": stall_error}, indent=2))
-            return 1
-        if launch_error is None and lr is not None:
-            # The root_pid the launcher printed (above) rides
-            # the record from here: every save below carries
-            # it. An exec that failed or timed out read no
-            # pid back, and an empty printed value stamps
-            # nothing — root_pid is present only when read.
-            for _line in lr.stdout.splitlines():
-                _line = _line.strip()
-                if _line.startswith("root_pid="):
-                    try:
-                        rec["root_pid"] = int(_line.partition("=")[2])
-                    except ValueError:
-                        pass
-                    break
-        lease.append_launch_outcome(REPO, session, "launch", launch_error is None, launch_error or run_id)
-        if cstate is None:
-            cstate, _confirm_error = read_reader(session, reader, confirm_timeout)
-        footprint = _footprint_of(cstate)
-        if footprint:
-            rec["state"] = "polling"
-            rec["launch_phase"] = "launched"
-            rec["launch_confirmed_at"] = now()
-            _daemon_log_line(rec, "launch confirmed")
-            rec["last_evidence_at"] = rec["launch_confirmed_at"]
-            stamp_collector(rec, rec.get("caller"))
-            # A confirmed launch is this attempt's truth: a
-            # prior attempt's launch_lost / error (a resume
-            # carries both on the record) die in this same
-            # save — a record must never read confirmed and
-            # lost at once (the record-truth item).
-            rec.pop("launch_lost", None)
-            rec.pop("error", None)
-            # The machine that actually runs the job, from
-            # the confirmation reader's own probe (cgroup-
-            # aware): sizing reads the measured shape, not
-            # the lease's declared one.
-            machine = cstate.get("machine")
-            if isinstance(machine, dict):
-                rec["measured_shape"] = {**machine, "at": rec["launch_confirmed_at"]}
-            save_collector_evidence(rec, rec.get("caller"))
-        elif cstate is not None:
-            # The channel answered and there is no footprint:
-            # the launch is lost, and the record closes honestly
-            # now instead of claiming a run that does not exist.
-            mark_terminal(rec, "failed", launch_lost=True, error=f"launch never landed on {session} ({launch_error or 'no job footprint on the confirmation read'}); relaunch with --resume {run_id} to retry")
-            stamp_consumption(
-                rec,
-                f"closed by venue-runner: launch-lost failure delivered to the launching "
-                f"caller ({rec.get('caller')}) at the foreground poll — no job footprint "
-                "on the confirmation read; the launch never landed",
-                collector=rec.get("caller"))
-            print(json.dumps({"run_id": run_id, "state": "failed", "error": rec["error"]}, indent=2))
-            return 1
-        elif launch_error is None:
-            # The venue accepted the launch (the exec printed
-            # 'launched') but the confirmation read produced no
-            # evidence — the refusing channel is the unknown, and
-            # an accepted launch reads polling as it always has,
-            # stamped unconfirmed with the failed read noted as
-            # poll evidence. Reconciles confirm it, or close it
-            # past the absence grace if nothing ever lands.
-            rec["state"] = "polling"
-            rec["launch_unconfirmed_at"] = now()
-            rec["last_poll_error"] = _confirm_error
-            stamp_collector(rec, rec.get("caller"))
-            save_collector_evidence(rec, rec.get("caller"))
-        else:
-            # The launch exec itself failed AND the confirmation
-            # read is unreadable: nothing is known, and the
-            # record stays in the pre-polling "running" state,
-            # stamped unconfirmed — polls reconcile it if the
-            # job exists, and the sweep's stale-running rule
-            # closes it if nothing ever confirms.
-            rec["launch_unconfirmed_at"] = now()
-            rec["last_poll_error"] = _confirm_error
-            stamp_collector(rec, rec.get("caller"))
-            save_collector_evidence(rec, rec.get("caller"))
+        launch_exit, reader = drive_launch(rec, job, session, run_id, remote_out, launcher, _beat, lambda note: _daemon_log_line(rec, note))
+        if launch_exit is not None:
+            return launch_exit
         # The claim→launch span (branch transport plan; launch.stamp_transport_span).
         stamp_transport_span(rec)
         save_collector_evidence(rec, rec.get("caller"))
@@ -659,136 +491,7 @@ def execute(ctx: dict) -> int:
             name_warnings(rec, session, run_id, job.get("outputs", []))
             return 0
         name_warnings(rec, session, run_id, job.get("outputs", []))
-        deadline = time.time() + timeout_s_of(job)
-        cadence = job.get("checkpoint_pull_seconds", 300)
-        # A checkpoint poll that outlives its subprocess timeout
-        # is a failed poll, not a dead poller (an
-        # uncaught TimeoutExpired killed the poller mid-run and
-        # stranded the record at polling while the payload
-        # completed). The timeout is env-tunable for the same
-        # reason the cadence is a manifest value: tests shrink it.
-        poll_timeout = int(os.environ.get("VENUE_RUN_POLL_TIMEOUT_S", "300"))
-        state = {}
-        while time.time() < deadline:
-            time.sleep(cadence)
-            # A failed poll — subprocess timeout or unreadable
-            # answer — is counted, not fatal (an
-            # uncaught TimeoutExpired killed the poller and
-            # stranded the record at polling while the payload
-            # completed); E11 bounds the count and classifies it.
-            state, poll_error = read_reader(session, reader, poll_timeout)
-            if state is None:
-                if register_poll_failure(rec, session, poll_error, collector=rec.get("caller")) == "failed":
-                    stamp_consumption(
-                        rec,
-                        f"closed by venue-runner: failed verdict (poll-failure bound "
-                        f"reached) delivered to the launching caller ({rec.get('caller')}) "
-                        "at the foreground poll",
-                        collector=rec.get("caller"))
-                    print(json.dumps({"run_id": run_id, "state": "failed", "error": rec["error"]}, indent=2))
-                    return 1
-                continue
-            done_units = (state.get("checkpoint") or {}).get("completed_units", 0)
-            rec["last_checkpoint_units"] = done_units
-            rec["last_evidence_at"] = now()
-            stamp_collector(rec, rec.get("caller"))
-            rec["poll_failures"] = 0
-            save_collector_evidence(rec, rec.get("caller"))
-            if job.get("outputs") and results_route(rec) != "branch":
-                pull_outputs(rec, job, session, remote_out, state)
-                save_collector_evidence(rec, rec.get("caller"))
-            log = state.get("heartbeat_tail") or []
-            # The checkpoint exit_code leg mirrors --poll's: a
-            # payload whose checkpoint is its last act while its
-            # process lingers has already decided its outcome,
-            # and finalize reads that code as authoritative.
-            if any("complete" in ln for ln in log) or (job.get("units") and done_units >= job["units"]) or state.get("exit_stamp") is not None or (state.get("checkpoint") or {}).get("exit_code") is not None:
-                break
-            if not state.get("job_pids") and not state.get("job_log_tail") and state.get("exit_stamp") is None and not state.get("checkpoint") and _launch_age_s(rec) > _absence_grace_s():
-                # Total absence past the grace bound: no process,
-                # no log, no checkpoint, no stamp — the launch
-                # never landed (the confirmation read's one pass
-                # can race a slow kernel; a grace of polls cannot).
-                mark_terminal(rec, "failed", launch_lost=True, error=f"no job footprint on {session} {_absence_grace_s()}s after launch: the launch never landed; relaunch with --resume {run_id} to retry")
-                stamp_consumption(
-                    rec,
-                    f"closed by venue-runner: launch-lost failure delivered to the launching "
-                    f"caller ({rec.get('caller')}) at the foreground poll — no job footprint "
-                    f"on {session} past the absence grace; the launch never landed",
-                    collector=rec.get("caller"))
-                print(json.dumps({"run_id": run_id, "state": "failed", "error": rec["error"]}, indent=2))
-                return 1
-            if not state.get("job_pids") and state.get("job_log_tail"):
-                # The launched process is gone and its launcher log
-                # is all that exists: the job died before producing
-                # a checkpoint — shell_job refusing a never-uploaded
-                # --script file is the proven case (its
-                # one-line refusal sat in this log while the poller
-                # polled an empty out dir through two timeouts,
-                # ~40 min of apparent progress). A completed job
-                # always trips the completion check above in the
-                # same poll, so reaching here means death, not
-                # completion: fail with the log tail in hand.
-                tail = "\n".join(state["job_log_tail"])
-                mark_terminal(rec, "failed", error=(f"job exited before completing; remote log tail: {tail}")[-500:])
-                stamp_consumption(
-                    rec,
-                    f"closed by venue-runner: exited-early failure delivered to the launching "
-                    f"caller ({rec.get('caller')}) at the foreground poll — the launched "
-                    "process is gone with no completion signal; the remote log tail is on "
-                    "the record",
-                    collector=rec.get("caller"))
-                print(json.dumps({"run_id": run_id, "state": "failed", "error": rec["error"]}, indent=2))
-                return 1
-        stamp_collector(rec, rec.get("caller"))
-        rc, result = finalize_run(rec, job, session, remote_out, state, usage_before)
-        if result.get("state") == "collecting":
-            # The payload is done; only the output transfer
-            # failed. The finally below tears the session down
-            # when this call returns, so the retries live here,
-            # on the poll cadence inside a bounded hold: each
-            # pass re-reads the session and finalize retries
-            # the pull. On expiry one last finalize closes
-            # without the hold and names the collection failure
-            # on the record — closing is honest there because
-            # the teardown ends collection either way.
-            hold_deadline = time.time() + int(os.environ.get("VENUE_RUN_COLLECTION_HOLD_S", "900"))
-            while result.get("state") == "collecting" and time.time() < hold_deadline:
-                time.sleep(cadence)
-                state2, _hold_error = read_reader(session, reader, poll_timeout)
-                if state2 is not None:
-                    state = state2
-                stamp_collector(rec, rec.get("caller"))
-                rc, result = finalize_run(rec, job, session, remote_out, state, usage_before)
-            if result.get("state") == "collecting":
-                rc, result = finalize_run(rec, job, session, remote_out, state, usage_before, hold=False)
-        if result.get("state") != "collecting":
-            # finalize_run terminalized the record and its
-            # result returns to the launching caller here —
-            # the delivery is the consumption, payload
-            # exit 1 included.
-            stamp_consumption(
-                rec,
-                f"closed by venue-runner: {result.get('state') or rec.get('state')} verdict "
-                f"from finalize delivered to the launching caller ({rec.get('caller')}) "
-                "at the foreground poll",
-                collector=rec.get("caller"))
-            # The settle-time retirement (the transport
-            # cure): a branch-route run consumed at this
-            # delivery retires its branch in the same act
-            # when no unconsumed run stands on it. Best-
-            # effort around the delivery — a failure is a
-            # finding on the result, never a broken close.
-            try:
-                from .results_lifecycle import retire_branch_at_settle
-
-                retirement = retire_branch_at_settle(rec)
-            except Exception as exc:  # noqa: BLE001 — the delivery stands; the cadence pass is the backstop
-                retirement = {"action": "retire-failed", "error": f"{type(exc).__name__}: {exc}"}
-            if retirement is not None:
-                result["results_retirement"] = retirement
-        print(json.dumps(result, indent=2))
-        return rc
+        return poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_before)
     finally:
         # Staged byte streams whose upload never landed (a
         # failed window) do not stand either: the staging is
