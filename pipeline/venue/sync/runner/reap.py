@@ -75,7 +75,11 @@ REAP_SELECT_SOURCE = '''def _reap_select(procs, scope_dirs, own_pid, group_pid):
 
 RESULTS_PUSH_SOURCE = '''def _results_push(spec):
     """Push this run's declared outputs to the results
-    branch on origin (the results-branch form): the files
+    branch on origin (the results-branch form): text
+    outputs are relativized and, when the destination
+    binds it, census-scanned against the provisioned
+    denylist before anything lands (the transport cure,
+    in the body below). The files
     land under <run_id>/ beside a result-manifest.json in
     the pull form's own manifest shape ({path, sha256,
     bytes} per file), as one commit on the branch tip. The
@@ -119,17 +123,112 @@ RESULTS_PUSH_SOURCE = '''def _results_push(spec):
     def _run(args, **kw):
         return subprocess.run(args, capture_output=True, text=True, timeout=1800, **kw)
     try:
+        # Publish hygiene (the transport cure): a text
+        # output is relativized before it is hashed or
+        # pushed — the venue's absolute prefixes (the
+        # session root, this run's out dir and run dir)
+        # are replaced by a stable placeholder, so a log
+        # that names its own paths publishes without the
+        # venue's absolute run paths, which embed the
+        # repo name the origin audit bans. The staged
+        # bytes are what the manifest hashes and the
+        # push carries; the payload's own files are
+        # never rewritten. Binary outputs and text past
+        # the staging bound ride verbatim.
+        prefixes = sorted({out_dir, os.getcwd(), os.path.join(os.getcwd(), "runs", spec["run_id"])}, key=len, reverse=True)
+        staged = {}
         files = []
         for name in spec["outputs"]:
             src = os.path.join(out_dir, name)
             if not os.path.isfile(src):
                 continue
-            digest = hashlib.sha256()
+            size = os.path.getsize(src)
+            data = None
             with open(src, "rb") as fh:
-                for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-                    digest.update(chunk)
-            files.append({"path": name, "sha256": digest.hexdigest(), "bytes": os.path.getsize(src)})
+                head = fh.read(8192)
+                if 0 not in head and size <= 67108864:
+                    data = head + fh.read()
+            if data is not None:
+                try:
+                    text = data.decode("utf-8")
+                except UnicodeDecodeError:
+                    data = None
+            if data is not None:
+                for prefix in prefixes:
+                    text = text.replace(prefix + "/", "<venue-workdir>/")
+                    text = text.replace(prefix, "<venue-workdir>")
+                effective = text.encode("utf-8")
+                if effective != data:
+                    staged[name] = effective
+                digest = hashlib.sha256(effective)
+                files.append({"path": name, "sha256": digest.hexdigest(), "bytes": len(effective)})
+            else:
+                digest = hashlib.sha256()
+                with open(src, "rb") as fh:
+                    for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                files.append({"path": name, "sha256": digest.hexdigest(), "bytes": size})
         verdict["files"] = files
+        # The census backstop: when the run's
+        # destination binds the denylist leg (the
+        # claim-stamped spec carries the flag), the
+        # staged outputs scan against the provisioned
+        # lists as they stand on the session — the
+        # planted file the env names, else the platform
+        # state under the session root. A hit refuses
+        # the push, naming the file and the list, never
+        # the literal; a binding leg with no list
+        # standing refuses too (fail-closed, the
+        # workhorse form). The scan reads the staged
+        # bytes (what would land) on the gate
+        # matcher's substring+casefold semantics.
+        if spec.get("denylist_binds"):
+            lists = []
+            candidates = []
+            named = os.environ.get("STARTER_DENYLIST_FILE")
+            if named:
+                candidates.append(("denylist.txt", named))
+            state_dir = os.path.join(os.getcwd(), "pipeline", "platform", "state")
+            candidates.append(("denylist.txt", os.path.join(state_dir, "denylist.txt")))
+            candidates.append(("denylist.repo.txt", os.path.join(state_dir, "denylist.repo.txt")))
+            seen_paths = set()
+            for label, path in candidates:
+                if path in seen_paths:
+                    continue
+                seen_paths.add(path)
+                try:
+                    if os.path.isfile(path):
+                        literals = [ln.strip() for ln in open(path, errors="replace").read().splitlines() if ln.strip() and not ln.strip().startswith("#")]
+                        if literals:
+                            lists.append((label, literals))
+                except OSError:
+                    continue
+            if not lists:
+                raise RuntimeError("results denylist: the destination binds the denylist leg but no provisioned list stands on the session (STARTER_DENYLIST_FILE or pipeline/platform/state) — the push does not land unscanned")
+            def _scan_hit(name):
+                if name in staged:
+                    lines = staged[name].decode("latin-1").splitlines()
+                    for label, literals in lists:
+                        if any(lit.casefold() in line.casefold() for line in lines for lit in literals):
+                            return label
+                    return None
+                maxlen = max(len(lit) for _label, literals in lists for lit in literals)
+                carry = ""
+                with open(os.path.join(out_dir, name), "rb") as fh:
+                    while True:
+                        chunk = fh.read(1024 * 1024)
+                        if not chunk:
+                            return None
+                        buf = carry + chunk.decode("latin-1")
+                        folded = buf.casefold()
+                        for label, literals in lists:
+                            if any(lit.casefold() in folded for lit in literals):
+                                return label
+                        carry = buf[-(maxlen - 1):] if maxlen > 1 else ""
+            for entry in files:
+                hit = _scan_hit(entry["path"])
+                if hit is not None:
+                    raise RuntimeError("results denylist: output %s carries a literal banned by the provisioned %s — the push does not land" % (entry["path"], hit))
         # The push carries its ssh wiring explicitly, in
         # the plant's own form (plant_github_key.sh), and
         # the pair is resolved from where the plant
@@ -271,7 +370,13 @@ RESULTS_PUSH_SOURCE = '''def _results_push(spec):
                         raise RuntimeError("fetch of the results branch failed: %s" % (fetch.stderr or "")[-200:])
                     _git("read-tree", "FETCH_HEAD")
                 for entry in files:
-                    blob = _git("hash-object", "-w", os.path.join(out_dir, entry["path"]))
+                    if entry["path"] in staged:
+                        staged_path = os.path.join(work, "staged-output")
+                        with open(staged_path, "wb") as fh:
+                            fh.write(staged[entry["path"]])
+                        blob = _git("hash-object", "-w", staged_path)
+                    else:
+                        blob = _git("hash-object", "-w", os.path.join(out_dir, entry["path"]))
                     _git("update-index", "--add", "--cacheinfo", "100644,%s,%s/%s" % (blob, spec["run_id"], entry["path"]))
                 manifest_path = os.path.join(work, "result-manifest.json")
                 with open(manifest_path, "wb") as fh:
