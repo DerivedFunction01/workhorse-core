@@ -224,7 +224,7 @@ def active_callers(repo: Path, session: str, now_dt: datetime | None = None) -> 
             # went through the projection, a registration whose
             # run had closed — or never existed — still held
             # its caller active here.
-            entry = records.job_entry(repo, job_id)
+            entry = records.job_entry(repo, job_id, session=session)
             if entry is None:
                 continue
             if entry["kind"] == "detached":

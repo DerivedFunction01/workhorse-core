@@ -157,6 +157,29 @@ def test_pruned_jobs_projection_and_save_record(repo):
     assert served["record"]["jobs"] == ["run-live", "run-torn", "detached:det-live"]
 
 
+def test_projection_prunes_backings_that_name_another_session(repo):
+    """A registration carried across a renewal counts only
+    while its backing record is this session's work: a run or
+    detached record that names a different session is pruned
+    even in a live state with no finish stamp (its own
+    generation died before writing one — the 24 registrations
+    carried on teal r1797077631). A backing that names no
+    session falls through to the state checks, as before."""
+    runs_dir = repo / "results" / "runs"
+    runs_dir.mkdir(parents=True)
+    (runs_dir / "run-own.json").write_text(json.dumps({"run_id": "run-own", "session": "s-new", "state": "running", "started_at": NOW.isoformat()}))
+    (runs_dir / "run-other.json").write_text(json.dumps({"run_id": "run-other", "session": "s-old", "state": "polling", "started_at": NOW.isoformat()}))
+    (runs_dir / "run-nosession.json").write_text(json.dumps({"run_id": "run-nosession", "state": "running", "started_at": NOW.isoformat()}))
+    det_dir = repo / "results" / "detached"
+    det_dir.mkdir(parents=True)
+    (det_dir / "det-other.json").write_text(json.dumps({"id": "det-other", "session": "s-old", "state": "running", "started_at": NOW.isoformat(), "finished_at": None}))
+    rec = {"session": "s-new", "caller": "alpha", "jobs": ["run-own", "run-other", "run-nosession", "detached:det-other"]}
+    live = lease.live_jobs(repo, rec)
+    assert [e["id"] for e in live] == ["run-own", "run-nosession"]
+    lease.save_record(repo, rec)
+    assert rec["jobs"] == ["run-own", "run-nosession"]
+
+
 def test_budget_snapshot_names_a_dead_usage_read(repo):
     """The usage read's liveness: when the balance
     dial raises, the budget portion names the dead read in its
