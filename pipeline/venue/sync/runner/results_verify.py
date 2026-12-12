@@ -49,7 +49,7 @@ import subprocess
 from pathlib import Path
 
 from .foundation import REPO, colab, now
-from .records import mark_terminal, save_record
+from .records import mark_terminal, save_collector_evidence, save_record
 from .results_form import denylist_leg_binds, payload_denylist_error
 
 
@@ -346,7 +346,7 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
             rec["collection_pending"] = declared
             rec.setdefault("collection_since", now())
             stamp["verify_error"] = outcome["error"]
-            save_record(rec)
+            save_collector_evidence(rec, rec.get("caller"))
             return 3, {"run_id": rec["run_id"], "state": "collecting", "collection_pending": declared, "pulled": []}
         rec["collection_failed"] = declared
         stamp["verify_error"] = outcome["error"]

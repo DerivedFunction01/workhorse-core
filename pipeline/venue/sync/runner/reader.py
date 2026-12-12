@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .foundation import REPO, colab, json_object_from_output, lease, now
-from .records import mark_terminal, save_record, stamp_collector
+from .records import mark_terminal, save_collector_evidence, save_record, stamp_collector
 
 # E11: consecutive poll failures before the poller classifies the
 # session. The classification itself uses the reap pass's reduced
@@ -179,7 +179,7 @@ def register_poll_failure(rec: dict, session: str, error: str, collector: "str |
     # is attending; the channel is not answering) — it stamps
     # collector_at but never last_evidence_at.
     stamp_collector(rec, collector)
-    save_record(rec)
+    save_collector_evidence(rec, collector)
     if rec["poll_failures"] < POLL_FAILURE_BOUND:
         return "continue"
     diag: dict = {}
@@ -228,5 +228,5 @@ def register_poll_failure(rec: dict, session: str, error: str, collector: "str |
                 ),
             )
             return "failed"
-    save_record(rec)
+    save_collector_evidence(rec, collector)
     return "continue"
