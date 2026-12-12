@@ -773,6 +773,20 @@ def execute(ctx: dict) -> int:
                 f"from finalize delivered to the launching caller ({rec.get('caller')}) "
                 "at the foreground poll",
                 collector=rec.get("caller"))
+            # The settle-time retirement (the transport
+            # cure): a branch-route run consumed at this
+            # delivery retires its branch in the same act
+            # when no unconsumed run stands on it. Best-
+            # effort around the delivery — a failure is a
+            # finding on the result, never a broken close.
+            try:
+                from .results_lifecycle import retire_branch_at_settle
+
+                retirement = retire_branch_at_settle(rec)
+            except Exception as exc:  # noqa: BLE001 — the delivery stands; the cadence pass is the backstop
+                retirement = {"action": "retire-failed", "error": f"{type(exc).__name__}: {exc}"}
+            if retirement is not None:
+                result["results_retirement"] = retirement
         print(json.dumps(result, indent=2))
         return rc
     finally:

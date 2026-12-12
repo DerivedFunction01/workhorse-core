@@ -98,7 +98,7 @@ def _heads(origin: Path) -> list:
     return [line.split("refs/heads/")[1] for line in r.stdout.splitlines()]
 
 
-def _push(mods, origin: Path, work: Path, run_id: str, files: dict, wiring: str = "full") -> dict:
+def _push(mods, origin: Path, work: Path, run_id: str, files: dict, wiring: str = "full", spec_extra: dict | None = None) -> dict:
     """Run the wrapper's push source exactly as the
     wrapper carries it, in a tmp session root. The push
     carries the plant's ssh wiring explicitly, so the
@@ -129,6 +129,8 @@ def _push(mods, origin: Path, work: Path, run_id: str, files: dict, wiring: str 
         "outputs": list(files),
         "out_dir": str(out_dir),
     }
+    if spec_extra:
+        spec.update(spec_extra)
     cwd = Path.cwd()
     old_home = os.environ.get("HOME")
     try:

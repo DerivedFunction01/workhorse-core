@@ -50,32 +50,14 @@ from pathlib import Path
 
 from .foundation import REPO, colab, now
 from .records import mark_terminal, save_record
-from .results_form import home_repo_key, payload_denylist_error
+from .results_form import denylist_leg_binds, payload_denylist_error
 
 
 def _denylist_leg_binds(stamp) -> bool:
-    """Whether the payload denylist leg binds this run:
-    the legs guard THIS repo's origin, so the leg binds
-    when the run's stamped destination is this checkout's
-    own repo (the home the untracked registry resolves),
-    and does not bind a foreign program's payload bound
-    for its own repo's origin — that repo's gate is its
-    law. The registry seam is read at call time, on the
-    preclaim discipline; where the seam does not stand,
-    or the stamp names no resolvable destination, the
-    leg binds (the fail-closed default)."""
-    try:
-        from .foundation import repo_registry
-    except ImportError:
-        return True
-    try:
-        registry = repo_registry.load_local_registry(REPO)
-    except Exception:  # noqa: BLE001 — an unreadable registry leaves the leg bound, never silently unbound
-        return True
-    home = home_repo_key(REPO, registry)
-    if home is None:
-        return True
-    return stamp.get("repo") == home
+    """Whether the payload denylist leg binds this run
+    (results_form.denylist_leg_binds, the one home for
+    the test, read against this checkout)."""
+    return denylist_leg_binds(stamp, REPO)
 
 
 # The origin reads' git ssh wiring, carried explicitly
@@ -324,6 +306,31 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
     if exit_code not in (None, 0):
         if isinstance(verdict, dict) and verdict.get("ok") is False:
             stamp["push_error"] = verdict.get("error") or "the venue-side push reported failure"
+        else:
+            # The collection face settles even when the
+            # payload's verdict is the terminal one (the
+            # transport cure): the origin verification
+            # runs on this path too, so the results stamp
+            # carries its settled face — verified, or
+            # push-failed with its cause (the denylist
+            # leg inside the verification included) —
+            # instead of standing unstamped while the
+            # branch it names stands on origin
+            # unretired. The payload's error stays the
+            # record's error; the verification's outcome
+            # lands on the results stamp alone, and an
+            # unreadable origin names itself there
+            # without holding the payload's close.
+            outcome = verify_results(rec, declared)
+            if outcome["outcome"] == "verified":
+                stamp.update(commit=outcome["commit"], verified_at=now(), path=rec["run_id"])
+                if not isinstance(verdict, dict):
+                    stamp["push"] = {"ok": True, "source": "origin-verification"}
+            elif outcome["outcome"] == "push-failed":
+                stamp["push_outcome"] = "push-failed"
+                stamp["push_error"] = outcome["error"]
+            else:
+                stamp["verify_error"] = outcome["error"]
         mark_terminal(rec, "failed", finished_at=now(), error=f"job payload exited {exit_code}", pulled=[], usage_before=usage_before, usage_after=usage_after)
         return 1, {"run_id": rec["run_id"], "state": "failed", "error": rec["error"], "pulled": []}
     if isinstance(verdict, dict) and verdict.get("ok") is False:
