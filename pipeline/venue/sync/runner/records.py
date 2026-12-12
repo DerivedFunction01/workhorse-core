@@ -98,7 +98,11 @@ def _terminal_guard(rec: dict, target: Path) -> None:
     passes (the disposition and consumption stamp forms);
     a resume re-drive passes on its own form (resumed
     stamped, the terminal-event stamps cleared — every
-    re-drive site stamps it); anything else that would
+    re-drive site stamps it); a terminal correction passes
+    on its own form (the terminal_correction stamp
+    carrying its evidence, the terminal-event stamps
+    cleared — correct_terminal is its only writer);
+    anything else that would
     carry a terminal record back to a non-terminal state,
     or to a different terminal state, is refused here,
     named. The specimen is the collector's stale whole-
@@ -117,11 +121,15 @@ def _terminal_guard(rec: dict, target: Path) -> None:
         return
     if rec.get("resumed") is True and "terminal_event_state" not in rec:
         return
+    correction = rec.get("terminal_correction")
+    if isinstance(correction, dict) and correction.get("evidence") and "terminal_event_state" not in rec:
+        return
     raise TerminalWriteRefused(
         f"record {rec.get('run_id')}: standing record is terminal ({standing.get('state')}); "
         f"a write carrying state {rec.get('state')!r} would displace its terminal pair — "
         "post-terminal evidence lands through stamp_consumption / "
-        "stamp_terminal_consumption_evidence, or the collector's save_collector_evidence"
+        "stamp_terminal_consumption_evidence, or the collector's save_collector_evidence; "
+        "a verdict correction lands through correct_terminal"
     )
 
 
@@ -430,132 +438,31 @@ def newest_record_for_job(job_name: str) -> dict | None:
 # wrapper stamps them from the record).
 
 
-# Venue fragility classes: the shard form's trigger is
-# the venue's fragility, never job length alone. A
-# persistent venue — the local machines: standing hosts,
-# no session deadline, no drop horizon — never triggers
-# the form, whatever a job's duration; native local work
-# fires whole and the machinery does not tax it with a
-# shard form. A fragile venue — a Colab-class session,
-# with a deadline and observed drop/restart behaviour —
-# is where a caller declares granularity, priced against
-# that horizon. Venue kinds outside the mapping are
-# persistent by default: the form is opt-in per class,
-# never assumed.
-VENUE_FRAGILITY = {"local": "persistent", "colab": "fragile"}
-
-
-def venue_fragility(venue) -> str:
-    """The fragility class of a venue kind: "fragile" for
-    the session-deadline classes, "persistent" otherwise."""
-    return VENUE_FRAGILITY.get(venue or "", "persistent")
-
-
-# Failure-history pricing: the venue class is the prior;
-# the run-record store's own history is the evidence, and
-# evidence outranks the prior. A venue or session that
-# has dropped similar work repeatedly prices as fragile
-# whatever its class; a clean recent history prices down.
-# The seam serves the reading — counts, rates, and a
-# derived class with its thresholds named here — and the
-# caller's granularity price stands on it; the price is
-# never a guess where a record exists.
-HISTORY_WINDOW_DAYS = 7
-HISTORY_FRAGILE_MIN_EVENTS = 2
-HISTORY_FRAGILE_MIN_RATE = 0.25
-HISTORY_STEADY_MIN_RUNS = 3
-
-
-def job_family(job_name: str) -> str:
-    """A job's family: its name with a trailing variant
-    number stripped (gate2 -> gate), so sibling jobs of
-    one commission read as one family's history."""
-    stem = job_name.rstrip("0123456789")
-    return stem[:-1] if stem.endswith("-") and stem != job_name else stem
-
-
-def failure_history(records, *, job=None, venue=None, session=None,
-                    target=None, days=HISTORY_WINDOW_DAYS, now_dt=None) -> dict:
-    """The failure-history reading over a record set:
-    records in scope (same job family; venue, session, or
-    target when named) inside the recent window, counted
-    by outcome. Orphaned records are the pure drop signal
-    — the venue vanished under the run; failed records
-    count as events beside them. The derived class:
-    fragile when the event count and rate both clear
-    their floors, steady when enough runs completed with
-    no events, no-history when the window holds nothing,
-    mixed otherwise."""
-    if now_dt is None:
-        now_dt = datetime.now(timezone.utc)
-    cutoff = now_dt.timestamp() - days * 86400
-    family = job_family(job) if job else None
-    runs = complete = failed = orphaned = running = 0
-    for rec in records:
-        if family is not None and job_family(str(rec.get("job") or "")) != family:
-            continue
-        if venue is not None and rec.get("venue") != venue:
-            continue
-        if session is not None and rec.get("session") != session:
-            continue
-        if target is not None and rec.get("target") != target:
-            continue
-        started = rec.get("started_at")
-        try:
-            started_ts = datetime.fromisoformat(str(started)).timestamp()
-        except (TypeError, ValueError):
-            continue
-        if started_ts < cutoff:
-            continue
-        runs += 1
-        state = rec.get("state")
-        if state == "complete":
-            complete += 1
-        elif state == "failed":
-            failed += 1
-        elif state == "orphaned":
-            orphaned += 1
-        elif state not in TERMINAL_STATES:
-            running += 1
-    events = failed + orphaned
-    rate = round(events / runs, 3) if runs else 0.0
-    if runs == 0:
-        history_class = "no-history"
-    elif events >= HISTORY_FRAGILE_MIN_EVENTS and rate >= HISTORY_FRAGILE_MIN_RATE:
-        history_class = "fragile"
-    elif runs >= HISTORY_STEADY_MIN_RUNS and events == 0:
-        history_class = "steady"
-    else:
-        history_class = "mixed"
-    return {
-        "history_class": history_class,
-        "job_family": family,
-        "venue": venue,
-        "session": session,
-        "target": target,
-        "window_days": days,
-        "runs": runs,
-        "complete": complete,
-        "failed": failed,
-        "orphaned": orphaned,
-        "running": running,
-        "events": events,
-        "event_rate": rate,
-    }
+# Venue fragility and failure-history pricing live in
+# records_history.py (leafed along the history seam, the
+# records_shards.py precedent) and are re-exported here,
+# so existing importers of records.<name> are unchanged.
+# The store read is this module's one wrapper: the leaf
+# takes its directory, records passes its own RUNS.
+from .records_history import (  # noqa: E402
+    HISTORY_FRAGILE_MIN_EVENTS,
+    HISTORY_FRAGILE_MIN_RATE,
+    HISTORY_STEADY_MIN_RUNS,
+    HISTORY_WINDOW_DAYS,
+    VENUE_FRAGILITY,
+    failure_history,
+    job_family,
+    venue_fragility,
+)
+from .records_history import store_failure_history as _store_failure_history
 
 
 def store_failure_history(**scope) -> dict:
-    """failure_history over the run-record store itself:
-    every record the store carries, read for the reading
-    (an unreadable record is skipped, never fatal)."""
-    records = []
-    if RUNS.exists():
-        for path in RUNS.glob("*.json"):
-            try:
-                records.append(json.loads(path.read_text()))
-            except (ValueError, OSError):
-                continue
-    return failure_history(records, **scope)
+    """failure_history over the run-record store itself
+    (the records_history leaf's read, over this module's
+    RUNS)."""
+    return _store_failure_history(RUNS, **scope)
+
 
 
 def stamp_terminal_consumption_evidence(collector: str, deadline: "float | None" = None) -> list:
@@ -709,6 +616,43 @@ def mark_terminal(rec: dict, state: str, **fields) -> None:
             hook(rec)
         except Exception:  # noqa: BLE001 — a hook never breaks the terminal write it rides
             pass
+
+
+def correct_terminal(rec: dict, state: str, *, evidence: str, exit_code=None) -> None:
+    """Correct a terminal record's verdict on named
+    evidence: the standing terminal state was the
+    machinery's own error (a collector or harvest miss
+    that terminalized as the payload's verdict — the
+    T010000Z / T220126Z shape), and the evidence outside
+    the record establishes the true one. The correction
+    carries its provenance on the record's face
+    (terminal_correction: the prior state and error, the
+    evidence, the time), keeps the run's own finished_at
+    — the payload's finish, not the correction's — and
+    announces the corrected state afresh through the
+    terminal event, on the resume form (the event stamps
+    cleared first), so the outbox trail reads both
+    verdicts in order. The write passes the terminal
+    guard on the correction form only; a correction
+    without evidence, onto a non-terminal record, or to
+    the standing state itself is refused here, named."""
+    standing = rec.get("state")
+    if standing not in TERMINAL_STATES:
+        raise ValueError(f"record {rec.get('run_id')}: correct_terminal on a non-terminal record (state {standing!r})")
+    if state not in TERMINAL_STATES or state == standing:
+        raise ValueError(f"record {rec.get('run_id')}: correction target {state!r} is not a different terminal state")
+    if not evidence:
+        raise ValueError(f"record {rec.get('run_id')}: a terminal correction carries its evidence")
+    rec["terminal_correction"] = {
+        "from_state": standing,
+        "from_error": rec.get("error"),
+        "evidence": evidence,
+        "at": now(),
+    }
+    rec.pop("terminal_event_state", None)
+    rec.pop("terminal_event_at", None)
+    rec.pop("error", None)
+    mark_terminal(rec, state, exit_code=exit_code)
 
 
 def finalize_local_record(rec: dict, reading: dict) -> str:

@@ -46,7 +46,7 @@ from .birth import launch_lost, settle_launch_lost, settle_launch_losts
 from .claims import JobDiverged, JobUnsealed, ManifestUnreadable, load_manifest
 from .manifest_shape import preflight_error
 from .outcome import classify_outcome
-from .records import TERMINAL_STATES, VENUE_FRAGILITY, claim_first_save, emit_terminal_event, failure_history, is_shard, is_shard_parent, job_family, load_run_record, mark_terminal, newest_record_for_job, outbox_path, save_record, shard_set_state, shard_stamp_from_env, stamp_consumption, stamp_parent, stamp_terminal_consumption_evidence, store_failure_history, venue_fragility
+from .records import TERMINAL_STATES, VENUE_FRAGILITY, claim_first_save, correct_terminal, emit_terminal_event, failure_history, is_shard, is_shard_parent, job_family, load_run_record, mark_terminal, newest_record_for_job, outbox_path, save_record, shard_set_state, shard_stamp_from_env, stamp_consumption, stamp_parent, stamp_terminal_consumption_evidence, store_failure_history, venue_fragility
 from .reader import LAUNCH_ABSENCE_GRACE_S, POLL_FAILURE_BOUND, _absence_grace_s, _launch_age_s, read_reader, register_poll_failure, write_reader
 from .pull import SINGLE_FILE_CEILING_BYTES, finalize_run, pull_outputs
 from .sweep import STALE_RUNNING_S, STALE_STARTING_S, finalize_local_record, orphan_sweep, terminal_stale_never_evidenced
@@ -60,7 +60,7 @@ __all__ = [
     "colab", "colab_bin", "colab_env", "TOKEN",
     "mirror", "now",
     "TERMINAL_STATES", "save_record", "claim_first_save", "load_run_record", "newest_record_for_job",
-    "outbox_path", "emit_terminal_event", "mark_terminal", "stamp_consumption", "stamp_terminal_consumption_evidence",
+    "outbox_path", "emit_terminal_event", "mark_terminal", "correct_terminal", "stamp_consumption", "stamp_terminal_consumption_evidence",
     "shard_stamp_from_env", "is_shard", "is_shard_parent", "stamp_parent",
     "shard_set_state", "VENUE_FRAGILITY", "venue_fragility",
     "failure_history", "store_failure_history", "job_family",
