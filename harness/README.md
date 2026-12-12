@@ -2,7 +2,8 @@
 
 Everything agent-harness-specific in this repo lives in this
 folder, so the spec, the docs, and the skills stay generic:
-any coding agent, on any harness, reads the same spec, docs, and `SKILL.md`
+any coding agent — Muse, Cursor, Claude Code, Codex, or
+another harness — reads the same spec, docs, and `SKILL.md`
 files and substitutes its own tools for the generic
 capabilities those files name (read a file, write a file,
 edit a file, run a shell command, present a file, offer
@@ -20,7 +21,7 @@ id — never literals carried in tracked code.
   discipline. The connector's CLI client is `connector/`.
 - `connectors.md` — the connector and skill-discovery
   bindings the coding skills point at: which connectors a
-  host-side agent finds, and how it finds more.
+  Muse-side agent finds, and how it finds more.
 
 ## The Muse binding
 
