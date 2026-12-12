@@ -169,7 +169,7 @@
    "lines": 11
   },
   "contracts/fixtures/harness-bindings.example.json": {
-   "bytes": 1455,
+   "bytes": 1591,
    "lines": 0
   },
   "contracts/fixtures/lease-config.example.json": {

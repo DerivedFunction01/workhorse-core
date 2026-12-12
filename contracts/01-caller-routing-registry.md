@@ -166,10 +166,11 @@ a platform's daemon, socket, or proxy as a fallback.
   it carries role `owner` outside this registry). A
   `cli` transport requires `argv`; a `webhook` transport
   requires `url`; `stdout` needs neither, so a dumb
-  machine with no chat daemon can consume delivery
-  records directly. `credential_env` names the
-  environment variable carrying the credential; the
-  value is never stored.
+  machine with no chat daemon — or an agent platform
+  that reads its delivery records on its own schedule —
+  can consume delivery records directly.
+  `credential_env` names the environment variable
+  carrying the credential; the value is never stored.
 - **Brokers** — `{id, mode: unix-socket-proxy |
   env-passthru | direct, socket_path_vm?,
   egress_proxy_host?, egress_proxy_port?, ca_bundle_vm?,
