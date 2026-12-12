@@ -430,9 +430,10 @@ def finalize_run(rec: dict, job: dict, session: str, remote_out: str, reader_sta
         # The results-branch form (owner ruling):
         # the run's outputs return on its home repo's results
         # branch, pushed venue-side; the finalize verifies
-        # the push from origin instead of pulling through the
-        # retired channel. A record with no results stamp is
-        # the pre-ruling fired class and finalizes below,
+        # the push from origin instead of pulling. Every
+        # other record finalizes below, under the pull: the
+        # declared-pull form on its stamp, and a record with
+        # no results stamp as the pre-ruling fired class,
         # under the pull it was fired in.
         from .results_verify import finalize_results_branch
 

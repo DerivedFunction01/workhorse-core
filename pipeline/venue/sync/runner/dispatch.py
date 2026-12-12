@@ -639,10 +639,11 @@ def launch(args: list[str]) -> int:
         close_launch_failure(rec, branch_err, "branch transport")
         print(json.dumps({"run_id": run_id, "state": "failed", "error": rec["error"]}, indent=2))
         return 1
-    # Results (results-branch form): stamp the record's
-    # results face beside the transport stamp — the
-    # declaration the preflight resolved, with the registry
-    # entry's clone URL the venue-side push rides.
+    # Results: stamp the record's results face beside
+    # the transport stamp — the declaration the preflight
+    # resolved, in its form: the branch form with the
+    # registry entry's clone URL the venue-side push
+    # rides, or the declared-pull form on its face.
     _results_registry = repo_registry.load_local_registry(REPO)
     _results_decl, _results_source = resolve_results(job, rec.get("caller"), _results_registry, home_repo=home_repo_key(REPO, _results_registry))
     if _results_decl is not None:
