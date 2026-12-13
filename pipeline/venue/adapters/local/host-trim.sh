@@ -21,12 +21,13 @@
 #      on ANY pass, an engine-down face (docker-absent /
 #      engine-unreachable) with no size trigger is a
 #      recovery cycle, not a trim: the loop starts Docker
-#      Desktop itself — from the config's exe path, else
-#      the path it captured into state while the CLI stood
-#      up, else the standard install location — waits for
-#      the engine, and brings the venue stack up. The
-#      dead stack is cured on the loop's own cadence,
-#      never left for a manual start.
+#      Desktop itself — by `docker desktop start` whenever
+#      the CLI stands on PATH, else from the exe path
+#      (the config's, else the path it captured into state
+#      while the CLI stood up, else the standard install
+#      location) — waits for the engine, and brings the
+#      venue stack up. The dead stack is cured on the
+#      loop's own cadence, never left for a manual start.
 #   3. LOG — guard-style lines, one per event, reading as
 #      the recovery timeline: CHECK / SKIP, and on an act
 #      FOUND-DEAD (which face read dead) / TRIM-BEGIN /
@@ -286,12 +287,22 @@ start_stack() {
   # the engine wait, the venue stack, the confirmation.
   local reason="$1"
   say "RESTART-DECIDED reason=$reason (Docker Desktop, engine wait, venue stack in $INSTANCE_WSL)"
-  local exe; exe=$(desktop_exe)
-  if [ -n "$exe" ]; then
-    local win_exe; win_exe=$(winpath "$exe")
-    powershell.exe -NoProfile -Command "Start-Process '$win_exe'" >> "$LOG" 2>&1 || true
+  # The start form, owner's ruling: the CLI's own
+  # `docker desktop start` whenever the CLI stands on
+  # PATH (his hand-confirmed form); the exe-path
+  # resolution (config, then captured, then the standard
+  # location) is the fallback for when the CLI form is
+  # unavailable; START-FAILED stands only when both are.
+  if command -v docker >/dev/null 2>&1; then
+    docker desktop start >> "$LOG" 2>&1 || true
   else
-    say "START-FAILED no Docker Desktop exe path known (config unset, none captured, standard location absent)"
+    local exe; exe=$(desktop_exe)
+    if [ -n "$exe" ]; then
+      local win_exe; win_exe=$(winpath "$exe")
+      powershell.exe -NoProfile -Command "Start-Process '$win_exe'" >> "$LOG" 2>&1 || true
+    else
+      say "START-FAILED no start form stands (docker CLI absent; exe path unknown: config unset, none captured, standard location absent)"
+    fi
   fi
   local d; d=$(distro)
   local i
