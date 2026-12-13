@@ -32,7 +32,7 @@ echo "LOAD-DONE ${#tars[@]}"'
   case "$out" in
     *LOAD-DONE*)
       local n; n=$(printf '%s' "$out" | grep -oP 'LOAD-DONE \K[0-9]+' | tail -1)
-      say "INFO LOAD archives=${n:-?} source=instance-cache (zero image/build network fetches follow)"
+      say "INFO LOAD archives=${n:-?} source=instance-cache"
       ;;
     *)
       say "WARN LOAD-ABSENT no image archives in the instance cache; recovery falls back to the network build"
@@ -221,7 +221,7 @@ purge_data() {
     return 1
   fi
   local before; before=$(size_b "$data")
-  say "WARN PURGE-BEGIN file=${data##*/} size_b=${before} (all images, containers, and named volumes die with the data disk; the instance dir and the distro disk survive)"
+  say "WARN PURGE-BEGIN file=${data##*/} size_b=${before}"
   powershell.exe -NoProfile -Command "Stop-Process -Name 'Docker Desktop' -Force -ErrorAction SilentlyContinue" 2>&1 | log_lines || true
   wsl.exe --shutdown 2>&1 | log_lines || true
   sleep 5
@@ -229,7 +229,7 @@ purge_data() {
     rm -f "$data" 2>&1 | log_lines || true
   fi
   if [ -f "$data" ]; then
-    say "WARN PURGE-FAILED file=${data##*/} still stands after the shutdown (a holder remains); nothing else attempted"
+    say "WARN PURGE-FAILED file=${data##*/} reason=still-standing"
     return 1
   fi
   say "INFO PURGE-DELETED file=${data##*/} freed_b=${before}"
@@ -243,7 +243,7 @@ purge_data() {
     compose_up
   else
     say "INFO RESTART-SKIPPED reason=config restart_stack=0"
-    say "WARN PURGE-END state=$(stack_face) (stack restart configured off; Desktop recreates the data disk on its next start)"
+    say "WARN PURGE-END state=$(stack_face) restart_stack=0"
     return 1
   fi
   local after=0
@@ -319,7 +319,7 @@ echo "$total"'
   if defer_if_live; then
     # A defer is not an exhaustion: no latch — the next
     # pass retries the escalation once the runs settle.
-    say "INFO ESCALATION-DEFER (the compact waits on the in-flight face above)"
+    say "INFO ESCALATION-DEFER reason=inflight"
     return 1
   fi
   run_discard
@@ -359,7 +359,7 @@ echo "$total"'
   esac
   state_set PARKED 1
   state_set PARK_SIG "$(state_signature "$files")"
-  say "WARN ESCALATION-EXHAUSTED$afaces trigger_gb=${TRIGGER_GB}; removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB}; remaining: guest_df=$(guest_df_face) overlay_df=$(overlay_df_face) runs_mass: $(runs_mass_face) docker_df: $(docker_df_face) — this state survived real reclamation and is reported upward on this line"
+  say "WARN ESCALATION-EXHAUSTED$afaces trigger_gb=${TRIGGER_GB}; removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB}; remaining: guest_df=$(guest_df_face) overlay_df=$(overlay_df_face) runs_mass: $(runs_mass_face) docker_df: $(docker_df_face)"
   state_set ESCALATED 1
   return 1
 }
@@ -434,7 +434,7 @@ compose_up() {
       out=$(timeout 120 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose up -d" 2>&1); rc=$?
       [ -n "$out" ] && printf '%s\n' "$out" | log_lines
       [ "$rc" = "0" ] && break
-      say "WARN COMPOSE-ATTEMPT attempt=${attempt} rc=${rc} (the daemon did not accept the up; retrying)"
+      say "WARN COMPOSE-ATTEMPT attempt=${attempt} rc=${rc}"
       [ "$attempt" -ge "$COMPOSE_ATTEMPTS" ] && break
       attempt=$((attempt+1))
       sleep "$COMPOSE_PAUSE_S"
@@ -507,11 +507,11 @@ defer_if_live() {
   # runner's own placement validation.
   local live; live=$(live_runs_face)
   if [ "$live" = "UNREADABLE" ]; then
-    say "WARN TRIM-DEFER reason=inflight-unreadable (no restart is decided on an unread in-flight face)"
+    say "WARN TRIM-DEFER reason=inflight-unreadable"
     return 0
   fi
   if [ -n "$live" ]; then
-    say "INFO TRIM-DEFER reason=live-runs runs=$(printf '%s' "$live" | paste -sd, -) (a threshold face never restart-decides a stack carrying live runs)"
+    say "INFO TRIM-DEFER reason=live-runs runs=$(printf '%s' "$live" | paste -sd, -)"
     return 0
   fi
   return 1
@@ -591,14 +591,14 @@ self_update() {
   if ! timeout 120 git -C "$root" pull --ff-only >/dev/null 2>&1; then
     local head; head=$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)
     if [ "$(state_value UPDATE_REFUSED)" != "$head" ]; then
-      say "WARN SELF-UPDATE-REFUSED head=$head (the clone does not fast-forward; the update face parks and reports — never forced)"
+      say "WARN SELF-UPDATE-REFUSED head=$head"
       state_set UPDATE_REFUSED "$head"
     fi
     return 0
   fi
   local after; after=$(git -C "$root" hash-object $pair 2>/dev/null | paste -sd, - || true)
   if [ -n "$after" ] && [ "$after" != "$before" ]; then
-    say "INFO SELF-UPDATE applied (the pair changed under the pull; re-exec on the landed form)"
+    say "INFO SELF-UPDATE state=applied"
     HOST_TRIM_REEXECED="$after" exec bash "$DIR/host-trim.sh" "${SCRIPT_ARGV[@]}"
   fi
 }

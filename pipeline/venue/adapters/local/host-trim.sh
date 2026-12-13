@@ -452,11 +452,11 @@ one_pass() {
   local sig; sig=$(state_signature "$files")
   if [ "$(state_value PARKED)" = "1" ]; then
     if [ "$(state_value PARK_SIG)" = "$sig" ]; then
-      say "INFO PARKED state=unchanged (CHECK-only at the park interval; the park lifts when the measured state changes)"
+      say "INFO PARKED state=unchanged"
       write_state "parked" "$sig"
       return 0
     fi
-    say "INFO UNPARK reason=state-changed (the measured state moved; the pass runs)"
+    say "INFO UNPARK reason=state-changed"
     state_set PARKED 0
     state_set ESCALATED 0
     state_set NOPROGRESS 0
@@ -508,7 +508,7 @@ one_pass() {
   # per standing signature and never looped on.
   if [ "$state" = "unreadable" ]; then
     if [ "$(state_value UNREADABLE_SIG)" != "$sig" ]; then
-      say "WARN STACK-UNREADABLE (the compose read prices nothing this pass; reported once until the measured state changes)"
+      say "WARN STACK-UNREADABLE"
       state_set UNREADABLE_SIG "$sig"
     fi
     write_state "unreadable" "$faces"
@@ -540,12 +540,12 @@ one_pass() {
       # park rather than restart-decide it a second time.
       state_set PARKED 1
       state_set PARK_SIG "$sig"
-      say "INFO PARKED reason=no-win-unchanged (a pass that removed and shrunk nothing never restart-decides the same state twice)"
+      say "INFO PARKED reason=no-win-unchanged"
       write_state "parked" "$faces"
       return 0
     fi
     if [ "$(state_value ESCALATED)" = "1" ]; then
-      say "INFO STAND-DOWN$faces noprogress=$(state_value NOPROGRESS) (escalated; an operator act or a below-trigger pass resets)"
+      say "INFO STAND-DOWN$faces noprogress=$(state_value NOPROGRESS)"
       write_state "stand-down" "$faces"
       return 0
     fi
@@ -562,7 +562,7 @@ one_pass() {
         write_state "escalation" "$faces"
         return 0
       fi
-      say "INFO NO-WIN$faces reclaim_mb=${reclaim_mb} floor_mb=${RECLAIM_FLOOR_MB} noprogress=$(( $(state_value NOPROGRESS) + 1 )); stack untouched"
+      say "INFO NO-WIN$faces reclaim_mb=${reclaim_mb} floor_mb=${RECLAIM_FLOOR_MB} noprogress=$(( $(state_value NOPROGRESS) + 1 ))"
       count_nowin
       write_state "no-win" "$faces"
       return 0

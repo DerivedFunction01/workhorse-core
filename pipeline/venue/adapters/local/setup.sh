@@ -172,10 +172,7 @@ if [ -n "$GH_KEY_FILE" ]; then
   chmod 600 "$TARGET/id_venue"
 fi
 if [ ! -s "$TARGET/id_venue" ]; then
-  echo "WARNING: no GitHub key stands at $TARGET/id_venue — this" >&2
-  echo "instance will run WITHOUT clone auth (jobs that clone from" >&2
-  echo "GitHub will fail). Supply it once with --github-key-file" >&2
-  echo "<path>; setup preserves it on every later run." >&2
+  echo "WARNING id_venue=absent target=$TARGET clone_auth=off supply_once=--github-key-file" >&2
 fi
 
 # Non-readable form for the installing checkout's own venue
@@ -218,7 +215,7 @@ echo "==> non-readable form: $POPULATION untracked checkout script files strippe
 # Workspace hard cap: fixed-size ext4 image, loop-mounted.
 if [ "$SKIP_MOUNT" = 0 ]; then
   if mountpoint -q "$TARGET/workspace"; then
-    echo "==> workspace already mounted, leaving it as is"
+    echo "==> workspace already mounted"
   else
     [ -f "$TARGET/workspace.img" ] || { truncate -s "${WORKSPACE_GB}G" "$TARGET/workspace.img"; mkfs.ext4 -q "$TARGET/workspace.img"; }
     sudo mount -o loop "$TARGET/workspace.img" "$TARGET/workspace"
@@ -232,7 +229,7 @@ fi
 # The guard needs a cron binary: install the package when missing
 # rather than silently skipping the guard.
 if ! command -v crontab >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
-  echo "==> installing cron (the disk guard needs it)"
+  echo "==> installing cron"
   sudo apt-get install -y cron || true
 fi
 if command -v crontab >/dev/null 2>&1; then
@@ -255,7 +252,7 @@ if command -v crontab >/dev/null 2>&1; then
     ROOTCRON=1
   fi
   if [ "$ROOTCRON" = "0" ]; then
-    echo "warning: no root crontab available; disk-guard installed in the user crontab and keeps owner-read" >&2
+    echo "warning: root_crontab=absent disk_guard=user-crontab" >&2
     chmod u+r "$TARGET/disk-guard.sh"
   fi
   # One trim loop per estate (owner ruling): the trim
@@ -295,7 +292,7 @@ if isinstance(helpers, dict):
 if changed:
     with open(p, "w") as fh:
         json.dump(d, fh, indent=2)
-    print("==> removed Docker Desktop credential-store entries (public pulls need none)")
+    print("==> removed Docker Desktop credential-store entries")
 ' "$DOCKER_CFG"
 fi
 
@@ -390,7 +387,7 @@ if [ -d "$KIT" ]; then
   done
   echo "==> reset kit carries the image archives"
 fi
-echo "==> tailscale status (must list the venue's other nodes as peers)"
+echo "==> tailscale status"
 docker exec agent-tailscale tailscale status || true
 echo "==> toolchain smoke"
 docker exec venue-host bash -lc 'python3 --version; node --version; uv --version; git --version; fd --version; sqlite3 --version; df -h /workspace /tmp | grep -v Filesystem; cat /sys/fs/cgroup/cpu.max; cat /sys/fs/cgroup/memory.max'
