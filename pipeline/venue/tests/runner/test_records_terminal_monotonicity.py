@@ -1,6 +1,6 @@
 """Terminal monotonicity at the one write layer, and the
-collector's merge write (the one-root cure, owner order
-2026-12-12): a standing terminal record's terminal pair
+collector's merge write (the one-root cure): a standing
+terminal record's terminal pair
 is never rewound by a later save, and the collector's
 evidence lands through save_collector_evidence, merged
 against the standing record.

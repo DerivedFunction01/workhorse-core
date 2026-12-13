@@ -9,7 +9,7 @@ The final fallback is never the removed per-user shim, ~/.local/bin/colab.
 An unresolvable CLI raises at resolution, so a missing install
 reads as itself in every consumer's error, never as a phantom
 shim path (the reap's sessions read classified live sessions
-kept-unknown on exactly that phantom during the 2026-12-10 plant
+kept-unknown on exactly that phantom during a plant
 wipe). The CLI is deliberately NOT installed on
 PATH (no global shim): this funnel is the only sanctioned access,
 and a bare `colab` in an agent shell is a contract breach, not a

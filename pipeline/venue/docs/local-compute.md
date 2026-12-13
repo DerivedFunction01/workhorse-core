@@ -292,8 +292,8 @@ and the container overlay the host's.
   the WSL / Docker Desktop backend the containers' writable
   layers live in `docker_data.vhdx`, whose physical size
   `docker system df` under-reports by orders of magnitude (it
-  accounts live objects, not the file — MSI 2026-12-12: system
-  df 1.768 GB against a 701.9 GB file while a folder-only guard
+  accounts live objects, not the file — a measured specimen:
+  system df 1.768 GB against a 701.9 GB file while a folder-only guard
   watched the folder cross its cap and the host drive filled
   past the allowance). setup.sh writes the data file's path
   into the instance `.env` (`DISK_GUARD_VHDX`) when it finds

@@ -266,7 +266,7 @@ def test_spawn_daemon_proceeds_unnamed_untouched(tmp_path, monkeypatch):
 
 def test_spawn_daemon_repeat_override_reaches_the_parent_gate(tmp_path, monkeypatch):
     """The daemonize form's inert override (lane 02's d1
-    re-fire, 2026-12-11): --repeat-override reached only the
+    re-fire specimen): --repeat-override reached only the
     child's dispatch gate, which a convicted fire never lives
     to see — the parent's pre-claim gate called dispatch_gate
     with no override reason and refused, and the fire
