@@ -28,13 +28,14 @@
 #      location) — waits for the engine, and brings the
 #      venue stack up. The dead stack is cured on the
 #      loop's own cadence, never left for a manual start.
-#   3. LOG — guard-style lines, one per event, reading as
-#      the recovery timeline: CHECK / SKIP, and on an act
-#      FOUND-DEAD (which face read dead) / TRIM-BEGIN /
-#      COMPACTED / PRUNED / RESTART-DECIDED / STACK-UP
-#      (the brought-back-up confirmation) / TRIM-END, with
-#      sizes before and after read from the files
-#      themselves.
+#   3. LOG — terse CLI lines in docker's form, one per
+#      event: timestamp, level, event token, key=value
+#      fields, no prose. The events read as the recovery
+#      timeline: CHECK / SKIP, and on an act FOUND-DEAD
+#      (face= which face read dead) / TRIM-BEGIN /
+#      COMPACTED / PRUNED / RESTART-DECIDED / STACK-UP /
+#      TRIM-END, with sizes before and after read from
+#      the files themselves.
 #
 # CONFIG AND STATE live beside the script on the Windows
 # side — nothing about timing or targets is read from
@@ -216,7 +217,30 @@ distro() {
     echo "$DISTRO_CFG"
     return
   fi
-  wsl.exe -l -q 2>/dev/null | tr -d '\0\r' | head -1
+  # The instance's distro, never Docker's own: the
+  # docker-desktop entries carry no user environment
+  # (no instance dir, no integrated CLI), so a first-line
+  # pick of one misreads every face built on it.
+  wsl.exe -l -q 2>/dev/null | tr -d '\0\r' | grep -v '^docker-desktop' | head -1
+}
+
+engine_up() {
+  # The engine's real face. The Windows-side CLI reads it
+  # directly (its default context is the Desktop engine —
+  # the same read the owner's hand checks make), so it
+  # governs whenever the CLI stands. The WSL-distro read
+  # is the fallback only: inside a distro, `docker` is
+  # the WSL-integration shim, whose answer depends on
+  # the picked distro and the integration pipe — the
+  # face that read engine-unreachable twice on a live
+  # engine (owner's log, 2026-12-12) while the venue
+  # answered from every other side.
+  if command -v docker >/dev/null 2>&1; then
+    timeout 30 docker info >/dev/null 2>&1
+    return
+  fi
+  local d; d=$(distro)
+  [ -n "$d" ] && timeout 30 wsl.exe -d "$d" -- docker info >/dev/null 2>&1
 }
 
 stack_face() {
@@ -224,18 +248,18 @@ stack_face() {
   # recovery timeline logs: up | docker-absent (the
   # Docker Desktop process is not there) | wsl-down (no
   # distro answers) | engine-unreachable (both stand but
-  # the engine does not answer through WSL).
+  # the engine does not answer).
   if ! tasklist.exe 2>/dev/null | grep -qi "Docker Desktop"; then
     echo "docker-absent"
+    return
+  fi
+  if engine_up; then
+    echo "up"
     return
   fi
   local d; d=$(distro)
   if [ -z "$d" ]; then
     echo "wsl-down"
-    return
-  fi
-  if timeout 30 wsl.exe -d "$d" -- docker info >/dev/null 2>&1; then
-    echo "up"
   else
     echo "engine-unreachable"
   fi
@@ -276,7 +300,7 @@ capture_exe() {
   local captured; captured=$(state_value DOCKER_DESKTOP_EXE_CAPTURED)
   if [ "$captured" != "$cand" ]; then
     state_set DOCKER_DESKTOP_EXE_CAPTURED "$cand"
-    log "CAPTURED docker-desktop-exe=$cand (from the CLI's install, for dead-stack cycles)"
+    log "INFO CAPTURED docker_desktop_exe=$cand source=cli-install"
   fi
 }
 
@@ -286,7 +310,7 @@ start_stack() {
   # decision line, the start from the resolved exe path,
   # the engine wait, the venue stack, the confirmation.
   local reason="$1"
-  say "RESTART-DECIDED reason=$reason (Docker Desktop, engine wait, venue stack in $INSTANCE_WSL)"
+  say "INFO RESTART-DECIDED reason=$reason instance=$INSTANCE_WSL"
   # The start form, owner's ruling: the CLI's own
   # `docker desktop start` whenever the CLI stands on
   # PATH (his hand-confirmed form); the exe-path
@@ -301,13 +325,13 @@ start_stack() {
       local win_exe; win_exe=$(winpath "$exe")
       powershell.exe -NoProfile -Command "Start-Process '$win_exe'" >> "$LOG" 2>&1 || true
     else
-      say "START-FAILED no start form stands (docker CLI absent; exe path unknown: config unset, none captured, standard location absent)"
+      say "ERROR START-FAILED cli=absent exe=unknown"
     fi
   fi
   local d; d=$(distro)
   local i
   for i in $(seq 1 30); do
-    if [ -n "$d" ] && timeout 30 wsl.exe -d "$d" -- docker info >/dev/null 2>&1; then
+    if engine_up; then
       break
     fi
     sleep 10
@@ -317,9 +341,9 @@ start_stack() {
   fi
   local back; back=$(stack_face)
   if [ "$back" = "up" ]; then
-    say "STACK-UP confirmed (engine answering, venue stack up)"
+    say "INFO STACK-UP face=up"
   else
-    say "STACK-UP unconfirmed face=$back (restart issued; the next pass reads it again)"
+    say "WARN STACK-UP face=$back"
   fi
 }
 
@@ -329,7 +353,7 @@ compact_one() {
   # elevation on the Windows side.
   local p="$1" w; w=$(winpath "$p")
   if powershell.exe -NoProfile -Command "if (Get-Command Optimize-VHD -ErrorAction SilentlyContinue) { Optimize-VHD -Path '$w' -Mode Full; exit 0 } else { exit 3 }" >> "$LOG" 2>&1; then
-    log "COMPACT optimize-vhd ok $p"
+    log "INFO COMPACT method=optimize-vhd result=ok path=$p"
     return 0
   fi
   local dp="$DIR/.host-trim-diskpart.txt"
@@ -342,7 +366,7 @@ compact_one() {
   } > "$dp"
   powershell.exe -NoProfile -Command "Start-Process diskpart -ArgumentList '/s \"$(winpath "$dp")\"' -Verb RunAs -Wait" >> "$LOG" 2>&1 || true
   rm -f "$dp"
-  log "COMPACT diskpart attempted (fallback) $p"
+  log "INFO COMPACT method=diskpart result=attempted path=$p"
 }
 
 one_pass() {
@@ -356,7 +380,7 @@ one_pass() {
       now=$(date +%s)
       age=$(( now - last ))
       if [ "$age" -lt $(( INTERVAL_MINUTES * 60 )) ]; then
-        say "SKIP cadence (last run ${age}s ago, interval ${INTERVAL_MINUTES}m)"
+        say "INFO SKIP reason=cadence age_s=${age} interval_m=${INTERVAL_MINUTES}"
         return 0
       fi
     fi
@@ -364,7 +388,7 @@ one_pass() {
 
   local files; files=$(discover_vhdx)
   if [ -z "${files// /}" ]; then
-    say "CHECK no vhdx found (Docker/WSL data files absent)"
+    say "INFO CHECK vhdx=none"
     write_state "check-none" "none"
     return 0
   fi
@@ -373,12 +397,12 @@ one_pass() {
   local p
   for p in $files; do
     local g; g=$(size_gb "$p")
-    faces="$faces ${p##*/}=${g}G"
+    faces="$faces ${p##*/}_gb=${g}"
     [ "$g" -ge "$TRIGGER_GB" ] && due=1
   done
   local cfaces=""
   for p in $EXTRA_CONSUMERS; do
-    [ -e "$p" ] && cfaces="$cfaces ${p##*/}=$(( $(path_kb "$p") / 1024 ))M"
+    [ -e "$p" ] && cfaces="$cfaces ${p##*/}_mb=$(( $(path_kb "$p") / 1024 ))"
   done
   if [ "$state" = "up" ]; then
     # The CLI stands: earn the exe path a dead cycle
@@ -386,7 +410,7 @@ one_pass() {
     capture_exe
   fi
   if [ "$due" -eq 0 ] && [ "$state" = "up" ]; then
-    log "CHECK ok$faces consumers:${cfaces:-none} state=up trigger=${TRIGGER_GB}G"
+    log "INFO CHECK state=up$faces consumers=${cfaces:-none} trigger_gb=${TRIGGER_GB}"
     write_state "check-ok" "$faces"
     return 0
   fi
@@ -394,13 +418,8 @@ one_pass() {
   if [ "$state" != "up" ]; then
     reason="stack-$state"
     # The recovery timeline's first line: which face read
-    # dead, in the guard's one-line form.
-    case "$state" in
-      docker-absent) say "FOUND-DEAD face=docker-absent (Docker Desktop process absent)" ;;
-      wsl-down) say "FOUND-DEAD face=wsl-down (no WSL distro answers)" ;;
-      engine-unreachable) say "FOUND-DEAD face=engine-unreachable (Docker Desktop and WSL stand, the engine does not answer)" ;;
-      *) say "FOUND-DEAD face=$state" ;;
-    esac
+    # dead.
+    say "WARN FOUND-DEAD face=$state"
   fi
   # The plain recovery cycle: an engine-down face with no
   # size trigger is started, not trimmed — the loop cures
@@ -411,12 +430,12 @@ one_pass() {
     if [ "$RESTART_STACK" = "1" ]; then
       start_stack "$reason"
     else
-      say "RESTART-SKIPPED (config RESTART_STACK=0; the estate is left down)"
+      say "INFO RESTART-SKIPPED reason=config restart_stack=0"
     fi
     write_state "recover-$state" "$faces"
     return 0
   fi
-  say "TRIM-BEGIN reason=$reason$faces trigger=${TRIGGER_GB}G"
+  say "INFO TRIM-BEGIN reason=$reason$faces trigger_gb=${TRIGGER_GB}"
 
   # Clean shutdown of the whole estate, from Windows.
   powershell.exe -NoProfile -Command "Stop-Process -Name 'Docker Desktop' -Force -ErrorAction SilentlyContinue" >> "$LOG" 2>&1 || true
@@ -428,7 +447,7 @@ one_pass() {
     before=$(size_b "$p")
     compact_one "$p"
     after=$(size_b "$p")
-    say "COMPACTED ${p##*/} size=${after}B (was ${before}B, shrink $(( (before - after) / 1024 / 1024 ))M)"
+    say "INFO COMPACTED file=${p##*/} size_b=${after} was_b=${before} shrink_mb=$(( (before - after) / 1024 / 1024 ))"
   done
 
   # The other consumers: prune named directories of
@@ -439,16 +458,16 @@ one_pass() {
       before=$(path_kb "$p")
       find "$p" -mindepth 1 -maxdepth 1 -mtime "+$CONSUMER_KEEP_DAYS" -exec rm -rf {} + 2>/dev/null || true
       after=$(path_kb "$p")
-      say "PRUNED ${p##*/} size=${after}K (was ${before}K, entries older than ${CONSUMER_KEEP_DAYS}d)"
+      say "INFO PRUNED file=${p##*/} size_k=${after} was_k=${before} keep_days=${CONSUMER_KEEP_DAYS}"
     fi
   done
 
   if [ "$RESTART_STACK" = "1" ]; then
     start_stack "$reason"
   else
-    say "RESTART-SKIPPED (config RESTART_STACK=0; the estate is left down)"
+    say "INFO RESTART-SKIPPED reason=config restart_stack=0"
   fi
-  say "TRIM-END state=$(stack_face)"
+  say "INFO TRIM-END state=$(stack_face)"
   write_state "trim-$reason" "$faces"
 }
 
@@ -498,7 +517,7 @@ case "$MODE" in
       kill -9 "$p" 2>/dev/null || true
     fi
     rm -f "$PID_FILE"
-    log "STOP pid=$p (verb)"
+    log "INFO STOP pid=$p source=verb"
     echo "host-trim: stopped (pid $p)"
     exit 0
     ;;
@@ -527,7 +546,7 @@ esac
 if [ "$MODE" = "loop" ]; then
   echo $$ > "$PID_FILE"
   trap 'rm -f "$PID_FILE"' EXIT
-  say "LOOP start interval=${INTERVAL_MINUTES}m trigger=${TRIGGER_GB}G"
+  say "INFO LOOP interval_m=${INTERVAL_MINUTES} trigger_gb=${TRIGGER_GB}"
   while true; do
     one_pass
     INTERVAL_MINUTES=$(cfg INTERVAL_MINUTES 15)
