@@ -85,7 +85,8 @@ def _pin_expiry_epoch(pin):
 
 
 def choose_face(*, var_dir, runs_dir, now_epoch=None, tree=None,
-                spread_cap=routecheck.SPREAD_CAP_DEFAULT, counts=None, rng=None):
+                spread_cap=routecheck.SPREAD_CAP_DEFAULT, counts=None, rng=None,
+                require_shape=None):
     """The placement block for a machinery-chosen fire:
     power-of-two-choices over the sampler's load face
     (routecheck.choose_session). The block's form is
@@ -94,11 +95,14 @@ def choose_face(*, var_dir, runs_dir, now_epoch=None, tree=None,
     the spread cap) rides entire, so the choice can be
     verified against the fleet as it stood. No eligible
     session: resolved stands None and the evidence says
-    so — a choice is never fabricated."""
+    so — a choice is never fabricated. require_shape
+    constrains the candidate set to the job's shape
+    before the choice (routecheck.choose_session)."""
     now = time.time() if now_epoch is None else now_epoch
     choice = routecheck.choose_session(
         var_dir=str(var_dir), runs_dir=str(runs_dir), now=now, tree=tree,
-        spread_cap=spread_cap, counts=counts, rng=rng)
+        spread_cap=spread_cap, counts=counts, rng=rng,
+        require_shape=require_shape)
     if choice is None:
         return {"form": "p2c", "target": None, "verdict": None,
                 "evidence": "no eligible session on the load face: "
