@@ -50,6 +50,17 @@ RECLAIM_FLOOR_MB=1024
 # face.
 MAX_NOPROGRESS=3
 # RECLAIM_SET=containers images builder volumes runtrees
+# Naming purge adds the escalation's last tier: a state
+# that survives the escalation's compact loses the data
+# disk itself — docker_data.vhdx is deleted with the
+# estate stopped and Docker Desktop recreates it clean
+# on its next start (the CLI form of Troubleshoot ->
+# Clean / Purge data), after which the instance stack
+# rebuilds from its own compose. All images, containers,
+# and named volumes die with the disk; the instance dir
+# and the distro's own disk survive. Without the entry,
+# a surviving state is reported (ESCALATION-EXHAUSTED)
+# and latched, as before.
 RUNS_KEEP_HOURS=24
 
 # Log file (Git Bash path). Default: host-trim.log beside
