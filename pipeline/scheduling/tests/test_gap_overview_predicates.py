@@ -219,6 +219,52 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertEqual(msi["tenants"], 0)
         self.assertEqual(MOD.SAMPLER_STALE_S, 900)
 
+    def test_lease_target_folds_into_the_machines_entry(self):
+        # A local venue's two faces: the sampler reads
+        # the machine under its target name, the lease
+        # record stands under the lease's session name
+        # and names the target. The overview carries the
+        # machine once, keyed by the target, with the
+        # lease face folded in and the lease name as its
+        # alias — a still-up check keyed to either name
+        # finds the sampler's payload.
+        var = self.tmp / "venue-var"
+        write(
+            var / "venue-state-fleet.json",
+            json.dumps(
+                {
+                    "venue": "fleet",
+                    "state": "idle",
+                    "sampled_at": "2026-11-28T11:59:00+00:00",
+                    "pids_current": 7,
+                    "pids_capacity": 4096,
+                    "jobs": [],
+                }
+            ),
+        )
+        write(
+            var / "lease-local-fleet.json",
+            json.dumps(
+                {
+                    "session": "local-fleet",
+                    "target": "fleet",
+                    "venue": "local",
+                    "jobs": ["r1"],
+                }
+            ),
+        )
+        self.assertEqual(MOD.main(["--once"]), 0)
+        ov = self.overview()
+        sessions = {s["session"]: s for s in ov["sessions"]}
+        self.assertNotIn("local-fleet", sessions)
+        fleet = sessions["fleet"]
+        self.assertEqual(fleet["lease_session"], "local-fleet")
+        self.assertTrue(fleet["lease_present"])
+        self.assertEqual(fleet["tenants"], 1)
+        self.assertEqual(fleet["state"], "idle")
+        self.assertEqual(fleet["sample_age_s"], 60)
+        self.assertTrue(fleet["live"])
+
     def test_gone_session_ancient_sample_never_flags_stale(self):
         # The sampler's terminal face: a session whose
         # lease record has left the store stands state

@@ -1259,7 +1259,10 @@ def measure_sessions(st, now):
     and the tenant census from the lease record's jobs
     list (registration adds, finish removes). A session
     is live when its classification stands and is not
-    gone, or its lease record stands."""
+    gone, or its lease record stands. A lease record
+    naming a distinct target folds into the target's
+    entry — one entry per machine, the lease's session
+    name carried as its alias."""
     sessions = {}
     for path in sorted(st["venue_var"].glob("venue-state-*.json")):
         try:
@@ -1299,6 +1302,23 @@ def measure_sessions(st, now):
         entry = sessions.setdefault(name, {"session": name})
         entry["lease_present"] = True
         entry["tenants"] = len(rec.get("jobs") or [])
+        target = rec.get("target")
+        if isinstance(target, str) and target and target != name:
+            entry["_lease_target"] = target
+    # One machine, one entry: a lease record naming a
+    # distinct target is the same machine the sampler
+    # reads under the target's name (the local venues'
+    # lease face and sampler face) — fold the lease face
+    # into the target's entry, carrying the lease's own
+    # session name as the entry's alias, so a still-up
+    # check keyed to either name finds the whole face.
+    for name in [n for n, e in sessions.items() if "_lease_target" in e]:
+        lease_entry = sessions.pop(name)
+        target = lease_entry.pop("_lease_target")
+        entry = sessions.setdefault(target, {"session": target})
+        entry["lease_session"] = name
+        entry["lease_present"] = True
+        entry["tenants"] = lease_entry.get("tenants", 0)
     entries = []
     for name in sorted(sessions):
         entry = sessions[name]
