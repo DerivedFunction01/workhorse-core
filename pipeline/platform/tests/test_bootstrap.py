@@ -81,6 +81,9 @@ class BootstrapTests(unittest.TestCase):
         for name in ("unitreg.py", "bootstrap.py",
                      "keeper_manifest.py", "units-spec.json"):
             shutil.copy2(OPS_DIR / name, self.ops / name)
+        for name in ("paths.py", "argv.py"):
+            shutil.copy2(OPS_DIR.parent / name,
+                         self.ops.parent / name)
         (self.ops / "actuators" / "stub.sh").write_text(
             STUB_ACTUATOR, encoding="utf-8")
         watchdog = self.ops / "watchdog.sh"

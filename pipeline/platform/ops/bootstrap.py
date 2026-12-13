@@ -47,6 +47,75 @@ KEEPER_DIR = VAR_DIR / "keeper"
 sys.path.insert(0, str(OPS_DIR))
 import unitreg  # noqa: E402
 
+import importlib.util  # noqa: E402
+
+
+def _load_paths():
+    """The platform paths spine, loaded by path (the
+    package's standing bootstrap form)."""
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_platform_paths",
+        os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "..", "paths.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_argv():
+    """The unified argv module, located through the
+    paths spine and loaded by path."""
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_platform_argv", _load_paths().ARGV)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["pipeline_platform_argv"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+uargv = _load_argv()
+from types import SimpleNamespace  # noqa: E402
+
+# The declared surface, parsed by the unified argv
+# module (pipeline/platform/argv.py): both value forms
+# are one flag, unknown flags and surplus positionals
+# refuse at exit 2, and help is generated from this
+# declaration.
+DECL = {
+    "name": "bootstrap",
+    "flags": {
+        "setup": {"help": "run the setup pass, then report"},
+        "report": {"help": "print the pass result as JSON"},
+        "wake": {"help": "run the wake pass"},
+        "owner-tz": {"takes_value": True,
+                     "help": "the owner's timezone for the setup pass"},
+    },
+}
+
+
+def _parse(argv):
+    """Parse through the unified argv module: returns
+    (args, verb, None) on success, (None, None,
+    exit_code) after printing the refusal or the
+    help."""
+    outcome = uargv.parse_only(
+        DECL, sys.argv[1:] if argv is None else argv)
+    if not outcome["ok"]:
+        print(outcome["error"], file=sys.stderr)
+        print(outcome["usage"], file=sys.stderr)
+        return None, None, uargv.USAGE_EXIT
+    if "help" in outcome:
+        print(outcome["help"], end="")
+        return None, None, 0
+    result = outcome["result"]
+    merged = dict(result["flags"])
+    merged.update(result["positionals"])
+    args = SimpleNamespace(
+        **{key.replace("-", "_"): value
+           for key, value in merged.items()})
+    return args, result["verb"], None
+
 
 def _manifest_sha(root):
     try:
@@ -326,25 +395,14 @@ def setup(owner_tz=None):
 
 
 def main(argv=None, root=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
+    args, _verb, rc = _parse(argv)
+    if args is None:
+        return rc
     root = Path(root) if root is not None else ROOT
-    report = "--report" in argv
-    wake = "--wake" in argv
-    owner_tz = None
-    index = 0
-    while index < len(argv):
-        arg = argv[index]
-        if arg == "--owner-tz" and index + 1 < len(argv):
-            owner_tz = argv[index + 1]
-            index += 2
-            continue
-        if arg in ("--setup", "--report", "--wake"):
-            index += 1
-            continue
-        print(f"bootstrap: unknown argument: {arg}",
-              file=sys.stderr)
-        return 2
-    if "--setup" in argv:
+    report = args.report
+    wake = args.wake
+    owner_tz = args.owner_tz
+    if args.setup:
         setup(owner_tz)
         report = True
     var_dir = root / "pipeline" / "platform" / "var"

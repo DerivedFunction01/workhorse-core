@@ -44,7 +44,7 @@ class TestBranchCapConcurrency(Fixture):
         disposition — the landing-verified excess
         material. (The pre-cure fixture's unlanded
         orphans are no longer cap material under the
-        2026-12-12 verified-landing rule.) The standing
+        verified-landing rule.) The standing
         trees also pin the fixture's shape: the
         worktree cap is raised in these tests so the
         tree leg never cuts a tree out from under the

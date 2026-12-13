@@ -36,6 +36,92 @@ sys.path.insert(0, str(OPS_DIR))
 import keeper_manifest  # noqa: E402
 import unitreg  # noqa: E402
 
+import importlib.util  # noqa: E402
+
+
+def _load_paths():
+    """The platform paths spine, loaded by path (the
+    package's standing bootstrap form)."""
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_platform_paths",
+        os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "..", "paths.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_argv():
+    """The unified argv module, located through the
+    paths spine and loaded by path."""
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_platform_argv", _load_paths().ARGV)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["pipeline_platform_argv"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+uargv = _load_argv()
+from types import SimpleNamespace  # noqa: E402
+
+# The declared surface, parsed by the unified argv
+# module (pipeline/platform/argv.py): both value forms
+# are one flag, unknown flags, unknown verbs and
+# surplus positionals refuse at exit 2, and help is
+# generated from this declaration.
+DECL = {
+    "name": "keeper_setup",
+    "flags": {
+        "harness": {"takes_value": True, "required": True,
+                    "help": "the harness id whose keeper is set up"},
+    },
+    "verbs": {
+        "validate": {},
+        "plan": {"flags": {
+            "owner-tz": {"takes_value": True, "default": "UTC",
+                         "help": "the owner's timezone"}}},
+        "compare": {"flags": {
+            "key": {"takes_value": True, "required": True,
+                    "help": "the routine key to compare"}}},
+        "record": {"flags": {
+            "key": {"takes_value": True, "required": True,
+                    "help": "the routine key to record"},
+            "id": {"takes_value": True, "required": True,
+                   "help": "the routine id to record"},
+            "url": {"takes_value": True,
+                    "help": "the routine url to record"}}},
+        "secret": {},
+        "test-wake": {},
+        "fingerprint": {},
+        "doctor": {},
+    },
+}
+
+
+def _parse(argv):
+    """Parse through the unified argv module: returns
+    (args, verb, None) on success, (None, None,
+    exit_code) after printing the refusal or the
+    help."""
+    outcome = uargv.parse_only(
+        DECL, sys.argv[1:] if argv is None else argv)
+    if not outcome["ok"]:
+        print(outcome["error"], file=sys.stderr)
+        print(outcome["usage"], file=sys.stderr)
+        return None, None, uargv.USAGE_EXIT
+    if "help" in outcome:
+        print(outcome["help"], end="")
+        return None, None, 0
+    result = outcome["result"]
+    merged = dict(result["flags"])
+    merged.update(result["positionals"])
+    args = SimpleNamespace(
+        **{key.replace("-", "_"): value
+           for key, value in merged.items()})
+    return args, result["verb"], None
+
 
 # -- cron zone conversion --------------------------------
 def _expand(field, low, high):
@@ -281,19 +367,10 @@ class KeeperSetup:
 
 
 def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
-    harness = None
-    if "--harness" in argv:
-        index = argv.index("--harness")
-        harness = argv[index + 1]
-        del argv[index:index + 2]
-    if not argv or harness is None:
-        print("usage: keeper_setup.py --harness <id> "
-              "validate|plan|compare|record|secret|test-wake|"
-              "doctor|fingerprint", file=sys.stderr)
-        return 2
-    tool = KeeperSetup(ROOT, harness)
-    command, rest = argv[0], argv[1:]
+    args, command, rc = _parse(argv)
+    if args is None:
+        return rc
+    tool = KeeperSetup(ROOT, args.harness)
     if command == "validate":
         problems = unitreg.validate_registry(
             ROOT / "pipeline" / "platform" / "ops")
@@ -305,9 +382,7 @@ def main(argv=None):
         print("ok")
         return 0
     if command == "plan":
-        owner_tz = "UTC"
-        if "--owner-tz" in rest:
-            owner_tz = rest[rest.index("--owner-tz") + 1]
+        owner_tz = args.owner_tz
         state = load_state(ROOT)
         if state.get("owner_tz") != owner_tz:
             state["owner_tz"] = owner_tz
@@ -315,19 +390,14 @@ def main(argv=None):
         print(json.dumps(tool.plan(owner_tz), indent=2))
         return 0
     if command == "compare":
-        key = rest[rest.index("--key") + 1]
+        key = args.key
         incoming = json.load(sys.stdin)
         drift = tool.compare(key, incoming)
         if drift:
             print("\n".join(drift))
         return 0
     if command == "record":
-        key = rest[rest.index("--key") + 1]
-        routine_id = rest[rest.index("--id") + 1]
-        url = None
-        if "--url" in rest:
-            url = rest[rest.index("--url") + 1]
-        tool.record(key, routine_id, url)
+        tool.record(args.key, args.id, args.url)
         return 0
     if command == "secret":
         print(tool.ensure_secret())
@@ -345,9 +415,7 @@ def main(argv=None):
             print("\n".join(drift))
             return 1
         return 0
-    print(f"keeper_setup: unknown command {command}",
-          file=sys.stderr)
-    return 2
+    raise AssertionError(f"unhandled verb {command}")
 
 
 if __name__ == "__main__":

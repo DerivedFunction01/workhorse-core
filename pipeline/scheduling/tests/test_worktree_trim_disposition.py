@@ -16,7 +16,7 @@ Two standing refusals are dispositions under the ruling:
   same pass (the branch-cap specimen lives in
   test_worktree_trim_sweep). Copies that do survive an
   over-cap side — principal refs, origin copies behind
-  a checkout mark, and (since the 2026-12-12
+  a checkout mark, and (under the
   verified-landing rule) copies whose landing is
   unverified — are named on BRANCH-CAP-KEPT lines with
   the disposition that holds each.
@@ -124,7 +124,7 @@ class TestKeptNaming(Fixture):
         # pass dispositions feat/held's tree and drops
         # the local copy, and takes both orphans: the
         # local side reaches its cap. Every candidate is
-        # landing-verified (the 2026-12-12 rule): feat/held
+        # landing-verified (the verified-landing rule): feat/held
         # is fast-forward landed with its tree standing,
         # and the two orphan copies stand at main's tip.
         self.add_origin()

@@ -46,6 +46,76 @@ KEEPER_DIR = VAR_DIR / "keeper"
 sys.path.insert(0, str(OPS_DIR))
 import unitreg  # noqa: E402
 
+import importlib.util  # noqa: E402
+
+
+def _load_paths():
+    """The platform paths spine, loaded by path (the
+    package's standing bootstrap form)."""
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_platform_paths",
+        os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "..", "paths.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_argv():
+    """The unified argv module, located through the
+    paths spine and loaded by path."""
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_platform_argv", _load_paths().ARGV)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["pipeline_platform_argv"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+uargv = _load_argv()
+from types import SimpleNamespace  # noqa: E402
+
+# The declared surface, parsed by the unified argv
+# module (pipeline/platform/argv.py): both value forms
+# are one flag, unknown flags and surplus positionals
+# refuse at exit 2, and help is generated from this
+# declaration.
+DECL = {
+    "name": "status_sweep",
+    "flags": {
+        "stale-s": {"takes_value": True,
+                    "help": "the staleness bound in seconds"},
+        "from-bootstrap": {"takes_value": True,
+                           "help": "run the pass with this bootstrap "
+                                   "exit code"},
+        "wake": {"help": "run bootstrap first, then the pass"},
+    },
+}
+
+
+def _parse(argv):
+    """Parse through the unified argv module: returns
+    (args, verb, None) on success, (None, None,
+    exit_code) after printing the refusal or the
+    help."""
+    outcome = uargv.parse_only(
+        DECL, sys.argv[1:] if argv is None else argv)
+    if not outcome["ok"]:
+        print(outcome["error"], file=sys.stderr)
+        print(outcome["usage"], file=sys.stderr)
+        return None, None, uargv.USAGE_EXIT
+    if "help" in outcome:
+        print(outcome["help"], end="")
+        return None, None, 0
+    result = outcome["result"]
+    merged = dict(result["flags"])
+    merged.update(result["positionals"])
+    args = SimpleNamespace(
+        **{key.replace("-", "_"): value
+           for key, value in merged.items()})
+    return args, result["verb"], None
+
 DEFAULT_STALE_S = 900
 
 
@@ -183,15 +253,16 @@ def run_pass(root, stale_s=DEFAULT_STALE_S, bootstrap_exit=None):
 
 
 def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
-    stale_s = DEFAULT_STALE_S
-    if "--stale-s" in argv:
-        stale_s = int(argv[argv.index("--stale-s") + 1])
-    if "--from-bootstrap" in argv:
-        code = int(argv[argv.index("--from-bootstrap") + 1])
+    args, _verb, rc = _parse(argv)
+    if args is None:
+        return rc
+    stale_s = (int(args.stale_s)
+               if args.stale_s is not None else DEFAULT_STALE_S)
+    if args.from_bootstrap is not None:
+        code = int(args.from_bootstrap)
         _, outcome = run_pass(ROOT, stale_s, bootstrap_exit=code)
         return 0 if outcome != "failed" else 1
-    if "--wake" in argv:
+    if args.wake:
         proc = subprocess.run(
             [sys.executable, str(OPS_DIR / "bootstrap.py")],
             capture_output=True, text=True, timeout=900)

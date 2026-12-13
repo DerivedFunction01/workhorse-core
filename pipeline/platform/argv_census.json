@@ -162,6 +162,21 @@
    "migrated": true
   },
   {
+   "path": "pipeline/platform/ops/bootstrap.py",
+   "family": "platform",
+   "migrated": true
+  },
+  {
+   "path": "pipeline/platform/ops/keeper_setup.py",
+   "family": "platform",
+   "migrated": true
+  },
+  {
+   "path": "pipeline/platform/ops/status_sweep.py",
+   "family": "platform",
+   "migrated": true
+  },
+  {
    "path": "pipeline/platform/ops/install-links.sh",
    "family": "platform",
    "migrated": true
