@@ -46,6 +46,27 @@ choose_session samples two eligible sessions from the
 load face and places on the less loaded (power-of-two-
 choices), under a soft per-tree spread cap. No placement
 path defaults to a pinned or first-listed session.
+
+Server-side listing reconciliation (consolidation C6):
+every composition here may take the server-side sessions
+listing (the lease core's live_sessions face, as a set of
+names). A generation the listing does not carry composes
+no capacity, whatever the lease record, console cache, or
+sampler face says: verdicts on it read UNKNOWN with the
+listing absence named, and the load face excludes it. No
+listing supplied (None) leaves the standing faces as the
+only evidence — the reconciliation binds where a listing
+was actually read, never on an unread one.
+
+Channel verdict (consolidation C7): a session's liveness
+face carries its channel's health — the Colab kernel-exec
+round-trip face and the local pid face. A convicted
+channel (a stalled exec face, an open channel episode, a
+pid face at capacity) verdicts the session STALE here, so
+every placement consumer reads it, and channel_verdict
+serves the face by name for dispatch to refuse on, once,
+at dispatch — instead of every fire dying separately at
+run-dir create or mkdir on the same convicted channel.
 """
 
 import glob
@@ -165,7 +186,45 @@ def _lineage(name):
     return base
 
 
-def resolve_name(name, *, var_dir, runs_dir, now=None):
+def _channel_face(liv):
+    """The channel block a liveness face carries, or an
+    empty dict when it carries none."""
+    if not isinstance(liv, dict):
+        return {}
+    face = liv.get("channel")
+    return face if isinstance(face, dict) else {}
+
+
+_EXEC_CONVICTED = ("stalled", "stall", "timeout", "timed-out", "failed", "convicted", "dead")
+_EXEC_OK = ("ok", "answering", "live", "healthy")
+
+
+def _channel_conviction(liv):
+    """The conviction evidence on a liveness face's
+    channel, or None: an open channel episode, a
+    kernel-exec round-trip face reading stalled (the
+    Colab form), or a pid face at capacity (the local
+    form — pids_current at pids_capacity, on the channel
+    block or the face's top level). A face carrying no
+    channel evidence convicts nothing."""
+    if not isinstance(liv, dict):
+        return None
+    for kind, since, detail in _open_episodes(liv):
+        if kind.startswith("channel-"):
+            return f"open episode {kind} since {since} ({detail or 'no detail'})"
+    face = _channel_face(liv)
+    exec_face = face.get("exec") or face.get("exec_roundtrip")
+    if isinstance(exec_face, str) and exec_face.lower() in _EXEC_CONVICTED:
+        return f"kernel-exec round-trip face reads {exec_face}"
+    cur = face.get("pids_current", liv.get("pids_current"))
+    cap = face.get("pids_capacity", liv.get("pids_capacity"))
+    if (isinstance(cur, (int, float)) and isinstance(cap, (int, float))
+            and cap > 0 and cur >= cap):
+        return f"pid face exhausted: pids_current {cur} at pids_capacity {cap}"
+    return None
+
+
+def resolve_name(name, *, var_dir, runs_dir, now=None, listing=None):
     """The live session a named placement resolves to.
 
     The name stands as written when its own evidence is
@@ -173,12 +232,17 @@ def resolve_name(name, *, var_dir, runs_dir, now=None):
     the family's live generation stands in: candidates are
     the evidence names sharing the lineage that carry fresh
     evidence or live runs, freshest first. No live record
-    in the family: the name stands as written.
+    in the family: the name stands as written. With a
+    server-side listing supplied, candidates are only the
+    names the listing carries — a listing-absent generation
+    never stands in for its family.
     """
     now = time.time() if now is None else now
     runs = _live_runs(runs_dir, now)
 
     def current(n):
+        if listing is not None and n not in listing:
+            return False
         if runs.get(n):
             return True
         _, mtime = _liveness(var_dir, n)
@@ -189,6 +253,8 @@ def resolve_name(name, *, var_dir, runs_dir, now=None):
     names = {os.path.basename(p)[len("liveness-"):-len(".json")]
              for p in glob.glob(os.path.join(var_dir, "liveness-*.json"))}
     names |= set(runs)
+    if listing is not None:
+        names |= set(listing)
     family = _lineage(name)
     cands = [n for n in names if n != name and _lineage(n) == family and current(n)]
     if not cands:
@@ -203,11 +269,23 @@ def resolve_name(name, *, var_dir, runs_dir, now=None):
     return max(cands, key=freshness)
 
 
-def session_verdict(name, *, var_dir, runs_dir, fresh=False, now=None):
+def session_verdict(name, *, var_dir, runs_dir, fresh=False, now=None, listing=None):
     """The (verdict, why) pair for one named target/session,
-    on the name its renewal lineage resolves to."""
+    on the name its renewal lineage resolves to. With a
+    server-side listing supplied, a resolved name the
+    listing does not carry verdicts UNKNOWN with the
+    absence named: the listing is the server's own word,
+    and a generation it does not carry composes no
+    capacity from any local face."""
     now = time.time() if now is None else now
-    resolved = resolve_name(name, var_dir=var_dir, runs_dir=runs_dir, now=now)
+    resolved = resolve_name(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
+                            listing=listing)
+    if listing is not None and resolved not in listing:
+        why = (f"session {resolved} is absent from the server-side sessions "
+               f"listing; a listing-absent generation composes no capacity")
+        if resolved != name:
+            why = f"resolved {name} -> {resolved} (renewal lineage); {why}"
+        return "UNKNOWN", why
     verdict, why = _session_verdict_on(resolved, var_dir=var_dir,
                                        runs_dir=runs_dir, fresh=fresh, now=now)
     if resolved != name:
@@ -264,6 +342,15 @@ def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
     if blocking:
         kind, since, detail = blocking[0]
         return ("STALE", f"open episode {kind} since {since} ({detail or 'no detail'})")
+    conviction = _channel_conviction(liv)
+    if conviction is not None:
+        # A convicted channel is a health verdict, not a
+        # capacity one: the session may stand and answer
+        # its listing while every fire on it dies at
+        # run-dir create. It verdicts STALE here so the
+        # placement faces and dispatch's channel read are
+        # one verdict, never two.
+        return ("STALE", f"channel convicted: {conviction}{note}")
     jobs = _live_runs(runs_dir, now).get(name, [])
     idle = next((e for e in episodes if e[0] == "idle-capacity"), None)
     if idle is not None and not jobs and not _work_in_flight(liv):
@@ -332,22 +419,27 @@ def tree_counts(runs_dir, tree, *, now=None):
     return counts
 
 
-def load_face(*, var_dir, runs_dir, now=None):
+def load_face(*, var_dir, runs_dir, now=None, listing=None):
     """The sampler's load face over every eligible session:
     {resolved session: live job count}, eligibility being
     an OK route-check verdict on the name's own evidence
     (STALE / UNKNOWN sessions are not placement
     candidates, and a BUSY read is an OK verdict here —
     load is the count, not a refusal). Renewal generations
-    resolve to their live name and dedupe onto it."""
+    resolve to their live name and dedupe onto it. With a
+    server-side listing supplied, a listing-absent name is
+    not a candidate at all: it composes no capacity."""
     now = time.time() if now is None else now
     runs = _live_runs(runs_dir, now)
     face = {}
     names = {os.path.basename(p)[len("liveness-"):-len(".json")]
              for p in glob.glob(os.path.join(var_dir, "liveness-*.json"))}
     for name in sorted(names):
-        resolved = resolve_name(name, var_dir=var_dir, runs_dir=runs_dir, now=now)
+        resolved = resolve_name(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
+                                listing=listing)
         if resolved in face:
+            continue
+        if listing is not None and resolved not in listing:
             continue
         verdict, _ = _session_verdict_on(resolved, var_dir=var_dir,
                                          runs_dir=runs_dir, now=now)
@@ -356,8 +448,79 @@ def load_face(*, var_dir, runs_dir, now=None):
     return face
 
 
+def session_shapes(*, var_dir):
+    """The shape each session's liveness face declares:
+    {session: shape}, from the sampler faces as they
+    stand. A face declaring no shape contributes no entry
+    — the failover's shape validation reads only declared
+    shapes, never an inferred one."""
+    shapes = {}
+    for path in glob.glob(os.path.join(var_dir, "liveness-*.json")):
+        name = os.path.basename(path)[len("liveness-"):-len(".json")]
+        liv = _load_json(path)
+        shape = liv.get("shape") if isinstance(liv, dict) else None
+        if isinstance(shape, str) and shape:
+            shapes[name] = shape
+    return shapes
+
+
+def channel_verdict(name, *, var_dir, runs_dir, now=None, kind=None, listing=None):
+    """The channel face for one named target, served by
+    name for dispatch: {target, resolved, channel,
+    verdict, evidence, refusal}. The channel is the
+    kernel-exec round-trip face for a Colab target and
+    the pid face for a local one (kind names it where the
+    caller knows it; otherwise the face's own evidence
+    decides the label). verdict is CONVICTED when the
+    channel's evidence convicts it (see
+    _channel_conviction), OK when a channel face stands
+    and does not convict, UNKNOWN when no channel face
+    stands — UNKNOWN convicts nothing and refuses
+    nothing: only a convicted channel refuses, and its
+    refusal names the channel, once, at dispatch."""
+    now = time.time() if now is None else now
+    resolved = resolve_name(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
+                            listing=listing)
+    liv, _mtime = _liveness(var_dir, resolved)
+    face = _channel_face(liv)
+    has_pids = any(k in face or (isinstance(liv, dict) and k in liv)
+                   for k in ("pids_current", "pids_capacity"))
+    label = kind or ("local-pids" if has_pids else "colab-exec")
+    conviction = _channel_conviction(liv)
+    if conviction is not None:
+        refusal = (f"channel refused: {resolved}'s {label} channel is "
+                   f"convicted — {conviction}; the fire refuses at dispatch "
+                   f"on the channel's name, once, instead of dying per-fire "
+                   f"on the convicted channel")
+        return {"target": name, "resolved": resolved, "channel": label,
+                "verdict": "CONVICTED", "evidence": conviction,
+                "refusal": refusal}
+    exec_face = face.get("exec") or face.get("exec_roundtrip")
+    if isinstance(exec_face, str) and exec_face.lower() in _EXEC_OK:
+        evidence = f"kernel-exec round-trip face reads {exec_face}"
+        return {"target": name, "resolved": resolved, "channel": label,
+                "verdict": "OK", "evidence": evidence, "refusal": None}
+    if has_pids:
+        cur = face.get("pids_current", liv.get("pids_current"))
+        cap = face.get("pids_capacity", liv.get("pids_capacity"))
+        evidence = f"pid face stands at pids_current {cur} of pids_capacity {cap}"
+        return {"target": name, "resolved": resolved, "channel": label,
+                "verdict": "OK", "evidence": evidence, "refusal": None}
+    return {"target": name, "resolved": resolved, "channel": label,
+            "verdict": "UNKNOWN", "evidence": "no channel face stands",
+            "refusal": None}
+
+
+def channel_refusal(name, *, var_dir, runs_dir, now=None, kind=None, listing=None):
+    """The dispatch channel refusal line for a named
+    target, or None: channel_verdict's refusal half."""
+    return channel_verdict(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
+                           kind=kind, listing=listing)["refusal"]
+
+
 def choose_session(*, var_dir, runs_dir, now=None, skip=None, tree=None,
-                   spread_cap=SPREAD_CAP_DEFAULT, counts=None, rng=None):
+                   spread_cap=SPREAD_CAP_DEFAULT, counts=None, rng=None,
+                   listing=None):
     """Power-of-two-choices placement over the load face.
 
     Sample two eligible sessions, place on the less
@@ -372,10 +535,11 @@ def choose_session(*, var_dir, runs_dir, now=None, skip=None, tree=None,
     is eligible: {session, sampled, loads, basis,
     spread_cap, tree}."""
     now = time.time() if now is None else now
-    face = load_face(var_dir=var_dir, runs_dir=runs_dir, now=now)
+    face = load_face(var_dir=var_dir, runs_dir=runs_dir, now=now, listing=listing)
     if skip is not None:
         face.pop(skip, None)
-        skip_resolved = resolve_name(skip, var_dir=var_dir, runs_dir=runs_dir, now=now)
+        skip_resolved = resolve_name(skip, var_dir=var_dir, runs_dir=runs_dir, now=now,
+                                     listing=listing)
         face.pop(skip_resolved, None)
     if not face:
         return None
@@ -403,16 +567,35 @@ def choose_session(*, var_dir, runs_dir, now=None, skip=None, tree=None,
             "spread_cap": spread_cap, "tree": tree}
 
 
-def best_alternative(*, var_dir, runs_dir, skip, now=None, rng=None):
+def best_alternative(*, var_dir, runs_dir, skip, now=None, rng=None, listing=None,
+                     required_shape=None, shapes=None):
     """The live alternative a refusal names: the session
     power-of-two-choices picks among the other eligible
-    sessions, or None when none stands."""
+    sessions, or None when none stands. With a required
+    shape and the sessions' declared shapes supplied, the
+    alternative must validate the shape at fire time: the
+    eligible sessions are read in load order and the first
+    whose declared shape is the required one stands — a
+    session declaring another shape never validates, and
+    one declaring none does not validate against a
+    declared-shape face."""
+    if required_shape is not None and shapes is not None:
+        now = time.time() if now is None else now
+        face = load_face(var_dir=var_dir, runs_dir=runs_dir, now=now, listing=listing)
+        face.pop(skip, None)
+        skip_resolved = resolve_name(skip, var_dir=var_dir, runs_dir=runs_dir,
+                                     now=now, listing=listing)
+        face.pop(skip_resolved, None)
+        for name in sorted(face, key=lambda n: (face[n], n)):
+            if shapes.get(name) == required_shape:
+                return name
+        return None
     choice = choose_session(var_dir=var_dir, runs_dir=runs_dir,
-                            now=now, skip=skip, rng=rng)
+                            now=now, skip=skip, rng=rng, listing=listing)
     return choice["session"] if choice else None
 
 
-def _refusal_line(name, verdict, why, *, var_dir, runs_dir, now):
+def _refusal_line(name, verdict, why, *, var_dir, runs_dir, now, listing=None):
     """The refusal line for a refusal-grade verdict pair:
     it names the verdict, the last evidence, and the live
     alternative when one stands, so the caller re-places
@@ -422,25 +605,28 @@ def _refusal_line(name, verdict, why, *, var_dir, runs_dir, now):
     are the same line."""
     line = (f"placement refused: {name} verdicts {verdict} — {why}; "
             f"re-place the fire on live evidence or probe the named venue first")
-    alt = best_alternative(var_dir=var_dir, runs_dir=runs_dir, skip=name, now=now)
+    alt = best_alternative(var_dir=var_dir, runs_dir=runs_dir, skip=name, now=now,
+                           listing=listing)
     if alt:
         line += f"; live alternative: {alt}"
     return line
 
 
-def refusal_for(name, *, var_dir, runs_dir, now=None):
+def refusal_for(name, *, var_dir, runs_dir, now=None, listing=None):
     """The dispatch refusal line for a named target, or None.
 
     Refuses STALE and UNKNOWN only.
     """
     now = time.time() if now is None else now
-    verdict, why = session_verdict(name, var_dir=var_dir, runs_dir=runs_dir, now=now)
+    verdict, why = session_verdict(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
+                                   listing=listing)
     if verdict not in ("STALE", "UNKNOWN"):
         return None
-    return _refusal_line(name, verdict, why, var_dir=var_dir, runs_dir=runs_dir, now=now)
+    return _refusal_line(name, verdict, why, var_dir=var_dir, runs_dir=runs_dir,
+                         now=now, listing=listing)
 
 
-def verdict_face(name, *, var_dir, runs_dir, now=None):
+def verdict_face(name, *, var_dir, runs_dir, now=None, listing=None):
     """The full placement face for one named target, from
     one pass over the evidence: the target as named, the
     session its renewal lineage resolves to, the verdict,
@@ -450,9 +636,51 @@ def verdict_face(name, *, var_dir, runs_dir, now=None):
     its record and the line a refusal prints are this one
     verdict, never two reads of a moving fleet."""
     now = time.time() if now is None else now
-    resolved = resolve_name(name, var_dir=var_dir, runs_dir=runs_dir, now=now)
-    verdict, why = session_verdict(name, var_dir=var_dir, runs_dir=runs_dir, now=now)
+    resolved = resolve_name(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
+                            listing=listing)
+    verdict, why = session_verdict(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
+                                   listing=listing)
     refusal = None
     if verdict in ("STALE", "UNKNOWN"):
-        refusal = _refusal_line(name, verdict, why, var_dir=var_dir, runs_dir=runs_dir, now=now)
+        refusal = _refusal_line(name, verdict, why, var_dir=var_dir, runs_dir=runs_dir,
+                                now=now, listing=listing)
     return {"target": name, "resolved": resolved, "verdict": verdict, "evidence": why, "refusal": refusal}
+
+
+def failover_for(name, *, var_dir, runs_dir, now=None, required_shape=None,
+                 shapes=None, listing=None, rng=None):
+    """The one failover a pin refusal earns (consolidation
+    C6): a refusal-grade verdict on the named target fails
+    over once to the next live venue that validates at
+    fire time — routecheck-eligible, and, with a required
+    shape and declared shapes supplied, carrying the
+    required shape (the T200650Z specimen: a cpu-highram
+    fire pinned to a local-shape session dies on the pin;
+    its failover may only land on a venue whose declared
+    shape is cpu-highram). Returns None when the named
+    target does not refuse (no failover is owed); else
+    {from, resolved, to, verdict, evidence, refusal} —
+    `to` the failover target and refusal None when one
+    validates, or `to` None and refusal the fleet-wide
+    line when none does: a pin refusal is terminal only
+    on a fleet-wide refusal, never on the pin alone."""
+    now = time.time() if now is None else now
+    face = verdict_face(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
+                        listing=listing)
+    if face["refusal"] is None:
+        return None
+    alt = best_alternative(var_dir=var_dir, runs_dir=runs_dir, skip=name, now=now,
+                           rng=rng, listing=listing,
+                           required_shape=required_shape, shapes=shapes)
+    if alt is not None:
+        return {"from": name, "resolved": face["resolved"], "to": alt,
+                "verdict": face["verdict"], "evidence": face["evidence"],
+                "refusal": None}
+    line = face["refusal"]
+    line += "; failover exhausted: no other live venue validates"
+    if required_shape is not None and shapes is not None:
+        line += f" shape {required_shape}"
+    line += " — fleet-wide refusal"
+    return {"from": name, "resolved": face["resolved"], "to": None,
+            "verdict": face["verdict"], "evidence": face["evidence"],
+            "refusal": line}

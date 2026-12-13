@@ -35,7 +35,7 @@ import time
 from datetime import datetime, timezone
 
 from .foundation import epoch
-from .records import TERMINAL_STATES, mark_terminal, save_record
+from .records import TERMINAL_STATES, checkpoint_terminal_face, evidence_face, mark_terminal, save_record, settle_from_terminal_face
 
 UNKNOWN_WINDOW_S = 900
 UNKNOWN_MAX_WINDOWS = 2
@@ -106,6 +106,7 @@ def settle_unknown(
     *,
     at_epoch: "float | None" = None,
     evidence_advanced: bool = False,
+    terminal_state=None,
     mark=None,
     save=None,
 ) -> dict:
@@ -113,7 +114,19 @@ def settle_unknown(
     window bookkeeping and save, or — at the second
     deadline — settle the record orphaned through
     mark_terminal with the UNKNOWN_DEAD_LETTER verdict.
-    Returns the decision, with the run id attached."""
+    Returns the decision, with the run id attached.
+
+    Two shared-read guards ride the deadline actions
+    (consolidation C1, both from records.py — no
+    per-path copies): a record whose evidence face is
+    fresh at a deadline (evidence_face) is treated as
+    evidence-advanced, never extended or dead-lettered
+    on a stale projection (the T143046Z shape: written
+    off on a face frozen for hours while its session
+    read live); and a venue-side terminal face supplied
+    by the caller's fresh read (checkpoint_terminal_
+    face) settles the record on its venue verdict
+    instead of the dead-letter."""
     if at_epoch is None:
         at_epoch = time.time()
     mark = mark if mark is not None else mark_terminal
@@ -122,6 +135,15 @@ def settle_unknown(
         rec, at_epoch=at_epoch, evidence_advanced=evidence_advanced
     )
     action = decision["action"]
+    if action in ("extend", "dead-letter") and evidence_face(rec, at_epoch=at_epoch)["fresh"]:
+        decision = {"action": "clear", "reason": "evidence-face-fresh"}
+        action = "clear"
+    if action == "dead-letter" and terminal_state is not None:
+        face = checkpoint_terminal_face(terminal_state)
+        if face is not None:
+            settle_from_terminal_face(rec, face)
+            return {"run_id": rec.get("run_id"), "action": "terminal-face",
+                    "state": face["state"], "exit_code": face["exit_code"]}
     if action == "clear":
         for key in ("unknown_since", "unknown_windows", "unknown_extended_at", "unknown_deadline"):
             rec.pop(key, None)

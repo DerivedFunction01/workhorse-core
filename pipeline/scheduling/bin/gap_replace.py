@@ -51,6 +51,35 @@ The split this leaf plans on:
   absent or unreadable declaration excludes
   nothing, and a malformed entry excludes
   nothing it cannot compile to.
+- A run under a disposition of record is never a
+  replacement candidate either (register C9): the
+  owning seat's disposition act writes a
+  dispositions store (dispositions.json, the
+  exclusions form) naming the run — a "hold", an
+  "adopted-carrier", or a "do-not-collect" — and
+  the candidacy is barred outright, planned as a
+  disposition-held measure, never a fire and
+  never an evidence-only ping. The T210955Z
+  specimen is the defect this cures: a replacement
+  fired minutes before a program hold the leg had
+  no intake to read.
+- Candidacy prices only a fresh evidence face
+  (register C1): a run entry carrying Lane A's
+  stamped face contract — evidence_sampled_at
+  and evidence_leg on the record, the face the
+  records layer's evidence_face read serves (the
+  sample_time / source_leg spellings are read as
+  the same fields) — whose sample is older than
+  its venue type's clock (900 s ephemeral, 1800 s
+  persistent, the write-off clock's own bounds)
+  prices no replacement: its corroboration is
+  voided and it plans evidence-only, exactly as
+  an uncorroborated candidate does. An entry
+  carrying no stamped face yet (a pre-contract
+  record) proceeds on its standing corroboration
+  — that gap is the contract's exposure, named
+  in the plan, and closes when every entry
+  carries the stamp.
 
 Every other leg behavior — held admissions, collects,
 the pass fire budget, the recorded-successor dedup —
@@ -60,6 +89,106 @@ it plans, and it posts the one measure ping.
 """
 
 import re
+from datetime import datetime, timezone
+
+# The write-off clock's bounds, by venue type: an
+# evidence face older than its venue's clock is a
+# frozen projection, not a current reading (the
+# supervision rules' write-off clock: one cadence
+# on an ephemeral venue, two on a persistent one).
+FACE_CLOCK_S = {
+    "ephemeral": 900,
+    "colab": 900,
+    "persistent": 1800,
+    "local": 1800,
+}
+FACE_CLOCK_DEFAULT_S = 900
+
+DISPOSITION_KINDS = ("hold", "adopted-carrier", "do-not-collect")
+
+
+def _parse_stamp(raw):
+    """A datetime from an ISO stamp, or None."""
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        stamp = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return stamp
+
+
+def face_reading(run, now):
+    """The run entry's stamped evidence face (Lane
+    A's contract: evidence_sampled_at + evidence_leg,
+    served by the records layer's evidence_face;
+    sample_time + source_leg are read as the same
+    fields) priced against its venue type's clock.
+    face_fresh is None when the entry carries no
+    stamp — the pre-contract face, which prices
+    nothing either way — True inside the clock,
+    False past it."""
+    sample_raw = run.get("evidence_sampled_at") or run.get("sample_time")
+    leg = run.get("evidence_leg") or run.get("source_leg")
+    sample = _parse_stamp(sample_raw)
+    reading = {
+        "sample_time": sample_raw,
+        "source_leg": leg,
+        "face_age_s": None,
+        "face_clock_s": FACE_CLOCK_S.get(
+            str(
+                run.get("venue_kind") or run.get("venue_type")
+                or run.get("venue") or ""
+            ).lower(),
+            FACE_CLOCK_DEFAULT_S,
+        ),
+        "face_fresh": None,
+    }
+    if sample is None or now is None:
+        return reading
+    reading["face_age_s"] = int((now - sample).total_seconds())
+    reading["face_fresh"] = (
+        0 <= reading["face_age_s"] <= reading["face_clock_s"]
+    )
+    return reading
+
+
+def disposition_for(run, dispositions, kinds=None):
+    """The disposition of record naming this run,
+    or None: an entry matches on its run_id, on a
+    "job" regex in the exclusions form, and on its
+    caller when it names one. An entry that is not
+    a mapping, names no kind in the disposition
+    vocabulary (or outside `kinds` when given), or
+    names a pattern that does not compile matches
+    nothing."""
+    for entry in dispositions or []:
+        if not isinstance(entry, dict):
+            continue
+        kind = entry.get("kind")
+        if kind not in DISPOSITION_KINDS:
+            continue
+        if kinds is not None and kind not in kinds:
+            continue
+        if entry.get("caller") and run.get("caller") \
+                and entry["caller"] != run.get("caller"):
+            continue
+        if entry.get("run_id"):
+            if entry["run_id"] == run.get("run_id"):
+                return entry
+            continue
+        pattern = entry.get("job")
+        job = run.get("job")
+        if isinstance(pattern, str) and pattern \
+                and isinstance(job, str):
+            try:
+                if re.compile(pattern).match(job):
+                    return entry
+            except re.error:
+                continue
+    return None
 
 
 def _exclusion_patterns(exclusions):
@@ -83,7 +212,8 @@ def _exclusion_patterns(exclusions):
     return patterns
 
 
-def plan_replacements(overview, state, exclusions=()):
+def plan_replacements(overview, state, exclusions=(),
+                      dispositions=(), now=None):
     """The candidate runs of this overview — frozen on
     their evidence clock, or husk-ripened on the
     sampler's verdict — each with its basis, its
@@ -93,16 +223,21 @@ def plan_replacements(overview, state, exclusions=()):
     this same overview is already re-placed and is not
     re-fired. A candidate is fireable only on a
     corroborated basis (a process-face husk ripening,
-    or an attendant-absence face); a candidate with
-    neither is planned evidence-only. A run whose
-    attendant stands fresh is excluded entirely, and
-    so is a run whose job matches a declared family
-    exclusion — the exclusion is consulted at the
-    head of the plan, before any basis is read. The
+    or an attendant-absence face) standing on a fresh
+    stamped evidence face; a candidate with neither is
+    planned evidence-only. A run whose attendant
+    stands fresh is excluded entirely, and so is a run
+    whose job matches a declared family exclusion —
+    the exclusion is consulted at the head of the
+    plan, before any basis is read. A run under a
+    disposition of record is planned disposition-held:
+    candidacy barred outright, no fire, no ping. The
     candidate's record is left to terminalize on its
     own clock either way — this leg never reaps, so
     the wedged verdict's corroboration-gated reap
     stays at venue_actuate's decision seam."""
+    if now is None:
+        now = _parse_stamp(overview.get("as_of"))
     excluded = _exclusion_patterns(exclusions)
     standing = {r.get("run_id") for r in overview.get("runs") or []}
     planned = []
@@ -116,11 +251,6 @@ def plan_replacements(overview, state, exclusions=()):
         husk = bool(run.get("husk_ripened"))
         if not (frozen or husk):
             continue
-        attendant = run.get("attendant")
-        if not isinstance(attendant, dict):
-            attendant = None
-        if attendant is not None and attendant.get("fresh"):
-            continue
         basis = "+".join(
             part
             for part, stands in (
@@ -129,11 +259,40 @@ def plan_replacements(overview, state, exclusions=()):
             )
             if stands
         )
+        face = face_reading(run, now)
+        disposition = disposition_for(run, dispositions)
+        if disposition is not None:
+            planned.append(
+                {
+                    "run": run,
+                    "basis": basis,
+                    "fireable": False,
+                    "corroboration": None,
+                    "attendant": run.get("attendant")
+                    if isinstance(run.get("attendant"), dict)
+                    else None,
+                    "successor_standing": False,
+                    "prior_successor": None,
+                    "disposition": disposition,
+                    "face": face,
+                }
+            )
+            continue
+        attendant = run.get("attendant")
+        if not isinstance(attendant, dict):
+            attendant = None
+        if attendant is not None and attendant.get("fresh"):
+            continue
         corroboration = None
         if husk and run.get("husk_face") != "evidence":
             corroboration = "process-face"
         elif attendant is not None:
             corroboration = "attendant-absence"
+        if face["face_fresh"] is False:
+            # A stamped face past its venue clock is a
+            # frozen projection: it corroborates
+            # nothing, whatever stands beside it.
+            corroboration = None
         prior = (state.get("replacements") or {}).get(run.get("run_id"))
         successor = prior.get("successor_run_id") if prior else None
         planned.append(
@@ -147,6 +306,8 @@ def plan_replacements(overview, state, exclusions=()):
                     successor and successor in standing
                 ),
                 "prior_successor": successor,
+                "disposition": None,
+                "face": face,
             }
         )
     return planned

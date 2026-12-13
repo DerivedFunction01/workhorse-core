@@ -69,6 +69,41 @@ def _flag_in_parse(args, flag):
     return value
 
 
+def _server_listing(repo):
+    """The server-side sessions listing as a set of names,
+    read through the lease seam (lease.live_sessions over
+    the funnel's colab binding) — the reconciliation face
+    placement composition prices against (consolidation
+    C6: a listing-absent generation composes no capacity,
+    whatever the lease record or sampler face says). None
+    where the seam does not stand or the listing is
+    unreadable: an unread listing binds nothing, on the
+    lease core's own rule, and the composition proceeds on
+    the standing faces as it did before the reconciliation
+    — the child's own leg remains the fire-time read."""
+    try:
+        from .foundation import colab, lease
+    except ImportError:
+        return None
+    if lease is None or not hasattr(lease, "live_sessions"):
+        return None
+    try:
+        sessions = lease.live_sessions(colab, repo)
+    except Exception:
+        return None
+    if sessions is None:
+        return None
+    names = set()
+    for entry in sessions:
+        if isinstance(entry, dict):
+            name = entry.get("session") or entry.get("name")
+            if name:
+                names.add(name)
+        elif isinstance(entry, str) and entry:
+            names.add(entry)
+    return names
+
+
 def _caller(args, repo):
     """The caller the refusal store face carries,
     resolved as dispatch resolves it for its own refusal
@@ -119,17 +154,19 @@ def _chosen_preclaim_refusal(placement, job_name, args, *, repo, var_dir, runs_d
     never prices a choice its child would not bind."""
     if venue != "colab":
         return None
+    listing = _server_listing(repo)
     try:
         choice_block = placement.choose_face(
             var_dir=var_dir, runs_dir=runs_dir,
-            now_epoch=time.time(), tree=job_name)
+            now_epoch=time.time(), tree=job_name, listing=listing)
     except Exception:
         return None
     chosen = choice_block.get("resolved") if isinstance(choice_block, dict) else None
     if not chosen:
         return None
     block, refusal = placement.fire_face(
-        chosen, var_dir=var_dir, runs_dir=runs_dir, now_epoch=time.time())
+        chosen, var_dir=var_dir, runs_dir=runs_dir, now_epoch=time.time(),
+        listing=listing)
     if refusal is None:
         return None
     placement.record_refusal(
@@ -178,10 +215,20 @@ def placement_preclaim_refusal(job_name, args, *, repo, runs_dir, venue=None):
         return _chosen_preclaim_refusal(
             placement, job_name, args, repo=repo, var_dir=var_dir,
             runs_dir=runs_dir, venue=venue)
+    listing = _server_listing(repo)
     block, refusal = placement.fire_face(
-        pin, var_dir=var_dir, runs_dir=runs_dir, now_epoch=time.time())
+        pin, var_dir=var_dir, runs_dir=runs_dir, now_epoch=time.time(),
+        listing=listing)
     if refusal is None:
-        return None
+        # The channel verdict rides the same pre-claim
+        # (consolidation C7): a convicted channel on the
+        # named target refuses here, by the channel's
+        # name, before any record is written — the
+        # daemonize form does not fire past dispatch's own
+        # channel read by claiming first.
+        return placement.routecheck.channel_refusal(
+            pin, var_dir=var_dir, runs_dir=runs_dir, now=time.time(),
+            listing=listing)
     placement.record_refusal(
         block, refusal, job=job_name,
         caller=_caller(args, repo), runs_dir=runs_dir)

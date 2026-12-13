@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Delivery-verification leg: a landed cure is not a running cure.
+
+Register class C5 (2026-12-13 consolidation): in 48 hours the
+serve tree, the standing host-trim loops, the installed guard
+copies, and the venue plants each ran a copy, not main, and no
+pass verified that the executing copy carried the landed cure —
+the venue-cli-guard probe cure verified live at 20:14Z and was
+failing again from the serve tree's old copy a minute later,
+behind a serve_resync hold that reported only a count.
+
+This leg is that verification, light and read-only. It reads:
+
+- the cure declarations (state/cure-delivery/cures.json): one
+  entry per landed cure — {cure, landed_at, cadence_s, surfaces},
+  each surface {kind, marker}: serve-tree (marker is the landed
+  commit; running when it is the serve tree's HEAD or its
+  ancestor), guard (marker must appear in the guard pass
+  record's text), trim-loop (marker must appear in the loop's
+  state face text);
+- the executing surfaces' faces: the serve repo's HEAD (git,
+  read-only), the guard's pass record (state/venue-cli-guard/
+  pass-record.json), the trim loop's state face.
+
+A cure whose landed_at is more than one cadence old (its own
+cadence_s, default 900) and whose marker stands on no declared
+surface is a defect row in this leg's pass record
+(state/cure-delivery/pass-record.json): {cure, surface, reason}.
+Inside one cadence the same reading is reported as pending,
+never as a defect — delivery gets its cadence, then it is a
+defect, not a surprise.
+
+The leg also stamps the guard's per-boot plant face from the
+guard pass record's existing fields, the face the register
+found missing (a wipe was only ever established incidentally):
+outcome ok -> present; outcome restored -> restored; a
+restore-failed pass whose probe resolved no CLI -> wiped;
+anything else -> unknown. The stamp rides this leg's pass
+record as surfaces.guard.plant_face; the guard itself is
+never edited by this leg.
+
+The leg writes nothing but its own pass record, starts and
+stops nothing, and speaks on stdout as one JSON summary line.
+Exit 1 when a defect row stands, else 0; exit 2 is a usage
+refusal only. Every input path and the clock carry env seams
+(CURE_DELIVERY_*) so specimens drive it entirely on fixture
+faces; roots otherwise derive from this script's own location.
+"""
+
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+SCHED_ROOT = HERE.parents[1]  # pipeline/scheduling
+PIPELINE_ROOT = HERE.parents[2]  # pipeline
+
+DEFAULT_CADENCE_S = 900
+
+
+def _env_path(name, default):
+    raw = os.environ.get(name)
+    return Path(raw) if raw else default
+
+
+def stores():
+    state = _env_path("CURE_DELIVERY_STATE_DIR",
+                      SCHED_ROOT / "state" / "cure-delivery")
+    return {
+        "state": state,
+        "cures": _env_path("CURE_DELIVERY_CURES", state / "cures.json"),
+        "serve_repo": _env_path("CURE_DELIVERY_SERVE_REPO",
+                                SCHED_ROOT.parents[1]),
+        "guard_record": _env_path(
+            "CURE_DELIVERY_GUARD_RECORD",
+            SCHED_ROOT / "state" / "venue-cli-guard" / "pass-record.json"),
+        "trim_state": _env_path(
+            "CURE_DELIVERY_TRIM_STATE",
+            PIPELINE_ROOT / "venue" / "adapters" / "local"
+            / "host-trim.state"),
+    }
+
+
+def _now():
+    raw = os.environ.get("CURE_DELIVERY_NOW")
+    if raw:
+        try:
+            return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return datetime.now(timezone.utc)
+
+
+def _read_text(path):
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
+def _serve_head(repo):
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "-c", "core.fsync=none",
+         "rev-parse", "HEAD"],
+        capture_output=True, text=True)
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.strip() or None
+
+
+def _is_ancestor(repo, marker, head):
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "-c", "core.fsync=none",
+         "merge-base", "--is-ancestor", marker, head],
+        capture_output=True, text=True)
+    return proc.returncode == 0
+
+
+def _surface_running(surface, faces):
+    """(running, reading) for one declared surface."""
+    kind = surface.get("kind")
+    marker = surface.get("marker") or ""
+    if kind == "serve-tree":
+        head = faces["serve_head"]
+        if head is None:
+            return False, "serve tree HEAD unreadable"
+        if marker and (marker == head
+                       or _is_ancestor(faces["serve_repo"], marker, head)):
+            return True, f"serve HEAD {head} carries {marker}"
+        return False, f"serve HEAD {head} does not carry {marker}"
+    if kind == "guard":
+        text = faces["guard_text"]
+        if text is None:
+            return False, "guard pass record unreadable"
+        return marker in text, "guard pass record " + (
+            "carries" if marker in text else "lacks") + f" {marker!r}"
+    if kind == "trim-loop":
+        text = faces["trim_text"]
+        if text is None:
+            return False, "trim loop state face unreadable"
+        return marker in text, "trim state face " + (
+            "carries" if marker in text else "lacks") + f" {marker!r}"
+    return False, f"unknown surface kind {kind!r}"
+
+
+def plant_face(guard_record):
+    """The guard's per-boot plant face, derived from its pass
+    record's existing fields (see the module docstring)."""
+    if not isinstance(guard_record, dict):
+        return "unknown"
+    outcome = guard_record.get("outcome")
+    if outcome == "ok":
+        return "present"
+    if outcome == "restored":
+        return "restored"
+    if outcome == "restore-failed":
+        probe = guard_record.get("probe") or {}
+        if not probe.get("colab"):
+            return "wiped"
+    return "unknown"
+
+
+def evaluate(cures, faces, now):
+    """(defects, pending) over the declared cures."""
+    defects, pending = [], []
+    for cure in cures:
+        name = cure.get("cure")
+        try:
+            landed = datetime.fromisoformat(
+                str(cure.get("landed_at")).replace("Z", "+00:00"))
+        except ValueError:
+            defects.append({"cure": name, "surface": None,
+                            "reason": "landed_at unparseable"})
+            continue
+        if landed.tzinfo is None:
+            landed = landed.replace(tzinfo=timezone.utc)
+        age_s = (now - landed).total_seconds()
+        cadence_s = cure.get("cadence_s") or DEFAULT_CADENCE_S
+        for surface in cure.get("surfaces") or []:
+            running, reading = _surface_running(surface, faces)
+            if running:
+                continue
+            row = {"cure": name, "surface": surface.get("kind"),
+                   "reason": reading}
+            (defects if age_s > cadence_s else pending).append(row)
+    return defects, pending
+
+
+def main(argv):
+    if argv not in ([], ["--once"]):
+        print("usage: cure-delivery [--once]", file=sys.stderr)
+        return 2
+    now = _now()
+    if now is None:
+        print("cure-delivery: unparseable CURE_DELIVERY_NOW",
+              file=sys.stderr)
+        return 2
+    st = stores()
+    cures = []
+    raw = _read_text(st["cures"])
+    if raw is not None:
+        try:
+            parsed = json.loads(raw)
+            cures = parsed.get("cures", []) if isinstance(
+                parsed, dict) else parsed
+        except ValueError:
+            print("cure-delivery: cures file is not JSON",
+                  file=sys.stderr)
+            return 2
+    guard_text = _read_text(st["guard_record"])
+    guard_record = None
+    if guard_text is not None:
+        try:
+            guard_record = json.loads(guard_text)
+        except ValueError:
+            guard_record = None
+    faces = {
+        "serve_repo": st["serve_repo"],
+        "serve_head": _serve_head(st["serve_repo"]),
+        "guard_text": guard_text,
+        "trim_text": _read_text(st["trim_state"]),
+    }
+    defects, pending = evaluate(cures, faces, now)
+    record = {
+        "as_of": now.isoformat(),
+        "outcome": "defects" if defects else "ok",
+        "checked": len(cures),
+        "defects": defects,
+        "pending": pending,
+        "surfaces": {
+            "serve_head": faces["serve_head"],
+            "guard": {"plant_face": plant_face(guard_record)},
+        },
+    }
+    st["state"].mkdir(parents=True, exist_ok=True)
+    (st["state"] / "pass-record.json").write_text(
+        json.dumps(record, indent=1), encoding="utf-8")
+    print(json.dumps({"as_of": record["as_of"],
+                      "outcome": record["outcome"],
+                      "defects": len(defects),
+                      "pending": len(pending)}))
+    return 1 if defects else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

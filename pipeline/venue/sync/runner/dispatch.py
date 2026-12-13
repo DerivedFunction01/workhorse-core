@@ -21,7 +21,8 @@ from pathlib import Path
 
 from . import envelope as envelope_leaf
 from .claims import JobDiverged, JobUnsealed, ManifestUnreadable, adopt, attach_verdict, load_manifest, option_like_refusal, spawn_daemon, stamp_takeover
-from .entry_dispatch import resolve_job
+from .entry_dispatch import VenueIndeterminate, resolve_job
+from . import routecheck as _routecheck
 from .execute import close_launch_failure, execute
 from .foundation import JOBS, LOCAL_JOBS, REPO, RUNS, TOKEN, colab, lease, mirror, now, repo_registry, staged_write
 from .launch import build_seed_ctx, orphan_notes, transport_setup
@@ -38,7 +39,7 @@ from .replace import acquire_session, record_pin
 from .results_form import home_repo_key, resolve_results, results_error, results_fire_error, stamp_results, stamp_results_pull
 from .venue_actuate import load_state as _venue_load_state
 from .held import hold_reading as _hold_reading, name_exit_session as _held_name_exit_session, park_and_save as _park_held, resume_outcome as _held_resume_outcome, saturation_reading as _held_reading, spawn_held_daemon as _spawn_held_daemon
-from .placement import bind_session as _bind_session, choose_face as _placement_choose_face, fire_face as _placement_fire_face, record_refusal as _record_placement_refusal
+from .placement import bind_session as _bind_session, choose_face as _placement_choose_face, failover_face as _placement_failover_face, fire_face as _placement_fire_face, record_refusal as _record_placement_refusal
 from .payloadcheck import refusal_for_uploads as _payload_refusal_for_uploads
 from .venue_actuate import share_for as _venue_share_for
 
@@ -118,6 +119,17 @@ def launch(args: list[str]) -> int:
         if resume or seed_flag or daemonize_flag:
             print("venue-run: --envelope names the whole dispatch; a resume, seed, or daemon form does not ride it", file=sys.stderr)
             return 2
+        # The channel verdict binds the envelope form too
+        # (consolidation C7): dispatch reads it here, before
+        # the composition, for the pin the invocation names —
+        # no fire form skips dispatch's own channel read.
+        if session_flag is not None:
+            _env_var = Path(os.environ.get("VENUE_RUNNER_VAR", REPO / "var"))
+            _env_channel = _routecheck.channel_refusal(
+                session_flag, var_dir=_env_var, runs_dir=RUNS)
+            if _env_channel is not None:
+                print(f"venue-run: {_env_channel}", file=sys.stderr)
+                return 2
         from .colab_envelope import declared_capacity as _envelope_capacity
         from .colab_envelope import launch_grouped as _launch_grouped
         from .envelope_dispatch import dispatch as _envelope_dispatch
@@ -228,8 +240,17 @@ def launch(args: list[str]) -> int:
         # resolution refused every local-only name outright and
         # claimed peel4 against the Colab manifest, stamping
         # the claim "colab".)
-        kind, manifest_path = resolve_job(
-            job_name, {"local_jobs": LOCAL_JOBS, "colab_jobs": JOBS})
+        try:
+            kind, manifest_path = resolve_job(
+                job_name, {"local_jobs": LOCAL_JOBS, "colab_jobs": JOBS},
+                explicit_kind="colab" if session_flag is not None else None)
+        except VenueIndeterminate as exc:
+            # A dual-plant job with no declared venue and no
+            # explicit kind named refuses by name (entry_
+            # dispatch's rule), never a silent re-route to
+            # either kind's manifest.
+            print(f"venue-run: {exc}", file=sys.stderr)
+            return 2
         if kind is None:
             print(f"no job manifest for {job_name}: neither adapter tree holds it (looked in {LOCAL_JOBS} and {JOBS})", file=sys.stderr)
             return 2
@@ -402,6 +423,24 @@ def launch(args: list[str]) -> int:
             _placement, _route_refusal = _placement_fire_face(
                 pin_session, var_dir=_var_dir, runs_dir=RUNS, now_epoch=time.time()
             )
+            if _route_refusal:
+                # The pin's one failover (consolidation C6):
+                # a refusal on the named target fails over
+                # once to the next live venue that validates
+                # at fire time — shape included, read from
+                # the sessions' declared-shape faces and the
+                # job's own shape (or the config default it
+                # will resolve to below). Only a fleet-wide
+                # refusal — no venue validating — is
+                # terminal, and its line says so.
+                _placement, _route_refusal = _placement_failover_face(
+                    _placement, var_dir=_var_dir, runs_dir=RUNS,
+                    now_epoch=time.time(),
+                    required_shape=job.get("shape") or lease.default_shape(REPO),
+                    shapes=_routecheck.session_shapes(var_dir=_var_dir) or None,
+                )
+                if not _route_refusal:
+                    pin_session = _placement.get("resolved") or _placement.get("target")
         else:
             # An unnamed fire is machinery-chosen, never
             # unplaced: power-of-two-choices over the load
@@ -417,6 +456,28 @@ def launch(args: list[str]) -> int:
             _record_placement_refusal(_placement, _route_refusal, job=job_name, caller=caller)
             print(f"venue-run: job {job_name}: {_route_refusal}", file=sys.stderr)
             return 2
+        # The channel verdict, read by dispatch itself
+        # (consolidation C7): whatever form composed the
+        # placement above — pinned, failed-over, or
+        # machinery-chosen — the target the fire will bind
+        # is channel-read here, once. A convicted channel
+        # refuses at dispatch, naming the channel, instead
+        # of the fire dying at run-dir create on it. (The
+        # daemonize form reads the same verdict at its
+        # pre-claim, placement_preclaim's channel leg.)
+        if pin_session:
+            _channel = _routecheck.channel_verdict(
+                pin_session, var_dir=_var_dir, runs_dir=RUNS)
+            if _channel["verdict"] == "CONVICTED":
+                _chan_block = {"form": "channel", "target": _channel["target"],
+                               "verdict": "CONVICTED",
+                               "evidence": _channel["evidence"],
+                               "resolved": _channel["resolved"],
+                               "session": None}
+                _record_placement_refusal(
+                    _chan_block, _channel["refusal"], job=job_name, caller=caller)
+                print(f"venue-run: job {job_name}: {_channel['refusal']}", file=sys.stderr)
+                return 2
     _repeat_verdict = None
     if not resume:
         # Repeat-failure leg (repeat-check semantics,
@@ -694,6 +755,31 @@ def launch(args: list[str]) -> int:
         # fire off a lease in its final hour.
         window_floor_s = min(timeout_s_of(job), 3600)
         got = acquire_session(rec, shape_id, caller, pin_session, window_floor_s, resume)
+        if got["action"] in ("pin-unavailable", "shape-mismatch") and not resume and pin_session:
+            # The pin refusal's one failover, at the acquire
+            # seam (consolidation C6): the placement leg's
+            # verdict stood, but the lease reads the named
+            # session unavailable or shape-mismatched (the
+            # T200650Z specimen — a cpu-highram fire pinned
+            # to a local-shape session). The fire fails over
+            # once to the next live venue that validates the
+            # job's shape at fire time and retries the
+            # acquire on it; the move is stamped on the
+            # record. No validating venue: the original
+            # refusal stands terminal — a pin refusal is
+            # terminal only on a fleet-wide refusal. (A
+            # resume's record-bound pin keeps replace.py's
+            # proven-absence failover, untouched.)
+            _alt = _routecheck.best_alternative(
+                var_dir=_var_dir, runs_dir=RUNS, skip=pin_session,
+                required_shape=shape_id,
+                shapes=_routecheck.session_shapes(var_dir=_var_dir) or None)
+            if _alt:
+                rec["placement_failover"] = {
+                    "from": pin_session, "to": _alt, "verdict": got["action"]}
+                pin_session = _alt
+                rec["session_pin"] = _alt
+                got = acquire_session(rec, shape_id, caller, pin_session, window_floor_s, resume)
         if got["action"] in ("refused-budget", "create-failed", "shape-refused", "shape-mismatch", "caller-start-refused", "unknown-shape", "pin-unavailable"):
             if got.get("probe"):
                 rec["bind_probe"] = got["probe"]

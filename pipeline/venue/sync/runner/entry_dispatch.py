@@ -166,21 +166,43 @@ def _manifest_venue(path):
     return job.get("venue") if isinstance(job, dict) else None
 
 
-def _job_kind(name, seams):
+def _job_kind(name, seams, explicit_kind=None):
     """The kind a job name belongs to, by its manifests:
     the tree that holds it, with a declared venue deciding
     a name both trees hold. None when neither tree holds
-    it."""
+    it.
+
+    A name both trees hold with no declared venue to
+    decide it is a dual-plant job: it refuses by name
+    (VenueIndeterminate) instead of silently re-routing
+    to either kind's form — the silent re-route (the
+    local form, in the booked defect; a Colab default, in
+    this leaf's earlier shape) handed the invocation to a
+    main whose defaults and refusals are the wrong kind's,
+    whatever the caller named. An explicit kind named by
+    the caller on this invocation (explicit_kind — the
+    --session form's Colab declaration, passed by a
+    consumer that parsed the invocation) decides a
+    dual-plant name, as a declared venue does: honoring
+    --session explicitly is the caller's own declaration
+    of the kind, never the router's guess."""
     local_manifest = seams["local_jobs"] / name / "job.json"
     colab_manifest = seams["colab_jobs"] / name / "job.json"
     local_has = local_manifest.exists()
     colab_has = colab_manifest.exists()
     if local_has and colab_has:
+        if explicit_kind in ("local", "colab"):
+            return explicit_kind
         if _manifest_venue(local_manifest) == "local":
             return "local"
         if _manifest_venue(colab_manifest) == "colab":
             return "colab"
-        return "colab"
+        raise VenueIndeterminate(
+            f"job {name!r} is planted in both adapters' manifest trees "
+            "(dual-plant) with no declared venue to decide it; refusing "
+            "by name instead of silently re-routing it to either kind — "
+            "declare a venue on one manifest or name the kind explicitly "
+            "(--session for the Colab form)")
     if local_has:
         return "local"
     if colab_has:
@@ -188,15 +210,17 @@ def _job_kind(name, seams):
     return None
 
 
-def resolve_job(name, seams):
+def resolve_job(name, seams, explicit_kind=None):
     """The (kind, manifest path) a job name resolves to,
     by _job_kind's rule over the seams' trees — the same
     evidence classification routes a bare dispatch by, so
     a consumer resolving a manifest ahead of dispatch (the
     daemonize pre-claim) and the entry's own routing of the
     spawned child agree by construction. (None, None) when
-    neither tree holds the name."""
-    kind = _job_kind(name, seams)
+    neither tree holds the name; a dual-plant name with no
+    declared venue and no explicit kind raises
+    VenueIndeterminate, as classification does."""
+    kind = _job_kind(name, seams, explicit_kind=explicit_kind)
     if kind is None:
         return None, None
     tree = seams["local_jobs"] if kind == "local" else seams["colab_jobs"]
@@ -363,6 +387,14 @@ def classify(args, seams):
     heads = [_head(token) for token in core]
     if any(head in LOCAL_ONLY_TOKENS for head in heads):
         return "local"
+    if "--session" in heads:
+        # --session is honored explicitly: it is the
+        # caller's own declaration of the Colab kind, and
+        # it decides even a dual-plant job name (the
+        # _job_kind explicit_kind form's classification
+        # twin) — never a silent re-route by plant
+        # population.
+        return "colab"
     if any(head in COLAB_ONLY_TOKENS for head in heads):
         return "colab"
     if "--envelope" in heads:

@@ -15,7 +15,9 @@ naming it.
 This script is the only sanctioned re-sync form. It
 
 1. censuses the tracked working-tree modifications,
-2. holds the re-sync (exit 2, each file named) when any
+2. holds the re-sync (exit 2, each file named with the
+   disposition form it waits on — land, discard, or
+   writer-path — never as an opaque count) when any
    modification stands outside the writer-path surface —
    nothing is silently discarded either,
 3. snapshots the writer-path surface (tracked files under
@@ -28,7 +30,13 @@ Untracked files (the jobs overlay, state) are never touched:
 a reset does not move them, and neither does this script.
 
 Usage: serve_resync.py [--target REF] [--repo PATH] [--check]
+       [--dispositions FILE]
 --check censuses and reports without resetting.
+--dispositions names a JSON file mapping held paths to the
+disposition chosen for them (land, discard, or writer-path);
+choices are validated and recorded on the hold's output —
+recording a disposition never acts on it: the re-sync still
+holds until the files themselves are resolved.
 """
 
 import argparse
@@ -38,6 +46,36 @@ import sys
 from pathlib import Path
 
 WRITER_PATH_DIRS = ("jobs", "bodies")
+
+# The dispositions a held file waits on, one of which the
+# operator records for it before the hold can clear: land
+# (commit the change), discard (drop the change), or
+# writer-path (the file is writer-path state the census
+# mis-split, so it is preserved like jobs/ and bodies/).
+DISPOSITIONS = ("land", "discard", "writer-path")
+
+
+def _held_entry(path, status, dispositions):
+    return {"path": path, "status": status,
+            "disposition_form": list(DISPOSITIONS),
+            "disposition": dispositions.get(path)}
+
+
+def _load_dispositions(raw_path):
+    """The recorded dispositions ({path: choice}) from a
+    JSON file; {} when none is named. An unknown choice is
+    a usage refusal, named — never a silent ignore."""
+    if raw_path is None:
+        return {}
+    data = json.loads(Path(raw_path).read_text())
+    if not isinstance(data, dict):
+        raise ValueError("dispositions file is not a JSON object")
+    for path, choice in data.items():
+        if choice not in DISPOSITIONS:
+            raise ValueError(
+                f"disposition for {path} is {choice!r}; "
+                f"one of {', '.join(DISPOSITIONS)}")
+    return data
 
 
 def _git(repo, *args):
@@ -79,13 +117,18 @@ def census(repo, prefix):
     return preserved, held
 
 
-def resync(repo, target, prefix, check_only=False):
+def resync(repo, target, prefix, check_only=False, dispositions=None):
+    dispositions = dispositions or {}
     preserved, held = census(repo, prefix)
     if held:
-        for path, _status in held:
-            print(f"HELD {path}")
-        print(json.dumps({"target": target, "held":
-                          [p for p, _ in held], "preserved": []}))
+        entries = [_held_entry(p, s, dispositions) for p, s in held]
+        for entry in entries:
+            form = "|".join(entry["disposition_form"])
+            chosen = entry["disposition"] or "unrecorded"
+            print(f"HELD {entry['path']} disposition: {chosen} "
+                  f"(form: {form})")
+        print(json.dumps({"target": target, "held": entries,
+                          "preserved": []}))
         return 2
     if check_only:
         for path, _status in preserved:
@@ -132,7 +175,17 @@ def main(argv=None):
                              "script's own location)")
     parser.add_argument("--check", action="store_true",
                         help="census and report only; reset nothing")
+    parser.add_argument("--dispositions", default=None,
+                        help="JSON file mapping held paths to their "
+                             "recorded disposition (land, discard, "
+                             "or writer-path); recorded, never acted "
+                             "on by the re-sync itself")
     args = parser.parse_args(argv)
+    try:
+        dispositions = _load_dispositions(args.dispositions)
+    except (OSError, ValueError) as exc:
+        print(f"serve_resync: dispositions: {exc}", file=sys.stderr)
+        return 2
     script = Path(__file__)
     repo = (Path(args.repo) if args.repo
             else script.resolve().parents[3])
@@ -142,7 +195,8 @@ def main(argv=None):
         # The script stands outside the repo (the specimens drive
         # it against a fixture repo): the layout mirrors this tree.
         prefix = "pipeline/scheduling"
-    return resync(repo, args.target, prefix, check_only=args.check)
+    return resync(repo, args.target, prefix, check_only=args.check,
+                  dispositions=dispositions)
 
 
 if __name__ == "__main__":
