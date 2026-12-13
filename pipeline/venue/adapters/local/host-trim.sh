@@ -137,11 +137,16 @@ CONSUMER_KEEP_DAYS=$(cfg CONSUMER_KEEP_DAYS 7)
 EXTRA_CONSUMERS=$(cfg EXTRA_CONSUMERS "")
 VHDX_EXTRA=$(cfg VHDX_FILES "")
 RESTART_STACK=$(cfg RESTART_STACK 1)
-# The default stays a literal tilde: it is expanded by
-# the shell INSIDE the distro (the compose restart's
-# bash -c), whose home is the venue user's — never by
-# this outer Git Bash, whose home is the Windows profile.
-INSTANCE_WSL=$(cfg INSTANCE_WSL '~/instance')
+# No default: the instance folder is this deployment's
+# own fact, named in the config or the environment —
+# with neither standing, the resolution block below
+# asks for it (interactive forms) or fails named (the
+# loop). A value keeps the literal-tilde form: it is
+# expanded by the shell INSIDE the distro (the compose
+# restart's bash -c), whose home is the venue user's —
+# never by this outer Git Bash, whose home is the
+# Windows profile.
+INSTANCE_WSL=$(cfg INSTANCE_WSL "")
 DISTRO_CFG=$(cfg DISTRO "")
 # No default here: an unset DOCKER_DESKTOP_EXE is a fact
 # the resolver below works with (config, then the path
@@ -480,6 +485,33 @@ pid_live() {
   local p; p=$(recorded_pid)
   [ -n "$p" ] && kill -0 "$p" 2>/dev/null
 }
+
+# The instance folder, resolved before any acting form
+# runs: the config or the environment names it; with
+# neither standing, an interactive run is asked which
+# folder to target, and a non-interactive run (the
+# detached loop, a scheduled --once) fails named rather
+# than assuming one. The read-only forms (stop, status,
+# logs) never consume it and are not gated on it. A
+# folder given at the prompt is exported, so the
+# detached child the --detach form launches resolves
+# the same value through the environment leg.
+if [ -z "$INSTANCE_WSL" ]; then
+  case "$MODE" in
+    once|loop|detach)
+      if [ -z "${HOST_TRIM_DETACHED:-}" ] && [ -t 0 ]; then
+        printf 'host-trim: which folder inside the WSL distro holds the venue instance? ' >&2
+        read -r INSTANCE_WSL || INSTANCE_WSL=""
+      fi
+      if [ -z "$INSTANCE_WSL" ]; then
+        log "ERROR NO-INSTANCE instance=unset mode=$MODE"
+        echo "host-trim: no instance folder named — set INSTANCE_WSL in host-trim.conf or the environment" >&2
+        exit 2
+      fi
+      export INSTANCE_WSL
+      ;;
+  esac
+fi
 
 case "$MODE" in
   detach)
