@@ -39,12 +39,14 @@ hermetic job-private form this template canonizes).
      constants copied from another machine.
 3. Plant the clone source: write the gated repo's clone URL
    (resolved from the repos registry) into `repo-url.txt`
-   beside `run.sh`, and name it in the manifest's `uploads`
-   (the `__REPO_URL_PLANT__` token) so it ships beside the
-   script into the run dir; or pass `REPO_URL` in the job
-   environment. The URL is provisioned material — it never
-   enters a tracked file; `repo-url.txt.example` is the
-   tracked form.
+   beside `run.sh`; the manifest's `uploads` entry names it
+   venue-root-relative (`adapters/local/jobs/<job-name>/
+   repo-url.txt` — uploads resolve from the venue root, so
+   a bare filename climbs from the job dir and misses) so
+   it ships beside the script into the run dir; or pass
+   `REPO_URL` in the job environment. The URL is
+   provisioned material — it never enters a tracked file;
+   `repo-url.txt.example` is the tracked form.
 4. Populate the composition expectations in `run.sh` from
    the gated head: `EXPECTED_SHA256` with the sha256 of each
    delta file's content at the head, `EXPECTED_ABSENT` with
@@ -80,9 +82,11 @@ hermetic job-private form this template canonizes).
   recorded (`state: composed`, `composition: exact`) before
   the check runs. A mismatch fails the wrap; no verdict is
   read from a mis-composed tree.
-- Scoped check, once: `check.py <paths> --workers <n>` over
-  the delta's affected paths. On red, one re-proof in the
-  same fire; both runs stand in the products (`check.txt`,
+- Scoped check, once: `check.py <paths>` over the delta's
+  affected paths, its parallelism carried by the
+  `GATE_WORKERS` environment export (check.py takes no
+  `--workers` flag). On red, one re-proof in the same
+  fire; both runs stand in the products (`check.txt`,
   `check-reproof.txt`) and the re-proof is the verdict
   source when it fires.
 - Smoke first: a declared smoke subset runs before the
@@ -102,8 +106,13 @@ hermetic job-private form this template canonizes).
   verdict_source, test counts), `check.txt`,
   `check-reproof.txt` when fired, `check-smoke.txt` when
   a smoke leg fired, `venv-log.txt`, `gate-log.txt`. The
-  wrap exits with the check's rc, so the run record's
-  exit code carries the verdict.
+  manifest's `outputs` declaration (the template's
+  job.json carries the six product paths) is the
+  collection contract: a local run's products collect
+  only as declared outputs, so a formation that drops
+  the declaration collects nothing. The wrap exits with
+  the check's rc, so the run record's exit code carries
+  the verdict.
 
 ## Seeded/delta formation
 

@@ -213,6 +213,11 @@ write_result composed
 python3 init_venv.py > "$PROD/venv-log.txt" 2>&1 \
   || fail "venv formation failed (see venv-log.txt)"
 export TMPDIR="$WORK/tmp"
+export GATE_WORKERS="$WORKERS"   # check.py takes no
+                             # --workers flag; its
+                             # parallelism rides this
+                             # export (the Colab form's
+                             # standing shape)
 mkdir -p "$TMPDIR"
 export POLARS_MAX_THREADS=$THREADS OMP_NUM_THREADS=$THREADS \
        OMP_THREAD_LIMIT=$THREADS OPENBLAS_NUM_THREADS=$THREADS \
@@ -226,7 +231,7 @@ export POLARS_MAX_THREADS=$THREADS OMP_NUM_THREADS=$THREADS \
 # regardless — on smoke red that run IS the expansion.
 # A smoke set equal to the scoped set is not run twice.
 if [ -n "$SMOKE_PATHS" ] && [ "$SMOKE_PATHS" != "$CHECK_PATHS" ]; then
-  .venv/bin/python check.py $SMOKE_PATHS --workers "$WORKERS" \
+  .venv/bin/python check.py $SMOKE_PATHS \
     > "$PROD/check-smoke.txt" 2>&1
   SMOKE_RC=$?
   if [ $SMOKE_RC -ne 0 ]; then
@@ -239,13 +244,13 @@ fi
 # Scoped check, once; one re-proof on red in the same fire.
 # Both runs stand in the products; the result record names
 # the verdict source.
-.venv/bin/python check.py $CHECK_PATHS --workers "$WORKERS" \
+.venv/bin/python check.py $CHECK_PATHS \
   > "$PROD/check.txt" 2>&1
 CHECK_RC=$?
 VERDICT_FILE=check.txt
 if [ $CHECK_RC -ne 0 ]; then
   echo "first run red (rc=$CHECK_RC); re-proof once in the same fire"
-  .venv/bin/python check.py $CHECK_PATHS --workers "$WORKERS" \
+  .venv/bin/python check.py $CHECK_PATHS \
     > "$PROD/check-reproof.txt" 2>&1
   CHECK_RC=$?
   VERDICT_FILE=check-reproof.txt
