@@ -510,6 +510,12 @@ def test_retirement_due(tmp_path):
     failed_push["finished_at"] = old
     due = lifecycle.retirement_due([rec("r1"), failed_push], now_epoch=now_epoch, grace_s=3600)
     assert len(due) == 1
+    # The excluded branch is never due, however settled
+    # and aged its records stand: the cadence pass honors
+    # the same exclusion the settle-time act carries.
+    excluded = rec("r3")
+    excluded["results"] = {**excluded["results"], "branch": "results/plant-github-key"}
+    assert lifecycle.retirement_due([excluded], now_epoch=now_epoch, grace_s=3600) == []
 
 
 # --- The fire/settle wiring pins ------------------------------------------

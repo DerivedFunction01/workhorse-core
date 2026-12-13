@@ -83,6 +83,8 @@ def retirement_due(records, *, now_epoch: "float | None" = None, grace_s: "int |
         groups.setdefault(key, []).append(rec)
     due = []
     for (repo, branch, clone_url), named in groups.items():
+        if branch in SETTLE_EXCLUDED_BRANCHES:
+            continue
         if any(rec.get("state") not in TERMINAL_STATES for rec in named):
             continue
         settled = [_settled_epoch(rec) for rec in named]
@@ -258,10 +260,11 @@ def retire_due_branches() -> list:
     return findings
 
 
-# Branches the settle-time retirement never touches:
-# the plant-key branch stands with its prior ruled
-# reason (it carries the plant for future sessions —
-# its readers are future runs by design).
+# Branches no retirement path ever touches — neither
+# the settle-time act nor the cadence pass: the
+# plant-key branch stands with its prior ruled reason
+# (it carries the plant for future sessions — its
+# readers are future runs by design).
 SETTLE_EXCLUDED_BRANCHES = {"results/plant-github-key"}
 
 
