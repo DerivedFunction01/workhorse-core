@@ -47,6 +47,7 @@ refusal only. Every input path and the clock carry env seams
 faces; roots otherwise derive from this script's own location.
 """
 
+import importlib.util as _importlib_util
 import json
 import os
 import subprocess
@@ -59,6 +60,20 @@ SCHED_ROOT = HERE.parents[1]  # pipeline/scheduling
 PIPELINE_ROOT = HERE.parents[2]  # pipeline
 
 DEFAULT_CADENCE_S = 900
+
+
+def _load_writer():
+    """The pipeline platform's unified writer, loaded by
+    path. None when the tree runs standalone, outside
+    the mega repo."""
+    path = PIPELINE_ROOT / "platform" / "writer.py"
+    if not path.is_file():
+        return None
+    spec = _importlib_util.spec_from_file_location(
+        "pipeline_platform_writer", str(path))
+    module = _importlib_util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _env_path(name, default):
@@ -236,8 +251,14 @@ def main(argv):
         },
     }
     st["state"].mkdir(parents=True, exist_ok=True)
-    (st["state"] / "pass-record.json").write_text(
-        json.dumps(record, indent=1), encoding="utf-8")
+    writer = _load_writer()
+    if writer is None:
+        print("cure-delivery: the unified writer is absent",
+              file=sys.stderr)
+        return 2
+    writer.staged_write(
+        str(st["state"] / "pass-record.json"),
+        json.dumps(record, indent=1).encode("utf-8"))
     print(json.dumps({"as_of": record["as_of"],
                       "outcome": record["outcome"],
                       "defects": len(defects),

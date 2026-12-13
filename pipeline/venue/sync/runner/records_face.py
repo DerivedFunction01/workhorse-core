@@ -15,7 +15,7 @@ plus the stamp a named leg lays (stamp_evidence).
 import time
 from datetime import datetime
 
-from .foundation import now
+from .foundation import epoch, now
 
 # The write-off clock by venue type (AGENTS.md): one
 # cadence (15 min) on an ephemeral session venue, two
@@ -36,10 +36,7 @@ def venue_write_off_s(venue=None) -> int:
 
 
 def _stamp_epoch(value) -> "float | None":
-    try:
-        return datetime.fromisoformat(str(value)).timestamp()
-    except (TypeError, ValueError):
-        return None
+    return epoch(value)
 
 
 def stamp_evidence(rec: dict, leg: str, *, at: "str | None" = None,
