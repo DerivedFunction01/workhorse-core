@@ -13,7 +13,11 @@ proving path (var/route-check.py) established:
             affirmative capacity finding and resolves OK
             at any sampler-file age, its age named
   STALE     an open liveness episode (idle-capacity
-            aside), or last evidence aged
+            aside; a wedged-killed episode whose named
+            run stands terminal in the records store is
+            a standing notification, not a block — the
+            venue's own faces price its health), or
+            last evidence aged
   BUSY      up, but carrying live job trees (fresh reads)
   UNKNOWN   no evidence either way: probe before placing
 
@@ -95,6 +99,16 @@ def _live_runs(runs_dir, now):
         session = rec.get("session") or rec.get("target") or ""
         by_session.setdefault(session, []).append(os.path.basename(path))
     return by_session
+
+
+def _run_terminal(runs_dir, run_id):
+    """The named run's record stands terminal (complete /
+    failed / orphaned), read from the records store; a
+    missing or unreadable record is not terminal — no
+    positive evidence, no pass."""
+    rec = _load_json(os.path.join(runs_dir, f"{run_id}.json"))
+    return isinstance(rec, dict) and rec.get("state") in (
+        "complete", "failed", "orphaned")
 
 
 def _open_episodes(liv):
@@ -203,10 +217,28 @@ def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
     now = time.time() if now is None else now
     liv, mtime = _liveness(var_dir, name)
     episodes = _open_episodes(liv)
-    blocking = [e for e in episodes if e[0] != "idle-capacity"]
+    # A wedged-killed episode is a notification about a
+    # run the reaper already settled, not a venue-health
+    # finding: when its named run stands terminal in the
+    # records store it does not block — the venue's own
+    # faces price its health, and the standing count is
+    # named on the verdict line. An unsettled named run
+    # still blocks: no positive evidence, no pass.
+    settled = 0
+    blocking = []
+    for kind, since, detail in episodes:
+        if kind == "idle-capacity":
+            continue
+        if kind.startswith("wedged-killed:") and _run_terminal(
+                runs_dir, kind.split(":", 1)[1]):
+            settled += 1
+            continue
+        blocking.append((kind, since, detail))
     if blocking:
         kind, since, detail = blocking[0]
         return ("STALE", f"open episode {kind} since {since} ({detail or 'no detail'})")
+    note = (f" [wedged-killed notifications standing, "
+            f"named runs settled: {settled}]") if settled else ""
     jobs = _live_runs(runs_dir, now).get(name, [])
     idle = next((e for e in episodes if e[0] == "idle-capacity"), None)
     if idle is not None and not jobs and not _work_in_flight(liv):
@@ -226,14 +258,14 @@ def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
         age = _episode_age_s(since, now)
         age_txt = f"age {age}s" if age is not None else "age unknown"
         return ("OK", f"idle-capacity episode open since {since} ({age_txt}): "
-                      f"no live job trees, capacity available ({detail or 'no detail'})")
+                      f"no live job trees, capacity available ({detail or 'no detail'}){note}")
     if jobs:
         if fresh:
             return ("BUSY", f"{len(jobs)} live job tree(s) on this session: "
-                            f"{', '.join(sorted(jobs)[:3])}")
-        return ("OK", f"{len(jobs)} live job tree(s), fresh run evidence")
+                            f"{', '.join(sorted(jobs)[:3])}{note}")
+        return ("OK", f"{len(jobs)} live job tree(s), fresh run evidence{note}")
     if mtime is not None and now - mtime <= FRESH_S:
-        return ("OK", "sampler file fresh, no open findings")
+        return ("OK", f"sampler file fresh, no open findings{note}")
     if liv is not None:
         return ("STALE", f"no fresh evidence; sampler file age {int(now - (mtime or now))}s")
     return ("UNKNOWN", "no liveness file and no live run evidence")
