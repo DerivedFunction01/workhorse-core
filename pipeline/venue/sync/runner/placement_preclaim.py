@@ -196,7 +196,8 @@ def channel_preclaim_refusal(venue):
     A Colab child's first act is a funnel call, and the
     funnel's binary resolution is the caller's own plant
     face — when the CLI plant stands absent (a wiped
-    ~/.local is the standing specimen), the child dies
+    per-user tool tree is the standing specimen), the
+    child dies
     at that first call with the claim already written,
     and the record freezes at its birth until an orphan
     pass settles it (the T201202Z specimen: claimed
