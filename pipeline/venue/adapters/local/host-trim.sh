@@ -43,27 +43,51 @@
 #                                bypasses the cadence gate
 #   host-trim.sh --loop          repeat at the config's
 #                                interval in this window
+#   host-trim.sh --detach        the loop, docker-style:
+#                                started in the background,
+#                                returns immediately; the
+#                                pid stands in host-trim.pid
+#                                beside the state file
+#   host-trim.sh --stop          stop the detached loop
+#                                by its recorded pid
+#   host-trim.sh --status        running or not, with the
+#                                last state face
+#   host-trim.sh --logs [n]      tail the log (default 50)
 #   Task Scheduler: program bash.exe of the Git Bash
 #   install, arguments this script's path + --once, on
 #   any frequent schedule, "run with highest privileges"
 #   (compaction needs elevation; an interactive run takes
-#   the UAC prompt at act time).
+#   the UAC prompt at act time; a detached loop carries
+#   the elevation of the shell that launched it).
 set -u
 
 MODE="once"
 FORCE=0
+LOGS_N=50
+prev=""
 for arg in "$@"; do
+  if [ "$prev" = "--logs" ]; then
+    LOGS_N="$arg"
+    prev=""
+    continue
+  fi
   case "$arg" in
     --once) MODE="once" ;;
     --loop) MODE="loop" ;;
+    --detach) MODE="detach" ;;
+    --stop) MODE="stop" ;;
+    --status) MODE="status" ;;
+    --logs) MODE="logs"; prev="--logs" ;;
     --force) FORCE=1 ;;
     --help|-h)
       echo "usage: host-trim.sh [--once | --loop] [--force]"
+      echo "       host-trim.sh --detach | --stop | --status | --logs [n]"
       exit 0
       ;;
     *)
       echo "host-trim: unexpected argument: $arg" >&2
       echo "usage: host-trim.sh [--once | --loop] [--force]" >&2
+      echo "       host-trim.sh --detach | --stop | --status | --logs [n]" >&2
       exit 2
       ;;
   esac
@@ -72,6 +96,7 @@ done
 DIR="$(cd "$(dirname "$0")" && pwd)"
 CONF="$DIR/host-trim.conf"
 STATE_FILE="$DIR/host-trim.state"
+PID_FILE="$DIR/host-trim.pid"
 
 # conf_value KEY — the config's value for KEY, or empty.
 conf_value() {
@@ -107,7 +132,9 @@ DOCKER_DESKTOP_EXE=$(cfg DOCKER_DESKTOP_EXE "/c/Program Files/Docker/Docker/Dock
 LOG=$(cfg LOG_FILE "$DIR/host-trim.log")
 
 log() { echo "$(date -Is) $*" >> "$LOG"; }
-say() { echo "$*"; log "$*"; }
+# A detached loop's stdout rides to the log already; say
+# speaks to the terminal only in the foreground forms.
+say() { log "$*"; [ -n "${HOST_TRIM_DETACHED:-}" ] || echo "$*"; }
 
 winpath() { cygpath -w "$1"; }
 size_gb() { local b; b=$(stat -c %s "$1" 2>/dev/null || echo 0); echo $(( b / 1024 / 1024 / 1024 )); }
@@ -286,7 +313,81 @@ one_pass() {
   write_state "trim-$reason" "$faces"
 }
 
+# --- detached lifecycle (docker's form) --------------------
+recorded_pid() {
+  [ -f "$PID_FILE" ] || return 0
+  tr -dc '0-9' < "$PID_FILE"
+}
+pid_live() {
+  local p; p=$(recorded_pid)
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null
+}
+
+case "$MODE" in
+  detach)
+    if pid_live; then
+      echo "host-trim: already running (pid $(recorded_pid))"
+      exit 0
+    fi
+    rm -f "$PID_FILE"
+    HOST_TRIM_DETACHED=1 nohup bash "$0" --loop >> "$LOG" 2>&1 &
+    disown 2>/dev/null || true
+    for _ in $(seq 1 20); do
+      pid_live && break
+      sleep 0.5
+    done
+    if pid_live; then
+      echo "host-trim: started (pid $(recorded_pid)); log: $LOG (host-trim.sh --logs)"
+      exit 0
+    fi
+    echo "host-trim: the detached loop did not come up; see $LOG" >&2
+    exit 1
+    ;;
+  stop)
+    if ! pid_live; then
+      rm -f "$PID_FILE"
+      echo "host-trim: not running"
+      exit 0
+    fi
+    p=$(recorded_pid)
+    kill "$p" 2>/dev/null || true
+    for _ in $(seq 1 20); do
+      kill -0 "$p" 2>/dev/null || break
+      sleep 0.5
+    done
+    if kill -0 "$p" 2>/dev/null; then
+      kill -9 "$p" 2>/dev/null || true
+    fi
+    rm -f "$PID_FILE"
+    log "STOP pid=$p (verb)"
+    echo "host-trim: stopped (pid $p)"
+    exit 0
+    ;;
+  status)
+    if pid_live; then
+      echo "host-trim: running (pid $(recorded_pid))"
+      rc=0
+    else
+      echo "host-trim: not running"
+      rc=1
+    fi
+    if [ -f "$STATE_FILE" ]; then
+      echo "last run:   $(state_value LAST_RUN)"
+      echo "last act:   $(state_value LAST_ACTION)"
+      echo "last sizes: $(state_value LAST_SIZES)"
+    fi
+    exit $rc
+    ;;
+  logs)
+    touch "$LOG"
+    tail -n "$LOGS_N" "$LOG"
+    exit 0
+    ;;
+esac
+
 if [ "$MODE" = "loop" ]; then
+  echo $$ > "$PID_FILE"
+  trap 'rm -f "$PID_FILE"' EXIT
   say "LOOP start interval=${INTERVAL_MINUTES}m trigger=${TRIGGER_GB}G"
   while true; do
     one_pass
