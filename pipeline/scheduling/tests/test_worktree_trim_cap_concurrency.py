@@ -12,7 +12,7 @@ rename a half-written bundle over the other's, or
 replace the standing bundle with a union computed from
 a stale read, losing the other pass's just-archived tips
 — and the archive is a source of record, the only copy
-of capped unlanded tips.
+of capped tips.
 
 The cure: each pass bundles its own excess alone, staged
 in a per-pass ref namespace, to a per-pass staged file
@@ -37,16 +37,21 @@ from tests.test_worktree_trim import NOW, TRIM, Fixture, _env, _git
 
 
 class TestBranchCapConcurrency(Fixture):
-    def add_orphan(self, branch, epoch):
-        """An unlanded branch with no standing worktree:
-        over-cap material the containment sweep must keep
-        and the cap phase alone may take."""
-        path = self.add_tree(
+    def add_landed(self, branch, epoch):
+        """A landed branch with its worktree standing:
+        the sweep keeps it (checked out) and the cap
+        phase alone may take it, through its tree's
+        disposition — the landing-verified excess
+        material. (The pre-cure fixture's unlanded
+        orphans are no longer cap material under the
+        2026-12-12 verified-landing rule.) The standing
+        trees also pin the fixture's shape: the
+        worktree cap is raised in these tests so the
+        tree leg never cuts a tree out from under the
+        branch legs."""
+        return self.add_landed_tree(
             f"repo-a-{branch.replace('/', '-')}-wt", branch,
             [(f"{branch.replace('/', '-')}.txt", "x\n")], epoch)
-        _git(self.main, "worktree", "remove", str(path),
-             env=self.env)
-        return path
 
     def local_branches(self):
         out = _git(self.main, "for-each-ref",
@@ -90,7 +95,8 @@ class TestBranchCapConcurrency(Fixture):
 
     def launch_trim(self, cap):
         env = _env(self.ws,
-                   {"WT_TRIM_BRANCH_CAP_REPO_A": str(cap)})
+                   {"WT_TRIM_BRANCH_CAP_REPO_A": str(cap),
+                    "WT_TRIM_CAP_REPO_A": "99"})
         return subprocess.Popen(
             ["bash", str(TRIM), "--tier", "soft"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -109,26 +115,30 @@ class TestBranchCapConcurrency(Fixture):
         # two drains pushing the same origin delete — which
         # is the queue's standing behaviour, not the
         # archive's; the settle pass below discharges what
-        # a raced drain kept.)
+        # a raced drain kept.) Only main is pushed: the
+        # excess branches' origin copies would stand
+        # checkout-blocked behind their local trees and
+        # are not this specimen's subject — the archive
+        # race is local, and the deletion invariant below
+        # is read against the sides as they stood.
         self.add_origin()
         first = [f"feat/c{i:02d}" for i in range(12)]
         for i, name in enumerate(first):
-            self.add_orphan(name, NOW - 120000 + i * 1000)
-        _git(self.main, "push", "origin", "main", *first,
-             env=self.env)
+            self.add_landed(name, NOW - 120000 + i * 1000)
+        _git(self.main, "push", "origin", "main", env=self.env)
         tips = {}
         for name in first:
             tips[name] = _git(self.main, "rev-parse", name,
                               env=self.env).stdout.strip()
-        out = self.run_trim("--tier", "soft")
+        out = self.run_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_CAP_REPO_A": "99"})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         standing = self.bundle_head_shas()
         self.assertEqual(len(standing), 3)
         more = [f"feat/c{i:02d}" for i in range(12, 18)]
         for i, name in enumerate(more):
-            self.add_orphan(name, NOW - 106000 + i * 1000)
-        _git(self.main, "push", "origin", "main", *more,
-             env=self.env)
+            self.add_landed(name, NOW - 106000 + i * 1000)
         for name in more:
             tips[name] = _git(self.main, "rev-parse", name,
                               env=self.env).stdout.strip()
@@ -155,12 +165,14 @@ class TestBranchCapConcurrency(Fixture):
         # archived tips survive the concurrent merges
         self.assertTrue(standing <= heads)
         # archive-before-delete, under concurrency: any
-        # branch a pass deleted, on either side, has its
-        # tip in the standing bundle
+        # branch a pass deleted has its tip in the
+        # standing bundle (deletions here are local —
+        # the branches were never pushed; the origin
+        # side holds main alone throughout)
         local_now = self.local_branches()
-        remote_now = self.remote_branch_names()
+        self.assertEqual(self.remote_branch_names(), {"main"})
         for name, sha in tips.items():
-            if name not in local_now or name not in remote_now:
+            if name not in local_now:
                 self.assertIn(sha, heads)
         # merged passes leave no per-pass files behind
         leftovers = [p.name for p in self.cap_dir().iterdir()
@@ -168,7 +180,9 @@ class TestBranchCapConcurrency(Fixture):
         self.assertEqual(leftovers, [])
         # a serial settle pass discharges any charge a
         # raced drain kept, and re-derives the rest
-        out = self.run_trim("--tier", "soft")
+        out = self.run_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_CAP_REPO_A": "99"})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertEqual(self.queue(), [])
 
@@ -182,22 +196,25 @@ class TestBranchCapConcurrency(Fixture):
         # deleted on either side, nothing is queued, and
         # the corrupt staged file is left in place, named
         # in the BRANCH-CAP-FAIL line as the pass's only
-        # copy of its excess.
+        # copy of its excess. (The excess branches'
+        # holding trees are disposition-archived before
+        # the bundle step — the tree act is not the ref
+        # act; every ref stands.)
         self.add_origin()
         names = [f"feat/g{i:02d}" for i in range(12)]
         for i, name in enumerate(names):
-            self.add_orphan(name, NOW - 120000 + i * 1000)
-        _git(self.main, "push", "origin", "main", *names,
-             env=self.env)
-        out = self.run_trim("--tier", "soft")
+            self.add_landed(name, NOW - 120000 + i * 1000)
+        _git(self.main, "push", "origin", "main", env=self.env)
+        out = self.run_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_CAP_REPO_A": "99"})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         capdir = self.cap_dir()
         before = {p.name: p.read_bytes()
                   for p in capdir.iterdir() if p.is_file()}
         more = [f"feat/h{i}" for i in range(4)]
         for i, name in enumerate(more):
-            self.add_orphan(name, NOW - 106000 + i * 1000)
-        _git(self.main, "push", "origin", *more, env=self.env)
+            self.add_landed(name, NOW - 106000 + i * 1000)
         local_before = self.local_branches()
         remote_before = self.remote_branch_names()
         stop = threading.Event()
@@ -216,7 +233,9 @@ class TestBranchCapConcurrency(Fixture):
         worker = threading.Thread(target=corrupt, daemon=True)
         worker.start()
         try:
-            out = self.run_trim("--tier", "soft")
+            out = self.run_trim(
+                "--tier", "soft",
+                extra_env={"WT_TRIM_CAP_REPO_A": "99"})
         finally:
             stop.set()
             worker.join(timeout=10)
