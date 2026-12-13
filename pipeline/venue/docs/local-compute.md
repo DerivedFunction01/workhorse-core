@@ -318,7 +318,16 @@ and the container overlay the host's.
   (the collector's pull window), the archive prunes at 2
   hours, quiet staging roots drop outright, and the sweep
   issues fstrim so freed blocks are released to the file
-  for the next compact.
+  for the next compact. The owner-driven outer form stands
+  beside the kit at `adapters/local/host-trim.sh`: a Git
+  Bash script run on the Windows side, outside WSL, so it
+  survives a Docker/WSL death — it measures both data
+  files (docker_data.vhdx and the distro's ext4.vhdx),
+  acts at the same trigger or whenever the stack reads
+  crashed/stopped, compacts and restarts the estate, and
+  logs before/after sizes in the guard's style, in `--once`
+  form (Task Scheduler) or `--loop` form (a standing Git
+  Bash window).
   On Windows this is the primary enforcement for the Docker
   share, not a backstop. Docker Desktop's Resource Saver
   (Settings > Resources) additionally idles Docker's own
