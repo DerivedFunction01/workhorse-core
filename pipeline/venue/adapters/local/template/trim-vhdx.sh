@@ -95,7 +95,7 @@ fi
 live=0
 if (cd "$DIR" && docker compose ps --status running -q ubuntu >/dev/null 2>&1); then
   fresh=$(cd "$DIR" && docker compose exec -T ubuntu \
-    find /home/agent/runs -maxdepth 2 -type f \
+    find "$HOME/runs" -maxdepth 2 -type f \
     -newermt "-${LIVE_MINUTES} minutes" -print -quit 2>/dev/null || true)
   [ -n "$fresh" ] && live=1
 fi
@@ -130,7 +130,25 @@ if [ -x "$PS" ]; then
     rm -f "$dp_script"
     echo "$stamp COMPACT diskpart attempted (fallback)" >> "$LOG"
   fi
-  "$PS" -NoProfile -Command "Start-Process 'C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe'" >> "$LOG" 2>&1 || true
+  # Docker Desktop's exe rides beside the docker CLI's
+  # install tree (resources/bin/docker, three levels up),
+  # never a baked drive path; TRIM_DOCKER_DESKTOP_EXE
+  # overrides the derivation, in the TRIM_PS_EXE form.
+  dd_win="${TRIM_DOCKER_DESKTOP_EXE:-}"
+  if [ -z "$dd_win" ]; then
+    docker_bin=$(command -v docker || true)
+    case "$docker_bin" in
+      /mnt/*)
+        dd_posix="$(dirname "$(dirname "$(dirname "$docker_bin")")")/Docker Desktop.exe"
+        dd_win=$(echo "$dd_posix" | sed -e 's|^/mnt/\([a-z]\)/|\U\1:\\|' -e 's|/|\\|g')
+        ;;
+    esac
+  fi
+  if [ -n "$dd_win" ]; then
+    "$PS" -NoProfile -Command "Start-Process '$dd_win'" >> "$LOG" 2>&1 || true
+  else
+    echo "$stamp RESTART-SKIPPED docker desktop exe not derivable (docker not on a mounted windows tree; set TRIM_DOCKER_DESKTOP_EXE)" >> "$LOG"
+  fi
 else
   echo "$stamp COMPACT-SKIPPED powershell interop absent at $PS — file NOT compacted" >> "$LOG"
 fi
