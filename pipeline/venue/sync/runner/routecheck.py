@@ -215,6 +215,29 @@ def session_verdict(name, *, var_dir, runs_dir, fresh=False, now=None):
     return verdict, why
 
 
+def _freshest_run_age_s(runs_dir, name, now):
+    """The smallest evidence age among one session's live
+    run records (the _live_runs filter, priced as an age);
+    None when no live record stands."""
+    best = None
+    for path in glob.glob(os.path.join(runs_dir, "*.json")):
+        try:
+            age = now - os.path.getmtime(path)
+        except OSError:
+            continue
+        if age > FRESH_S:
+            continue
+        rec = _load_json(path)
+        if not isinstance(rec, dict):
+            continue
+        if str(rec.get("state") or "").lower() not in LIVE_STATES:
+            continue
+        if (rec.get("session") or rec.get("target") or "") != name:
+            continue
+        best = age if best is None else min(best, age)
+    return best
+
+
 def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
     """The (verdict, why) pair on one exact evidence name."""
     now = time.time() if now is None else now
@@ -257,7 +280,20 @@ def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
         idle_age = _episode_age_s(idle[1], now) if idle else None
         fresher_idle = (idle_age is not None and pulse_age is not None
                         and idle_age < pulse_age)
-        if fresher_idle or jobs_pre:
+        # The run-evidence leg prices freshness against
+        # the episode evidence's own standing age (its
+        # file's mtime): run evidence fresher than the
+        # episode's last standing is the still-up face;
+        # run evidence merely standing beside an episode
+        # whose own evidence is as fresh does not clear
+        # it — the episode trumps a live job it stands
+        # beside (the episode test's pin).
+        episode_age = (now - mtime) if mtime is not None else None
+        run_age = (_freshest_run_age_s(runs_dir, name, now)
+                   if jobs_pre else None)
+        fresher_runs = (run_age is not None and episode_age is not None
+                        and run_age < episode_age)
+        if fresher_idle or fresher_runs:
             note += (" [pulse episode overridden: fresher "
                      "positive evidence stands]")
             blocking = []
