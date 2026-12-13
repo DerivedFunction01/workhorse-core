@@ -119,16 +119,17 @@ runs_mass_face() {
   # overlay face; unavailable when the channel is.
   local d; d=$(distro)
   [ -n "$d" ] || { echo unavailable; return; }
-  local probe='total=0
-for dir in /home/agent/runs/*/; do
+  local probe='MASS_TMP=$(mktemp)
+total=0
+for dir in $HOME/runs/*/; do
   [ -d "$dir" ] || continue
   sz=$(du -sm "$dir" 2>/dev/null | cut -f1 || echo 0)
   total=$((total + sz))
   echo "$sz $(basename "$dir")"
-done > /tmp/.runs-mass.$$
-sort -rn /tmp/.runs-mass.$$ | head -3 | while read -r sz id; do printf "%s:%s," "$id" "$sz"; done
+done > "$MASS_TMP"
+sort -rn "$MASS_TMP" | head -3 | while read -r sz id; do printf "%s:%s," "$id" "$sz"; done
 echo "TOTAL $total"
-rm -f /tmp/.runs-mass.$$'
+rm -f "$MASS_TMP"'
   local out; out=$(printf '%s' "$probe" | timeout 60 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose exec -T ubuntu bash -s" 2>/dev/null | tr -d '\r' || true)
   local total; total=$(printf '%s\n' "$out" | awk '/^TOTAL / {print $2}')
   [ -n "$total" ] || { echo unavailable; return; }
@@ -473,7 +474,7 @@ live_runs_face() {
   # in-flight face proves nothing either way.
   local d; d=$(distro)
   [ -n "$d" ] || { echo "UNREADABLE"; return; }
-  local probe='for dir in /home/agent/runs/*/; do
+  local probe='for dir in $HOME/runs/*/; do
   [ -d "$dir" ] || continue
   [ -f "$dir/exit" ] && continue
   pid=$(cat "$dir/root.pid" 2>/dev/null || true)
