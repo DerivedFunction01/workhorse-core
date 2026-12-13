@@ -652,7 +652,16 @@ escalation_reclaim() {
       containers) c_mb=$(prune_mb_of docker container prune -f) ;;
       images) i_mb=$(prune_mb_of docker image prune -a -f) ;;
       builder) b_mb=$(prune_mb_of docker builder prune -a -f) ;;
-      volumes) v_mb=$(prune_mb_of docker volume prune -f) ;;
+      # -a is load-bearing: this engine's volume prune
+      # removes only ANONYMOUS volumes by default, and
+      # venue volumes are named — without it the face is
+      # a no-op against the class it exists to remove
+      # (owner's rig, 2026-12-13: a named 6 GiB volume
+      # read volumes_mb=0 and survived the pass entire).
+      # The containers face was audited alongside: its
+      # prune carries no such default-shift — it removes
+      # every stopped container, and has no -a flag.
+      volumes) v_mb=$(prune_mb_of docker volume prune -a -f) ;;
     esac
   done
   say "INFO ESCALATION-PRUNE containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb}"
