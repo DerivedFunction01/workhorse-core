@@ -145,14 +145,29 @@ class TestDiscoveryBranchCap(DiscoveryFixture):
                                  [("a.txt", "a\n")], NOW - 1000)
         clone_b = self.add_clone("clone-b", "feat/b",
                                  [("b.txt", "b\n")], NOW - 1000)
-        # 12 unlanded local branches across the group's
-        # three stores, staggered oldest in the clones
+        # 12 landing-verified local branches across the
+        # group's three stores — at each store's main tip
+        # (the verified form the cap may take since the
+        # 2026-12-12 rule; the pre-cure fixture staged
+        # unlanded branches, which the cap no longer takes
+        # from any store)
         for i in range(4):
-            self.add_branch(self.main, f"feat/p{i}", NOW - 1000 - i)
+            _git(self.main, "branch", f"feat/p{i}", "main",
+                 env=self.env)
+        # a clone of this fixture's bare origin carries
+        # no local main on every git configuration (the
+        # origin's HEAD is unborn where init.defaultBranch
+        # is unset): plant it from origin/main so each
+        # store's derived base is main, as on the fleet
+        for clone in (clone_a, clone_b):
+            _git(clone, "branch", "-f", "main", "origin/main",
+                 env=self.env)
         for i in range(4):
-            self.add_branch(clone_a, f"feat/ca{i}", NOW - 9000 - i)
+            _git(clone_a, "branch", f"feat/ca{i}", "main",
+                 env=self.env)
         for i in range(4):
-            self.add_branch(clone_b, f"feat/cb{i}", NOW - 8000 - i)
+            _git(clone_b, "branch", f"feat/cb{i}", "main",
+                 env=self.env)
         out = self.run_discovery_trim("--tier", "soft")
         self.assertEqual(out.returncode, 0, out.stderr)
         caps = [ln for ln in out.stdout.splitlines()
@@ -160,9 +175,11 @@ class TestDiscoveryBranchCap(DiscoveryFixture):
         self.assertEqual(len(caps), 1, out.stdout)
         # population across the three stores: 3x main +
         # feat/a + feat/b + 12 staged = 17; cap 10 -> the
-        # 7 oldest selectable are archived
+        # 7 oldest selectable are archived. Every staged
+        # tip ties at the shared main tip, so the ranking
+        # walks by name across the stores.
         self.assertIn("archived=7", caps[0])
-        # the oldest excess went, from the clones' stores
+        # the first excess went, from the clones' stores
         self.assertFalse(_git(clone_a, "show-ref", "--verify",
                               "--quiet", "refs/heads/feat/ca3",
                               env=self.env, check=False).returncode == 0)
@@ -170,9 +187,12 @@ class TestDiscoveryBranchCap(DiscoveryFixture):
                               "--quiet", "refs/heads/feat/ca0",
                               env=self.env, check=False).returncode == 0)
         self.assertFalse(_git(clone_b, "show-ref", "--verify",
-                              "--quiet", "refs/heads/feat/cb3",
+                              "--quiet", "refs/heads/feat/cb2",
                               env=self.env, check=False).returncode == 0)
-        # the principal's newest branches stand
+        self.assertTrue(_git(clone_b, "show-ref", "--verify",
+                             "--quiet", "refs/heads/feat/cb3",
+                             env=self.env, check=False).returncode == 0)
+        # the principal's branches stand (last by name)
         self.assertTrue(self.branch_exists("feat/p0"))
         # a per-store cap archive stands for the clone store
         root = self.ws / "worktree-archive"
@@ -252,12 +272,27 @@ class TestFsEscalation(DiscoveryFixture):
         # path (damaged store): its selected copies whose
         # tips stand on origin are deleted on that
         # preservation as fs dispositions, and the one
-        # copy preserved nowhere stands, named.
+        # copy preserved nowhere stands, named. The
+        # selected copies are landing-verified, so their
+        # bundles pack main's history and meet the
+        # deleted blob head-on: b-p0/b-p1 stand at main's
+        # tip and are pushed; b-p2 is a landed branch at
+        # a distinct older tip (its tree standing, taken
+        # through its disposition), pushed nowhere — a
+        # tip-equal b-p2 would read as preserved, since
+        # its tip is the base's own tip and stands on
+        # origin as main's head.
         blob = _git(self.main, "rev-parse", "HEAD:base.txt",
                     env=self.env).stdout.strip()
-        for i in range(3):
-            self.add_branch(self.main, f"b-p{i}",
-                            NOW - 9000 + i * 100)
+        self.add_landed_tree("repo-a-bp2-wt", "b-p2",
+                             [("p2.txt", "2\n")], NOW - 9000)
+        (self.main / "post.txt").write_text("post\n")
+        _git(self.main, "add", ".", env=self.env)
+        _git(self.main, "commit", "-m", "post-landing",
+             epoch=NOW - 8000, env=self.env)
+        for i in range(2):
+            _git(self.main, "branch", f"b-p{i}", "main",
+                 env=self.env)
         _git(self.main, "push", "origin", "b-p0", "b-p1",
              env=self.env)
         _delete_object(self.main, blob)
@@ -289,11 +324,13 @@ class TestFsEscalation(DiscoveryFixture):
         blob = _git(self.main, "rev-parse", "HEAD:base.txt",
                     env=self.env).stdout.strip()
         for i in range(3):
-            self.add_branch(self.main, f"b-p{i}",
-                            NOW - 9000 + i * 100)
+            _git(self.main, "branch", f"b-p{i}", "main",
+                 env=self.env)
         clone = self.add_clone("clone-a", "feat/ca",
                                [("c.txt", "c\n")], NOW - 8000)
-        self.add_branch(clone, "feat/ca-x", NOW - 1000)
+        _git(clone, "branch", "-f", "main", "origin/main",
+             env=self.env)
+        _git(clone, "branch", "feat/ca-x", "main", env=self.env)
         _delete_object(self.main, blob)
         out = self.run_discovery_trim(
             "--tier", "soft",
@@ -305,18 +342,26 @@ class TestFsEscalation(DiscoveryFixture):
                       "reason=store-git-failed", out.stdout)
         self.assertIn("POPULATION repo=repo-a", out.stdout)
 
-    def test_cap_bundle_carries_the_delta_against_the_base(self):
-        # The cap archive bundle is a delta bundle: its
-        # header carries the excess branch's merge-base
-        # with the standing base as a prerequisite, so
-        # the pack holds the branch's own commits rather
-        # than the base's whole history — the form whose
-        # walk prices a large store's cut out of the
-        # pass entirely. The branch still archives and
-        # deletes, and the bundle restores its exact tip
-        # in the principal, whose base history carries
-        # the prerequisite.
-        self.add_branch(self.main, "b-delta", NOW - 9000)
+    def test_cap_bundle_for_contained_branch_restores_tip(self):
+        # The cap's archive subject under the
+        # verified-landing rule is a contained branch:
+        # its merge-base with the standing base is its
+        # own tip, so the bundle carries the tip's
+        # history whole (no prerequisite line) and the
+        # tip restores from it in the principal. The
+        # pre-cure form of this specimen archived an
+        # UNLANDED branch and pinned the bundle's delta
+        # header (the branch's merge-base as a
+        # prerequisite — the form that priced a large
+        # store's unlanded cut); that excess is no longer
+        # cap material, so the delta form no longer
+        # arises for cap bundles.
+        self.add_landed_tree("repo-a-bdelta-wt", "b-delta",
+                             [("d.txt", "d\n")], NOW - 9000)
+        (self.main / "post.txt").write_text("post\n")
+        _git(self.main, "add", ".", env=self.env)
+        _git(self.main, "commit", "-m", "post-landing",
+             epoch=NOW - 8000, env=self.env)
         tip = _git(self.main, "rev-parse", "b-delta",
                    env=self.env).stdout.strip()
         out = self.run_discovery_trim(
@@ -334,11 +379,6 @@ class TestFsEscalation(DiscoveryFixture):
         self.assertEqual(len(rows), 1, rows)
         bundle = capdirs[0] / rows[0][4]
         self.assertTrue(bundle.exists())
-        header = bundle.read_bytes().split(b"\n\n")[0]
-        self.assertTrue(
-            any(line.startswith(b"-")
-                for line in header.splitlines()),
-            f"the bundle header carries no prerequisite: {header!r}")
         _git(self.main, "fetch", str(bundle), tip, env=self.env)
         self.assertEqual(
             _git(self.main, "rev-parse", "FETCH_HEAD",
@@ -368,8 +408,13 @@ class TestArchiveSetForm(DiscoveryFixture):
         # second pass rows its branch against its own
         # new file, the first pass's file stands
         # byte-identical, and each tip restores from
-        # the file its row names.
-        self.add_branch(self.main, "b-one", NOW - 9000)
+        # the file its row names. Each pass's subject is
+        # a landing-verified branch (a landed tree's
+        # branch, taken through its disposition) — the
+        # pre-cure fixture's unlanded singles are no
+        # longer cap material.
+        self.add_landed_tree("repo-a-bone-wt", "b-one",
+                             [("one.txt", "1\n")], NOW - 9000)
         tip1 = _git(self.main, "rev-parse", "b-one",
                     env=self.env).stdout.strip()
         out = self.run_discovery_trim(
@@ -386,7 +431,8 @@ class TestArchiveSetForm(DiscoveryFixture):
         first_file = capdir / rows[0][4]
         self.assertTrue(first_file.exists())
         first_bytes = first_file.read_bytes()
-        self.add_branch(self.main, "b-two", NOW - 8000)
+        self.add_landed_tree("repo-a-btwo-wt", "b-two",
+                             [("two.txt", "2\n")], NOW - 8000)
         tip2 = _git(self.main, "rev-parse", "b-two",
                     env=self.env).stdout.strip()
         out = self.run_discovery_trim(

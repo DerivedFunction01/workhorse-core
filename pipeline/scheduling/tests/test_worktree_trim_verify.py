@@ -144,17 +144,18 @@ class TestSelfVerification(DiscoveryFixture):
         # execution, so the sibling clone's residue
         # execution is skipped behind the git-failure
         # flag; the pass's own verification finds the
-        # residue standing and repairs it in-pass.
-        _git(self.main, "checkout", "-b", "b-dmg", env=self.env)
-        (self.main / "dmg.txt").write_text("dmg-unique-content\n")
-        _git(self.main, "add", ".", env=self.env)
-        _git(self.main, "commit", "-m", "damaged", epoch=NOW - 9000,
-             env=self.env)
-        blob = _git(self.main, "rev-parse", "b-dmg:dmg.txt",
+        # residue standing and repairs it in-pass. The
+        # excess is landing-verified (branches at main's
+        # tip) over a store whose base history is damaged
+        # (the base blob deleted), so the execution's
+        # bundle meets the damage head-on — the pre-cure
+        # fixture's unlanded damaged branch is no longer
+        # cap material.
+        blob = _git(self.main, "rev-parse", "HEAD:base.txt",
                     env=self.env).stdout.strip()
-        _git(self.main, "checkout", "main", env=self.env)
+        _git(self.main, "branch", "b-dmg", "main", env=self.env)
+        _git(self.main, "branch", "b-keep", "main", env=self.env)
         _delete_object(self.main, blob)
-        self.add_branch(self.main, "b-keep", NOW - 50)
         clone = self.ws / "clone-a"
         _git(self.ws, "clone", str(self.origin), str(clone),
              env=self.env)
@@ -188,8 +189,11 @@ class TestSelfVerification(DiscoveryFixture):
         # programme recreating its lane branch) leaves
         # the archive row true: the verify's manifest
         # check must not read the standing head as an
-        # inconsistency.
-        self.add_branch(self.main, "b-x", NOW - 9000)
+        # inconsistency. The archived branch is
+        # landing-verified (at main's tip) — the
+        # pre-cure fixture's unlanded branch is no
+        # longer cap material.
+        _git(self.main, "branch", "b-x", "main", env=self.env)
         tip = _git(self.main, "rev-parse", "b-x",
                    env=self.env).stdout.strip()
         out = self.run_discovery_trim(
