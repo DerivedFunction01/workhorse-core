@@ -123,6 +123,21 @@ class PerUnitMappingTests(unittest.TestCase):
             [v["surface"] for v in verdict["surfaces"]],
             ["lease-panel"])
 
+    def test_wake_poller_probes_through_core(self):
+        # The poller serves no surfaces of its own; its
+        # descriptor declares core as its probe unit, so
+        # the per-unit form answers for it under its own
+        # name — never an unknown-unit refusal (the
+        # wake-poller ladder's standing escalation).
+        code, verdict = _run(
+            self.healthcheck, ["--unit", "wake-poller"])
+        self.assertEqual(code, 0)
+        self.assertEqual(verdict["unit"], "wake-poller")
+        self.assertTrue(verdict["ok"])
+        self.assertEqual(
+            [v["surface"] for v in verdict["surfaces"]],
+            ["scheduling"])
+
     def test_whole_fleet_form_is_unchanged(self):
         code, verdict = _run(self.healthcheck, [])
         self.assertEqual(code, 0)

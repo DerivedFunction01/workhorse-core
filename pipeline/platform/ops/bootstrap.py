@@ -15,7 +15,12 @@ Contract:
     escalations, needs_human, registry_sha, manifest_sha;
   * --report always prints the report; --setup detects
     the host's actuator once and writes the live config
-    (var/config/platform.json, var/config/host.json);
+    (var/config/platform.json, var/config/host.json —
+    the harness from --harness or the tracked binding
+    that declares the keeper driver, and the skill
+    destination the installer defaults to for it) and
+    provisions the scheduling live config from its
+    shipped example when absent;
     --wake also runs the status sweep's wake pass;
   * exits: 0 healthy or restored, 1 escalation (a ladder
     run escalated), 2 usage, 3 a human dep is missing —
@@ -90,6 +95,8 @@ DECL = {
         "wake": {"help": "run the wake pass"},
         "owner-tz": {"takes_value": True,
                      "help": "the owner's timezone for the setup pass"},
+        "harness": {"takes_value": True,
+                    "help": "the host's harness id for the setup pass"},
     },
 }
 
@@ -274,9 +281,12 @@ class Bootstrap:
         dest = self._skill_dest()
         if not dest:
             return False
-        harness = self._host().get("harness", "")
-        return (Path(dest) / harness / "skills"
-                / "workhorse-keeper-setup" / "SKILL.md").is_file()
+        # The installer's output shape for the --dest
+        # form bootstrap drives: the destination is the
+        # skills folder itself, and each skill lands at
+        # <dest>/<skill>/SKILL.md.
+        return (Path(dest) / "workhorse-keeper-setup"
+                / "SKILL.md").is_file()
 
     def _install_skill(self):
         dest = self._skill_dest()
@@ -370,7 +380,50 @@ class Bootstrap:
         }
 
 
-def setup(owner_tz=None):
+def _discover_harness(root=ROOT):
+    """The host's harness, read from the tracked
+    bindings the way the keeper setup tool discovers
+    its subjects: a binding that declares the
+    keeper.driver capability with its keeper tree
+    standing. Exactly one such harness names the
+    host's; none or several is a host fact setup does
+    not guess — the --harness flag states it."""
+    found = []
+    harness_dir = Path(root) / "harness"
+    if not harness_dir.is_dir():
+        return ""
+    for binding_path in sorted(
+            harness_dir.glob("*/binding.json")):
+        try:
+            binding = json.loads(
+                binding_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if "keeper.driver" not in binding.get(
+                "capabilities", {}):
+            continue
+        if (binding_path.parent / "keeper").is_dir():
+            found.append(binding.get("id")
+                         or binding_path.parent.name)
+    return found[0] if len(found) == 1 else ""
+
+
+def _provision_scheduling_config(root=ROOT):
+    """Core's live config, provisioned from the shipped
+    example when absent: the serve refuses without it,
+    and setup is the pass that makes a fresh box
+    startable. An existing config is the host's own
+    state and is never overwritten."""
+    config = Path(root) / "pipeline" / "scheduling" \
+        / "config.json"
+    example = Path(root) / "pipeline" / "scheduling" \
+        / "config.example.json"
+    if not config.is_file() and example.is_file():
+        config.write_bytes(example.read_bytes())
+    return config.is_file()
+
+
+def setup(owner_tz=None, harness=None):
     """Detect the host once and write the live config.
     Ordinary runs never re-detect."""
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -383,6 +436,17 @@ def setup(owner_tz=None):
         fh.write("\n")
     host = read_config("host.json")
     host.setdefault("key_folder", "")
+    if harness:
+        host["harness"] = harness
+    if not host.get("harness"):
+        host["harness"] = _discover_harness()
+    if not host.get("skill_dest") and host.get("harness"):
+        # The skill installer's own default destination
+        # for the harness, in this repo's untracked var
+        # home — the value the install would use if
+        # host.json named none.
+        host["skill_dest"] = str(
+            VAR_DIR / "harness" / host["harness"] / "skills")
     host.setdefault("skill_dest", "")
     host.setdefault("harness", "")
     if owner_tz:
@@ -391,6 +455,7 @@ def setup(owner_tz=None):
               encoding="utf-8") as fh:
         json.dump(host, fh, indent=2)
         fh.write("\n")
+    _provision_scheduling_config()
     return actuator
 
 
@@ -403,7 +468,7 @@ def main(argv=None, root=None):
     wake = args.wake
     owner_tz = args.owner_tz
     if args.setup:
-        setup(owner_tz)
+        setup(owner_tz, getattr(args, "harness", None))
         report = True
     var_dir = root / "pipeline" / "platform" / "var"
     var_dir.mkdir(parents=True, exist_ok=True)

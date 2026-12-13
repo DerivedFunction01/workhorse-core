@@ -22,7 +22,11 @@ workbench (workbench), venue (lease panel) — and its
 verdict carries the unit name; it is the form the
 per-unit watchdog ladders confirm against, so one
 unit's outage is never read through another unit's
-surfaces.
+surfaces. A unit that serves no surfaces of its own
+(the poller form) declares its probe in its registry
+descriptor (health.unit naming the unit whose surfaces
+stand for it) and is probed through those surfaces
+under its own name.
 
 Bounded (a per-surface timeout, a small total budget),
 read-only, and quiet on success beyond the verdict line.
@@ -90,6 +94,20 @@ def _registry_surfaces():
                        key=lambda item: item.get("order", 0)):
         if desc.get("kind") == "service" and desc.get("surfaces"):
             surfaces[desc["id"]] = tuple(desc["surfaces"])
+    # A unit that serves no surfaces of its own (the
+    # poller form) declares its probe through its
+    # descriptor's health.unit: it is probed through
+    # that unit's surfaces, under its own name, so a
+    # per-unit verdict for it is a real verdict — never
+    # an unknown-unit refusal.
+    for desc in registry.values():
+        health = desc.get("health") or {}
+        target = health.get("unit")
+        if desc["id"] in surfaces:
+            continue
+        if health.get("probe") == "healthcheck" \
+                and target in surfaces:
+            surfaces[desc["id"]] = surfaces[target]
     return surfaces or dict(_FALLBACK_SURFACES)
 
 
@@ -168,8 +186,12 @@ def _surfaces():
     # probes in the standing surface order: scheduling,
     # workbench, lease-panel.
     surfaces = []
+    seen = set()
     for defs in UNIT_SURFACE_DEFS.values():
         for surface in defs:
+            if surface["name"] in seen:
+                continue
+            seen.add(surface["name"])
             surfaces.append((surface["name"],
                              _surface_url(surface),
                              _EXPECT[surface["expect"]]))

@@ -75,6 +75,20 @@ class RegistryPickupTests(unittest.TestCase):
             fleet, ["scheduling", "workbench", "lease-panel",
                     "extra"])
 
+    def test_a_poller_is_probed_through_its_declared_unit(self):
+        module = _load("healthcheck_poller",
+                       self.ops / "healthcheck.py")
+        self.assertIn("wake-poller", module.UNIT_SURFACES)
+        self.assertIn(
+            "wake-poller",
+            module.DECL["flags"]["unit"]["choices"])
+        names = [surface[0]
+                 for surface in module.surfaces_for("wake-poller")]
+        self.assertEqual(names, ["scheduling"])
+        fleet = [surface[0] for surface in module.surfaces_for()]
+        self.assertEqual(
+            fleet, ["scheduling", "workbench", "lease-panel"])
+
 
 if __name__ == "__main__":
     unittest.main()
