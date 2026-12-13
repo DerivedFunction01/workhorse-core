@@ -52,6 +52,11 @@ if [ -f /run/secrets/id_venue ] && [ -s /run/secrets/id_venue ] && [ -f /run/sec
   chown agent:agent "$AGENT_HOME/.ssh/id_venue" "$AGENT_HOME/.ssh/known_hosts_venue"
   sudo -u agent git config --global url."git@github.com:".insteadOf "https://github.com/"
   sudo -u agent git config --global core.sshCommand "ssh -i $AGENT_HOME/.ssh/id_venue -o UserKnownHostsFile=$AGENT_HOME/.ssh/known_hosts_venue -o StrictHostKeyChecking=yes"
+else
+  echo "venue-entrypoint: GitHub plant ABSENT (no id_venue secret" >&2
+  echo "mounted) — git clone auth is not provisioned on this" >&2
+  echo "instance; jobs that clone will fail until setup plants" >&2
+  echo "the key" >&2
 fi
 # Persist SSH host keys in the ssh-host-keys volume so a container
 # recreate does not change the host key and break known_hosts.
