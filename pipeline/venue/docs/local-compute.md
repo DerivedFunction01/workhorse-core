@@ -336,6 +336,12 @@ and the container overlay the host's.
   and sizes — an invocation inside the configured interval
   is a logged SKIP, so the cadence is the config's under
   either driver and nothing is read from WSL-side config.
+  Its lifecycle is docker's form: `--detach` starts the
+  loop in the background and returns at once (the pid
+  stands in host-trim.pid beside the state), `--stop`
+  stops it by that pid, `--status` reports running or not
+  with the last state face, `--logs` tails the log, and
+  `--loop` remains the foreground form.
   On Windows this is the primary enforcement for the Docker
   share, not a backstop. Docker Desktop's Resource Saver
   (Settings > Resources) additionally idles Docker's own
