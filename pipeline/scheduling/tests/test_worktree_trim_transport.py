@@ -8,7 +8,12 @@ that outranks the cap — a claimed in-flight state is
 exactly how a surface stays up forever — so the trim no
 longer reads run records at all, and a transport-named
 branch is swept, capped, and drained on the same
-criteria as any other branch. These specimens plant the
+criteria as any other branch. (The cap's criterion is,
+since 2026-12-12, verified landing for every branch —
+a transport pin whose tip is unlanded stands under
+that rule like any unlanded branch, and a landed one
+is cut like any landed one; the record changes
+nothing either way.) These specimens plant the
 records the old cure read and pin that they change
 nothing. Shares the fixture harness in
 test_worktree_trim.py.
@@ -184,17 +189,25 @@ class TestVenueTransportNoExemption(Fixture):
         self.assertNotIn("feat/pin", self.remote_branches())
 
     def test_transport_pin_takes_the_cap_cut_like_any_orphan(self):
-        # population 5 per side, branch cap 3: the pin is
-        # the OLDEST tip in the population and a running
-        # record names it. The cap takes the two oldest —
-        # the pin first — and the excess is covered, so
-        # no BRANCH-CAP-OVER is reported.
+        # population 5 per side, branch cap 3: the pin
+        # stands at the base's tip — landing-verified, the
+        # cap's criterion for every branch since the
+        # 2026-12-12 rule — and a running record names it.
+        # The record exempts nothing: the cap takes the
+        # pin with the verified excess (all tips tie at
+        # the base's, so the ranking walks by name — the
+        # pin first among these names), and the excess is
+        # covered, so no BRANCH-CAP-OVER is reported. An
+        # UNLANDED pin would stand, but under the landing
+        # rule itself — a property of its tip, not an
+        # exemption the record buys (see
+        # TestBranchCapLandingRule).
         self.add_origin()
         pin = "feat/pin"
-        self.add_orphan(pin, NOW - 90000)
-        names = [f"feat/o{i}" for i in range(3)]
-        for i, name in enumerate(names):
-            self.add_orphan(name, NOW - 80000 + i * 10000)
+        _git(self.main, "branch", pin, "main", env=self.env)
+        names = [f"feat/z{i}" for i in range(3)]
+        for name in names:
+            _git(self.main, "branch", name, "main", env=self.env)
         _git(self.main, "push", "origin", "main", pin, *names,
              env=self.env)
         self.add_record("run-1", "running", pin, mtime=NOW - 600)
@@ -219,8 +232,7 @@ class TestVenueTransportNoExemption(Fixture):
         self.assertIn(names[2], remote)
         self.assertEqual(self.queue(), [])
         rows = self.cap_manifest_rows()
-        # manifest rows list in ref order, not selection
-        # order: the archived pair is the pin and o0
+        # the archived pair is the pin and z0
         self.assertEqual(sorted(r[0] for r in rows),
                          sorted([pin, names[0]]))
         # the package carries its purge manifest: the
