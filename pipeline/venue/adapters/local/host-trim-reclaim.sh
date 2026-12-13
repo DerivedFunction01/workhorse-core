@@ -456,3 +456,150 @@ compose_up() {
   fi
 }
 
+
+# The trim-kill guard faces and the lifecycle faces
+# (moved from the driver under the same line-cap
+# decomposition: the act half carries the growth).
+live_runs_face() {
+  # The in-flight read: which runs stand live in the
+  # venue-host container right now. A run is live when
+  # its tree carries no exit face and its recorded root
+  # pid stands in the container's /proc, or its tree was
+  # touched inside the launch window (120 s) — the
+  # runner's own faces, read through the compose exec
+  # channel. Echoes the live run ids, one per line;
+  # echoes UNREADABLE when the channel does not answer
+  # (the probe's closing sentinel missing) — an unread
+  # in-flight face proves nothing either way.
+  local d; d=$(distro)
+  [ -n "$d" ] || { echo "UNREADABLE"; return; }
+  local probe='for dir in /home/agent/runs/*/; do
+  [ -d "$dir" ] || continue
+  [ -f "$dir/exit" ] && continue
+  pid=$(cat "$dir/root.pid" 2>/dev/null || true)
+  live=0
+  case "$pid" in ""|*[!0-9]*) ;; *) [ -d "/proc/$pid" ] && live=1 ;; esac
+  if [ "$live" -eq 0 ]; then
+    newest=$(find "$dir" -type f -printf "%T@\n" 2>/dev/null | sort -rn | head -1 || true)
+    [ -n "$newest" ] || newest=0
+    age=$(awk -v a="$(date +%s)" -v b="$newest" "BEGIN {print int(a-b)}")
+    [ "$age" -lt 120 ] && live=1
+  fi
+  [ "$live" -eq 1 ] && basename "$dir"
+done
+echo PROBE-OK'
+  local out; out=$(printf '%s' "$probe" | timeout 60 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose exec -T ubuntu bash -s" 2>/dev/null | tr -d '\r' || true)
+  case "$out" in
+    *PROBE-OK*) printf '%s\n' "$out" | grep -v '^PROBE-OK$' | grep -v '^$' || true ;;
+    *) echo "UNREADABLE" ;;
+  esac
+}
+
+defer_if_live() {
+  # The threshold guard: while any run stands live in
+  # the stack — or the in-flight face cannot be read —
+  # no restart-deciding act runs this pass. Returns 0
+  # (and logs the defer) when the pass must defer, 1
+  # when the way is clear. The read rides the decision
+  # point itself; the residual window between the final
+  # read and the stop is seconds, and a fire launching
+  # into a stack already stopping is refused by the
+  # runner's own placement validation.
+  local live; live=$(live_runs_face)
+  if [ "$live" = "UNREADABLE" ]; then
+    say "WARN TRIM-DEFER reason=inflight-unreadable (no restart is decided on an unread in-flight face)"
+    return 0
+  fi
+  if [ -n "$live" ]; then
+    say "INFO TRIM-DEFER reason=live-runs runs=$(printf '%s' "$live" | paste -sd, -) (a threshold face never restart-decides a stack carrying live runs)"
+    return 0
+  fi
+  return 1
+}
+
+
+desktop_exe() {
+  # The Docker Desktop exe, resolved in the owner's
+  # order: the config when he set it; else the path
+  # captured into state while the CLI stood up; else the
+  # standard install location when it stands there.
+  if [ -n "$DOCKER_DESKTOP_EXE_CFG" ]; then
+    echo "$DOCKER_DESKTOP_EXE_CFG"
+    return
+  fi
+  local captured; captured=$(state_value DOCKER_DESKTOP_EXE_CAPTURED)
+  if [ -n "$captured" ]; then
+    echo "$captured"
+    return
+  fi
+  local std="/c/Program Files/Docker/Docker/Docker Desktop.exe"
+  [ -f "$std" ] && echo "$std"
+}
+
+capture_exe() {
+  # While the docker CLI is up, capture the Desktop exe
+  # path from the CLI's own install and persist it in
+  # state, so a later dead-stack cycle can start what it
+  # cannot find. The CLI stands at
+  # <install>/resources/bin/docker(.exe); the Desktop exe
+  # stands at <install>/Docker Desktop.exe. A config-set
+  # path is never overridden.
+  [ -n "$DOCKER_DESKTOP_EXE_CFG" ] && return 0
+  local cli_path; cli_path=$(command -v docker 2>/dev/null || true)
+  [ -n "$cli_path" ] || return 0
+  local install; install=$(dirname "$(dirname "$(dirname "$cli_path")")")
+  local cand="$install/Docker Desktop.exe"
+  [ -f "$cand" ] || return 0
+  local captured; captured=$(state_value DOCKER_DESKTOP_EXE_CAPTURED)
+  if [ "$captured" != "$cand" ]; then
+    state_set DOCKER_DESKTOP_EXE_CAPTURED "$cand"
+    log "INFO CAPTURED docker_desktop_exe=$cand source=cli-install"
+  fi
+}
+
+state_signature() {
+  # The measured state a park decision keys on: the
+  # data files' exact sizes, the stack's face, and the
+  # run trees' total mass. The park lifts only when
+  # this changes — a file moves, the stack's face
+  # changes, or the mass clears (a venue-side clearing
+  # frees the overlay's blocks without moving the file,
+  # so the mass leg is what lets a cleared estate
+  # unpark and earn its compact).
+  local files="$1" sig="" p
+  for p in $files; do sig="$sig $(size_b "$p")"; done
+  local mass; mass=$(runs_mass_face | grep -oP 'runs_mb=\K[0-9]+' || true)
+  echo "sizes:${sig} face:$(stack_face) runs_mb:${mass:-na}"
+}
+
+self_update() {
+  # Pass zero of the cycle: fast-forward the loop's own
+  # clone from origin (ff-only) and re-exec when the
+  # pair's own files changed, so a landed cure takes
+  # effect on the next cycle with no host act. A
+  # non-ff or dirty-conflicting state is refused and
+  # reported once per HEAD — never forced. Outside a
+  # clone (a copied plant) the face is inert.
+  local root; root=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null || true)
+  [ -n "$root" ] || return 0
+  local pair="pipeline/venue/adapters/local/host-trim.sh pipeline/venue/adapters/local/host-trim-reclaim.sh"
+  local before; before=$(git -C "$root" hash-object $pair 2>/dev/null | paste -sd, - || true)
+  [ -n "$before" ] || return 0
+  if [ "${HOST_TRIM_REEXECED:-}" = "$before" ]; then
+    return 0
+  fi
+  if ! timeout 120 git -C "$root" pull --ff-only >/dev/null 2>&1; then
+    local head; head=$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)
+    if [ "$(state_value UPDATE_REFUSED)" != "$head" ]; then
+      say "WARN SELF-UPDATE-REFUSED head=$head (the clone does not fast-forward; the update face parks and reports — never forced)"
+      state_set UPDATE_REFUSED "$head"
+    fi
+    return 0
+  fi
+  local after; after=$(git -C "$root" hash-object $pair 2>/dev/null | paste -sd, - || true)
+  if [ -n "$after" ] && [ "$after" != "$before" ]; then
+    say "INFO SELF-UPDATE applied (the pair changed under the pull; re-exec on the landed form)"
+    HOST_TRIM_REEXECED="$after" exec bash "$DIR/host-trim.sh" "${SCRIPT_ARGV[@]}"
+  fi
+}
+
