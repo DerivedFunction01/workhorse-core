@@ -31,6 +31,25 @@
 # live; on the next pass after that stop the stack stands
 # stopped, no trees are live, and this leg compacts and
 # restarts it — the stop becomes one trim cycle, not a loop.
+#
+# A compaction reclaims only blocks the guest has
+# discarded, so the cycle is decided by a guest-side
+# reclaim before any compact: prune the engine estate
+# that carries no state (never volumes) and run the
+# host's discard pass (TRIM_DISCARD_CMD, where the host
+# configures one). A pass whose reclaim falls below the
+# floor (TRIM_MIN_SHRINK_MB) has nothing for a compact to
+# win: it logs NO-WIN and touches neither the file nor
+# the stack. Consecutive no-win and no-shrink passes
+# count in the state file; at the bound
+# (TRIM_MAX_NOPROGRESS) the leg escalates once
+# (STOP-ESCALATE, with the cycle accounting as its
+# evidence) and stands down — later passes log
+# STAND-DOWN and exit — until an operator removes the
+# state file or a below-trigger reading clears it. A
+# pass that shrinks the file past the floor resets the
+# count. (The unbounded form this replaces restarted the
+# stack every 15 minutes at shrink 0, indefinitely.)
 # Cron: 7-59/15 * * * *  <instance>/trim-vhdx.sh (offset from
 # the guard's */15 so the guard's face for the quarter is
 # already written when the trim reads the same faces).
@@ -61,11 +80,17 @@ if [ -f "$DIR/.env" ]; then
   DISK_WARN_GB="${DISK_WARN_GB:-$(grep -oP '^DISK_WARN_GB=\K.+' "$DIR/.env" || true)}"
   DISK_GUARD_VHDX="${DISK_GUARD_VHDX:-$(grep -oP '^DISK_GUARD_VHDX=\K.+' "$DIR/.env" || true)}"
   TRIM_TRIGGER_GB="${TRIM_TRIGGER_GB:-$(grep -oP '^TRIM_TRIGGER_GB=\K.+' "$DIR/.env" || true)}"
+  TRIM_MIN_SHRINK_MB="${TRIM_MIN_SHRINK_MB:-$(grep -oP '^TRIM_MIN_SHRINK_MB=\K.+' "$DIR/.env" || true)}"
+  TRIM_MAX_NOPROGRESS="${TRIM_MAX_NOPROGRESS:-$(grep -oP '^TRIM_MAX_NOPROGRESS=\K.+' "$DIR/.env" || true)}"
+  TRIM_DISCARD_CMD="${TRIM_DISCARD_CMD:-$(grep -oP '^TRIM_DISCARD_CMD=\K.+' "$DIR/.env" || true)}"
 fi
 STOP_GB="${DISK_STOP_GB:-128}"
 TRIGGER_GB="${TRIM_TRIGGER_GB:-${DISK_WARN_GB:-$((STOP_GB - 8))}}"
 LIVE_MINUTES="${TRIM_LIVE_MINUTES:-15}"
+MIN_SHRINK_MB="${TRIM_MIN_SHRINK_MB:-1024}"
+MAX_NOPROGRESS="${TRIM_MAX_NOPROGRESS:-3}"
 LOG="$DIR/trim-vhdx.log"
+STATE="$DIR/trim-vhdx.state"
 stamp=$(date -Is)
 
 # No backend data file configured: this backend's storage
@@ -87,8 +112,31 @@ done
 [ -n "$vhdx_path" ] || exit 0
 vhdx_gb=$(( vhdx_bytes / 1024 / 1024 / 1024 ))
 if [ "$vhdx_gb" -lt "$TRIGGER_GB" ]; then
+  rm -f "$STATE"
   exit 0
 fi
+
+# No-progress accounting: the count of consecutive
+# passes that won nothing, and the escalation latch.
+noprogress=0
+escalated=0
+if [ -f "$STATE" ]; then
+  noprogress=$(grep -oP '^noprogress=\K[0-9]+' "$STATE" 2>/dev/null || echo 0)
+  escalated=$(grep -oP '^escalated=\K[0-9]+' "$STATE" 2>/dev/null || echo 0)
+fi
+if [ "$escalated" = "1" ]; then
+  echo "$stamp STAND-DOWN vhdx=${vhdx_gb}G noprogress=$noprogress (escalated; an operator act or a below-trigger reading resets)" >> "$LOG"
+  exit 0
+fi
+count_nowin() {
+  noprogress=$(( noprogress + 1 ))
+  if [ "$noprogress" -ge "$MAX_NOPROGRESS" ]; then
+    printf 'noprogress=%s\nescalated=1\n' "$noprogress" > "$STATE"
+    echo "$stamp STOP-ESCALATE vhdx=${vhdx_gb}G trigger=${TRIGGER_GB}G after $noprogress consecutive no-progress passes; the file holds space the guest reclaim does not release — the cycle accounting in this log is the escalation's evidence" >> "$LOG"
+  else
+    printf 'noprogress=%s\nescalated=0\n' "$noprogress" > "$STATE"
+  fi
+}
 
 # Live job trees bar the act: a run dir with fresh writes is
 # a job in flight, and a compact stops its venue.
@@ -104,7 +152,29 @@ if [ "$live" -eq 1 ]; then
   exit 0
 fi
 
-echo "$stamp TRIM-BEGIN vhdx=${vhdx_path} size=${vhdx_bytes}B (${vhdx_gb}G) trigger=${TRIGGER_GB}G stop=${STOP_GB}G" >> "$LOG"
+# Guest-side reclaim, while the stack still stands: the
+# discard pass a compaction can only win from. Volumes
+# are never pruned — they can carry state. The host's
+# own discard pass (TRIM_DISCARD_CMD, e.g. an fstrim
+# inside the backend's distro) runs where configured;
+# its output rides the log verbatim.
+prune_out=$(docker system prune -f 2>/dev/null || true)
+reclaim_mb=$(echo "$prune_out" | grep -oP 'reclaimed space: \K[0-9.]+(GB|MB|KB|B)' | tail -1 | awk '{
+  v=$0; u=v; gsub(/[0-9.]/,"",u); gsub(/[^0-9.]/,"",v)
+  if (u=="GB") print int(v*1024); else if (u=="KB") print int(v/1024); else if (u=="B") print 0; else print int(v)
+}' || true)
+case "$reclaim_mb" in *[!0-9]*|"") reclaim_mb=0 ;; esac
+if [ -n "${TRIM_DISCARD_CMD:-}" ]; then
+  echo "$stamp DISCARD $TRIM_DISCARD_CMD" >> "$LOG"
+  eval "$TRIM_DISCARD_CMD" >> "$LOG" 2>&1 || true
+fi
+if [ "$reclaim_mb" -lt "$MIN_SHRINK_MB" ]; then
+  echo "$stamp NO-WIN vhdx=${vhdx_gb}G reclaim=${reclaim_mb}MB below floor=${MIN_SHRINK_MB}MB noprogress=$(( noprogress + 1 )); stack untouched" >> "$LOG"
+  count_nowin
+  exit 0
+fi
+
+echo "$stamp TRIM-BEGIN vhdx=${vhdx_path} size=${vhdx_bytes}B (${vhdx_gb}G) trigger=${TRIGGER_GB}G stop=${STOP_GB}G reclaim=${reclaim_mb}MB" >> "$LOG"
 (cd "$DIR" && docker compose stop ubuntu) >> "$LOG" 2>&1 || true
 
 PS="${TRIM_PS_EXE:-/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe}"
@@ -163,4 +233,11 @@ done
 (cd "$DIR" && docker compose up -d ubuntu) >> "$LOG" 2>&1 || true
 
 after_bytes=$(stat -c %s "$vhdx_path" 2>/dev/null || echo 0)
-echo "$stamp TRIM-END vhdx size=${after_bytes}B (was ${vhdx_bytes}B, shrink $(( (vhdx_bytes - after_bytes) / 1024 / 1024 ))M)" >> "$LOG"
+shrink_mb=$(( (vhdx_bytes - after_bytes) / 1024 / 1024 ))
+echo "$stamp TRIM-END vhdx size=${after_bytes}B (was ${vhdx_bytes}B, shrink ${shrink_mb}M, reclaim ${reclaim_mb}MB)" >> "$LOG"
+if [ "$shrink_mb" -ge "$MIN_SHRINK_MB" ]; then
+  rm -f "$STATE"
+else
+  echo "$stamp COMPACT-NO-SHRINK shrink=${shrink_mb}MB below floor=${MIN_SHRINK_MB}MB despite reclaim=${reclaim_mb}MB noprogress=$(( noprogress + 1 ))" >> "$LOG"
+  count_nowin
+fi
