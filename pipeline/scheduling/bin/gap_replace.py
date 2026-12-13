@@ -89,7 +89,31 @@ it plans, and it posts the one measure ping.
 """
 
 import re
-from datetime import datetime, timezone
+from pathlib import Path
+
+# The parse intent's home for this cluster is the
+# workrecord lib's util — the same seam bin/gap_husk
+# and bin/gap-overview bind, loaded the same way;
+# never copied here.
+import importlib.util as _importlib_util
+import sys as _sys
+import types as _types
+
+HERE = Path(__file__).resolve()
+PIPELINE_ROOT = HERE.parents[2]  # pipeline
+_LIB_DIR = PIPELINE_ROOT / "workrecord" / "lib"
+if "workrecord_lib" not in _sys.modules:
+    _pkg = _types.ModuleType("workrecord_lib")
+    _pkg.__path__ = [str(_LIB_DIR)]
+    _sys.modules["workrecord_lib"] = _pkg
+_util_spec = _importlib_util.spec_from_file_location(
+    "workrecord_lib.util", str(_LIB_DIR / "util.py")
+)
+_util = _importlib_util.module_from_spec(_util_spec)
+_sys.modules["workrecord_lib.util"] = _util
+_util_spec.loader.exec_module(_util)
+
+parse_iso = _util.parse_instant
 
 # The write-off clock's bounds, by venue type: an
 # evidence face older than its venue's clock is a
@@ -108,16 +132,11 @@ DISPOSITION_KINDS = ("hold", "adopted-carrier", "do-not-collect")
 
 
 def _parse_stamp(raw):
-    """A datetime from an ISO stamp, or None."""
+    """A datetime from an ISO stamp, or None — the
+    workrecord util's parse, bound above."""
     if not isinstance(raw, str) or not raw:
         return None
-    try:
-        stamp = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=timezone.utc)
-    return stamp
+    return parse_iso(raw)
 
 
 def face_reading(run, now):

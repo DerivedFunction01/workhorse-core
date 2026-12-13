@@ -8,8 +8,8 @@ colab-cli-plant tree under the workspace key home, which survives
 the VM restarts that wipe the per-user tree entire), else the uv
 tool venv
 (~/.local/share/uv/tools/google-colab-cli/bin/colab), else PATH.
-No fallback is ever the removed per-user shim, ~/.local/bin/colab:
-a PATH hit at the shim's own path is skipped, not resolved.
+No fallback is ever the removed per-user shim, ~/.local/bin/colab.
+A PATH hit at the shim's own path is skipped, not resolved.
 An unresolvable CLI raises at resolution, so a missing install
 reads as itself in every consumer's error, never as a phantom
 shim path (the reap's sessions read classified live sessions
@@ -72,11 +72,11 @@ _staged_write = _route.staged_write
 def _durable_colab_bin() -> Path:
     """The durable plant home's tool venv binary. The home is
     the workspace key home — the location that already carries
-    this host's keypairs because the per-user tree (~/.local,
-    ~/.ssh, ~/.secrets) is a known-problem location that VM
-    restarts wipe entire — with the uv tool layout mirrored
-    under it. COLAB_PLANT_HOME re-points the home (the test
-    seam, and the form a relocated workspace takes)."""
+    this host's keypairs because the per-user tree is a
+    known-problem location that VM restarts wipe entire —
+    with the uv tool layout mirrored under it.
+    COLAB_PLANT_HOME re-points the home (the test seam, and
+    the form a relocated workspace takes)."""
     root = os.environ.get("COLAB_PLANT_HOME")
     home = (Path(root) if root else
             Path.home() / "workspace" / ".keys" / "colab-cli-plant")

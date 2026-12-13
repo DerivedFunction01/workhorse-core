@@ -188,7 +188,7 @@ def _keyscan(target: dict) -> list[str]:
         argv += ["-p", str(target["port"])]
     argv.append(str(host))
     try:
-        r = subprocess.run(argv, capture_output=True, text=True, timeout=15)
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=15, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return []
     return [ln.strip() for ln in (r.stdout or "").splitlines() if ln.strip() and not ln.startswith("#")]
@@ -224,7 +224,8 @@ def reconcile_host_key(rec: dict, target: dict, at: str, *, keyscan=None, pin_re
     markers = {ln.split()[0] for ln in scanned if ln.split()}
     pinned = _pinned_lines(pin)
     pinned_for_marker = [ln for ln in pinned if ln.split() and ln.split()[0] in markers]
-    key_material = lambda lines: sorted(" ".join(ln.split()[1:]) for ln in lines if len(ln.split()) >= 3)  # noqa: E731
+    def key_material(lines):
+        return sorted(" ".join(ln.split()[1:]) for ln in lines if len(ln.split()) >= 3)
     endpoint = f"{target.get('host')}:{target.get('port')}" if target.get("port") else str(target.get("host"))
     stamp = rec.get("host_key") if isinstance(rec.get("host_key"), dict) else {}
     changed = key_material(scanned) != key_material(pinned_for_marker) or (
@@ -242,8 +243,10 @@ def reconcile_host_key(rec: dict, target: dict, at: str, *, keyscan=None, pin_re
     if plant_verify is None:
         from . import local_venue  # lazy: local_venue imports this leaf
 
-        def plant_verify(t):  # noqa: F811
+        def _default_plant_verify(t):
             return bool(_identity._boot_identity(read_facts(t, local_venue.ssh_args(Path("."), t))))
+
+        plant_verify = _default_plant_verify
 
     if not plant_verify(target):
         return "unverified"

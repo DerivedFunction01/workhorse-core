@@ -298,6 +298,101 @@ def test_failover_face_moves_the_block_and_stamps_the_move(tmp_path):
     assert block["failover"]["verdict"] == "STALE"
 
 
+def test_pinned_dispatch_face_refuses_a_convicted_channel(tmp_path):
+    """Dispatch's pinned read, composed in placement: a
+    convicted channel verdicts the target STALE on the
+    channel's evidence, so with no other venue standing
+    the refusal is the fleet-wide line carrying the
+    channel conviction — the fire refuses at dispatch on
+    the channel's name, once."""
+    placement = load_placement()
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-stall", {"open": {}, "channel": {"exec": "stalled"}}, age_s=30)
+    block, refusal, pin = placement.pinned_dispatch_face(
+        "sess-stall", var_dir=var, runs_dir=runs, now_epoch=NOW)
+    assert refusal is not None and "channel convicted" in refusal
+    assert "fleet-wide refusal" in refusal
+    assert pin == "sess-stall"
+
+
+def test_pinned_dispatch_face_fails_over_off_a_convicted_channel(tmp_path):
+    """With a clean venue standing, the convicted
+    channel's fire moves to it in the same composition:
+    the channel conviction is the failover's evidence."""
+    placement = load_placement()
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-stall", {"open": {}, "channel": {"exec": "stalled"}}, age_s=30)
+    _liveness(var, "sess-clean", {"open": {}, "channel": {"exec": "ok"}}, age_s=30)
+    block, refusal, pin = placement.pinned_dispatch_face(
+        "sess-stall", var_dir=var, runs_dir=runs, now_epoch=NOW)
+    assert refusal is None
+    assert pin == "sess-clean"
+    assert block["failover"]["from"] == "sess-stall"
+    assert "channel convicted" in block["failover"]["evidence"]
+
+
+def test_pinned_dispatch_face_fails_over_and_returns_the_new_pin(tmp_path):
+    placement = load_placement()
+    var, runs = _roots(tmp_path)
+    shapes = _failover_fleet(var, runs)
+    block, refusal, pin = placement.pinned_dispatch_face(
+        "sess-local", var_dir=var, runs_dir=runs, now_epoch=NOW,
+        required_shape="cpu-highram", shapes=shapes)
+    assert refusal is None
+    assert pin == "sess-peer"
+    assert block["failover"]["from"] == "sess-local"
+
+
+def test_failover_acquire_retries_once_on_the_validating_venue(tmp_path):
+    """The acquire seam's failover: a fresh fire's
+    shape-mismatch on its pin retries exactly once, on
+    the venue whose declared shape is the job's, and the
+    move is stamped on the record."""
+    placement = load_placement()
+    var, runs = _roots(tmp_path)
+    shapes = _failover_fleet(var, runs)
+    calls = []
+
+    def acquire(rec, shape_id, caller, pin, window, resume):
+        calls.append(pin)
+        if pin == "sess-local":
+            return {"action": "shape-mismatch"}
+        return {"action": "adopted", "record": {"session": pin}}
+
+    rec = {"run_id": "run-1"}
+    got, pin = placement.failover_acquire(
+        {"action": "shape-mismatch"}, acquire=acquire, rec=rec,
+        shape_id="cpu-highram", caller="caller-x", pin_session="sess-local",
+        min_window_s=600, resume=None, var_dir=var, runs_dir=runs)
+    assert got["action"] == "adopted"
+    assert pin == "sess-peer"
+    assert calls == ["sess-local", "sess-peer"] or calls == ["sess-peer"]
+    assert rec["placement_failover"] == {
+        "from": "sess-local", "to": "sess-peer", "verdict": "shape-mismatch"}
+
+
+def test_failover_acquire_leaves_a_resume_and_a_fleet_wide_refusal(tmp_path):
+    placement = load_placement()
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-local", {"open": {}, "shape": "local"}, age_s=30)
+
+    def acquire(rec, shape_id, caller, pin, window, resume):
+        raise AssertionError("no retry is owed")
+
+    rec = {"run_id": "run-1"}
+    got, pin = placement.failover_acquire(
+        {"action": "pin-unavailable"}, acquire=acquire, rec=rec,
+        shape_id="cpu-highram", caller="caller-x", pin_session="sess-local",
+        min_window_s=600, resume="run-0", var_dir=var, runs_dir=runs)
+    assert got == {"action": "pin-unavailable"} and pin == "sess-local"
+    got, pin = placement.failover_acquire(
+        {"action": "pin-unavailable"}, acquire=acquire, rec=rec,
+        shape_id="cpu-highram", caller="caller-x", pin_session="sess-local",
+        min_window_s=600, resume=None, var_dir=var, runs_dir=runs)
+    assert got == {"action": "pin-unavailable"} and pin == "sess-local"
+    assert "placement_failover" not in rec
+
+
 # --- placement_preclaim: the listing read at the parent ---
 
 

@@ -522,14 +522,10 @@ def pre_claim(job_name: str, run_id: str, shape_id, caller, venue=None) -> dict:
     (the peel4 specimen)."""
     born = now()
     deadline = datetime.now(timezone.utc) + timedelta(seconds=CLAIM_DEADLINE_S)
-    # Claim-to-advance binding (consolidation C2): beside
-    # the claim's own decidability deadline, the claim
-    # carries the launch-confirmation deadline priced
-    # from the venue type's write-off clock (records
-    # .venue_write_off_s over the claimed venue kind);
-    # settle_expired_claim is its settle.
-    advance_s = venue_write_off_s(venue)
-    advance = datetime.now(timezone.utc) + timedelta(seconds=advance_s)
+    # Claim-to-advance binding (consolidation C2): the claim also carries
+    # its launch-confirmation deadline, priced from the venue type's
+    # write-off clock; claims_expire is its settle.
+    advance = datetime.now(timezone.utc) + timedelta(seconds=venue_write_off_s(venue))
     rec = {
         "run_id": run_id,
         "job": job_name,
@@ -541,7 +537,7 @@ def pre_claim(job_name: str, run_id: str, shape_id, caller, venue=None) -> dict:
         "birth_form": "daemonize",
         "claim_deadline": deadline.isoformat(),
         "advance_deadline": advance.isoformat(),
-        "advance_deadline_s": advance_s,
+        "advance_deadline_s": venue_write_off_s(venue),
     }
     if caller:
         rec["caller"] = caller
@@ -562,115 +558,6 @@ def claim_lost(rec: dict) -> bool:
     if deadline is None or time.time() <= deadline:
         return False
     return not pid_alive(rec.get("daemon_child_pid"))
-
-
-def claim_advance_expired(rec: dict, *, at_epoch: "float | None" = None) -> bool:
-    """The claim-to-advance test (consolidation C2): a
-    non-terminal record in a pre-launch state whose
-    launch-confirmation deadline (advance_deadline,
-    priced at the claim from the venue type's write-off
-    clock; a pre-cure claim reads on its claim_deadline
-    plus that clock) has passed, whose launch never
-    began or confirmed, whose claimant shows no advance
-    inside the window (no launch-window heartbeat after
-    the claim), and whose claimant is decidable as dead
-    — its driver pid (daemon child, else birth pid)
-    provably dead, or no claimant pid stamped at all
-    (the stillborn claim: a claim sidecar frozen at
-    claiming whose claimant never stamped a pid). A
-    live claimant pid is an advance heartbeat in
-    itself and never expires, at any age."""
-    if rec.get("state") not in ("claiming", "starting"):
-        return False
-    if rec.get("launch_at") or rec.get("launch_confirmed_at"):
-        return False
-    if at_epoch is None:
-        at_epoch = time.time()
-    deadline = epoch(rec.get("advance_deadline"))
-    if deadline is None:
-        claimed = epoch(rec.get("claim_deadline")) or epoch(rec.get("started_at"))
-        deadline = claimed + venue_write_off_s(rec.get("venue")) if claimed else None
-    if deadline is None or at_epoch <= deadline:
-        return False
-    window = epoch(rec.get("launch_window_at"))
-    if window is not None and window > deadline - venue_write_off_s(rec.get("venue")):
-        return False
-    pid = rec.get("daemon_child_pid")
-    if pid is None:
-        pid = rec.get("birth_pid")
-    if pid is None:
-        return True
-    return not pid_alive(pid)
-
-
-def settle_expired_claim(rec: dict, *, at_epoch: "float | None" = None,
-                         mark=None) -> "dict | None":
-    """The expired claim's self-settle: the record
-    terminalizes failed — its outcome class derives
-    dispatch-blocked (no launch evidence stands) —
-    with the claimant death face named (the claimant
-    pid, or its absence) and the deadline it missed.
-    Returns the finding, or None when the claim has
-    not expired. mark is injectable for the suites."""
-    if not claim_advance_expired(rec, at_epoch=at_epoch):
-        return None
-    mark = mark if mark is not None else mark_terminal
-    pid = rec.get("daemon_child_pid")
-    if pid is None:
-        pid = rec.get("birth_pid")
-    face = f"claimant pid {pid} dead" if pid is not None else "no claimant pid ever stamped (stillborn claim)"
-    mark(
-        rec,
-        "failed",
-        launch_lost=True,
-        error=(
-            f"record still '{rec.get('state')}' past its launch-confirmation "
-            f"deadline ({rec.get('advance_deadline') or rec.get('claim_deadline')}): "
-            f"the claimant never advanced it — {face}; the claim self-terminalizes "
-            f"as dispatch-blocked; relaunch with --resume {rec.get('run_id')} to retry"
-        ),
-    )
-    return {"run_id": rec.get("run_id"), "job": rec.get("job"),
-            "action": "marked failed (dispatch-blocked): claim-to-advance deadline passed with the claimant silent; relaunch with --resume RUN_ID"}
-
-
-def settle_expired_claims() -> list:
-    """The closing pass over the record store, the
-    daemon-orphan pass's sibling: every pre-launch
-    record its claim-to-advance deadline decides as
-    expired terminalizes through settle_expired_claim.
-    Per-record non-raising, like every closing pass."""
-    findings = []
-    if not RUNS.exists():
-        return findings
-    for f in sorted(RUNS.glob("*.json")):
-        try:
-            rec = json.loads(f.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
-        if rec.get("state") not in ("claiming", "starting"):
-            continue
-        try:
-            finding = settle_expired_claim(rec)
-            if finding is not None:
-                findings.append(finding)
-        except Exception:  # noqa: BLE001 — per-record isolation
-            continue
-    # Stillborn claim sidecars: a claim that never became
-    # a record (the .claim-<pid> staging file frozen at
-    # claiming) carries no record to settle — it is
-    # named here and removed, so the id is free and the
-    # pass does not re-report it forever.
-    for f in sorted(RUNS.glob(".*.json.claim-*")):
-        try:
-            rec = json.loads(f.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
-        if rec.get("state") == "claiming" and claim_advance_expired(rec):
-            findings.append({"run_id": rec.get("run_id"), "job": rec.get("job"),
-                             "action": "stillborn claim sidecar removed: claim-to-advance deadline passed with no claimant pid stamped"})
-            f.unlink(missing_ok=True)
-    return findings
 
 
 def daemon_orphan(rec: dict) -> bool:
@@ -909,3 +796,5 @@ def stamp_takeover(rec: dict) -> None:
 # file's end: driver_face reads this module's predicates
 # at call time, and the names it re-exports are its own.
 from .driver_face import settle_daemon_orphan, settle_daemon_orphans  # noqa: E402,F401
+
+from .claims_expire import claim_advance_expired, settle_expired_claim, settle_expired_claims  # noqa: E402,F401 — claim-to-advance expiry, leafed along the driver_face seam

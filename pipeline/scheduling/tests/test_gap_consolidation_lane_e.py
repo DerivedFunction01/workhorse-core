@@ -34,9 +34,6 @@ with open(BIN, encoding="utf-8") as fh:
     _code = fh.read()
 exec(compile(_code, str(BIN), "exec"), MOD.__dict__)
 
-from dispatch.ledger import Ledger  # noqa: E402
-from dispatch.outbox import Outbox  # noqa: E402
-
 NOW = "2026-11-28T12:00:00+00:00"
 
 
@@ -81,7 +78,9 @@ class ActuateCase(unittest.TestCase):
         fake.chmod(0o755)
         write(
             self.tmp / "owners.yaml",
-            'owners:\n  lane-a:\n    chat: "chat-a"\n',
+            "\n".join(
+                ["owners:", "  lane-a:", '    chat: "chat-a"', ""]
+            ),
         )
         self.overview_path = self.tmp / "overview.json"
         self.state_dir = self.tmp / "actuate-state"
@@ -132,8 +131,17 @@ class ActuateCase(unittest.TestCase):
         return [a for a in record["actuations"] if a["kind"] == kind]
 
     def pending(self):
-        outbox = Outbox(str(self.outbox_dir), Ledger(str(self.outbox_dir)))
-        return outbox.pending()
+        # The outbox substrate's own file, read raw:
+        # a delivered ping stands there as a pending
+        # entry, a barred one never lands.
+        path = self.outbox_dir / "outbox.json"
+        if not path.is_file():
+            return []
+        data = json.loads(path.read_text())
+        return [
+            p for p in data.get("pings") or []
+            if p.get("state") == "pending"
+        ]
 
     def test_hold_disposition_bars_a_corroborated_candidate(self):
         # The T210955Z form: the basis is corroborated
