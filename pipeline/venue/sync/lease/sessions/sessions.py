@@ -278,6 +278,20 @@ def stop_session_safe(colab, session: str) -> str:
             return "stopped"
     except Exception:  # noqa: BLE001
         pass
+    # A session that already died out of band (its generation
+    # terminated server-side, or an operator stop through the
+    # CLI directly) makes the stop call itself fail — there is
+    # nothing left to stop — and the local binding the fallback
+    # below reads its endpoint from is pruned with the session,
+    # so neither the primary nor the fallback verdict could
+    # ever land and the lease record stood unreleasable,
+    # composing as a placement block against the session's
+    # planted successor. Absence on the server-side listing is
+    # the stop's achieved state: session_state's tri-state
+    # keeps an unreadable listing "unknown", never "absent",
+    # so this verdict reconciles only on positive evidence.
+    if session_state(colab, session) == "absent":
+        return "stopped"
     try:
         binding = foundation.load_json(local_sessions_path(), {})
         endpoint = binding[session]["endpoint"]
