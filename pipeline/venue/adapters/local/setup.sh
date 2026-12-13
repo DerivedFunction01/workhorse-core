@@ -116,15 +116,15 @@ fi
 
 echo "==> target $TARGET (name=$VENUE_NAME cpus=$CPUS mem=$MEM workspace=${WORKSPACE_GB}G total=${TOTAL_GB}G)"
 mkdir -p "$TARGET/workspace"
-for f in Dockerfile docker-compose.yml entrypoint.sh disk-guard.sh runs-guard.sh .dockerignore .gitignore crontab.example known_hosts_venue; do
+for f in Dockerfile docker-compose.yml entrypoint.sh disk-guard.sh trim-vhdx.sh runs-guard.sh .dockerignore .gitignore crontab.example known_hosts_venue; do
   cp "$TEMPLATE/$f" "$TARGET/$f"
 done
-chmod +x "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh"
+chmod +x "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh" "$TARGET/trim-vhdx.sh"
 # Non-readable form for the generated scripts: no read bit for
 # anyone. Their consumers are unaffected — the image build and
 # the in-image entrypoint run as root, and the disk guard's cron
 # installs in root's crontab below for the same reason.
-chmod a-r "$TARGET/disk-guard.sh"
+chmod a-r "$TARGET/disk-guard.sh" "$TARGET/trim-vhdx.sh"
 # The entrypoint is the build's input, not a guarded
 # script: the docker CLI streams the build context as the
 # invoking user, so an unreadable entrypoint ships 0-byte
@@ -159,6 +159,7 @@ done
   echo "DISK_WARN_GB=$((TOTAL_GB - 8))"
   echo "DISK_STOP_GB=$TOTAL_GB"
   [ -n "$VHDX_PATH" ] && echo "DISK_GUARD_VHDX=$VHDX_PATH"
+  echo "TRIM_TRIGGER_GB=$((TOTAL_GB - 8))"
 } > "$TARGET/.env"
 chmod 600 "$TARGET/.env"
 [ -n "$AUTH_KEY_LINE" ] && printf '%s\n' "$AUTH_KEY_LINE" > "$TARGET/authorized_keys"
@@ -249,9 +250,9 @@ if command -v crontab >/dev/null 2>&1; then
   fi
   if [ "$ROOTCRON" = "0" ]; then
     echo "warning: no root crontab available; disk-guard installed in the user crontab and keeps owner-read" >&2
-    chmod u+r "$TARGET/disk-guard.sh"
+    chmod u+r "$TARGET/disk-guard.sh" "$TARGET/trim-vhdx.sh"
   fi
-  ("${CRONTAB[@]}" -l 2>/dev/null | grep -v disk-guard | grep -v reset-kit || true; echo "*/15 * * * *  $TARGET/disk-guard.sh"; echo "23 * * * *  $HOME/reset-kit-$VENUE_NAME/reset.sh") | "${CRONTAB[@]}" -
+  ("${CRONTAB[@]}" -l 2>/dev/null | grep -v disk-guard | grep -v trim-vhdx | grep -v reset-kit || true; echo "*/15 * * * *  $TARGET/disk-guard.sh"; echo "7-59/15 * * * *  $TARGET/trim-vhdx.sh"; echo "23 * * * *  $HOME/reset-kit-$VENUE_NAME/reset.sh") | "${CRONTAB[@]}" -
   echo "==> disk-guard + reset-kit cron installed (${CRONTAB[*]})"
 else
   echo "warning: no crontab available; disk-guard cron not installed" >&2
