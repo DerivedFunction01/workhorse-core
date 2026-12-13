@@ -1,0 +1,55 @@
+{
+  "id": "venue",
+  "kind": "service",
+  "enabled": true,
+  "order": 120,
+  "requires": [
+    "python3",
+    "root-venv"
+  ],
+  "command": [
+    "{PYTHON}",
+    "{ROOT}/run.py",
+    "serve-venue"
+  ],
+  "cwd": "{ROOT}",
+  "env_file": "{ROOT}/core.env",
+  "log": "{ROOT}/pipeline/platform/var/venue.log",
+  "health": {
+    "probe": "healthcheck",
+    "unit": "venue"
+  },
+  "surfaces": [
+    {
+      "name": "lease-panel",
+      "path": "/api/outbox",
+      "expect": "events",
+      "port": {
+        "env": "VENUE_LEASE_UI_PORT",
+        "default": 8903
+      }
+    }
+  ],
+  "ports": [
+    8903
+  ],
+  "restart": {
+    "policy": "always",
+    "backoff_s": 2,
+    "burst": 5,
+    "interval_s": 300
+  },
+  "ladder": {
+    "episode_s": 900,
+    "down_streak": 3,
+    "restore_window_s": 60,
+    "fresh_window_s": 180
+  },
+  "systemd": {
+    "units": [
+      "venue.service",
+      "venue-watchdog.service",
+      "venue-watchdog.timer"
+    ]
+  }
+}

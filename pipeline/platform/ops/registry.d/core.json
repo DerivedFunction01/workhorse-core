@@ -1,0 +1,54 @@
+{
+  "id": "core",
+  "kind": "service",
+  "enabled": true,
+  "order": 100,
+  "requires": [
+    "python3",
+    "root-venv"
+  ],
+  "command": [
+    "{PYTHON}",
+    "{ROOT}/run.py",
+    "serve"
+  ],
+  "cwd": "{ROOT}",
+  "env_file": "{ROOT}/core.env",
+  "log": "{ROOT}/pipeline/platform/var/core.log",
+  "health": {
+    "probe": "healthcheck",
+    "unit": "core"
+  },
+  "surfaces": [
+    {
+      "name": "scheduling",
+      "path": "/health",
+      "expect": "status-ok",
+      "port": {
+        "from": "scheduling-config"
+      }
+    }
+  ],
+  "ports": {
+    "from": "scheduling-config"
+  },
+  "restart": {
+    "policy": "always",
+    "backoff_s": 2,
+    "burst": 10,
+    "interval_s": 300
+  },
+  "ladder": {
+    "episode_s": 900,
+    "down_streak": 3,
+    "restore_window_s": 60,
+    "fresh_window_s": 180
+  },
+  "systemd": {
+    "units": [
+      "core.service",
+      "core-watchdog.service",
+      "core-watchdog.timer"
+    ]
+  }
+}

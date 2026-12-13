@@ -1,0 +1,19 @@
+{
+  "id": "root-venv",
+  "kind": "dep",
+  "enabled": true,
+  "order": 20,
+  "requires": [
+    "python3"
+  ],
+  "check": [
+    "test",
+    "-x",
+    "{ROOT}/.venv/bin/python"
+  ],
+  "install": [
+    "{PYTHON}",
+    "{ROOT}/init_venv.py"
+  ],
+  "human": false
+}

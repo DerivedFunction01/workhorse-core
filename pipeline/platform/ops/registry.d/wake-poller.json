@@ -1,0 +1,39 @@
+{
+  "id": "wake-poller",
+  "kind": "poller",
+  "enabled": true,
+  "order": 130,
+  "requires": [
+    "python3",
+    "root-venv"
+  ],
+  "command": [
+    "{PYTHON}",
+    "{ROOT}/pipeline/platform/ops/status_sweep.py",
+    "--publish"
+  ],
+  "cwd": "{ROOT}",
+  "log": "{VAR}/wake-poller.log",
+  "health": {
+    "probe": "healthcheck",
+    "unit": "core"
+  },
+  "ports": [],
+  "restart": {
+    "policy": "always",
+    "backoff_s": 5,
+    "burst": 5,
+    "interval_s": 300
+  },
+  "ladder": {
+    "episode_s": 900,
+    "down_streak": 3,
+    "restore_window_s": 60,
+    "fresh_window_s": 180
+  },
+  "systemd": {
+    "units": []
+  },
+  "note": "The zero-token stall watch's box-side sweep: each pass writes status.json and publishes it when the status-publish binding is enabled in untracked keeper state. The supervisor loop supplies the 120s cadence from poll_interval_s.",
+  "poll_interval_s": 120
+}

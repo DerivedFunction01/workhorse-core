@@ -64,6 +64,39 @@ if [ -n "$SCHED_PORT" ]; then
 else
   SURFACES="workbench:8902:/api/health lease-panel:8903:/"
 fi
+# The unit and surface sets are registry data (keeper
+# bootstrap GB-2): the platform unit registry
+# (pipeline/platform/ops/unitreg.py) names the services
+# and their surfaces, so a new service joins this report
+# by descriptor, not by an edit here. A tree with no
+# readable registry (a fixture copy standing alone)
+# keeps the standing sets above.
+PLATFORM_OPS="$SCHED_OPS_DIR/../../platform/ops"
+UNITREG="$PLATFORM_OPS/unitreg.py"
+if [ -f "$UNITREG" ]; then
+  reg_units="$(python3 "$UNITREG" list --kind service 2>/dev/null || true)"
+  if [ -n "$reg_units" ]; then
+    reg_unit_list=""
+    reg_surface_list=""
+    for reg_id in $reg_units; do
+      reg_unit_list="$reg_unit_list $reg_id.service"
+      while read -r reg_name reg_port reg_path; do
+        [ -n "$reg_name" ] || continue
+        if [ "$reg_port" = "config" ]; then
+          if [ -n "$SCHED_PORT" ]; then
+            reg_surface_list="$reg_surface_list $reg_name:$SCHED_PORT:$reg_path"
+          fi
+        else
+          reg_surface_list="$reg_surface_list $reg_name:$reg_port:$reg_path"
+        fi
+      done <<EOF_REG
+$(python3 "$UNITREG" surfaces "$reg_id" 2>/dev/null)
+EOF_REG
+    done
+    UNITS="${reg_unit_list# }"
+    SURFACES="${reg_surface_list# }"
+  fi
+fi
 
 if [ ! -r "$BOOT_ID_FILE" ]; then
   echo "vm-boot-check: boot id source unreadable: $BOOT_ID_FILE"
@@ -101,13 +134,37 @@ fi
 record
 BOOTED="$(uptime -s 2>/dev/null || echo unknown)"
 echo "RESTART: boot changed $RECORDED -> $CURRENT (booted $BOOTED)"
-for unit in $UNITS; do
-  if [ ! -f "/etc/systemd/system/$unit" ]; then
-    echo "LOST: systemd unit file missing: $unit"
-  elif ! systemctl is-active --quiet "$unit" 2>/dev/null; then
-    echo "LOST: systemd unit not active: $unit"
-  fi
-done
+# Presence is read through the host's actuator: the
+# systemd form reads unit files and is-active (the
+# standing form); the process form reads the
+# supervisor's pidfile through the actuator verbs — a
+# process host reports a missing pidfile, not a missing
+# /etc file.
+VM_ACTUATOR="${WORKHORSE_ACTUATOR:-}"
+if [ -z "$VM_ACTUATOR" ] && [ -f "$PLATFORM_OPS/../var/config/platform.json" ]; then
+  VM_ACTUATOR="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("actuator") or "")' "$PLATFORM_OPS/../var/config/platform.json" 2>/dev/null || true)"
+fi
+[ -n "$VM_ACTUATOR" ] || VM_ACTUATOR="systemd"
+if [ "$VM_ACTUATOR" = "process" ] && [ -f "$PLATFORM_OPS/actuators/process.sh" ]; then
+  . "$PLATFORM_OPS/actuators/process.sh"
+  for unit in $UNITS; do
+    reg_id="${unit%.service}"
+    case "$reg_id" in *-watchdog|*-timer) continue ;; esac
+    if ! act_loaded "$reg_id"; then
+      echo "LOST: supervised process pidfile missing: $reg_id"
+    elif ! act_active "$reg_id"; then
+      echo "LOST: supervised process not active: $reg_id"
+    fi
+  done
+else
+  for unit in $UNITS; do
+    if [ ! -f "/etc/systemd/system/$unit" ]; then
+      echo "LOST: systemd unit file missing: $unit"
+    elif ! systemctl is-active --quiet "$unit" 2>/dev/null; then
+      echo "LOST: systemd unit not active: $unit"
+    fi
+  done
+fi
 if [ -z "$SCHED_PORT" ]; then
   echo "LOST: scheduler surface not probed: port unresolved (SCHEDULER_PORT unset and no port in $REPO_ROOT/config.json)"
 fi

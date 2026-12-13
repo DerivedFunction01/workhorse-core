@@ -1,0 +1,56 @@
+{
+  "id": "workbench",
+  "kind": "service",
+  "enabled": true,
+  "order": 110,
+  "requires": [
+    "python3",
+    "root-venv",
+    "frontend-dist"
+  ],
+  "command": [
+    "{PYTHON}",
+    "{ROOT}/run.py",
+    "serve-workbench"
+  ],
+  "cwd": "{ROOT}",
+  "env_file": "{ROOT}/core.env",
+  "log": "{ROOT}/pipeline/platform/var/workbench.log",
+  "health": {
+    "probe": "healthcheck",
+    "unit": "workbench"
+  },
+  "surfaces": [
+    {
+      "name": "workbench",
+      "path": "/api/health",
+      "expect": "ok-true",
+      "port": {
+        "env": "WB_VIEWER_PORT",
+        "default": 8902
+      }
+    }
+  ],
+  "ports": [
+    8902
+  ],
+  "restart": {
+    "policy": "always",
+    "backoff_s": 2,
+    "burst": 5,
+    "interval_s": 300
+  },
+  "ladder": {
+    "episode_s": 900,
+    "down_streak": 3,
+    "restore_window_s": 60,
+    "fresh_window_s": 180
+  },
+  "systemd": {
+    "units": [
+      "workbench.service",
+      "workbench-watchdog.service",
+      "workbench-watchdog.timer"
+    ]
+  }
+}

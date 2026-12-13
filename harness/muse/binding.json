@@ -41,6 +41,10 @@
     "skill.find": {
       "form": "tool",
       "name": "muse.skill_search"
+    },
+    "keeper.driver": {
+      "form": "convention",
+      "text": "a hosted hook running the keeper poller every 120 s"
     }
   },
   "connectors": [

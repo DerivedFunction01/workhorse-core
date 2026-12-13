@@ -62,6 +62,7 @@ Where a generic file names a capability, a Grok Bot agent uses:
 | Start a background agent | a background subagent |
 | Reach the remote repository | git over SSH on port 443; no gh CLI (fallback: hand the branch to the owner to open the pull request) |
 | Validate and track plans | none (fallback: validate plan sentinels by hand against the plan skill's list) |
+| Run the keeper bootstrap | the keeper routine set declared in `harness/<id>/keeper/` |
 
 ## The Muse binding
 
@@ -77,4 +78,5 @@ Where a generic file names a capability, a Muse agent uses:
 | Offer tappable next actions | `muse.create_options` |
 | Find a connector | `muse.connector_search` |
 | Find a skill | `muse.skill_search` |
+| Run the keeper bootstrap | a hosted hook running the keeper poller every 120 s |
 <!-- /harness-render:bindings -->

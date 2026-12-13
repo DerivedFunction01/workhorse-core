@@ -64,6 +64,10 @@
     "plan.viewer": {
       "form": "none",
       "fallback": "validate plan sentinels by hand against the plan skill's list"
+    },
+    "keeper.driver": {
+      "form": "convention",
+      "text": "the keeper routine set declared in `harness/<id>/keeper/`"
     }
   },
   "connectors": [

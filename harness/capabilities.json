@@ -76,6 +76,11 @@
       "label": "Wake an agent thread",
       "required": false,
       "summary": "Deliver a due item to the agent that owns it."
+    },
+    "keeper.driver": {
+      "label": "Run the keeper bootstrap",
+      "required": false,
+      "summary": "An external driver that survives the host and runs the keeper bootstrap."
     }
   }
 }

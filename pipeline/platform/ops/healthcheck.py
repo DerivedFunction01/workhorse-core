@@ -45,13 +45,63 @@ import urllib.request
 
 TIMEOUT_S = float(os.environ.get("WORKHORSE_HEALTH_TIMEOUT_S", "5"))
 
-# Which surfaces each systemd unit serves (the serve
-# split: process boundaries follow coupling). The
-# whole-fleet form probes all of them.
-UNIT_SURFACES = {
-    "core": ("scheduling",),
-    "workbench": ("workbench",),
-    "venue": ("lease-panel",),
+
+def _load_unitreg():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "workhorse_unitreg",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                     "unitreg.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# Which surfaces each supervised unit serves (the serve
+# split: process boundaries follow coupling) is registry
+# data now: the descriptors under registry.d/ name each
+# service's surfaces, so a new service is probed by
+# adding a descriptor, never by editing this file. The
+# built-in table stands only as the fallback for a tree
+# whose registry cannot be read.
+_FALLBACK_SURFACES = {
+    "core": ({"name": "scheduling", "path": "/health",
+              "expect": "status-ok",
+              "port": {"from": "scheduling-config"}},),
+    "workbench": ({"name": "workbench", "path": "/api/health",
+                   "expect": "ok-true",
+                   "port": {"env": "WB_VIEWER_PORT",
+                            "default": 8902}},),
+    "venue": ({"name": "lease-panel", "path": "/api/outbox",
+               "expect": "events",
+               "port": {"env": "VENUE_LEASE_UI_PORT",
+                        "default": 8903}},),
+}
+
+
+def _registry_surfaces():
+    try:
+        registry = _load_unitreg().load(
+            os.path.dirname(os.path.abspath(__file__)))
+    except Exception:
+        return dict(_FALLBACK_SURFACES)
+    surfaces = {}
+    for desc in sorted(registry.values(),
+                       key=lambda item: item.get("order", 0)):
+        if desc.get("kind") == "service" and desc.get("surfaces"):
+            surfaces[desc["id"]] = tuple(desc["surfaces"])
+    return surfaces or dict(_FALLBACK_SURFACES)
+
+
+UNIT_SURFACE_DEFS = _registry_surfaces()
+UNIT_SURFACES = {unit: tuple(surface["name"] for surface in defs)
+                 for unit, defs in UNIT_SURFACE_DEFS.items()}
+
+_EXPECT = {
+    "status-ok": lambda p: p.get("status") == "ok"
+    and p.get("state_error") is None,
+    "ok-true": lambda p: p.get("ok") is True,
+    "events": lambda p: "events" in p,
 }
 
 
@@ -99,24 +149,31 @@ def _scheduler_port():
         return None
 
 
+def _surface_url(surface):
+    port = surface.get("port") or {}
+    if "from" in port:
+        resolved = _scheduler_port()
+        if resolved is None:
+            return None
+    elif "env" in port:
+        resolved = os.environ.get(port["env"], str(port["default"]))
+    else:
+        resolved = port.get("default")
+    return f"http://127.0.0.1:{resolved}{surface['path']}"
+
+
 def _surfaces():
-    port = _scheduler_port()
-    scheduling_url = (f"http://127.0.0.1:{port}/health"
-                      if port is not None else None)
-    return [
-        ("scheduling",
-         scheduling_url,
-         lambda p: p.get("status") == "ok"
-         and p.get("state_error") is None),
-        ("workbench",
-         f"http://127.0.0.1:{os.environ.get('WB_VIEWER_PORT', '8902')}"
-         "/api/health",
-         lambda p: p.get("ok") is True),
-        ("lease-panel",
-         f"http://127.0.0.1:{os.environ.get('VENUE_LEASE_UI_PORT', '8903')}"
-         "/api/outbox",
-         lambda p: "events" in p),
-    ]
+    # UNIT_SURFACE_DEFS is built in descriptor order
+    # (core, workbench, venue), so the whole-fleet form
+    # probes in the standing surface order: scheduling,
+    # workbench, lease-panel.
+    surfaces = []
+    for defs in UNIT_SURFACE_DEFS.values():
+        for surface in defs:
+            surfaces.append((surface["name"],
+                             _surface_url(surface),
+                             _EXPECT[surface["expect"]]))
+    return surfaces
 
 
 def surfaces_for(unit=None):

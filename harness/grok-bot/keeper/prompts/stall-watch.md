@@ -1,0 +1,1 @@
+Run `python3 <root>/pipeline/platform/ops/bootstrap.py`. It relaunches the box-side scripts and resolves or escalates the flag that woke you. If it printed nothing, end silently. Otherwise relay its escalations and needs_human entries to the owner chat, then stop.
