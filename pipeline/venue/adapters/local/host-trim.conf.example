@@ -37,9 +37,11 @@ CONSUMER_KEEP_DAYS=7
 # Restart targets: bring Docker Desktop and the venue
 # stack back after a compact (1) or leave the estate down
 # (0). INSTANCE_WSL is the venue instance dir inside the
-# distro — name your own instance folder here; with no
-# value standing, the script asks which folder to target
-# on interactive runs and fails named in the loop.
+# distro — name your own instance folder here. With no
+# config file standing at all, the script's first run
+# asks which folder to target and forms the config from
+# the answer; a standing config is read, never asked
+# over.
 # DISTRO blank = the first distro wsl lists.
 RESTART_STACK=1
 INSTANCE_WSL=~/instance

@@ -138,10 +138,11 @@ EXTRA_CONSUMERS=$(cfg EXTRA_CONSUMERS "")
 VHDX_EXTRA=$(cfg VHDX_FILES "")
 RESTART_STACK=$(cfg RESTART_STACK 1)
 # No default: the instance folder is this deployment's
-# own fact, named in the config or the environment —
-# with neither standing, the resolution block below
-# asks for it (interactive forms) or fails named (the
-# loop). A value keeps the literal-tilde form: it is
+# own fact, carried by the config (the environment is
+# the test seam) — with no config standing, the first
+# run asks for it and forms the config from the answer
+# (the resolution block below). A value keeps the
+# literal-tilde form: it is
 # expanded by the shell INSIDE the distro (the compose
 # restart's bash -c), whose home is the venue user's —
 # never by this outer Git Bash, whose home is the
@@ -486,32 +487,60 @@ pid_live() {
   [ -n "$p" ] && kill -0 "$p" 2>/dev/null
 }
 
-# The instance folder, resolved before any acting form
-# runs: the config or the environment names it; with
-# neither standing, an interactive run is asked which
-# folder to target, and a non-interactive run (the
-# detached loop, a scheduled --once) fails named rather
-# than assuming one. The read-only forms (stop, status,
-# logs) never consume it and are not gated on it. A
-# folder given at the prompt is exported, so the
-# detached child the --detach form launches resolves
-# the same value through the environment leg.
-if [ -z "$INSTANCE_WSL" ]; then
-  case "$MODE" in
-    once|loop|detach)
+# The config is the source of the instance folder —
+# there is no script default for it. The first run on
+# a host forms the config: with no config file standing
+# and a terminal to ask on, the run asks which folder
+# to target, writes the config with the answer (and the
+# resolved values of the other keys, so the formed file
+# is the complete surface), and proceeds reading from
+# it; the loop's later runs read the formed config and
+# never ask. A first run with no terminal fails named —
+# the formation is an interactive act. A config that
+# stands without the value fails named too: an existing
+# config is read, never asked over. The read-only forms
+# (stop, status, logs) never consume the folder and are
+# not gated on it. The answered value is exported, so
+# the detached child the --detach form launches
+# resolves the same value through the environment leg.
+form_conf() {
+  {
+    echo "# host-trim config — formed by the script's first"
+    echo "# run from the answers it asked for; edit freely."
+    echo "INTERVAL_MINUTES=$INTERVAL_MINUTES"
+    echo "TRIGGER_GB=$TRIGGER_GB"
+    echo "CONSUMER_KEEP_DAYS=$CONSUMER_KEEP_DAYS"
+    echo "EXTRA_CONSUMERS=$EXTRA_CONSUMERS"
+    echo "VHDX_FILES=$VHDX_EXTRA"
+    echo "RESTART_STACK=$RESTART_STACK"
+    echo "INSTANCE_WSL=$INSTANCE_WSL"
+    echo "DISTRO=$DISTRO_CFG"
+    echo "DOCKER_DESKTOP_EXE=$DOCKER_DESKTOP_EXE_CFG"
+    echo "LOG_FILE=$LOG"
+  } > "$CONF"
+}
+case "$MODE" in
+  once|loop|detach)
+    if [ -z "$INSTANCE_WSL" ] && [ ! -f "$CONF" ]; then
       if [ -z "${HOST_TRIM_DETACHED:-}" ] && [ -t 0 ]; then
         printf 'host-trim: which folder inside the WSL distro holds the venue instance? ' >&2
         read -r INSTANCE_WSL || INSTANCE_WSL=""
       fi
       if [ -z "$INSTANCE_WSL" ]; then
-        log "ERROR NO-INSTANCE instance=unset mode=$MODE"
-        echo "host-trim: no instance folder named — set INSTANCE_WSL in host-trim.conf or the environment" >&2
+        log "ERROR NO-CONF instance=unset mode=$MODE"
+        echo "host-trim: no config file and no instance folder given — run once interactively to form host-trim.conf" >&2
         exit 2
       fi
       export INSTANCE_WSL
-      ;;
-  esac
-fi
+      form_conf
+      log "INFO CONF-FORMED instance=$INSTANCE_WSL"
+    elif [ -z "$INSTANCE_WSL" ]; then
+      log "ERROR NO-INSTANCE instance=unset mode=$MODE"
+      echo "host-trim: INSTANCE_WSL is not set in host-trim.conf — name the instance folder there" >&2
+      exit 2
+    fi
+    ;;
+esac
 
 case "$MODE" in
   detach)
