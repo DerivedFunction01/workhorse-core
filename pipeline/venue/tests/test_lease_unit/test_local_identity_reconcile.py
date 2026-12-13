@@ -18,7 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from unit_harness import lease, repo  # noqa: F401
+from unit_harness import lease  # noqa: F401
 
 li = sys.modules["lease.lifecycle.local_identity"]
 
@@ -114,7 +114,7 @@ def test_endpoint_roll_with_basis_reconciles(tmp_path):
     assert calls["refresh"] == [target]
 
 
-def test_setup_refuses_a_missing_key_plant(repo, tmp_path):
+def test_setup_refuses_a_missing_key_plant(tmp_path):
     """Formation refusal (C5/C11): setup.sh with no standing
     id_venue and no --github-key-file refuses, naming the
     plant, instead of warning and shipping a plant-less
@@ -125,7 +125,7 @@ def test_setup_refuses_a_missing_key_plant(repo, tmp_path):
         ["bash", str(setup), "--target", str(tmp_path / "inst"), "--name", "fixture",
          "--authkey", "tskey-fixture", "--authorized-key", "ssh-ed25519 AAAA fixture",
          "--skip-mount", "--skip-docker", "--yes"],
-        capture_output=True, text=True, env=env, timeout=120,
+        check=False, capture_output=True, text=True, env=env, timeout=120,
     )
     assert r.returncode == 1
     assert "setup refused: id_venue plant does not stand" in r.stderr

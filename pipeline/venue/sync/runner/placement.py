@@ -218,6 +218,75 @@ def failover_face(block, *, var_dir, runs_dir, now_epoch=None, required_shape=No
     return (new_block, None)
 
 
+def pinned_dispatch_face(pin_session, *, var_dir, runs_dir, now_epoch=None,
+                         required_shape=None, shapes=None, listing=None):
+    """The pinned fire's whole dispatch placement read, in
+    one composition (consolidation C6 + C7): (block,
+    refusal, pin). The pin's verdict face is composed;
+    a refusal earns its one failover (failover_face) to
+    the next live venue validating at fire time, and the
+    returned pin is the failover target's; the target the
+    fire will bind — pinned or failed-over — is then
+    channel-read (routecheck.channel_verdict), and a
+    convicted channel returns a channel block and its
+    refusal, naming the channel, instead of the fire
+    dying on it at run-dir create. A fleet-wide refusal
+    returns the original block and the fleet-wide line.
+    The machinery-chosen form needs no such read here:
+    its pool (routecheck.load_face) already excludes
+    every non-OK verdict, channel convictions included."""
+    block, refusal = fire_face(
+        pin_session, var_dir=var_dir, runs_dir=runs_dir, now_epoch=now_epoch,
+        listing=listing)
+    pin = pin_session
+    if refusal is not None:
+        block, refusal = failover_face(
+            block, var_dir=var_dir, runs_dir=runs_dir, now_epoch=now_epoch,
+            required_shape=required_shape, shapes=shapes, listing=listing)
+        if refusal is not None:
+            return (block, refusal, pin_session)
+        pin = block.get("resolved") or block.get("target")
+    chan = routecheck.channel_verdict(
+        block.get("resolved") or pin, var_dir=str(var_dir),
+        runs_dir=str(runs_dir), now=now_epoch, listing=listing)
+    if chan["verdict"] == "CONVICTED":
+        chan_block = {"form": "channel", "target": chan["target"],
+                      "verdict": "CONVICTED", "evidence": chan["evidence"],
+                      "resolved": chan["resolved"], "session": None}
+        return (chan_block, chan["refusal"], pin_session)
+    return (block, None, pin)
+
+
+def failover_acquire(got, *, acquire, rec, shape_id, caller, pin_session,
+                     min_window_s, resume, var_dir, runs_dir):
+    """The pin refusal's one failover at the acquire seam
+    (consolidation C6): (got, pin). When a fresh fire's
+    acquire reads the named session pin-unavailable or
+    shape-mismatched (the T200650Z specimen — the
+    placement verdict stood, the lease reads the session
+    wrong-shaped), the fire fails over once to the next
+    live venue that validates the job's shape at fire
+    time and retries the acquire on it, the move stamped
+    on the record (placement_failover). No validating
+    venue: the original result stands — terminal only on
+    a fleet-wide refusal. A resume's record-bound pin is
+    untouched: replace.py's proven-absence failover is
+    its form, and this leg never runs for it."""
+    if (got["action"] not in ("pin-unavailable", "shape-mismatch")
+            or resume or not pin_session):
+        return (got, pin_session)
+    alt = routecheck.best_alternative(
+        var_dir=str(var_dir), runs_dir=str(runs_dir), skip=pin_session,
+        required_shape=shape_id,
+        shapes=routecheck.session_shapes(var_dir=str(var_dir)) or None)
+    if not alt:
+        return (got, pin_session)
+    rec["placement_failover"] = {"from": pin_session, "to": alt,
+                                 "verdict": got["action"]}
+    rec["session_pin"] = alt
+    return (acquire(rec, shape_id, caller, alt, min_window_s, resume), alt)
+
+
 def bind_session(rec, session):
     """Bind the session a fire acquired onto its record:
     the record's session field and, when a placement
