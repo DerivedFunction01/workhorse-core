@@ -280,6 +280,8 @@ escalation_reclaim() {
     esac
   done
   echo "$stamp ESCALATION-PRUNE containers=${c_mb}MB images=${i_mb}MB builder=${b_mb}MB volumes=${v_mb}MB" >> "$LOG"
+  df_summary=$(docker system df 2>/dev/null | awk 'NR>1 {printf "%s=%s/%s ", tolower($1), $4, $3}' || true)
+  echo "$stamp ESCALATION-DF vhdx=${vhdx_gb}G guest_df=$(df -h / 2>/dev/null | tail -1 | awk '{print $2"/"$3"/"$4}') docker_df: ${df_summary:-unavailable}" >> "$LOG"
   case " $TRIM_RECLAIM_SET " in
     *" runtrees "*)
       guest_script='keep_h="$1"
@@ -365,7 +367,8 @@ if [ "$reclaim_mb" -lt "$MIN_SHRINK_MB" ]; then
   exit 0
 fi
 
-echo "$stamp TRIM-BEGIN vhdx=${vhdx_path} size=${vhdx_bytes}B (${vhdx_gb}G) trigger=${TRIGGER_GB}G stop=${STOP_GB}G reclaim=${reclaim_mb}MB" >> "$LOG"
+df_summary=$(docker system df 2>/dev/null | awk 'NR>1 {printf "%s=%s/%s ", tolower($1), $4, $3}' || true)
+echo "$stamp TRIM-BEGIN vhdx=${vhdx_path} size=${vhdx_bytes}B (${vhdx_gb}G) trigger=${TRIGGER_GB}G stop=${STOP_GB}G reclaim=${reclaim_mb}MB guest_df=$(df -h / 2>/dev/null | tail -1 | awk '{print $2"/"$3"/"$4}') docker_df: ${df_summary:-unavailable}" >> "$LOG"
 run_compact
 if [ "$shrink_mb" -ge "$MIN_SHRINK_MB" ]; then
   rm -f "$STATE"
