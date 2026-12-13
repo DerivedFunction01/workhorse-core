@@ -336,7 +336,19 @@ and the container overlay the host's.
   estate (or, for the recovery half alone, by removing
   the stack's containers and images on a live one),
   run the purge path and read the log for the LOAD
-  line and a compose up with no pull and no build. A compact stops Docker Desktop, shuts
+  line and a compose up with no pull and no build.
+  The script's standing acceptance test is the
+  owner's toy-scale rig form, which convicted three
+  defects in one morning: a copy of the script at a
+  toy trigger against a named volume filled with
+  random data (zero fills are elided by the vhdx
+  layer and prove nothing), the rig's state reset
+  between runs, and no manual removal afterward, so
+  the pass is read against the standing estate. A
+  change to this script survives that rig — the
+  gate, the escalation's faces, the discard, and the
+  compact each read in its lines — or it does not
+  land on the rig's evidence. A compact stops Docker Desktop, shuts
   WSL down to release the file, compacts from Windows
   (Optimize-VHD, diskpart fallback), restarts the engine
   and the stack, and logs the file's size before and
