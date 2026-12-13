@@ -377,7 +377,16 @@ capture_exe() {
   fi
 }
 
+start_stack_engine() {
+  start_stack_body "$1"
+}
+
 start_stack() {
+  start_stack_body "$1"
+  compose_up
+}
+
+start_stack_body() {
   # start_stack REASON — the timeline's back half, shared
   # by the trim act and the plain recovery cycle: the
   # decision line, the start from the resolved exe path,
@@ -409,6 +418,12 @@ start_stack() {
     fi
     sleep 10
   done
+}
+
+compose_up() {
+  # The compose half of the start: bring the instance
+  # stack up from its own compose and read the face.
+  local d; d=$(distro)
   if [ -n "$d" ]; then
     timeout 120 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose up -d" 2>&1 | log_lines || true
   fi
@@ -418,6 +433,38 @@ start_stack() {
   else
     say "WARN STACK-UP face=$back"
   fi
+}
+
+load_archives() {
+  # The purge recovery's offline half: load the stack's
+  # image archives from the instance cache (planted by
+  # setup on the distro disk, which the purge cannot
+  # reach), so the compose up that follows pulls nothing
+  # and builds nothing. No archives standing reads
+  # LOAD-ABSENT and the compose falls back to the
+  # network build — a defect face, logged, never silent.
+  local d; d=$(distro)
+  if [ -z "$d" ]; then
+    say "WARN LOAD-ABSENT distro=unknown; recovery falls back to the network build"
+    return 0
+  fi
+  local guest='cd "$1" || exit 3
+shopt -s nullglob
+tars=(cache/*.tar)
+if [ ${#tars[@]} -eq 0 ]; then echo LOAD-NONE; exit 0; fi
+for t in "${tars[@]}"; do docker load -i "$t" || exit 4; done
+echo "LOAD-DONE ${#tars[@]}"'
+  local out; out=$(printf '%s' "$guest" | timeout 600 wsl.exe -d "$d" -- bash -s -- "$INSTANCE_WSL" 2>&1 || true)
+  printf '%s\n' "$out" | grep -v '^LOAD-' | log_lines || true
+  case "$out" in
+    *LOAD-DONE*)
+      local n; n=$(printf '%s' "$out" | grep -oP 'LOAD-DONE \K[0-9]+' | tail -1)
+      say "INFO LOAD archives=${n:-?} source=instance-cache (zero image/build network fetches follow)"
+      ;;
+    *)
+      say "WARN LOAD-ABSENT no image archives in the instance cache; recovery falls back to the network build"
+      ;;
+  esac
 }
 
 compact_one() {
@@ -532,8 +579,11 @@ purge_data() {
   # docker-desktop distro — there is no data distro to
   # unregister). Stop the estate, delete the data disk,
   # start Desktop (it recreates a fresh empty data disk
-  # when the file is absent), and rebuild the instance
-  # stack from its own compose via start_stack. The
+  # when the file is absent), load the stack's planted
+  # image archives from the instance cache, and rebuild
+  # the instance stack from its own compose — the
+  # recovery fetches nothing for the stack's images.
+  # The
   # instance dir and the distro's own disk stand outside
   # the data disk and survive; images, containers, and
   # named volumes do not — that loss is the tier's
@@ -562,7 +612,13 @@ purge_data() {
   fi
   say "INFO PURGE-DELETED file=${data##*/} freed_b=${before}"
   if [ "$RESTART_STACK" = "1" ]; then
-    start_stack "purge"
+    # The offline recovery: engine first (Desktop has
+    # recreated the data disk), then the planted image
+    # archives load, then the compose up — no pull, no
+    # build, no network fetch for the stack's images.
+    start_stack_engine "purge"
+    load_archives
+    compose_up
   else
     say "INFO RESTART-SKIPPED reason=config restart_stack=0"
     say "WARN PURGE-END state=$(stack_face) (stack restart configured off; Desktop recreates the data disk on its next start)"

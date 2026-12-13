@@ -358,6 +358,37 @@ fi
 
 echo "==> building and starting"
 (cd "$TARGET" && docker compose up -d --build && docker compose ps)
+
+# The offline-recovery plant: the stack's images, saved
+# as archives in the instance cache — which stands in
+# the instance dir on the distro disk, a surface the
+# Docker data disk's purge cannot reach. A purge
+# recovery loads these instead of pulling or building:
+# zero image/build network fetches. Refreshed here, on
+# every setup run that builds; the reset kit carries
+# copies (below), so a kit reset is equally offline.
+echo "==> planting offline-recovery image archives"
+mkdir -p "$TARGET/cache"
+: > "$TARGET/cache/manifest.kit-tmp"
+while IFS= read -r img; do
+  [ -n "$img" ] || continue
+  fname=$(printf '%s' "$img" | tr '/:' '__')
+  if (cd "$TARGET" && docker save "$img" -o "cache/$fname.tar.tmp" && mv "cache/$fname.tar.tmp" "cache/$fname.tar"); then
+    iid=$(docker image inspect --format '{{.Id}}' "$img" 2>/dev/null || echo unknown)
+    printf 'image=%s archive=%s id=%s saved_at=%s\n' "$img" "$fname.tar" "$iid" "$(date -u +%FT%TZ)" >> "$TARGET/cache/manifest.kit-tmp"
+    echo "    saved $img -> cache/$fname.tar"
+  else
+    echo "warning: docker save failed for $img; the offline-recovery plant is incomplete" >&2
+  fi
+done < <(cd "$TARGET" && docker compose config --images)
+mv "$TARGET/cache/manifest.kit-tmp" "$TARGET/cache/manifest"
+if [ -d "$KIT" ]; then
+  mkdir -p "$KIT/cache"
+  for f in "$TARGET/cache"/*.tar "$TARGET/cache/manifest"; do
+    [ -f "$f" ] && kit_put "$f" "$KIT/cache/$(basename "$f")"
+  done
+  echo "==> reset kit carries the image archives"
+fi
 echo "==> tailscale status (must list the venue's other nodes as peers)"
 docker exec agent-tailscale tailscale status || true
 echo "==> toolchain smoke"
