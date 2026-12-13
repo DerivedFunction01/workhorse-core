@@ -296,6 +296,11 @@
      "root": "dispatch"
     },
     {
+     "kind": "ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/bin/venue-cli-guard",
+     "root": "dispatch"
+    },
+    {
      "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
      "path": "pipeline/scheduling/cli/registry_cmds.py",
      "root": "dispatch"
