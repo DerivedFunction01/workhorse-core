@@ -107,7 +107,7 @@ def _terminal_guard(rec: dict, target: Path) -> None:
     or to a different terminal state, is refused here,
     named. The specimen is the collector's stale whole-
     record save displacing a settle's terminal mark
-    entire (d3-remainder T141449Z, 2026-12-12): the
+    entire (the d3-remainder T141449Z specimen): the
     displaced record read polling again, and a later
     re-terminalization would have emitted a second
     terminal event."""

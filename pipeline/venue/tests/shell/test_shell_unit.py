@@ -568,8 +568,8 @@ def test_orphan_advisory_names_the_adopt_verb(tmp_path, monkeypatch, capsys):
 
 
 def test_orphan_advisory_silent_when_record_stands_under_rotation_name(tmp_path, monkeypatch, capsys):
-    """The bare-name defect (compiler successor 10's resolution,
-    2026-12-11): the advisory resolved the name exactly, so a
+    """The bare-name defect (compiler successor 10's resolution
+    specimen): the advisory resolved the name exactly, so a
     lease standing under its rotation name read as no record and
     a healthy lease drew a false orphan note naming adoption as
     the cure. The advisory resolves the lineage's live record —

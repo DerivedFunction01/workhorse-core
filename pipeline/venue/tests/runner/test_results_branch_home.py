@@ -1,5 +1,5 @@
 """The branch-only declaration and the denylist legs
-(the fixture-sanitization commission, 2026-12-10): the
+(the fixture-sanitization commission): the
 standing tracked results form names a branch alone —
 its repo resolves from the job's home in the untracked
 registry, so no tracked manifest ever names a registry

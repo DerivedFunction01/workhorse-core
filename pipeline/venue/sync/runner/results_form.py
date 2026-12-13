@@ -49,8 +49,8 @@ results_defaults map — program data, never a tracked
 literal); else the fire refuses, named. A new fire never
 takes the pull form silently.
 
-The declared-pull form (the plant commission, owner
-2026-12-12): a manifest may declare the pull route
+The declared-pull form (the plant commission): a
+manifest may declare the pull route
 itself — results {route: "pull"}, no branch, no repo —
 and then no results branch is ever published for the
 run: its outputs collect through the standing pull into

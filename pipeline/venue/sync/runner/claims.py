@@ -684,9 +684,9 @@ def spawn_daemon(job_name: str, args: list, manifest_path, venue=None) -> tuple[
             # receive it — without the forward, the flag
             # reached only the child's gate, which a
             # convicted fire never lives to see (the
-            # daemonize form's override path inert; lane
-            # 02's d1 re-fire, 2026-12-11, proceeded only
-            # on a journaled store grant).
+            # daemonize form's override path inert; the
+            # d1 re-fire specimen proceeded only on a
+            # journaled store grant).
             _repeat_override = args[_i + 1]
     _repeat_block = None
     if _lease is not None:

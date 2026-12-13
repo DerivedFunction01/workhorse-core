@@ -129,8 +129,8 @@ def test_branch_name_and_declaration_shapes(tmp_path):
 
 
 def test_declared_pull_form(tmp_path):
-    """The declared-pull form (owner 2026-12-12, the plant
-    commission): a manifest may declare the pull route
+    """The declared-pull form (the plant commission): a
+    manifest may declare the pull route
     itself — results {route: "pull"}, no branch, no repo —
     and then nothing is published for the run. The form
     parses, resolves on its face (no home, no default),

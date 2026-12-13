@@ -1,5 +1,5 @@
 """The results-branch wiring's insteadOf seam (the
-env-build round-three refusal, 2026-12-10): the
+env-build round-three refusal): the
 machine's global git config rewrites
 https://github.com/ to git@github.com: (the plant's
 insteadOf), so a registry https URL is an ssh remote
