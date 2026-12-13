@@ -57,6 +57,22 @@
 # floor resets the count. (The unbounded form this
 # replaces restarted the stack every 15 minutes at
 # shrink 0, indefinitely.)
+#
+# The escalation's posture is clean-session
+# disposability: the venue's backend data is treated
+# the way a clean Colab session is treated — disposable
+# state, reclaimable aggressively, because the venue's
+# value is its capacity, not its accumulated contents;
+# what a job needs is re-planted or re-fetched, not
+# preserved. And the escalation is configuration-gated:
+# TRIM_RECLAIM_SET in the instance .env names the
+# reclaim faces for this venue (containers, images,
+# builder, volumes, runtrees) — where it stands empty
+# the escalation is inert: the bound reports the state
+# (ESCALATION-NOT-CONFIGURED) and latches, and no
+# aggressive act runs on an unconfigured venue. The
+# ordinary cycle above the escalation is unchanged by
+# either clause — conservative, volumes never pruned.
 # Cron: 7-59/15 * * * *  <instance>/trim-vhdx.sh (offset from
 # the guard's */15 so the guard's face for the quarter is
 # already written when the trim reads the same faces).
@@ -91,6 +107,7 @@ if [ -f "$DIR/.env" ]; then
   TRIM_MAX_NOPROGRESS="${TRIM_MAX_NOPROGRESS:-$(grep -oP '^TRIM_MAX_NOPROGRESS=\K.+' "$DIR/.env" || true)}"
   TRIM_DISCARD_CMD="${TRIM_DISCARD_CMD:-$(grep -oP '^TRIM_DISCARD_CMD=\K.+' "$DIR/.env" || true)}"
   TRIM_RUNS_KEEP_HOURS="${TRIM_RUNS_KEEP_HOURS:-$(grep -oP '^TRIM_RUNS_KEEP_HOURS=\K.+' "$DIR/.env" || true)}"
+  TRIM_RECLAIM_SET="${TRIM_RECLAIM_SET:-$(grep -oP '^TRIM_RECLAIM_SET=\K.+' "$DIR/.env" || true)}"
 fi
 STOP_GB="${DISK_STOP_GB:-128}"
 TRIGGER_GB="${TRIM_TRIGGER_GB:-${DISK_WARN_GB:-$((STOP_GB - 8))}}"
@@ -212,9 +229,11 @@ run_compact() {
 }
 
 escalation_reclaim() {
-  # The escalation act: reclaim actively inside the
-  # guest and the backend data — dead containers, stale
-  # images entire, build caches, expired run trees past
+  # The escalation act, gated on the venue's configured
+  # reclaim set: reclaim actively inside the guest and
+  # the backend data — the faces TRIM_RECLAIM_SET names
+  # among dead containers, stale images entire, build
+  # caches, unused volumes, and expired run trees past
   # the runs guard's keep bound (a tree quiet past the
   # bound is settled by the guard's own measure) — then
   # discard, then one compact against that reclaim.
@@ -222,13 +241,24 @@ escalation_reclaim() {
   # the compact shrank it past the floor; 1 when the
   # state survives, with the removed/remaining
   # accounting in the log as the upward report.
-  echo "$stamp ESCALATION-BEGIN vhdx=${vhdx_gb}G trigger=${TRIGGER_GB}G after $noprogress consecutive no-progress passes" >> "$LOG"
-  local c_mb i_mb b_mb t_mb
-  c_mb=$(prune_mb_of docker container prune -f)
-  i_mb=$(prune_mb_of docker image prune -a -f)
-  b_mb=$(prune_mb_of docker builder prune -a -f)
-  echo "$stamp ESCALATION-PRUNE containers=${c_mb}MB images=${i_mb}MB builder=${b_mb}MB" >> "$LOG"
-  guest_script='keep_h="$1"
+  if [ -z "${TRIM_RECLAIM_SET:-}" ]; then
+    echo "$stamp ESCALATION-NOT-CONFIGURED vhdx=${vhdx_gb}G trigger=${TRIGGER_GB}G after $noprogress consecutive no-progress passes; aggressive reclamation is not configured on this venue (TRIM_RECLAIM_SET stands empty) — the over-threshold state is reported on this line and no aggressive act runs" >> "$LOG"
+    return 1
+  fi
+  echo "$stamp ESCALATION-BEGIN vhdx=${vhdx_gb}G trigger=${TRIGGER_GB}G after $noprogress consecutive no-progress passes; reclaim set: $TRIM_RECLAIM_SET (clean-session disposability: the backend data is disposable state, reclaimed aggressively)" >> "$LOG"
+  local c_mb=0 i_mb=0 b_mb=0 v_mb=0 t_mb=0 face
+  for face in $TRIM_RECLAIM_SET; do
+    case "$face" in
+      containers) c_mb=$(prune_mb_of docker container prune -f) ;;
+      images) i_mb=$(prune_mb_of docker image prune -a -f) ;;
+      builder) b_mb=$(prune_mb_of docker builder prune -a -f) ;;
+      volumes) v_mb=$(prune_mb_of docker volume prune -f) ;;
+    esac
+  done
+  echo "$stamp ESCALATION-PRUNE containers=${c_mb}MB images=${i_mb}MB builder=${b_mb}MB volumes=${v_mb}MB" >> "$LOG"
+  case " $TRIM_RECLAIM_SET " in
+    *" runtrees "*)
+      guest_script='keep_h="$1"
 total=0
 for root in "$HOME/runs" "$HOME/runs-archive"; do
   [ -d "$root" ] || continue
@@ -246,23 +276,25 @@ for root in "$HOME/runs" "$HOME/runs-archive"; do
   done
 done
 echo "$total"'
-  t_mb=$(printf '%s' "$guest_script" | (cd "$DIR" && docker compose exec -T ubuntu bash -s -- "$RUNS_KEEP_HOURS") 2>/dev/null || true)
-  case "$t_mb" in *[!0-9]*|"") t_mb=0 ;; esac
+      t_mb=$(printf '%s' "$guest_script" | (cd "$DIR" && docker compose exec -T ubuntu bash -s -- "$RUNS_KEEP_HOURS") 2>/dev/null || true)
+      case "$t_mb" in *[!0-9]*|"") t_mb=0 ;; esac
+      ;;
+  esac
   echo "$stamp ESCALATION-RUNTREES removed=${t_mb}MB (keep bound ${RUNS_KEEP_HOURS}h)" >> "$LOG"
   if [ -n "${TRIM_DISCARD_CMD:-}" ]; then
     echo "$stamp DISCARD $TRIM_DISCARD_CMD" >> "$LOG"
     eval "$TRIM_DISCARD_CMD" >> "$LOG" 2>&1 || true
   fi
-  reclaim_mb=$(( c_mb + i_mb + b_mb + t_mb ))
+  reclaim_mb=$(( c_mb + i_mb + b_mb + v_mb + t_mb ))
   run_compact
   after_gb=$(( after_bytes / 1024 / 1024 / 1024 ))
   if [ "$after_gb" -lt "$TRIGGER_GB" ] || [ "$shrink_mb" -ge "$MIN_SHRINK_MB" ]; then
-    echo "$stamp ESCALATION-RECLAIMED vhdx=${after_gb}G removed: containers=${c_mb}MB images=${i_mb}MB builder=${b_mb}MB run_trees=${t_mb}MB compact_shrink=${shrink_mb}MB" >> "$LOG"
+    echo "$stamp ESCALATION-RECLAIMED vhdx=${after_gb}G removed: containers=${c_mb}MB images=${i_mb}MB builder=${b_mb}MB volumes=${v_mb}MB run_trees=${t_mb}MB compact_shrink=${shrink_mb}MB" >> "$LOG"
     rm -f "$STATE"
     return 0
   fi
   df_face=$(df -h / 2>/dev/null | tail -1 | awk '{print $2"/"$3"/"$4}')
-  echo "$stamp ESCALATION-EXHAUSTED vhdx=${after_gb}G remains over trigger=${TRIGGER_GB}G; removed: containers=${c_mb}MB images=${i_mb}MB builder=${b_mb}MB run_trees=${t_mb}MB compact_shrink=${shrink_mb}MB; remaining: guest_df=$df_face — this state survived real reclamation and is reported upward on this line" >> "$LOG"
+  echo "$stamp ESCALATION-EXHAUSTED vhdx=${after_gb}G remains over trigger=${TRIGGER_GB}G; removed: containers=${c_mb}MB images=${i_mb}MB builder=${b_mb}MB volumes=${v_mb}MB run_trees=${t_mb}MB compact_shrink=${shrink_mb}MB; remaining: guest_df=$df_face — this state survived real reclamation and is reported upward on this line" >> "$LOG"
   return 1
 }
 
