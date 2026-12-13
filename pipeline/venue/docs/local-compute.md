@@ -327,7 +327,15 @@ and the container overlay the host's.
   crashed/stopped, compacts and restarts the estate, and
   logs before/after sizes in the guard's style, in `--once`
   form (Task Scheduler) or `--loop` form (a standing Git
-  Bash window).
+  Bash window). It is self-contained on the Windows side:
+  `host-trim.conf` beside it (shape:
+  `host-trim.conf.example`) carries the interval, trigger,
+  extra data files, the other consumers it measures and
+  prunes, the log location, and the restart targets, and
+  `host-trim.state` carries the last run's epoch, action,
+  and sizes — an invocation inside the configured interval
+  is a logged SKIP, so the cadence is the config's under
+  either driver and nothing is read from WSL-side config.
   On Windows this is the primary enforcement for the Docker
   share, not a backstop. Docker Desktop's Resource Saver
   (Settings > Resources) additionally idles Docker's own
