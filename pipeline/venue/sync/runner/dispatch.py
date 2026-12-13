@@ -658,7 +658,7 @@ def launch(args: list[str]) -> int:
         save_record(rec)
     try:
         usage_before = colab("usage", timeout=120).stdout.strip()
-    except subprocess.TimeoutExpired:
+    except (subprocess.TimeoutExpired, FileNotFoundError):
         # Accounting context only — never a dead launcher.
         usage_before = ""
     # Lease model (sync/lease/): adopt-or-acquire the shared session and
