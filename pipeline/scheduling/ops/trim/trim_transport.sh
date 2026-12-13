@@ -145,7 +145,14 @@
 #      takes no exemptions. After the containment sweep,
 #      per repo per side, any population still over the cap
 #      sheds its excess by ARCHIVE-BEFORE-DELETE, oldest
-#      tip activity (tip committer epoch) first. Every
+#      tip activity (tip committer epoch) first — drawn
+#      only from landing-verified branches (2026-12-12
+#      rule): a branch whose tip is not contained in the
+#      side's base is never cap-selected, never locally
+#      deleted by the cap leg, and never charged for
+#      origin deletion; when the unlanded population
+#      alone exceeds the cap, the side reports
+#      BRANCH-CAP-OVER and cuts nothing unlanded. Every
 #      excess tip is preserved in ONE bundle per repo per
 #      pass at $ARCHIVE_ROOT/<date>/<slug>-branch-cap/
 #      branches.bundle under refs/archive-cap/<branch>,
