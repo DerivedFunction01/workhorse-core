@@ -1,0 +1,13 @@
+{
+  "id": "keeper-skill",
+  "kind": "dep",
+  "enabled": true,
+  "order": 60,
+  "requires": [
+    "root-venv"
+  ],
+  "check": [],
+  "install": [],
+  "human": false,
+  "note": "The harness setup skill's install: performed by bootstrap through tools/install_skills.py for the host's harness, into the destination var/config/host.json names. Check and destination are host facts read from host.json, so no argv stands here."
+}

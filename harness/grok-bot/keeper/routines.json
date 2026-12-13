@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "keeper_actuator": "process",
+  "routines": [
+    {
+      "key": "stall-watch",
+      "trigger": {
+        "kind": "event_source",
+        "source": "status-file",
+        "poll": {
+          "stale_after_s": 600,
+          "on_transition": "needs_agent"
+        }
+      },
+      "prompt_file": "prompts/stall-watch.md",
+      "deliverTo": "owner-chat",
+      "cost_note": "Zero tokens while idle: the event source polls the published status file and wakes the agent only on a stale heartbeat or a needs_agent transition."
+    },
+    {
+      "key": "keeper",
+      "trigger": {
+        "kind": "schedule",
+        "cron": "17 3 * * *",
+        "zone": "UTC"
+      },
+      "prompt_file": "prompts/keeper.md",
+      "deliverTo": "owner-chat",
+      "cost_note": "One run a day: the backstop that revives the box-side sweep when every other wake path is dead. It is not the main wake."
+    }
+  ],
+  "escalation_paths": {
+    "bootstrap_exit_1": "stall-watch",
+    "bootstrap_exit_3": "stall-watch"
+  }
+}

@@ -79,6 +79,20 @@ Tool halves are tracked data in `harness/`; runtime
 halves are registrations in the registry store, exactly
 as above — never literals in tracked code.
 
+## The keeper driver
+
+A harness may also declare how the platform's keeper is
+driven on its surface: the `keeper.driver` capability
+in its binding, and, when the driver is declarable
+data, a routine manifest at `harness/<id>/keeper/`
+(`routines.json`, its prompts, and the tracked behavior
+fingerprint). The manifest is applied mechanically by
+`pipeline/platform/ops/keeper_setup.py` (plan, compare,
+record, doctor); routine ids, URLs, secrets and the
+owner zone are setup state under
+`pipeline/platform/var/keeper/`, never tracked. The
+portable setup procedure is `docs/keeper-setup.md`.
+
 ## Connectors
 
 Whichever harness is running, it first registers in

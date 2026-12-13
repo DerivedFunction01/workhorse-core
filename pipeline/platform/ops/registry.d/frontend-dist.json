@@ -1,0 +1,19 @@
+{
+  "id": "frontend-dist",
+  "kind": "dep",
+  "enabled": true,
+  "order": 30,
+  "requires": [],
+  "check": [
+    "test",
+    "-d",
+    "{ROOT}/apps/workbench/frontend/dist"
+  ],
+  "install": [
+    "bash",
+    "-lc",
+    "cd {ROOT}/apps/workbench/frontend && bun run build"
+  ],
+  "human": false,
+  "note": "A dependency of the workbench service only, so a host that never serves the workbench skips it."
+}

@@ -64,6 +64,15 @@ Outbox). Rules:
   crashes): it polls wakeable pings, wakes the agent
   surface, and acks after work — the wake half of the
   keeper contract; its survival half is contract 04's.
+- **Declared delivery forms:** the keeper may also
+  deliver through a harness's declared keeper driver
+  (the `keeper.driver` capability): a routine set
+  declared in the harness's keeper manifest — an
+  event-driven wake over the published status file, a
+  scheduled backstop, or a declared webhook. The form
+  changes nothing about the work half: a wake delivers
+  its pings, the agent works them, and the ack still
+  follows the work — never the delivery.
 
 ## The bridge queue (SCH8)
 

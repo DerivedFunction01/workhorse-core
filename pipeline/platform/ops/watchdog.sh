@@ -248,6 +248,50 @@ else
     SPEC_PYTHON="$(command -v python3 || true)"
 fi
 
+# Actuator resolution (keeper bootstrap GB-3): the
+# ladder's host calls go through the verbs in
+# actuators/<name>.sh. The choice is configuration, not
+# branching — WORKHORSE_ACTUATOR wins, then the live
+# platform config's actuator key, then systemd, so an
+# unconfigured host keeps today's path exactly. Ladder
+# values likewise come from the unit's registry
+# descriptor (registry.d) when the env seams are unset;
+# the env seams still win.
+ACTUATOR="${WORKHORSE_ACTUATOR:-}"
+if [ -z "$ACTUATOR" ] && \
+        [ -f "$STATE_DIR/config/platform.json" ]; then
+    ACTUATOR="$("$SPEC_PYTHON" - \
+        "$STATE_DIR/config/platform.json" <<'PY' 2>/dev/null
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    print(json.load(fh).get("actuator") or "")
+PY
+)" || ACTUATOR=""
+fi
+[ -n "$ACTUATOR" ] || ACTUATOR="systemd"
+if [ ! -f "$OPS_DIR/actuators/$ACTUATOR.sh" ]; then
+    echo "watchdog: unknown actuator '$ACTUATOR' — state UNKNOWN; failing loud" >&2
+    exit 1
+fi
+. "$OPS_DIR/actuators/$ACTUATOR.sh"
+
+_desc_ladder() {
+    "$SPEC_PYTHON" "$OPS_DIR/unitreg.py" get "$UNIT" \
+        "ladder.$1" 2>/dev/null || true
+}
+if [ -z "${WORKHORSE_WATCHDOG_EPISODE_S:-}" ]; then
+    _v="$(_desc_ladder episode_s)"
+    [ -n "$_v" ] && EPISODE_S="$_v"
+fi
+if [ -z "${WORKHORSE_WATCHDOG_RESTORE_WINDOW_S:-}" ]; then
+    _v="$(_desc_ladder restore_window_s)"
+    [ -n "$_v" ] && RESTORE_WINDOW_S="$_v"
+fi
+if [ -z "${WORKHORSE_WATCHDOG_DOWN_STREAK:-}" ]; then
+    _v="$(_desc_ladder down_streak)"
+    [ -n "$_v" ] && DOWN_STREAK_REQUIRED="$_v"
+fi
+
 mkdir -p "$STATE_DIR"
 
 # Single-flight: one ladder run per unit at a time. A
@@ -266,12 +310,11 @@ healthy() {
 }
 
 unit_active() {
-    "$SYSTEMCTL" is-active --quiet "$UNIT" 2>/dev/null
+    act_active "$UNIT"
 }
 
 unit_loaded() {
-    [ "$("$SYSTEMCTL" show -p LoadState --value "$UNIT" \
-        2>/dev/null)" = "loaded" ]
+    act_loaded "$UNIT"
 }
 
 # Load state at entry — read before any rung acts,
@@ -295,25 +338,18 @@ unit_loaded && LOADED_AT_ENTRY=1
 # missing/stale/unknown classification, staleness
 # included; absence was the gap, because an absent
 # unit's own ladder has no driver left to run it.
-set_names="$("$SPEC_PYTHON" - "$SPEC" <<'PY'
-import json, sys
-with open(sys.argv[1], encoding="utf-8") as fh:
-    entries = json.load(fh)
-for entry in entries:
-    print(entry["out"])
-PY
-)" || set_names=""
+set_names="$(act_set_names)" || set_names=""
 if [ -z "$set_names" ]; then
     echo "watchdog: the unit set could not be read from $SPEC — state UNKNOWN; failing loud" >&2
     exit 1
 fi
 set_missing=""
 for set_out in $set_names; do
-    [ -f "$UNIT_DIR/$set_out" ] || set_missing="$set_missing $set_out"
+    act_set_check "$set_out" || set_missing="$set_missing $set_out"
 done
 if [ -n "$set_missing" ]; then
     echo "watchdog: unit set incomplete (missing:$set_missing); running the full install pass" >&2
-    if ! "$OPS_DIR/install-units.sh" >/dev/null 2>&1; then
+    if ! act_set_install; then
         echo "watchdog: unit set incomplete (missing:$set_missing) and the install pass failed — state UNKNOWN; failing loud instead of supervising against it" >&2
         exit 1
     fi
@@ -328,10 +364,8 @@ if [ -n "$set_missing" ]; then
     for set_out in $set_names; do
         case "$set_out" in
             *.timer)
-                if ! "$SYSTEMCTL" is-active --quiet \
-                        "$set_out" 2>/dev/null; then
-                    if ! "$SYSTEMCTL" start "$set_out" \
-                            2>/dev/null; then
+                if ! act_active "$set_out"; then
+                    if ! act_start "$set_out"; then
                         echo "watchdog: timer $set_out could not be started after the install pass — the driver set is incomplete; failing loud" >&2
                         exit 1
                     fi
@@ -353,7 +387,7 @@ fi
 # so the fail-loud line below carries the check's own
 # error text.
 check_err="$STATE_DIR/.check-stderr-$UNIT"
-unit_state="$("$OPS_DIR/install-units.sh" --check "$UNIT" \
+unit_state="$(act_check "$UNIT" \
     2>"$check_err" | sed -n "s/^$UNIT: //p")"
 if [ -z "$unit_state" ]; then
     # The direct check died without a verdict. In the
@@ -380,8 +414,7 @@ case "$unit_state" in
     current)
         ;;
     missing|stale)
-        if ! "$OPS_DIR/install-units.sh" "$UNIT" \
-                >/dev/null 2>&1; then
+        if ! act_install "$UNIT"; then
             echo "watchdog: unit $UNIT is $unit_state and its reinstall failed — state UNKNOWN; failing loud instead of restarting against it" >&2
             exit 1
         fi
@@ -436,13 +469,13 @@ fi
 # act per tick: a tree still broken fails again and is
 # retried next tick; a tree that has settled recovers
 # on the first tick that sees it whole.
-if "$SYSTEMCTL" is-failed --quiet "$UNIT" 2>/dev/null; then
+if act_failed "$UNIT"; then
     echo "watchdog: unit $UNIT is in the failed state; resetting the failed state and starting it (failed-unit recovery)" >&2
-    if ! "$SYSTEMCTL" reset-failed "$UNIT" 2>/dev/null; then
+    if ! act_reset_failed "$UNIT"; then
         echo "watchdog: reset-failed failed for unit $UNIT" >&2
         exit 1
     fi
-    if ! "$SYSTEMCTL" start "$UNIT" 2>/dev/null; then
+    if ! act_start "$UNIT"; then
         echo "watchdog: start failed for unit $UNIT after reset-failed" >&2
         exit 1
     fi
@@ -495,7 +528,7 @@ if ! unit_active; then
         echo "watchdog: unit $UNIT is not active and this episode already had its repair attempt (last attempt ${LAST_ATTEMPT}); escalating instead of re-running" >&2
         exit 1
     fi
-    if ! "$SYSTEMCTL" cat "$UNIT" >/dev/null 2>&1; then
+    if ! act_loadable "$UNIT"; then
         echo "watchdog: unit $UNIT is not loaded although its file stands — state UNKNOWN; failing loud" >&2
         exit 1
     fi
@@ -506,7 +539,13 @@ if ! unit_active; then
         verb=start
     fi
     echo "watchdog: unit $UNIT is not active; ${verb}ing it (not-active recovery — a unit with no process is acted on, not streak-counted)" >&2
-    if ! "$SYSTEMCTL" "$verb" "$UNIT" 2>/dev/null; then
+    verb_ok=1
+    if [ "$verb" = restart ]; then
+        act_restart "$UNIT" || verb_ok=0
+    else
+        act_start "$UNIT" || verb_ok=0
+    fi
+    if [ "$verb_ok" != 1 ]; then
         echo "watchdog: $verb failed for unit $UNIT" >&2
         exit 1
     fi
@@ -562,15 +601,15 @@ if episode_spent "$now"; then
     exit 1
 fi
 
-if ! "$SYSTEMCTL" cat "$UNIT" >/dev/null 2>&1; then
+if ! act_loadable "$UNIT"; then
     echo "watchdog: unit $UNIT is not loaded although its file stands — state UNKNOWN; failing loud" >&2
     exit 1
 fi
 
 episode_mark "$now"
 echo "watchdog: unit $UNIT surfaces down; restarting unit $UNIT (one attempt this episode)" >&2
-"$SYSTEMCTL" restart "$UNIT" 2>/dev/null || \
-    "$SYSTEMCTL" start "$UNIT" 2>/dev/null || {
+act_restart "$UNIT" || \
+    act_start "$UNIT" || {
         echo "watchdog: restart command failed for unit $UNIT" >&2
         exit 1
     }

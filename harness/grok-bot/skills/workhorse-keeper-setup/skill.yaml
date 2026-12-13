@@ -1,0 +1,5 @@
+name: "workhorse-keeper-setup"
+title: "Workhorse Keeper Setup"
+description: "Set up or re-verify the workhorse keeper on this host: detect the actuator, apply the declared routine manifest exactly as the setup tool plans it, and finish with a clean doctor and the behavior fingerprint."
+category: "Work and knowledge"
+include_in_prompt: false

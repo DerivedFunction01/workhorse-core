@@ -1,0 +1,14 @@
+{
+  "id": "python3",
+  "kind": "dep",
+  "enabled": true,
+  "order": 10,
+  "requires": [],
+  "check": [
+    "python3",
+    "--version"
+  ],
+  "install": [],
+  "human": true,
+  "note": "An interpreter is a host fact; no script creates one."
+}

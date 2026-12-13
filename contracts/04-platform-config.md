@@ -44,6 +44,9 @@ reporting — and no live value ever enters a tracked file.
 | workbench `config.json` | `config.example.json` | `fixtures/workbench-config.example.json` |
 | workbench `viewer.env` | `viewer.env.example` | `fixtures/viewer.env.example` |
 | attention — none | — | the weak sibling (below) |
+| platform `var/config/platform.json` (the host's actuator) | `pipeline/platform/ops/platform.example.json` | — |
+| platform `var/config/host.json` (key folder, skill destination, harness, owner zone) | — (host facts, written by `bootstrap.py --setup`) | — |
+| platform `var/keeper/state.json` + `webhook.secret` (routine ids, applied forms; mode 600) | — (setup state, written by `keeper_setup.py record`/`secret`) | — |
 
 The runner's lease config keys (caps and policy:
 `daily_cu_budget` / `monthly_cu_budget`, `default_shape`,
@@ -211,6 +214,35 @@ pattern, contract v1, canonical text in the starter SPEC).
   (`pipeline/platform/`, `pipeline/scheduling/ops/server-care/`);
   the survival services' external registrations are the
   unit templates in `pipeline/platform/ops/`.
+- **The unit set of record is the registry beside the
+  templates:** descriptors in
+  `pipeline/platform/ops/registry.d/` name every
+  supervised service, poller and host dependency, with
+  its command, health surfaces, restart and ladder
+  values; `units-spec.json` remains the systemd render
+  set of record, and each descriptor with a systemd form
+  names the spec entries it claims — the gate fails when
+  the two disagree in either direction. Adding a service
+  is adding a descriptor; no consumer (health probe,
+  boot check, ladder, bootstrap) edits.
+- **The actuator seam:** the ladder calls verbs, never
+  host commands (`pipeline/platform/ops/actuators/`).
+  The `systemd` form is the standing host path; the
+  `process` form (pidfile, process group, supervisor
+  loop) supervises the same descriptors on a host with
+  no systemd. Which form a host runs is configuration —
+  `WORKHORSE_ACTUATOR`, then the `actuator` key of the
+  live `platform.json` (instances table, above), then
+  `systemd` — written once by `bootstrap.py --setup`,
+  never re-detected on ordinary runs.
+- **One bootstrap entry point:** `bootstrap.py` reads
+  the registry, installs missing dependencies in order
+  (a `human` dependency is never created by a script —
+  its absence is a needs-human report, exit 3), records
+  a boot change, and starts each enabled unit through
+  the actuator with the ladder as its confirmation. It
+  is idempotent and single-flight: a run that acted on
+  nothing prints nothing and exits 0.
 
 ## Preserve clauses carried
 
