@@ -49,6 +49,12 @@ RECLAIM_FLOOR_MB=1024
 # runs guard's keep bound, mirrored for the runtrees
 # face.
 MAX_NOPROGRESS=3
+# The restart's compose bound: the up is re-driven
+# until the daemon accepts it, and the stack-up
+# verdict polls the containers' own state, each to
+# this many attempts, pausing this long between.
+# COMPOSE_ATTEMPTS=12
+# COMPOSE_PAUSE_S=10
 # RECLAIM_SET=containers images builder volumes runtrees
 # Naming purge adds the escalation's last tier: a state
 # that survives the escalation's compact loses the data

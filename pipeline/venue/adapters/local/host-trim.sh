@@ -190,6 +190,8 @@ RESTART_STACK=$(cfg RESTART_STACK 1)
 RECLAIM_FLOOR_MB=$(cfg RECLAIM_FLOOR_MB 1024)
 MAX_NOPROGRESS=$(cfg MAX_NOPROGRESS 3)
 RECLAIM_SET=$(cfg RECLAIM_SET "")
+COMPOSE_ATTEMPTS=$(cfg COMPOSE_ATTEMPTS 12)
+COMPOSE_PAUSE_S=$(cfg COMPOSE_PAUSE_S 10)
 DISCARD_CMD=$(cfg DISCARD_CMD "")
 RUNS_KEEP_HOURS=$(cfg RUNS_KEEP_HOURS 24)
 # No default: the instance folder is this deployment's
@@ -316,26 +318,60 @@ engine_up() {
   [ -n "$d" ] && timeout 30 wsl.exe -d "$d" -- docker info >/dev/null 2>&1
 }
 
+containers_face() {
+  # The containers' actual state, from the instance's
+  # own compose ps: up (every service running, healthy
+  # where a healthcheck is defined) | starting (running,
+  # health not yet healthy) | down (a service not
+  # running, no services standing, or the read itself
+  # failed). This — never engine reachability — is the
+  # stack-up verdict's substance: an engine can answer
+  # while its containers were never started (hp-envy's
+  # first pass, 2026-12-13: the restart's compose leg
+  # died on a not-yet-existing daemon socket, was never
+  # re-driven, and the pass still closed state=up).
+  local d; d=$(distro)
+  [ -n "$d" ] || { echo "down"; return; }
+  local out; out=$(timeout 30 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'" 2>/dev/null || true)
+  [ -n "$out" ] || { echo "down"; return; }
+  local svc state health seen=0
+  while read -r svc state health; do
+    [ -n "$svc" ] || continue
+    seen=$((seen+1))
+    [ "$state" = "running" ] || { echo "down"; return; }
+    if [ -n "$health" ] && [ "$health" != "healthy" ]; then
+      echo "starting"
+      return
+    fi
+  done <<EOF2
+$out
+EOF2
+  [ "$seen" -ge 1 ] && echo "up" || echo "down"
+}
+
 stack_face() {
   # The stack's face, named at the granularity the
-  # recovery timeline logs: up | docker-absent (the
-  # Docker Desktop process is not there) | wsl-down (no
-  # distro answers) | engine-unreachable (both stand but
-  # the engine does not answer).
+  # recovery timeline logs: up | starting | down (the
+  # containers' own state, via containers_face) |
+  # docker-absent (the Docker Desktop process is not
+  # there) | wsl-down (no distro answers) |
+  # engine-unreachable (both stand but the engine does
+  # not answer). A pass may close state=up only on the
+  # up face; every other face names itself in the close.
   if ! tasklist.exe 2>/dev/null | grep -qi "Docker Desktop"; then
     echo "docker-absent"
-    return
-  fi
-  if engine_up; then
-    echo "up"
     return
   fi
   local d; d=$(distro)
   if [ -z "$d" ]; then
     echo "wsl-down"
-  else
-    echo "engine-unreachable"
+    return
   fi
+  if ! engine_up; then
+    echo "engine-unreachable"
+    return
+  fi
+  containers_face
 }
 
 desktop_exe() {
@@ -421,11 +457,35 @@ start_stack_body() {
 }
 
 compose_up() {
-  # The compose half of the start: bring the instance
-  # stack up from its own compose and read the face.
+  # The compose half of the start. The up itself is
+  # re-driven until the daemon accepts it — bounded by
+  # COMPOSE_ATTEMPTS, every failed attempt logged —
+  # because a restart's first compose can arrive before
+  # the daemon socket exists, and a swallowed failure
+  # leaves the containers unstarted under an answering
+  # engine. After an accepted up, the verdict polls the
+  # containers' own state to the same bound; STACK-UP
+  # carries that verdict, never the engine's.
   local d; d=$(distro)
   if [ -n "$d" ]; then
-    timeout 120 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose up -d" 2>&1 | log_lines || true
+    local attempt=1 rc=0 out=""
+    while :; do
+      out=$(timeout 120 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose up -d" 2>&1); rc=$?
+      [ -n "$out" ] && printf '%s\n' "$out" | log_lines
+      [ "$rc" = "0" ] && break
+      say "WARN COMPOSE-ATTEMPT attempt=${attempt} rc=${rc} (the daemon did not accept the up; retrying)"
+      [ "$attempt" -ge "$COMPOSE_ATTEMPTS" ] && break
+      attempt=$((attempt+1))
+      sleep "$COMPOSE_PAUSE_S"
+    done
+    local poll=1 cface=""
+    while :; do
+      cface=$(containers_face)
+      [ "$cface" = "up" ] && break
+      [ "$poll" -ge "$COMPOSE_ATTEMPTS" ] && break
+      poll=$((poll+1))
+      sleep "$COMPOSE_PAUSE_S"
+    done
   fi
   local back; back=$(stack_face)
   if [ "$back" = "up" ]; then
@@ -906,6 +966,8 @@ form_conf() {
     echo "RESTART_STACK=$RESTART_STACK"
     echo "RECLAIM_FLOOR_MB=$RECLAIM_FLOOR_MB"
     echo "MAX_NOPROGRESS=$MAX_NOPROGRESS"
+    echo "COMPOSE_ATTEMPTS=$COMPOSE_ATTEMPTS"
+    echo "COMPOSE_PAUSE_S=$COMPOSE_PAUSE_S"
     echo "RECLAIM_SET=$RECLAIM_SET"
     echo "DISCARD_CMD=$DISCARD_CMD"
     echo "RUNS_KEEP_HOURS=$RUNS_KEEP_HOURS"
