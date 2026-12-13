@@ -147,8 +147,8 @@ class TestDiscoveryBranchCap(DiscoveryFixture):
                                  [("b.txt", "b\n")], NOW - 1000)
         # 12 landing-verified local branches across the
         # group's three stores — at each store's main tip
-        # (the verified form the cap may take since the
-        # 2026-12-12 rule; the pre-cure fixture staged
+        # (the verified form the cap may take under
+        # the verified-landing rule; the pre-cure fixture staged
         # unlanded branches, which the cap no longer takes
         # from any store)
         for i in range(4):

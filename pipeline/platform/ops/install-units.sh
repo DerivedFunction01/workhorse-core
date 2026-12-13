@@ -164,7 +164,7 @@ map_lines = []
 spec_files = {}
 for entry in entries:
     concrete = [{
-        "template": os.path.join(ops_dir,
+        "template": os.path.join(ops_dir, "units",
                                  entry["template"]),
         "out": entry["out"],
         "values": {key: values[key]

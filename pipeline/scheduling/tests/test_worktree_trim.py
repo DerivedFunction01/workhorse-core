@@ -84,6 +84,18 @@ def _git(cwd, *args, epoch=None, env=None, check=True):
     return out
 
 
+def _advance_main(fx, epoch=NOW - 3000):
+    """One more commit on main after a landing, so a
+    landed branch stands STRICTLY contained — main has
+    moved past its tip, the production shape a day after
+    a landing. (A branch left exactly at main's tip is
+    the tip-equal case, pinned in TestTipEqual.)"""
+    (fx.main / "post-landing.txt").write_text("post\n")
+    _git(fx.main, "add", ".", env=fx.env)
+    _git(fx.main, "commit", "-m", "post-landing",
+         epoch=epoch, env=fx.env)
+
+
 def _touch_tree(root, epoch):
     for p in Path(root).rglob("*"):
         if p.is_file() and ".git" not in p.parts:

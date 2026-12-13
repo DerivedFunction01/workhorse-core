@@ -9,7 +9,7 @@ exactly how a surface stays up forever — so the trim no
 longer reads run records at all, and a transport-named
 branch is swept, capped, and drained on the same
 criteria as any other branch. (The cap's criterion is,
-since 2026-12-12, verified landing for every branch —
+verified landing for every branch —
 a transport pin whose tip is unlanded stands under
 that rule like any unlanded branch, and a landed one
 is cut like any landed one; the record changes
@@ -192,7 +192,7 @@ class TestVenueTransportNoExemption(Fixture):
         # population 5 per side, branch cap 3: the pin
         # stands at the base's tip — landing-verified, the
         # cap's criterion for every branch since the
-        # 2026-12-12 rule — and a running record names it.
+        # verified-landing rule — and a running record names it.
         # The record exempts nothing: the cap takes the
         # pin with the verified excess (all tips tie at
         # the base's, so the ranking walks by name — the

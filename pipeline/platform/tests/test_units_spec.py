@@ -27,6 +27,7 @@ import unittest
 from pathlib import Path
 
 OPS_DIR = Path(__file__).resolve().parents[1] / "ops"
+UNITS_DIR = OPS_DIR / "units"
 TOKEN_RE = re.compile(r"@([A-Z_]+)@")
 
 
@@ -42,14 +43,14 @@ FLEET_UNITS = ("core", "workbench", "venue")
 class RenderSetCoverageTests(unittest.TestCase):
     def test_every_template_has_a_spec_entry(self):
         templates = {path.name
-                     for path in OPS_DIR.glob("*.tmpl")}
+                     for path in UNITS_DIR.glob("*.tmpl")}
         entries = {entry["template"] for entry in _spec()}
         self.assertEqual(entries, templates)
 
     def test_entries_name_their_template_and_unit(self):
         for entry in _spec():
             self.assertTrue(
-                (OPS_DIR / entry["template"]).is_file(),
+                (UNITS_DIR / entry["template"]).is_file(),
                 entry["template"])
             self.assertEqual(
                 entry["out"] + ".tmpl", entry["template"])
@@ -78,13 +79,13 @@ class RenderSetCoverageTests(unittest.TestCase):
                 set(service["values"]), {"ROOT", "HOME"})
             self.assertEqual(timer["values"], [])
             timer_text = (
-                OPS_DIR / timer["template"]).read_text(
+                UNITS_DIR / timer["template"]).read_text(
                 encoding="utf-8")
             self.assertIn(
                 f"Unit={unit}-watchdog.service", timer_text)
             self.assertIn("OnUnitActiveSec=60", timer_text)
             service_text = (
-                OPS_DIR / service["template"]).read_text(
+                UNITS_DIR / service["template"]).read_text(
                 encoding="utf-8")
             self.assertIn(
                 f"Environment=CORE_UNIT={unit}",
@@ -102,7 +103,7 @@ class RenderSetCoverageTests(unittest.TestCase):
 
     def test_value_seams_match_template_tokens(self):
         for entry in _spec():
-            text = (OPS_DIR / entry["template"]).read_text(
+            text = (UNITS_DIR / entry["template"]).read_text(
                 encoding="utf-8")
             self.assertEqual(
                 set(entry["values"]),

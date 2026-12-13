@@ -91,7 +91,7 @@ class TestPrincipalBranches(Fixture):
         # tips are the two OLDEST in the population, so
         # the pre-cure ranking would have taken main
         # first. The selectable excess is landing-verified
-        # against dev (the 2026-12-12 rule): three
+        # against dev (the verified-landing rule): three
         # branches standing at dev's tip.
         self.add_dev_flow()
         names = [f"feat/p{i}" for i in range(3)]
@@ -202,7 +202,7 @@ class TestDeclaredPrincipals(Fixture):
     census, seed, drain. In the sweep and drain legs the
     identical fixture WITHOUT the declaration trims it,
     proving the declaration, not the name, is what
-    protects it there; in the cap leg the 2026-12-12
+    protects it there; in the cap leg the
     verified-landing rule protects an unlanded dev
     either way, and the declaration's cap-leg work is
     the census exclusion itself (dev stands outside the
@@ -214,7 +214,7 @@ class TestDeclaredPrincipals(Fixture):
         ahead of main (uncontained, never tip-equal) with
         the OLDEST tip in the population; three lane
         branches standing at main's tip (landing-verified
-        cap material under the 2026-12-12 rule, where the
+        cap material under the verified-landing rule, where the
         pre-cure fixture grew unlanded orphans). All
         pushed to origin."""
         origin = self.add_origin()
@@ -296,7 +296,7 @@ class TestDeclaredPrincipals(Fixture):
         # the control: the identical fixture with no 4th
         # field. Pre-cure this was the pass that took dev:
         # the oldest selectable branch, archived and
-        # trimmed in both scopes — the 2026-11-24 incident
+        # trimmed in both scopes — the incident
         # form. Under the verified-landing rule dev is
         # unlanded (one commit ahead of main), so the cap
         # may not take it declared or not; the excess
