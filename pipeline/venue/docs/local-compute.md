@@ -303,7 +303,7 @@ and the container overlay the host's.
   guard only ever stops; the trim is what shrinks. A vhdx
   never shrinks when the guest frees blocks, so a guard-only
   estate crosses its cap once and stops forever (MSI
-  2026-12-12: a 172G file against the 128G cap, the container
+  the standing specimen: a 172G file against the 128G cap, the container
   stopped every quarter while the guest stood nearly empty).
   When the file stands at or past `TRIM_TRIGGER_GB` (the
   warn line, total−8) the trim stops the stack, stops Docker
