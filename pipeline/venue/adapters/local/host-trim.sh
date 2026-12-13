@@ -22,9 +22,13 @@
 #      prune the named consumer directories, then restart
 #      Docker Desktop, wait for the engine, and bring the
 #      venue stack back up in its instance dir.
-#   3. LOG — guard-style lines (CHECK / SKIP / TRIM-BEGIN /
-#      COMPACTED / PRUNED / TRIM-END) with sizes before
-#      and after, read from the files themselves.
+#   3. LOG — guard-style lines, one per event, reading as
+#      the recovery timeline: CHECK / SKIP, and on an act
+#      FOUND-DEAD (which face read dead) / TRIM-BEGIN /
+#      COMPACTED / PRUNED / RESTART-DECIDED / STACK-UP
+#      (the brought-back-up confirmation) / TRIM-END, with
+#      sizes before and after read from the files
+#      themselves.
 #
 # CONFIG AND STATE live beside the script on the Windows
 # side — nothing about timing or targets is read from
@@ -126,7 +130,11 @@ CONSUMER_KEEP_DAYS=$(cfg CONSUMER_KEEP_DAYS 7)
 EXTRA_CONSUMERS=$(cfg EXTRA_CONSUMERS "")
 VHDX_EXTRA=$(cfg VHDX_FILES "")
 RESTART_STACK=$(cfg RESTART_STACK 1)
-INSTANCE_WSL=$(cfg INSTANCE_WSL ~/instance)
+# The default stays a literal tilde: it is expanded by
+# the shell INSIDE the distro (the compose restart's
+# bash -c), whose home is the venue user's — never by
+# this outer Git Bash, whose home is the Windows profile.
+INSTANCE_WSL=$(cfg INSTANCE_WSL '~/instance')
 DISTRO_CFG=$(cfg DISTRO "")
 DOCKER_DESKTOP_EXE=$(cfg DOCKER_DESKTOP_EXE "/c/Program Files/Docker/Docker/Docker Desktop.exe")
 LOG=$(cfg LOG_FILE "$DIR/host-trim.log")
@@ -184,22 +192,25 @@ distro() {
   wsl.exe -l -q 2>/dev/null | tr -d '\0\r' | head -1
 }
 
-stack_state() {
-  # up | stopped | crashed — docker desktop process, wsl
-  # state, and the engine's own answer, in that order.
+stack_face() {
+  # The stack's face, named at the granularity the
+  # recovery timeline logs: up | docker-absent (the
+  # Docker Desktop process is not there) | wsl-down (no
+  # distro answers) | engine-unreachable (both stand but
+  # the engine does not answer through WSL).
   if ! tasklist.exe 2>/dev/null | grep -qi "Docker Desktop"; then
-    echo "stopped"
+    echo "docker-absent"
     return
   fi
   local d; d=$(distro)
   if [ -z "$d" ]; then
-    echo "stopped"
+    echo "wsl-down"
     return
   fi
   if timeout 30 wsl.exe -d "$d" -- docker info >/dev/null 2>&1; then
     echo "up"
   else
-    echo "crashed"
+    echo "engine-unreachable"
   fi
 }
 
@@ -248,7 +259,7 @@ one_pass() {
     write_state "check-none" "none"
     return 0
   fi
-  local state; state=$(stack_state)
+  local state; state=$(stack_face)
   local due=0 faces=""
   local p
   for p in $files; do
@@ -266,7 +277,17 @@ one_pass() {
     return 0
   fi
   local reason="threshold"
-  [ "$state" != "up" ] && reason="stack-$state"
+  if [ "$state" != "up" ]; then
+    reason="stack-$state"
+    # The recovery timeline's first line: which face read
+    # dead, in the guard's one-line form.
+    case "$state" in
+      docker-absent) say "FOUND-DEAD face=docker-absent (Docker Desktop process absent)" ;;
+      wsl-down) say "FOUND-DEAD face=wsl-down (no WSL distro answers)" ;;
+      engine-unreachable) say "FOUND-DEAD face=engine-unreachable (Docker Desktop and WSL stand, the engine does not answer)" ;;
+      *) say "FOUND-DEAD face=$state" ;;
+    esac
+  fi
   say "TRIM-BEGIN reason=$reason$faces trigger=${TRIGGER_GB}G"
 
   # Clean shutdown of the whole estate, from Windows.
@@ -295,6 +316,10 @@ one_pass() {
   done
 
   if [ "$RESTART_STACK" = "1" ]; then
+    # The timeline's decision line, its own timestamp:
+    # the estate was found dead or trimmed, and the
+    # decision to bring it back is taken here.
+    say "RESTART-DECIDED reason=$reason (Docker Desktop, engine wait, venue stack in $INSTANCE_WSL)"
     local win_exe; win_exe=$(winpath "$DOCKER_DESKTOP_EXE")
     powershell.exe -NoProfile -Command "Start-Process '$win_exe'" >> "$LOG" 2>&1 || true
     local d; d=$(distro)
@@ -308,8 +333,16 @@ one_pass() {
     if [ -n "$d" ]; then
       timeout 120 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose up -d" >> "$LOG" 2>&1 || true
     fi
+    local back; back=$(stack_face)
+    if [ "$back" = "up" ]; then
+      say "STACK-UP confirmed (engine answering, venue stack up)"
+    else
+      say "STACK-UP unconfirmed face=$back (restart issued; the next pass reads it again)"
+    fi
+  else
+    say "RESTART-SKIPPED (config RESTART_STACK=0; the estate is left down)"
   fi
-  say "TRIM-END state=$(stack_state)"
+  say "TRIM-END state=$(stack_face)"
   write_state "trim-$reason" "$faces"
 }
 
