@@ -56,9 +56,19 @@
 # re-fetched, not preserved) through the faces
 # RECLAIM_SET names (containers, images, builder,
 # volumes, runtrees), discards again, and compacts once.
-# Only a state that survives that reclamation is
-# reported (ESCALATION-EXHAUSTED, with what was removed
-# and what remains) and latched to a stand-down. The
+# The escalation's last tier, when RECLAIM_SET also
+# names purge: a state that survives the escalation's
+# own compact is not merely reported — the data disk
+# itself is removed and Docker Desktop recreates it
+# clean on its next start (the CLI form of Troubleshoot
+# -> Clean / Purge data on this estate's layout: the
+# data is a standalone disk file, not a distro), and
+# the instance stack rebuilds from its own compose.
+# The purge never touches the distro's own disk, which
+# carries the instance dir. Only a state that survives
+# every tier is reported (ESCALATION-EXHAUSTED, with
+# what was removed and what remains) and latched to a
+# stand-down. The
 # escalation is configuration-gated: RECLAIM_SET standing
 # empty in host-trim.conf leaves it inert — the bound
 # reports ESCALATION-NOT-CONFIGURED and no aggressive
@@ -507,6 +517,57 @@ trim_act() {
   say "INFO TRIM-END state=$(stack_face)"
 }
 
+purge_data() {
+  # The purge tier: the CLI form of Docker Desktop's
+  # Troubleshoot -> Clean / Purge data for this estate's
+  # layout (Desktop 4.30+: the engine's data is the
+  # standalone disk docker_data.vhdx, mounted into the
+  # docker-desktop distro — there is no data distro to
+  # unregister). Stop the estate, delete the data disk,
+  # start Desktop (it recreates a fresh empty data disk
+  # when the file is absent), and rebuild the instance
+  # stack from its own compose via start_stack. The
+  # instance dir and the distro's own disk stand outside
+  # the data disk and survive; images, containers, and
+  # named volumes do not — that loss is the tier's
+  # definition, and the BEGIN line names it. Returns 0
+  # when the stack stands back up with the fresh disk
+  # under the trigger.
+  local data="" p
+  for p in $files; do
+    [ "${p##*/}" = "docker_data.vhdx" ] && data="$p"
+  done
+  if [ -z "$data" ]; then
+    say "WARN PURGE-UNAVAILABLE no docker_data.vhdx among the estate's data files; nothing removed"
+    return 1
+  fi
+  local before; before=$(size_b "$data")
+  say "WARN PURGE-BEGIN file=${data##*/} size_b=${before} (all images, containers, and named volumes die with the data disk; the instance dir and the distro disk survive)"
+  powershell.exe -NoProfile -Command "Stop-Process -Name 'Docker Desktop' -Force -ErrorAction SilentlyContinue" 2>&1 | log_lines || true
+  wsl.exe --shutdown 2>&1 | log_lines || true
+  sleep 5
+  if [ -f "$data" ]; then
+    rm -f "$data" 2>&1 | log_lines || true
+  fi
+  if [ -f "$data" ]; then
+    say "WARN PURGE-FAILED file=${data##*/} still stands after the shutdown (a holder remains); nothing else attempted"
+    return 1
+  fi
+  say "INFO PURGE-DELETED file=${data##*/} freed_b=${before}"
+  if [ "$RESTART_STACK" = "1" ]; then
+    start_stack "purge"
+  else
+    say "INFO RESTART-SKIPPED reason=config restart_stack=0"
+    say "WARN PURGE-END state=$(stack_face) (stack restart configured off; Desktop recreates the data disk on its next start)"
+    return 1
+  fi
+  local after=0
+  [ -f "$data" ] && after=$(size_b "$data")
+  local back; back=$(stack_face)
+  say "INFO PURGE-END file=${data##*/} size_b=${after} was_b=${before} state=${back}"
+  [ "$back" = "up" ] && [ $(( after / 1024 / 1024 / 1024 )) -lt "$TRIGGER_GB" ]
+}
+
 escalation_reclaim() {
   # The escalation act, gated on the venue's configured
   # reclaim set: reclaim actively under clean-session
@@ -575,6 +636,25 @@ echo "$total"'
     state_set ESCALATED 0
     return 0
   fi
+  case " $RECLAIM_SET " in
+    *" purge "*)
+      # The last tier: the state survived prune, discard,
+      # and compact — remove the data itself and let
+      # Desktop recreate it clean, then rebuild the stack.
+      if purge_data; then
+        # The faces are re-measured: the purge replaced
+        # the data disk after afaces was taken.
+        afaces=""
+        for p in $files; do
+          afaces="$afaces ${p##*/}_gb=$(size_gb "$p")"
+        done
+        say "INFO ESCALATION-RECLAIMED$afaces removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB} purge=done"
+        state_set NOPROGRESS 0
+        state_set ESCALATED 0
+        return 0
+      fi
+      ;;
+  esac
   say "WARN ESCALATION-EXHAUSTED$afaces trigger_gb=${TRIGGER_GB}; removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB}; remaining: guest_df=$(guest_df_face) docker_df: $(docker_df_face) — this state survived real reclamation and is reported upward on this line"
   state_set ESCALATED 1
   return 1

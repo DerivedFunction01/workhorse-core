@@ -316,7 +316,14 @@ and the container overlay the host's.
   bound where the loop reclaims actively under
   clean-session disposability (as configured by
   `host-trim.conf`'s reclaim set) before any state is
-  reported upward. A compact stops Docker Desktop, shuts
+  reported upward; when the set names purge, the
+  escalation's last tier deletes docker_data.vhdx
+  itself with the estate stopped and lets Docker
+  Desktop recreate it clean (the CLI form of
+  Troubleshoot -> Clean / Purge data), then rebuilds
+  the instance stack from its own compose — the
+  instance dir and the distro's own disk survive, the
+  images, containers, and named volumes do not. A compact stops Docker Desktop, shuts
   WSL down to release the file, compacts from Windows
   (Optimize-VHD, diskpart fallback), restarts the engine
   and the stack, and logs the file's size before and
