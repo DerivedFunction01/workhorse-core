@@ -3,9 +3,11 @@
 # Windows — OUTSIDE WSL, on purpose (owner's form,
 # 2026-12-12): when Docker/WSL dies from consuming the
 # disk, an in-WSL trimmer dies with it; this script stands
-# on the Windows side and still sees the whole estate. It
-# wraps the same acts as the kit's in-form trim
-# (template/trim-vhdx.sh) from the other side of the glass:
+# on the Windows side and still sees the whole estate.
+# This script is the estate's ONE trim loop (owner
+# ruling): the in-WSL template form is retired, setup.sh
+# installs no second loop, and any in-WSL piece this
+# loop needs is invoked by it, never scheduled apart.
 #
 #   1. MEASURE — the backend data files' physical sizes:
 #      Docker Desktop's docker_data.vhdx and the WSL
@@ -36,6 +38,37 @@
 #      COMPACTED / PRUNED / RESTART-DECIDED / STACK-UP /
 #      TRIM-END, with sizes before and after read from
 #      the files themselves.
+#
+# THE TRIM DECISION (owner ruling, the cure this loop
+# carries): a compact is decided on a guest-side reclaim,
+# never on cadence or size alone. Before any compact the
+# loop reclaims inside the guest (docker system prune —
+# never volumes — plus the configured discard pass,
+# DISCARD_CMD) and compacts only when the reclaim clears
+# the floor (RECLAIM_FLOOR_MB): the guest's discarded
+# blocks are the only space a compact can win, and a
+# pass that wins nothing shuts nothing down. Consecutive
+# no-win and no-shrink passes count in state; at the
+# bound (MAX_NOPROGRESS) the state escalates — and the
+# escalation ACTS: it reclaims actively under
+# clean-session disposability (the backend data is
+# disposable state; what a job needs is re-planted or
+# re-fetched, not preserved) through the faces
+# RECLAIM_SET names (containers, images, builder,
+# volumes, runtrees), discards again, and compacts once.
+# Only a state that survives that reclamation is
+# reported (ESCALATION-EXHAUSTED, with what was removed
+# and what remains) and latched to a stand-down. The
+# escalation is configuration-gated: RECLAIM_SET standing
+# empty in host-trim.conf leaves it inert — the bound
+# reports ESCALATION-NOT-CONFIGURED and no aggressive
+# act runs; nothing here is default-on. The decision
+# governs passes where the stack stands up; a dead-stack
+# pass is the recovery cycle below, whose compact (when
+# size also triggers) has no guest to reclaim from and
+# stands outside the floor. Every log line carries a
+# timestamp — the loop's own lines and the output of the
+# acts it runs alike.
 #
 # CONFIG AND STATE live beside the script on the Windows
 # side — nothing about timing or targets is read from
@@ -137,6 +170,11 @@ CONSUMER_KEEP_DAYS=$(cfg CONSUMER_KEEP_DAYS 7)
 EXTRA_CONSUMERS=$(cfg EXTRA_CONSUMERS "")
 VHDX_EXTRA=$(cfg VHDX_FILES "")
 RESTART_STACK=$(cfg RESTART_STACK 1)
+RECLAIM_FLOOR_MB=$(cfg RECLAIM_FLOOR_MB 1024)
+MAX_NOPROGRESS=$(cfg MAX_NOPROGRESS 3)
+RECLAIM_SET=$(cfg RECLAIM_SET "")
+DISCARD_CMD=$(cfg DISCARD_CMD "")
+RUNS_KEEP_HOURS=$(cfg RUNS_KEEP_HOURS 24)
 # No default: the instance folder is this deployment's
 # own fact, carried by the config (the environment is
 # the test seam) — with no config standing, the first
@@ -158,6 +196,14 @@ DOCKER_DESKTOP_EXE_CFG=$(cfg DOCKER_DESKTOP_EXE "")
 LOG=$(cfg LOG_FILE "$DIR/host-trim.log")
 
 log() { echo "$(date -Is) $*" >> "$LOG"; }
+# Act output rides the log through here, so every line
+# it writes carries a timestamp like the loop's own.
+log_lines() {
+  local line
+  while IFS= read -r line; do
+    log "$line"
+  done
+}
 # A detached loop's stdout rides to the log already; say
 # speaks to the terminal only in the foreground forms.
 say() { log "$*"; [ -n "${HOST_TRIM_DETACHED:-}" ] || echo "$*"; }
@@ -184,12 +230,16 @@ write_state() {
   # earned while the CLI stood up, spent by later
   # dead-stack cycles.
   local captured; captured=$(state_value DOCKER_DESKTOP_EXE_CAPTURED)
+  local np; np=$(state_value NOPROGRESS)
+  local esc; esc=$(state_value ESCALATED)
   {
     echo "LAST_RUN_EPOCH=$(date +%s)"
     echo "LAST_RUN=$(date -Is)"
     echo "LAST_ACTION=$1"
     echo "LAST_SIZES=$2"
     [ -n "$captured" ] && echo "DOCKER_DESKTOP_EXE_CAPTURED=$captured"
+    [ -n "$np" ] && echo "NOPROGRESS=$np"
+    [ -n "$esc" ] && echo "ESCALATED=$esc"
   } > "$STATE_FILE"
 }
 state_set() {
@@ -324,12 +374,12 @@ start_stack() {
   # location) is the fallback for when the CLI form is
   # unavailable; START-FAILED stands only when both are.
   if command -v docker >/dev/null 2>&1; then
-    docker desktop start >> "$LOG" 2>&1 || true
+    docker desktop start 2>&1 | log_lines || true
   else
     local exe; exe=$(desktop_exe)
     if [ -n "$exe" ]; then
       local win_exe; win_exe=$(winpath "$exe")
-      powershell.exe -NoProfile -Command "Start-Process '$win_exe'" >> "$LOG" 2>&1 || true
+      powershell.exe -NoProfile -Command "Start-Process '$win_exe'" 2>&1 | log_lines || true
     else
       say "ERROR START-FAILED cli=absent exe=unknown"
     fi
@@ -343,7 +393,7 @@ start_stack() {
     sleep 10
   done
   if [ -n "$d" ]; then
-    timeout 120 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose up -d" >> "$LOG" 2>&1 || true
+    timeout 120 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose up -d" 2>&1 | log_lines || true
   fi
   local back; back=$(stack_face)
   if [ "$back" = "up" ]; then
@@ -358,7 +408,11 @@ compact_one() {
   # file released (WSL shut down — the caller did) and
   # elevation on the Windows side.
   local p="$1" w; w=$(winpath "$p")
-  if powershell.exe -NoProfile -Command "if (Get-Command Optimize-VHD -ErrorAction SilentlyContinue) { Optimize-VHD -Path '$w' -Mode Full; exit 0 } else { exit 3 }" >> "$LOG" 2>&1; then
+  local ps_out ps_rc
+  ps_out=$(powershell.exe -NoProfile -Command "if (Get-Command Optimize-VHD -ErrorAction SilentlyContinue) { Optimize-VHD -Path '$w' -Mode Full; exit 0 } else { exit 3 }" 2>&1)
+  ps_rc=$?
+  [ -n "$ps_out" ] && printf '%s\n' "$ps_out" | log_lines
+  if [ "$ps_rc" -eq 0 ]; then
     log "INFO COMPACT method=optimize-vhd result=ok path=$p"
     return 0
   fi
@@ -370,9 +424,169 @@ compact_one() {
     echo "detach vdisk"
     echo "exit"
   } > "$dp"
-  powershell.exe -NoProfile -Command "Start-Process diskpart -ArgumentList '/s \"$(winpath "$dp")\"' -Verb RunAs -Wait" >> "$LOG" 2>&1 || true
+  powershell.exe -NoProfile -Command "Start-Process diskpart -ArgumentList '/s \"$(winpath "$dp")\"' -Verb RunAs -Wait" 2>&1 | log_lines || true
   rm -f "$dp"
   log "INFO COMPACT method=diskpart result=attempted path=$p"
+}
+
+# --- the trim decision (the cure) -------------------------
+prune_mb_of() {
+  # The MB figure one prune face reports, 0 when it
+  # reports nothing reclaimable.
+  local out mb
+  out=$("$@" 2>/dev/null || true)
+  mb=$(echo "$out" | grep -oP 'reclaimed space: \K[0-9.]+(GB|MB|KB|B)' | tail -1 | awk '{
+    v=$0; u=v; gsub(/[0-9.]/,"",u); gsub(/[^0-9.]/,"",v)
+    if (u=="GB") print int(v*1024); else if (u=="KB") print int(v/1024); else if (u=="B") print 0; else print int(v)
+  }' || true)
+  case "$mb" in *[!0-9]*|"") mb=0 ;; esac
+  echo "$mb"
+}
+
+guest_df_face() {
+  local d; d=$(distro)
+  [ -n "$d" ] || { echo unavailable; return; }
+  local f; f=$(timeout 30 wsl.exe -d "$d" -- df -h / 2>/dev/null | tr -d '\r' | tail -1 | awk '{print $2"/"$3"/"$4}')
+  echo "${f:-unavailable}"
+}
+
+docker_df_face() {
+  local f; f=$(docker system df 2>/dev/null | awk 'NR>1 {printf "%s=%s/%s ", tolower($1), $4, $3}')
+  echo "${f:-unavailable}"
+}
+
+run_discard() {
+  # The host-configured discard pass, inside the distro
+  # (DISCARD_CMD names the act for the host's topology —
+  # an fstrim form); its output rides the log stamped.
+  [ -n "$DISCARD_CMD" ] || return 0
+  local d; d=$(distro)
+  log "INFO DISCARD cmd=$DISCARD_CMD"
+  [ -n "$d" ] && timeout 120 wsl.exe -d "$d" -- bash -c "$DISCARD_CMD" 2>&1 | log_lines || true
+}
+
+guest_reclaim() {
+  # The pre-compact reclaim: prune the engine estate
+  # that carries no state (never volumes), then the
+  # configured discard. Echoes the reclaimed MB.
+  local mb; mb=$(prune_mb_of docker system prune -f)
+  run_discard
+  echo "$mb"
+}
+
+trim_act() {
+  # The act itself, shared by the ordinary cycle and
+  # the escalation: clean shutdown of the whole estate
+  # from Windows, compact each data file, prune the
+  # named consumers, restart. Sets TOTAL_SHRINK_MB.
+  powershell.exe -NoProfile -Command "Stop-Process -Name 'Docker Desktop' -Force -ErrorAction SilentlyContinue" 2>&1 | log_lines || true
+  wsl.exe --shutdown 2>&1 | log_lines || true
+  sleep 5
+  TOTAL_SHRINK_MB=0
+  local before after p
+  for p in $files; do
+    before=$(size_b "$p")
+    compact_one "$p"
+    after=$(size_b "$p")
+    TOTAL_SHRINK_MB=$(( TOTAL_SHRINK_MB + (before - after) / 1024 / 1024 ))
+    say "INFO COMPACTED file=${p##*/} size_b=${after} was_b=${before} shrink_mb=$(( (before - after) / 1024 / 1024 ))"
+  done
+  for p in $EXTRA_CONSUMERS; do
+    if [ -d "$p" ]; then
+      before=$(path_kb "$p")
+      find "$p" -mindepth 1 -maxdepth 1 -mtime "+$CONSUMER_KEEP_DAYS" -exec rm -rf {} + 2>/dev/null || true
+      after=$(path_kb "$p")
+      say "INFO PRUNED file=${p##*/} size_k=${after} was_k=${before} keep_days=${CONSUMER_KEEP_DAYS}"
+    fi
+  done
+  if [ "$RESTART_STACK" = "1" ]; then
+    start_stack "$reason"
+  else
+    say "INFO RESTART-SKIPPED reason=config restart_stack=0"
+  fi
+  say "INFO TRIM-END state=$(stack_face)"
+}
+
+escalation_reclaim() {
+  # The escalation act, gated on the venue's configured
+  # reclaim set: reclaim actively under clean-session
+  # disposability through the faces RECLAIM_SET names,
+  # discard again, then one compact (trim_act). Returns
+  # 0 when the estate ends under the trigger or the
+  # compact shrank past the floor; 1 when the state
+  # survives, reported on the EXHAUSTED line with what
+  # was removed and what remains.
+  if [ -z "$RECLAIM_SET" ]; then
+    say "WARN ESCALATION-NOT-CONFIGURED trigger_gb=${TRIGGER_GB} reclaim_set=empty; the over-threshold state is reported on this line and no aggressive act runs"
+    state_set ESCALATED 1
+    return 1
+  fi
+  say "INFO ESCALATION-BEGIN trigger_gb=${TRIGGER_GB} reclaim_set=$RECLAIM_SET posture=clean-session-disposable"
+  local c_mb=0 i_mb=0 b_mb=0 v_mb=0 t_mb=0 face
+  for face in $RECLAIM_SET; do
+    case "$face" in
+      containers) c_mb=$(prune_mb_of docker container prune -f) ;;
+      images) i_mb=$(prune_mb_of docker image prune -a -f) ;;
+      builder) b_mb=$(prune_mb_of docker builder prune -a -f) ;;
+      volumes) v_mb=$(prune_mb_of docker volume prune -f) ;;
+    esac
+  done
+  say "INFO ESCALATION-PRUNE containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb}"
+  case " $RECLAIM_SET " in
+    *" runtrees "*)
+      local d; d=$(distro)
+      if [ -n "$d" ]; then
+        local guest_script='keep_h="$1"
+total=0
+for root in "$HOME/runs" "$HOME/runs-archive"; do
+  [ -d "$root" ] || continue
+  for dd in "$root"/*/; do
+    [ -d "$dd" ] || continue
+    newest=$(find "$dd" -type f -printf "%T@\n" 2>/dev/null | sort -rn | head -1 || true)
+    [ -n "$newest" ] || newest=0
+    now=$(date +%s)
+    age_h=$(awk -v a="$now" -v b="$newest" "BEGIN {print int((a-b)/3600)}")
+    if [ "$age_h" -ge "$keep_h" ]; then
+      sz=$(du -sm "$dd" 2>/dev/null | cut -f1 || echo 0)
+      rm -rf "$dd"
+      total=$(( total + sz ))
+    fi
+  done
+done
+echo "$total"'
+        t_mb=$(printf '%s' "$guest_script" | timeout 120 wsl.exe -d "$d" -- bash -s -- "$RUNS_KEEP_HOURS" 2>/dev/null | tr -d '\r' | tail -1 || true)
+        case "$t_mb" in *[!0-9]*|"") t_mb=0 ;; esac
+      fi
+      ;;
+  esac
+  say "INFO ESCALATION-RUNTREES removed_mb=${t_mb} keep_hours=${RUNS_KEEP_HOURS}"
+  say "INFO ESCALATION-DF$faces guest_df=$(guest_df_face) docker_df: $(docker_df_face)"
+  run_discard
+  trim_act
+  local max_gb=0 g p afaces=""
+  for p in $files; do
+    g=$(size_gb "$p")
+    afaces="$afaces ${p##*/}_gb=${g}"
+    [ "$g" -gt "$max_gb" ] && max_gb=$g
+  done
+  if [ "$max_gb" -lt "$TRIGGER_GB" ] || [ "$TOTAL_SHRINK_MB" -ge "$RECLAIM_FLOOR_MB" ]; then
+    say "INFO ESCALATION-RECLAIMED$afaces removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB}"
+    state_set NOPROGRESS 0
+    state_set ESCALATED 0
+    return 0
+  fi
+  say "WARN ESCALATION-EXHAUSTED$afaces trigger_gb=${TRIGGER_GB}; removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB}; remaining: guest_df=$(guest_df_face) docker_df: $(docker_df_face) — this state survived real reclamation and is reported upward on this line"
+  state_set ESCALATED 1
+  return 1
+}
+
+count_nowin() {
+  local np; np=$(state_value NOPROGRESS)
+  np=$(( ${np:-0} + 1 ))
+  state_set NOPROGRESS "$np"
+  if [ "$np" -ge "$MAX_NOPROGRESS" ]; then
+    escalation_reclaim || true
+  fi
 }
 
 one_pass() {
@@ -418,6 +632,9 @@ one_pass() {
   if [ "$due" -eq 0 ] && [ "$state" = "up" ]; then
     log "INFO CHECK state=up$faces consumers=${cfaces:-none} trigger_gb=${TRIGGER_GB}"
     write_state "check-ok" "$faces"
+    # Below trigger: the no-progress accounting clears.
+    state_set NOPROGRESS 0
+    state_set ESCALATED 0
     return 0
   fi
   local reason="threshold"
@@ -441,39 +658,43 @@ one_pass() {
     write_state "recover-$state" "$faces"
     return 0
   fi
-  say "INFO TRIM-BEGIN reason=$reason$faces trigger_gb=${TRIGGER_GB}"
-
-  # Clean shutdown of the whole estate, from Windows.
-  powershell.exe -NoProfile -Command "Stop-Process -Name 'Docker Desktop' -Force -ErrorAction SilentlyContinue" >> "$LOG" 2>&1 || true
-  wsl.exe --shutdown >> "$LOG" 2>&1 || true
-  sleep 5
-
-  local before after
-  for p in $files; do
-    before=$(size_b "$p")
-    compact_one "$p"
-    after=$(size_b "$p")
-    say "INFO COMPACTED file=${p##*/} size_b=${after} was_b=${before} shrink_mb=$(( (before - after) / 1024 / 1024 ))"
-  done
-
-  # The other consumers: prune named directories of
-  # entries older than the keep window (files are
-  # measured only — their trim is their owner's form).
-  for p in $EXTRA_CONSUMERS; do
-    if [ -d "$p" ]; then
-      before=$(path_kb "$p")
-      find "$p" -mindepth 1 -maxdepth 1 -mtime "+$CONSUMER_KEEP_DAYS" -exec rm -rf {} + 2>/dev/null || true
-      after=$(path_kb "$p")
-      say "INFO PRUNED file=${p##*/} size_k=${after} was_k=${before} keep_days=${CONSUMER_KEEP_DAYS}"
+  # Due with the stack up: the trim decision governs.
+  # The reclaim runs first, while the guest stands; a
+  # compact is decided only on a reclaim at or past the
+  # floor, and a pass that wins nothing shuts nothing
+  # down — it counts toward the escalation bound.
+  if [ "$state" = "up" ]; then
+    if [ "$(state_value ESCALATED)" = "1" ]; then
+      say "INFO STAND-DOWN$faces noprogress=$(state_value NOPROGRESS) (escalated; an operator act or a below-trigger pass resets)"
+      write_state "stand-down" "$faces"
+      return 0
     fi
-  done
-
-  if [ "$RESTART_STACK" = "1" ]; then
-    start_stack "$reason"
-  else
-    say "INFO RESTART-SKIPPED reason=config restart_stack=0"
+    local reclaim_mb; reclaim_mb=$(guest_reclaim)
+    if [ "$reclaim_mb" -lt "$RECLAIM_FLOOR_MB" ]; then
+      say "INFO NO-WIN$faces reclaim_mb=${reclaim_mb} floor_mb=${RECLAIM_FLOOR_MB} noprogress=$(( $(state_value NOPROGRESS) + 1 )); stack untouched"
+      count_nowin
+      write_state "no-win" "$faces"
+      return 0
+    fi
+    say "INFO TRIM-BEGIN reason=$reason$faces trigger_gb=${TRIGGER_GB} reclaim_mb=${reclaim_mb} guest_df=$(guest_df_face) docker_df: $(docker_df_face)"
+    trim_act
+    if [ "$TOTAL_SHRINK_MB" -ge "$RECLAIM_FLOOR_MB" ]; then
+      write_state "trim-$reason" "$faces"
+      state_set NOPROGRESS 0
+      state_set ESCALATED 0
+    else
+      say "INFO COMPACT-NO-SHRINK shrink_mb=${TOTAL_SHRINK_MB} floor_mb=${RECLAIM_FLOOR_MB} reclaim_mb=${reclaim_mb} noprogress=$(( $(state_value NOPROGRESS) + 1 ))"
+      count_nowin
+      write_state "trim-$reason" "$faces"
+    fi
+    return 0
   fi
-  say "INFO TRIM-END state=$(stack_face)"
+  # Due with a dead stack: the standing form — the
+  # shutdown faces are no-ops on a down estate, the
+  # compact proceeds (no guest stands to reclaim from),
+  # and start_stack is the recovery.
+  say "INFO TRIM-BEGIN reason=$reason$faces trigger_gb=${TRIGGER_GB}"
+  trim_act
   write_state "trim-$reason" "$faces"
 }
 
@@ -513,6 +734,11 @@ form_conf() {
     echo "EXTRA_CONSUMERS=$EXTRA_CONSUMERS"
     echo "VHDX_FILES=$VHDX_EXTRA"
     echo "RESTART_STACK=$RESTART_STACK"
+    echo "RECLAIM_FLOOR_MB=$RECLAIM_FLOOR_MB"
+    echo "MAX_NOPROGRESS=$MAX_NOPROGRESS"
+    echo "RECLAIM_SET=$RECLAIM_SET"
+    echo "DISCARD_CMD=$DISCARD_CMD"
+    echo "RUNS_KEEP_HOURS=$RUNS_KEEP_HOURS"
     echo "INSTANCE_WSL=$INSTANCE_WSL"
     echo "DISTRO=$DISTRO_CFG"
     echo "DOCKER_DESKTOP_EXE=$DOCKER_DESKTOP_EXE_CFG"
