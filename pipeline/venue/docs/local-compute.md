@@ -360,8 +360,10 @@ and the container overlay the host's.
   hours, quiet staging roots drop outright, and the sweep
   issues fstrim so freed blocks are released to the file
   for the next compact. host-trim is self-contained on
-  the Windows side: `host-trim.conf` beside it (shape:
-  `host-trim.conf.example`) carries the interval, trigger,
+  the Windows side: `host-trim-reclaim.sh` beside it (the
+  sourced act half — the pair is the plant; a plant
+  without it refuses by name) and `host-trim.conf` beside
+  it (shape: `host-trim.conf.example`) carries the interval, trigger,
   extra data files, the other consumers it measures and
   prunes, the log location, and the restart targets, and
   `host-trim.state` carries the last run's epoch, action,
