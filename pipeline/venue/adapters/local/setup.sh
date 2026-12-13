@@ -171,6 +171,12 @@ if [ -n "$GH_KEY_FILE" ]; then
   cp "$GH_KEY_FILE" "$TARGET/id_venue"
   chmod 600 "$TARGET/id_venue"
 fi
+if [ ! -s "$TARGET/id_venue" ]; then
+  echo "WARNING: no GitHub key stands at $TARGET/id_venue — this" >&2
+  echo "instance will run WITHOUT clone auth (jobs that clone from" >&2
+  echo "GitHub will fail). Supply it once with --github-key-file" >&2
+  echo "<path>; setup preserves it on every later run." >&2
+fi
 
 # Non-readable form for the installing checkout's own venue
 # script population — the adapters' job trees and the venue
