@@ -11,68 +11,129 @@
 #      Docker Desktop's docker_data.vhdx and the WSL
 #      distro's own ext4.vhdx (the instance folder the
 #      guard logs lives inside that one, so compacting it
-#      IS the folder's trim from this side). Both are
-#      found by glob under the user's profile; HOST_TRIM_
-#      VHDX names extra files, one per line is not needed —
-#      space-separated, Git Bash paths.
-#   2. ACT — at or past HOST_TRIM_TRIGGER_GB (default 120)
-#      on either file, or whenever the stack reads crashed
-#      or stopped (Docker Desktop absent, WSL down, or the
-#      engine unreachable): shut Docker/WSL down cleanly,
-#      compact each file (Optimize-VHD when the Hyper-V
-#      module stands, else diskpart's compact vdisk), then
-#      restart Docker Desktop, wait for the engine, and
-#      bring the venue stack back up in its instance dir.
-#   3. LOG — host-trim.log beside this script, guard-style:
-#      CHECK / DEFER / TRIM-BEGIN / COMPACT / TRIM-END /
-#      RECOVER lines with each file's size before and
-#      after. The shrink is read from the files themselves.
+#      IS the folder's trim from this side), plus every
+#      consumer the config names.
+#   2. ACT — at or past the trigger on either data file,
+#      or whenever the stack reads crashed or stopped
+#      (Docker Desktop absent, WSL down, or the engine
+#      unreachable): shut Docker/WSL down cleanly, compact
+#      each data file (Optimize-VHD when the Hyper-V
+#      module stands, else diskpart's compact vdisk),
+#      prune the named consumer directories, then restart
+#      Docker Desktop, wait for the engine, and bring the
+#      venue stack back up in its instance dir.
+#   3. LOG — guard-style lines (CHECK / SKIP / TRIM-BEGIN /
+#      COMPACTED / PRUNED / TRIM-END) with sizes before
+#      and after, read from the files themselves.
+#
+# CONFIG AND STATE live beside the script on the Windows
+# side — nothing about timing or targets is read from
+# WSL-side config. host-trim.conf (shape:
+# host-trim.conf.example in this repo) carries the
+# interval, the trigger, extra data files, the other
+# consumers, the log location, and the restart targets.
+# host-trim.state (written by the script) carries the
+# last run's epoch, action, and sizes: an invocation
+# inside the configured interval is a logged SKIP, so
+# the cadence is the config's whether Task Scheduler
+# fires the script every minute or a loop drives it.
 #
 # Run forms (one script, his choice):
-#   host-trim.sh --once          one measure (+ act if due)
-#   host-trim.sh --loop [mins]   repeat the check (default
-#                                15) in this Git Bash window
+#   host-trim.sh [--once] [--force]   one pass; --force
+#                                bypasses the cadence gate
+#   host-trim.sh --loop          repeat at the config's
+#                                interval in this window
 #   Task Scheduler: program bash.exe of the Git Bash
-#   install, arguments this script's path + --once, every
-#   15 minutes, "run with highest privileges" (compaction
-#   needs elevation; an interactive run takes the UAC
-#   prompt at act time).
-#
-# Config (environment): HOST_TRIM_TRIGGER_GB,
-# HOST_TRIM_DISTRO (the venue's WSL distro name; default:
-# the first listed by wsl -l -q), HOST_TRIM_INSTANCE
-# (the instance dir inside the distro, default ~/instance),
-# HOST_TRIM_VHDX (extra data files to measure/compact).
+#   install, arguments this script's path + --once, on
+#   any frequent schedule, "run with highest privileges"
+#   (compaction needs elevation; an interactive run takes
+#   the UAC prompt at act time).
 set -u
 
 MODE="once"
-INTERVAL_MIN=15
-case "${1:-}" in
-  --once) MODE="once" ;;
-  --loop) MODE="loop"; INTERVAL_MIN="${2:-15}" ;;
-  --help|-h)
-    echo "usage: host-trim.sh [--once | --loop [minutes]]"
-    exit 0
-    ;;
-  "") MODE="once" ;;
-  *)
-    echo "host-trim: unexpected argument: $1" >&2
-    echo "usage: host-trim.sh [--once | --loop [minutes]]" >&2
-    exit 2
-    ;;
-esac
+FORCE=0
+for arg in "$@"; do
+  case "$arg" in
+    --once) MODE="once" ;;
+    --loop) MODE="loop" ;;
+    --force) FORCE=1 ;;
+    --help|-h)
+      echo "usage: host-trim.sh [--once | --loop] [--force]"
+      exit 0
+      ;;
+    *)
+      echo "host-trim: unexpected argument: $arg" >&2
+      echo "usage: host-trim.sh [--once | --loop] [--force]" >&2
+      exit 2
+      ;;
+  esac
+done
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-LOG="$DIR/host-trim.log"
-TRIGGER_GB="${HOST_TRIM_TRIGGER_GB:-120}"
-# The venue instance lives in the WSL distro; its path
-# there, for the stack restart:
-INSTANCE_WSL="${HOST_TRIM_INSTANCE_WSL:-~/instance}"
+CONF="$DIR/host-trim.conf"
+STATE_FILE="$DIR/host-trim.state"
+
+# conf_value KEY — the config's value for KEY, or empty.
+conf_value() {
+  [ -f "$CONF" ] || return 0
+  grep -oP "^$1=\\K.*" "$CONF" 2>/dev/null | tail -1 | tr -d '\r'
+}
+# cfg KEY DEFAULT — environment wins, then the config,
+# then the default (the environment is the test seam; the
+# config is the owner's surface).
+cfg() {
+  local env_v="${!1:-}"
+  if [ -n "$env_v" ]; then
+    echo "$env_v"
+    return
+  fi
+  local conf_v; conf_v=$(conf_value "$1")
+  if [ -n "$conf_v" ]; then
+    echo "$conf_v"
+  else
+    echo "$2"
+  fi
+}
+
+INTERVAL_MINUTES=$(cfg INTERVAL_MINUTES 15)
+TRIGGER_GB=$(cfg TRIGGER_GB 120)
+CONSUMER_KEEP_DAYS=$(cfg CONSUMER_KEEP_DAYS 7)
+EXTRA_CONSUMERS=$(cfg EXTRA_CONSUMERS "")
+VHDX_EXTRA=$(cfg VHDX_FILES "")
+RESTART_STACK=$(cfg RESTART_STACK 1)
+INSTANCE_WSL=$(cfg INSTANCE_WSL ~/instance)
+DISTRO_CFG=$(cfg DISTRO "")
+DOCKER_DESKTOP_EXE=$(cfg DOCKER_DESKTOP_EXE "/c/Program Files/Docker/Docker/Docker Desktop.exe")
+LOG=$(cfg LOG_FILE "$DIR/host-trim.log")
 
 log() { echo "$(date -Is) $*" >> "$LOG"; }
 say() { echo "$*"; log "$*"; }
 
 winpath() { cygpath -w "$1"; }
+size_gb() { local b; b=$(stat -c %s "$1" 2>/dev/null || echo 0); echo $(( b / 1024 / 1024 / 1024 )); }
+size_b() { stat -c %s "$1" 2>/dev/null || echo 0; }
+path_kb() {
+  if [ -d "$1" ]; then
+    du -sk "$1" 2>/dev/null | cut -f1
+  else
+    echo $(( $(size_b "$1") / 1024 ))
+  fi
+}
+
+# --- state -------------------------------------------------
+state_value() {
+  [ -f "$STATE_FILE" ] || return 0
+  grep -oP "^$1=\\K.*" "$STATE_FILE" 2>/dev/null | tail -1
+}
+write_state() {
+  # $1 = action, $2 = sizes face
+  {
+    echo "LAST_RUN_EPOCH=$(date +%s)"
+    echo "LAST_RUN=$(date -Is)"
+    echo "LAST_ACTION=$1"
+    echo "LAST_SIZES=$2"
+  } > "$STATE_FILE"
+}
 
 discover_vhdx() {
   local found=""
@@ -82,18 +143,15 @@ discover_vhdx() {
            /c/Users/*/AppData/Local/Packages/*Debian*/LocalState/ext4.vhdx; do
     [ -f "$p" ] && found="$found $p"
   done
-  if [ -n "${HOST_TRIM_VHDX:-}" ]; then
-    found="$found $HOST_TRIM_VHDX"
+  if [ -n "$VHDX_EXTRA" ]; then
+    found="$found $VHDX_EXTRA"
   fi
   echo "$found"
 }
 
-size_gb() { local b; b=$(stat -c %s "$1" 2>/dev/null || echo 0); echo $(( b / 1024 / 1024 / 1024 )); }
-size_b() { stat -c %s "$1" 2>/dev/null || echo 0; }
-
 distro() {
-  if [ -n "${HOST_TRIM_DISTRO:-}" ]; then
-    echo "$HOST_TRIM_DISTRO"
+  if [ -n "$DISTRO_CFG" ]; then
+    echo "$DISTRO_CFG"
     return
   fi
   wsl.exe -l -q 2>/dev/null | tr -d '\0\r' | head -1
@@ -141,9 +199,26 @@ compact_one() {
 }
 
 one_pass() {
+  # Cadence gate: the config's interval binds every
+  # driver. A loop pass is its own cadence (it sleeps the
+  # interval), so the gate binds one-shot invocations.
+  if [ "$MODE" = "once" ] && [ "$FORCE" -eq 0 ]; then
+    local last; last=$(state_value LAST_RUN_EPOCH)
+    if [ -n "$last" ]; then
+      local now age
+      now=$(date +%s)
+      age=$(( now - last ))
+      if [ "$age" -lt $(( INTERVAL_MINUTES * 60 )) ]; then
+        say "SKIP cadence (last run ${age}s ago, interval ${INTERVAL_MINUTES}m)"
+        return 0
+      fi
+    fi
+  fi
+
   local files; files=$(discover_vhdx)
   if [ -z "${files// /}" ]; then
     say "CHECK no vhdx found (Docker/WSL data files absent)"
+    write_state "check-none" "none"
     return 0
   fi
   local state; state=$(stack_state)
@@ -154,12 +229,17 @@ one_pass() {
     faces="$faces ${p##*/}=${g}G"
     [ "$g" -ge "$TRIGGER_GB" ] && due=1
   done
+  local cfaces=""
+  for p in $EXTRA_CONSUMERS; do
+    [ -e "$p" ] && cfaces="$cfaces ${p##*/}=$(( $(path_kb "$p") / 1024 ))M"
+  done
   if [ "$due" -eq 0 ] && [ "$state" = "up" ]; then
-    log "CHECK ok$faces state=up trigger=${TRIGGER_GB}G"
+    log "CHECK ok$faces consumers:${cfaces:-none} state=up trigger=${TRIGGER_GB}G"
+    write_state "check-ok" "$faces"
     return 0
   fi
   local reason="threshold"
-  [ "$state" != "up" ] && reason="stack $state"
+  [ "$state" != "up" ] && reason="stack-$state"
   say "TRIM-BEGIN reason=$reason$faces trigger=${TRIGGER_GB}G"
 
   # Clean shutdown of the whole estate, from Windows.
@@ -175,27 +255,43 @@ one_pass() {
     say "COMPACTED ${p##*/} size=${after}B (was ${before}B, shrink $(( (before - after) / 1024 / 1024 ))M)"
   done
 
-  # Restart: Docker Desktop, engine wait, venue stack.
-  powershell.exe -NoProfile -Command "Start-Process 'C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe'" >> "$LOG" 2>&1 || true
-  local d; d=$(distro)
-  local i
-  for i in $(seq 1 30); do
-    if [ -n "$d" ] && timeout 30 wsl.exe -d "$d" -- docker info >/dev/null 2>&1; then
-      break
+  # The other consumers: prune named directories of
+  # entries older than the keep window (files are
+  # measured only — their trim is their owner's form).
+  for p in $EXTRA_CONSUMERS; do
+    if [ -d "$p" ]; then
+      before=$(path_kb "$p")
+      find "$p" -mindepth 1 -maxdepth 1 -mtime "+$CONSUMER_KEEP_DAYS" -exec rm -rf {} + 2>/dev/null || true
+      after=$(path_kb "$p")
+      say "PRUNED ${p##*/} size=${after}K (was ${before}K, entries older than ${CONSUMER_KEEP_DAYS}d)"
     fi
-    sleep 10
   done
-  if [ -n "$d" ]; then
-    timeout 120 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose up -d" >> "$LOG" 2>&1 || true
+
+  if [ "$RESTART_STACK" = "1" ]; then
+    local win_exe; win_exe=$(winpath "$DOCKER_DESKTOP_EXE")
+    powershell.exe -NoProfile -Command "Start-Process '$win_exe'" >> "$LOG" 2>&1 || true
+    local d; d=$(distro)
+    local i
+    for i in $(seq 1 30); do
+      if [ -n "$d" ] && timeout 30 wsl.exe -d "$d" -- docker info >/dev/null 2>&1; then
+        break
+      fi
+      sleep 10
+    done
+    if [ -n "$d" ]; then
+      timeout 120 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose up -d" >> "$LOG" 2>&1 || true
+    fi
   fi
   say "TRIM-END state=$(stack_state)"
+  write_state "trim-$reason" "$faces"
 }
 
 if [ "$MODE" = "loop" ]; then
-  say "LOOP start interval=${INTERVAL_MIN}m trigger=${TRIGGER_GB}G"
+  say "LOOP start interval=${INTERVAL_MINUTES}m trigger=${TRIGGER_GB}G"
   while true; do
     one_pass
-    sleep $(( INTERVAL_MIN * 60 ))
+    INTERVAL_MINUTES=$(cfg INTERVAL_MINUTES 15)
+    sleep $(( INTERVAL_MINUTES * 60 ))
   done
 else
   one_pass
