@@ -271,6 +271,7 @@ write_state() {
   local pks; pks=$(state_value PARK_SIG)
   local asg; asg=$(state_value ACTED_SIG)
   local urf; urf=$(state_value UPDATE_REFUSED)
+  local urs; urs=$(state_value UNREADABLE_SIG)
   {
     echo "LAST_RUN_EPOCH=$(date +%s)"
     echo "LAST_RUN=$(date -Is)"
@@ -283,6 +284,7 @@ write_state() {
     [ -n "$pks" ] && echo "PARK_SIG=$pks"
     [ -n "$asg" ] && echo "ACTED_SIG=$asg"
     [ -n "$urf" ] && echo "UPDATE_REFUSED=$urf"
+    [ -n "$urs" ] && echo "UNREADABLE_SIG=$urs"
   } > "$STATE_FILE"
 }
 state_set() {
@@ -347,21 +349,31 @@ containers_face() {
   # own compose ps: up (every service running, healthy
   # where a healthcheck is defined) | starting (running,
   # health not yet healthy) | down (a service not
-  # running, no services standing, or the read itself
-  # failed). This — never engine reachability — is the
-  # stack-up verdict's substance: an engine can answer
-  # while its containers were never started (hp-envy's
-  # first pass, 2026-12-13: the restart's compose leg
-  # died on a not-yet-existing daemon socket, was never
-  # re-driven, and the pass still closed state=up).
+  # running, or the venue-host service absent) |
+  # unreadable (the read itself failed or returned
+  # nothing the verdict can price). This — never engine
+  # reachability — is the stack-up verdict's substance:
+  # an engine can answer while its containers were never
+  # started (hp-envy's first pass, 2026-12-13: the
+  # restart's compose leg died on a not-yet-existing
+  # daemon socket, was never re-driven, and the pass
+  # still closed state=up). The venue-host service is
+  # the verdict's subject: the support service standing
+  # alone never reads up — a project whose venue-host
+  # was removed while its network sidecar kept running
+  # read up on the any-service form and stayed down
+  # unacted-on (the MSI specimen, 2026-12-13: compose ps
+  # showed only the sidecar, every CHECK closed state=up,
+  # and no actor owned the stack's liveness).
   local d; d=$(distro)
   [ -n "$d" ] || { echo "down"; return; }
   local out; out=$(timeout 30 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'" 2>/dev/null || true)
-  [ -n "$out" ] || { echo "down"; return; }
-  local svc state health seen=0
+  [ -n "$out" ] || { echo "unreadable"; return; }
+  local svc state health seen=0 venue_seen=0
   while read -r svc state health; do
     [ -n "$svc" ] || continue
     seen=$((seen+1))
+    [ "$svc" = "ubuntu" ] && venue_seen=1
     [ "$state" = "running" ] || { echo "down"; return; }
     if [ -n "$health" ] && [ "$health" != "healthy" ]; then
       echo "starting"
@@ -370,7 +382,7 @@ containers_face() {
   done <<EOF2
 $out
 EOF2
-  [ "$seen" -ge 1 ] && echo "up" || echo "down"
+  [ "$venue_seen" -eq 1 ] && echo "up" || echo "down"
 }
 
 stack_face() {
@@ -481,12 +493,28 @@ one_pass() {
     # dead.
     say "WARN FOUND-DEAD face=$state"
   fi
-  # The plain recovery cycle: an engine-down face with no
-  # size trigger is started, not trimmed — the loop cures
-  # the dead stack on its own cadence (the npipe
+  # The stack-liveness leg (owner commission,
+  # 2026-12-13): the loop owns the stack's liveness, not
+  # only its disk. Any non-up face with no size trigger
+  # is started, not trimmed — the loop cures the dead
+  # stack on its own cadence (the npipe
   # dockerDesktopLinuxEngine state the owner hit by hand
-  # is this face), with the full timeline and no compact.
-  if [ "$due" -eq 0 ] && { [ "$state" = "docker-absent" ] || [ "$state" = "engine-unreachable" ]; }; then
+  # is one face; a venue-host removed from its project
+  # while the sidecar kept running is another), with the
+  # full timeline and no compact, and no disk threshold
+  # anywhere in the decision. The unreadable face is
+  # the exception: the read itself is broken, a start
+  # attempt would price nothing, so it is reported once
+  # per standing signature and never looped on.
+  if [ "$state" = "unreadable" ]; then
+    if [ "$(state_value UNREADABLE_SIG)" != "$sig" ]; then
+      say "WARN STACK-UNREADABLE (the compose read prices nothing this pass; reported once until the measured state changes)"
+      state_set UNREADABLE_SIG "$sig"
+    fi
+    write_state "unreadable" "$faces"
+    return 0
+  fi
+  if [ "$due" -eq 0 ] && [ "$state" != "up" ] && [ "$state" != "starting" ]; then
     if [ "$RESTART_STACK" = "1" ]; then
       start_stack "$reason"
     else
