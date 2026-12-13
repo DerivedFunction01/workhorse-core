@@ -14,16 +14,19 @@ is the only criterion — no provenance, no held set, no
 name carve-outs. Within the containment half alone, the
 default branch itself and, locally, a branch checked out
 in a worktree stand mechanically (git refuses those);
-the cap phase in TestBranchCap ranks the whole
-population by tip activity: principal branches (the
-base; the remote's default) are structurally excluded
-from candidacy — derived from the repo at census, never
-a name list (test_worktree_trim_principal) — and a
-local branch blocked only by its checkout in a
-non-principal tree is a candidate together with its
-holding tree's disposition: the tree is archived and
-the copy drops in the same pass
-(test_worktree_trim_disposition).
+the cap phase in TestBranchCap ranks the
+landing-verified population by tip activity (the
+2026-12-12 verified-landing rule: a branch whose tip
+is not contained in the side's base is never cap
+material — TestBranchCapLandingRule): principal
+branches (the base; the remote's default) are
+structurally excluded from candidacy — derived from
+the repo at census, never a name list
+(test_worktree_trim_principal) — and a local branch
+blocked only by its checkout in a non-principal tree
+is a candidate together with its holding tree's
+disposition: the tree is archived and the copy drops
+in the same pass (test_worktree_trim_disposition).
 """
 
 import subprocess
@@ -167,18 +170,42 @@ class TestBranchCap(Fixture):
     not by name — see TestPrincipalBranches; a checked-out
     local branch is a candidate through its holding
     tree's disposition — see
-    test_worktree_trim_disposition."""
+    test_worktree_trim_disposition. Since the 2026-12-12
+    verified-landing rule, candidacy itself requires a
+    verified landing (tip contained in the side's base):
+    the cap fixtures below build their excess from
+    tip-equal branches — landed by position — where the
+    pre-cure fixtures used unlanded orphans, which now
+    stand as population the cap may not take (see
+    TestBranchCapLandingRule)."""
 
     def add_orphan(self, branch, epoch):
         """An unlanded branch with no standing worktree:
-        over-cap material the containment sweep must keep
-        and the cap phase alone may take."""
+        population the containment sweep keeps and —
+        under the verified-landing rule — the cap phase
+        may not take either."""
         path = self.add_tree(
             f"repo-a-{branch.replace('/', '-')}-wt", branch,
             [(f"{branch.replace('/', '-')}.txt", "x\n")], epoch)
         _git(self.main, "worktree", "remove", str(path),
              env=self.env)
         return path
+
+    def add_tip_equal(self, branch):
+        """A branch standing at main's tip exactly:
+        landing verified by position, so the sweep spares
+        it as tip-equal and the cap phase may take it —
+        the landing-verified excess material."""
+        _git(self.main, "branch", branch, "main", env=self.env)
+
+    def pass_bundle(self):
+        """The pass's bundle file in the cap dir: the
+        archive is a set of per-pass bundle files, named
+        branches-<epoch>-<pid>-<rand>.bundle."""
+        bundles = [p for p in self.cap_dir().glob("branches-*.bundle")
+                   if ".staged-" not in p.name]
+        self.assertEqual(len(bundles), 1)
+        return bundles[0]
 
     def local_branches(self):
         out = _git(self.main, "for-each-ref",
@@ -203,18 +230,24 @@ class TestBranchCap(Fixture):
         return rows
 
     def test_over_cap_archives_oldest_and_trims_both_sides(self):
-        # (f) 13 uncontained branches + main = 14 per side,
-        # default cap 10: the oldest 4 excess are archived
-        # (one bundle, verified, manifest on disk) and their
-        # refs deleted on BOTH sides; the newest 10 remain.
-        # Orphan tips are dated older than main's tip, as in
-        # production, where the default branch's tip is the
-        # freshest (the landing target) and stands by the
-        # same activity ranking as every other branch.
+        # (f) 13 landing-verified branches + main = 14 per
+        # side, default cap 10: the oldest 4 excess are
+        # archived (one bundle, verified, manifest on disk)
+        # and their refs deleted on BOTH sides; the newest
+        # 10 remain. The verified material stands at main's
+        # tip (tip-equal branches — the only uncontained-by-
+        # position form the sweep spares and the cap may
+        # take), so every tip ties on activity and the
+        # (epoch, name) ranking decides by name; distinct-
+        # tip activity ranking is exercised by the
+        # disposition specimen, whose landed tips differ.
+        # (Pre-cure fixture: unlanded orphans dated older
+        # than main — under the verified-landing rule they
+        # are not cap material at all.)
         self.add_origin()
         names = [f"feat/b{i:02d}" for i in range(13)]
-        for i, name in enumerate(names):
-            self.add_orphan(name, NOW - 120000 + i * 1000)
+        for name in names:
+            self.add_tip_equal(name)
         _git(self.main, "push", "origin", "main", *names,
              env=self.env)
         out = self.run_trim("--tier", "soft")
@@ -233,8 +266,7 @@ class TestBranchCap(Fixture):
                       "cap=10 archived=4", out.stdout)
         self.assertIn("BRANCH-ARCHIVED repo=repo-a branch=feat/b00 "
                       "sides=local,origin", out.stdout)
-        bundle = self.cap_dir() / "branches.bundle"
-        self.assertTrue(bundle.exists())
+        bundle = self.pass_bundle()
         verify = _git(self.main, "bundle", "verify", str(bundle),
                       env=self.env, check=False)
         self.assertEqual(verify.returncode, 0, verify.stderr)
@@ -243,8 +275,9 @@ class TestBranchCap(Fixture):
         rows = self.manifest_rows()
         self.assertEqual(len(heads), 4)
         self.assertEqual(len(rows), len(heads))
-        self.assertEqual([r[0] for r in rows], names[:4])
+        self.assertEqual(sorted(r[0] for r in rows), names[:4])
         self.assertTrue(all(r[3] == "local,origin" for r in rows))
+        self.assertTrue(all(r[4] == bundle.name for r in rows))
         self.assertEqual(self.queue(), [])
 
     def test_bundle_failure_deletes_nothing(self):
@@ -252,10 +285,13 @@ class TestBranchCap(Fixture):
         # root is a file): the cap phase records the failure,
         # marks the pass partial, and deletes NO ref on
         # either side — archive-before-delete is the order.
+        # The excess is landing-verified material (tip-equal
+        # branches), so the archive step is genuinely
+        # attempted and fails.
         self.add_origin()
         names = [f"feat/g{i:02d}" for i in range(12)]
-        for i, name in enumerate(names):
-            self.add_orphan(name, NOW - 120000 + i * 1000)
+        for name in names:
+            self.add_tip_equal(name)
         _git(self.main, "push", "origin", "main", *names,
              env=self.env)
         blocker = self.ws / "archive-blocker"
@@ -266,7 +302,8 @@ class TestBranchCap(Fixture):
         self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
         self.assertIn("BRANCH-CAP-FAIL repo=repo-a "
                       "reason=archive-unwritable", out.stdout)
-        self.assertNotIn("BRANCH-CAP repo=repo-a", out.stdout)
+        self.assertNotIn("BRANCH-ARCHIVED", out.stdout)
+        self.assertNotIn("BRANCH-TRIMMED repo=repo-a", out.stdout)
         self.assertEqual(self.local_branches(), {"main"} | set(names))
         remote = self.remote_branches()
         for name in names:
@@ -315,52 +352,64 @@ class TestBranchCap(Fixture):
 
     def test_recreated_branch_rearchives_at_a_divergent_tip(self):
         # A branch archived by one pass, deleted, then
-        # recreated by a lane with fresh history stands at
-        # a tip that does not descend from its archived
-        # tip. The next pass's merge fetch must still take
-        # it — the archive ref is a record and the newest
-        # staging wins — where an unforced fetch rejects
-        # the update as non-fast-forward and fails the
-        # whole cap phase (the production failure: the
-        # term-index branches, recreated after archiving).
+        # recreated by a lane stands at a new tip. The next
+        # pass must still take it — the archive is a record
+        # and the newest staging wins — where the pre-cure
+        # archive form's unforced fetch of the standing
+        # bundle rejected the update as non-fast-forward
+        # and failed the whole cap phase (the production
+        # failure: the term-index branches, recreated after
+        # archiving). Under the per-pass bundle set the
+        # recreated branch's new tip lands in the new
+        # pass's own bundle, rowed in the manifest beside
+        # the prior row. The material is landing-verified
+        # throughout (tip-equal at each pass's main).
         self.add_origin()
         names = [f"feat/r{i:02d}" for i in range(13)]
-        for i, name in enumerate(names):
-            self.add_orphan(name, NOW - 120000 + i * 1000)
+        for name in names:
+            self.add_tip_equal(name)
         _git(self.main, "push", "origin", "main", *names,
              env=self.env)
         out = self.run_trim("--tier", "soft")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        heads = _git(self.main, "bundle", "list-heads",
-                     str(self.cap_dir() / "branches.bundle"),
-                     env=self.env).stdout
-        archived = [ln.split()[0] for ln in heads.splitlines()
-                    if ln.endswith("refs/archive-cap/feat/r00")]
-        self.assertEqual(len(archived), 1)
-        archived = archived[0]
-        # Recreate the four archived names on fresh
-        # history (main has not moved; a new side commit
-        # off it is still no descendant of the archived
-        # side tip), tips dated oldest so the cap selects
-        # them again — and dated off the originals' epochs,
-        # since the fixture's commits are deterministic in
-        # content, parent and date.
-        for i, name in enumerate(names[:4]):
-            self.add_orphan(name, NOW - 120500 + i * 1000)
+        rows = [r for r in self.manifest_rows()
+                if r[0] == "feat/r00"]
+        self.assertEqual(len(rows), 1)
+        archived = rows[0][1]
+        # Drop the nine survivors so the recreated names
+        # alone stand over the second pass's cap, then
+        # advance main and recreate the four archived
+        # names at its new tip.
+        for name in names[4:]:
+            _git(self.main, "branch", "-D", name, env=self.env)
+            _git(self.main, "push", "origin", "--delete", name,
+                 env=self.env)
+        _advance_main(self)
+        _git(self.main, "push", "origin", "main", env=self.env)
+        for name in names[:4]:
+            self.add_tip_equal(name)
         _git(self.main, "push", "origin", *names[:4],
              env=self.env)
         new_tip = _git(self.main, "rev-parse", "feat/r00",
                        env=self.env).stdout.strip()
         self.assertNotEqual(new_tip, archived)
-        out = self.run_trim("--tier", "soft")
+        out = self.run_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "2"})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertNotIn("BRANCH-CAP-FAIL", out.stdout)
+        self.assertFalse(self.branch_exists("feat/r00"))
+        self.assertNotIn("feat/r00", self.remote_branches())
+        rows = [r for r in self.manifest_rows()
+                if r[0] == "feat/r00"]
+        # the newest staging wins: the manifest's last
+        # row for the branch names the new tip, and the
+        # bundle that row names carries it
+        self.assertEqual(rows[-1][1], new_tip)
+        bundle = self.cap_dir() / rows[-1][4]
         heads = _git(self.main, "bundle", "list-heads",
-                     str(self.cap_dir() / "branches.bundle"),
-                     env=self.env).stdout
-        now_archived = [ln.split()[0] for ln in heads.splitlines()
-                        if ln.endswith("refs/archive-cap/feat/r00")]
-        self.assertEqual(now_archived, [new_tip])
+                     str(bundle), env=self.env).stdout
+        self.assertIn(new_tip, heads)
 
     def test_merge_fetch_bound_is_priced_and_timeout_named(self):
         # The merge fetch's bound is priced by the bundle
@@ -388,25 +437,33 @@ class TestBranchCap(Fixture):
         # is archived under the archive form and the copy
         # drops in the same pass. On the origin side the
         # checked-out mark still blocks selection. Same
-        # fixture as (h'): per-slug cap 3; the population
-        # per side is main plus the attached branch (the
-        # oldest tip of all) plus four orphans.
+        # fixture shape as (h'): per-slug cap 3; the
+        # population per side is main plus the attached
+        # branch plus four more branches. Under the
+        # verified-landing rule every candidate here is
+        # landed: the attached branch is fast-forward
+        # landed (tip-equal, its tree standing), and the
+        # four stand at main's tip with it — all tips tie
+        # on activity, so the (epoch, name) ranking walks
+        # feat/held first, then the feat/o* in name order.
         self.add_origin()
         tree = self.add_tree("repo-a-held-wt", "feat/held",
                              [("held.txt", "h\n")], NOW - 130000)
+        self.land("feat/held")
         orphans = [f"feat/o{i}" for i in range(4)]
-        for i, name in enumerate(orphans):
-            self.add_orphan(name, NOW - 120000 + i * 1000)
+        for name in orphans:
+            self.add_tip_equal(name)
         _git(self.main, "push", "origin", "main", "feat/held",
              *orphans, env=self.env)
         out = self.run_trim(
             "--tier", "soft",
             extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "3"})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        # ranked by tip activity: held (NOW-130000), o0..o3
-        # (NOW-120000..NOW-117000), main (NOW-100000).
-        # Local excess of 3: held (via its tree's
-        # disposition), o0, o1; keep = o2, o3, main.
+        # every tip is the same landed commit (NOW-130000),
+        # so the ranking ties on activity and walks by
+        # name: held, o0, o1, o2, o3, main. Local excess
+        # of 3: held (via its tree's disposition), o0, o1;
+        # keep = o2, o3, main.
         self.assertEqual(self.local_branches(),
                          {"main", orphans[2], orphans[3]})
         self.assertFalse(self.branch_exists("feat/held"))
@@ -441,7 +498,7 @@ class TestBranchCap(Fixture):
                                 orphans[0]: "local,origin",
                                 orphans[1]: "local,origin",
                                 orphans[2]: "origin"})
-        bundle = self.cap_dir() / "branches.bundle"
+        bundle = self.pass_bundle()
         verify = _git(self.main, "bundle", "verify", str(bundle),
                       env=self.env, check=False)
         self.assertEqual(verify.returncode, 0, verify.stderr)
@@ -450,27 +507,29 @@ class TestBranchCap(Fixture):
     def test_restore_from_bundle_lands_on_recorded_tip(self):
         # (i) the manifest header's restore commands, run
         # verbatim in form, recreate the branch at exactly
-        # the tip sha the manifest recorded.
+        # the tip sha the manifest recorded. The archived
+        # material is landing-verified (tip-equal branches);
+        # the header's current form fetches the recorded
+        # tip sha out of the bundle file the row names.
         names = [f"feat/r{i}" for i in range(3)]
-        for i, name in enumerate(names):
-            self.add_orphan(name, NOW - 120000 + i * 1000)
+        for name in names:
+            self.add_tip_equal(name)
         out = self.run_trim(
             "--tier", "soft",
             extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "3"})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertFalse(self.branch_exists("feat/r0"))
-        bundle = self.cap_dir() / "branches.bundle"
         manifest = (self.cap_dir() / "manifest.tsv").read_text()
         self.assertIn("# restore_1=git -C ", manifest)
-        self.assertIn(f"fetch {bundle} "
-                      "refs/archive-cap/<branch>", manifest)
+        self.assertIn("fetch <bundle-file> <tip_sha>", manifest)
         self.assertIn("# restore_2=git -C ", manifest)
+        self.assertIn("branch <branch> FETCH_HEAD", manifest)
         rows = self.manifest_rows()
         self.assertEqual(len(rows), 1)
         branch, sha = rows[0][0], rows[0][1]
         self.assertEqual(branch, "feat/r0")
-        _git(self.main, "fetch", str(bundle),
-             f"refs/archive-cap/{branch}", env=self.env)
+        bundle = self.cap_dir() / rows[0][4]
+        _git(self.main, "fetch", str(bundle), sha, env=self.env)
         _git(self.main, "branch", branch, "FETCH_HEAD",
              env=self.env)
         tip = _git(self.main, "rev-parse", f"refs/heads/{branch}",

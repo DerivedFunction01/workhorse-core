@@ -90,11 +90,13 @@ class TestPrincipalBranches(Fixture):
         # scopes by derivation, not by ranking: their
         # tips are the two OLDEST in the population, so
         # the pre-cure ranking would have taken main
-        # first.
+        # first. The selectable excess is landing-verified
+        # against dev (the 2026-12-12 rule): three
+        # branches standing at dev's tip.
         self.add_dev_flow()
         names = [f"feat/p{i}" for i in range(3)]
-        for i, name in enumerate(names):
-            self.add_orphan(name, NOW - 80000 + i * 10000)
+        for name in names:
+            _git(self.main, "branch", name, "dev", env=self.env)
         _git(self.main, "push", "origin", *names,
              env=self.env)
         out = self.run_trim(
@@ -120,7 +122,7 @@ class TestPrincipalBranches(Fixture):
         self.assertIn(names[2], remote)
         self.assertEqual(self.queue(), [])
         rows = self.cap_manifest_rows()
-        self.assertEqual([r[0] for r in rows], names[:2])
+        self.assertEqual(sorted(r[0] for r in rows), names[:2])
 
     def test_drain_refuses_and_drops_principal_charges(self):
         # a standing cap charge naming main (the
@@ -151,13 +153,16 @@ class TestPrincipalBranches(Fixture):
     def test_cap_over_reports_blocked_survivors(self):
         # the selectable population cannot cover the
         # excess: population 4 (main + two checked-out
-        # branches + one orphan), branch cap 2. The one
-        # selectable orphan is archived and trimmed; the
-        # side ends over the bound, reported as
-        # BRANCH-CAP-OVER with the blocked survivors'
-        # reasons, and the pass ends partial. The
-        # checked-out branches are neither selected nor
-        # archived.
+        # branches + one orphan), branch cap 2. Under the
+        # verified-landing rule NONE of the three is
+        # selectable — the checked-out pair is unlanded
+        # (never dispositioned) and the orphan is unlanded
+        # — so nothing is archived, the side ends over
+        # the bound by the whole excess, reported as
+        # BRANCH-CAP-OVER with every survivor's reason
+        # (checked-out, principal, unlanded), each
+        # survivor named on a BRANCH-CAP-KEPT line, and
+        # the pass ends partial.
         self.add_tree("repo-a-a-wt", "feat/a",
                       [("a.txt", "a\n")], NOW - 5000)
         self.add_tree("repo-a-b-wt", "feat/b",
@@ -167,17 +172,22 @@ class TestPrincipalBranches(Fixture):
             "--tier", "soft",
             extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "2"})
         self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
-        self.assertIn("BRANCH-CAP repo=repo-a side=local live=4 "
-                      "cap=2 archived=1", out.stdout)
+        self.assertNotIn("BRANCH-CAP repo=repo-a side=local "
+                         "live=4 cap=2 archived=", out.stdout)
         self.assertIn("BRANCH-CAP-OVER repo=repo-a side=local "
-                      "live=4 cap=2 over=1 "
-                      "survivors=checked-out,principal", out.stdout)
-        self.assertFalse(self.branch_exists("feat/c"))
+                      "live=4 cap=2 over=2 "
+                      "survivors=checked-out,principal,unlanded",
+                      out.stdout)
+        self.assertIn("BRANCH-CAP-KEPT repo=repo-a side=local "
+                      f"branch=feat/c store={self.main} "
+                      "reason=unlanded", out.stdout)
+        self.assertTrue(self.branch_exists("feat/c"))
         self.assertTrue(self.branch_exists("feat/a"))
         self.assertTrue(self.branch_exists("feat/b"))
         self.assertTrue(self.branch_exists("main"))
-        rows = self.cap_manifest_rows()
-        self.assertEqual([r[0] for r in rows], ["feat/c"])
+        cap_dirs = sorted((self.ws / "worktree-archive").glob(
+            "*/repo-a-branch-cap"))
+        self.assertEqual(cap_dirs, [])
 
 
 class TestDeclaredPrincipals(Fixture):
@@ -189,15 +199,24 @@ class TestDeclaredPrincipals(Fixture):
     at 00fb3e09 and deleted the ref. The deployment
     declares dev in repos.conf's 4th field; the declared
     branch is then principal in every phase — sweep, cap
-    census, seed, drain — while the identical fixture
-    WITHOUT the declaration trims it, proving the
-    declaration, not the name, is what protects it."""
+    census, seed, drain. In the sweep and drain legs the
+    identical fixture WITHOUT the declaration trims it,
+    proving the declaration, not the name, is what
+    protects it there; in the cap leg the 2026-12-12
+    verified-landing rule protects an unlanded dev
+    either way, and the declaration's cap-leg work is
+    the census exclusion itself (dev stands outside the
+    selectable population by derivation, not by the
+    landing test's outcome)."""
 
     def add_steam_shape(self):
         """main base + main remote default; dev one commit
         ahead of main (uncontained, never tip-equal) with
-        the OLDEST tip in the population; three orphan
-        lane branches, newer. All pushed to origin."""
+        the OLDEST tip in the population; three lane
+        branches standing at main's tip (landing-verified
+        cap material under the 2026-12-12 rule, where the
+        pre-cure fixture grew unlanded orphans). All
+        pushed to origin."""
         origin = self.add_origin()
         _git(origin, "symbolic-ref", "HEAD",
              "refs/heads/main", env=self.env)
@@ -206,13 +225,8 @@ class TestDeclaredPrincipals(Fixture):
         _git(self.main, "worktree", "remove", str(path),
              env=self.env)
         names = [f"feat/p{i}" for i in range(3)]
-        for i, name in enumerate(names):
-            p = self.add_tree(
-                f"repo-a-{name.replace('/', '-')}-wt", name,
-                [(f"{name.replace('/', '-')}.txt", "x\n")],
-                NOW - 80000 + i * 10000)
-            _git(self.main, "worktree", "remove", str(p),
-                 env=self.env)
+        for name in names:
+            _git(self.main, "branch", name, "main", env=self.env)
         _git(self.main, "push", "origin", "main", "dev",
              *names, env=self.env)
         return names
@@ -276,13 +290,23 @@ class TestDeclaredPrincipals(Fixture):
         self.assertIn(names[2], remote)
         self.assertEqual(self.queue(), [])
         rows = self.cap_manifest_rows()
-        self.assertEqual([r[0] for r in rows], names[:2])
+        self.assertEqual(sorted(r[0] for r in rows), names[:2])
 
-    def test_undeclared_integration_branch_trims_at_cap(self):
+    def test_undeclared_integration_branch_stands_at_cap(self):
         # the control: the identical fixture with no 4th
-        # field — behaviour is exactly the pre-cure pass.
-        # dev is the oldest selectable branch, so the cap
-        # archives and trims it in both scopes.
+        # field. Pre-cure this was the pass that took dev:
+        # the oldest selectable branch, archived and
+        # trimmed in both scopes — the 2026-11-24 incident
+        # form. Under the verified-landing rule dev is
+        # unlanded (one commit ahead of main), so the cap
+        # may not take it declared or not; the excess
+        # comes from the landing-verified lane branches
+        # alone, exactly as in the declared case. The
+        # declaration's distinguishing power now stands
+        # in the sweep and drain legs (see
+        # test_sweep_never_enqueues_declared_principal
+        # and test_drain_refuses_declared_principal_charge),
+        # where containment, not the cap, is the actor.
         names = self.add_steam_shape()
         self.write_config()
         out = self.run_with_config()
@@ -291,15 +315,14 @@ class TestDeclaredPrincipals(Fixture):
                       "cap=3 archived=2", out.stdout)
         self.assertIn("BRANCH-CAP repo=repo-a side=origin live=5 "
                       "cap=3 archived=2", out.stdout)
-        self.assertFalse(self.branch_exists("dev"))
-        self.assertNotIn("dev", self.remote_branches())
+        self.assertTrue(self.branch_exists("dev"))
+        self.assertIn("dev", self.remote_branches())
         self.assertFalse(self.branch_exists(names[0]))
-        self.assertTrue(self.branch_exists(names[1]))
+        self.assertFalse(self.branch_exists(names[1]))
         self.assertTrue(self.branch_exists(names[2]))
         self.assertEqual(self.queue(), [])
         rows = self.cap_manifest_rows()
-        self.assertEqual([r[0] for r in rows],
-                         ["dev", names[0]])
+        self.assertEqual(sorted(r[0] for r in rows), names[:2])
 
     def test_drain_refuses_declared_principal_charge(self):
         # a standing cap charge naming dev — the incident

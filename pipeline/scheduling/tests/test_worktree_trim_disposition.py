@@ -15,9 +15,11 @@ Two standing refusals are dispositions under the ruling:
   checkout: freed by archiving the holding tree in the
   same pass (the branch-cap specimen lives in
   test_worktree_trim_sweep). Copies that do survive an
-  over-cap side — principal refs, and origin copies
-  behind a checkout mark — are named on BRANCH-CAP-KEPT
-  lines with the disposition that holds each.
+  over-cap side — principal refs, origin copies behind
+  a checkout mark, and (since the 2026-12-12
+  verified-landing rule) copies whose landing is
+  unverified — are named on BRANCH-CAP-KEPT lines with
+  the disposition that holds each.
 """
 
 import unittest
@@ -121,12 +123,16 @@ class TestKeptNaming(Fixture):
         # disposition that holds it. Locally the same
         # pass dispositions feat/held's tree and drops
         # the local copy, and takes both orphans: the
-        # local side reaches its cap.
+        # local side reaches its cap. Every candidate is
+        # landing-verified (the 2026-12-12 rule): feat/held
+        # is fast-forward landed with its tree standing,
+        # and the two orphan copies stand at main's tip.
         self.add_origin()
         self.add_tree("repo-a-held-wt", "feat/held",
                       [("held.txt", "h\n")], NOW - 130000)
-        self.add_orphan("feat/o0", NOW - 120000)
-        self.add_orphan("feat/o1", NOW - 110000)
+        self.land("feat/held")
+        for name in ("feat/o0", "feat/o1"):
+            _git(self.main, "branch", name, "main", env=self.env)
         _git(self.main, "push", "origin", "main", "feat/held",
              "feat/o0", env=self.env)
         out = self.run_trim(
