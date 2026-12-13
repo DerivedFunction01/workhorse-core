@@ -116,10 +116,10 @@ fi
 
 echo "==> target $TARGET (name=$VENUE_NAME cpus=$CPUS mem=$MEM workspace=${WORKSPACE_GB}G total=${TOTAL_GB}G)"
 mkdir -p "$TARGET/workspace"
-for f in Dockerfile docker-compose.yml entrypoint.sh disk-guard.sh runs-guard.sh host-trim-keeper.sh .dockerignore .gitignore crontab.example known_hosts_venue; do
+for f in Dockerfile docker-compose.yml entrypoint.sh disk-guard.sh runs-guard.sh cache-guard.sh host-trim-keeper.sh .dockerignore .gitignore crontab.example known_hosts_venue; do
   cp "$TEMPLATE/$f" "$TARGET/$f"
 done
-chmod +x "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh" "$TARGET/host-trim-keeper.sh"
+chmod +x "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh" "$TARGET/host-trim-keeper.sh" "$TARGET/cache-guard.sh"
 # Non-readable form for the generated scripts: no read bit for
 # anyone. Their consumers are unaffected — the image build and
 # the in-image entrypoint run as root, and the disk guard's cron
@@ -263,8 +263,8 @@ if command -v crontab >/dev/null 2>&1; then
   # installs the disk guard only, and strips any trim
   # line an earlier install left behind.
   CLONE_ROOT="$(cd "$HERE/../../../.." && pwd)"
-  ("${CRONTAB[@]}" -l 2>/dev/null | grep -v disk-guard | grep -v trim-vhdx | grep -v reset-kit | grep -v host-trim-keeper || true; echo "*/15 * * * *  $TARGET/disk-guard.sh"; echo "23 * * * *  $HOME/reset-kit-$VENUE_NAME/reset.sh"; echo "*/15 * * * *  $TARGET/host-trim-keeper.sh $CLONE_ROOT"; echo "@reboot  $TARGET/host-trim-keeper.sh $CLONE_ROOT") | "${CRONTAB[@]}" -
-  echo "==> disk-guard + reset-kit + host-trim-keeper cron installed (${CRONTAB[*]})"
+  ("${CRONTAB[@]}" -l 2>/dev/null | grep -v disk-guard | grep -v trim-vhdx | grep -v reset-kit | grep -v host-trim-keeper | grep -v cache-guard || true; echo "*/15 * * * *  $TARGET/disk-guard.sh"; echo "23 * * * *  $HOME/reset-kit-$VENUE_NAME/reset.sh"; echo "*/15 * * * *  $TARGET/host-trim-keeper.sh $CLONE_ROOT"; echo "@reboot  $TARGET/host-trim-keeper.sh $CLONE_ROOT"; echo "*/15 * * * *  $TARGET/cache-guard.sh") | "${CRONTAB[@]}" -
+  echo "==> disk-guard + reset-kit + host-trim-keeper + cache-guard cron installed (${CRONTAB[*]})"
 else
   echo "warning: no crontab available; disk-guard cron not installed" >&2
 fi
