@@ -12,7 +12,7 @@
   "install": [
     "bash",
     "-lc",
-    "cd {ROOT}/apps/workbench/frontend && bun run build"
+    "cd {ROOT}/apps/workbench/frontend && bun install && bun run build"
   ],
   "human": false,
   "note": "A dependency of the workbench service only, so a host that never serves the workbench skips it."

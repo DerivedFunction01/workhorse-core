@@ -20,6 +20,20 @@ from pathlib import Path
 import testsupport
 
 OPS_DIR = Path(__file__).resolve().parents[1] / "ops"
+REPO = OPS_DIR.parents[2]
+
+
+def _skill_harness():
+    # The install subject is the harness whose tracked
+    # binding carries the keeper-setup skill tree; its id
+    # is read from the binding, never named here.
+    for binding in sorted((REPO / "harness").glob("*/binding.json")):
+        data = json.loads(binding.read_text(encoding="utf-8"))
+        if (binding.parent / "skills"
+                / "workhorse-keeper-setup" / "SKILL.md").is_file():
+            return data["id"], binding.parent
+    raise AssertionError("no harness carries the keeper-setup skill")
+
 
 STUB_ACTUATOR = """\
 act_active() { [ -f "$STUB_STATE/active-$1" ]; }
@@ -165,6 +179,116 @@ class BootstrapTests(unittest.TestCase):
         result = self._run()
         self.assertEqual(set(result),
                          set(self.module.REPORT_KEYS))
+
+    def _write_host(self, host):
+        config = self.root / "pipeline" / "platform" / "var" \
+            / "config"
+        config.mkdir(parents=True, exist_ok=True)
+        (config / "host.json").write_text(
+            json.dumps(host), encoding="utf-8")
+
+    def _read_host(self):
+        path = self.root / "pipeline" / "platform" / "var" \
+            / "config" / "host.json"
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def test_setup_provisions_the_scheduling_config(self):
+        scheduling = self.root / "pipeline" / "scheduling"
+        scheduling.mkdir(parents=True, exist_ok=True)
+        example = scheduling / "config.example.json"
+        example.write_text('{"port": 8906}\n',
+                           encoding="utf-8")
+        config = scheduling / "config.json"
+        self.module.setup()
+        self.assertEqual(config.read_bytes(),
+                         example.read_bytes())
+        config.write_text('{"port": 9999}\n',
+                          encoding="utf-8")
+        self.module.setup()
+        self.assertEqual(config.read_text(encoding="utf-8"),
+                         '{"port": 9999}\n')
+
+    def test_setup_discovers_the_tracked_harness(self):
+        binding_dir = self.root / "harness" / "testbot"
+        (binding_dir / "keeper").mkdir(parents=True)
+        (binding_dir / "binding.json").write_text(
+            json.dumps({
+                "id": "testbot",
+                "capabilities": {
+                    "keeper.driver": {
+                        "form": "convention",
+                        "text": "the keeper routine set"}},
+            }), encoding="utf-8")
+        self.module.setup()
+        host = self._read_host()
+        self.assertEqual(host["harness"], "testbot")
+        self.assertEqual(
+            host["skill_dest"],
+            str(self.module.VAR_DIR / "harness" / "testbot"
+                / "skills"))
+
+    def test_setup_harness_flag_states_the_harness(self):
+        self.module.setup(harness="flagged")
+        host = self._read_host()
+        self.assertEqual(host["harness"], "flagged")
+        self.assertEqual(
+            host["skill_dest"],
+            str(self.module.VAR_DIR / "harness" / "flagged"
+                / "skills"))
+
+    def test_skill_present_reads_the_installer_shape(self):
+        dest = self.tmp / "installed"
+        self._write_host({"harness": "testbot",
+                          "skill_dest": str(dest)})
+        boot = self.module.Bootstrap(root=self.root)
+        self.assertFalse(boot._skill_present())
+        # The shape the check once read — the harness's
+        # own tree layout — is not the installer's
+        # output and never satisfies it.
+        nested = dest / "testbot" / "skills" \
+            / "workhorse-keeper-setup"
+        nested.mkdir(parents=True)
+        (nested / "SKILL.md").write_text("# x\n",
+                                        encoding="utf-8")
+        self.assertFalse(boot._skill_present())
+        placed = dest / "workhorse-keeper-setup"
+        placed.mkdir(parents=True)
+        (placed / "SKILL.md").write_text("# x\n",
+                                         encoding="utf-8")
+        self.assertTrue(boot._skill_present())
+
+    def test_install_skill_runs_the_carried_tool(self):
+        tools = self.root / "tools"
+        tools.mkdir(parents=True)
+        shutil.copy2(REPO / "tools" / "install_skills.py",
+                     tools / "install_skills.py")
+        # The tool's bindings module rides beside it: the
+        # synced pair is what a host carrying this repo alone
+        # holds.
+        shutil.copy2(REPO / "tools" / "harness_bindings.py",
+                     tools / "harness_bindings.py")
+        harness_id, harness_src = _skill_harness()
+        harness_dir = self.root / "harness"
+        subject = harness_dir / harness_id
+        subject.mkdir(parents=True)
+        shutil.copy2(REPO / "harness" / "capabilities.json",
+                     harness_dir / "capabilities.json")
+        shutil.copy2(harness_src / "binding.json",
+                     subject / "binding.json")
+        shutil.copytree(harness_src / "skills",
+                        subject / "skills")
+        (self.root / "skills").mkdir(parents=True)
+        dest = self.tmp / "installed"
+        self._write_host({"harness": harness_id,
+                          "skill_dest": str(dest)})
+        boot = self.module.Bootstrap(root=self.root)
+        self.assertFalse(boot._skill_present())
+        self.assertTrue(boot._install_skill())
+        self.assertTrue(boot._skill_present())
+        installed = (dest / "workhorse-keeper-setup"
+                     / "SKILL.md").read_text(encoding="utf-8")
+        self.assertTrue(installed.startswith("---"))
+        self.assertIn('"workhorse-keeper-setup"', installed)
 
     def test_a_concurrent_run_stands_down(self):
         self._base_registry()
