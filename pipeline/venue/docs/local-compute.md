@@ -323,7 +323,20 @@ and the container overlay the host's.
   Troubleshoot -> Clean / Purge data), then rebuilds
   the instance stack from its own compose — the
   instance dir and the distro's own disk survive, the
-  images, containers, and named volumes do not. A compact stops Docker Desktop, shuts
+  images, containers, and named volumes do not. The
+  purge recovery is offline: setup saves the stack's
+  images as archives in the instance's `cache/` on
+  every run that builds (the reset kit carries
+  copies), and the recovery loads them after Desktop
+  restarts and before the compose up, so the path
+  pulls nothing and builds nothing; an instance with
+  no archives standing falls back to the network
+  build, logged as LOAD-ABSENT. The form is proven by
+  a drill before it is trusted live: on a sacrificial
+  estate (or, for the recovery half alone, by removing
+  the stack's containers and images on a live one),
+  run the purge path and read the log for the LOAD
+  line and a compose up with no pull and no build. A compact stops Docker Desktop, shuts
   WSL down to release the file, compacts from Windows
   (Optimize-VHD, diskpart fallback), restarts the engine
   and the stack, and logs the file's size before and
