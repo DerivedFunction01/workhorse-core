@@ -3,7 +3,7 @@
 #   ui/ui.sh start|stop|restart|status
 # Standalone panel runs only: in the consolidated tree the panel
 # is served by the repo-root run.py serve-venue under the
-# panel's own venue unit (pipeline/platform/ops/
+# panel's own venue unit (pipeline/platform/ops/units/
 # venue.service.tmpl), and this script's nohup + pidfile path
 # is the standalone form. If venue.service is installed on the
 # host, every verb delegates to systemctl — the unit is the

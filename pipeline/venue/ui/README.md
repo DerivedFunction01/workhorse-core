@@ -66,7 +66,7 @@ Then open <http://127.0.0.1:8903>. Or run the server directly:
 In the consolidated tree the panel is served by the repo-root
 `run.py serve-venue` (this panel's own mount on the platform
 serving core at port 8903) under its OWN unit —
-`pipeline/platform/ops/venue.service.tmpl`, `Restart=always`
+`pipeline/platform/ops/units/venue.service.tmpl`, `Restart=always`
 (owner ruling: process boundaries follow coupling,
 extended to the venue — its state reads shell out synchronously
 to the lease core and it faces the heaviest polling of the
