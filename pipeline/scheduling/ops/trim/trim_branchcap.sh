@@ -28,7 +28,19 @@
 #      local through trim_local_branch, origin through the
 #      queue and its drain. The disposition is uniform
 #      over the SELECTABLE population: candidates rank by
-#      tip activity alone and the newest `cap` stand.
+#      tip activity and the newest `cap` stand — and a
+#      candidate is selectable only under the
+#      verified-landing rule (2026-12-12): its tip is
+#      contained in the side's base, the same containment
+#      the sweep computes. An unlanded branch is never
+#      cap-selected, never dispositioned, and never
+#      charged for origin deletion; when the unlanded
+#      population alone exceeds the cap, the side reports
+#      BRANCH-CAP-OVER with unlanded among its survivor
+#      reasons and cuts nothing unlanded. The rule is a
+#      property of the census, not an exempt set: it
+#      names no branch and reads no state beyond the
+#      containment the sweep already computes.
 #      (Owner, 2026-11-22: no exceptions as a hard
 #      requirement — a live pass once printed live=12
 #      cap=10 never=12, the whole population exempt and
@@ -99,12 +111,13 @@
 #      its transport base is swept, capped, and drained
 #      on the same criteria as any other branch.)
 #      Blocked branches still count in their side's live
-#      population. When the selectable population cannot
+#      population, and unlanded branches count the same
+#      way. When the selectable population cannot
 #      cover the excess, the pass reports the remainder
-#      as BRANCH-CAP-OVER with the blocked survivors'
-#      reasons and ends partial — the bound is stated
-#      honestly rather than met by taking a protected
-#      ref. A delete failure records the failure line,
+#      as BRANCH-CAP-OVER with the survivors' reasons
+#      (unlanded among them) and ends partial — the bound
+#      is stated honestly rather than met by taking a
+#      protected or an unlanded ref. A delete failure records the failure line,
 #      marks the pass partial, and the pass continues
 #      with the remaining excess — a failure line is an
 #      outcome, not an exemption.
@@ -140,7 +153,9 @@ branch_cap_phase() {
   # its base row. The excess is drawn from the
   # selectable rows (a principal-blocked row is
   # never selected; a checkout-blocked row is
-  # selected with its tree's disposition). An
+  # selected with its tree's disposition; an
+  # unlanded row is never selected at all, under
+  # the verified-landing rule below). An
   # uncoverable remainder reports BRANCH-CAP-OVER
   # and names each survivor kept; the pass ends
   # partial.
@@ -169,9 +184,43 @@ branch_cap_phase() {
     fi
   fi
   local live_origin=${#o_pop[@]}
+  # --- landing verification (the verified-landing
+  # rule, 2026-12-12): a cap row is selectable only
+  # when its landing is verified — its tip contained
+  # in the side's base, the same containment the sweep
+  # computes (cap_landing_local / cap_landing_origin,
+  # in the support leaf). An unlanded row is never
+  # selected, never dispositioned, and never charged
+  # for origin deletion, however old its tip: the
+  # pre-cure phase ranked the surviving population by
+  # tip activity alone and archived + deleted in-flight
+  # branches at their live tips on population count.
+  # Verified sets are computed once per over-cap side,
+  # keyed as the blocked maps are.
+  local -A l_landed=() o_landed=()
+  local row_sha row_rest
+  if [ "$live_local" -gt "$bcap" ]; then
+    for e in "${l_pop[@]:-}"; do
+      [ -z "$e" ] && continue
+      rest="${e#*|}"; sel_nm="${rest%%|*}"; sel_store="${e##*|}"
+      row_rest="${rest#*|}"; row_sha="${row_rest%%|*}"
+      cap_landing_local "$sel_store" "$row_sha" \
+        && l_landed["$sel_store|$sel_nm"]=1
+    done
+  fi
+  if [ "$origin_ok" -eq 1 ] && [ "$live_origin" -gt "$bcap" ]; then
+    for e in "${o_pop[@]:-}"; do
+      [ -z "$e" ] && continue
+      rest="${e#*|}"; sel_nm="${rest%%|*}"; row_sha="${rest#*|}"
+      cap_landing_origin "$row_sha" && o_landed["$sel_nm"]=1
+    done
+  fi
   # --- selection: the oldest selectable rows, up to
   # the excess; blocked rows are walked past, never
-  # taken. over = the excess the selectable population
+  # taken, and unlanded rows are walked past the same
+  # way — before any blocked handling, so an unlanded
+  # checked-out copy is never dispositioned either.
+  # over = the excess the selectable population
   # could not cover.
   local -a cap_l_excess=() cap_o_excess=()
   local -a cap_l_disp=() cap_l_disp_failed=()
@@ -183,6 +232,11 @@ branch_cap_phase() {
       [ -z "$e" ] && continue
       [ "${#cap_l_excess[@]}" -ge "$nx" ] && break
       rest="${e#*|}"; sel_nm="${rest%%|*}"; sel_store="${e##*|}"
+      # landing gate: an unverified row is not cap
+      # material — walked past like a blocked row, and
+      # named among the survivors when the side ends
+      # over cap.
+      [ -z "${l_landed[$sel_store|$sel_nm]:-}" ] && continue
       if [ -n "${l_blocked[$sel_store|$sel_nm]:-}" ]; then
         # a copy blocked only by its checkout in a
         # dispositionable tree (any holder but the
@@ -207,6 +261,10 @@ branch_cap_phase() {
         [ -z "$e" ] && continue
         rest="${e#*|}"; sel_nm="${rest%%|*}"; sel_store="${e##*|}"
         [ -n "${l_blocked[$sel_store|$sel_nm]:-}" ] && rs+=("${l_blocked[$sel_store|$sel_nm]}")
+        if [ -z "${l_landed[$sel_store|$sel_nm]:-}" ] \
+            && [ "${l_blocked[$sel_store|$sel_nm]:-}" != "principal" ]; then
+          rs+=("unlanded")
+        fi
       done
       l_surv_reasons="$(printf '%s\n' "${rs[@]:-}" | grep -v '^$' | sort -u | paste -sd, -)"
     fi
@@ -217,6 +275,8 @@ branch_cap_phase() {
       [ -z "$e" ] && continue
       [ "${#cap_o_excess[@]}" -ge "$nx" ] && break
       rest="${e#*|}"; sel_nm="${rest%%|*}"
+      # landing gate, as on the local side.
+      [ -z "${o_landed[$sel_nm]:-}" ] && continue
       [ -n "${o_blocked[$sel_nm]:-}" ] && continue
       cap_o_excess+=("$e")
     done
@@ -227,6 +287,10 @@ branch_cap_phase() {
         [ -z "$e" ] && continue
         rest="${e#*|}"; sel_nm="${rest%%|*}"
         [ -n "${o_blocked[$sel_nm]:-}" ] && rs+=("${o_blocked[$sel_nm]}")
+        if [ -z "${o_landed[$sel_nm]:-}" ] \
+            && [ "${o_blocked[$sel_nm]:-}" != "principal" ]; then
+          rs+=("unlanded")
+        fi
       done
       o_surv_reasons="$(printf '%s\n' "${rs[@]:-}" | grep -v '^$' | sort -u | paste -sd, -)"
     fi
@@ -274,6 +338,10 @@ branch_cap_phase() {
           [ -z "$e" ] && continue
           rest="${e#*|}"; sel_nm="${rest%%|*}"; sel_store="${e##*|}"
           [ -n "${l_blocked[$sel_store|$sel_nm]:-}" ] && rs+=("${l_blocked[$sel_store|$sel_nm]}")
+          if [ -z "${l_landed[$sel_store|$sel_nm]:-}" ] \
+              && [ "${l_blocked[$sel_store|$sel_nm]:-}" != "principal" ]; then
+            rs+=("unlanded")
+          fi
         done
         l_surv_reasons="$(printf '%s\n' "${rs[@]:-}" | grep -v '^$' | sort -u | paste -sd, -)"
       fi
@@ -285,15 +353,24 @@ branch_cap_phase() {
     echo "act=branch-cap-over repo=$slug side=$1 live=$2 cap=$bcap over=$3 survivors=$4 epoch=$NOW" >>"$LEDGER_FILE"
   }
   emit_cap_kept() {
-    # Name each blocked copy that survives an over-cap
-    # side, with the disposition that holds it.
+    # Name each copy that survives an over-cap side
+    # under a hold: a blocked copy with the disposition
+    # that holds it, and an unblocked copy whose
+    # landing is unverified with reason=unlanded. A
+    # verified unblocked copy simply stands under the
+    # cap after the cut and is not named.
     local knm kstore krsn kholder
     if [ "$l_over" -gt 0 ]; then
       for e in "${l_pop[@]:-}"; do
         [ -z "$e" ] && continue
         rest="${e#*|}"; knm="${rest%%|*}"; kstore="${e##*|}"
         krsn="${l_blocked[$kstore|$knm]:-}"
-        [ -n "$krsn" ] || continue
+        if [ -z "$krsn" ]; then
+          [ -n "${l_landed[$kstore|$knm]:-}" ] && continue
+          is_in "$e" "${cap_l_excess[@]:-}" && continue
+          echo "BRANCH-CAP-KEPT repo=$slug side=local branch=$knm store=$kstore reason=unlanded" >>"$RESULT_FILE"
+          continue
+        fi
         is_in "$e" "${cap_l_excess[@]:-}" && continue
         kholder="${l_holder[$kstore|$knm]:-}"
         if [ "$krsn" = "checked-out" ] && [ -n "$kholder" ]; then
@@ -308,7 +385,12 @@ branch_cap_phase() {
         [ -z "$e" ] && continue
         rest="${e#*|}"; knm="${rest%%|*}"
         krsn="${o_blocked[$knm]:-}"
-        [ -n "$krsn" ] || continue
+        if [ -z "$krsn" ]; then
+          [ -n "${o_landed[$knm]:-}" ] && continue
+          is_in "$e" "${cap_o_excess[@]:-}" && continue
+          echo "BRANCH-CAP-KEPT repo=$slug side=origin branch=$knm reason=unlanded" >>"$RESULT_FILE"
+          continue
+        fi
         is_in "$e" "${cap_o_excess[@]:-}" && continue
         echo "BRANCH-CAP-KEPT repo=$slug side=origin branch=$knm reason=$krsn" >>"$RESULT_FILE"
       done

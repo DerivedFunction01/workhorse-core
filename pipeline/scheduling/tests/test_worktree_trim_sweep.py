@@ -770,3 +770,130 @@ class TestDrainReverify(Fixture):
             "BRANCH-TRIMMED repo=repo-a branch=feat/sc "
             f"scope=local sha={live}", out.stdout)
         self.assertFalse(self.branch_exists("feat/sc"))
+
+
+class TestBranchCapLandingRule(Fixture):
+    """The verified-landing rule for the cap phase
+    (2026-12-12 cure): cap selection may take only a
+    branch whose landing is verified — its tip contained
+    in the side's base, the same containment the sweep
+    computes. An unlanded branch is never cap-selected,
+    never dispositioned, never charged for origin
+    deletion, however old its tip or however far the
+    population stands over the cap; when the unlanded
+    population alone exceeds the cap, the side reports
+    BRANCH-CAP-OVER and names the unlanded survivors
+    (BRANCH-CAP-KEPT reason=unlanded), and the pass ends
+    partial. The pre-cure phase ranked the whole
+    surviving population by tip activity alone and cut
+    in-flight branches at their live tips (the
+    step11-decision-classes class of loss)."""
+
+    def add_orphan(self, branch, epoch):
+        """An unlanded branch with no standing worktree."""
+        path = self.add_tree(
+            f"repo-a-{branch.replace('/', '-')}-wt", branch,
+            [(f"{branch.replace('/', '-')}.txt", "x\n")], epoch)
+        _git(self.main, "worktree", "remove", str(path),
+             env=self.env)
+        return path
+
+    def add_tip_equal(self, branch):
+        """A branch standing at main's tip exactly:
+        landing verified by position (its tip IS the
+        base's tip), so the sweep spares it as tip-equal
+        and the cap phase may still take it — the
+        verified excess these specimens bind the
+        population with."""
+        _git(self.main, "branch", branch, "main", env=self.env)
+
+    def local_branches(self):
+        out = _git(self.main, "for-each-ref",
+                   "--format=%(refname:short)", "refs/heads",
+                   env=self.env).stdout
+        return set(out.split())
+
+    def test_in_flight_branch_survives_cap_pass(self):
+        # (1) the in-flight branch: unlanded work, its
+        # worktree standing, the OLDEST tip in the
+        # population — the pre-cure phase took it first,
+        # through its tree's disposition, and archived
+        # and deleted it at its live tip. Under the rule
+        # it is not cap material: branch and tree stand,
+        # no line names it, and nothing is charged for
+        # it — while the pass still binds the population
+        # with the landing-verified excess (two tip-equal
+        # branches) on both sides.
+        self.add_origin()
+        tree = self.add_tree("repo-a-flight-wt", "feat/flight",
+                             [("flight.txt", "f\n")], NOW - 130000)
+        self.add_tip_equal("feat/eq1")
+        self.add_tip_equal("feat/eq2")
+        _git(self.main, "push", "origin", "main", "feat/flight",
+             "feat/eq1", "feat/eq2", env=self.env)
+        out = self.run_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "2"})
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertTrue(self.branch_exists("feat/flight"))
+        self.assertTrue(tree.is_dir())
+        self.assertIn("feat/flight", self.remote_branches())
+        self.assertNotIn("branch=feat/flight", out.stdout)
+        self.assertFalse(self.branch_exists("feat/eq1"))
+        self.assertFalse(self.branch_exists("feat/eq2"))
+        remote = self.remote_branches()
+        self.assertNotIn("feat/eq1", remote)
+        self.assertNotIn("feat/eq2", remote)
+        self.assertIn("BRANCH-CAP repo=repo-a side=local live=4 "
+                      "cap=2 archived=2", out.stdout)
+        self.assertIn("BRANCH-CAP repo=repo-a side=origin live=4 "
+                      "cap=2 archived=2", out.stdout)
+        self.assertNotIn("BRANCH-CAP-OVER", out.stdout)
+        self.assertEqual(self.queue(), [])
+
+    def test_unlanded_results_branch_survives_cap_pass(self):
+        # (2) a results/* branch — the venue runner's
+        # results transport — standing unlanded over the
+        # cap beside another unlanded lane branch:
+        # neither is cap material. The verified excess
+        # (two tip-equal branches) is still taken; the
+        # unlanded population alone then exceeds the cap,
+        # so each side reports BRANCH-CAP-OVER and names
+        # the results branch among its kept survivors
+        # (reason=unlanded); no origin charge names it;
+        # the pass ends partial.
+        self.add_origin()
+        self.add_orphan("results/run-1", NOW - 130000)
+        self.add_orphan("feat/open", NOW - 120000)
+        self.add_tip_equal("feat/eq1")
+        self.add_tip_equal("feat/eq2")
+        _git(self.main, "push", "origin", "main", "results/run-1",
+             "feat/open", "feat/eq1", "feat/eq2", env=self.env)
+        out = self.run_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "2"})
+        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
+        self.assertTrue(self.branch_exists("results/run-1"))
+        self.assertTrue(self.branch_exists("feat/open"))
+        remote = self.remote_branches()
+        self.assertIn("results/run-1", remote)
+        self.assertIn("feat/open", remote)
+        self.assertFalse(self.branch_exists("feat/eq1"))
+        self.assertFalse(self.branch_exists("feat/eq2"))
+        self.assertNotIn("feat/eq1", remote)
+        self.assertNotIn("feat/eq2", remote)
+        self.assertIn("BRANCH-CAP repo=repo-a side=local live=5 "
+                      "cap=2 archived=2", out.stdout)
+        self.assertIn("BRANCH-CAP repo=repo-a side=origin live=5 "
+                      "cap=2 archived=2", out.stdout)
+        self.assertIn("BRANCH-CAP-OVER repo=repo-a side=local "
+                      "live=5 cap=2 over=1", out.stdout)
+        self.assertIn("BRANCH-CAP-OVER repo=repo-a side=origin "
+                      "live=5 cap=2 over=1", out.stdout)
+        self.assertIn("BRANCH-CAP-KEPT repo=repo-a side=local "
+                      f"branch=results/run-1 store={self.main} "
+                      "reason=unlanded", out.stdout)
+        self.assertIn("BRANCH-CAP-KEPT repo=repo-a side=origin "
+                      "branch=results/run-1 reason=unlanded",
+                      out.stdout)
+        self.assertEqual(self.queue(), [])

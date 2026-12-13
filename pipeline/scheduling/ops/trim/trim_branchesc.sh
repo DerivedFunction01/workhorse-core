@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Branch-level support for the branch cap phase: the
-# bundle argument builder, the checkout dispositions,
-# the archive-namespace adoption, and the filesystem
+# landing-verification tests, the bundle argument
+# builder, the checkout dispositions, the
+# archive-namespace adoption, and the filesystem
 # escalation (owner ruling: rm -rf or mv as last
 # resort, without waiting on the git path). Sourced
 # by ops/worktree_trim.sh before
@@ -31,6 +32,41 @@ branch_tip_preserved() {
     [ "$oref" = "$sha" ] && return 0
   done < <(timeout 60 $GIT -C "$main_dir" ls-remote --heads origin 2>/dev/null)
   return 1
+}
+
+# cap_store_base <store>: the base the sweep judges a
+# store against — the group base branch where the store
+# carries it, else the store's own checked-out branch
+# (the same derivation branch_sweep_store lays its
+# survivors against). Empty when neither stands.
+cap_store_base() {
+  if $GIT -C "$1" show-ref --verify --quiet "refs/heads/$base_branch" 2>/dev/null; then
+    echo "$base_branch"
+  else
+    $GIT -C "$1" branch --show-current 2>/dev/null
+  fi
+}
+
+# cap_landing_local <store> <sha>: the verified-landing
+# test for one local cap-census row (the 2026-12-12
+# rule): the row's tip is contained in the store's
+# base — the same containment the sweep computes for
+# that store. No base standing, no verification: the
+# row is not landing-verified.
+cap_landing_local() {
+  local sb
+  sb="$(cap_store_base "$1")"
+  [ -n "$sb" ] || return 1
+  $GIT -C "$1" merge-base --is-ancestor "$2" "refs/heads/$sb" 2>/dev/null
+}
+
+# cap_landing_origin <sha>: the same test for an origin
+# cap-census row, against the principal line's origin
+# base in the principal's store. No base fetched, no
+# verification.
+cap_landing_origin() {
+  [ "${have_base:-0}" -eq 1 ] || return 1
+  $GIT -C "$main_dir" merge-base --is-ancestor "$1" "refs/remotes/origin/$base_branch" 2>/dev/null
 }
 
 # cap_bound <want>: a step timeout clamped to the
