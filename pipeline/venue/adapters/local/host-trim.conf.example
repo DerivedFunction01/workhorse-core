@@ -1,0 +1,71 @@
+# host-trim configuration — the Windows-side form.
+#
+# Copy this file to host-trim.conf beside host-trim.sh ON
+# THE WINDOWS SIDE and edit there. The script reads ONLY
+# this file (plus its own state file beside it) — nothing
+# about its timing or targets comes from WSL-side config,
+# so the cadence is the config's whether Task Scheduler
+# fires the script every minute or a Git Bash loop drives
+# it: an invocation inside the interval is a logged SKIP.
+# Every key is optional; the values below are the defaults.
+
+# Minutes between passes.
+INTERVAL_MINUTES=15
+
+# A data file at or past this size (GB) triggers the act;
+# a crashed/stopped stack triggers it at any size.
+TRIGGER_GB=120
+
+# Extra data files to measure and compact, space-separated
+# Git Bash paths. The two standing files (Docker's
+# docker_data.vhdx, the distro's ext4.vhdx) are always
+# discovered by glob; this adds, never replaces.
+# VHDX_FILES=/c/Users/you/AppData/Local/Docker/wsl/data/ext4.vhdx
+
+# Other consumers, space-separated Git Bash paths. Each is
+# measured at every pass and named in the CHECK line; at
+# act time a consumer DIRECTORY is pruned of entries older
+# than CONSUMER_KEEP_DAYS (a consumer file is measured
+# only). Docker's own log tree is the standing specimen.
+EXTRA_CONSUMERS=/c/Users/you/AppData/Local/Docker/log
+CONSUMER_KEEP_DAYS=7
+
+# The trim decision (the cure): before any compact the
+# loop reclaims inside the guest (docker system prune —
+# never volumes — plus DISCARD_CMD, the host's discard
+# pass inside the distro, e.g. an fstrim form) and
+# compacts only when the reclaim clears the floor.
+RECLAIM_FLOOR_MB=1024
+# DISCARD_CMD=fstrim -a
+#
+# Consecutive no-win / no-shrink passes count to this
+# bound, where the state escalates into ACTIVE
+# reclamation under clean-session disposability — but
+# only as configured here: RECLAIM_SET names the faces
+# (containers images builder volumes runtrees) and
+# standing empty leaves the escalation inert (the bound
+# reports the state; nothing aggressive runs; nothing
+# in this block is default-on). RUNS_KEEP_HOURS is the
+# runs guard's keep bound, mirrored for the runtrees
+# face.
+MAX_NOPROGRESS=3
+# RECLAIM_SET=containers images builder volumes runtrees
+RUNS_KEEP_HOURS=24
+
+# Log file (Git Bash path). Default: host-trim.log beside
+# the script.
+# LOG_FILE=/c/Users/you/venue/host-trim.log
+
+# Restart targets: bring Docker Desktop and the venue
+# stack back after a compact (1) or leave the estate down
+# (0). INSTANCE_WSL is the venue instance dir inside the
+# distro — name your own instance folder here. With no
+# config file standing at all, the script's first run
+# asks which folder to target and forms the config from
+# the answer; a standing config is read, never asked
+# over.
+# DISTRO blank = the first distro wsl lists.
+RESTART_STACK=1
+INSTANCE_WSL=~/instance
+# DISTRO=Ubuntu
+# DOCKER_DESKTOP_EXE=/c/Program Files/Docker/Docker/Docker Desktop.exe
