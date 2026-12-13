@@ -350,7 +350,13 @@ and the container overlay the host's.
   restarts and before the compose up, so the path
   pulls nothing and builds nothing; an instance with
   no archives standing falls back to the network
-  build, logged as LOAD-ABSENT. The form is proven by
+  build, logged as LOAD-ABSENT. The plant is kept,
+  not just formed: the instance's cache-guard (same
+  cron family as the disk guard) re-saves any archive
+  missing or stale against the standing images on
+  its cadence, so a formation that predates the plant
+  — or an image rebuilt after it — heals within a
+  cadence instead of at the next rebuild. The form is proven by
   a drill before it is trusted live: on a sacrificial
   estate (or, for the recovery half alone, by removing
   the stack's containers and images on a live one),
