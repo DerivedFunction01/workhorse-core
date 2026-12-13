@@ -415,7 +415,16 @@ else
   bash "$OPS_DIR/worktree_archive_clean.sh" --dry-run
 fi
 
-tmpdir="$(mktemp -d)"
+# Scratch lives on disk-backed workspace storage,
+# never /tmp: the tmpfs wipes without warning, and a
+# run whose scratch vanishes mid-pass loses its
+# census whole — the pass exits on a list file it
+# cannot create in a directory that no longer
+# exists. Every mktemp in this script roots under
+# the scratch root.
+scratch_root="${WORKTREE_TRIM_SCRATCH:-$WS_ROOT/tmp-gate/worktree-trim}"
+mkdir -p "$scratch_root"
+tmpdir="$(mktemp -d "$scratch_root/run.XXXXXX")"
 # The pass population: groups derived by discovery
 # (ops/trim/trim_discovery.sh) — every checkout under
 # the workspace root, grouped by origin. The configured
@@ -519,9 +528,11 @@ if [ "$DRY_RUN" -eq 0 ]; then
   # time this leg runs, and a list file written
   # into it failed every pass — the census never
   # ran and every root read walk-incomplete. The
-  # leg's dir is removed when the leg ends, on
-  # the skip paths as on the disposition path.
-  bundle_tmpdir="$(mktemp -d)"
+  # leg's dir roots under the same disk-backed
+  # scratch root as the worker tmpdir and is
+  # removed when the leg ends, on the skip paths
+  # as on the disposition path.
+  bundle_tmpdir="$(mktemp -d "$scratch_root/census.XXXXXX")"
   blist="$bundle_tmpdir/bundle-census.txt"
   for broot in "${broots[@]}"; do
     [ -d "$broot" ] || continue

@@ -337,6 +337,53 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertIn(f"act=pass-complete epoch={NOW} ",
                       self.ledger())
 
+    def test_bundle_census_scratch_is_disk_backed(self):
+        # The defect form this convicts: the pass's
+        # scratch rooted in /tmp (mktemp's default),
+        # and /tmp is the tmpfs that wipes without
+        # warning — a pass whose scratch vanished
+        # mid-run exited on a census list file it
+        # could not create, and no bundle disposition
+        # landed that pass. Two legs pin the cure.
+        # The behavioral leg: TMPDIR names a directory
+        # that does not exist, so a default-rooted
+        # mktemp fails outright, while the cured
+        # script roots its scratch under the
+        # workspace's disk-backed tmp-gate form and
+        # never consults TMPDIR — the census lists
+        # and cuts, and the pass completes. The face
+        # leg: the wipe window between a scratch
+        # dir's creation and its use cannot be
+        # reproduced inside one fixture pass, so
+        # every mktemp in the script is pinned on
+        # its face to carry the scratch root — a
+        # bare mktemp anywhere in the script is the
+        # defect form, whatever the runner's /tmp
+        # happens to do that day.
+        scratch = self.ws / "bundle-scratch"
+        scratch.mkdir()
+        old = scratch / "lane-old.bundle"
+        old.write_bytes(b"bundle\n")
+        os.utime(old, (NOW - 90000, NOW - 90000))
+        out = self.run_trim(
+            "--tier", "soft",
+            extra_env={
+                "WORKTREE_TRIM_BUNDLE_ROOTS": str(scratch),
+                "TMPDIR": str(self.ws / "no-such-tmp")})
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn(f"BUNDLE-CUT path={old}", out.stdout)
+        self.assertFalse(old.exists())
+        self.assertNotIn("BUNDLE-CENSUS-SKIP", out.stdout)
+        self.assertIn(f"act=pass-complete epoch={NOW} ",
+                      self.ledger())
+        source = TRIM.read_text()
+        mktemp_lines = [
+            ln for ln in source.splitlines()
+            if "mktemp" in ln and not ln.lstrip().startswith("#")]
+        self.assertTrue(mktemp_lines)
+        for ln in mktemp_lines:
+            self.assertIn("scratch_root", ln, ln)
+
     def test_bundle_census_failed_walk_names_its_rc(self):
         # A walk that fails outright (here the bound
         # itself is unusable, so the bounded find
