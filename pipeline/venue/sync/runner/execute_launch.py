@@ -26,7 +26,7 @@ import time
 
 from .foundation import REPO, colab, lease, now
 from .reader import read_reader, write_reader
-from .records import mark_terminal, save_collector_evidence, stamp_collector, stamp_consumption
+from .records import mark_terminal, save_collector_evidence, stamp_collector, stamp_consumption, stamp_evidence
 
 
 def _footprint_of(state) -> bool:
@@ -150,6 +150,12 @@ def drive_launch(rec, job, session, run_id, remote_out, launcher, beat, log_line
         rec["launch_confirmed_at"] = now()
         log_line("launch confirmed")
         rec["last_evidence_at"] = rec["launch_confirmed_at"]
+        # The confirmation is the claim's advance
+        # (consolidation C2): the evidence face stamps
+        # the confirmation leg and its source time, so
+        # the claim-to-advance deadline's work is done
+        # on the record's face.
+        stamp_evidence(rec, "launch-confirmation", source_at=rec["launch_confirmed_at"])
         stamp_collector(rec, rec.get("caller"))
         # A confirmed launch is this attempt's truth: a
         # prior attempt's launch_lost / error (a resume

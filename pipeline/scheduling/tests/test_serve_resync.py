@@ -8,6 +8,7 @@ The specimens build fictional fixture repos in the tree's own
 layout and drive the script against them.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -102,6 +103,52 @@ class ServeResyncCase(unittest.TestCase):
                          head_before)
         self.assertEqual((self.repo / TOOL).read_text(),
                          "VERSION = 99\n")
+
+    def test_hold_names_files_with_the_disposition_form(self):
+        # The consolidation form (register C5): a hold is a
+        # named list of files, each carrying the disposition
+        # form it waits on — never an opaque count a caller
+        # must take on faith.
+        (self.repo / TOOL).write_text("VERSION = 99\n")
+        proc = self._resync()
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn(
+            f"HELD {TOOL.as_posix()} disposition: unrecorded "
+            "(form: land|discard|writer-path)", proc.stdout)
+        summary = json.loads(proc.stdout.strip().splitlines()[-1])
+        (entry,) = summary["held"]
+        self.assertEqual(entry["path"], TOOL.as_posix())
+        self.assertEqual(entry["disposition_form"],
+                         ["land", "discard", "writer-path"])
+        self.assertIsNone(entry["disposition"])
+
+    def test_recorded_disposition_rides_the_hold_unacted(self):
+        # A recorded disposition is named on the hold and
+        # changes nothing else: the re-sync still holds and
+        # the file still stands.
+        (self.repo / TOOL).write_text("VERSION = 99\n")
+        disp = Path(self._tmp.name) / "dispositions.json"
+        disp.write_text(json.dumps({TOOL.as_posix(): "discard"}))
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--repo", str(self.repo),
+             "--target", self.target, "--dispositions", str(disp)],
+            capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("disposition: discard", proc.stdout)
+        summary = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertEqual(summary["held"][0]["disposition"], "discard")
+        self.assertEqual((self.repo / TOOL).read_text(),
+                         "VERSION = 99\n")
+
+    def test_unknown_disposition_is_a_usage_refusal(self):
+        disp = Path(self._tmp.name) / "dispositions.json"
+        disp.write_text(json.dumps({TOOL.as_posix(): "shred"}))
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--repo", str(self.repo),
+             "--target", self.target, "--dispositions", str(disp)],
+            capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("shred", proc.stderr)
 
     def test_clean_tree_resyncs_plain(self):
         proc = self._resync()

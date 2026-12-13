@@ -72,6 +72,23 @@ spends itself only on judgment and actuators:
   to each run entry whose record names that collector,
   so the actuation leg reads a run's attendant standing
   without re-measuring;
+- the stall reading on each flagged todo (register
+  C10): a flag past its cadence is a stall candidate,
+  never yet a stall. A stall is determined only when
+  the same pass's channel-health read stands — the
+  checkpoint stamp tool answering on PATH, and no
+  VM boot inside the miss window (the boots store)
+  — and the work-evidence read (the todo's own
+  status and checkpoint, its declared stop, its
+  project's worktree presence, and the programme's
+  run evidence in this same overview) shows the
+  line neither advancing, nor done, nor held by a
+  named face. A channel-manufactured miss — the
+  stamp tool absent (the wb-absent wave), a boot
+  inside the window (the restart waves), a line
+  already done entire (the fin-history specimen) —
+  is recorded undetermined with its reasons, and
+  rolls nothing;
 - per session: the sampler's sample age from the
   venue-state file's sampled_at, with a sampler_stale
   flag at the same 900 s scoped to the sessions the
@@ -103,6 +120,7 @@ Exit 0 = overview written; exit 1 = the tool's own defect
 
 import json
 import os
+import shutil
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -181,6 +199,9 @@ def stores():
         ),
         "state": _env_path(
             "GAP_OVERVIEW_STATE_DIR", SCHED_ROOT / "state" / "gap-overview"
+        ),
+        "boots": _env_path(
+            "GAP_OVERVIEW_BOOTS", SCHED_ROOT / "state" / "serve-boots.json"
         ),
     }
 
@@ -293,12 +314,101 @@ def todo_measure(todo_path):
     return status, newest, stop
 
 
+TERMINAL_TODO_STATES = ("done", "complete", "completed", "closed")
+
+
+def boot_stamps(st):
+    """The VM boot stamps the stall measure prices
+    its miss windows against, from the boots store
+    (serve-boots.json's form: a list of stamps or of
+    records carrying one, or a mapping with a boots
+    list). An absent or unreadable store names no
+    boots — the channel read then rests on the stamp
+    tool alone, an honest absence."""
+    try:
+        data = read_json(st["boots"])
+    except (OSError, json.JSONDecodeError):
+        return []
+    entries = data.get("boots") if isinstance(data, dict) else data
+    stamps = []
+    for entry in entries or []:
+        raw = entry
+        if isinstance(entry, dict):
+            raw = next(
+                (entry.get(key) for key in
+                 ("booted_at", "booted", "at", "ts", "time")
+                 if entry.get(key)),
+                None,
+            )
+        stamp = parse_iso(raw)
+        if stamp is not None:
+            stamps.append(stamp)
+    return stamps
+
+
+def channel_health(st, now, window_start, boots):
+    """The same-pass channel-health read for one
+    miss window: the checkpoint stamp tool answering
+    (GAP_OVERVIEW_STAMP_TOOL, default wb, resolved
+    on PATH — presence is the answering face this
+    leg can read without driving the tool) and no
+    boot inside the window. Healthy only when both
+    stand."""
+    tool = os.environ.get("GAP_OVERVIEW_STAMP_TOOL") or "wb"
+    answering = shutil.which(tool) is not None
+    in_window = [
+        stamp.isoformat() for stamp in boots
+        if window_start is not None and window_start <= stamp <= now
+    ]
+    return {
+        "stamp_tool": tool,
+        "stamp_answering": answering,
+        "boots_in_window": in_window,
+        "healthy": answering and not in_window,
+    }
+
+
+def stall_reading(st, now, boots, basis, status, stop, root):
+    """One flagged todo's stall determination: the
+    channel-health read over its miss window plus
+    the work-evidence read this leg can take at
+    measure time (todo status and stop, worktree
+    presence). main adds the run-evidence leg from
+    the same pass's runs section before the
+    overview stands. Determined only when the
+    channel is healthy and the line is neither
+    done nor held by its declared stop."""
+    health = channel_health(st, now, basis, boots)
+    reasons = []
+    if not health["stamp_answering"]:
+        reasons.append("stamp-tool-not-answering")
+    if health["boots_in_window"]:
+        reasons.append("boot-inside-miss-window")
+    done = (status or "").strip().lower() in TERMINAL_TODO_STATES
+    if done:
+        reasons.append("line-done")
+    if stop:
+        reasons.append("held-by-declared-stop")
+    return {
+        "determined": health["healthy"] and not done and not stop,
+        "reasons": reasons,
+        "channel_health": health,
+        "work_evidence": {
+            "todo_status": status,
+            "held_by_stop": bool(stop),
+            "worktree_present": bool(root and Path(root).is_dir()),
+            "run_evidence_fresh": None,
+        },
+    }
+
+
 def measure_todos(st, now):
     """Flagged doing todos past their cadence, declared
     stops as intake, and per-program coverage counts."""
     flagged = []
     stops = []
     coverage = {}
+    boots = boot_stamps(st)
     roots = project_roots(st["repos_registry"])
     armed_files = sorted(st["armed"].glob("*.json"))
     for path in armed_files:
@@ -364,6 +474,9 @@ def measure_todos(st, now):
                     else None,
                     "todo_status": status,
                     "source": str(todo_path) if todo_path else None,
+                    "stall": stall_reading(
+                        st, now, boots, basis, status, stop, root
+                    ),
                 }
             )
     return flagged, stops, coverage
@@ -615,6 +728,15 @@ def measure_runs(st, now):
         face = _attendant.reading(rec, attendant_faces)
         if face is not None:
             entry["attendant"] = face
+        # Lane A's stamped evidence face rides the
+        # entry beside the attendant face, so the
+        # actuation leg's candidacy prices the face's
+        # freshness without re-reading the record
+        # (bin/gap_replace.py's face_reading).
+        for key in ("evidence_sampled_at", "evidence_leg",
+                    "sample_time", "source_leg", "venue"):
+            if rec.get(key) is not None:
+                entry[key] = rec.get(key)
     attendant_list = [
         attendant_faces[key] for key in sorted(attendant_faces)
     ]
@@ -1517,6 +1639,26 @@ def main(argv):
         cov.update(lane_cov)
     run_flags, terminal_candidates, active, lanes, run_entries, \
         attendant_faces = measure_runs(st, now)
+    # The stall measure's run-evidence leg, from this
+    # same pass's runs section: a programme with a
+    # non-terminal run whose evidence is not frozen
+    # is advancing, and its flagged lines do not
+    # roll on a stamp absence the run face refutes.
+    advancing = {
+        entry.get("programme")
+        for entry in run_entries
+        if entry.get("state") in ("starting", "running", "polling")
+        and not entry.get("frozen_evidence")
+    }
+    for item in todo_flags:
+        stall = item.get("stall")
+        if not isinstance(stall, dict):
+            continue
+        fresh = item.get("programme") in advancing
+        stall["work_evidence"]["run_evidence_fresh"] = fresh
+        if fresh and stall["determined"]:
+            stall["determined"] = False
+            stall["reasons"].append("programme-run-evidence-fresh")
     attention_summary, attention_flags, past_due = measure_attention(
         st, now
     )
@@ -1571,6 +1713,16 @@ def main(argv):
         "pings": ping_summary,
         "decisions": decision_section,
         "watcher_episodes": watcher_episodes,
+        "stall": {
+            "determined": sum(
+                1 for item in todo_flags
+                if (item.get("stall") or {}).get("determined")
+            ),
+            "undetermined": sum(
+                1 for item in todo_flags
+                if not (item.get("stall") or {}).get("determined")
+            ),
+        },
         "past_due_digest_items": past_due,
         "expectations": expectations,
     }
@@ -1618,6 +1770,10 @@ def main(argv):
                     decision_section["overdue_unactuated"]
                 ),
                 "lanes": len(lanes),
+                "stall_determined": sum(
+                    1 for item in todo_flags
+                    if (item.get("stall") or {}).get("determined")
+                ),
                 "persisting": len(expectations["persisting"]),
                 "resolved": len(expectations["resolved"]),
                 "new": len(expectations["new"]),

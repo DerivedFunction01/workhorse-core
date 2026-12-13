@@ -3,9 +3,13 @@
 
 Every automated call to the official google-colab-cli goes through
 here. Resolution order (stated once, in AGENTS.md): $COLAB_BIN (the
-test seam), else the uv tool venv
+test seam), else the durable workspace plant home (the
+colab-cli-plant tree under the workspace key home, which survives
+the VM restarts that wipe the per-user tree entire), else the uv
+tool venv
 (~/.local/share/uv/tools/google-colab-cli/bin/colab), else PATH.
-The final fallback is never the removed per-user shim, ~/.local/bin/colab.
+No fallback is ever the removed per-user shim, ~/.local/bin/colab:
+a PATH hit at the shim's own path is skipped, not resolved.
 An unresolvable CLI raises at resolution, so a missing install
 reads as itself in every consumer's error, never as a phantom
 shim path (the reap's sessions read classified live sessions
@@ -26,6 +30,7 @@ the one implementation.
 # Portability exceptions (gate component directives):
 # portability-exception: ~/.local/share/uv/tools/google-colab-cli/bin/colab — the google-colab-cli uv tool venv binary, this funnel's documented resolution target
 # portability-exception: ~/.local/bin/colab. — the removed per-user CLI shim location, named in the docstring above to forbid it (the trailing period is the sentence's, captured in the matched string)
+# portability-exception: ~/workspace/.keys/colab-cli-plant/tools/google-colab-cli/bin/colab — the durable workspace plant home's tool venv binary, constructed from home-relative parts in _durable_colab_bin below, never written as a literal path
 
 import json
 import os
@@ -64,21 +69,40 @@ _route_spec.loader.exec_module(_route)
 _staged_write = _route.staged_write
 
 
+def _durable_colab_bin() -> Path:
+    """The durable plant home's tool venv binary. The home is
+    the workspace key home — the location that already carries
+    this host's keypairs because the per-user tree (~/.local,
+    ~/.ssh, ~/.secrets) is a known-problem location that VM
+    restarts wipe entire — with the uv tool layout mirrored
+    under it. COLAB_PLANT_HOME re-points the home (the test
+    seam, and the form a relocated workspace takes)."""
+    root = os.environ.get("COLAB_PLANT_HOME")
+    home = (Path(root) if root else
+            Path.home() / "workspace" / ".keys" / "colab-cli-plant")
+    return home / "tools" / "google-colab-cli" / "bin" / "colab"
+
+
 def colab_bin() -> str:
     env_bin = os.environ.get("COLAB_BIN")
     if env_bin:
         return env_bin
+    durable_bin = _durable_colab_bin()
+    if durable_bin.exists():
+        return str(durable_bin)
     venv_bin = Path.home() / ".local" / "share" / "uv" / "tools" / "google-colab-cli" / "bin" / "colab"
     if venv_bin.exists():
         return str(venv_bin)
     on_path = shutil.which("colab")
-    if on_path:
+    shim = Path.home() / ".local" / "bin" / "colab"
+    if on_path and Path(on_path) != shim:
         return on_path
     raise FileNotFoundError(
-        "google-colab-cli is not resolvable: the uv tool venv binary "
-        "is absent and no colab stands on PATH; the removed per-user "
-        "shim is never a resolution target — restore the CLI plant "
-        "(uv tool install google-colab-cli)")
+        "google-colab-cli is not resolvable: the durable plant "
+        "home's and the uv tool venv's binaries are absent and no "
+        "colab stands on PATH; the removed per-user shim is never "
+        "a resolution target — restore the CLI plant "
+        "(var/restore-colab-cli.sh)")
 
 
 def colab_env() -> dict:

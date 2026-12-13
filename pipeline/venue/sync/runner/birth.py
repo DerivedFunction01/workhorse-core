@@ -110,7 +110,7 @@ import json
 from .claims import pid_alive
 from .driver_face import driver_face, settle_licensed, withhold_settle
 from .foundation import RUNS
-from .records import is_shard_parent, mark_terminal
+from .records import checkpoint_terminal_face, is_shard_parent, mark_terminal, settle_from_terminal_face
 
 
 def launch_lost(rec: dict) -> bool:
@@ -144,7 +144,7 @@ def launch_lost(rec: dict) -> bool:
     return not pid_alive(pid)
 
 
-def settle_launch_lost(rec: dict) -> dict:
+def settle_launch_lost(rec: dict, terminal_state=None) -> dict:
     """The birth-lost settle, the daemon-orphan settle's
     twin: the driver face is read first (driver_face —
     the birth pid is the face's driver stamp where no
@@ -157,6 +157,16 @@ def settle_launch_lost(rec: dict) -> dict:
     a table that cannot see the launcher is contradicted
     by the record itself) or unread withholds the settle:
     the record stands, its face stamped."""
+    # The venue-side terminal face first (consolidation
+    # C1, the shared records read): a supplied fresh
+    # reader state carrying a checkpoint terminal
+    # verdict settles the record on that verdict — the
+    # launcher-dead settle below never reads over a
+    # venue-side completion.
+    if terminal_state is not None:
+        term_face = checkpoint_terminal_face(terminal_state)
+        if term_face is not None and settle_from_terminal_face(rec, term_face):
+            return {"run_id": rec["run_id"], "job": rec.get("job"), "action": f"settled {term_face['state']} from the venue-side checkpoint terminal face (exit {term_face['exit_code']}): the record face read launch-dead over a venue-side terminal run"}
     face = driver_face(rec)
     if not settle_licensed(face):
         return withhold_settle(rec, face, "birth-lost")

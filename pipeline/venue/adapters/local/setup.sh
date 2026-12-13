@@ -171,8 +171,16 @@ if [ -n "$GH_KEY_FILE" ]; then
   cp "$GH_KEY_FILE" "$TARGET/id_venue"
   chmod 600 "$TARGET/id_venue"
 fi
-if [ ! -s "$TARGET/id_venue" ]; then
-  echo "WARNING id_venue=absent target=$TARGET clone_auth=off supply_once=--github-key-file" >&2
+if [ ! -f "$TARGET/id_venue" ] || [ ! -s "$TARGET/id_venue" ]; then
+  # Formation refuses on a plant-less instance (C11/C5):
+  # a warning here shipped a container whose every clone
+  # failed on host-key verification (the venue-trim
+  # exit-127 chain). The plant must stand — a regular,
+  # non-empty file, never the directory a bind mount
+  # auto-creates at the same path — before formation
+  # proceeds; supply it once via --github-key-file.
+  echo "setup refused: id_venue plant does not stand target=$TARGET supply_once=--github-key-file" >&2
+  exit 1
 fi
 
 # Non-readable form for the installing checkout's own venue
@@ -368,6 +376,7 @@ echo "==> building and starting"
 echo "==> planting offline-recovery image archives"
 mkdir -p "$TARGET/cache"
 : > "$TARGET/cache/manifest.kit-tmp"
+CACHE_SAVE_FAILED=0
 while IFS= read -r img; do
   [ -n "$img" ] || continue
   fname=$(printf '%s' "$img" | tr '/:' '__')
@@ -376,10 +385,22 @@ while IFS= read -r img; do
     printf 'image=%s archive=%s id=%s saved_at=%s\n' "$img" "$fname.tar" "$iid" "$(date -u +%FT%TZ)" >> "$TARGET/cache/manifest.kit-tmp"
     echo "    saved $img -> cache/$fname.tar"
   else
-    echo "warning: docker save failed for $img; the offline-recovery plant is incomplete" >&2
+    echo "docker save failed for $img; the offline-recovery plant is incomplete" >&2
+    CACHE_SAVE_FAILED=1
   fi
 done < <(cd "$TARGET" && docker compose config --images)
 mv "$TARGET/cache/manifest.kit-tmp" "$TARGET/cache/manifest"
+# Formation refuses on an incomplete cache plant (C5):
+# a purge recovery loads these archives instead of the
+# network, so a plant that does not stand — a failed
+# save, an empty manifest, no archive on disk — is a
+# formation failure here, not a discovery at purge time
+# (the MSI formation that predated its save leg read as
+# a drill pass with an empty cache).
+if [ "$CACHE_SAVE_FAILED" = 1 ] || ! grep -q '^image=' "$TARGET/cache/manifest" || ! ls "$TARGET"/cache/*.tar >/dev/null 2>&1; then
+  echo "setup refused: offline-recovery cache plant does not stand target=$TARGET/cache" >&2
+  exit 1
+fi
 if [ -d "$KIT" ]; then
   mkdir -p "$KIT/cache"
   for f in "$TARGET/cache"/*.tar "$TARGET/cache/manifest"; do

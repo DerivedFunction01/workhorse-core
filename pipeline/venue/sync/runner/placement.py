@@ -85,7 +85,8 @@ def _pin_expiry_epoch(pin):
 
 
 def choose_face(*, var_dir, runs_dir, now_epoch=None, tree=None,
-                spread_cap=routecheck.SPREAD_CAP_DEFAULT, counts=None, rng=None):
+                spread_cap=routecheck.SPREAD_CAP_DEFAULT, counts=None, rng=None,
+                listing=None):
     """The placement block for a machinery-chosen fire:
     power-of-two-choices over the sampler's load face
     (routecheck.choose_session). The block's form is
@@ -94,11 +95,13 @@ def choose_face(*, var_dir, runs_dir, now_epoch=None, tree=None,
     the spread cap) rides entire, so the choice can be
     verified against the fleet as it stood. No eligible
     session: resolved stands None and the evidence says
-    so — a choice is never fabricated."""
+    so — a choice is never fabricated. A server-side
+    listing, when supplied, reconciles the choice: a
+    listing-absent generation is never chosen."""
     now = time.time() if now_epoch is None else now_epoch
     choice = routecheck.choose_session(
         var_dir=str(var_dir), runs_dir=str(runs_dir), now=now, tree=tree,
-        spread_cap=spread_cap, counts=counts, rng=rng)
+        spread_cap=spread_cap, counts=counts, rng=rng, listing=listing)
     if choice is None:
         return {"form": "p2c", "target": None, "verdict": None,
                 "evidence": "no eligible session on the load face: "
@@ -114,7 +117,7 @@ def choose_face(*, var_dir, runs_dir, now_epoch=None, tree=None,
 
 def fire_face(pin_session, *, var_dir, runs_dir, now_epoch=None, pin=None,
               tree=None, spread_cap=routecheck.SPREAD_CAP_DEFAULT,
-              counts=None, rng=None):
+              counts=None, rng=None, listing=None):
     """The placement face of one fresh fire: (block, refusal).
 
     A pinned fire's block carries the verdict face entire
@@ -149,7 +152,7 @@ def fire_face(pin_session, *, var_dir, runs_dir, now_epoch=None, pin=None,
             pin_face["status"] = "invalid-ignored"
             block = choose_face(var_dir=var_dir, runs_dir=runs_dir,
                                 now_epoch=now, tree=tree, spread_cap=spread_cap,
-                                counts=counts, rng=rng)
+                                counts=counts, rng=rng, listing=listing)
             block["pin"] = pin_face
             block["evidence"] += (f"; pin on {target} ignored: "
                                   f"missing {', '.join(sorted(set(missing)))}")
@@ -158,14 +161,14 @@ def fire_face(pin_session, *, var_dir, runs_dir, now_epoch=None, pin=None,
             pin_face["status"] = "expired-ignored"
             block = choose_face(var_dir=var_dir, runs_dir=runs_dir,
                                 now_epoch=now, tree=tree, spread_cap=spread_cap,
-                                counts=counts, rng=rng)
+                                counts=counts, rng=rng, listing=listing)
             block["pin"] = pin_face
             block["evidence"] += (f"; pin on {target} expired at "
                                   f"{pin.get('expires_at')} and was ignored")
             return (block, None)
         pin_face["status"] = "honored"
         block, refusal = fire_face(target, var_dir=var_dir, runs_dir=runs_dir,
-                                   now_epoch=now_epoch)
+                                   now_epoch=now_epoch, listing=listing)
         block["pin"] = pin_face
         return (block, refusal)
     if not pin_session:
@@ -173,10 +176,46 @@ def fire_face(pin_session, *, var_dir, runs_dir, now_epoch=None, pin=None,
                  "evidence": UNNAMED_EVIDENCE, "resolved": None, "session": None}
         return (block, None)
     face = routecheck.verdict_face(
-        pin_session, var_dir=str(var_dir), runs_dir=str(runs_dir), now=now_epoch)
+        pin_session, var_dir=str(var_dir), runs_dir=str(runs_dir), now=now_epoch,
+        listing=listing)
     block = {"form": "pinned", "target": face["target"], "verdict": face["verdict"],
              "evidence": face["evidence"], "resolved": face["resolved"], "session": None}
     return (block, face["refusal"])
+
+
+def failover_face(block, *, var_dir, runs_dir, now_epoch=None, required_shape=None,
+                  shapes=None, listing=None, rng=None):
+    """The placement block after a pinned fire's one
+    failover (routecheck.failover_for, consolidation C6):
+    (block, refusal). When the pinned target refuses and
+    another live venue validates at fire time (shape
+    included, where a required shape and declared shapes
+    are supplied), the returned block is the failover
+    target's own pinned face, carrying the failover face
+    (from, the refused verdict, its evidence) so the
+    record shows the pin refused and the fire moved —
+    never a silent substitution. When no venue validates,
+    the original block stands and the refusal is the
+    fleet-wide line. A block that did not refuse returns
+    unchanged with refusal None."""
+    target = block.get("target")
+    if not target:
+        return (block, None)
+    fo = routecheck.failover_for(
+        target, var_dir=str(var_dir), runs_dir=str(runs_dir), now=now_epoch,
+        required_shape=required_shape, shapes=shapes, listing=listing, rng=rng)
+    if fo is None:
+        return (block, None)
+    if fo["to"] is None:
+        return (block, fo["refusal"])
+    new_block, refusal = fire_face(
+        fo["to"], var_dir=var_dir, runs_dir=runs_dir, now_epoch=now_epoch,
+        listing=listing)
+    if refusal is not None:
+        return (block, refusal)
+    new_block["failover"] = {"from": fo["from"], "verdict": fo["verdict"],
+                             "evidence": fo["evidence"]}
+    return (new_block, None)
 
 
 def bind_session(rec, session):

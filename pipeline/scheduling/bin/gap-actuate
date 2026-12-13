@@ -39,6 +39,19 @@ actuations, each a pure function of the overview's predicates:
   overview is not re-fired.
   A refusal (no session validates) is recorded and
   mints nothing.
+- dispositions of record (register C9): the leg's
+  state dir carries dispositions.json, authored by
+  the owning seat in its disposition act — entries
+  in the exclusions form naming a run (run_id, or a
+  job pattern) with a kind: hold, adopted-carrier,
+  or do-not-collect. The store is read at the head
+  of every pass, before any plan is priced: a hold
+  or adopted-carrier bars the run's replacement
+  candidacy outright (the candidacy leaf plans it
+  disposition-held — no fire, no evidence-only
+  ping), and a do-not-collect (or hold) bars its
+  terminal collect delivery. The exclusions file
+  remains the family-retirement form beside it.
 - sampler staleness: a session whose sample stands
   stale (sampler_stale) posts a named defect item to
   the sampler's owning seat — an agent-due ping in the
@@ -597,6 +610,27 @@ def main(argv):
                 exclusions = declaration["families"]
         except (OSError, json.JSONDecodeError):
             pass
+    # The dispositions of record, read at the head of
+    # the pass beside the exclusions: the owning
+    # seat's disposition act writes the store, this
+    # leg only reads it. GAP_ACTUATE_DISPOSITIONS
+    # re-points it for tests. An absent or unreadable
+    # store dispositions nothing.
+    dispositions = []
+    dispositions_path = _env_path(
+        "GAP_ACTUATE_DISPOSITIONS", state_dir / "dispositions.json"
+    )
+    if dispositions_path.is_file():
+        try:
+            declaration = read_json(dispositions_path)
+            if isinstance(declaration, dict) and isinstance(
+                declaration.get("dispositions"), list
+            ):
+                dispositions = declaration["dispositions"]
+            elif isinstance(declaration, list):
+                dispositions = declaration
+        except (OSError, json.JSONDecodeError):
+            pass
     outbox = None
     if live:
         outbox = _load_outbox(st["outbox_dir"])
@@ -614,7 +648,9 @@ def main(argv):
     pass_started = time.monotonic()
     actuations = []
 
-    for plan in plan_replacements(overview, state, exclusions):
+    for plan in plan_replacements(
+        overview, state, exclusions, dispositions, now
+    ):
         run = plan["run"]
         entry = {
             "kind": "replacement",
@@ -629,8 +665,20 @@ def main(argv):
             "verdict": run.get("verdict"),
             "verdict_age_s": run.get("verdict_age_s"),
             "successor_run_id": None,
+            "disposition": plan.get("disposition"),
+            "face": plan.get("face"),
         }
-        if plan["successor_standing"]:
+        if plan.get("disposition") is not None:
+            # Barred outright by the disposition of
+            # record: no fire, no evidence-only ping,
+            # no successor recorded — the pass record
+            # names the bar and its kind.
+            entry["status"] = "disposition-held"
+            entry["detail"] = (
+                "a disposition of record bars this run: "
+                + str(plan["disposition"].get("kind"))
+            )
+        elif plan["successor_standing"]:
             entry["status"] = "already-replaced"
             entry["successor_run_id"] = plan["prior_successor"]
         elif not run.get("job") or not run.get("caller"):
@@ -778,7 +826,16 @@ def main(argv):
             "target_chat": resolve_owner(cand.get("caller"), owners),
             "ping_id": None,
         }
-        if run_id in (state.get("collected") or {}):
+        collect_bar = _replace.disposition_for(
+            cand, dispositions, kinds=("do-not-collect", "hold")
+        )
+        if collect_bar is not None:
+            entry["status"] = "disposition-held"
+            entry["detail"] = (
+                "a disposition of record bars this collect: "
+                + str(collect_bar.get("kind"))
+            )
+        elif run_id in (state.get("collected") or {}):
             entry["status"] = "already-collected"
             entry["ping_id"] = state["collected"][run_id].get("ping_id")
         elif not live:
@@ -846,6 +903,10 @@ def main(argv):
                 "evidence_only": sum(
                     1 for a in actuations
                     if a["status"] == "evidence-only"
+                ),
+                "disposition_held": sum(
+                    1 for a in actuations
+                    if a["status"] == "disposition-held"
                 ),
                 "posted": sum(
                     1 for a in actuations if a["status"] == "posted"

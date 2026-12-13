@@ -579,11 +579,17 @@ def stamp_transport_span(rec) -> None:
     (epoch is imported at call time, like resolve_branch_ctx's
     registry: the stub-foundation load surface.)"""
     from .foundation import epoch
+    from .records import stamp_evidence
 
     claimed = epoch(rec.get("started_at"))
     launched = epoch(rec.get("launch_confirmed_at") or rec.get("launch_at"))
     if claimed is not None and launched is not None:
         rec["transport"]["claim_to_launch_s"] = round(launched - claimed, 1)
+        # The window's close stamps its evidence face
+        # (consolidation C1): the launch window is the
+        # leg that sampled the claim-to-launch span.
+        stamp_evidence(rec, "launch-window",
+                       source_at=rec.get("launch_confirmed_at") or rec.get("launch_at"))
 
 
 

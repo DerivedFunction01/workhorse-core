@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 from .driver_face import driver_face
 from .foundation import RUNS
-from .records import mark_terminal
+from .records import checkpoint_terminal_face, mark_terminal, settle_from_terminal_face
 
 # The stale-"starting" bound for the sweep: "starting" is a
 # pre-launch state whose worst legitimate hold is one wedged
@@ -66,7 +66,7 @@ def _freshest_launcher_stamp(rec: dict, keys: tuple) -> float | None:
     return max(stamps) if stamps else None
 
 
-def _colab_starting_launch_test(rec: dict) -> dict | None:
+def _colab_starting_launch_test(rec: dict, terminal_state=None) -> dict | None:
     """The stale-"starting" settle for a COLAB record — the
     local leg's sibling (sweep._local_starting_launch_test),
     factored out of the census branch where it stood
@@ -95,6 +95,18 @@ def _colab_starting_launch_test(rec: dict) -> dict | None:
     bound plus the phases around it — the record settles
     failed / launch-lost with its frozen launch phase
     named."""
+    # The venue-side terminal face first (consolidation
+    # C1, records.checkpoint_terminal_face — the shared
+    # read, no per-path copy): a fresh reader state the
+    # caller supplies, or a checkpoint face stamped on
+    # the record by a fresh read, settles the record on
+    # its venue-side verdict — a run that completed
+    # venue-side never settles as a launch death because
+    # its record face froze (the T203731Z specimen).
+    face = checkpoint_terminal_face(terminal_state) if terminal_state is not None \
+        else checkpoint_terminal_face(rec.get("venue_reader_state"))
+    if face is not None and settle_from_terminal_face(rec, face):
+        return {"run_id": rec["run_id"], "job": rec.get("job"), "action": f"settled {face['state']} from the venue-side checkpoint terminal face (exit {face['exit_code']}): the record face read launch-dead over a venue-side terminal run"}
     if rec.get("daemon_child_pid") is not None:
         # A record carrying a driver stamp is guarded by
         # the driver face (driver_face), not the bare pid
