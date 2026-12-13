@@ -47,9 +47,16 @@
 # DISCARD_CMD) and compacts only when the reclaim clears
 # the floor (RECLAIM_FLOOR_MB): the guest's discarded
 # blocks are the only space a compact can win, and a
-# pass that wins nothing shuts nothing down. Consecutive
-# no-win and no-shrink passes count in state; at the
-# bound (MAX_NOPROGRESS) the state escalates — and the
+# pass that wins nothing shuts nothing down. The gate's
+# reading is the system prune's — which never touches
+# volumes — so on an estate whose configured reclaim
+# set stands, a sub-floor gate reading earns no NO-WIN:
+# the pass proceeds to the escalation, and a NO-WIN is
+# earned only by the escalation's own outcome (the
+# estate still at or past the trigger after the full
+# set plus its compact). Consecutive no-win and
+# no-shrink passes on an unconfigured estate count in
+# state; at the bound (MAX_NOPROGRESS) the state escalates — and the
 # escalation ACTS: it reclaims actively under
 # clean-session disposability (the backend data is
 # disposable state; what a job needs is re-planted or
@@ -751,6 +758,17 @@ one_pass() {
     fi
     local reclaim_mb; reclaim_mb=$(guest_reclaim)
     if [ "$reclaim_mb" -lt "$RECLAIM_FLOOR_MB" ]; then
+      if [ -n "$RECLAIM_SET" ]; then
+        # Volumes-blind gate: the system prune's reading
+        # never covers the configured set (volumes above
+        # all), so it cannot earn this pass a NO-WIN. The
+        # escalation runs, and its own outcome — reclaimed
+        # and under the trigger, or exhausted and latched —
+        # is the pass's verdict.
+        escalation_reclaim || true
+        write_state "escalation" "$faces"
+        return 0
+      fi
       say "INFO NO-WIN$faces reclaim_mb=${reclaim_mb} floor_mb=${RECLAIM_FLOOR_MB} noprogress=$(( $(state_value NOPROGRESS) + 1 )); stack untouched"
       count_nowin
       write_state "no-win" "$faces"
@@ -762,6 +780,13 @@ one_pass() {
       write_state "trim-$reason" "$faces"
       state_set NOPROGRESS 0
       state_set ESCALATED 0
+    elif [ -n "$RECLAIM_SET" ]; then
+      # A no-shrink ordinary compact earns no NO-WIN on a
+      # configured estate either: the escalation's faces
+      # (the volumes the compact could not reach) have
+      # not run yet. Its outcome is the pass's verdict.
+      escalation_reclaim || true
+      write_state "escalation" "$faces"
     else
       say "INFO COMPACT-NO-SHRINK shrink_mb=${TOTAL_SHRINK_MB} floor_mb=${RECLAIM_FLOOR_MB} reclaim_mb=${reclaim_mb} noprogress=$(( $(state_value NOPROGRESS) + 1 ))"
       count_nowin
