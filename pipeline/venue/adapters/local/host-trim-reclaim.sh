@@ -84,7 +84,56 @@ guest_df_face() {
   local d; d=$(distro)
   [ -n "$d" ] || { echo unavailable; return; }
   local f; f=$(timeout 30 wsl.exe -d "$d" -- df -h / 2>/dev/null | tr -d '\r' | tail -1 | awk '{print $2"/"$3"/"$4}')
+  if [ -z "$f" ]; then
+    # The direct form read nothing (the owner's log,
+    # 2026-12-13: unavailable on every line while every
+    # other wsl face answered) — retry through the
+    # shell form the discard face rides before the face
+    # reports unavailable.
+    f=$(timeout 30 wsl.exe -d "$d" -- bash -c "df -h /" 2>/dev/null | tr -d '\r' | tail -1 | awk '{print $2"/"$3"/"$4}')
+  fi
   echo "${f:-unavailable}"
+}
+
+overlay_df_face() {
+  # The attribution face: the venue-host container's
+  # own overlay filesystem (size/used/avail), read from
+  # inside the container through the compose exec
+  # channel. This — not the distro's df, which reads a
+  # different disk — is where a fire's staged mass and
+  # spill land: on the owner's 2026-12-13 log the vhdx
+  # grew 17 GB to 185 GB while docker_df read 1.768 GB
+  # of images, because the mass was files in the
+  # overlay, a class no image face can name.
+  local d; d=$(distro)
+  [ -n "$d" ] || { echo unavailable; return; }
+  local f; f=$(timeout 30 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose exec -T ubuntu df -h /" 2>/dev/null | tr -d '\r' | tail -1 | awk '{print $2"/"$3"/"$4}')
+  echo "${f:-unavailable}"
+}
+
+runs_mass_face() {
+  # The run trees' mass inside the container: the total
+  # and the three largest trees, by run id — the
+  # escalation's naming of which fire's mass it is
+  # looking at. Rides the same exec channel as the
+  # overlay face; unavailable when the channel is.
+  local d; d=$(distro)
+  [ -n "$d" ] || { echo unavailable; return; }
+  local probe='total=0
+for dir in /home/agent/runs/*/; do
+  [ -d "$dir" ] || continue
+  sz=$(du -sm "$dir" 2>/dev/null | cut -f1 || echo 0)
+  total=$((total + sz))
+  echo "$sz $(basename "$dir")"
+done > /tmp/.runs-mass.$$
+sort -rn /tmp/.runs-mass.$$ | head -3 | while read -r sz id; do printf "%s:%s," "$id" "$sz"; done
+echo "TOTAL $total"
+rm -f /tmp/.runs-mass.$$'
+  local out; out=$(printf '%s' "$probe" | timeout 60 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose exec -T ubuntu bash -s" 2>/dev/null | tr -d '\r' || true)
+  local total; total=$(printf '%s\n' "$out" | awk '/^TOTAL / {print $2}')
+  [ -n "$total" ] || { echo unavailable; return; }
+  local top; top=$(printf '%s\n' "$out" | grep -v '^TOTAL ' | awk '{printf "%s:%s,", $2, $1}' | sed 's/,$//')
+  echo "runs_mb=${total} top=${top:-none}"
 }
 
 docker_df_face() {
@@ -266,7 +315,13 @@ echo "$total"'
       ;;
   esac
   say "INFO ESCALATION-RUNTREES removed_mb=${t_mb} keep_hours=${RUNS_KEEP_HOURS}"
-  say "INFO ESCALATION-DF$faces guest_df=$(guest_df_face) docker_df: $(docker_df_face)"
+  say "INFO ESCALATION-DF$faces guest_df=$(guest_df_face) overlay_df=$(overlay_df_face) runs_mass: $(runs_mass_face) docker_df: $(docker_df_face)"
+  if defer_if_live; then
+    # A defer is not an exhaustion: no latch — the next
+    # pass retries the escalation once the runs settle.
+    say "INFO ESCALATION-DEFER (the compact waits on the in-flight face above)"
+    return 1
+  fi
   run_discard
   trim_act
   local max_gb=0 g p afaces=""
@@ -279,6 +334,8 @@ echo "$total"'
     say "INFO ESCALATION-RECLAIMED$afaces removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB}"
     state_set NOPROGRESS 0
     state_set ESCALATED 0
+    state_set ACTED_SIG ""
+    state_set PARKED 0
     return 0
   fi
   case " $RECLAIM_SET " in
@@ -300,7 +357,9 @@ echo "$total"'
       fi
       ;;
   esac
-  say "WARN ESCALATION-EXHAUSTED$afaces trigger_gb=${TRIGGER_GB}; removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB}; remaining: guest_df=$(guest_df_face) docker_df: $(docker_df_face) — this state survived real reclamation and is reported upward on this line"
+  state_set PARKED 1
+  state_set PARK_SIG "$(state_signature "$files")"
+  say "WARN ESCALATION-EXHAUSTED$afaces trigger_gb=${TRIGGER_GB}; removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB}; remaining: guest_df=$(guest_df_face) overlay_df=$(overlay_df_face) runs_mass: $(runs_mass_face) docker_df: $(docker_df_face) — this state survived real reclamation and is reported upward on this line"
   state_set ESCALATED 1
   return 1
 }

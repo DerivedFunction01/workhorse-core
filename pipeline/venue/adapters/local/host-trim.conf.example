@@ -12,9 +12,31 @@
 # Minutes between passes.
 INTERVAL_MINUTES=15
 
+# Minutes between CHECK-only passes while the loop is
+# parked. A pass that exhausts its reclamation, or
+# restart-decides a measured state and wins nothing,
+# parks the loop: it measures at this interval and
+# acts again only when the measured state changes
+# (a data file moves, the stack's face changes, or
+# the run trees' mass clears). The loop's lifecycle
+# needs no owner act: it fast-forwards its own clone
+# each cycle and re-execs on a landed change, and a
+# WSL-side keeper re-arms it when its state face goes
+# stale.
+PARK_INTERVAL_MINUTES=120
+
 # A data file at or past this size (GB) triggers the act;
 # a crashed/stopped stack triggers it at any size.
 TRIGGER_GB=120
+
+# The largest working envelope (GB) of any job class
+# this venue admits — its spill cap plus its staged
+# mass. The trigger and the envelope are one
+# accounting: the effective trigger is the larger of
+# TRIGGER_GB and this value, so a job's own admitted
+# mass can never trip the trimmer by construction.
+# 0 (the default) leaves TRIGGER_GB governing alone.
+JOB_ENVELOPE_GB=0
 
 # Extra data files to measure and compact, space-separated
 # Git Bash paths. The two standing files (Docker's

@@ -181,8 +181,23 @@ cfg() {
   fi
 }
 
+SCRIPT_ARGV=("$@")
 INTERVAL_MINUTES=$(cfg INTERVAL_MINUTES 15)
 TRIGGER_GB=$(cfg TRIGGER_GB 120)
+JOB_ENVELOPE_GB=$(cfg JOB_ENVELOPE_GB 0)
+# Trigger coherence: the trigger and the job envelope
+# are one accounting. A venue that admits a job class
+# whose own working envelope (its spill cap plus its
+# staged mass) exceeds TRIGGER_GB carries that envelope
+# as JOB_ENVELOPE_GB, and the effective trigger is the
+# larger of the two — a threshold set below the envelope
+# trips on the job's own admitted mass by construction
+# (MSI, 2026-12-13: trigger 120 against a 160 GiB spill
+# cap; the trimmer fired on the fire's own spill).
+TRIGGER_GB_CFG=$TRIGGER_GB
+if [ "$JOB_ENVELOPE_GB" -gt "$TRIGGER_GB" ]; then
+  TRIGGER_GB=$JOB_ENVELOPE_GB
+fi
 CONSUMER_KEEP_DAYS=$(cfg CONSUMER_KEEP_DAYS 7)
 EXTRA_CONSUMERS=$(cfg EXTRA_CONSUMERS "")
 VHDX_EXTRA=$(cfg VHDX_FILES "")
@@ -190,6 +205,7 @@ RESTART_STACK=$(cfg RESTART_STACK 1)
 RECLAIM_FLOOR_MB=$(cfg RECLAIM_FLOOR_MB 1024)
 MAX_NOPROGRESS=$(cfg MAX_NOPROGRESS 3)
 RECLAIM_SET=$(cfg RECLAIM_SET "")
+PARK_INTERVAL_MINUTES=$(cfg PARK_INTERVAL_MINUTES 120)
 COMPOSE_ATTEMPTS=$(cfg COMPOSE_ATTEMPTS 12)
 COMPOSE_PAUSE_S=$(cfg COMPOSE_PAUSE_S 10)
 DISCARD_CMD=$(cfg DISCARD_CMD "")
@@ -251,6 +267,10 @@ write_state() {
   local captured; captured=$(state_value DOCKER_DESKTOP_EXE_CAPTURED)
   local np; np=$(state_value NOPROGRESS)
   local esc; esc=$(state_value ESCALATED)
+  local pk; pk=$(state_value PARKED)
+  local pks; pks=$(state_value PARK_SIG)
+  local asg; asg=$(state_value ACTED_SIG)
+  local urf; urf=$(state_value UPDATE_REFUSED)
   {
     echo "LAST_RUN_EPOCH=$(date +%s)"
     echo "LAST_RUN=$(date -Is)"
@@ -259,6 +279,10 @@ write_state() {
     [ -n "$captured" ] && echo "DOCKER_DESKTOP_EXE_CAPTURED=$captured"
     [ -n "$np" ] && echo "NOPROGRESS=$np"
     [ -n "$esc" ] && echo "ESCALATED=$esc"
+    [ -n "$pk" ] && echo "PARKED=$pk"
+    [ -n "$pks" ] && echo "PARK_SIG=$pks"
+    [ -n "$asg" ] && echo "ACTED_SIG=$asg"
+    [ -n "$urf" ] && echo "UPDATE_REFUSED=$urf"
   } > "$STATE_FILE"
 }
 state_set() {
@@ -349,6 +373,63 @@ EOF2
   [ "$seen" -ge 1 ] && echo "up" || echo "down"
 }
 
+live_runs_face() {
+  # The in-flight read: which runs stand live in the
+  # venue-host container right now. A run is live when
+  # its tree carries no exit face and its recorded root
+  # pid stands in the container's /proc, or its tree was
+  # touched inside the launch window (120 s) — the
+  # runner's own faces, read through the compose exec
+  # channel. Echoes the live run ids, one per line;
+  # echoes UNREADABLE when the channel does not answer
+  # (the probe's closing sentinel missing) — an unread
+  # in-flight face proves nothing either way.
+  local d; d=$(distro)
+  [ -n "$d" ] || { echo "UNREADABLE"; return; }
+  local probe='for dir in /home/agent/runs/*/; do
+  [ -d "$dir" ] || continue
+  [ -f "$dir/exit" ] && continue
+  pid=$(cat "$dir/root.pid" 2>/dev/null || true)
+  live=0
+  case "$pid" in ""|*[!0-9]*) ;; *) [ -d "/proc/$pid" ] && live=1 ;; esac
+  if [ "$live" -eq 0 ]; then
+    newest=$(find "$dir" -type f -printf "%T@\n" 2>/dev/null | sort -rn | head -1 || true)
+    [ -n "$newest" ] || newest=0
+    age=$(awk -v a="$(date +%s)" -v b="$newest" "BEGIN {print int(a-b)}")
+    [ "$age" -lt 120 ] && live=1
+  fi
+  [ "$live" -eq 1 ] && basename "$dir"
+done
+echo PROBE-OK'
+  local out; out=$(printf '%s' "$probe" | timeout 60 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose exec -T ubuntu bash -s" 2>/dev/null | tr -d '\r' || true)
+  case "$out" in
+    *PROBE-OK*) printf '%s\n' "$out" | grep -v '^PROBE-OK$' | grep -v '^$' || true ;;
+    *) echo "UNREADABLE" ;;
+  esac
+}
+
+defer_if_live() {
+  # The threshold guard: while any run stands live in
+  # the stack — or the in-flight face cannot be read —
+  # no restart-deciding act runs this pass. Returns 0
+  # (and logs the defer) when the pass must defer, 1
+  # when the way is clear. The read rides the decision
+  # point itself; the residual window between the final
+  # read and the stop is seconds, and a fire launching
+  # into a stack already stopping is refused by the
+  # runner's own placement validation.
+  local live; live=$(live_runs_face)
+  if [ "$live" = "UNREADABLE" ]; then
+    say "WARN TRIM-DEFER reason=inflight-unreadable (no restart is decided on an unread in-flight face)"
+    return 0
+  fi
+  if [ -n "$live" ]; then
+    say "INFO TRIM-DEFER reason=live-runs runs=$(printf '%s' "$live" | paste -sd, -) (a threshold face never restart-decides a stack carrying live runs)"
+    return 0
+  fi
+  return 1
+}
+
 stack_face() {
   # The stack's face, named at the granularity the
   # recovery timeline logs: up | starting | down (the
@@ -426,6 +507,52 @@ else
   exit 2
 fi
 
+state_signature() {
+  # The measured state a park decision keys on: the
+  # data files' exact sizes, the stack's face, and the
+  # run trees' total mass. The park lifts only when
+  # this changes — a file moves, the stack's face
+  # changes, or the mass clears (a venue-side clearing
+  # frees the overlay's blocks without moving the file,
+  # so the mass leg is what lets a cleared estate
+  # unpark and earn its compact).
+  local files="$1" sig="" p
+  for p in $files; do sig="$sig $(size_b "$p")"; done
+  local mass; mass=$(runs_mass_face | grep -oP 'runs_mb=\K[0-9]+' || true)
+  echo "sizes:${sig} face:$(stack_face) runs_mb:${mass:-na}"
+}
+
+self_update() {
+  # Pass zero of the cycle: fast-forward the loop's own
+  # clone from origin (ff-only) and re-exec when the
+  # pair's own files changed, so a landed cure takes
+  # effect on the next cycle with no host act. A
+  # non-ff or dirty-conflicting state is refused and
+  # reported once per HEAD — never forced. Outside a
+  # clone (a copied plant) the face is inert.
+  local root; root=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null || true)
+  [ -n "$root" ] || return 0
+  local pair="pipeline/venue/adapters/local/host-trim.sh pipeline/venue/adapters/local/host-trim-reclaim.sh"
+  local before; before=$(git -C "$root" hash-object $pair 2>/dev/null | paste -sd, - || true)
+  [ -n "$before" ] || return 0
+  if [ "${HOST_TRIM_REEXECED:-}" = "$before" ]; then
+    return 0
+  fi
+  if ! timeout 120 git -C "$root" pull --ff-only >/dev/null 2>&1; then
+    local head; head=$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)
+    if [ "$(state_value UPDATE_REFUSED)" != "$head" ]; then
+      say "WARN SELF-UPDATE-REFUSED head=$head (the clone does not fast-forward; the update face parks and reports — never forced)"
+      state_set UPDATE_REFUSED "$head"
+    fi
+    return 0
+  fi
+  local after; after=$(git -C "$root" hash-object $pair 2>/dev/null | paste -sd, - || true)
+  if [ -n "$after" ] && [ "$after" != "$before" ]; then
+    say "INFO SELF-UPDATE applied (the pair changed under the pull; re-exec on the landed form)"
+    HOST_TRIM_REEXECED="$after" exec bash "$DIR/host-trim.sh" "${SCRIPT_ARGV[@]}"
+  fi
+}
+
 one_pass() {
   # Cadence gate: the config's interval binds every
   # driver. A loop pass is its own cadence (it sleeps the
@@ -443,6 +570,8 @@ one_pass() {
     fi
   fi
 
+  self_update
+
   local files; files=$(discover_vhdx)
   if [ -z "${files// /}" ]; then
     say "INFO CHECK vhdx=none"
@@ -450,6 +579,19 @@ one_pass() {
     return 0
   fi
   local state; state=$(stack_face)
+  local sig; sig=$(state_signature "$files")
+  if [ "$(state_value PARKED)" = "1" ]; then
+    if [ "$(state_value PARK_SIG)" = "$sig" ]; then
+      say "INFO PARKED state=unchanged (CHECK-only at the park interval; the park lifts when the measured state changes)"
+      write_state "parked" "$sig"
+      return 0
+    fi
+    say "INFO UNPARK reason=state-changed (the measured state moved; the pass runs)"
+    state_set PARKED 0
+    state_set ESCALATED 0
+    state_set NOPROGRESS 0
+    state_set ACTED_SIG ""
+  fi
   local due=0 faces=""
   local p
   for p in $files; do
@@ -501,6 +643,21 @@ one_pass() {
   # floor, and a pass that wins nothing shuts nothing
   # down — it counts toward the escalation bound.
   if [ "$state" = "up" ]; then
+    if defer_if_live; then
+      write_state "deferred" "$faces"
+      return 0
+    fi
+    if [ -n "$(state_value ACTED_SIG)" ] && [ "$(state_value ACTED_SIG)" = "$sig" ]; then
+      # The last restart-deciding act against this exact
+      # measured state removed and shrunk nothing worth
+      # the floor, and the state has not moved since:
+      # park rather than restart-decide it a second time.
+      state_set PARKED 1
+      state_set PARK_SIG "$sig"
+      say "INFO PARKED reason=no-win-unchanged (a pass that removed and shrunk nothing never restart-decides the same state twice)"
+      write_state "parked" "$faces"
+      return 0
+    fi
     if [ "$(state_value ESCALATED)" = "1" ]; then
       say "INFO STAND-DOWN$faces noprogress=$(state_value NOPROGRESS) (escalated; an operator act or a below-trigger pass resets)"
       write_state "stand-down" "$faces"
@@ -524,8 +681,15 @@ one_pass() {
       write_state "no-win" "$faces"
       return 0
     fi
-    say "INFO TRIM-BEGIN reason=$reason$faces trigger_gb=${TRIGGER_GB} reclaim_mb=${reclaim_mb} guest_df=$(guest_df_face) docker_df: $(docker_df_face)"
+    say "INFO TRIM-BEGIN reason=$reason$faces trigger_gb=${TRIGGER_GB} reclaim_mb=${reclaim_mb} guest_df=$(guest_df_face) overlay_df=$(overlay_df_face) runs_mass: $(runs_mass_face) docker_df: $(docker_df_face)"
+    if defer_if_live; then
+      write_state "deferred" "$faces"
+      return 0
+    fi
     trim_act
+    if [ "$TOTAL_SHRINK_MB" -lt "$RECLAIM_FLOOR_MB" ]; then
+      state_set ACTED_SIG "$sig"
+    fi
     if [ "$TOTAL_SHRINK_MB" -ge "$RECLAIM_FLOOR_MB" ]; then
       write_state "trim-$reason" "$faces"
       state_set NOPROGRESS 0
@@ -584,7 +748,9 @@ form_conf() {
     echo "# host-trim config — formed by the script's first"
     echo "# run from the answers it asked for; edit freely."
     echo "INTERVAL_MINUTES=$INTERVAL_MINUTES"
-    echo "TRIGGER_GB=$TRIGGER_GB"
+    echo "TRIGGER_GB=$TRIGGER_GB_CFG"
+    echo "PARK_INTERVAL_MINUTES=$PARK_INTERVAL_MINUTES"
+    echo "JOB_ENVELOPE_GB=$JOB_ENVELOPE_GB"
     echo "CONSUMER_KEEP_DAYS=$CONSUMER_KEEP_DAYS"
     echo "EXTRA_CONSUMERS=$EXTRA_CONSUMERS"
     echo "VHDX_FILES=$VHDX_EXTRA"
@@ -690,11 +856,16 @@ esac
 if [ "$MODE" = "loop" ]; then
   echo $$ > "$PID_FILE"
   trap 'rm -f "$PID_FILE"' EXIT
-  say "INFO LOOP interval_m=${INTERVAL_MINUTES} trigger_gb=${TRIGGER_GB}"
+  say "INFO LOOP interval_m=${INTERVAL_MINUTES} trigger_gb=${TRIGGER_GB} envelope_gb=${JOB_ENVELOPE_GB}"
   while true; do
     one_pass
     INTERVAL_MINUTES=$(cfg INTERVAL_MINUTES 15)
-    sleep $(( INTERVAL_MINUTES * 60 ))
+    PARK_INTERVAL_MINUTES=$(cfg PARK_INTERVAL_MINUTES 120)
+    if [ "$(state_value PARKED)" = "1" ]; then
+      sleep $(( PARK_INTERVAL_MINUTES * 60 ))
+    else
+      sleep $(( INTERVAL_MINUTES * 60 ))
+    fi
   done
 else
   one_pass

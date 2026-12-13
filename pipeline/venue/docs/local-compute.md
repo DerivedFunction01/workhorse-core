@@ -316,7 +316,26 @@ and the container overlay the host's.
   bound where the loop reclaims actively under
   clean-session disposability (as configured by
   `host-trim.conf`'s reclaim set) before any state is
-  reported upward; when the set names purge, the
+  reported upward. Three standing guards bind every
+  pass: a threshold act never restart-decides a stack
+  carrying live runs (the pass reads the runs' exit and
+  root-pid faces inside the container and defers,
+  unlatched, while any run stands live or the read
+  fails); the effective trigger is the larger of
+  TRIGGER_GB and the venue's JOB_ENVELOPE_GB, so an
+  admitted job's own envelope cannot trip the trimmer;
+  and the decision lines carry the container's overlay
+  usage and the run trees' mass, so the escalation can
+  name the mass it faces. The loop's lifecycle is
+  machinery end-to-end: an exhausted or no-win pass
+  parks it (CHECK-only at PARK_INTERVAL_MINUTES) until
+  the measured state changes; each cycle fast-forwards
+  its own clone and re-execs on a landed cure; setup
+  arms it at formation and a WSL-side keeper
+  (host-trim-keeper.sh, planted in the instance and
+  cronned in the distro) re-arms it when its state
+  face goes stale — no owner act starts, stops,
+  restarts, or updates it. When the set names purge, the
   escalation's last tier deletes docker_data.vhdx
   itself with the estate stopped and lets Docker
   Desktop recreate it clean (the CLI form of

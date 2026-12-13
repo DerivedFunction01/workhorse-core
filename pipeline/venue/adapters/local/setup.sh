@@ -116,10 +116,10 @@ fi
 
 echo "==> target $TARGET (name=$VENUE_NAME cpus=$CPUS mem=$MEM workspace=${WORKSPACE_GB}G total=${TOTAL_GB}G)"
 mkdir -p "$TARGET/workspace"
-for f in Dockerfile docker-compose.yml entrypoint.sh disk-guard.sh runs-guard.sh .dockerignore .gitignore crontab.example known_hosts_venue; do
+for f in Dockerfile docker-compose.yml entrypoint.sh disk-guard.sh runs-guard.sh host-trim-keeper.sh .dockerignore .gitignore crontab.example known_hosts_venue; do
   cp "$TEMPLATE/$f" "$TARGET/$f"
 done
-chmod +x "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh"
+chmod +x "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh" "$TARGET/host-trim-keeper.sh"
 # Non-readable form for the generated scripts: no read bit for
 # anyone. Their consumers are unaffected — the image build and
 # the in-image entrypoint run as root, and the disk guard's cron
@@ -262,8 +262,9 @@ if command -v crontab >/dev/null 2>&1; then
   # lives in host-trim.sh on the Windows side; this cron
   # installs the disk guard only, and strips any trim
   # line an earlier install left behind.
-  ("${CRONTAB[@]}" -l 2>/dev/null | grep -v disk-guard | grep -v trim-vhdx | grep -v reset-kit || true; echo "*/15 * * * *  $TARGET/disk-guard.sh"; echo "23 * * * *  $HOME/reset-kit-$VENUE_NAME/reset.sh") | "${CRONTAB[@]}" -
-  echo "==> disk-guard + reset-kit cron installed (${CRONTAB[*]})"
+  CLONE_ROOT="$(cd "$HERE/../../../.." && pwd)"
+  ("${CRONTAB[@]}" -l 2>/dev/null | grep -v disk-guard | grep -v trim-vhdx | grep -v reset-kit | grep -v host-trim-keeper || true; echo "*/15 * * * *  $TARGET/disk-guard.sh"; echo "23 * * * *  $HOME/reset-kit-$VENUE_NAME/reset.sh"; echo "*/15 * * * *  $TARGET/host-trim-keeper.sh $CLONE_ROOT"; echo "@reboot  $TARGET/host-trim-keeper.sh $CLONE_ROOT") | "${CRONTAB[@]}" -
+  echo "==> disk-guard + reset-kit + host-trim-keeper cron installed (${CRONTAB[*]})"
 else
   echo "warning: no crontab available; disk-guard cron not installed" >&2
 fi
@@ -393,4 +394,19 @@ echo "==> tailscale status (must list the venue's other nodes as peers)"
 docker exec agent-tailscale tailscale status || true
 echo "==> toolchain smoke"
 docker exec venue-host bash -lc 'python3 --version; node --version; uv --version; git --version; fd --version; sqlite3 --version; df -h /workspace /tmp | grep -v Filesystem; cat /sys/fs/cgroup/cpu.max; cat /sys/fs/cgroup/memory.max'
+# The trim loop's lifecycle is machinery end-to-end
+# (owner ruling, 2026-12-13): formation arms it here,
+# through the keeper's forced form — the same act the
+# keeper's cron repeats whenever the loop's state face
+# goes stale — and no standing start/stop duty remains
+# for the owner. A failed arm does not fail formation:
+# the keeper retries on its cadence, and its log names
+# the failure.
+CLONE_ROOT="$(cd "$HERE/../../../.." && pwd)"
+if KEEPER_FORCE=1 bash "$TARGET/host-trim-keeper.sh" "$CLONE_ROOT" --force; then
+  echo "==> host-trim loop armed (keeper, $CLONE_ROOT)"
+else
+  echo "warning: host-trim arm failed at formation; the keeper cron retries on its cadence" >&2
+fi
+
 echo "==> done: venue is up at $VENUE_NAME on the tailnet"
