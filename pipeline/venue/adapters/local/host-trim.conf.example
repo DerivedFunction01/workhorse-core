@@ -30,6 +30,28 @@ TRIGGER_GB=120
 EXTRA_CONSUMERS=/c/Users/you/AppData/Local/Docker/log
 CONSUMER_KEEP_DAYS=7
 
+# The trim decision (the cure): before any compact the
+# loop reclaims inside the guest (docker system prune —
+# never volumes — plus DISCARD_CMD, the host's discard
+# pass inside the distro, e.g. an fstrim form) and
+# compacts only when the reclaim clears the floor.
+RECLAIM_FLOOR_MB=1024
+# DISCARD_CMD=fstrim -a
+#
+# Consecutive no-win / no-shrink passes count to this
+# bound, where the state escalates into ACTIVE
+# reclamation under clean-session disposability — but
+# only as configured here: RECLAIM_SET names the faces
+# (containers images builder volumes runtrees) and
+# standing empty leaves the escalation inert (the bound
+# reports the state; nothing aggressive runs; nothing
+# in this block is default-on). RUNS_KEEP_HOURS is the
+# runs guard's keep bound, mirrored for the runtrees
+# face.
+MAX_NOPROGRESS=3
+# RECLAIM_SET=containers images builder volumes runtrees
+RUNS_KEEP_HOURS=24
+
 # Log file (Git Bash path). Default: host-trim.log beside
 # the script.
 # LOG_FILE=/c/Users/you/venue/host-trim.log

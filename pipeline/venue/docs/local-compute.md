@@ -298,37 +298,37 @@ and the container overlay the host's.
   past the allowance). setup.sh writes the data file's path
   into the instance `.env` (`DISK_GUARD_VHDX`) when it finds
   one; with none configured, the measure is the folder alone.
-- **Trim:** `trim-vhdx.sh` in the template, on the same
-  15-minute cron offset seven minutes past the guard — the
-  guard only ever stops; the trim is what shrinks. A vhdx
-  never shrinks when the guest frees blocks, so a guard-only
+- **Trim:** one script, one loop — `host-trim.sh` at
+  `adapters/local/`, a Git Bash script run on the Windows
+  side, outside WSL, so it survives a Docker/WSL death
+  (the in-WSL template form is retired; setup.sh installs
+  no trim cron, and strips a legacy one). The guard only
+  ever stops; the trim is what shrinks. A vhdx never
+  shrinks when the guest frees blocks, so a guard-only
   estate crosses its cap once and stops forever (MSI
   the standing specimen: a 172G file against the 128G cap, the container
   stopped every quarter while the guest stood nearly empty).
-  When the file stands at or past `TRIM_TRIGGER_GB` (the
-  warn line, total−8) the trim stops the stack, stops Docker
-  Desktop, shuts WSL down to release the file, compacts it
-  from Windows (Optimize-VHD, diskpart fallback), restarts
-  the engine and the stack, and logs the file's size before
-  and after. Live job trees defer it (logged DEFER); the
-  guard's stop remains the backstop, and a stop with the
-  trim armed is one trim cycle, not a loop. Inside the
-  container, `runs-guard.sh` carries the settle half: a run
-  dir archives on its terminal face past a 30-minute grace
+  The trim measures both data files (docker_data.vhdx and
+  the distro's ext4.vhdx) and decides on a guest-side
+  reclaim, never on size alone: prune plus the configured
+  discard pass first, a compact only when the reclaim
+  clears the floor, no-progress counting to an escalation
+  bound where the loop reclaims actively under
+  clean-session disposability (as configured by
+  `host-trim.conf`'s reclaim set) before any state is
+  reported upward. A compact stops Docker Desktop, shuts
+  WSL down to release the file, compacts from Windows
+  (Optimize-VHD, diskpart fallback), restarts the engine
+  and the stack, and logs the file's size before and
+  after, every line timestamped. The guard's stop remains
+  the backstop. Inside the container, `runs-guard.sh`
+  carries the settle half: a run dir archives on its
+  terminal face past a 30-minute grace
   (the collector's pull window), the archive prunes at 2
   hours, quiet staging roots drop outright, and the sweep
   issues fstrim so freed blocks are released to the file
-  for the next compact. The owner-driven outer form stands
-  beside the kit at `adapters/local/host-trim.sh`: a Git
-  Bash script run on the Windows side, outside WSL, so it
-  survives a Docker/WSL death — it measures both data
-  files (docker_data.vhdx and the distro's ext4.vhdx),
-  acts at the same trigger or whenever the stack reads
-  crashed/stopped, compacts and restarts the estate, and
-  logs before/after sizes in the guard's style, in `--once`
-  form (Task Scheduler) or `--loop` form (a standing Git
-  Bash window). It is self-contained on the Windows side:
-  `host-trim.conf` beside it (shape:
+  for the next compact. host-trim is self-contained on
+  the Windows side: `host-trim.conf` beside it (shape:
   `host-trim.conf.example`) carries the interval, trigger,
   extra data files, the other consumers it measures and
   prunes, the log location, and the restart targets, and
