@@ -61,6 +61,14 @@ def test_open_episode_verdicts_stale_and_refuses(tmp_path):
     assert refusal is not None and "STALE" in refusal
 
 
+def test_pulse_episode_overridden_by_fresher_run_evidence(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-main", {"open": {"pulse-failing": {"since": "2026-12-08T01:49:40Z", "detail": "last pulse 'unreachable'"}}}, age_s=3600)
+    _run(runs, "job-1", "sess-main", "running")  # evidence fresher than the episode's standing
+    verdict, why = rc.session_verdict("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK" and "overridden" in why
+
+
 def test_fresh_sampler_evidence_verdicts_ok(tmp_path):
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-alpha", {"open": {}}, age_s=60)
