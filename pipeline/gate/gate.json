@@ -381,6 +381,11 @@
      "root": "dispatch"
     },
     {
+     "kind": "ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/tests/test_venue_cli_guard.py",
+     "root": "dispatch"
+    },
+    {
      "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
      "path": "pipeline/venue/adapters/colab/jobs/specimen-ci-freshverdict-hello/hello-wrap.py",
      "root": "platform"
