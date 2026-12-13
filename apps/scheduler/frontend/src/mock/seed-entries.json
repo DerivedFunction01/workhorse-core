@@ -558,7 +558,7 @@
  },
  {
   "id": "paymonitor-lane-watchdog",
-  "title": "Paywatch v2 — venue lane watchdog",
+  "title": "Payroll v2 — venue lane watchdog",
   "kind": "scripted",
   "status": "suspended",
   "suspend_reason": "Owner ruling 2026-11-08 — the venue lane stays down (its Standard session is dead and the owner declined to revive or re-point it); gates and probes only. Suspension lifts on the owner's word when the lane is revived.",
@@ -591,7 +591,7 @@
  },
  {
   "id": "paymonitor-daily-scheduler",
-  "title": "Paywatch v2 — daily scheduler host",
+  "title": "Payroll v2 — daily scheduler host",
   "kind": "scripted",
   "status": "active",
   "cadence": {
@@ -622,7 +622,7 @@
  },
  {
   "id": "paymonitor-deferral-retries",
-  "title": "Paywatch v2 — deferral retries (run-due)",
+  "title": "Payroll v2 — deferral retries (run-due)",
   "kind": "scripted",
   "status": "active",
   "cadence": {
