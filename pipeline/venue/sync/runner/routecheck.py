@@ -392,8 +392,23 @@ def load_face(*, var_dir, runs_dir, now=None):
     return face
 
 
+def _session_shape(name, *, var_dir):
+    """A candidate's shape, from its lease record — the
+    same face the acquire leg prices when it refuses a
+    shape mismatch. No readable lease record: None,
+    which matches no required shape."""
+    try:
+        with open(os.path.join(var_dir, f"lease-{name}.json")) as fh:
+            rec = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    shape = rec.get("shape")
+    return shape if isinstance(shape, str) and shape else None
+
+
 def choose_session(*, var_dir, runs_dir, now=None, skip=None, tree=None,
-                   spread_cap=SPREAD_CAP_DEFAULT, counts=None, rng=None):
+                   spread_cap=SPREAD_CAP_DEFAULT, counts=None, rng=None,
+                   require_shape=None):
     """Power-of-two-choices placement over the load face.
 
     Sample two eligible sessions, place on the less
@@ -406,9 +421,26 @@ def choose_session(*, var_dir, runs_dir, now=None, skip=None, tree=None,
     choice proceeds over all of them and the basis says
     so. Returns the choice face, or None when no session
     is eligible: {session, sampled, loads, basis,
-    spread_cap, tree}."""
+    spread_cap, tree}.
+
+    The candidate set is constrained by the job's shape
+    before the choice, when the caller names one
+    (require_shape): the load face prices local targets
+    and Colab sessions on one surface, and an
+    unconstrained sample could resolve to a venue the
+    acquire leg then refuses for the shape mismatch —
+    the mismatch priced at acquire time, after the
+    choice was made and the record born (the T211927Z
+    specimen: a cpu-highram fire sampled {local-hp,
+    teal} at equal load, chose local-hp, and died at
+    acquire, pin-unavailable). A candidate whose lease
+    shape is not the required shape never enters the
+    pool, so the refusal prices here, at choice time."""
     now = time.time() if now is None else now
     face = load_face(var_dir=var_dir, runs_dir=runs_dir, now=now)
+    if require_shape is not None:
+        face = {n: c for n, c in face.items()
+                if _session_shape(n, var_dir=var_dir) == require_shape}
     if skip is not None:
         face.pop(skip, None)
         skip_resolved = resolve_name(skip, var_dir=var_dir, runs_dir=runs_dir, now=now)
