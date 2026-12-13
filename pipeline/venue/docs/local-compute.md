@@ -298,6 +298,27 @@ and the container overlay the host's.
   past the allowance). setup.sh writes the data file's path
   into the instance `.env` (`DISK_GUARD_VHDX`) when it finds
   one; with none configured, the measure is the folder alone.
+- **Trim:** `trim-vhdx.sh` in the template, on the same
+  15-minute cron offset seven minutes past the guard — the
+  guard only ever stops; the trim is what shrinks. A vhdx
+  never shrinks when the guest frees blocks, so a guard-only
+  estate crosses its cap once and stops forever (MSI
+  2026-12-12: a 172G file against the 128G cap, the container
+  stopped every quarter while the guest stood nearly empty).
+  When the file stands at or past `TRIM_TRIGGER_GB` (the
+  warn line, total−8) the trim stops the stack, stops Docker
+  Desktop, shuts WSL down to release the file, compacts it
+  from Windows (Optimize-VHD, diskpart fallback), restarts
+  the engine and the stack, and logs the file's size before
+  and after. Live job trees defer it (logged DEFER); the
+  guard's stop remains the backstop, and a stop with the
+  trim armed is one trim cycle, not a loop. Inside the
+  container, `runs-guard.sh` carries the settle half: a run
+  dir archives on its terminal face past a 30-minute grace
+  (the collector's pull window), the archive prunes at 2
+  hours, quiet staging roots drop outright, and the sweep
+  issues fstrim so freed blocks are released to the file
+  for the next compact.
   On Windows this is the primary enforcement for the Docker
   share, not a backstop. Docker Desktop's Resource Saver
   (Settings > Resources) additionally idles Docker's own
