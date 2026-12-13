@@ -28,8 +28,8 @@ never a resolution target, and this leg never invokes a
 bare colab). uv resolves the way the venv bootstrap's
 find_uv resolves it (PATH, then the per-user install
 locations). Healthy is both resolving AND the resolved
-CLI answering a light probe (--version, 30 s bound,
-exit 0). Healthy records "ok" and exits 0.
+CLI answering a light probe (the CLI's own version
+face, `colab version`, 30 s bound, exit 0). Healthy records "ok" and exits 0.
 
 Restore, the 2026-12-10 runbook in order:
   a. uv missing: fetch the uv installer's script from
@@ -53,7 +53,7 @@ Restore, the 2026-12-10 runbook in order:
 
 Verify, before "restored" is recorded: the funnel
 resolves to the tool venv binary itself, the binary
-answers --version, and — when at least one lease stands —
+answers `colab version`, and — when at least one lease stands —
 the venue var dir's route-check answers for one standing
 session without an error exit (route-check is read-only).
 All pass: record "restored", exit 0, no ping.
@@ -240,7 +240,13 @@ def _run(argv, timeout, shell=False):
 
 
 def _answers(binary):
-    rc, _tail = _run([str(binary), "--version"], PROBE_TIMEOUT_S)
+    # The CLI's version face is a subcommand, not a
+    # flag: google-colab-cli has no --version option
+    # (it exits 2, "No such option"); `colab version`
+    # prints "Version: X.Y.Z" and exits 0. Probing the
+    # flag made every pass fail its own verify against
+    # a healthy plant (keeper finding, 2026-12-13).
+    rc, _tail = _run([str(binary), "version"], PROBE_TIMEOUT_S)
     return rc == 0
 
 
@@ -409,7 +415,7 @@ def _verify(funnel, home, venue_dir):
     if Path(colab) != _venv_colab(home):
         return False, f"the funnel resolved {colab}, not the tool venv binary"
     if not _answers(colab):
-        return False, "the restored binary does not answer --version"
+        return False, "the restored binary does not answer `colab version`"
     leases = _leases(venue_dir)
     if leases:
         route_check = venue_dir / "var" / "route-check.py"

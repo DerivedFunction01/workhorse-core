@@ -76,12 +76,15 @@ class VenueCliGuardCase(unittest.TestCase):
         self.calls = self.tmp / "calls.txt"
 
         # The fakes every specimen shares: a good colab
-        # (answers --version), a bad colab (stands but
-        # never answers), and a fake uv that logs its
-        # argv and answers tool list from the env.
+        # (answers the version subcommand, logging its
+        # argv to the probe log), a bad colab (stands
+        # but never answers), and a fake uv that logs
+        # its argv and answers tool list from the env.
+        self.probe_calls = self.tmp / "probe-calls.txt"
         self.good_colab = script(
             self.tmp / "good-colab",
-            ['echo "colab 1.0.0"', "exit 0"],
+            [f'echo "$@" >> "{self.probe_calls}"',
+             'echo "Version: 1.0.0"', "exit 0"],
         )
         self.bad_colab = script(
             self.tmp / "bad-colab",
@@ -253,6 +256,13 @@ class VenueCliGuardCase(unittest.TestCase):
         record = self.record()
         self.assertEqual(record["outcome"], "ok")
         self.assertTrue(record["probe"]["answers"])
+        # The probe spoke the CLI's actual version
+        # face: the subcommand, never the --version
+        # flag the real CLI rejects with exit 2 — a
+        # probe in the flag form fails every verify
+        # against a healthy plant.
+        self.assertEqual(
+            self.probe_calls.read_text().splitlines(), ["version"])
         # No restore command ran: the uv fake never
         # logged, no seam fired, route-check is a
         # verify-only act and the healthy path skips it.
