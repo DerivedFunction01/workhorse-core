@@ -950,7 +950,7 @@ The lease panel's companion server (`ui/server.py` on
 127.0.0.1:8903) is served by the repo-root `run.py
 serve-venue` — this panel's own mount on the platform
 serving core — under its own unit,
-`pipeline/platform/ops/venue.service.tmpl`
+`pipeline/platform/ops/units/venue.service.tmpl`
 (`Restart=always` guards it within a boot). Process
 boundaries follow coupling (owner ruling): the panel
 shares fate with neither the coupled
