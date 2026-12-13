@@ -176,6 +176,34 @@ def _load_writer():
     return module
 
 
+def _load_ledger_iso():
+    """The dispatch ledger's iso — the date-format
+    family's homed module for the substrate this leg
+    composes — loaded by path. None when the tree runs
+    standalone, outside the mega repo."""
+    path = PIPELINE_ROOT / "dispatch" / "ledger.py"
+    if not path.is_file():
+        return None
+    spec = _importlib_util.spec_from_file_location(
+        "dispatch_ledger", str(path)
+    )
+    module = _importlib_util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.iso
+
+
+_ledger_iso = _load_ledger_iso()
+
+
+def _iso(inst):
+    """Format through the ledger's homed iso; the
+    standalone tree falls back to the instant's own
+    isoformat."""
+    if _ledger_iso is not None:
+        return _ledger_iso(inst)
+    return inst.isoformat()
+
+
 def _load_registry():
     """The supervision registry module, bound by the
     path seam bin/gap-actuate's loaders stand on: the
@@ -391,7 +419,7 @@ def _journal_entry(plan, outcome, verb, result, now):
         "outcome": outcome,
         "verb": verb,
         "result": result,
-        "at": now.isoformat(),
+        "at": _iso(now),
     }
 
 
@@ -617,7 +645,7 @@ def main(argv):
             json.dumps(journal, indent=1).encode("utf-8"),
         )
     record = {
-        "as_of": now.isoformat(),
+        "as_of": _iso(now),
         "mode": mode,
         "actuations": actuations,
     }
