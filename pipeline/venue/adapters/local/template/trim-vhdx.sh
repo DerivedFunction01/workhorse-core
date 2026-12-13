@@ -73,6 +73,14 @@
 # aggressive act runs on an unconfigured venue. The
 # ordinary cycle above the escalation is unchanged by
 # either clause — conservative, volumes never pruned.
+#
+# Logging: if the loop logs, every line carries a
+# timestamp — the cycle's own lines and the output of
+# the acts it runs (piped through log_lines) alike —
+# and the escalation and reclamation acts log what was
+# removed, its size, and when, so cadence, duration,
+# and correlation with venue symptoms read from the
+# log alone.
 # Cron: 7-59/15 * * * *  <instance>/trim-vhdx.sh (offset from
 # the guard's */15 so the guard's face for the quarter is
 # already written when the trim reads the same faces).
@@ -120,6 +128,19 @@ RUNS_KEEP_HOURS="${TRIM_RUNS_KEEP_HOURS:-24}"
 LOG="$DIR/trim-vhdx.log"
 STATE="$DIR/trim-vhdx.state"
 stamp=$(date -Is)
+log_lines() {
+  # If the loop logs, every line carries a timestamp —
+  # the cycle's own lines (stamped at their echo) and
+  # the output of the acts it runs alike, piped through
+  # here — so cadence, duration, and correlation with
+  # venue symptoms read from the log alone. The
+  # escalation and reclamation acts log under the same
+  # rule, with what was removed, its size, and when.
+  local line
+  while IFS= read -r line; do
+    echo "$(date -Is) $line" >> "$LOG"
+  done
+}
 
 # No backend data file configured: this backend's storage
 # stands inside the instance folder and the guard's measure
@@ -174,15 +195,18 @@ run_compact() {
   # The compact act itself: stop the stack, release the
   # file, compact from Windows, restart, measure. Sets
   # after_bytes and shrink_mb; the shrink is the proof.
-  (cd "$DIR" && docker compose stop ubuntu) >> "$LOG" 2>&1 || true
+  (cd "$DIR" && docker compose stop ubuntu) 2>&1 | log_lines || true
   PS="${TRIM_PS_EXE:-/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe}"
   WSL="${TRIM_WSL_EXE:-/mnt/c/Windows/System32/wsl.exe}"
   win_path=$(echo "$vhdx_path" | sed -e 's|^/mnt/\([a-z]\)/|\U\1:\\|' -e 's|/|\\|g')
   if [ -x "$PS" ]; then
-    "$PS" -NoProfile -Command "Stop-Process -Name 'Docker Desktop' -Force -ErrorAction SilentlyContinue" >> "$LOG" 2>&1 || true
-    [ -x "$WSL" ] && "$WSL" --shutdown >> "$LOG" 2>&1 || true
+    "$PS" -NoProfile -Command "Stop-Process -Name 'Docker Desktop' -Force -ErrorAction SilentlyContinue" 2>&1 | log_lines || true
+    [ -x "$WSL" ] && "$WSL" --shutdown 2>&1 | log_lines || true
     sleep 5
-    if "$PS" -NoProfile -Command "if (Get-Command Optimize-VHD -ErrorAction SilentlyContinue) { Optimize-VHD -Path '$win_path' -Mode Full; exit 0 } else { exit 3 }" >> "$LOG" 2>&1; then
+    ps_out=$("$PS" -NoProfile -Command "if (Get-Command Optimize-VHD -ErrorAction SilentlyContinue) { Optimize-VHD -Path '$win_path' -Mode Full; exit 0 } else { exit 3 }" 2>&1)
+    ps_rc=$?
+    [ -n "$ps_out" ] && printf '%s\n' "$ps_out" | log_lines
+    if [ "$ps_rc" -eq 0 ]; then
       echo "$stamp COMPACT optimize-vhd ok" >> "$LOG"
     else
       dp_script="$DIR/.trim-diskpart.txt"
@@ -194,7 +218,7 @@ run_compact() {
         echo "exit"
       } > "$dp_script"
       win_script=$(echo "$dp_script" | sed -e 's|^/mnt/\([a-z]\)/|\U\1:\\|' -e 's|/|\\|g')
-      "$PS" -NoProfile -Command "Start-Process diskpart -ArgumentList '/s \"$win_script\"' -Verb RunAs -Wait" >> "$LOG" 2>&1 || true
+      "$PS" -NoProfile -Command "Start-Process diskpart -ArgumentList '/s \"$win_script\"' -Verb RunAs -Wait" 2>&1 | log_lines || true
       rm -f "$dp_script"
       echo "$stamp COMPACT diskpart attempted (fallback)" >> "$LOG"
     fi
@@ -209,7 +233,7 @@ run_compact() {
       esac
     fi
     if [ -n "$dd_win" ]; then
-      "$PS" -NoProfile -Command "Start-Process '$dd_win'" >> "$LOG" 2>&1 || true
+      "$PS" -NoProfile -Command "Start-Process '$dd_win'" 2>&1 | log_lines || true
     else
       echo "$stamp RESTART-SKIPPED docker desktop exe not derivable (docker not on a mounted windows tree; set TRIM_DOCKER_DESKTOP_EXE)" >> "$LOG"
     fi
@@ -222,7 +246,7 @@ run_compact() {
     fi
     sleep 10
   done
-  (cd "$DIR" && docker compose up -d ubuntu) >> "$LOG" 2>&1 || true
+  (cd "$DIR" && docker compose up -d ubuntu) 2>&1 | log_lines || true
   after_bytes=$(stat -c %s "$vhdx_path" 2>/dev/null || echo 0)
   shrink_mb=$(( (vhdx_bytes - after_bytes) / 1024 / 1024 ))
   echo "$stamp TRIM-END vhdx size=${after_bytes}B (was ${vhdx_bytes}B, shrink ${shrink_mb}M, reclaim ${reclaim_mb}MB)" >> "$LOG"
@@ -283,7 +307,7 @@ echo "$total"'
   echo "$stamp ESCALATION-RUNTREES removed=${t_mb}MB (keep bound ${RUNS_KEEP_HOURS}h)" >> "$LOG"
   if [ -n "${TRIM_DISCARD_CMD:-}" ]; then
     echo "$stamp DISCARD $TRIM_DISCARD_CMD" >> "$LOG"
-    eval "$TRIM_DISCARD_CMD" >> "$LOG" 2>&1 || true
+    eval "$TRIM_DISCARD_CMD" 2>&1 | log_lines || true
   fi
   reclaim_mb=$(( c_mb + i_mb + b_mb + v_mb + t_mb ))
   run_compact
@@ -333,7 +357,7 @@ fi
 reclaim_mb=$(prune_mb_of docker system prune -f)
 if [ -n "${TRIM_DISCARD_CMD:-}" ]; then
   echo "$stamp DISCARD $TRIM_DISCARD_CMD" >> "$LOG"
-  eval "$TRIM_DISCARD_CMD" >> "$LOG" 2>&1 || true
+  eval "$TRIM_DISCARD_CMD" 2>&1 | log_lines || true
 fi
 if [ "$reclaim_mb" -lt "$MIN_SHRINK_MB" ]; then
   echo "$stamp NO-WIN vhdx=${vhdx_gb}G reclaim=${reclaim_mb}MB below floor=${MIN_SHRINK_MB}MB noprogress=$(( noprogress + 1 )); stack untouched" >> "$LOG"
