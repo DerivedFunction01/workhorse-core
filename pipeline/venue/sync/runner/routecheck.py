@@ -16,8 +16,11 @@ proving path (var/route-check.py) established:
             aside; a wedged-killed episode whose named
             run stands terminal in the records store is
             a standing notification, not a block — the
-            venue's own faces price its health), or
-            last evidence aged
+            venue's own faces price its health; a
+            pulse-class episode is overridden when
+            positive evidence fresher than it stands —
+            the sampler's later idle-capacity answer or
+            live run evidence), or last evidence aged
   BUSY      up, but carrying live job trees (fresh reads)
   UNKNOWN   no evidence either way: probe before placing
 
@@ -234,11 +237,33 @@ def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
             settled += 1
             continue
         blocking.append((kind, since, detail))
+    note = (f" [wedged-killed notifications standing, "
+            f"named runs settled: {settled}]") if settled else ""
+    if blocking and all(k in ("pulse-failing", "pulse-stale")
+                         for k, _, _ in blocking):
+        # A pulse episode prices the pulse channel's last
+        # dial, not the venue's present state: when
+        # positive evidence fresher than the episode
+        # stands — the sampler's idle-capacity answer
+        # opened after the episode did, or live run
+        # evidence on the venue — the episode is
+        # overridden and the venue's own faces below
+        # price its health (the still-up rule: positive
+        # evidence overrides a stale/down statement;
+        # without it the episode stands and blocks).
+        idle = next((e for e in episodes if e[0] == "idle-capacity"), None)
+        jobs_pre = _live_runs(runs_dir, now).get(name, [])
+        pulse_age = _episode_age_s(blocking[0][1], now)
+        idle_age = _episode_age_s(idle[1], now) if idle else None
+        fresher_idle = (idle_age is not None and pulse_age is not None
+                        and idle_age < pulse_age)
+        if fresher_idle or jobs_pre:
+            note += (" [pulse episode overridden: fresher "
+                     "positive evidence stands]")
+            blocking = []
     if blocking:
         kind, since, detail = blocking[0]
         return ("STALE", f"open episode {kind} since {since} ({detail or 'no detail'})")
-    note = (f" [wedged-killed notifications standing, "
-            f"named runs settled: {settled}]") if settled else ""
     jobs = _live_runs(runs_dir, now).get(name, [])
     idle = next((e for e in episodes if e[0] == "idle-capacity"), None)
     if idle is not None and not jobs and not _work_in_flight(liv):
