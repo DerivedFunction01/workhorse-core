@@ -11,10 +11,10 @@ until it is placed. A measure that reads waiting work
 off the queue alone reports no waiting work while
 programmes stand pending, and an idle venue beside
 that report discharges unplaced: the defect this face
-cures (owner ruling, 2026-12-14: if venues are idle,
-it is still a defect when work is still pending to
-do — pending is read from the programmes' records,
-not only the runner's queue face).
+cures (the owner's ruling: if venues are idle, it is
+still a defect when work is still pending to do —
+pending is read from the programmes' records, not
+only the runner's queue face).
 
 The face is a composition of the same pass's own
 measures, never a re-read: the coverage rows (armed

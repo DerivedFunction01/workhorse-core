@@ -10,6 +10,8 @@ payload forms the :8797 service serves today:
 - GET  /api/v1/glance
 - GET  /api/v1/digest
 - GET  /api/v1/handlers/{handle}
+- POST /api/v1/presence                    {mode, expires_at, expectation}
+- POST /api/v1/presence-window             {windows: [{start, end}]}
 - POST /api/v1/handlers                    {handle, label, thread_id}
 - POST /api/v1/handlers/{handle}/freshness {verdict, binding_state,
   bound_chat, seat_chat, last_evidence, declaration_age_days, cause}
@@ -60,11 +62,11 @@ the table is also directly callable in tests.
 from datetime import datetime
 
 from attention.errors import AppError
-from attention.services.reads import derive, digest as digest_mod, model
+from attention.services.reads import derive, model
+from attention.services.reads import digest as digest_mod
 from attention.services.waits import facts
 from attention.services.writes import freshness, writes
 from attention.settings import Settings
-
 from lib import attention as att
 from lib import util
 
@@ -76,21 +78,33 @@ ATTN_DB = cfgmod.attention_store_path(CFG)
 # The route table serving.build_mount registers stands
 # with the mount below (one table, of record).
 
+
 # State keys the builders index directly; an absent
 # store row serves the empty form, as a fresh :8797
 # state's skeleton does.
 def _state_defaults() -> dict:
     return {
-        "programmes": [], "rules": [], "status_codes": [],
-        "fields": [], "wait_classes": [], "templates": [],
-        "item_kinds": [], "action_rules": [],
-        "handler_status": {}, "handler_freshness": {},
-        "owner_actions": [], "waits": [], "action_log": [],
-        "verifications": [], "muted": [], "allowlist": [],
-        "armed_rows": [], "source_health": {},
-        "staffing_rows": {}, "digest_assembly": None,
-        "presence": {"mode": "active", "expires_at": None,
-                     "expectation": ""},
+        "programmes": [],
+        "rules": [],
+        "status_codes": [],
+        "fields": [],
+        "wait_classes": [],
+        "templates": [],
+        "item_kinds": [],
+        "action_rules": [],
+        "handler_status": {},
+        "handler_freshness": {},
+        "owner_actions": [],
+        "waits": [],
+        "action_log": [],
+        "verifications": [],
+        "muted": [],
+        "allowlist": [],
+        "armed_rows": [],
+        "source_health": {},
+        "staffing_rows": {},
+        "digest_assembly": None,
+        "presence": {"mode": "active", "expires_at": None, "expectation": ""},
     }
 
 
@@ -173,8 +187,11 @@ def assemble_state(db_path) -> dict:
         if rows:
             state[kind] = rows
     state["items"] = [
-        {k: v for k, v in item.items()
-         if k not in ("archived", "archived_at", "version")}
+        {
+            k: v
+            for k, v in item.items()
+            if k not in ("archived", "archived_at", "version")
+        }
         for item in att.list_items(db_path, include_archived=True)
     ]
     state["owner_actions"] = att.list_owner_actions(db_path)
@@ -182,6 +199,18 @@ def assemble_state(db_path) -> dict:
         row = att.get_shape(db_path, name)
         if row is not None:
             state[name] = row["payload"]
+            if name == "presence":
+                # The declaration instant: the read
+                # model's schedule evaluation prices a
+                # no-expiry declaration from the store's
+                # own stamp for the record.
+                state["presence_declared_at"] = row["stored_at"]
+    # The presence window (the owner's instance data:
+    # wall times + zone) rides beside the shapes; absent
+    # a stored record the domain defaults stand.
+    window_row = att.get_shape(db_path, "presence_window")
+    if window_row is not None:
+        state["presence_window"] = window_row["payload"]
     for key in att.KV_KEYS:
         value = att.get_kv(db_path, key)
         if value is not None:
@@ -191,8 +220,7 @@ def assemble_state(db_path) -> dict:
     # the shape payloads loaded above keep their stored
     # JSON-native form (see the module docstring), apart
     # from the one convicted stamp field, restored here.
-    shapes = {name: state.pop(name)
-              for name in att.SHAPE_KEYS if name in state}
+    shapes = {name: state.pop(name) for name in att.SHAPE_KEYS if name in state}
     state = _decode(state)
     state.update(shapes)
     for name in _SHAPE_AT_KEYS:
@@ -242,7 +270,8 @@ def glance(db_path=None, *, now=None, settings=None) -> dict:
     state = assemble_state(db_path or ATTN_DB)
     now = _now(now)
     return model.build_glance(
-        state, settings or Settings(), now, _push_facts(state, now))
+        state, settings or Settings(), now, _push_facts(state, now)
+    )
 
 
 def digest(db_path=None, *, now=None, settings=None) -> dict:
@@ -256,12 +285,10 @@ def digest(db_path=None, *, now=None, settings=None) -> dict:
         return record["payload"]
     now = _now(now)
     push_facts = facts.derive_push_facts(state, now)
-    return digest_mod.build_digest(
-        state, settings or Settings(), now, push_facts)
+    return digest_mod.build_digest(state, settings or Settings(), now, push_facts)
 
 
-def handler_detail(handle, db_path=None, *, now=None,
-                   settings=None) -> dict:
+def handler_detail(handle, db_path=None, *, now=None, settings=None) -> dict:
     """GET /api/v1/handlers/{handle}: the handler detail
     view (the reconciler's evidence read)."""
     state = assemble_state(db_path or ATTN_DB)
@@ -269,14 +296,55 @@ def handler_detail(handle, db_path=None, *, now=None,
     settings = settings or Settings()
     derived = derive.derive_for(state, settings, handle, now)
     view = model.build_handler(
-        state, settings, now, handle, derived,
-        _push_facts(state, now))
+        state, settings, now, handle, derived, _push_facts(state, now)
+    )
     if view is None:
         raise ApiError(404, "No such handler.")
     return view
 
 
 # -- writes ------------------------------------------------
+
+
+def set_presence(payload, db_path=None, *, now=None):
+    """POST /api/v1/presence {mode, expires_at,
+    expectation}: the owner's presence declaration, in
+    the :8797 route's form (200 with the served presence
+    view). The fold's route table carried the presence
+    reads and never this write, so no UI surface could
+    move the state — the seam (the attention writer over
+    the assembled state, the shape store under it)
+    existed; this is its mount. Validation refusals
+    cross as ApiError with the field errors intact."""
+    db_path = db_path or ATTN_DB
+    now = _now(now)
+    state = assemble_state(db_path)
+    try:
+        record = writes.set_presence(state, payload)
+    except AppError as exc:
+        raise _api_error(exc) from exc
+    att.put_shape(db_path, "presence", _jsonable(record))
+    state["presence_declared_at"] = now
+    return 200, model.presence_view(state, now)
+
+
+def set_presence_window(payload, db_path=None, *, now=None):
+    """POST /api/v1/presence-window {windows}: the
+    schedule write (the Settings editor's save) — the
+    away windows list stored as the presence_window
+    record, its zone riding through untouched (200 with
+    the served presence view, whose window face is the
+    stored schedule). Validation refusals cross as
+    ApiError with the field errors intact."""
+    db_path = db_path or ATTN_DB
+    now = _now(now)
+    state = assemble_state(db_path)
+    try:
+        record = writes.set_presence_window(state, payload)
+    except AppError as exc:
+        raise _api_error(exc) from exc
+    att.put_shape(db_path, "presence_window", _jsonable(record))
+    return 200, model.presence_view(state, now)
 
 
 def register_handler(payload, db_path=None):
@@ -350,21 +418,21 @@ ROUTES = (
     ("GET", "/api/v1/glance", "glance"),
     ("GET", "/api/v1/digest", "digest"),
     ("GET", "/api/v1/handlers/{handle}", "handler_detail"),
+    ("POST", "/api/v1/presence", "set_presence"),
+    ("POST", "/api/v1/presence-window", "set_presence_window"),
     ("POST", "/api/v1/handlers", "register_handler"),
-    ("POST", "/api/v1/handlers/{handle}/freshness",
-     "record_freshness"),
+    ("POST", "/api/v1/handlers/{handle}/freshness", "record_freshness"),
     ("POST", "/api/v1/agent/items", "agent_item_post"),
-    ("POST", "/api/v1/agent/items/{item_id}/resolve",
-     "agent_item_resolve"),
+    ("POST", "/api/v1/agent/items/{item_id}/resolve", "agent_item_resolve"),
 )
 
 
 def mount(router, *, reply, body):
     """Register the fold's routes on the workbench
     router — the route list of record is ROUTES above.
-    Handlers take the request alone, except the two
-    payload writes, which take the decoded body (and
-    the freshness write its path handle).
+    Handlers take the request alone, except the payload
+    writes, which take the decoded body (and the
+    freshness write its path handle).
 
     The handed-in reply is wrapped once, here: every
     route's payload crosses _jsonable at this single
@@ -383,18 +451,34 @@ def mount(router, *, reply, body):
     for method, pattern, name in ROUTES:
         fn = globals()[name]
         if name == "handler_detail":
-            handler = (lambda fn: lambda request: serve_reply(
-                200, fn(request.params["handle"])))(fn)
-        elif name in ("register_handler", "agent_item_post"):
-            handler = (lambda fn: lambda request: serve_reply(
-                *fn(body(request))))(fn)
+            handler = (
+                lambda fn: (
+                    lambda request: serve_reply(200, fn(request.params["handle"]))
+                )
+            )(fn)
+        elif name in (
+            "register_handler",
+            "agent_item_post",
+            "set_presence",
+            "set_presence_window",
+        ):
+            handler = (lambda fn: lambda request: serve_reply(*fn(body(request))))(fn)
         elif name == "record_freshness":
-            handler = (lambda fn: lambda request: serve_reply(
-                *fn(request.params["handle"], body(request))))(fn)
+            handler = (
+                lambda fn: (
+                    lambda request: serve_reply(
+                        *fn(request.params["handle"], body(request))
+                    )
+                )
+            )(fn)
         elif name == "agent_item_resolve":
-            handler = (lambda fn: lambda request: serve_reply(
-                *fn(request.params["item_id"], body(request))))(fn)
+            handler = (
+                lambda fn: (
+                    lambda request: serve_reply(
+                        *fn(request.params["item_id"], body(request))
+                    )
+                )
+            )(fn)
         else:
-            handler = (lambda fn: lambda request: serve_reply(
-                200, fn()))(fn)
+            handler = (lambda fn: lambda request: serve_reply(200, fn()))(fn)
         router.add(method, pattern, handler)

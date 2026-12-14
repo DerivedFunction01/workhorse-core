@@ -33,6 +33,18 @@ export async function postPresenceMode(
   );
 }
 
+/** Post the presence schedule (the Settings editor's
+ *  save); resolves to the served presence view the
+ *  backend returns, whose window face is the stored
+ *  schedule. */
+export async function postPresenceWindows(
+  windows: { start: string; end: string }[],
+): Promise<PresenceView> {
+  return call<PresenceView>(
+    api.postPresenceWindow({ body: { windows } }),
+  );
+}
+
 /* ---------------- the frame-4 expiry options, computed ---------------- */
 
 export type PresenceExpiry = "hour" | "evening" | "morning" | "none";

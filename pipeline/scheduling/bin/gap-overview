@@ -62,6 +62,21 @@ spends itself only on judgment and actuators:
   never the runner's queue face alone) — beside the
   idle live sessions, and whether an idle venue stands
   beside waiting work: the sweep's idle-venue signal.
+- the owner-presence face (bin/gap_presence.py): the
+  owner's active/away state — mode, basis (a standing
+  manual declaration or the schedule), until, and the
+  standing window — read from the attention store and
+  evaluated by the attention read model itself, the
+  same state the UI shows: the sweep's presence price.
+  Beside it, owner_items_expected_waiting: the past-due
+  owner items standing as expected-waiting while the
+  owner stands away or in focus — an unanswered card
+  then is the expected state, never a non-response.
+  And session_approval_expected_waiting: a standing
+  session demand (the lease-request record) priced the
+  same way — during away, placement rides the venues
+  already up, and a wait on a new-session approval is
+  an away-window wait, not a fleet defect.
 - per non-terminal run: a frozen_evidence flag (the
   run's evidence not advancing for one cadence-plus —
   900 s — whatever its own timeout bound says), carried
@@ -258,6 +273,11 @@ _waiting_spec = _importlib_util.spec_from_file_location(
     "gap_waiting", str(HERE.parent / "gap_waiting.py"))
 _waiting = _importlib_util.module_from_spec(_waiting_spec)
 _waiting_spec.loader.exec_module(_waiting)
+
+_presence_spec = _importlib_util.spec_from_file_location(
+    "gap_presence", str(HERE.parent / "gap_presence.py"))
+_presence = _importlib_util.module_from_spec(_presence_spec)
+_presence_spec.loader.exec_module(_presence)
 
 
 def _load_writer():
@@ -1698,6 +1718,11 @@ def main(argv):
     waiting_face = _waiting.face(
         coverage, active, register_summary, run_entries,
         session_entries)
+    presence_face = _presence.face(st["attention_db"], now, PIPELINE_ROOT)
+    expected_waiting = _presence.expected_waiting(
+        presence_face, len(past_due))
+    session_expected_waiting = _presence.expected_waiting(
+        presence_face, _presence.pending_session_demand(st["venue_var"]))
     flagged = todo_flags + run_flags + attention_flags + watcher_flags \
         + register_flags + ping_flags
     state_dir = st["state"]
@@ -1725,6 +1750,9 @@ def main(argv):
         "sessions": session_entries,
         "concentration": concentration,
         "waiting_work": waiting_face,
+        "owner_presence": presence_face,
+        "owner_items_expected_waiting": expected_waiting,
+        "session_approval_expected_waiting": session_expected_waiting,
         "attention": attention_summary,
         "register": register_summary,
         "watchers": watcher_summary,
@@ -1783,6 +1811,11 @@ def main(argv):
                 "waiting_work": waiting_face["total"],
                 "idle_venue_waiting": (
                     waiting_face["idle_venue_waiting"]
+                ),
+                "owner_presence": presence_face,
+                "owner_items_expected_waiting": expected_waiting,
+                "session_approval_expected_waiting": (
+                    session_expected_waiting
                 ),
                 "ping_overdue": ping_summary["overdue"],
                 "decision_pending": decision_section["pending"],

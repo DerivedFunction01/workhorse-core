@@ -70,7 +70,7 @@ contract is `client/INTEGRATION.md`.
 | --- | --- | --- |
 | Workbench | `WB_VIEWER_HOST` / `WB_VIEWER_PORT` | 127.0.0.1:8902 |
 | Scheduler | `SCHEDULER_API_HOST` / `SCHEDULER_API_PORT` | 127.0.0.1:8906 |
-| Attention | `ATTENTION_HOST` / `ATTENTION_PORT` | 127.0.0.1:8797 |
+| Attention | `ATTENTION_HOST` / `ATTENTION_PORT` | 127.0.0.1:8902 |
 | Runner | `VENUE_LEASE_UI_HOST` / `VENUE_LEASE_UI_PORT` | 127.0.0.1:8903 |
 
 ## Build

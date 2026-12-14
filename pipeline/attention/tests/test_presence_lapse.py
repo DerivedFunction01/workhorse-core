@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from attention.services.reads import labels  # noqa: E402
 
-NOW = datetime(2026, 11, 21, 12, 0, tzinfo=UTC)
+NOW = datetime(2026, 11, 21, 9, 0, tzinfo=UTC)
 PAST = "2026-11-16T22:00:00+00:00"
 FUTURE = "2026-11-22T22:00:00+00:00"
 
@@ -33,7 +33,8 @@ def state(mode, expires_at, expectation=""):
 
 class PresenceLapseCase(unittest.TestCase):
     def test_expired_active_declaration_serves_the_default(self):
-        view = labels.presence_view(state("active", PAST, "Keep things moving forward."), NOW)
+        view = labels.presence_view(
+            state("active", PAST, "Keep things moving forward."), NOW)
         self.assertEqual(view["mode"], "active")
         self.assertIsNone(view["expires_at"])
         self.assertEqual(view["expectation"], "")
@@ -50,11 +51,18 @@ class PresenceLapseCase(unittest.TestCase):
         self.assertEqual(view["expires_at"], FUTURE)
         self.assertEqual(view["expectation"], "Deep work.")
 
-    def test_unbounded_declaration_serves_verbatim(self):
+    def test_unbounded_declaration_without_a_stamp_does_not_stand(self):
+        # Re-pinned under the schedule rule: a no-expiry
+        # focus/away declaration stands until the next
+        # schedule boundary after its declaration instant
+        # — a record carrying no instant does not stand
+        # at all, and the schedule decides (NOW is outside
+        # the window: active, no expectation).
         view = labels.presence_view(state("away", None, "Out."), NOW)
-        self.assertEqual(view["mode"], "away")
+        self.assertEqual(view["mode"], "active")
+        self.assertEqual(view["basis"], "schedule")
         self.assertIsNone(view["expires_at"])
-        self.assertEqual(view["expectation"], "Out.")
+        self.assertEqual(view["expectation"], "")
 
     def test_effective_mode_lapses_only_non_active_modes(self):
         self.assertEqual(labels.effective_mode(state("away", PAST), NOW), "active")

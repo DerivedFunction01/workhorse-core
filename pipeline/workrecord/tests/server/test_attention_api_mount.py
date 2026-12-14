@@ -298,11 +298,68 @@ def mounted_writes_ok():
             == "current")
 
 
+def mounted_presence_write():
+    # The presence write the fold's table was missing:
+    # a declaration lands, the glance reads it back, a
+    # return-to-schedule post hands the state back to
+    # the schedule, and an unknown mode refuses 422 with
+    # field errors, leaving the state untouched.
+    status, view = call("POST", "/api/v1/presence", {
+        "mode": "away",
+        "expires_at": "2999-01-01T00:00:00+00:00",
+        "expectation": ""})
+    if status != 200 or view["mode"] != "away" \
+            or view["basis"] != "manual":
+        return False
+    status, payload = call("GET", "/api/v1/glance")
+    if status != 200 or payload["presence"]["mode"] != "away":
+        return False
+    status, view = call("POST", "/api/v1/presence", {
+        "mode": "active", "expires_at": None, "expectation": ""})
+    if status != 200 or view["basis"] != "schedule":
+        return False
+    status, err = call("POST", "/api/v1/presence", {
+        "mode": "bogus", "expires_at": None, "expectation": ""})
+    if status != 422 or "field_errors" not in err:
+        return False
+    status, payload = call("GET", "/api/v1/glance")
+    return (status == 200
+            and payload["presence"]["basis"] == "schedule")
+
+
+def mounted_presence_window_write():
+    # The schedule write (the Settings editor's save):
+    # the windows list lands, the served view's window
+    # face and the schedule's mode follow it (the driver
+    # instant, 17:00 UTC, stands inside the default
+    # midday window and outside the posted one), a
+    # backwards window refuses 422 with field errors,
+    # and the stored schedule survives the refusal.
+    status, view = call("POST", "/api/v1/presence-window", {
+        "windows": [{"start": "18:00", "end": "19:00"}]})
+    if status != 200:
+        return False
+    if view["window"]["windows"] != [{"start": "18:00", "end": "19:00"}]:
+        return False
+    if view["mode"] != "active" or view["basis"] != "schedule":
+        return False
+    status, err = call("POST", "/api/v1/presence-window", {
+        "windows": [{"start": "19:00", "end": "18:00"}]})
+    if status != 422 or "field_errors" not in err:
+        return False
+    status, payload = call("GET", "/api/v1/glance")
+    return (status == 200
+            and payload["presence"]["window"]["windows"]
+            == [{"start": "18:00", "end": "19:00"}])
+
+
 check("specimen_carries_datetime", specimen_carries_datetime)
 check("mounted_registries_parity", mounted_registries_parity)
 check("mounted_reads_ok", mounted_reads_ok)
 check("mounted_handler_detail_404", mounted_handler_detail_404)
 check("mounted_writes_ok", mounted_writes_ok)
+check("mounted_presence_write", mounted_presence_write)
+check("mounted_presence_window_write", mounted_presence_window_write)
 
 print(json.dumps(result))
 '''
@@ -353,6 +410,9 @@ class AttentionApiMountTest(unittest.TestCase):
 
     def test_mounted_writes_ok(self):
         self.assertCheck("mounted_writes_ok")
+
+    def test_mounted_presence_write(self):
+        self.assertCheck("mounted_presence_write")
 
 
 if __name__ == "__main__":

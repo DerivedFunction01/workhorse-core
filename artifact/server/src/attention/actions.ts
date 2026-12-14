@@ -131,6 +131,16 @@ export const attentionActions = {
     },
   }),
 
+  postPresenceWindow: defineAction({
+    description: "Write the presence schedule (the away windows list) to the attention backend.",
+    request: bodyArg,
+    response: rawResult,
+    privileged: [privileged.attentionApi],
+    async handler(ctx, args) {
+      return callServer<unknown>(ctx, "/api/v1/presence-window", "POST", args.body);
+    },
+  }),
+
   postDigestPrefs: defineAction({
     description: "Write a digest preference (window time/enabled or include key/enabled).",
     request: bodyArg,
