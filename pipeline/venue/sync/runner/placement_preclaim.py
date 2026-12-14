@@ -235,7 +235,7 @@ def placement_preclaim_refusal(job_name, args, *, repo, runs_dir, venue=None):
     return refusal
 
 
-def channel_preclaim_refusal(venue):
+def channel_preclaim_refusal(venue, act="daemonize"):
     """The daemonize pre-claim's channel composition: the
     funnel's binary resolution, settled before the claim
     is written, on this module's standing form.
@@ -261,11 +261,11 @@ def channel_preclaim_refusal(venue):
     from .foundation import colab_bin
     try:
         colab_bin()
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, ImportError) as exc:
         return (
-            "daemonize refused: the Colab channel binary is "
-            "unresolvable in the parent's context, so the child "
-            "would die at its first funnel call with the claim "
+            f"{act} refused: the Colab channel binary is "
+            "unresolvable in the caller's context, so the fire "
+            "would die at its first funnel call with its record "
             f"already written: {exc}"
         )
     return None
