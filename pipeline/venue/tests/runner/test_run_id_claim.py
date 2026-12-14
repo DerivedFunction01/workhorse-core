@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import types
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -41,6 +42,21 @@ def load_records(runs: Path):
     # through the writer, then claims the name by hard link).
     foundation.VENUE = "test-venue"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
+    # The records face leaf (records_face) also binds the
+    # foundation's stamp-to-epoch read; the stub binds it
+    # with the same semantics (a naive stamp reads as UTC).
+    def _epoch(value):
+        if value is None:
+            return None
+        try:
+            when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        return when.timestamp()
+
+    foundation.epoch = _epoch
     sys.modules["runner_claim_unit.foundation"] = foundation
     return load_module(
         "runner_claim_unit.records", REPO / "sync" / "runner" / "records.py", register=True

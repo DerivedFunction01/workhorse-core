@@ -61,6 +61,14 @@ def test_open_episode_verdicts_stale_and_refuses(tmp_path):
     assert refusal is not None and "STALE" in refusal
 
 
+def test_pulse_episode_overridden_by_fresher_run_evidence(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-main", {"open": {"pulse-failing": {"since": "2026-12-08T01:49:40Z", "detail": "last pulse 'unreachable'"}}}, age_s=3600)
+    _run(runs, "job-1", "sess-main", "running")  # evidence fresher than the episode's standing
+    verdict, why = rc.session_verdict("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK" and "overridden" in why
+
+
 def test_fresh_sampler_evidence_verdicts_ok(tmp_path):
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-alpha", {"open": {}}, age_s=60)
@@ -256,6 +264,34 @@ def test_p2c_places_on_the_less_loaded_of_the_sample(tmp_path):
     assert sorted(choice["sampled"]) == ["sess-one", "sess-two"]
     assert choice["loads"] == {"sess-one": 3, "sess-two": 0}
     assert "power-of-two-choices" in choice["basis"]
+
+
+def _lease(var, name, shape):
+    p = Path(var) / f"lease-{name}.json"
+    p.write_text(json.dumps({"session": name, "shape": shape}))
+
+
+def test_p2c_require_shape_excludes_other_shapes_before_the_choice(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "local-one", {"open": {}}, age_s=30)
+    _liveness(var, "sess-highram", {"open": {}}, age_s=30)
+    _lease(var, "local-one", "local-hp")
+    _lease(var, "sess-highram", "cpu-highram")
+    for i in range(3):
+        _run(runs, f"other-{i}", "sess-highram", "running")
+    choice = rc.choose_session(var_dir=var, runs_dir=runs, now=NOW,
+                               require_shape="cpu-highram")
+    assert choice["session"] == "sess-highram"
+    assert choice["sampled"] == ["sess-highram"]
+
+
+def test_p2c_require_shape_none_when_no_candidate_carries_it(tmp_path):
+    var, runs = _roots(tmp_path)
+    _liveness(var, "local-one", {"open": {}}, age_s=30)
+    _lease(var, "local-one", "local-hp")
+    choice = rc.choose_session(var_dir=var, runs_dir=runs, now=NOW,
+                               require_shape="cpu-highram")
+    assert choice is None
 
 
 def test_p2c_never_scans_for_the_global_minimum(tmp_path):

@@ -36,7 +36,7 @@ from datetime import datetime, timedelta, timezone
 from .foundation import REPO, RUNS, epoch, now
 from .manifest_form import form_error as _manifest_form_error, inject_form_defaults
 from .manifest_shape import form_local_entries, manifest_base, manifest_entry_path, normalize_manifest, parse_transport, preflight_error, script_field_error, seal_entry_for
-from .placement_preclaim import placement_preclaim_refusal
+from .placement_preclaim import preclaim_refusal
 from .records import claim_first_save, load_run_record, mark_terminal, save_record, venue_write_off_s
 from .results_preclaim import results_preclaim_error
 from .union_form import union_form as _union_form
@@ -709,13 +709,13 @@ def spawn_daemon(job_name: str, args: list, manifest_path, venue=None) -> tuple[
     )
     if _refusal is not None:
         raise ValueError(_refusal)
-    # Placement, composed before the claim on dispatch's
-    # own terms (placement_preclaim): a refusal-grade
-    # verdict met in the child strands this parent's claim,
-    # so the face composes here, refusing named.
-    placement_refusal = placement_preclaim_refusal(job_name, args, repo=REPO, runs_dir=RUNS, venue=venue)
-    if placement_refusal is not None:
-        raise ValueError(placement_refusal)
+    # Placement and channel, composed before the claim on
+    # dispatch's own terms (placement_preclaim): a
+    # refusal-grade verdict met in the child strands this
+    # parent's claim, so both faces compose here.
+    refusal = preclaim_refusal(job_name, args, repo=REPO, runs_dir=RUNS, venue=venue)
+    if refusal is not None:
+        raise ValueError(refusal)
     minted = f"{job_name}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     rec = pre_claim(job_name, minted, None, None, venue=venue)
     claimed = rec["run_id"]

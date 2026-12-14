@@ -399,6 +399,15 @@ def launch(args: list[str]) -> int:
     # claim's precedence. A pin names the lease this run must
     # adopt (acquire refuses pin-unavailable, never substitutes).
     pin_session = session_flag if session_flag is not None else os.environ.get("VENUE_RUN_SESSION")
+    # The job's shape, resolved before the placement leg
+    # it constrains: a manifest may name it, else the
+    # config's default_shape — no shape is hardcoded here.
+    shape_id = job.get("shape") or lease.default_shape(REPO)
+    shapes = lease.catalog_shapes(REPO, colab)
+    if not shape_id or shape_id not in shapes:
+        print(f"venue-run: job {job_name} names no usable shape (manifest shape or config default_shape required)", file=sys.stderr)
+        return 2
+    shape = shapes[shape_id]
     # Venue-state saturation leg (venue-state mechanism,
     # step 4; held-state plan, step 1): a fresh fire to a
     # saturated venue is parked in its record as held —
@@ -424,7 +433,7 @@ def launch(args: list[str]) -> int:
             # face (placement.choose_face) names the session
             # the fire adopts — the pin below IS that choice.
             _placement = _placement_choose_face(
-                var_dir=_var_dir, runs_dir=RUNS, now_epoch=time.time(), tree=job_name
+                var_dir=_var_dir, runs_dir=RUNS, now_epoch=time.time(), tree=job_name, require_shape=shape_id
             )
             _route_refusal = None
             if _placement.get("resolved"):
@@ -461,15 +470,6 @@ def launch(args: list[str]) -> int:
 
     mirror("restore")
 
-    # A manifest may name its shape; otherwise the config's
-    # default_shape is the only fallback — no shape is hardcoded
-    # here.
-    shape_id = job.get("shape") or lease.default_shape(REPO)
-    shapes = lease.catalog_shapes(REPO, colab)
-    if not shape_id or shape_id not in shapes:
-        print(f"venue-run: job {job_name} names no usable shape (manifest shape or config default_shape required)", file=sys.stderr)
-        return 2
-    shape = shapes[shape_id]
     # A daemonized fire's parent mints the id and hands it to
     # the child through the env (see --daemonize above); the
     # claim below suffixes it on a collision exactly as for a
@@ -676,7 +676,7 @@ def launch(args: list[str]) -> int:
         save_record(rec)
     try:
         usage_before = colab("usage", timeout=120).stdout.strip()
-    except subprocess.TimeoutExpired:
+    except (subprocess.TimeoutExpired, FileNotFoundError):
         # Accounting context only — never a dead launcher.
         usage_before = ""
     # Lease model (sync/lease/): adopt-or-acquire the shared session and
