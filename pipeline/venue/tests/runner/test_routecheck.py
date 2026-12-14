@@ -69,6 +69,81 @@ def test_pulse_episode_overridden_by_fresher_run_evidence(tmp_path):
     assert verdict == "OK" and "overridden" in why
 
 
+def _pulse_lease(var, name, stamp_iso):
+    p = Path(var) / f"lease-{name}.json"
+    p.write_text(json.dumps({"session": name, "last_pulse_at": stamp_iso,
+                             "last_pulse_result": "failed"}))
+
+
+def test_pulse_episode_overridden_by_reverified_idle_file(tmp_path):
+    # The teal r1797208045 specimen: the pulse and idle
+    # episodes opened in the same checker pass (equal since
+    # stamps, so the since-comparison never fires), the
+    # pulse stamp froze at its birth dial, and the checker
+    # kept re-verifying the venue idle in a fresh file.
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-main", {"open": {
+        "pulse-failing": {"since": "2027-01-15T07:00:00Z", "detail": "last pulse 'failed'"},
+        "idle-capacity": {"since": "2027-01-15T07:00:00Z", "detail": "idle"}}})
+    _pulse_lease(var, "sess-main", "2027-01-15T07:00:00Z")
+    verdict, why = rc.session_verdict("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK" and "overridden" in why
+
+
+def test_pulse_block_with_latch_episode_overridden_by_reverified_idle(tmp_path):
+    # The full teal form: the latch episode rides the pulse
+    # episode (its own clearing condition names the pulse
+    # stamp), so the pair prices as the pulse-class block.
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-main", {"open": {
+        "pulse-failing": {"since": "2027-01-15T07:00:00Z", "detail": "last pulse 'failed'"},
+        "contact-unlatched": {"since": "2027-01-15T07:30:00Z", "detail": "latch unproven"},
+        "idle-capacity": {"since": "2027-01-15T07:00:00Z", "detail": "idle"}}})
+    _pulse_lease(var, "sess-main", "2027-01-15T07:00:00Z")
+    verdict, why = rc.session_verdict("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK" and "overridden" in why
+
+
+def test_latch_episode_alone_still_blocks(tmp_path):
+    # A latch episode with no pulse episode beside it is
+    # its own face and blocks on the standing rule.
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-main", {"open": {
+        "contact-unlatched": {"since": "2027-01-15T07:30:00Z", "detail": "latch unproven"},
+        "idle-capacity": {"since": "2027-01-15T07:00:00Z", "detail": "idle"}}})
+    _pulse_lease(var, "sess-main", "2027-01-15T07:00:00Z")
+    verdict, why = rc.session_verdict("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "STALE" and "contact-unlatched" in why
+
+
+def test_pulse_episode_stands_when_its_stamp_is_fresher_than_the_idle_file(tmp_path):
+    # A pulse failure stamped after the idle file's last
+    # re-verification is the fresher evidence: no override.
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-main", {"open": {
+        "pulse-failing": {"since": "2027-01-15T07:00:00Z", "detail": "last pulse 'failed'"},
+        "idle-capacity": {"since": "2027-01-15T07:00:00Z", "detail": "idle"}}}, age_s=600)
+    _pulse_lease(var, "sess-main", "2027-01-15T07:59:00Z")
+    verdict, why = rc.session_verdict("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "STALE" and "pulse-failing" in why
+
+
+def test_pulse_episode_stands_when_the_idle_file_is_stale(tmp_path):
+    # An idle finding in a file older than the freshness
+    # bound is not re-verified evidence, however old the
+    # pulse stamp is.
+    var, runs = _roots(tmp_path)
+    _liveness(var, "sess-main", {"open": {
+        "pulse-failing": {"since": "2027-01-15T06:00:00Z", "detail": "last pulse 'failed'"},
+        "idle-capacity": {"since": "2027-01-15T06:00:00Z", "detail": "idle"}}}, age_s=3600)
+    p = Path(var) / "lease-sess-main.json"
+    p.write_text(json.dumps({"session": "sess-main",
+                             "last_pulse_at": "2027-01-15T06:00:00Z",
+                             "last_pulse_result": "failed"}))
+    verdict, why = rc.session_verdict("sess-main", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "STALE" and "pulse-failing" in why
+
+
 def test_fresh_sampler_evidence_verdicts_ok(tmp_path):
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-alpha", {"open": {}}, age_s=60)
