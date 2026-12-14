@@ -356,6 +356,34 @@ class VenueCliGuardCase(unittest.TestCase):
         )
         self.assertLess(uninstall_at, install_at)
 
+    def test_restore_verify_prices_sessions_not_ledgers(self):
+        # The lease ledgers stand beside a real session
+        # lease that sorts after them: the verify must
+        # price the session, never a ledger (the handover
+        # specimen — lease-handover.json sorted first,
+        # its session long expired, and the verify
+        # false-failed every restore while the plant
+        # stood restored).
+        (self.venue / "var" / "lease-fake-session.json").unlink()
+        for name in (
+            "lease-handover.json",
+            "lease-spend.json",
+            "lease-request.json",
+            "lease-live-session.json",
+        ):
+            write(self.venue / "var" / name, "{}")
+        self.seams()
+        self.assertEqual(MOD.main(["--once"]), 0)
+        record = self.record()
+        self.assertEqual(record["outcome"], "restored")
+        route_lines = [
+            line for line in self.call_lines()
+            if line.startswith("route-check")
+        ]
+        self.assertEqual(
+            route_lines, ["route-check live-session"]
+        )
+
     def test_usage_refusal(self):
         self.assertEqual(MOD.main(["--bogus"]), 2)
 

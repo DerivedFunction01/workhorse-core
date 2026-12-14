@@ -1489,7 +1489,8 @@ def measure_sessions(st, now):
             sampler_faced.add(name)
             entry["tenants"] = _standing_tenants(data["jobs"])
     for path in sorted(st["venue_var"].glob("lease-*.json")):
-        if path.name in ("lease-spend.json", "lease-request.json"):
+        if path.name in ("lease-spend.json", "lease-request.json",
+                         "lease-handover.json"):
             continue
         try:
             rec = read_json(path)
