@@ -293,6 +293,29 @@ def session_verdict(name, *, var_dir, runs_dir, fresh=False, now=None, listing=N
     return verdict, why
 
 
+def _freshest_run_age_s(runs_dir, name, now):
+    """The smallest evidence age among one session's live
+    run records (the _live_runs filter, priced as an age);
+    None when no live record stands."""
+    best = None
+    for path in glob.glob(os.path.join(runs_dir, "*.json")):
+        try:
+            age = now - os.path.getmtime(path)
+        except OSError:
+            continue
+        if age > FRESH_S:
+            continue
+        rec = _load_json(path)
+        if not isinstance(rec, dict):
+            continue
+        if str(rec.get("state") or "").lower() not in LIVE_STATES:
+            continue
+        if (rec.get("session") or rec.get("target") or "") != name:
+            continue
+        best = age if best is None else min(best, age)
+    return best
+
+
 def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
     """The (verdict, why) pair on one exact evidence name."""
     now = time.time() if now is None else now
@@ -335,7 +358,20 @@ def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
         idle_age = _episode_age_s(idle[1], now) if idle else None
         fresher_idle = (idle_age is not None and pulse_age is not None
                         and idle_age < pulse_age)
-        if fresher_idle or jobs_pre:
+        # The run-evidence leg prices freshness against
+        # the episode evidence's own standing age (its
+        # file's mtime): run evidence fresher than the
+        # episode's last standing is the still-up face;
+        # run evidence merely standing beside an episode
+        # whose own evidence is as fresh does not clear
+        # it — the episode trumps a live job it stands
+        # beside (the episode test's pin).
+        episode_age = (now - mtime) if mtime is not None else None
+        run_age = (_freshest_run_age_s(runs_dir, name, now)
+                   if jobs_pre else None)
+        fresher_runs = (run_age is not None and episode_age is not None
+                        and run_age < episode_age)
+        if fresher_idle or fresher_runs:
             note += (" [pulse episode overridden: fresher "
                      "positive evidence stands]")
             blocking = []
@@ -518,9 +554,23 @@ def channel_refusal(name, *, var_dir, runs_dir, now=None, kind=None, listing=Non
                            kind=kind, listing=listing)["refusal"]
 
 
+def _session_shape(name, *, var_dir):
+    """A candidate's shape, from its lease record — the
+    same face the acquire leg prices when it refuses a
+    shape mismatch. No readable lease record: None,
+    which matches no required shape."""
+    try:
+        with open(os.path.join(var_dir, f"lease-{name}.json")) as fh:
+            rec = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    shape = rec.get("shape")
+    return shape if isinstance(shape, str) and shape else None
+
+
 def choose_session(*, var_dir, runs_dir, now=None, skip=None, tree=None,
                    spread_cap=SPREAD_CAP_DEFAULT, counts=None, rng=None,
-                   listing=None):
+                   listing=None, require_shape=None):
     """Power-of-two-choices placement over the load face.
 
     Sample two eligible sessions, place on the less
@@ -533,9 +583,26 @@ def choose_session(*, var_dir, runs_dir, now=None, skip=None, tree=None,
     choice proceeds over all of them and the basis says
     so. Returns the choice face, or None when no session
     is eligible: {session, sampled, loads, basis,
-    spread_cap, tree}."""
+    spread_cap, tree}.
+
+    The candidate set is constrained by the job's shape
+    before the choice, when the caller names one
+    (require_shape): the load face prices local targets
+    and Colab sessions on one surface, and an
+    unconstrained sample could resolve to a venue the
+    acquire leg then refuses for the shape mismatch —
+    the mismatch priced at acquire time, after the
+    choice was made and the record born (the T211927Z
+    specimen: a cpu-highram fire sampled {local-hp,
+    teal} at equal load, chose local-hp, and died at
+    acquire, pin-unavailable). A candidate whose lease
+    shape is not the required shape never enters the
+    pool, so the refusal prices here, at choice time."""
     now = time.time() if now is None else now
     face = load_face(var_dir=var_dir, runs_dir=runs_dir, now=now, listing=listing)
+    if require_shape is not None:
+        face = {n: c for n, c in face.items()
+                if _session_shape(n, var_dir=var_dir) == require_shape}
     if skip is not None:
         face.pop(skip, None)
         skip_resolved = resolve_name(skip, var_dir=var_dir, runs_dir=runs_dir, now=now,

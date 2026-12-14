@@ -86,7 +86,7 @@ def _pin_expiry_epoch(pin):
 
 def choose_face(*, var_dir, runs_dir, now_epoch=None, tree=None,
                 spread_cap=routecheck.SPREAD_CAP_DEFAULT, counts=None, rng=None,
-                listing=None):
+                listing=None, require_shape=None):
     """The placement block for a machinery-chosen fire:
     power-of-two-choices over the sampler's load face
     (routecheck.choose_session). The block's form is
@@ -97,11 +97,15 @@ def choose_face(*, var_dir, runs_dir, now_epoch=None, tree=None,
     session: resolved stands None and the evidence says
     so — a choice is never fabricated. A server-side
     listing, when supplied, reconciles the choice: a
-    listing-absent generation is never chosen."""
+    listing-absent generation is never chosen.
+    require_shape constrains the candidate set to the
+    job's shape before the choice
+    (routecheck.choose_session)."""
     now = time.time() if now_epoch is None else now_epoch
     choice = routecheck.choose_session(
         var_dir=str(var_dir), runs_dir=str(runs_dir), now=now, tree=tree,
-        spread_cap=spread_cap, counts=counts, rng=rng, listing=listing)
+        spread_cap=spread_cap, counts=counts, rng=rng, listing=listing,
+        require_shape=require_shape)
     if choice is None:
         return {"form": "p2c", "target": None, "verdict": None,
                 "evidence": "no eligible session on the load face: "

@@ -233,3 +233,52 @@ def placement_preclaim_refusal(job_name, args, *, repo, runs_dir, venue=None):
         block, refusal, job=job_name,
         caller=_caller(args, repo), runs_dir=runs_dir)
     return refusal
+
+
+def channel_preclaim_refusal(venue):
+    """The daemonize pre-claim's channel composition: the
+    funnel's binary resolution, settled before the claim
+    is written, on this module's standing form.
+
+    A Colab child's first act is a funnel call, and the
+    funnel's binary resolution is the caller's own plant
+    face — when the CLI plant stands absent (a wiped
+    per-user tool tree is the standing specimen), the
+    child dies
+    at that first call with the claim already written,
+    and the record freezes at its birth until an orphan
+    pass settles it (the T201202Z specimen: claimed
+    20:12:02Z, its daemon log a colab_bin
+    FileNotFoundError at dispatch's usage read, frozen
+    26 minutes). The parent resolves the binary in its
+    own context before any claim: an unresolvable
+    channel refuses named, with no record written — the
+    same honest fire-time form as the manifest and
+    placement refusals. A local fire carries no Colab
+    channel and the verdict does not bind it."""
+    if venue == "local":
+        return None
+    from .foundation import colab_bin
+    try:
+        colab_bin()
+    except FileNotFoundError as exc:
+        return (
+            "daemonize refused: the Colab channel binary is "
+            "unresolvable in the parent's context, so the child "
+            "would die at its first funnel call with the claim "
+            f"already written: {exc}"
+        )
+    return None
+
+
+def preclaim_refusal(job_name, args, *, repo, runs_dir, venue):
+    """The daemonize pre-claim's composed refusal: the
+    placement face first, then the channel face — the
+    first refusal standing, or None when both compose
+    clean. The single call claims.py makes, so its own
+    line budget carries one composition site."""
+    refusal = placement_preclaim_refusal(
+        job_name, args, repo=repo, runs_dir=runs_dir, venue=venue)
+    if refusal is not None:
+        return refusal
+    return channel_preclaim_refusal(venue)
