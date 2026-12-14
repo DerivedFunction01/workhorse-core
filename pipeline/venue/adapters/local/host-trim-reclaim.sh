@@ -418,6 +418,75 @@ start_stack_body() {
   done
 }
 
+degraded_services() {
+  # The compose project's non-host members that are not
+  # in a healthy running state, comma-joined (empty when
+  # none, or when the read fails — a reporting face,
+  # never a verdict). Read from the instance's own
+  # compose ps, the same source containers_face prices.
+  local d; d=$(distro)
+  [ -n "$d" ] || return 0
+  local out; out=$(timeout 30 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'" 2>/dev/null || true)
+  [ -n "$out" ] || return 0
+  local svc state health names=""
+  while read -r svc state health; do
+    [ -n "$svc" ] || continue
+    [ "$svc" = "ubuntu" ] && continue
+    if [ "$state" != "running" ] || { [ -n "$health" ] && [ "$health" != "healthy" ]; }; then
+      names="${names:+$names,}$svc"
+    fi
+  done <<EOF2
+$out
+EOF2
+  echo "$names"
+}
+
+degraded_face() {
+  # The CHECK line's suffix naming the degraded members,
+  # empty when the project stands whole.
+  local names; names=$(degraded_services)
+  [ -n "$names" ] && echo " services_degraded=$names"
+  return 0
+}
+
+flap_gate() {
+  # The liveness leg's restart bound. $1 = the down
+  # face. A restart that returns the stack to up only
+  # for the next pass to read the identical down
+  # signature again is a cycle, not a recovery: restarts
+  # against one standing signature are counted, and past
+  # STACK_FLAP_MAX the leg parks on that signature —
+  # reported once as STACK-FLAP — until the signature
+  # moves or the stack reads up (flap_clear). Returns 0
+  # when the restart may proceed.
+  local sig="$1:$(degraded_services)"
+  local n
+  if [ "$(state_value FLAP_SIG)" = "$sig" ]; then
+    n=$(( $(state_value FLAP_COUNT) + 1 ))
+    state_set FLAP_COUNT "$n"
+  else
+    state_set FLAP_SIG "$sig"
+    state_set FLAP_COUNT 1
+    state_set FLAP_REPORTED ""
+    n=1
+  fi
+  if [ "$n" -gt "$STACK_FLAP_MAX" ]; then
+    if [ "$(state_value FLAP_REPORTED)" != "$sig" ]; then
+      say "WARN STACK-FLAP sig=$sig restarts=$n max=$STACK_FLAP_MAX"
+      state_set FLAP_REPORTED "$sig"
+    fi
+    return 1
+  fi
+  return 0
+}
+
+flap_clear() {
+  # The stack read up: the flap accounting resets.
+  state_set FLAP_SIG ""
+  state_set FLAP_COUNT 0
+  state_set FLAP_REPORTED ""
+}
+
 compose_up() {
   # The compose half of the start. The up itself is
   # re-driven until the daemon accepts it — bounded by
