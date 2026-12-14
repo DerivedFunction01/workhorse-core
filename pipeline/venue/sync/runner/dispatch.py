@@ -30,7 +30,7 @@ from .local_seal import open_for_dispatch as seal_open_for_dispatch
 from .local_union import clone_src, stage_constituents, union_payload
 from .envelope_errors import envelope_payload_error as _envelope_payload_error, envelope_results_error as _envelope_results_error
 from .manifest_form import form_error as _manifest_form_error, inject_form_defaults
-from .manifest_shape import form_local_entries, heartbeat_max_age_of, heartbeat_of, manifest_base, manifest_entry_path, parse_transport, pin_resolution_error, preflight_error, script_field_error, seal_entry_for, sealed_module, staged_uploads, timeout_s_of
+from .manifest_shape import form_local_entries, heartbeat_max_age_of, heartbeat_of, manifest_base, manifest_entry_path, parse_transport, pin_resolution_error, preflight_error, script_verdict_for, seal_entry_for, sealed_module, staged_uploads, timeout_s_of
 from .repeatcheck import dispatch_gate as _repeat_dispatch_gate
 from .payload_clone import payload_error, payload_fire_error
 from .placement_preclaim import channel_preclaim_refusal
@@ -282,7 +282,7 @@ def launch(args: list[str]) -> int:
     # written; nothing below discovers a manifest defect
     # holding a session. Outputs normalize after the pass.
     claim_raw = caller_flag if caller_flag is not None else job.get("caller")
-    field_err = script_field_error(job)
+    field_err = script_verdict_for(job)
     if field_err is None and not (job.get("shape") or lease.default_shape(REPO)):
         field_err = "manifest names no shape and config/lease.json names no default_shape"
     script = job.get("script")
@@ -327,7 +327,7 @@ def launch(args: list[str]) -> int:
         shape_error=field_err,
         pin_error=pin_resolution_error(parse_transport(job), repo=REPO, repo_registry=repo_registry),
         payload_error=payload_fire_error(job, repo=REPO, repo_registry=repo_registry),
-        form_error=_manifest_form_error(job, job_name),
+        form_error=None if job.get("venue") == "local" else _manifest_form_error(job, job_name),
         results_error=results_fire_error(job, claim_raw or os.environ.get("VENUE_CALLER"), repo=REPO, repo_registry=repo_registry),
         sealed_files={f["name"] for f in seal_entry["files"]} if seal_entry else (),
     )

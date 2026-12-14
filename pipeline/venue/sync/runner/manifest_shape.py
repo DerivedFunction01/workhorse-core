@@ -28,22 +28,17 @@ never launched). The module imports nothing from the
 package, so the standalone module loaders in the test suite
 reach it without the runner's foundation.
 
-The pre-dispatch pass (wall-clock plan, step 2) is homed
-here on the same terms: preflight_error composes every
-verdict a dispatch can know before any upload, lease, or
-launch work — the shape verdicts above, the entry-resolved
-field verdicts (script_field_error for the Colab form's
-required script field; the caller's shape resolution), the
-presence of the script file and every declared upload on
-disk, the caller claim's registration verdict, and the
-branch pin's resolution verdict. A defect refuses in
-seconds, naming itself; a fire never discovers one minutes
-in, holding a session. Each entry computes the verdicts
-that need its own seams (the lease registry, the repos
-registry) and passes them in as settled strings — the pass
-itself stays a pure composition, and both dispatch entries
-(venue-run included, through the package's exports) consume
-the same one.
+The pre-dispatch pass is homed here on the same terms:
+preflight_error composes every verdict a dispatch can know
+before any upload, lease, or launch work — the shape
+verdicts above, the entry-resolved field verdicts (the
+script field, priced per form by script_verdict_for; the
+caller's shape resolution), declared-file presence, the
+caller claim's registration verdict, and the branch pin's
+resolution verdict. A defect refuses in seconds, naming
+itself. Entries compute the verdicts needing their own
+seams and pass them in as settled strings; both dispatch
+entries consume the same composition.
 """
 
 import os
@@ -61,24 +56,16 @@ _FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 # - timeout_s is the canonical timeout key. The Colab
 #   tree's `timeout` is a deprecated alias: accepted at
 #   load, normalized into timeout_s, and named in a
-#   load-time note on the job dict (manifest_notes). The
-#   alias key itself stays as a mirror of the canonical
-#   value — consumers not yet migrated read it and see
-#   the same number; timeout_s governs wherever both are
-#   read.
+#   load-time note on the job dict (manifest_notes).
 # - script/uploads entries are manifest-relative in the
-#   canonical form. What an on-disk entry means before
+#   canonical form; what an on-disk entry means before
 #   normalization is declared per adapter below (the
-#   resolution bases): the Colab tree writes both fields
-#   venue-root-relative; the local tree writes its script
-#   manifest-relative and its uploads venue-root-relative.
-#   The loader converts every entry to the canonical
-#   manifest-relative form and stamps manifest_dir, so a
+#   resolution bases). The loader converts every entry to
+#   the canonical form and stamps manifest_dir, so a
 #   consumer resolves an entry in exactly one way on both
 #   venues (manifest_entry_path).
 # - venue is optional on disk for both trees; the loader
-#   stamps it from the tree the manifest was loaded from
-#   when the manifest does not declare it.
+#   stamps it from the tree the manifest was loaded from.
 RESOLUTION_BASES = {
     "colab": {"script": "venue-root", "uploads": "venue-root"},
     "local": {"script": "manifest", "uploads": "venue-root"},
@@ -103,10 +90,9 @@ def _venue_from_path(manifest_dir, venue_root) -> "str | None":
 
 def _to_manifest_relative(entry, base, manifest_dir_rel) -> str:
     """One declared script/uploads entry in canonical
-    manifest-relative form. A manifest-base entry is
-    already canonical (normalized for a leading ./); a
-    venue-root-base entry is re-expressed relative to the
-    manifest's own directory inside the venue tree."""
+    manifest-relative form: a manifest-base entry is
+    already canonical; a venue-root-base entry is
+    re-expressed relative to the manifest's directory."""
     if base == "manifest":
         return posixpath.normpath(entry)
     return posixpath.relpath(entry, manifest_dir_rel or ".")
@@ -518,19 +504,41 @@ def transport_error(job) -> "str | None":
 def script_field_error(job) -> "str | None":
     """A loud-refusal verdict for the Colab form's required
     script field: the launch window consumes job["script"]
-    as a repo-relative path, so a manifest without the field
-    (or with a non-string one) is a defect of the manifest
+    as a repo-relative path, so a manifest without it (or
+    with a non-string one) is a defect of the manifest
     itself — refused at load, not discovered as a KeyError
     inside the launch window after the lease is held. The
-    local form defaults its script name and checks the
-    field's type at its own entry; this verdict is the
-    Colab form's, where no default exists."""
+    local form's verdict is local_script_field_error."""
     script = job.get("script")
     if script is None:
         return "manifest is missing its script field"
     if not isinstance(script, str) or not script:
         return f"manifest script must be a non-empty string, got {script!r}"
     return None
+
+
+def local_script_field_error(job) -> "str | None":
+    """The local form's script-field verdict, in the local
+    entry's own terms: the entry defaults the script name
+    (run.sh) when the field is absent or empty, so only a
+    present non-string field refuses — the entry consumes
+    the field as a path beside the manifest."""
+    if "script" in job and not isinstance(job.get("script"), str):
+        return f"manifest script must be a string, got {job.get('script')!r}"
+    return None
+
+
+def script_verdict_for(job) -> "str | None":
+    """The script-field verdict for the manifest's own
+    form. A surface validating both forms (the daemonize
+    parent's pre-claim) prices this one verdict — applying
+    the Colab verdict to a local manifest refused every
+    scriptless local job at the pre-claim (the local gate
+    specimens: local manifests carry no script field by
+    design)."""
+    if job.get("venue") == "local":
+        return local_script_field_error(job)
+    return script_field_error(job)
 
 
 def presence_error(job, *, script_path=None, uploads_base=None, sealed_files=()) -> "str | None":
@@ -554,12 +562,9 @@ def presence_error(job, *, script_path=None, uploads_base=None, sealed_files=())
     as it is for plaintext.
 
     A leg the payload declaration names a clone source
-    for (payload_clone's form) is present at its source,
-    not on this machine: the declaration's shape is
-    payload_error's verdict in the composed pass, and the
-    launch drive proves the source on-session, so presence
-    here reads only the declaration's keys, never its
-    shape."""
+    for is present at its source, not on this machine:
+    presence here reads only the declaration's keys,
+    never its shape."""
     if script_path is not None and not script_path.is_file():
         return f"manifest script not found at {script_path}"
     if uploads_base is not None:
@@ -621,24 +626,16 @@ def preflight_error(job, *, script_path=None, uploads_base=None, claim_error=Non
     dispatch can know before any upload, lease, or launch
     work, composed in the order the fire would meet them —
     the manifest's field shapes, its transport declaration,
-    the entry-resolved field verdicts (shape_error: the
-    script field, the shape resolution), the declared files'
-    presence, the caller claim's registration, the
-    branch pin's resolution, the job-form contract's
-    verdict (form_error, from form_error above — the
-    stall-cure plan's manifest v1: footprint, progress
-    contract, and declared timeout, with the ratchet
-    exemption), the payload declaration's
-    verdict (payload_error, from payload_clone's fire-time
-    pass), and the results-branch verdict
-    (results_error, from results_form's fire-time pass, the
-    same settled-string discipline). Returns the first refusal, or
-    None when the manifest is dispatchable. Verdicts that
-    need an entry's own seams arrive as settled strings
-    (claim_error from the lease core's caller registry,
-    pin_error from pin_resolution_error above), so the
-    composition is one home consumed by both dispatch
-    entries and both Colab fire forms."""
+    the entry-resolved field verdicts (shape_error), the
+    declared files' presence, the caller claim's
+    registration, the branch pin's resolution, the job-form
+    contract's verdict (form_error), the payload
+    declaration's verdict (payload_error), and the
+    results-branch verdict (results_error). Returns the
+    first refusal, or None when the manifest is
+    dispatchable. Verdicts needing an entry's own seams
+    arrive as settled strings, so the composition is one
+    home consumed by both dispatch entries."""
     return (
         manifest_shape_error(job)
         or transport_error(job)
