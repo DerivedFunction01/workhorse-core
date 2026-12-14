@@ -54,6 +54,14 @@ spends itself only on judgment and actuators:
 - the venue-state files the sampler writes: which venues
   stand live, and their per-job verdicts (the husk face
   bin/gap_husk.py joins to the runs).
+- the waiting-work face (bin/gap_waiting.py): per
+  programme, the work that could be placed on a venue
+  now — held run records, claimable register rows, and
+  armed work standing with no live run of its own
+  (pending-unfired, read from the programmes' records,
+  never the runner's queue face alone) — beside the
+  idle live sessions, and whether an idle venue stands
+  beside waiting work: the sweep's idle-venue signal.
 - per non-terminal run: a frozen_evidence flag (the
   run's evidence not advancing for one cadence-plus —
   900 s — whatever its own timeout bound says), carried
@@ -245,6 +253,11 @@ _attendant_spec = _importlib_util.spec_from_file_location(
     "gap_attendant", str(HERE.parent / "gap_attendant.py"))
 _attendant = _importlib_util.module_from_spec(_attendant_spec)
 _attendant_spec.loader.exec_module(_attendant)
+
+_waiting_spec = _importlib_util.spec_from_file_location(
+    "gap_waiting", str(HERE.parent / "gap_waiting.py"))
+_waiting = _importlib_util.module_from_spec(_waiting_spec)
+_waiting_spec.loader.exec_module(_waiting)
 
 
 def _load_writer():
@@ -1681,6 +1694,9 @@ def main(argv):
             programme, {"armed": 0, "doing": 0, "flagged": 0}
         )
         cov["active_runs"] = count
+    waiting_face = _waiting.face(
+        coverage, active, register_summary, run_entries,
+        session_entries)
     flagged = todo_flags + run_flags + attention_flags + watcher_flags \
         + register_flags + ping_flags
     state_dir = st["state"]
@@ -1707,6 +1723,7 @@ def main(argv):
         "venues": venues,
         "sessions": session_entries,
         "concentration": concentration,
+        "waiting_work": waiting_face,
         "attention": attention_summary,
         "register": register_summary,
         "watchers": watcher_summary,
@@ -1762,6 +1779,10 @@ def main(argv):
                     if s["idle_state_with_tenants"]
                 ),
                 "concentration": concentration["concentrated"],
+                "waiting_work": waiting_face["total"],
+                "idle_venue_waiting": (
+                    waiting_face["idle_venue_waiting"]
+                ),
                 "ping_overdue": ping_summary["overdue"],
                 "decision_pending": decision_section["pending"],
                 "decision_defaulted": decision_section["defaulted"],
