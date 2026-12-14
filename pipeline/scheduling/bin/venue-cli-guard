@@ -270,11 +270,26 @@ def _probe(funnel, home):
     return colab, uv, reading["answers"], reading
 
 
+# The lease ledgers are not sessions: route-check's own
+# session rule excludes them by name, and a verify that
+# prices one reads a ledger as a dead session (the
+# handover specimen: lease-handover.json sorted first,
+# its session expired days earlier, and every restore
+# verify false-failed while the plant stood restored).
+LEDGER_LEASE_FILES = frozenset(
+    {"lease-handover.json", "lease-spend.json",
+     "lease-request.json"}
+)
+
+
 def _leases(venue_dir):
     var = venue_dir / "var"
     if not var.is_dir():
         return []
-    return sorted(var.glob("lease-*.json"))
+    return sorted(
+        path for path in var.glob("lease-*.json")
+        if path.name not in LEDGER_LEASE_FILES
+    )
 
 
 def _configured(venue_dir):

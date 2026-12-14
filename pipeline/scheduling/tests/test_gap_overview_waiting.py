@@ -126,6 +126,10 @@ class GapOverviewWaitingCase(unittest.TestCase):
             )
         var = tmp / "venue-var"
         write(
+            var / "lease-handover.json",
+            json.dumps({"session": "handover", "jobs": []}),
+        )
+        write(
             var / "venue-state-idle-one.json",
             json.dumps(
                 {
@@ -228,6 +232,12 @@ class GapOverviewWaitingCase(unittest.TestCase):
         self.assertEqual(face["total"], 4)
         self.assertEqual(face["idle_sessions"], ["idle-one"])
         self.assertTrue(face["idle_venue_waiting"])
+        # The handover ledger is not a session: it stands
+        # in no census entry and prices as no idle venue.
+        sessions = {
+            s["session"] for s in self.overview()["sessions"]
+        }
+        self.assertNotIn("handover", sessions)
 
     def test_live_run_clears_the_unfired_leg_only(self):
         """A programme with a run in flight has its
