@@ -44,6 +44,31 @@ def test_script_field_verdict():
     assert err is not None and "script" in err
 
 
+def test_local_script_field_verdict():
+    # The local form defaults the script name at its entry:
+    # absence is no defect, a malformed present field is.
+    assert shape.local_script_field_error({}) is None
+    assert shape.local_script_field_error({"script": "run.sh"}) is None
+    assert shape.local_script_field_error({"script": ""}) is None
+    assert "script" in shape.local_script_field_error({"script": 3})
+
+
+def test_script_verdict_for_prices_the_manifests_own_form():
+    # The daemonize pre-claim's specimen: a local gate
+    # manifest in the standing form (no script field by
+    # design) passes the form-priced verdict and the whole
+    # preflight composition, while a Colab manifest
+    # without the field still refuses.
+    steam = {"outputs": ["gate.log"], "shape": "local",
+             "timeout_s": 3600, "uploads": ["var/kit-denylist/denylist.txt"],
+             "venue": "local"}
+    assert shape.script_verdict_for(steam) is None
+    assert shape.preflight_error(steam, shape_error=shape.script_verdict_for(steam)) is None
+    assert "script" in shape.script_verdict_for({"venue": "colab"})
+    assert "script" in shape.script_verdict_for({})
+    assert shape.script_verdict_for({"venue": "local", "script": "run.sh"}) is None
+
+
 def test_presence_verdict(tmp_path):
     script = tmp_path / "run.py"
     script.write_text("# payload\n")
