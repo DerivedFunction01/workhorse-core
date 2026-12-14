@@ -13,8 +13,16 @@ export type PresenceMode = "active" | "focus" | "away";
 export interface PresenceView {
   mode: PresenceMode;
   mode_label: string;
+  /** Why this mode stands: a standing manual
+   *  declaration, or the schedule. */
+  basis: "manual" | "schedule";
   expectation: string;
   expires_at: string | null;
+  /** The instant the served mode next changes on
+   *  current facts. */
+  until: string;
+  /** The standing away windows, as served. */
+  window: { windows: { start: string; end: string }[]; tz: string | null };
 }
 
 export interface HandlerRef {

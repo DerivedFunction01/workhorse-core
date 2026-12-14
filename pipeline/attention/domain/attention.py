@@ -22,6 +22,7 @@ from .fields_templates import *  # noqa: F401,F403
 from .fields_templates import _field, _template  # noqa: F401
 from .logic import *  # noqa: F401,F403
 from .logic import _where_classes  # noqa: F401
+from .presence import *  # noqa: F401,F403
 from .rules import *  # noqa: F401,F403
 from .rules import _action_rule, _rule  # noqa: F401
 from .stop_verdict import *  # noqa: F401,F403

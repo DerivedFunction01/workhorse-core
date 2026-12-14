@@ -197,6 +197,63 @@ def set_presence(state: dict, payload: dict) -> dict:
     return state["presence"]
 
 
+def _hhmm(value, field: str, errors: list):
+    """A "HH:MM" wall time for the window write; appends
+    a field error and returns None on any bad shape."""
+    try:
+        hh, mm = str(value).split(":")
+        parsed = (int(hh), int(mm))
+        if not (0 <= parsed[0] <= 23 and 0 <= parsed[1] <= 59):
+            raise ValueError
+        return f"{parsed[0]:02d}:{parsed[1]:02d}"
+    except (TypeError, ValueError):
+        errors.append({"field": field, "message": "must be a HH:MM wall time"})
+        return None
+
+
+def set_presence_window(state: dict, payload: dict) -> dict:
+    """The schedule write (the Settings editor's save):
+    the away windows list, validated and stored sorted.
+    The record's zone is deployment instance data and
+    is not the write's to change — a stored zone rides
+    through untouched. Returns the record to store."""
+    errors: list = []
+    raw = payload.get("windows")
+    windows: list = []
+    if not isinstance(raw, list) or not raw:
+        errors.append(
+            {"field": "windows", "message": "at least one window is required"}
+        )
+    else:
+        for i, entry in enumerate(raw):
+            if not isinstance(entry, dict):
+                errors.append(
+                    {"field": f"windows[{i}]", "message": "must be an object"}
+                )
+                continue
+            start = _hhmm(entry.get("start"), f"windows[{i}].start", errors)
+            end = _hhmm(entry.get("end"), f"windows[{i}].end", errors)
+            if start is not None and end is not None:
+                if start >= end:
+                    errors.append(
+                        {
+                            "field": f"windows[{i}]",
+                            "message": "start must be before end",
+                        }
+                    )
+                else:
+                    windows.append({"start": start, "end": end})
+    if errors:
+        raise Validation("Presence window failed validation.", errors)
+    windows.sort(key=lambda w: w["start"])
+    record = {"windows": windows}
+    current = state.get("presence_window") or {}
+    if current.get("tz"):
+        record["tz"] = current["tz"]
+    state["presence_window"] = record
+    return record
+
+
 ACTION_TYPES = ("auto_apply", "surface", "hold", "post", "post_and_apply")
 TRIGGER_KINDS = (
     "on_enter",

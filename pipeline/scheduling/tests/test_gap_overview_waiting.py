@@ -1,7 +1,7 @@
 """Pins for bin/gap-overview: the waiting-work face
 (bin/gap_waiting.py).
 
-The specimen is the 2026-12-14 defect, fictionalized:
+The specimen is the idle-venue defect, fictionalized:
 idle live venues standing while programme work stood
 pending-unfired in the programmes' own records, and
 the measure reporting no waiting work because it read

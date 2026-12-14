@@ -205,42 +205,67 @@ def _presence_expiry(state: dict) -> datetime | None:
     return expires
 
 
-def _declaration_lapsed(state: dict, now: datetime) -> bool:
-    """The declared presence window has passed: the
-    declaration as a whole no longer holds, whatever
-    mode it named."""
-    expires = _presence_expiry(state)
-    return expires is not None and expires <= now
+def _declared_at(state: dict) -> datetime | None:
+    """The declaration instant the serve seam carried in
+    (the store's own stamp for the record); a state with
+    no stamp declares nothing datable."""
+    stamp = state.get("presence_declared_at")
+    if isinstance(stamp, str):
+        return datetime.fromisoformat(stamp)
+    return stamp
+
+
+def _presence_window(state: dict):
+    """The presence window in force: the stored
+    presence_window record (the owner's instance data —
+    its wall times and zone) over the domain defaults."""
+    return dom.resolve_window(state.get("presence_window"))
+
+
+def _evaluation(state: dict, now: datetime):
+    """(mode, basis, until, expires_at, expectation) —
+    the one presence evaluation (domain.presence): a
+    standing declaration wins; where none stands, the
+    schedule decides, and no part of a lapsed
+    declaration — its stale expiry, the expectation it
+    carried — keeps serving."""
+    presence = state["presence"]
+    window = _presence_window(state)
+    expiry = dom.declaration_expiry(
+        presence["mode"], _presence_expiry(state), _declared_at(state), window
+    )
+    if expiry is not None and now < expiry:
+        return (
+            presence["mode"],
+            "manual",
+            expiry,
+            expiry,
+            presence.get("expectation", ""),
+        )
+    return (
+        dom.schedule_mode(now, window),
+        "schedule",
+        dom.next_boundary(now, window),
+        None,
+        "",
+    )
 
 
 def effective_mode(state: dict, now: datetime) -> str:
-    """The served presence mode: a declared mode whose
-    expiry has passed no longer holds — the owner is
-    back, and no surface keeps withholding for it."""
-    mode = state["presence"]["mode"]
-    if mode != "active" and _declaration_lapsed(state, now):
-        return "active"
-    return mode
+    """The served presence mode: a standing declaration's
+    mode, else the schedule's — away inside the standing
+    window, active outside it."""
+    return _evaluation(state, now)[0]
 
 
 def presence_view(state: dict, now: datetime) -> dict:
-    presence = state["presence"]
-    if _declaration_lapsed(state, now):
-        # An expired declaration serves the default: the
-        # stale expiry and the expectation it carried are
-        # the declaration's, and it has ended — an "active
-        # until T" record past T must not keep serving T
-        # and its expectation as the current presence.
-        return {
-            "mode": "active",
-            "mode_label": MODE_LABELS["active"],
-            "expires_at": None,
-            "expectation": "",
-        }
-    mode = effective_mode(state, now)
+    mode, basis, until, expires_at, expectation = _evaluation(state, now)
     return {
         "mode": mode,
         "mode_label": MODE_LABELS[mode],
-        "expires_at": _iso(presence.get("expires_at")),
-        "expectation": presence.get("expectation", ""),
+        "basis": basis,
+        "expires_at": _iso(expires_at) if expires_at else None,
+        "until": _iso(until),
+        "window": dom.window_view(_presence_window(state)),
+        "expectation": expectation,
     }

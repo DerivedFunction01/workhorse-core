@@ -284,6 +284,11 @@
      "root": "gate"
     },
     {
+     "kind": "owner-presence composition \u2014 the gap overview's presence face evaluates the attention store's presence record with the attention read model itself, by design; the read model is evaluation's one home",
+     "path": "pipeline/scheduling/bin/gap_presence.py",
+     "root": "attention"
+    },
+    {
      "kind": "doctor composition \u2014 the evaluation doctor reads the dispatch message store to diagnose it, by design",
      "path": "pipeline/evaluation/doctor.py",
      "root": "dispatch"

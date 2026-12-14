@@ -45,7 +45,7 @@ import {
   type GlancePayload,
 } from "./model";
 import { Button } from "@workhorse/kit/components/controls/Button";
-import { Field, Input } from "@workhorse/kit/components/controls/Fields";
+import { Field, Input, Select } from "@workhorse/kit/components/controls/Fields";
 import { Sheet } from "@workhorse/kit/components/shell/Sheet";
 import {
   customExpiryDate,
@@ -54,11 +54,26 @@ import {
   expiryOptions,
   expirySelectionFor,
   postPresenceMode,
+  postPresenceWindows,
   type ExpirySelection,
 } from "./presence";
 import { api, call, usePortion } from "./transport";
 
 /* ---------------- Presence (storyboard frame 4) ---------------- */
+
+/** The schedule editor's picker options (the reference
+ *  form: half-hour options, the served value inserted
+ *  when it stands off-grid). */
+function halfHourOptions(current: string): { value: string; label: string }[] {
+  const values = new Set<string>();
+  for (let h = 0; h < 24; h++) {
+    for (const m of [0, 30]) {
+      values.add(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+    }
+  }
+  values.add(current);
+  return [...values].sort().map((v) => ({ value: v, label: v }));
+}
 
 const STATE_ROWS: { value: PresenceState; label: string; sub: string }[] = [
   { value: "active", label: "Active", sub: "Everything reaches you as it lands" },
@@ -129,6 +144,22 @@ export function PresenceSection({
   const [customOpen, setCustomOpen] = useState(false);
   const [customDate, setCustomDate] = useState("");
   const [customTime, setCustomTime] = useState("");
+  // The standing-schedule editor (the reference repo's
+  // employee-shell availability form, taken for this
+  // surface): the section shows the schedule as a
+  // standing-pattern card — one summary row per away
+  // window — and Edit opens a sheet whose staged rows
+  // are discarded by dismissal exactly as by Cancel;
+  // Save rides the sheet foot and posts the staged list,
+  // and the card then follows the POST response's served
+  // window, as the mode half follows its POST response.
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [stagedWindows, setStagedWindows] = useState<
+    { start: string; end: string }[] | null
+  >(null);
+  const [postedWindow, setPostedWindow] = useState<
+    { windows: { start: string; end: string }[]; tz: string | null } | undefined
+  >(undefined);
 
   function openCustom() {
     const seed = servedExpiryIso ? new Date(servedExpiryIso) : new Date(Date.now() + 2 * 3_600_000);
@@ -138,7 +169,28 @@ export function PresenceSection({
     setCustomOpen(true);
   }
   const served = glance.data?.presence;
+  const shownWindow = postedWindow ?? served?.window;
   const delegated = onSetPresence != null;
+
+  function openSchedule() {
+    if (!shownWindow) return;
+    setStagedWindows(shownWindow.windows.map((w) => ({ ...w })));
+    setScheduleOpen(true);
+  }
+
+  async function saveSchedule() {
+    if (!stagedWindows) return;
+    setError(null);
+    try {
+      const view = await postPresenceWindows(stagedWindows);
+      setPostedWindow(view.window);
+      setScheduleOpen(false);
+    } catch (e) {
+      setError(
+        `Schedule failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
   // The served expiry this section represents: delegated,
   // the shell hook's value; self-bound, the glance's —
   // or the last post's response, which is fresher than
@@ -387,11 +439,123 @@ export function PresenceSection({
       </Sheet>
         </>
       )}
-      {served?.expires_at ? (
+      {served ? (
         <p className="mt-2 text-[13px]" style={{ color: "var(--ui-content-secondary)" }}>
-          {served.mode_label} until {clock(served.expires_at)}
+          {served.mode_label} until {clock(served.until)}
+          {served.basis === "schedule" ? " · by schedule" : " · set manually"}
           {served.expectation ? ` — ${served.expectation}` : ""}
         </p>
+      ) : null}
+      {shownWindow ? (
+        <>
+          <GroupLabel>
+            Standing schedule — every day
+            {shownWindow.tz ? ` · ${shownWindow.tz}` : ""}
+          </GroupLabel>
+          <GroupedList>
+            {shownWindow.windows.map((w) => (
+              <Row
+                key={`${w.start}-${w.end}`}
+                label="Away"
+                end={
+                  <span>
+                    {w.start}–{w.end}
+                  </span>
+                }
+              />
+            ))}
+          </GroupedList>
+          <p className="mt-2">
+            <Button variant="secondary" onClick={openSchedule}>
+              Edit schedule
+            </Button>
+          </p>
+          <Sheet
+            open={scheduleOpen}
+            title="Away schedule"
+            onClose={() => setScheduleOpen(false)}
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setScheduleOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={
+                    !stagedWindows ||
+                    stagedWindows.length === 0 ||
+                    stagedWindows.some((w) => w.start >= w.end)
+                  }
+                  onClick={() => void saveSchedule()}
+                >
+                  Save schedule
+                </Button>
+              </>
+            }
+          >
+            <div className="flex flex-col gap-4">
+              {(stagedWindows ?? []).map((w, i) => (
+                <div key={i} className="flex flex-wrap items-end gap-2">
+                  <Field label="From">
+                    {(id) => (
+                      <Select
+                        id={id}
+                        options={halfHourOptions(w.start)}
+                        value={w.start}
+                        onChange={(e) =>
+                          setStagedWindows((rows) =>
+                            (rows ?? []).map((row, j) =>
+                              j === i ? { ...row, start: e.target.value } : row,
+                            ),
+                          )
+                        }
+                      />
+                    )}
+                  </Field>
+                  <Field label="To">
+                    {(id) => (
+                      <Select
+                        id={id}
+                        options={halfHourOptions(w.end)}
+                        value={w.end}
+                        onChange={(e) =>
+                          setStagedWindows((rows) =>
+                            (rows ?? []).map((row, j) =>
+                              j === i ? { ...row, end: e.target.value } : row,
+                            ),
+                          )
+                        }
+                      />
+                    )}
+                  </Field>
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      setStagedWindows((rows) =>
+                        (rows ?? []).filter((_, j) => j !== i),
+                      )
+                    }
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
+              <p>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    setStagedWindows((rows) => [
+                      ...(rows ?? []),
+                      { start: "12:00", end: "13:00" },
+                    ])
+                  }
+                >
+                  Add window
+                </Button>
+              </p>
+            </div>
+          </Sheet>
+        </>
       ) : null}
       {error ? (
         <p className="mt-2 text-[13px]" role="alert" style={{ color: "var(--ui-status-hard-gate-text)" }}>
