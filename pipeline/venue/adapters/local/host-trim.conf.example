@@ -71,6 +71,15 @@ RECLAIM_FLOOR_MB=1024
 # runs guard's keep bound, mirrored for the runtrees
 # face.
 MAX_NOPROGRESS=3
+# The liveness leg's restart bound: restarts against one
+# standing down-signature (the face plus the degraded
+# members) count to this bound, where the leg parks on
+# that signature — reported once as STACK-FLAP — until
+# the signature moves or the stack reads up. A member
+# service that exits between passes never convicts the
+# stack at all: the venue-host service is the verdict's
+# subject, and degraded members ride the CHECK line.
+STACK_FLAP_MAX=3
 # The restart's compose bound: the up is re-driven
 # until the daemon accepts it, and the stack-up
 # verdict polls the containers' own state, each to

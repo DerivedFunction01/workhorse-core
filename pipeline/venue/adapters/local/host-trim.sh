@@ -204,6 +204,7 @@ VHDX_EXTRA=$(cfg VHDX_FILES "")
 RESTART_STACK=$(cfg RESTART_STACK 1)
 RECLAIM_FLOOR_MB=$(cfg RECLAIM_FLOOR_MB 1024)
 MAX_NOPROGRESS=$(cfg MAX_NOPROGRESS 3)
+STACK_FLAP_MAX=$(cfg STACK_FLAP_MAX 3)
 RECLAIM_SET=$(cfg RECLAIM_SET "")
 PARK_INTERVAL_MINUTES=$(cfg PARK_INTERVAL_MINUTES 120)
 COMPOSE_ATTEMPTS=$(cfg COMPOSE_ATTEMPTS 12)
@@ -272,6 +273,9 @@ write_state() {
   local asg; asg=$(state_value ACTED_SIG)
   local urf; urf=$(state_value UPDATE_REFUSED)
   local urs; urs=$(state_value UNREADABLE_SIG)
+  local fsig; fsig=$(state_value FLAP_SIG)
+  local fcnt; fcnt=$(state_value FLAP_COUNT)
+  local frep; frep=$(state_value FLAP_REPORTED)
   {
     echo "LAST_RUN_EPOCH=$(date +%s)"
     echo "LAST_RUN=$(date -Is)"
@@ -285,6 +289,9 @@ write_state() {
     [ -n "$asg" ] && echo "ACTED_SIG=$asg"
     [ -n "$urf" ] && echo "UPDATE_REFUSED=$urf"
     [ -n "$urs" ] && echo "UNREADABLE_SIG=$urs"
+    [ -n "$fsig" ] && echo "FLAP_SIG=$fsig"
+    [ -n "$fcnt" ] && echo "FLAP_COUNT=$fcnt"
+    [ -n "$frep" ] && echo "FLAP_REPORTED=$frep"
   } > "$STATE_FILE"
 }
 state_set() {
@@ -345,55 +352,46 @@ engine_up() {
 }
 
 containers_face() {
-  # The containers' actual state, from the instance's
-  # own compose ps: up (every service running, healthy
-  # where a healthcheck is defined) | starting (running,
-  # health not yet healthy) | down (a service not
-  # running, or the venue-host service absent) |
-  # unreadable (the read itself failed or returned
-  # nothing the verdict can price). This — never engine
-  # reachability — is the stack-up verdict's substance:
-  # an engine can answer while its containers were never
-  # started (hp-envy's first pass, 2026-12-13: the
-  # restart's compose leg died on a not-yet-existing
-  # daemon socket, was never re-driven, and the pass
-  # still closed state=up). The venue-host service is
-  # the verdict's subject: the support service standing
-  # alone never reads up — a project whose venue-host
-  # was removed while its network sidecar kept running
-  # read up on the any-service form and stayed down
-  # unacted-on (the MSI specimen, 2026-12-13: compose ps
-  # showed only the sidecar, every CHECK closed state=up,
-  # and no actor owned the stack's liveness).
+  # The containers' state, from the instance's own
+  # compose ps — never engine reachability (an engine
+  # can answer while its containers were never started).
+  # The verdict's subject is the venue-host service
+  # (ubuntu): up when it runs (healthy where a
+  # healthcheck is defined), starting while its health
+  # is pending, down when it is absent or not running,
+  # unreadable when the read itself fails. The support
+  # service standing alone never reads up. Other
+  # services never convict the stack — a member exiting
+  # between passes restart-cycled the liveness leg
+  # unboundedly on the every-service form (hp-envy,
+  # 2026-12-14); their state rides the degraded face.
   local d; d=$(distro)
   [ -n "$d" ] || { echo "down"; return; }
   local out; out=$(timeout 30 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'" 2>/dev/null || true)
   [ -n "$out" ] || { echo "unreadable"; return; }
-  local svc state health seen=0 venue_seen=0
+  local svc state health venue_state=""
   while read -r svc state health; do
     [ -n "$svc" ] || continue
-    seen=$((seen+1))
-    [ "$svc" = "ubuntu" ] && venue_seen=1
-    [ "$state" = "running" ] || { echo "down"; return; }
-    if [ -n "$health" ] && [ "$health" != "healthy" ]; then
-      echo "starting"
-      return
+    if [ "$svc" = "ubuntu" ]; then
+      if [ "$state" != "running" ]; then
+        venue_state="down"
+      elif [ -n "$health" ] && [ "$health" != "healthy" ]; then
+        venue_state="starting"
+      else
+        venue_state="up"
+      fi
     fi
   done <<EOF2
 $out
 EOF2
-  [ "$venue_seen" -eq 1 ] && echo "up" || echo "down"
+  [ -n "$venue_state" ] && echo "$venue_state" || echo "down"
 }
 
 stack_face() {
-  # The stack's face, named at the granularity the
-  # recovery timeline logs: up | starting | down (the
-  # containers' own state, via containers_face) |
-  # docker-absent (the Docker Desktop process is not
-  # there) | wsl-down (no distro answers) |
-  # engine-unreachable (both stand but the engine does
-  # not answer). A pass may close state=up only on the
-  # up face; every other face names itself in the close.
+  # The stack's face, at the recovery timeline's
+  # granularity: up | starting | down (containers_face) |
+  # docker-absent | wsl-down | engine-unreachable. A pass
+  # may close state=up only on the up face.
   if ! tasklist.exe 2>/dev/null | grep -qi "Docker Desktop"; then
     echo "docker-absent"
     return
@@ -479,11 +477,12 @@ one_pass() {
     capture_exe
   fi
   if [ "$due" -eq 0 ] && [ "$state" = "up" ]; then
-    log "INFO CHECK state=up$faces consumers=${cfaces:-none} trigger_gb=${TRIGGER_GB}"
+    log "INFO CHECK state=up$faces consumers=${cfaces:-none} trigger_gb=${TRIGGER_GB}$(degraded_face)"
     write_state "check-ok" "$faces"
     # Below trigger: the no-progress accounting clears.
     state_set NOPROGRESS 0
     state_set ESCALATED 0
+    flap_clear
     return 0
   fi
   local reason="threshold"
@@ -496,16 +495,11 @@ one_pass() {
   # The stack-liveness leg (owner commission,
   # 2026-12-13): the loop owns the stack's liveness, not
   # only its disk. Any non-up face with no size trigger
-  # is started, not trimmed — the loop cures the dead
-  # stack on its own cadence (the npipe
-  # dockerDesktopLinuxEngine state the owner hit by hand
-  # is one face; a venue-host removed from its project
-  # while the sidecar kept running is another), with the
-  # full timeline and no compact, and no disk threshold
-  # anywhere in the decision. The unreadable face is
-  # the exception: the read itself is broken, a start
-  # attempt would price nothing, so it is reported once
-  # per standing signature and never looped on.
+  # is started, not trimmed, with the full timeline and
+  # no disk threshold in the decision. The unreadable
+  # face is reported once per standing signature and
+  # never looped on; the flap gate bounds restarts
+  # against every other standing signature the same way.
   if [ "$state" = "unreadable" ]; then
     if [ "$(state_value UNREADABLE_SIG)" != "$sig" ]; then
       say "WARN STACK-UNREADABLE"
@@ -515,6 +509,10 @@ one_pass() {
     return 0
   fi
   if [ "$due" -eq 0 ] && [ "$state" != "up" ] && [ "$state" != "starting" ]; then
+    if ! flap_gate "$state"; then
+      write_state "flap-parked" "$faces"
+      return 0
+    fi
     if [ "$RESTART_STACK" = "1" ]; then
       start_stack "$reason"
     else
@@ -643,6 +641,7 @@ form_conf() {
     echo "RESTART_STACK=$RESTART_STACK"
     echo "RECLAIM_FLOOR_MB=$RECLAIM_FLOOR_MB"
     echo "MAX_NOPROGRESS=$MAX_NOPROGRESS"
+    echo "STACK_FLAP_MAX=$STACK_FLAP_MAX"
     echo "COMPOSE_ATTEMPTS=$COMPOSE_ATTEMPTS"
     echo "COMPOSE_PAUSE_S=$COMPOSE_PAUSE_S"
     echo "RECLAIM_SET=$RECLAIM_SET"
