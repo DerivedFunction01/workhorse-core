@@ -33,6 +33,7 @@ from .manifest_form import form_error as _manifest_form_error, inject_form_defau
 from .manifest_shape import form_local_entries, heartbeat_max_age_of, heartbeat_of, manifest_base, manifest_entry_path, parse_transport, pin_resolution_error, preflight_error, script_field_error, seal_entry_for, sealed_module, staged_uploads, timeout_s_of
 from .repeatcheck import dispatch_gate as _repeat_dispatch_gate
 from .payload_clone import payload_error, payload_fire_error
+from .placement_preclaim import channel_preclaim_refusal
 from .pull import normalize_manifest_outputs
 from .records import claim_first_save, load_run_record, mark_terminal, save_record, shard_stamp_from_env
 from .replace import acquire_session, record_pin
@@ -104,12 +105,9 @@ def launch(args: list[str]) -> int:
             positional.append(args[i])
             i += 1
     if envelope_flag is not None:
-        # The grouped envelope form: the composition is
-        # envelope_dispatch's, shared with the local entry;
-        # this entry's seams name the Colab venue and hand
-        # the completed composition to the Colab launch leg
-        # (colab_envelope). The envelope names the whole
-        # dispatch — no other form rides it.
+        # The grouped envelope form: envelope_dispatch's
+        # composition, shared with the local entry; the
+        # envelope names the whole dispatch.
         if positional:
             print("venue-run: --envelope names the whole dispatch; a job positional does not ride it", file=sys.stderr)
             return 2
@@ -171,11 +169,30 @@ def launch(args: list[str]) -> int:
     if refusal is not None:
         print(f"venue-run: {refusal}", file=sys.stderr)
         return 2
+    if len(positional) > 1:
+        # A launch names one job: a further positional is
+        # an accident the old parse silently dropped — a
+        # session named positionally never pinned (T212313Z),
+        # an unrecognized flag launched anyway (T212618Z).
+        extras = ", ".join(repr(e) for e in positional[1:])
+        print(f"venue-run: unexpected argument(s) {extras} — a launch "
+              "names one job and its declared flags; a session pin "
+              "rides --session NAME", file=sys.stderr)
+        return 2
     # Union form (the local entry's union dispatch, ported):
     # the payload validates here, before any dispatch work —
     # the daemonize pre-claim included — in the local form's
     # own shapes (local_union.union_payload): at least two
     # BRANCH=SHA constituents and at least one check path.
+    if not daemonize_flag and not resume:
+        # The foreground channel face, before any record
+        # is born (the daemonize form prices it in its
+        # pre-claim): a launcher that cannot resolve the
+        # funnel binary died mid-upload (T212618Z).
+        refusal = channel_preclaim_refusal("colab", act="launch")
+        if refusal is not None:
+            print(f"venue-run: {refusal}", file=sys.stderr)
+            return 2
     union = None
     if union_values or check_paths:
         union_result = union_payload(union_values, check_paths)
@@ -188,32 +205,19 @@ def launch(args: list[str]) -> int:
             print("venue-run: --union does not ride a resume dispatch", file=sys.stderr)
             return 2
     if daemonize_flag and not os.environ.get("VENUE_RUN_DAEMON_CHILD"):
-        # --daemonize: the fire must survive its firing context.
-        # A fire ridden through a bounded context — the
-        # scheduler ops route is the standing specimen — dies
-        # with that context twice over: the child inherits the
-        # context's output pipes, so the context cannot complete
-        # while the child lives; and the context's timeout
-        # cleanup kills its whole process group (ops.py's
-        # killpg on timeout), the merely-nohup'd runner
-        # included — proven by the daemon-proof run, which
-        # outlived its op's timeout kill and completed. The
-        # daemon form separates both, and claims single-flight
-        # (claims.py): the parent claims the record itself, in
-        # the claiming state, BEFORE spawning the child in its
-        # own session — the run is pollable from the instant
-        # the parent prints, and an unadopted claim's loss
-        # becomes decidable at its deadline.
+        # --daemonize: the fire must survive its firing context
+        # (a bounded context's pipes and timeout killpg take a
+        # merely-nohup'd runner with it). The parent claims the
+        # record itself BEFORE spawning the child in its own
+        # session (claims.py single-flight): pollable from the
+        # instant the parent prints, claim loss decidable at
+        # its deadline.
         if resume:
-            # The daemonize-resume combination (held-state
-            # plan, step 2): the held fire. The parent
-            # verifies the named record stands held and
-            # spawns the child (held.spawn_held_daemon); the
-            # child adopts the record and re-reads the
-            # predicate at fire time, in the resume branch
-            # below. Any other pairing refuses at the
-            # verification, named: only a held record may be
-            # fired this way.
+            # The daemonize-resume combination: the held fire.
+            # The parent verifies the named record stands held
+            # and spawns the child, which adopts the record and
+            # re-reads the predicate at fire time. Only a held
+            # record may be fired this way.
             try:
                 claimed, log_path = _spawn_held_daemon(job_name, args, resume)
             except ValueError as exc:
@@ -226,12 +230,8 @@ def launch(args: list[str]) -> int:
             return 0
         # The pre-claim resolves the manifest through the
         # entry classification's own rule (entry_dispatch.
-        # resolve_job over both adapter trees, a declared
-        # venue deciding a name both trees hold) — never the
-        # Colab tree alone: a local-only name daemonizes
-        # against its local manifest, and a name both trees
-        # hold claims against the tree the child's own routing
-        # will dispatch from, so the claim's venue and the
+        # resolve_job over both adapter trees) — never the
+        # Colab tree alone, so the claim's venue and the
         # execution agree by construction. (The Colab-tree-only
         # resolution refused every local-only name outright and
         # claimed peel4 against the Colab manifest, stamping

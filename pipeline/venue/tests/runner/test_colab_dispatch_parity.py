@@ -124,6 +124,7 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     foundation.epoch = _epoch
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.colab = lambda *a, **k: subprocess.CompletedProcess(a, 0, "usage", "")
+    foundation.colab_bin = lambda: Path("/bin/true")
     foundation.lease = StubLease()
     foundation.mirror = lambda op: None
     foundation.repo_registry = None
@@ -210,6 +211,60 @@ def _launch(tmp_path, monkeypatch, execute_calls):
     monkeypatch.delenv("VENUE_RUN_DAEMON_CHILD", raising=False)
     dispatch = load_dispatch(repo_root, execute_calls)
     return dispatch, repo_root
+
+
+# --- the launch parse: extra positionals and the channel face ---
+
+
+def test_extra_positional_refuses_before_any_record(tmp_path, monkeypatch, capsys):
+    """A session named positionally never pins: the old
+    parse dropped the second positional and sampled
+    unpinned placement (T212313Z). The refusal names the
+    --session form; no record is born, nothing executes."""
+    execute_calls = []
+    dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
+    rc = dispatch.launch([JOB, SESSION])
+    assert rc == 2
+    assert execute_calls == []
+    err = capsys.readouterr().err
+    assert "unexpected argument" in err and "--session" in err
+    runs = repo_root / "results" / "runs"
+    assert not runs.exists() or not list(runs.glob("*.json"))
+
+
+def test_unrecognized_flag_refuses_instead_of_launching(tmp_path, monkeypatch, capsys):
+    """An unrecognized flag fell into the positional list
+    and the invocation launched anyway (T212618Z: a
+    --help invocation executed a launch). It refuses at
+    parse, named, with no record born."""
+    execute_calls = []
+    dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
+    rc = dispatch.launch([JOB, "--help"])
+    assert rc == 2
+    assert execute_calls == []
+    assert "unexpected argument" in capsys.readouterr().err
+    runs = repo_root / "results" / "runs"
+    assert not runs.exists() or not list(runs.glob("*.json"))
+
+
+def test_unresolvable_channel_refuses_before_any_record(tmp_path, monkeypatch, capsys):
+    """The foreground channel face: a launcher whose
+    funnel binary does not resolve died mid-upload with
+    its record already written (T212618Z). The launch
+    now refuses at parse on the pre-claim's own verdict."""
+    execute_calls = []
+    dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
+
+    def _no_bin():
+        raise FileNotFoundError("google-colab-cli not found")
+
+    sys.modules["runner_b2_unit.foundation"].colab_bin = _no_bin
+    rc = dispatch.launch([JOB])
+    assert rc == 2
+    assert execute_calls == []
+    assert "launch refused" in capsys.readouterr().err
+    runs = repo_root / "results" / "runs"
+    assert not runs.exists() or not list(runs.glob("*.json"))
 
 
 # --- (1) the saturation disposition: the held park ---
