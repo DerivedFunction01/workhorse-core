@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import argvidioms, fixturebudget, fixturehome, foldercensus, importisolation, jobregistry, venueparity
+from . import argvidioms, fixturebudget, fixturehome, foldercensus, foreigncensus, importisolation, jobregistry, venueparity
 from . import linecap, registerrequired, staticlegs, writeruniqueness
 from .runner import LegOutcome, Package, census_config, load_families
 
@@ -126,6 +126,25 @@ def run_repo_jobregistry(repo_root: Path,
         print(line)
     return LegOutcome(
         name="repo job registry", ok=not failures,
+        code=0 if not failures else 1)
+
+
+def run_repo_foreigncensus(repo_root: Path,
+                           packages: list[Package]) -> LegOutcome:
+    """The repo-scoped foreign-census leg: the
+    provisioned denylist over the surfaces the tree
+    scanners do not read — here, commit messages over
+    HEAD's history (the cadence pass in the scheduler
+    also covers every local branch and untracked
+    state); fails on a literal standing in a message,
+    and errors when no denylist is provisioned."""
+    rows, failures, scanned = foreigncensus.scan(
+        repo_root, repo_root)
+    for line in foreigncensus.render(
+            rows, failures, scanned):
+        print(line)
+    return LegOutcome(
+        name="repo foreign census", ok=not failures,
         code=0 if not failures else 1)
 
 
