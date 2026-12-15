@@ -66,6 +66,15 @@ class UntrackedCensusTests(unittest.TestCase):
         self.assertEqual(failures[0][2],
                          "denylist/untracked-literal")
 
+    def test_jobs_root_text_out_of_scope(self):
+        self.assertFalse(foreigncensus._text_in_scope(
+            "pipeline/venue/adapters/colab/jobs/"
+            "smoke/run/state.json"))
+        self.assertFalse(foreigncensus._text_in_scope(
+            "pipeline/venue/var/lease.json"))
+        self.assertTrue(foreigncensus._text_in_scope(
+            "notes/handoff.md"))
+
     def test_state_homes_named(self):
         for home in ("pipeline/venue/var/",
                      "pipeline/platform/state/"):
