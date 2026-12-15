@@ -50,6 +50,26 @@ STATE_HOMES = (
 
 MAX_TEXT_BYTES = 5 * 1024 * 1024
 
+# The venue jobs roots: a job folder accumulates its
+# own run state untracked (session checkouts, run
+# outputs) — tens of thousands of files that are the
+# runner's working surface, not census text. Entries
+# under a jobs root are censused by path name only;
+# a foreign job still shows, as an unrecorded folder
+# name at the root.
+JOBS_ROOTS = (
+    "pipeline/venue/adapters/colab/jobs/",
+    "pipeline/venue/adapters/local/jobs/",
+)
+
+
+def _text_in_scope(rel):
+    """True when an untracked entry's text is census
+    scope: outside the state homes and the jobs
+    roots' run state."""
+    return not rel.startswith(STATE_HOMES) and \
+        not rel.startswith(JOBS_ROOTS)
+
 
 def _literals(root):
     """(literals, provisioned) — the provisioned
@@ -148,6 +168,9 @@ def _untracked_entries(root):
             continue
         full = os.path.join(str(root), rel)
         lines = None
+        if not _text_in_scope(rel):
+            entries.append((rel, None))
+            continue
         try:
             if os.path.isfile(full) and \
                     os.path.getsize(full) <= MAX_TEXT_BYTES:

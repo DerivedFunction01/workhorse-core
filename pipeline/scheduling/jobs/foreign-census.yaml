@@ -18,6 +18,7 @@ report:
     - 0
     - 3
 escalate_body: bodies/foreign-census.md
-state_paths: []
-classification: 'scripted detection with agent remediation: one fixed Python command (the gate foreign-census component in cadence mode over the principal tree — denylist over commit messages on every local branch plus untracked non-ignored files outside the declared state homes, path names and text) whose outcomes branch only on enumerable state — exit 0 clean (silent), exit 3 findings (the FOREIGN-CENSUS lines print and the report rule escalates them to the agent body, which owns all judgment over the findings: classification, cure, and report), exit 1 the census could not run (unprovisioned denylist or no git read) as a failure. The pass writes nothing and judges no content beyond the provisioned denylist match.'
+state_paths:
+  - ${REPO}/state/foreign-census
+classification: 'scripted detection with agent remediation: one fixed Python command (the gate foreign-census component in cadence mode over the principal tree — denylist over commit messages on every local branch plus untracked non-ignored files outside the declared state homes, path names and text, jobs-root run state censused by folder name only) whose findings collapse to keys (a commit, a job folder, a file) recorded in the pass state; outcomes branch only on enumerable state — exit 0 no new or grown key (silent; a standing population does not re-fire), exit 3 new or grown keys (one FOREIGN-CENSUS line per key prints and the report rule escalates them to the agent body, which owns all judgment over the findings: classification, cure, and report), exit 1 the census could not run (unprovisioned denylist or no git read) as a failure. The pass writes only its own census state and judges no content beyond the provisioned denylist match.'
 lifetime: permanent
