@@ -12,14 +12,11 @@ proving path (var/route-check.py) established:
             episode standing alone is the sampler's
             affirmative capacity finding and resolves OK
             at any sampler-file age, its age named
-  STALE     an open liveness episode (idle-capacity
-            aside; a wedged-killed episode whose named
-            run stands terminal is a standing
-            notification, not a block; a pulse-class
-            episode is overridden when positive evidence
-            fresher than its stamp stands — the sampler's
-            idle-capacity answer, its re-verified file,
-            or live run evidence), or last evidence aged
+  STALE     an open liveness episode (idle-capacity aside;
+            a wedged-killed episode whose named run stands
+            terminal is a notification, not a block; a
+            pulse-class episode is overridden by positive
+            evidence fresher than its stamp), or aged evidence
   BUSY      up, but carrying live job trees (fresh reads)
   UNKNOWN   no evidence either way: probe before placing
 
@@ -27,10 +24,8 @@ The dispatch path refuses a fresh fire whose NAMED target
 verdicts STALE or UNKNOWN — before any upload or claim —
 naming the verdict, the last evidence, and the live
 alternative. BUSY is never a refusal here: session
-adoption for fresh fires keeps the bind_idle rule, under
-which a busy candidate is skipped by the lease, not by
-this gate. Unnamed placements are the machinery's own
-dispatch-time choice and keep their standing governance.
+adoption keeps the bind_idle rule, under which a busy
+candidate is skipped by the lease, not by this gate.
 
 A named placement resolves through its renewal lineage
 first: a renewal re-creation renames the session and the
@@ -38,8 +33,7 @@ evidence follows the record to the new name, so a name
 whose own evidence is frozen verdicts on its family's
 live generation instead of the rename's leftovers.
 
-Unnamed placements — the machinery's own choice, and the
-alternative a refusal names — are chosen, not defaulted:
+Unnamed placements are chosen, not defaulted:
 choose_session samples two eligible sessions from the
 load face and places on the less loaded (power-of-two-
 choices), under a soft per-tree spread cap. No placement
@@ -49,21 +43,22 @@ Server-side listing reconciliation (consolidation C6):
 every composition here may take the server-side sessions
 listing (the lease core's live_sessions face, as a set of
 names). A generation the listing does not carry composes
-no capacity, whatever the lease record, console cache, or
-sampler face says: verdicts on it read UNKNOWN with the
-listing absence named, and the load face excludes it.
-No listing supplied (None) leaves the standing faces as
-the only evidence — the reconciliation binds only where
-a listing was actually read.
+no capacity, whatever the lease record or sampler face
+says: verdicts on it read UNKNOWN with the absence named,
+and the load face excludes it. No listing supplied (None)
+leaves the standing faces as the only evidence. The
+listing is the Colab server's word and binds only names
+that server could carry: a local target (its face carries
+the pid face) composes from its own sampler face, never
+from the Colab server's silence.
 
 Channel verdict (consolidation C7): a session's liveness
 face carries its channel's health — the Colab kernel-exec
 round-trip face and the local pid face. A convicted
-channel (a stalled exec face, an open channel episode, a
-pid face at capacity) verdicts the session STALE here, so
-every placement consumer reads it, and channel_verdict
-serves the face by name for dispatch to refuse on, once,
-at dispatch — instead of every fire dying separately at
+channel verdicts the session STALE here, so every
+placement consumer reads it, and channel_verdict serves
+the face by name for dispatch to refuse on, once, at
+dispatch — instead of every fire dying separately at
 run-dir create or mkdir on the same convicted channel.
 """
 
@@ -78,9 +73,7 @@ from datetime import datetime, timezone
 FRESH_S = 15 * 60  # one supervision cadence
 # Soft per-tree spread cap: at most this many live jobs of
 # one job tree on one session, while another eligible
-# session stands under the cap. A config value in code
-# form (the payloadcheck CAP pattern); callers may pass
-# their own as spread_cap.
+# session stands under the cap. Callers may pass their own.
 SPREAD_CAP_DEFAULT = 3
 LIVE_STATES = {
     "starting", "running", "polling", "uploading", "launched",
@@ -184,6 +177,17 @@ def _lineage(name):
     return base
 
 
+def _is_local_face(name, *, var_dir):
+    """Whether one name's liveness face is a local
+    target's: it carries the pid face (the channel
+    verdict's own discriminator). The server-side
+    listing never carries a local target, so it binds
+    only names whose face is not a local one."""
+    liv, _mtime = _liveness(var_dir, name)
+    return isinstance(liv, dict) and any(
+        k in liv for k in ("pids_current", "pids_capacity"))
+
+
 def _channel_face(liv):
     """The channel block a liveness face carries, or an
     empty dict when it carries none."""
@@ -236,7 +240,7 @@ def resolve_name(name, *, var_dir, runs_dir, now=None, listing=None):
     runs = _live_runs(runs_dir, now)
 
     def current(n):
-        if listing is not None and n not in listing:
+        if listing is not None and n not in listing and not _is_local_face(n, var_dir=var_dir):
             return False
         if runs.get(n):
             return True
@@ -267,15 +271,14 @@ def resolve_name(name, *, var_dir, runs_dir, now=None, listing=None):
 def session_verdict(name, *, var_dir, runs_dir, fresh=False, now=None, listing=None):
     """The (verdict, why) pair for one named target/session,
     on the name its renewal lineage resolves to. With a
-    server-side listing supplied, a resolved name the
-    listing does not carry verdicts UNKNOWN with the
-    absence named: the listing is the server's own word,
-    and a generation it does not carry composes no
-    capacity from any local face."""
+    server-side listing supplied, a resolved Colab name
+    the listing does not carry verdicts UNKNOWN with the
+    absence named; a local target's name is never the
+    listing's to carry and verdicts on its own face."""
     now = time.time() if now is None else now
     resolved = resolve_name(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
                             listing=listing)
-    if listing is not None and resolved not in listing:
+    if listing is not None and resolved not in listing and not _is_local_face(resolved, var_dir=var_dir):
         why = (f"session {resolved} is absent from the server-side sessions "
                f"listing; a listing-absent generation composes no capacity")
         if resolved != name:
@@ -469,7 +472,8 @@ def load_face(*, var_dir, runs_dir, now=None, listing=None):
     (a BUSY read is an OK verdict here — load is the
     count, not a refusal). Renewal generations resolve to
     their live name and dedupe onto it; with a listing
-    supplied, a listing-absent name is no candidate."""
+    supplied, a listing-absent Colab name is no candidate
+    (a local target's candidacy is its own face's)."""
     now = time.time() if now is None else now
     runs = _live_runs(runs_dir, now)
     face = {}
@@ -480,7 +484,7 @@ def load_face(*, var_dir, runs_dir, now=None, listing=None):
                                 listing=listing)
         if resolved in face:
             continue
-        if listing is not None and resolved not in listing:
+        if listing is not None and resolved not in listing and not _is_local_face(resolved, var_dir=var_dir):
             continue
         verdict, _ = _session_verdict_on(resolved, var_dir=var_dir,
                                          runs_dir=runs_dir, now=now)
@@ -590,14 +594,10 @@ def choose_session(*, var_dir, runs_dir, now=None, skip=None, tree=None,
     (require_shape): the load face prices local targets
     and Colab sessions on one surface, and an unconstrained
     sample could resolve to a venue the acquire leg then
-    refuses for the shape mismatch —
-    the mismatch priced at acquire time, after the
-    choice was made and the record born (the T211927Z
-    specimen: a cpu-highram fire sampled {local-hp,
-    teal} at equal load, chose local-hp, and died at
-    acquire, pin-unavailable). A candidate whose lease
-    shape is not the required shape never enters the
-    pool, so the refusal prices here, at choice time."""
+    refuses for the shape mismatch, priced at acquire time
+    after the record was born (the T211927Z specimen). A
+    candidate whose lease shape is not the required shape
+    never enters the pool, so the refusal prices here."""
     now = time.time() if now is None else now
     face = load_face(var_dir=var_dir, runs_dir=runs_dir, now=now, listing=listing)
     if require_shape is not None:

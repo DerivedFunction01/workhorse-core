@@ -148,6 +148,31 @@ def test_listing_absent_generation_composes_no_capacity(tmp_path):
     assert refusal is not None and "UNKNOWN" in refusal
 
 
+def test_listing_does_not_bind_a_local_target(tmp_path):
+    """A local target's face carries the pid face, and the
+    Colab server's listing never carries it: absent from
+    the listing, the local name verdicts on its own face
+    and stands in the load face — the listing binds only
+    names the Colab server could carry (the c05l specimen:
+    pinned local fires refused at the pre-claim whenever
+    the listing read succeeded)."""
+    var, runs = _roots(tmp_path)
+    _liveness(var, "local-main", {"open": {}, "pids_current": 7,
+                                  "pids_capacity": 4096}, age_s=30)
+    _liveness(var, "sess-live", {"open": {}}, age_s=30)
+    listing = {"sess-live"}
+    verdict, _why = rc.session_verdict("local-main", var_dir=str(var),
+                                       runs_dir=str(runs), now=NOW,
+                                       listing=listing)
+    assert verdict == "OK"
+    face = rc.load_face(var_dir=str(var), runs_dir=str(runs), now=NOW,
+                        listing=listing)
+    assert set(face) == {"sess-live", "local-main"}
+    refusal = rc.refusal_for("local-main", var_dir=str(var),
+                             runs_dir=str(runs), now=NOW, listing=listing)
+    assert refusal is None
+
+
 def test_listing_carried_generation_verdicts_on_its_face(tmp_path):
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-live", {"open": {}}, age_s=30)
