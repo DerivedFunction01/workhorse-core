@@ -7,11 +7,14 @@ precedents' form: every fire is a fresh stamp of this directory.
 
 ## Per-fire stamping
 
-1. Set `BRANCH` and `SHA` in the STAMP block at the top of
-   `run.sh` to the formation branch on origin and its tip SHA.
-   An unstamped fire refuses in seconds (`STAMP_MISSING`,
-   `GATE_RC=90`); the stamp changes the payload hash, so
-   repeatcheck reads each fire as a new fingerprint.
+1. Set `BRANCH`, `SHA`, and `CLONE_URL` in the STAMP block at
+   the top of `run.sh`: the formation branch on origin and its
+   tip SHA, and the gated workload's clone URL, resolved by the
+   firing seat from the untracked repos registry (no tracked
+   file names a target repo). An unstamped fire refuses in
+   seconds (`STAMP_MISSING`, `GATE_RC=90`); the stamp changes
+   the payload hash, so repeatcheck reads each fire as a new
+   fingerprint.
 2. Seal the job (`bin/venue-run --seal v1only-gate-colab`)
    with evidence naming the inter-fire change, as the local form
    seals.
