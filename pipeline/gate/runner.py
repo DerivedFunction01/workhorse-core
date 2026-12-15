@@ -333,7 +333,7 @@ def run_root_portability(repo_root: Path,
 from .repolegs import (  # noqa: F401 — re-exported for check.py
     linecap_config, repo_leg_config, run_folder_census,
     run_repo_argvidioms, run_repo_fixturebudget, run_repo_fixturehome,
-    run_repo_importisolation,
+    run_repo_importisolation, run_repo_jobregistry,
     run_repo_linecap, run_repo_registerrequired,
     run_repo_scanners, run_repo_writeruniqueness)
 
@@ -672,6 +672,7 @@ def run_package(pkg: Package, *, repo_root: Path,
         if kind in ("foldercensus", "rootportability", "repolinecap",
                     "repowriteruniqueness", "repoargvidioms",
                     "repofixturehome", "repofixturebudget",
+                    "repojobregistry",
                     "repovenueparitydiff",
                     "repoimportisolation", "reposcanners",
                     "registerrequired"):

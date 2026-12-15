@@ -359,6 +359,11 @@ def main() -> int:
         outcome = runner.run_repo_fixturebudget(REPO_ROOT, packages)
         verdicts["repo-fixturebudget"] = outcome.ok
 
+    if not args.legs or "repojobregistry" in args.legs.split(","):
+        print("\n##### repo (job registry)")
+        outcome = runner.run_repo_jobregistry(REPO_ROOT, packages)
+        verdicts["repo-jobregistry"] = outcome.ok
+
     if not args.legs or "repoimportisolation" in args.legs.split(","):
         print("\n##### repo (import isolation)")
         outcome = runner.run_repo_importisolation(REPO_ROOT, packages)

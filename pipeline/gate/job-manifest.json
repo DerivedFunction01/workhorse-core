@@ -1,0 +1,30 @@
+{
+ "jobs": {
+  "pipeline/venue/adapters/colab/jobs": [
+   "env-build",
+   "facade-battery",
+   "facade-memory-profile",
+   "fixture-gathering",
+   "harness-bootstrap",
+   "plant-github-key",
+   "smoke",
+   "stalestray",
+   "v1only-gate-colab"
+  ],
+  "pipeline/venue/adapters/local/jobs": [
+   "auth-bridge-probe",
+   "gate-wrap-example-20261127",
+   "runner-surrogate-smoke",
+   "seal-hello",
+   "smoke",
+   "strip-remeasure",
+   "union-gate"
+  ]
+ },
+ "kind": "venue-job-registry",
+ "reason": "The venue job population is recorded so a new job folder cannot land unregistered: the dated plant-probe job folder was removed from the colab tree under the same ruling, and this registry records the standing set that remains. A new job lands only by updating this registry in the same change, with the reason restated.",
+ "roots": [
+  "pipeline/venue/adapters/colab/jobs",
+  "pipeline/venue/adapters/local/jobs"
+ ]
+}
