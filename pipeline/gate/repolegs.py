@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import argvidioms, fixturebudget, fixturehome, foldercensus, importisolation, venueparity
+from . import argvidioms, fixturebudget, fixturehome, foldercensus, importisolation, jobregistry, venueparity
 from . import linecap, registerrequired, staticlegs, writeruniqueness
 from .runner import LegOutcome, Package, census_config, load_families
 
@@ -107,6 +107,25 @@ def run_repo_fixturebudget(repo_root: Path,
         print(line)
     return LegOutcome(
         name="repo fixture budget", ok=not failures,
+        code=0 if not failures else 1)
+
+
+def run_repo_jobregistry(repo_root: Path,
+                         packages: list[Package]) -> LegOutcome:
+    """The repo-scoped job-registry leg: the venue job
+    population (the adapters' jobs trees) against its
+    recorded registry (pipeline/gate/
+    job-manifest.json); fails on a job folder the
+    registry does not record, or a registry with no
+    stated reason. A new job lands only by updating
+    the registry in the same change with its reason
+    restated."""
+    rows, failures, scanned = jobregistry.scan(
+        repo_root, repo_root)
+    for line in jobregistry.render(rows, failures, scanned):
+        print(line)
+    return LegOutcome(
+        name="repo job registry", ok=not failures,
         code=0 if not failures else 1)
 
 

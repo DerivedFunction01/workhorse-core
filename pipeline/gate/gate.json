@@ -79,6 +79,10 @@
     },
     {
      "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/jobregistry.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
      "path": "pipeline/gate/venueparity.py"
     },
     {
@@ -247,6 +251,12 @@
    "leg": "repofixturebudget",
    "manifest": "pipeline/gate/fixture-manifest.json",
    "name": "repo fixture budget (fixture population growth past the recorded manifest face is a gate error; growth lands only by updating the manifest in the same change with its reason restated)"
+  },
+  {
+   "exceptions": [],
+   "leg": "repojobregistry",
+   "manifest": "pipeline/gate/job-manifest.json",
+   "name": "repo job registry (a venue job folder absent from the recorded registry is a gate error; a new job lands only by updating the registry in the same change with its reason restated)"
   },
   {
    "exceptions": [],
