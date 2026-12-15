@@ -48,9 +48,9 @@ says: verdicts on it read UNKNOWN with the absence named,
 and the load face excludes it. No listing supplied (None)
 leaves the standing faces as the only evidence. The
 listing is the Colab server's word and binds only names
-that server could carry: a local target (its face carries
-the pid face) composes from its own sampler face, never
-from the Colab server's silence.
+that server could carry: a local target (its lease record
+carries the local venue stamp) composes from its own
+sampler face, never from the Colab server's silence.
 
 Channel verdict (consolidation C7): a session's liveness
 face carries its channel's health — the Colab kernel-exec
@@ -178,14 +178,13 @@ def _lineage(name):
 
 
 def _is_local_face(name, *, var_dir):
-    """Whether one name's liveness face is a local
-    target's: it carries the pid face (the channel
-    verdict's own discriminator). The server-side
-    listing never carries a local target, so it binds
-    only names whose face is not a local one."""
-    liv, _mtime = _liveness(var_dir, name)
-    return isinstance(liv, dict) and any(
-        k in liv for k in ("pids_current", "pids_capacity"))
+    """Whether one name is a local target: its lease
+    record (the file _pulse_stamp_age_s reads) carries
+    the local venue stamp. The server-side listing is
+    the Colab server's word and never carries a local
+    target, so it binds only names that are not local."""
+    rec = _load_json(os.path.join(var_dir, f"lease-{name}.json"))
+    return isinstance(rec, dict) and rec.get("venue") == "local"
 
 
 def _channel_face(liv):
