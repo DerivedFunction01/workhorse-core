@@ -34,7 +34,7 @@ BACKENDS = {
     "runner": "http://127.0.0.1:8903",
     "scheduler": (f"http://127.0.0.1:{_SCHEDULER_PORT}"
                   if _SCHEDULER_PORT is not None else None),
-    "attention": "http://127.0.0.1:8797",
+    "attention": "http://127.0.0.1:8902",
 }
 
 

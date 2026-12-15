@@ -368,6 +368,13 @@ class OverviewStallCase(unittest.TestCase):
         empty = self.tmp / "empty-bin"
         empty.mkdir(parents=True, exist_ok=True)
         os.environ["PATH"] = str(empty)
+        # Total absence: the named tool stands neither
+        # on PATH nor at its repo-tree home (the
+        # overview resolves the shipped tool against
+        # the tree as well — a PATH-only absence is
+        # the serve environment's standing face, not
+        # a missing tool).
+        os.environ["GAP_OVERVIEW_STAMP_TOOL"] = "wb-absent-tool"
 
     def drive(self):
         self.assertEqual(OVERVIEW_MOD.main(["--once"]), 0)
@@ -391,6 +398,21 @@ class OverviewStallCase(unittest.TestCase):
         )
         self.assertEqual(ov["stall"], {"determined": 1,
                                        "undetermined": 0})
+
+    def test_wb_off_path_resolves_at_its_tree_home(self):
+        # The serve environment's standing face: PATH
+        # carries no wb, and the shipped tool answers
+        # from its repo-tree home, so the stall
+        # determines on its own evidence.
+        self.arm_stale()
+        empty = self.tmp / "empty-bin"
+        empty.mkdir(parents=True, exist_ok=True)
+        os.environ["PATH"] = str(empty)
+        item, _ov = self.drive()
+        self.assertTrue(
+            item["stall"]["channel_health"]["stamp_answering"]
+        )
+        self.assertTrue(item["stall"]["determined"])
 
     def test_wb_absent_manufactured_miss_does_not_roll(self):
         self.arm_stale()
