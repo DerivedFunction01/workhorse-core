@@ -83,12 +83,12 @@ def test_colab_alias_timeout_normalizes_and_is_named(tmp_path):
 
 def test_local_shape_normalizes_uploads_only(tmp_path):
     shape = load_shape()
-    manifest_dir = REPO / "adapters" / "local" / "jobs" / "gate-wrap-example-20261127"
+    manifest_dir = REPO / "adapters" / "local" / "jobs" / "smoke"
     job = {
         "timeout_s": 3600,
         "venue": "local",
         "script": "run.sh",
-        "uploads": ["adapters/local/jobs/gate-wrap-example-20261127/repo-url.txt"],
+        "uploads": ["adapters/local/jobs/smoke/repo-url.txt"],
     }
     out = shape.normalize_manifest(job, manifest_dir=manifest_dir, venue_root=REPO)
     assert out["timeout_s"] == 3600
@@ -99,7 +99,7 @@ def test_local_shape_normalizes_uploads_only(tmp_path):
     assert not any("deprecated alias" in note for note in out.get("manifest_notes", []))
     assert out["uploads"] == ["repo-url.txt"]
     assert shape.manifest_entry_path(out, out["uploads"][0], venue_root=REPO) == (
-        REPO / "adapters/local/jobs/gate-wrap-example-20261127/repo-url.txt"
+        REPO / "adapters/local/jobs/smoke/repo-url.txt"
     )
     assert out["venue"] == "local"
 

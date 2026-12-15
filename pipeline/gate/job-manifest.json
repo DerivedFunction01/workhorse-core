@@ -13,7 +13,6 @@
   ],
   "pipeline/venue/adapters/local/jobs": [
    "auth-bridge-probe",
-   "gate-wrap-example-20261127",
    "runner-surrogate-smoke",
    "seal-hello",
    "smoke",
@@ -22,7 +21,7 @@
   ]
  },
  "kind": "venue-job-registry",
- "reason": "The venue job population is recorded so a new job folder cannot land unregistered: the dated plant-probe job folder was removed from the colab tree under the same ruling, and this registry records the standing set that remains. A new job lands only by updating this registry in the same change, with the reason restated.",
+ "reason": "The venue job population is recorded so a new job folder cannot land unregistered: the dated plant-probe job folder was removed from the colab tree and the dated gate-wrap example folder from the local tree under the dated-job ruling, and this registry records the standing set that remains. A new job lands only by updating this registry in the same change, with the reason restated.",
  "roots": [
   "pipeline/venue/adapters/colab/jobs",
   "pipeline/venue/adapters/local/jobs"
