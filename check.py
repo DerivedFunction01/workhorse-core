@@ -364,6 +364,11 @@ def main() -> int:
         outcome = runner.run_repo_jobregistry(REPO_ROOT, packages)
         verdicts["repo-jobregistry"] = outcome.ok
 
+    if not args.legs or "repoforeigncensus" in args.legs.split(","):
+        print("\n##### repo (foreign census)")
+        outcome = runner.run_repo_foreigncensus(REPO_ROOT, packages)
+        verdicts["repo-foreigncensus"] = outcome.ok
+
     if not args.legs or "repoimportisolation" in args.legs.split(","):
         print("\n##### repo (import isolation)")
         outcome = runner.run_repo_importisolation(REPO_ROOT, packages)

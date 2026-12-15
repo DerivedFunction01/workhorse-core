@@ -21,6 +21,10 @@
    "path": "pipeline/gate"
   },
   {
+   "kind": "test modules",
+   "path": "pipeline/gate/tests"
+  },
+  {
    "kind": "bin scripts",
    "path": "pipeline/venue/bin"
   },
@@ -80,6 +84,10 @@
     {
      "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
      "path": "pipeline/gate/jobregistry.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/foreigncensus.py"
     },
     {
      "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
@@ -260,6 +268,11 @@
   },
   {
    "exceptions": [],
+   "leg": "repoforeigncensus",
+   "name": "repo foreign census (a denylist literal standing in a commit message is a gate error; the hourly cadence pass covers every local branch and untracked state)"
+  },
+  {
+   "exceptions": [],
    "leg": "repovenueparitydiff",
    "name": "repo venue parity diff"
   },
@@ -334,6 +347,11 @@
      "kind": "bridge watch \u2014 the card watch reads the registry card store and the attention store to post card updates, by design",
      "path": "pipeline/scheduling/ops/watches/card_watch.py",
      "root": "registry"
+    },
+    {
+     "kind": "cadence census \u2014 the foreign-census watch runs the gate's foreign-census component in cadence mode over the principal tree, by design",
+     "path": "pipeline/scheduling/ops/watches/foreign_census.py",
+     "root": "gate"
     },
     {
      "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",

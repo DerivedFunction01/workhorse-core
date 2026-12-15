@@ -27,6 +27,11 @@
    "class": "scripted"
   },
   {
+   "id": "foreign-census",
+   "file": "foreign-census.yaml",
+   "class": "scripted"
+  },
+  {
    "id": "flap-watch",
    "file": "flap-watch.yaml",
    "class": "scripted"
