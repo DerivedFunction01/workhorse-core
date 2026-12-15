@@ -152,7 +152,7 @@ class CronConversionTests(unittest.TestCase):
 def convert(cron, on_date):
     module = _load("keeper_setup_cron", OPS_DIR / "keeper_setup.py")
     return module.convert_cron(
-        cron, "UTC", "America/New_York", on_date)
+        cron, "UTC", "America/Nassau", on_date)
 
 
 class FingerprintTests(unittest.TestCase):
