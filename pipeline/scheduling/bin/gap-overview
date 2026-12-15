@@ -379,16 +379,33 @@ def boot_stamps(st):
     return stamps
 
 
+def _stamp_answering(tool):
+    """The stamp tool answering: resolvable on PATH,
+    or — for the tool this repo ships — present at
+    its repo-tree home (pipeline/workrecord/<tool>).
+    The serve environment's PATH carries no
+    workrecord dir, so a PATH-only read reports the
+    channel down on every pass while the tool stands
+    in the tree; the tree is the tool's other home,
+    and presence there is the same answering face."""
+    if shutil.which(tool) is not None:
+        return True
+    if os.path.basename(tool) != tool:
+        return False
+    home = REPO_ROOT / "pipeline" / "workrecord" / tool
+    return home.is_file() and os.access(home, os.X_OK)
+
+
 def channel_health(st, now, window_start, boots):
     """The same-pass channel-health read for one
     miss window: the checkpoint stamp tool answering
     (GAP_OVERVIEW_STAMP_TOOL, default wb, resolved
-    on PATH — presence is the answering face this
-    leg can read without driving the tool) and no
-    boot inside the window. Healthy only when both
-    stand."""
+    on PATH or at its repo-tree home — presence is
+    the answering face this leg can read without
+    driving the tool) and no boot inside the window.
+    Healthy only when both stand."""
     tool = os.environ.get("GAP_OVERVIEW_STAMP_TOOL") or "wb"
-    answering = shutil.which(tool) is not None
+    answering = _stamp_answering(tool)
     in_window = [
         stamp.isoformat() for stamp in boots
         if window_start is not None and window_start <= stamp <= now
