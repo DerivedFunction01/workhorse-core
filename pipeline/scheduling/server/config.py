@@ -29,7 +29,7 @@ def _root_list(value):
 # key -> (default, env var, coercion)
 KEYS = {
     "host": ("127.0.0.1", "SCHEDULER_HOST", str),
-    "port": (8906, "SCHEDULER_PORT", int),
+    "port": (8796, "SCHEDULER_PORT", int),
     "home": (None, "SCHEDULER_HOME", str),
     "workspace_root": (None, "SCHEDULER_WORKSPACE_ROOT", str),
     # Extra roots the /ops writer may write under, beside the

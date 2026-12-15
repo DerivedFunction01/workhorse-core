@@ -26,13 +26,13 @@ class ConfigTests(unittest.TestCase):
 
     def test_defaults(self):
         values, sources = self._resolve("{}")
-        self.assertEqual(values["port"], 8906)
+        self.assertEqual(values["port"], 8796)
         self.assertEqual(values["tick_secs"], 20)
         self.assertEqual(values["default_timezone"], "UTC")
         self.assertEqual(values["outbox_ack_timeout_secs"], 3600)
         self.assertEqual(values["ledger_retention_days"], 90)
         self.assertEqual(values["capture_cap_bytes"], 65536)
-        self.assertEqual(values["home"], self.tmp)
+        self.assertEqual(values["home"], str(self.tmp))
         self.assertTrue(all(s == "default" for s in sources.values()))
 
     def test_file_layer(self):
@@ -57,7 +57,7 @@ class ConfigTests(unittest.TestCase):
         # with defaults.
         values, sources = config_mod.resolve(
             config_mod.example_config_path(), env={})
-        self.assertEqual(values["port"], 8906)
+        self.assertEqual(values["port"], 8796)
         self.assertEqual(sources["port"], "config")
         self.assertEqual(values["connector"], {"callers": {}})
 
@@ -104,7 +104,7 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(health["status"], "ok")
         self.assertEqual(health["registry_count"], 1)
         self.assertEqual(health["outbox_depth"], 0)
-        self.assertEqual(health["config"]["port"], {"value": 8906, "source": "default"})
+        self.assertEqual(health["config"]["port"], {"value": 8796, "source": "default"})
         self.assertEqual(health["config"]["default_timezone"]["value"], "UTC")
         self.assertEqual(pings, {"pings": []})
 

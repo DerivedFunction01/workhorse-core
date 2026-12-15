@@ -178,5 +178,5 @@ The full generic supervision text lives in `docs/supervision-rules.md`; read it 
   (`drift` reads a cron-list JSON file or stdin).
 - Tests: `python3 -m unittest discover -s tests -t .`
 - Server: `python3 -m server` from the repo root (binds per
-  the config seam; default `127.0.0.1:8906`).
+  the config seam; default `127.0.0.1:8796`).
   Health: `GET /health`.

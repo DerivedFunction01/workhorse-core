@@ -52,7 +52,7 @@ def _bridge_url() -> str | None:
 @dataclass(frozen=True)
 class Settings:
     host: str = "127.0.0.1"
-    port: int = 8797
+    port: int = 8902
     unit_name: str = "workhorse"
     environment: str = "local"
     data_path: Path | None = None  # the serving seam refuses None (no default store)
@@ -106,7 +106,7 @@ class Settings:
         windows = os.environ.get("ATTENTION_WINDOWS", "")
         return cls(
             host=os.environ.get("ATTENTION_HOST", "127.0.0.1"),
-            port=int(os.environ.get("ATTENTION_PORT", "8797")),
+            port=int(os.environ.get("ATTENTION_PORT", "8902")),
             unit_name=os.environ.get("ATTENTION_UNIT", "workhorse"),
             environment=environment,
             data_path=data_path,
