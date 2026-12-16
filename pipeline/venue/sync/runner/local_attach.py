@@ -158,6 +158,23 @@ def poll(rec: dict, target: dict, seams: dict) -> dict:
             pass
     if reading["reading"] == "unknown":
         return {"state": "running", "venue_unreachable": True}
+    # A positive running read is evidence, and the record
+    # must carry it: the Colab poll stamps last_evidence_at
+    # on every successful read (verbs.poll_run), and until
+    # this leg did the same a local run's evidence face
+    # advanced only when some other leg happened to stamp
+    # it — live runs read evidence-frozen at birth while
+    # their venue trees advanced (the record-evidence lag,
+    # classes 8b/5). The read is the evidence: its source
+    # time is the read's own time. A dead reading stamps
+    # nothing — the settlement sweep owns that face, and
+    # advancing evidence over a dead tree would mask the
+    # staleness the write-off pricing reads.
+    stamp = seams.get("stamp_evidence")
+    save = seams.get("save_record")
+    if stamp is not None and save is not None:
+        stamp(rec, "local-poll", source_at=seams["now"]())
+        save(rec)
     return {"state": "running"}
 
 
