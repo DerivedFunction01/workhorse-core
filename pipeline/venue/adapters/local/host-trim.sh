@@ -514,7 +514,7 @@ one_pass() {
       return 0
     fi
     if [ "$RESTART_STACK" = "1" ]; then
-      start_stack "$reason"
+      recover_stack "$state" "$reason"
     else
       say "INFO RESTART-SKIPPED reason=config restart_stack=0"
     fi

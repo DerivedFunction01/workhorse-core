@@ -384,6 +384,29 @@ start_stack() {
   compose_up
 }
 
+recover_stack() {
+  # The recovery cycle's pick: a first cycle on a down
+  # signature starts only; a wedged engine on its
+  # repeated signature escalates to the restart leg.
+  [ "$1" = "engine-unreachable" ] && [ "$(state_value FLAP_COUNT)" -ge 2 ] && { restart_stack "$2"; return; }
+  start_stack "$2"
+}
+restart_stack() {
+  # The wedged-engine restart: only the stop half is
+  # new — the CLI's restart where the CLI stands;
+  # otherwise stop the Desktop processes and shut WSL
+  # down. The leg then re-enters the standing start
+  # path (start_stack) unchanged.
+  say "WARN STACK-RESTART reason=$1 form=desktop-restart"
+  if command -v docker >/dev/null 2>&1; then
+    docker desktop restart 2>&1 | log_lines || true
+  else
+    powershell.exe -NoProfile -Command "Stop-Process -Name 'Docker Desktop' -Force -ErrorAction SilentlyContinue" 2>&1 | log_lines || true
+    wsl.exe --shutdown 2>&1 | log_lines || true
+  fi
+  start_stack "$1"
+}
+
 start_stack_body() {
   # start_stack REASON — the timeline's back half, shared
   # by the trim act and the plain recovery cycle: the
