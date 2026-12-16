@@ -19,6 +19,7 @@ from .records_face import (
     WRITE_OFF_CLOCK_S,
     checkpoint_terminal_face,
     evidence_face,
+    merge_standing_evidence,
     stamp_evidence,
     venue_write_off_s,
 )
@@ -155,16 +156,15 @@ def _terminal_guard(rec: dict, target: Path) -> None:
 
 def write_record(rec: dict, runs_dir) -> None:
     """Write one record into a named record store: the
-    _prepare stamps plus the unified writer, addressed
-    by the caller. save_record is this write addressed
-    at the runner's own store; a leaf that keeps its
-    facts in the same store (repeatcheck's override
-    grants) writes through here too, so every store
-    fact rides the one write layer."""
-    _prepare(rec)
+    _prepare stamps plus the unified writer."""
     store = Path(runs_dir)
     store.mkdir(parents=True, exist_ok=True)
     target = store / f"{rec['run_id']}.json"
+    try:
+        standing = json.loads(target.read_text())
+    except (OSError, ValueError): standing = None
+    merge_standing_evidence(rec, standing)
+    _prepare(rec)
     _terminal_guard(rec, target)
     staged_write(target, json.dumps(rec, indent=2).encode())
 

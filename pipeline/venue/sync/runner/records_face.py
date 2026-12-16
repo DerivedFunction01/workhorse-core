@@ -54,6 +54,53 @@ def stamp_evidence(rec: dict, leg: str, *, at: "str | None" = None,
         rec["last_evidence_at"] = source_at
 
 
+def merge_standing_evidence(rec: dict, standing) -> None:
+    """Evidence-face monotonicity at the write layer: a
+    save whose copy carries an older evidence stamp than
+    the standing record's, and no fresher sampling act
+    of its own, never rewinds the face. The specimen is
+    a run's long-lived monitor parent saving its stale
+    in-memory copy on its own cadence: every venue-
+    process stamp another leg laid was restored to the
+    parent's loaded values within one save cycle, so
+    live runs read frozen at birth and priced as
+    write-off candidates on a face the machinery itself
+    corrupted. The sampling-act guard is the line: a
+    writer that sampled evidence for this write (a
+    reconcile pass's deliberate stamp, priced from its
+    own reading) carries a sampled-at at least as fresh
+    as the standing record's and its stamp governs,
+    however old its source; a cargo stamp — an old
+    sampled-at under a newer standing face — is carried
+    forward to the standing face instead. An
+    unparseable stamp on either side bars the merge —
+    an unpriceable reading never moves a face."""
+    if not isinstance(standing, dict):
+        return
+    standing_epoch = _stamp_epoch(
+        standing.get("last_evidence_at")
+        or standing.get("evidence_source_at"))
+    if standing_epoch is None:
+        return
+    rec_epoch = _stamp_epoch(
+        rec.get("last_evidence_at")
+        or rec.get("evidence_source_at")
+        or rec.get("started_at"))
+    if rec_epoch is not None and rec_epoch >= standing_epoch:
+        return
+    standing_sampled = _stamp_epoch(standing.get("evidence_sampled_at"))
+    rec_sampled = _stamp_epoch(rec.get("evidence_sampled_at"))
+    if standing_sampled is None:
+        return
+    if rec_sampled is not None and rec_sampled >= standing_sampled:
+        return
+    for key in ("last_evidence_at", "evidence_leg",
+                "evidence_sampled_at", "evidence_source_at",
+                "source_event_at"):
+        if standing.get(key) is not None:
+            rec[key] = standing[key]
+
+
 def evidence_face(rec: dict, *, at_epoch: "float | None" = None) -> dict:
     """The record's evidence face as the settle paths
     consume it: the sample stamp, the sampling leg, the
