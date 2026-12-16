@@ -67,12 +67,15 @@ def load_venue_run_seq(monkeypatch, rec, readings):
         reads.append(r["run_id"])
         return readings[min(len(reads) - 1, len(readings) - 1)]
 
+    saves = []
     monkeypatch.setattr(mod, "load_run_record", lambda run_id: rec)
     monkeypatch.setattr(mod, "_record_target", lambda r: TARGET)
     monkeypatch.setattr(mod, "finalize_local_record", fake_finalize)
+    monkeypatch.setattr(mod, "save_record", lambda r: saves.append(r["run_id"]))
     monkeypatch.setattr(mod.local_venue, "ensure_transport", lambda target: True)
     monkeypatch.setattr(mod.local_venue, "read_run_state", fake_read)
     monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    mod._saves = saves
     return mod, finalized, reads
 
 
@@ -246,6 +249,7 @@ def load_venue_run_jobs(monkeypatch, tmp_path, records, readings):
     monkeypatch.setattr(mod, "load_run_record", lambda run_id: records.get(run_id))
     monkeypatch.setattr(mod, "_record_target", lambda r: TARGET)
     monkeypatch.setattr(mod, "finalize_local_record", fake_finalize)
+    monkeypatch.setattr(mod, "save_record", lambda r: None)
     monkeypatch.setattr(mod.local_venue, "ensure_transport", lambda target: True)
     monkeypatch.setattr(mod.local_venue, "read_run_state", fake_read)
     monkeypatch.setattr(mod.time, "sleep", lambda s: None)
@@ -321,6 +325,49 @@ def test_attach_unknown_target_fails_without_dispatch(tmp_path, monkeypatch, cap
     assert "venue-indeterminate" in err
     assert finalized == []
     assert sorted(p.name for p in runs_dir.iterdir()) == [f"{OLD_ID}.json", f"{NEW_ID}.json"]
+
+
+def test_poll_running_reading_stamps_evidence(tmp_path, monkeypatch, capsys):
+    """The record-evidence lag pin (classes 8b/5): a
+    positive running read IS evidence — the poll stamps
+    the record's evidence face (leg local-poll, source
+    time the read's own) and persists it, the local
+    parity of the Colab poll's stamp. Before the cure a
+    local run's last_evidence_at advanced only when
+    another leg happened to stamp it, so live runs read
+    evidence-frozen at birth."""
+    rec = {"run_id": RID, "job": "job", "venue": "local", "state": "running",
+           "started_at": "2026-11-24T16:18:08+00:00",
+           "last_evidence_at": "2026-11-24T16:18:08+00:00"}
+    mod, finalized = load_venue_run(monkeypatch, rec, {"reading": "running"})
+    rc, out = _poll(monkeypatch, mod, capsys)
+    assert rc == 3 and out == {"run_id": RID, "state": "running"}
+    assert rec["evidence_leg"] == "local-poll"
+    assert rec["last_evidence_at"] > "2026-11-24T16:18:08+00:00"
+    assert rec["evidence_source_at"] == rec["last_evidence_at"]
+    assert mod._saves == [RID]
+    assert finalized == []
+
+
+def test_poll_unknown_and_dead_readings_stamp_nothing(tmp_path, monkeypatch, capsys):
+    """A lost read is not evidence, and a dead tree's
+    face belongs to the settlement sweep: neither the
+    unknown nor the dead reading advances the evidence
+    stamp or persists the record."""
+    rec = {"run_id": RID, "job": "job", "venue": "local", "state": "running",
+           "started_at": "2026-11-24T16:18:08+00:00",
+           "last_evidence_at": "2026-11-24T16:18:08+00:00"}
+    mod, finalized = load_venue_run(monkeypatch, rec, {"reading": "unknown"})
+    rc, out = _poll(monkeypatch, mod, capsys)
+    assert rc == 3 and out == {"run_id": RID, "state": "running", "venue_unreachable": True}
+    assert rec["last_evidence_at"] == "2026-11-24T16:18:08+00:00"
+    assert mod._saves == []
+    mod, finalized = load_venue_run(monkeypatch, rec, {"reading": "dead", "root_pid": 4242})
+    rc, out = _poll(monkeypatch, mod, capsys)
+    assert rc == 3 and out == {"run_id": RID, "state": "running", "venue_dead": True}
+    assert rec["last_evidence_at"] == "2026-11-24T16:18:08+00:00"
+    assert mod._saves == []
+    assert finalized == []
 
 
 def test_poll_running_and_unreachable_readings(tmp_path, monkeypatch, capsys):

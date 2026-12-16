@@ -33,6 +33,8 @@ def attach_seams(g) -> dict:
         "shard_set_state": g["shard_set_state"],
         "mark_terminal": g["mark_terminal"],
         "stamp_consumption": g["stamp_consumption"],
+        "stamp_evidence": g["stamp_evidence"],
+        "save_record": g["save_record"],
         "caller": os.environ.get("VENUE_CALLER"),
         "now": g["now"],
     }
