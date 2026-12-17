@@ -76,10 +76,12 @@ def main(argv: list[str]) -> int:
     if not targets:
         print(json.dumps({"targets": {}, "note": "no forwarder targets configured"}))
         return 0
+    dests = {tid: local_venue._fwd_dest(t) for tid, t in targets.items()}
     verdicts = {}
     healthy = True
     for tid, target in targets.items():
-        refreshed = local_venue.refresh_pin(target)
+        peers = tuple(d for other, d in dests.items() if other != tid and d is not None)
+        refreshed = local_venue.refresh_pin(target, peer_dests=peers)
         ok = local_venue.probe(repo, target_id=tid)
         verdicts[tid] = {"pin_refreshed": refreshed, "probe": ok}
         healthy = healthy and ok is True
