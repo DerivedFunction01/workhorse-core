@@ -12,7 +12,7 @@
 # containers' writable layers — the job trees included — live in
 # docker_data.vhdx, outside the folder, and `docker system df`
 # under-reports that estate by orders of magnitude (it accounts
-# live objects, not the physical file: specimen MSI 2026-12-12,
+# live objects, not the physical file: specimen 2026-12-12 (larger local host),
 # system df 1.768 GB against a 701.9 GB vhdx, while the guard
 # watched only the folder and the host drive filled past the
 # allowance). setup.sh writes the backend data file's path into

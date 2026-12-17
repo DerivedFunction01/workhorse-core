@@ -476,9 +476,9 @@ def _venue_legs_seams() -> dict:
             Path(os.environ.get("VENUE_RUNNER_VAR", REPO / "var")), target_id),
         "saturation_reading": lambda state: held.saturation_reading(state, now_epoch=time.time()),
         "load_run_record": load_run_record,
-        "default_session": local_venue.DEFAULT_SESSION,
+        "default_session": local_venue.default_session(REPO),
         "route_refusal": lambda session_name: routecheck.refusal_for(
-            session_name or local_venue.DEFAULT_SESSION,
+            session_name,
             var_dir=str(Path(os.environ.get("VENUE_RUNNER_VAR", REPO / "var"))),
             runs_dir=str(RUNS)),
     }

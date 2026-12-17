@@ -48,7 +48,8 @@ def venue_state_legs(job_name, job, target_pin, seams, resume_id=None):
         # on it — a target the sampler verdicts STALE, or
         # one with no evidence at all, refuses here naming
         # the verdict and the live alternative.
-        route_refusal = seams["route_refusal"](pinned_target.get("session"))
+        pin_session = pinned_target.get("session")
+        route_refusal = seams["route_refusal"](pin_session) if pin_session else None
         if route_refusal:
             return (f"job {job_name}: {route_refusal}", None)
         # The pin's ensure is a launch-setup verdict, and

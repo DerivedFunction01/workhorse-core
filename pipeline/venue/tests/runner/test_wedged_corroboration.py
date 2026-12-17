@@ -84,7 +84,7 @@ DEAD_HEARTBEAT = {"heartbeat_advanced": False}
 
 def _decide(run_id, face, *, caller="lane-a", pidless=False, suspended_callers=frozenset()):
     state = {
-        "venue": "local-prime",
+        "venue": "local-fixture",
         "state": "wedged",
         "jobs": [
             {

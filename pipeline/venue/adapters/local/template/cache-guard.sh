@@ -6,7 +6,7 @@
 # that builds — but a formation that predates the plant,
 # or an image rebuilt after it, leaves the recovery
 # reading an empty glob (LOAD-ABSENT) and falling back
-# to the network build: MSI, 2026-12-13, whose rebuild
+# to the network build (larger local host, 2026-12-13), whose rebuild
 # ran hours before setup carried the save leg, so the
 # owner's live purge restore found cache/*.tar empty
 # and only the surviving images saved the restore.
