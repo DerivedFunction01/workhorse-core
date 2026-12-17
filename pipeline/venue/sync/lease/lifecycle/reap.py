@@ -554,7 +554,7 @@ def _reap_pass(colab, repo: Path, now_dt: datetime | None = None, gate: GateScop
     # the cycle budget against slow channels the tail was
     # never reached, so the local stamps starved while the
     # venues answered their probes in seconds (specimen:
-    # local-main — probes cached true while the record's
+    # the standing local target — probes cached while the record's
     # stamp froze and the checker convicted pulse-stale
     # at 2,466 s). Ungated
     # like the rest of the phase: its cost is a cached

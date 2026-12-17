@@ -75,7 +75,7 @@ def _record(**over) -> dict:
         "run_id": RID,
         "job": JOB,
         "shape": "local",
-        "session": "local-main",
+        "session": "local-fixture",
         "target": "machine",
         "caller": "workhorse",
         "venue": "local",
@@ -132,7 +132,7 @@ def _drive(tmp_path, monkeypatch, capsys, *, argv, record=None,
     def fake_acquire(repo, shape, caller=None, hours=None, **kw):
         acquire_calls.append(kw)
         return {"action": "created",
-                "record": acquire_record or {"session": "local-main", "target": "machine"}}
+                "record": acquire_record or {"session": "local-fixture", "target": "machine"}}
 
     def fake_launch(rec, script, target, uploads=(), redrive=False):
         launches.append({"run_id": rec["run_id"], "redrive": redrive})
@@ -152,7 +152,7 @@ def _drive(tmp_path, monkeypatch, capsys, *, argv, record=None,
         # A target naming no session falls to the entry's
         # default session for the same leg; seed that name
         # too, so no pin test reads the live fleet.
-        seeded_sessions.add("local-main")
+        seeded_sessions.add("local-fixture")
     if seeded_sessions:
         var_dir = tmp_path / "var"
         var_dir.mkdir(parents=True, exist_ok=True)
@@ -205,7 +205,7 @@ def test_resume_failed_launch_lost_record_redrives_with_takeover(tmp_path, monke
         tmp_path, monkeypatch, capsys, argv=_resume_argv(),
         record=_record(launch_lost=True, daemon_child_pid=dead))
     assert code == 0
-    assert json.loads(captured.out) == {"run_id": RID, "state": "running", "session": "local-main"}
+    assert json.loads(captured.out) == {"run_id": RID, "state": "running", "session": "local-fixture"}
     # The re-drive: the same run id, into its existing run
     # dir (redrive), and no fresh record born beside it.
     assert launches == [{"run_id": RID, "redrive": True}]

@@ -139,7 +139,7 @@ def test_union_dispatch_stamps_record_and_stages_constituents(
         "acquire_local",
         lambda repo, shape, caller, hours: {
             "action": "created",
-            "record": {"session": "local-main", "target": "machine"},
+            "record": {"session": "local-fixture", "target": "machine"},
         },
     )
     monkeypatch.setattr(mod, "_record_target", lambda rec: TARGET)

@@ -157,19 +157,19 @@ def test_listing_does_not_bind_a_local_target(tmp_path):
     carry (the c05l specimen: pinned local fires refused
     at the pre-claim whenever the listing read succeeded)."""
     var, runs = _roots(tmp_path)
-    _liveness(var, "local-main", {"open": {}}, age_s=30)
-    (var / "lease-local-main.json").write_text(
-        json.dumps({"venue": "local", "session": "local-main"}))
+    _liveness(var, "local-fixture", {"open": {}}, age_s=30)
+    (var / "lease-local-fixture.json").write_text(
+        json.dumps({"venue": "local", "session": "local-fixture"}))
     _liveness(var, "sess-live", {"open": {}}, age_s=30)
     listing = {"sess-live"}
-    verdict, _why = rc.session_verdict("local-main", var_dir=str(var),
+    verdict, _why = rc.session_verdict("local-fixture", var_dir=str(var),
                                        runs_dir=str(runs), now=NOW,
                                        listing=listing)
     assert verdict == "OK"
     face = rc.load_face(var_dir=str(var), runs_dir=str(runs), now=NOW,
                         listing=listing)
-    assert set(face) == {"sess-live", "local-main"}
-    refusal = rc.refusal_for("local-main", var_dir=str(var),
+    assert set(face) == {"sess-live", "local-fixture"}
+    refusal = rc.refusal_for("local-fixture", var_dir=str(var),
                              runs_dir=str(runs), now=NOW, listing=listing)
     assert refusal is None
 

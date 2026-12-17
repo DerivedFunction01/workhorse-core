@@ -59,11 +59,11 @@ def _epoch(value):
 
 class _ReadVenue:
     """The venue module the real adapter resolves its
-    target through: the carried id "local-main" resolves,
+    target through: the carried id "local-fixture" resolves,
     nothing else does."""
 
     def venue_target(self, repo, target_id=None):
-        if target_id == "local-main":
+        if target_id == "local-fixture":
             return {"host": "machine.invalid", "user": "agent"}
         return None
 
@@ -167,7 +167,7 @@ def test_finalize_pulls_a_large_output_sha_identical_through_the_real_adapter(tm
     _job(tmp_path, "hits-job", {"script": "run.sh", "outputs": ["hits.jsonl"]})
     fake = _wire(leaves, tmp_path, monkeypatch, _LARGE)
     rec = {"run_id": "hits-job-20261204T024317Z", "job": "hits-job", "venue": "local",
-           "state": "complete", "target": "local-main"}
+           "state": "complete", "target": "local-fixture"}
     assert leaves["local_pull"].finalize_pull(rec) is True
     landed = tmp_path / "results" / rec["run_id"] / "hits.jsonl"
     assert landed.read_bytes() == _LARGE
@@ -193,7 +193,7 @@ def test_finalize_stamps_a_mid_read_channel_failure_on_the_face(tmp_path, monkey
     _job(tmp_path, "hits-job", {"script": "run.sh", "outputs": ["hits.jsonl"]})
     fake = _wire(leaves, tmp_path, monkeypatch, _LARGE, failures={1: ["timeout"] * 3})
     rec = {"run_id": "hits-job-20261204T024317Z", "job": "hits-job", "venue": "local",
-           "state": "complete", "target": "local-main"}
+           "state": "complete", "target": "local-fixture"}
     assert leaves["local_pull"].finalize_pull(rec) is True
     assert "pulled" not in rec
     assert rec["missing_outputs"] == ["hits.jsonl"]
@@ -217,7 +217,7 @@ def test_finalize_small_output_rides_the_single_pass_through_the_real_adapter(tm
     payload = b'{"rows": 3}'
     fake = _wire(leaves, tmp_path, monkeypatch, payload)
     rec = {"run_id": "pull-job-20261201T000000Z", "job": "pull-job", "venue": "local",
-           "state": "complete", "target": "local-main"}
+           "state": "complete", "target": "local-fixture"}
     assert leaves["local_pull"].finalize_pull(rec) is True
     assert (tmp_path / "results" / rec["run_id"] / "result.json").read_bytes() == payload
     assert fake.calls == [("probe", None)]

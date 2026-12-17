@@ -158,7 +158,7 @@ def test_evidenced_local_record_counts_through_the_reconcile(tmp_path):
     rid = "job-20261124T100000Z"
     sweep = load_sweep(runs, var, {rid: {"reading": "unknown"}})
     rec = {
-        "run_id": rid, "job": "job", "venue": "local", "session": "local-main",
+        "run_id": rid, "job": "job", "venue": "local", "session": "local-fixture",
         "state": "running", "started_at": "2026-11-24T10:00:00+00:00",
         "last_evidence_at": "2026-11-24T12:00:00+00:00", "timeout_s": 600,
         "caller": "specimen", "detached_launch": True,

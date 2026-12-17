@@ -144,7 +144,7 @@ TERMINAL_RUN_STATES = {"complete", "failed", "orphaned"}
 # has ever written crosses the job's 120 s timeout under
 # load and dies before its write — the liveness file
 # freezes while the checker is being killed for slowness
-# (specimen: local-main, 2026-12-12 — three consecutive
+# (specimen: the standing local target, 2026-12-12 — three consecutive
 # passes killed at the timeout 15:25Z / 15:40Z / 15:57Z,
 # the file frozen from 15:08Z, route-check STALE at
 # 2,258 s while the host stood up).

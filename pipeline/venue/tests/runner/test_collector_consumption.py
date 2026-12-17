@@ -268,7 +268,7 @@ def test_local_dispatch_launch_failure_stamps_at_dispatch(tmp_path, monkeypatch,
     monkeypatch.setattr(mod.lease, "caller_claim_error", lambda repo, flag, env: None)
     monkeypatch.setattr(mod.lease, "resolve_caller", lambda repo, flag, env: "workhorse")
     monkeypatch.setattr(mod.lease, "acquire_local", lambda repo, shape, caller, hours: {
-        "action": "created", "record": {"session": "local-main", "target": "machine"}})
+        "action": "created", "record": {"session": "local-fixture", "target": "machine"}})
     monkeypatch.setattr(mod, "_record_target", lambda rec: {"host": "machine.invalid", "user": "agent"})
     monkeypatch.setattr(mod.local_venue, "ensure_transport", lambda target: True)
     monkeypatch.setattr(mod, "save_record", lambda rec: saved.append(json.loads(json.dumps(rec))))
@@ -318,7 +318,7 @@ def _stub_local_adapter(tmp_path, mods, behavior):
 def _local_rec(rid, job):
     return {
         "run_id": rid, "job": job, "venue": "local", "caller": "workhorse",
-        "session": "local-main", "state": "running",
+        "session": "local-fixture", "state": "running",
         "started_at": "2026-12-04T00:59:00+00:00",
         "last_evidence_at": "2026-12-04T00:59:00+00:00",
     }

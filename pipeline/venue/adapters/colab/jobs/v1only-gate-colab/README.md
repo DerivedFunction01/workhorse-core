@@ -1,7 +1,7 @@
 # v1only-gate-colab
 
 The Colab form of the v1-only full gate (`pnpm check`),
-carrying the local `-msi` gate payload's verdicts onto a Colab
+carrying the local gate payload's verdicts onto a Colab
 High-RAM session. Authored as a stamped template, the Colab
 precedents' form: every fire is a fresh stamp of this directory.
 

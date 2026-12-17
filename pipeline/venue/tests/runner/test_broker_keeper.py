@@ -101,7 +101,7 @@ def _run_pass(mod, venue, bundle, asset):
     mod._ssh = venue.ssh
     mod._scp = venue.scp
     venue.probe_script = mod._probe_script(mod._load_manifest(bundle))
-    return mod.keeper_pass(Path("/repo"), {"session": "local-main"}, bundle, asset)
+    return mod.keeper_pass(Path("/repo"), {"session": "local-fixture"}, bundle, asset)
 
 
 def test_declaration_dummy_battery_matches():

@@ -124,7 +124,7 @@ def _drive(tmp_path, monkeypatch, capsys, *, claim, daemon_env, adopt_calls):
         "acquire_local",
         lambda repo, shape, caller, hours: {
             "action": "created",
-            "record": {"session": "local-main", "target": "machine"},
+            "record": {"session": "local-fixture", "target": "machine"},
         },
     )
     monkeypatch.setattr(
@@ -160,7 +160,7 @@ def test_daemon_child_adopts_the_standing_claim(tmp_path, monkeypatch, capsys):
         tmp_path, monkeypatch, capsys,
         claim=_claim(), daemon_env=True, adopt_calls=adopt_calls,
     )
-    assert out == {"run_id": CLAIMED_ID, "state": "running", "session": "local-main"}
+    assert out == {"run_id": CLAIMED_ID, "state": "running", "session": "local-fixture"}
     assert adopt_calls == [(CLAIMED_ID, "local")]
     # One record, the claimed id: no claim_first_save
     # birth, no twin record minted beside the claim.
@@ -183,7 +183,7 @@ def test_daemon_child_adopts_the_standing_claim(tmp_path, monkeypatch, capsys):
     # timeout and heartbeat bounds, and the resolved
     # shape over the claim's shapeless placeholder.
     assert rec["shape"] == "local"
-    assert rec["session"] == "local-main"
+    assert rec["session"] == "local-fixture"
     assert rec["target"] == "machine"
     assert rec["caller"] == "workhorse"
     assert rec["venue"] == "local"
@@ -209,7 +209,7 @@ def test_daemon_child_without_a_claim_claims_the_minted_id_itself(
     assert adopt_calls == [(CLAIMED_ID, "local")]
     assert len(births) == 1
     assert births[0]["run_id"] == CLAIMED_ID
-    assert out == {"run_id": CLAIMED_ID, "state": "running", "session": "local-main"}
+    assert out == {"run_id": CLAIMED_ID, "state": "running", "session": "local-fixture"}
     assert list(store) == [CLAIMED_ID]
     rec = store[CLAIMED_ID]
     assert rec["state"] == "running"
@@ -245,7 +245,7 @@ def test_plain_launch_never_attempts_adoption(tmp_path, monkeypatch, capsys):
     assert birth["transport"] == {"kind": "ssh-tree", "bytes_moved": 0}
     assert birth["job"] == "daemon-local"
     assert birth["shape"] == "local"
-    assert birth["session"] == "local-main"
+    assert birth["session"] == "local-fixture"
     assert birth["target"] == "machine"
     assert birth["caller"] == "workhorse"
     assert birth["venue"] == "local"
@@ -256,5 +256,5 @@ def test_plain_launch_never_attempts_adoption(tmp_path, monkeypatch, capsys):
     assert birth["heartbeat_max_age_s"] == 1800
     assert birth["run_id"].startswith("daemon-local-")
     assert birth["run_id"] != CLAIMED_ID
-    assert out == {"run_id": birth["run_id"], "state": "running", "session": "local-main"}
+    assert out == {"run_id": birth["run_id"], "state": "running", "session": "local-fixture"}
     assert list(store) == [birth["run_id"]]

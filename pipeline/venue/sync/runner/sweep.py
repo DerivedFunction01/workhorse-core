@@ -284,7 +284,7 @@ def _local_reconcile(rec: dict) -> dict | None:
     """The settlement table's local leg: reconcile one
     non-terminal local-venue record against its container
     through the local adapter's read, never the Colab
-    census: the local session ("local-main") is not a Colab
+    census: the local session is not a Colab
     session and never appears in the live list, so the
     census branch below orphaned every finished local run
     by construction — records froze at "running" and

@@ -34,7 +34,7 @@ leaf turns verdicts into the mechanism's three acts:
   on a frozen-evidence
   "wedged" verdict (cpu_delta_s 0.0) while the sampler
   read the same tree alive 54 s earlier — nine of that
-  night's local-main kills carry the actuator's own
+  night's local-target kills carry the actuator's own
   reap stamp on the same evidence class. The suspension
   lifts only when the classifier cure lands and is
   proven against that night's reap set — the lift is a

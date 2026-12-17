@@ -305,8 +305,8 @@ and the container overlay the host's.
   no trim cron, and strips a legacy one). The guard only
   ever stops; the trim is what shrinks. A vhdx never
   shrinks when the guest frees blocks, so a guard-only
-  estate crosses its cap once and stops forever (MSI
-  the standing specimen: a 172G file against the 128G cap, the container
+  estate crosses its cap once and stops forever (the
+  standing specimen: a 172G file against the 128G cap, the container
   stopped every quarter while the guest stood nearly empty).
   The trim measures both data files (docker_data.vhdx and
   the distro's ext4.vhdx) and decides on a guest-side

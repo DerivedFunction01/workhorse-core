@@ -8,7 +8,7 @@ contract (pipeline/platform/argv.py): an unknown flag, a
 missing value, or a surplus positional is a loud usage
 refusal (exit 2), never silently ignored.
 
-The host-local HostBroker on local-main serves every
+The host-local HostBroker on the standing local target serves every
 brokered fetch on the fleet from a home (venue-broker/ in
 the venue home) that stands as an ordinary directory in a
 tree walked by sweeps, trims, and cleanups — on 2026-12-07
@@ -56,7 +56,6 @@ DECLARATION = {
     },
 }
 
-BROKER_SESSION = "local-main"
 MANIFEST_NAME = "broker-bundle.json"
 RESTORE_ASSET = "broker-restore.sh"  # adapters/local/, shipped as restore.sh
 
@@ -273,15 +272,10 @@ def main(argv: list[str]) -> int:
     if parsed["flags"].get("bundle-dir"):
         bundle_dir = Path(parsed["flags"]["bundle-dir"]).resolve()
     restore_asset = repo / "adapters" / "local" / RESTORE_ASSET
-    targets = local_venue.local_targets(repo)
-    target = None
-    for tid, candidate in targets.items():
-        if candidate.get("session") == BROKER_SESSION:
-            target = candidate
-            break
+    _tid, target = local_venue.default_target(repo)
     if target is None:
         print(json.dumps({"broker": "unconfigured",
-                          "note": f"no local target with session {BROKER_SESSION}"}))
+                          "note": "no local target bound by a local shape"}))
         return 0
     verdict = keeper_pass(repo, target, bundle_dir, restore_asset)
     print(json.dumps(verdict))

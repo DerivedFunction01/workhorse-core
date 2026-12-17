@@ -10,7 +10,7 @@ an hsurr:* surrogate, which the host-side egress proxy
 swaps for the real credential on the outbound request to
 the credential's registered host. Both facilities are
 VM-local — a venue job environment carries neither the
-socket nor the proxy route (probed on local-main and on a
+socket nor the proxy route (probed on the standing local target and on a
 Colab session) — so a manifest that declares
 `surrogate` gets them bridged at dispatch:
 

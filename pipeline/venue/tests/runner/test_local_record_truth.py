@@ -2,7 +2,7 @@
 sweep reconciles local-venue records against their
 container, never the Colab census.
 
-The defect's shape: a local run's session ("local-main")
+The defect's shape: a local run's session ("local-fixture")
 never appears in the Colab live list, so the census branch
 orphaned every local run by construction — the specimens
 are specimen-u1-gate-local-20261124T171326Z and
@@ -132,7 +132,7 @@ def _local_rec(run_id: str, job: str, started_at: str, **over) -> dict:
     # detached_launch is the local dispatch's birth stamp
     # since the fan-in (the claim stamps it like the Colab
     # detach form); the collector's candidate set keys on it.
-    rec = {"run_id": run_id, "job": job, "venue": "local", "session": "local-main",
+    rec = {"run_id": run_id, "job": job, "venue": "local", "session": "local-fixture",
            "state": "running", "started_at": started_at, "last_evidence_at": started_at,
            "timeout_s": 18000, "caller": "specimen", "detached_launch": True}
     rec.update(over)

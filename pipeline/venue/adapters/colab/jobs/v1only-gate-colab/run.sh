@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # v1-only full gate (pnpm check, 26 legs) — Colab form of the
-# local -msi gate payload: same verdicts, Colab staging. Stamped template:
+# the local gate payload: same verdicts, Colab staging. Stamped template:
 # the firing seat sets BRANCH and SHA in the STAMP block per fire (the
 # payload hash changes with the stamp, so repeatcheck sees a new
 # fingerprint); an unstamped fire refuses at the stamp guard.

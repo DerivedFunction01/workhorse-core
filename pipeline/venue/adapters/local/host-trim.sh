@@ -192,7 +192,7 @@ JOB_ENVELOPE_GB=$(cfg JOB_ENVELOPE_GB 0)
 # as JOB_ENVELOPE_GB, and the effective trigger is the
 # larger of the two — a threshold set below the envelope
 # trips on the job's own admitted mass by construction
-# (MSI, 2026-12-13: trigger 120 against a 160 GiB spill
+# (larger local host, 2026-12-13: trigger 120 against a 160 GiB spill
 # cap; the trimmer fired on the fire's own spill).
 TRIGGER_GB_CFG=$TRIGGER_GB
 if [ "$JOB_ENVELOPE_GB" -gt "$TRIGGER_GB" ]; then

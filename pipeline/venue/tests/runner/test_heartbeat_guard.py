@@ -559,7 +559,7 @@ def _drive_local_dispatch(tmp_path, monkeypatch, capsys, job_manifest):
         "acquire_local",
         lambda repo, shape, caller, hours: {
             "action": "created",
-            "record": {"session": "local-main", "target": "machine"},
+            "record": {"session": "local-fixture", "target": "machine"},
         },
     )
     monkeypatch.setattr(

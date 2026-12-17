@@ -169,7 +169,7 @@ def test_specs_serve_every_venue_with_its_own_stamp(repo):
 def _local_record(repo):
     from datetime import timedelta
 
-    rec = {"session": "local-main", "venue": "local", "shape": "local", "caller": "alpha",
+    rec = {"session": "local-fixture", "venue": "local", "shape": "local", "caller": "alpha",
            "rate_cu_per_hour": None, "acquired_at": NOW.isoformat(),
            "deadline": (NOW + timedelta(hours=5)).isoformat(), "last_used_at": NOW.isoformat(), "jobs": []}
     lease.save_record(repo, rec)
@@ -183,7 +183,7 @@ def test_local_record_status_is_unverified_never_dead(repo, tmp_path, monkeypatc
     _local_record(repo)
     # The home venue's listing does not contain the local
     # session; that list must not classify the record at all.
-    out = lease.status(USAGE, repo, "local-main", snapshot="some-colab-session")
+    out = lease.status(USAGE, repo, "local-fixture", snapshot="some-colab-session")
     assert out["action"] == "recorded-unverified"
     assert out["record"]["venue"] == "local"
 
@@ -202,9 +202,9 @@ def test_local_record_survives_a_reap_pass(repo, tmp_path, monkeypatch):
         return cp("")
 
     out = lease.reap(stub, repo, now_dt=NOW)
-    entry = next(r for r in out["records"] if r["session"] == "local-main")
+    entry = next(r for r in out["records"] if r["session"] == "local-fixture")
     assert entry["action"] == "kept-unknown"
-    assert lease.load_record(repo, "local-main") is not None
+    assert lease.load_record(repo, "local-fixture") is not None
 
 
 def test_reap_pass_stamps_the_local_pulse(repo, tmp_path, monkeypatch):
@@ -222,19 +222,19 @@ def test_reap_pass_stamps_the_local_pulse(repo, tmp_path, monkeypatch):
         return cp("")
 
     lease.reap(stub, repo, now_dt=NOW)
-    rec = lease.load_record(repo, "local-main")
+    rec = lease.load_record(repo, "local-fixture")
     assert rec["last_pulse_result"] == "ok"
     assert rec["last_pulse_at"] == NOW.isoformat()
     # A failed probe stamps its own verdict, never silence.
     # (The on-disk stamp is aged directly: save_record's pulse
     # merge would keep the newer pair over an older saver.)
-    rec_path = var / "lease-local-main.json"
+    rec_path = var / "lease-local-fixture.json"
     disk = json.loads(rec_path.read_text())
     disk["last_pulse_at"] = (NOW - timedelta(hours=2)).isoformat()
     rec_path.write_text(json.dumps(disk))
     monkeypatch.setattr(lease.local_venue, "probe_for_record", lambda repo_, rec, now_dt=None: False)
     lease.reap(stub, repo, now_dt=NOW)
-    assert lease.load_record(repo, "local-main")["last_pulse_result"] == "unreachable"
+    assert lease.load_record(repo, "local-fixture")["last_pulse_result"] == "unreachable"
 
 
 def test_acquire_local_registers_adopts_and_releases(repo, tmp_path, monkeypatch):
@@ -243,20 +243,21 @@ def test_acquire_local_registers_adopts_and_releases(repo, tmp_path, monkeypatch
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(var))
     cfg = _config(repo)
     cfg["venue_shapes"] = {"local": [{"id": "local", "label": "Local machine"}]}
+    cfg["venue_targets"] = {"local": {"host": "one.invalid", "user": "agent", "session": "local-fixture"}}
     _write_config(repo, cfg)
     out = lease.acquire_local(repo, "local", caller="alpha", hours=2, now_dt=NOW)
     assert out["action"] == "created"
     rec = out["record"]
-    assert rec["venue"] == "local" and rec["session"] == "local-main" and rec["rate_cu_per_hour"] is None
+    assert rec["venue"] == "local" and rec["session"] == "local-fixture" and rec["rate_cu_per_hour"] is None
     # A second acquire inside the window adopts the registration.
     out2 = lease.acquire_local(repo, "local", caller="beta", hours=2, now_dt=NOW)
     assert out2["action"] == "adopted"
     # A shape the venue does not serve refuses.
     assert lease.acquire_local(repo, "cpu-highram", caller="alpha", now_dt=NOW)["action"] == "refused-shape"
     # Release ends the registration; the venue itself stays up.
-    assert lease.release_local(repo, "local-main")["action"] == "released"
-    assert lease.load_record(repo, "local-main") is None
-    assert lease.release_local(repo, "local-main")["action"] == "no-lease"
+    assert lease.release_local(repo, "local-fixture")["action"] == "released"
+    assert lease.load_record(repo, "local-fixture") is None
+    assert lease.release_local(repo, "local-fixture")["action"] == "no-lease"
 
 
 def test_local_targets_bind_per_shape(repo, tmp_path, monkeypatch):
@@ -290,7 +291,7 @@ def test_local_targets_bind_per_shape(repo, tmp_path, monkeypatch):
     # Per-target probe caches are separate files.
     assert lv._probe_cache_name("machine-a") != lv._probe_cache_name("machine-b")
     # The single-target form still resolves with no binding.
-    cfg["venue_targets"] = {"local": {"host": "one.invalid", "user": "agent", "session": "local-main"}}
+    cfg["venue_targets"] = {"local": {"host": "one.invalid", "user": "agent", "session": "local-fixture"}}
     _write_config(repo, cfg)
     assert lv.venue_target(repo)["host"] == "one.invalid"
     _shape, tid, target = lv.shape_target(repo, "local-a")
@@ -373,8 +374,8 @@ def test_extend_local_record_never_consults_the_colab_dial(repo, tmp_path, monke
     def dead_dial(*a, **k):
         raise FileNotFoundError("colab binary missing")
 
-    out = lease.extend(dead_dial, repo, "local-main", 2, now_dt=NOW)
+    out = lease.extend(dead_dial, repo, "local-fixture", 2, now_dt=NOW)
     assert out["action"] == "extended"
     assert out["budget"]["budgetless"] is True
-    rec = lease.load_record(repo, "local-main")
+    rec = lease.load_record(repo, "local-fixture")
     assert rec["deadline"] == out["new_deadline"]

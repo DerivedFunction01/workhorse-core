@@ -17,8 +17,6 @@ report:
   ok_exit_codes:
     - 0
 state_paths:
-  - ${REPO}/../venue/var/venue-state-local-main.json
-  - ${REPO}/../venue/var/venue-state-local-aux.json
   - ${REPO}/../venue/results/runs
 classification: 'fixed command (bin/venue-state-actuate --once); every outcome branches on enumerable state or exit codes (per-job classifier verdict wedged or record-timeout expiry against the state files and run records, the reap''s TERM/KILL/verify steps, exit 0 on a completed pass, exit 2 a usage refusal); the pass prints one REAPJ line per reap and nothing on a quiet pass, so when it speaks is fully determined by those branches — no content judgment'
 lifetime: permanent

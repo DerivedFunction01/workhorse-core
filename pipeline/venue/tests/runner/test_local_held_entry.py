@@ -72,7 +72,7 @@ from module_loader import load_module  # noqa: E402
 
 JOB = "held-entry-job"
 RID = "held-entry-job-20261201T080000Z"
-TARGET = {"host": "machine.invalid", "user": "agent", "session": "local-main"}
+TARGET = {"host": "machine.invalid", "user": "agent", "session": "local-fixture"}
 MANIFEST = {
     "script": "run.sh",
     "caller": "workhorse",
@@ -98,7 +98,7 @@ def _held_record(**over) -> dict:
         "run_id": RID,
         "job": JOB,
         "shape": "local",
-        "session": "local-main",
+        "session": "local-fixture",
         "target": "machine",
         "caller": "workhorse",
         "venue": "local",
@@ -109,7 +109,7 @@ def _held_record(**over) -> dict:
         "placement": {"form": "unnamed", "target": None, "verdict": None,
                       "evidence": "fixture face", "resolved": None, "session": None},
         "hold": {
-            "target": "local-main",
+            "target": "local-fixture",
             "face": "session",
             "state_key": "machine",
             "verdict": "saturated",
@@ -170,7 +170,7 @@ def _drive(tmp_path, monkeypatch, capsys, *, argv, record=None, state=None,
     def fake_acquire(repo, shape, caller=None, hours=None, **kw):
         acquire_calls.append(kw)
         return {"action": "created",
-                "record": {"session": "local-main", "target": "machine"}}
+                "record": {"session": "local-fixture", "target": "machine"}}
 
     def fake_launch(rec, script, target, uploads=(), redrive=False):
         launches.append({"run_id": rec["run_id"], "redrive": redrive})
@@ -245,9 +245,9 @@ def test_fresh_fire_onto_saturated_target_is_born_held(tmp_path, monkeypatch, ca
     assert births and births[0]["run_id"] == printed["run_id"]
     rec = store[printed["run_id"]]
     assert rec["state"] == "held" and rec["venue"] == "local"
-    assert rec["session"] == "local-main" and rec["target"] == "machine"
+    assert rec["session"] == "local-fixture" and rec["target"] == "machine"
     hold = rec["hold"]
-    assert hold["target"] == "local-main" and hold["face"] == "session"
+    assert hold["target"] == "local-fixture" and hold["face"] == "session"
     assert hold["state_key"] == "machine" and hold["verdict"] == "saturated"
     assert hold["pids_current"] == 90 and hold["pids_capacity"] == 100
     assert hold["held_count"] == 1 and hold["attempts"] == 0 and hold["exit"] is None
@@ -268,7 +268,7 @@ def test_fresh_fire_onto_drained_target_proceeds_entire(tmp_path, monkeypatch, c
     assert len(store) == 1
     rec = next(iter(store.values()))
     assert json.loads(captured.out) == {
-        "run_id": rec["run_id"], "state": "running", "session": "local-main"}
+        "run_id": rec["run_id"], "state": "running", "session": "local-fixture"}
     assert rec["state"] == "running" and "hold" not in rec
     assert acquire_calls and launches == [{"run_id": rec["run_id"], "redrive": False}]
 
@@ -284,8 +284,8 @@ def test_fresh_fire_with_stale_saturation_file_proceeds(tmp_path, monkeypatch, c
 
 def test_pinned_fire_onto_saturated_target_holds_with_pinned_placement(
         tmp_path, monkeypatch, capsys):
-    pinned_block = {"form": "pinned", "target": "local-main", "verdict": "OK",
-                    "evidence": "fixture face", "resolved": "local-main", "session": None}
+    pinned_block = {"form": "pinned", "target": "local-fixture", "verdict": "OK",
+                    "evidence": "fixture face", "resolved": "local-fixture", "session": None}
     placement = types.SimpleNamespace(
         fire_face=lambda session, var_dir=None, runs_dir=None, now_epoch=None: (pinned_block, None),
         record_refusal=lambda *a, **k: (_ for _ in ()).throw(AssertionError("no refusal stands")),
@@ -309,7 +309,7 @@ def test_caller_resume_over_drained_face_proceeds_with_resume_exit(
         tmp_path, monkeypatch, capsys, argv=_resume_argv(),
         record=_held_record(), state="advancing")
     assert code == 0
-    assert json.loads(captured.out) == {"run_id": RID, "state": "running", "session": "local-main"}
+    assert json.loads(captured.out) == {"run_id": RID, "state": "running", "session": "local-fixture"}
     assert launches == [{"run_id": RID, "redrive": True}] and births == []
     rec = store[RID]
     assert rec["state"] == "running" and rec["resumed"] is True
@@ -342,7 +342,7 @@ def test_daemon_child_admission_proceeds_and_names_exit_session(
     assert rec["state"] == "running"
     exit_block = rec["hold"]["exit"]
     assert exit_block["via"] == "admission"
-    assert exit_block["session"] == "local-main"
+    assert exit_block["session"] == "local-fixture"
 
 
 def test_daemon_child_terminal_directive_is_served_as_the_close(

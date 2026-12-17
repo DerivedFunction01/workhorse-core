@@ -1304,7 +1304,7 @@
    "layer": 5,
    "name": "Venue-resident machinery (broker keeper, venue-trim protections)",
    "status": "intrinsic-exception",
-   "note": "Intrinsic: a venue-resident host exists only on the local kind \u2014 the HostBroker home on local-main and its self-managing keeper (bin/broker-keeper, landed bb1b3eeb), and the in-venue trim's protected roots for that home. A Colab session is a rented runtime with no resident host surface to keep; the Colab-side broker stand-up is a different surface (a session payload), not this machinery's counterpart."
+   "note": "Intrinsic: a venue-resident host exists only on the local kind \u2014 the HostBroker home on local-fixture and its self-managing keeper (bin/broker-keeper, landed bb1b3eeb), and the in-venue trim's protected roots for that home. A Colab session is a rented runtime with no resident host surface to keep; the Colab-side broker stand-up is a different surface (a session payload), not this machinery's counterpart."
   },
   {
    "id": "G6",

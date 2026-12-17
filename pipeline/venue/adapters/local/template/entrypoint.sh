@@ -42,7 +42,7 @@ fi
 # Docker create a DIRECTORY at the bind source, a directory passes
 # a bare -s test, and the cp below then refuses it under set -e —
 # an absent optional secret must skip the plant, never kill the
-# start (MSI reinstall, 2026-12-11).
+# start (host reinstall, 2026-12-11).
 if [ -f /run/secrets/id_venue ] && [ -s /run/secrets/id_venue ] && [ -f /run/secrets/known_hosts_venue ]; then
   AGENT_HOME="$(getent passwd agent | cut -d: -f6)"
   cp /run/secrets/id_venue "$AGENT_HOME/.ssh/id_venue"

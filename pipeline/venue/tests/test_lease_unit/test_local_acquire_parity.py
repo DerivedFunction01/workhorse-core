@@ -47,6 +47,7 @@ def _claims(var):
 def _plain_config(repo):
     cfg = _config(repo)
     cfg["venue_shapes"] = {"local": [{"id": "local", "label": "Local machine"}]}
+    cfg["venue_targets"] = {"local": {"host": "one.invalid", "user": "agent", "session": "local-fixture"}}
     _write_config(repo, cfg)
 
 
@@ -67,7 +68,7 @@ def test_acquire_local_journals_created_and_adopted(repo, tmp_path, monkeypatch)
     assert out["action"] == "created"
     claims = _claims(var)
     assert len(claims) == 1
-    assert claims[0]["session"] == "local-main"
+    assert claims[0]["session"] == "local-fixture"
     assert claims[0]["caller"] == "alpha"
     assert claims[0]["seam"] == "acquire"
     assert claims[0]["ts"]
@@ -75,7 +76,7 @@ def test_acquire_local_journals_created_and_adopted(repo, tmp_path, monkeypatch)
     assert out2["action"] == "adopted"
     claims = _claims(var)
     assert len(claims) == 2
-    assert claims[1]["session"] == "local-main"
+    assert claims[1]["session"] == "local-fixture"
     assert claims[1]["caller"] == "beta"
     assert claims[1]["seam"] == "adopt"
 
@@ -116,7 +117,7 @@ def test_acquire_local_unknown_pin_refuses(repo, tmp_path, monkeypatch):
     # Nothing registered, nothing journaled: the pin is
     # never silently substituted with the shape's binding.
     assert lease.load_record(repo, "local-a") is None
-    assert lease.load_record(repo, "local-main") is None
+    assert lease.load_record(repo, "local-fixture") is None
     assert _claims(var) == []
 
 

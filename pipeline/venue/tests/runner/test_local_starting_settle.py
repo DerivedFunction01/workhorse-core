@@ -147,7 +147,7 @@ def _read(runs: Path, run_id: str) -> dict:
 
 
 def _starting_rec(run_id: str, started_at: str, **over) -> dict:
-    rec = {"run_id": run_id, "job": "job", "venue": "local", "session": "local-main",
+    rec = {"run_id": run_id, "job": "job", "venue": "local", "session": "local-fixture",
            "state": "starting", "started_at": started_at, "last_evidence_at": started_at,
            "timeout_s": 18000, "caller": "specimen", "detached_launch": True}
     rec.update(over)

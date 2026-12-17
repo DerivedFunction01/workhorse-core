@@ -524,7 +524,7 @@ def test_birth_stamps_the_transport_form(tmp_path):
         "claim_first_save": lambda rec: saved.append(rec) or rec["run_id"],
         "now": _now, "environ": {}, "epoch": lambda: 0.0,
     }
-    ctx = {"resume_id": None, "resume_rec": None, "target_pin": None, "session": "local-main",
+    ctx = {"resume_id": None, "resume_rec": None, "target_pin": None, "session": "local-fixture",
            "shape_id": "local", "caller": "test", "acquired_record": {}, "uploads": [],
            "transport": {"kind": "branch", "repo": "example", "branch": "lane/x", "sha": SHA, "bytes_moved": 0, "fetch_bytes": None},
            "shard_stamp": None, "seal_entry": None, "union_payload": None,
@@ -551,7 +551,7 @@ def test_birth_declares_the_local_form(tmp_path):
         "claim_first_save": lambda rec: saved.append(rec) or rec["run_id"],
         "now": _now, "environ": {}, "epoch": lambda: 0.0,
     }
-    ctx = {"resume_id": None, "resume_rec": None, "target_pin": None, "session": "local-main",
+    ctx = {"resume_id": None, "resume_rec": None, "target_pin": None, "session": "local-fixture",
            "shape_id": "local", "caller": "test", "acquired_record": {}, "uploads": [],
            "transport": None, "shard_stamp": None, "seal_entry": None, "union_payload": None,
            "venue_state": None, "shape_entry": None}

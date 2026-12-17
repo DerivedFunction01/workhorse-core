@@ -282,7 +282,7 @@ export class MockVenueAdapter implements VenueAdapter {
       this.emit();
       return this.leaseView(adopted);
     }
-    const session = venue === "local" ? "local-main" : `${NAME_A[this.seq % NAME_A.length].toLowerCase()}-${NAME_B[(this.seq >> 2) % NAME_B.length].toLowerCase()}-${40 + (this.seq % 55)}`;
+    const session = venue === "local" ? "local-mock" : `${NAME_A[this.seq % NAME_A.length].toLowerCase()}-${NAME_B[(this.seq >> 2) % NAME_B.length].toLowerCase()}-${40 + (this.seq % 55)}`;
     this.seq += 1;
     const lease: LeaseRecord = {
       session,

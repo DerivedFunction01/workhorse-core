@@ -395,7 +395,7 @@ mv "$TARGET/cache/manifest.kit-tmp" "$TARGET/cache/manifest"
 # network, so a plant that does not stand — a failed
 # save, an empty manifest, no archive on disk — is a
 # formation failure here, not a discovery at purge time
-# (the MSI formation that predated its save leg read as
+# (the earlier formation that predated its save leg read as
 # a drill pass with an empty cache).
 if [ "$CACHE_SAVE_FAILED" = 1 ] || ! grep -q '^image=' "$TARGET/cache/manifest" || ! ls "$TARGET"/cache/*.tar >/dev/null 2>&1; then
   echo "setup refused: offline-recovery cache plant does not stand target=$TARGET/cache" >&2

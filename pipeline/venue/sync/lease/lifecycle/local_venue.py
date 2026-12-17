@@ -84,68 +84,10 @@ _paths_spec = _ilu.spec_from_file_location(
 _paths = _ilu.module_from_spec(_paths_spec)
 _paths_spec.loader.exec_module(_paths)
 
-VENUE = "local"
-DEFAULT_SESSION = "local-main"
+from .local_targets import (  # noqa: F401 — re-exported for standing callers
+    VENUE, default_session, default_target, local_targets,
+    resolve_target, shape_target, venue_target)
 _PROBE_CACHE = "local-probe.json"
-
-
-def _is_target(obj) -> bool:
-    return isinstance(obj, dict) and bool(obj.get("host")) and bool(obj.get("user"))
-
-
-def local_targets(repo: Path) -> dict:
-    """Every configured local target, by id: the venue_targets
-    block's local entry as a single target (id "local") or as a
-    map of target id -> target, one entry per machine."""
-    cfg = foundation.load_config(repo)
-    targets = cfg.get("venue_targets")
-    block = targets.get(VENUE) if isinstance(targets, dict) else None
-    if _is_target(block):
-        return {VENUE: block}
-    if isinstance(block, dict):
-        return {tid: t for tid, t in block.items() if isinstance(tid, str) and tid and _is_target(t)}
-    return {}
-
-
-def venue_target(repo: Path, target_id: str | None = None) -> dict | None:
-    """One local target by id; with no id, the venue's only
-    target — None when several are configured and the caller
-    named none (an ambiguous target is never guessed)."""
-    targets = local_targets(repo)
-    if target_id is not None:
-        return targets.get(target_id)
-    if len(targets) == 1:
-        return next(iter(targets.values()))
-    return targets.get(VENUE)
-
-
-def resolve_target(repo: Path, shape: dict | None = None, target_id: str | None = None):
-    """(target id, target) for a dispatch: an explicit id wins,
-    then the shape's `target` binding, then the venue's only
-    target. Either element is None when unresolved."""
-    targets = local_targets(repo)
-    tid = target_id or (shape.get("target") if isinstance(shape, dict) else None)
-    if isinstance(tid, str) and tid in targets:
-        return tid, targets[tid]
-    if len(targets) == 1:
-        only = next(iter(targets))
-        return only, targets[only]
-    if VENUE in targets:
-        return VENUE, targets[VENUE]
-    return None, None
-
-
-def shape_target(repo: Path, shape_id: str):
-    """(shape, target id, target) for one catalog shape id:
-    the shape entry plus the target it binds."""
-    try:
-        shape = catalog.catalog_shapes(repo, venue=VENUE).get(shape_id)
-    except ValueError:
-        shape = None
-    if shape is None:
-        return None, None, None
-    tid, target = resolve_target(repo, shape)
-    return shape, tid, target
 
 
 CONNECT_TIMEOUT_S = 20
@@ -588,7 +530,7 @@ def session_name(repo: Path, shape: dict) -> str:
     """The session name for a shape's machine: its target's
     configured session, else the shape's, else the default."""
     _tid, target = resolve_target(repo, shape)
-    return (target or {}).get("session") or shape.get("session") or DEFAULT_SESSION
+    return (target or {}).get("session") or shape.get("session") or default_session(repo)
 
 
 def acquire_local(repo: Path, shape_id: str, caller: str | None = None, hours: float | None = None, now_dt: datetime | None = None, target_id: str | None = None) -> dict:
@@ -636,7 +578,7 @@ def acquire_local(repo: Path, shape_id: str, caller: str | None = None, hours: f
             # none of them: registering it would guess a machine.
             return {"action": "refused-target", "reason": f"shape {shape_id!r} binds no local target"}
     now = now_dt or datetime.now(timezone.utc)
-    session = (target or {}).get("session") or shape.get("session") or DEFAULT_SESSION
+    session = (target or {}).get("session") or shape.get("session") or default_session(repo)
     existing = records.load_record(repo, session)
     if existing and (existing.get("venue") or foundation.VENUE) == VENUE:
         try:
@@ -745,7 +687,7 @@ def release_local(repo: Path, session: str | None = None) -> dict:
     """Release the local venue's lease record. The container
     itself is the venue and stays up; release ends the
     registration only."""
-    name = session or DEFAULT_SESSION
+    name = session or default_session(repo)
     rec = records.load_record(repo, name)
     if not rec or (rec.get("venue") or foundation.VENUE) != VENUE:
         return {"action": "no-lease"}

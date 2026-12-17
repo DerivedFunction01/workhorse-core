@@ -298,7 +298,7 @@ reap_rebind.FALSE_REAP_PROBE = _EXAMPLE_SPECIMENS["false_reap_probe"]
 reap_rebind.DEAD_PROBE = _EXAMPLE_SPECIMENS["dead_probe"]
 
 
-def _specimen_records(session="local-main"):
+def _specimen_records(session="local-fixture"):
     return {
         s["run_id"]: {"run_id": s["run_id"], "session": session, "root_pid": 4242}
         for s in _SPECIMENS
@@ -313,7 +313,7 @@ def test_suspension_lapses_when_every_specimen_is_dead_or_gone():
     records[taxed] = {"run_id": taxed, "session": "brisk-newt-39", "root_pid": 1}
     leaves = _Leaves(records, {"results-program"})
     jobs = {
-        "local-main": {
+        "local-fixture": {
             s["run_id"]: {"tree_alive": False, "verdict": "wedged"}
             for s in _SPECIMENS
             if s["run_id"] != taxed
@@ -331,11 +331,11 @@ def test_suspension_lapses_when_every_specimen_is_dead_or_gone():
 def test_suspension_carries_by_a_binding_specimen():
     leaves = _Leaves(_specimen_records(), {"results-program"})
     jobs = {
-        "local-main": {
+        "local-fixture": {
             _SPECIMENS[0]["run_id"]: {"tree_alive": True, "verdict": "advancing"}
         }
     }
-    faces = _faces({"local-main": {}}, {"local-main"}, jobs)
+    faces = _faces({"local-fixture": {}}, {"local-fixture"}, jobs)
     out = reap_rebind._suspension_reread(leaves, faces)
     verdict = out["verdicts"][0]
     assert verdict["verdict"] == "carries"
@@ -346,7 +346,7 @@ def test_suspension_carries_when_a_specimen_is_unread():
     leaves = _Leaves(_specimen_records(), {"results-program"})
     # Sessions stand, but no fresh state face stands to
     # read: nothing lapses on absent evidence.
-    faces = _faces({"local-main": {}}, {"local-main"}, {})
+    faces = _faces({"local-fixture": {}}, {"local-fixture"}, {})
     out = reap_rebind._suspension_reread(leaves, faces)
     verdict = out["verdicts"][0]
     assert verdict["verdict"] == "carries"

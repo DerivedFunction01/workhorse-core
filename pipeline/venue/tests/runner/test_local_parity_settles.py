@@ -5,7 +5,7 @@ the legs they never reached.
 Row 4.5: the daemon-orphan test lived only in the sweep's
 census branches, which a local record never reaches (the
 sweep routes venue "local" to the local reconcile first,
-and the census branch's session gate excludes "local-main"
+and the census branch's session gate excludes "local-fixture"
 anyway) — and the census itself has no standing driver, so
 a claim the collector's cadence never drove sat forever:
 the peel4 stub (a daemonize claim mis-stamped venue
@@ -178,7 +178,7 @@ def test_local_claiming_dead_daemon_past_deadline_settles(tmp_path):
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261201T071821Z"
     pid = _dead_pid()
-    _plant(runs, {"run_id": rid, "job": "job", "venue": "local", "session": "local-main",
+    _plant(runs, {"run_id": rid, "job": "job", "venue": "local", "session": "local-fixture",
                   "state": "claiming", "started_at": _fresh(), "claim_by": "daemonize-parent",
                   "claim_deadline": PAST, "daemon_child_pid": pid, "caller": "specimen"})
     fake = _FakeAdapter("unknown", {"reading": "running"})
@@ -203,7 +203,7 @@ def test_local_starting_dead_daemon_settles_before_the_launch_test(tmp_path):
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261201T071900Z"
     pid = _dead_pid()
-    _plant(runs, {"run_id": rid, "job": "job", "venue": "local", "session": "local-main",
+    _plant(runs, {"run_id": rid, "job": "job", "venue": "local", "session": "local-fixture",
                   "state": "starting", "started_at": _fresh(), "last_evidence_at": _fresh(),
                   "daemon_child_pid": pid, "caller": "specimen", "detached_launch": True})
     fake = _FakeAdapter("footprint", {"reading": "running"}, root_pid=4242)
@@ -225,7 +225,7 @@ def test_local_claiming_live_daemon_never_settles(tmp_path):
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261201T072000Z"
-    _plant(runs, {"run_id": rid, "job": "job", "venue": "local", "session": "local-main",
+    _plant(runs, {"run_id": rid, "job": "job", "venue": "local", "session": "local-fixture",
                   "state": "claiming", "started_at": _fresh(), "claim_by": "daemonize-parent",
                   "claim_deadline": PAST, "daemon_child_pid": os.getpid(), "caller": "specimen"})
     fake = _FakeAdapter("unknown", {"reading": "running"})
@@ -305,7 +305,7 @@ def test_collector_ride_settles_a_birth_lost_record(tmp_path):
 
 
 def _running_rec(run_id: str, started_at: str, **over) -> dict:
-    rec = {"run_id": run_id, "job": "job", "venue": "local", "session": "local-main",
+    rec = {"run_id": run_id, "job": "job", "venue": "local", "session": "local-fixture",
            "state": "running", "started_at": started_at, "last_evidence_at": started_at,
            "timeout_s": 18000, "caller": "specimen", "detached_launch": True}
     rec.update(over)
