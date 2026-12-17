@@ -261,7 +261,7 @@
    "lines": 4900
   },
   "pipeline/attention/tests/fixtures/supervision-registry.specimen.json": {
-   "bytes": 8127,
+   "bytes": 8133,
    "lines": 327
   },
   "pipeline/attention/tests/fixtures/venue-results/detached/20260806T031259Z-c2f2.json": {
@@ -678,7 +678,7 @@
   }
  },
  "kind": "fixture-population-budget",
- "reason": "Gemini audit cure (verdict on 3a7fcba, owner-commissioned): the panel-records fixture's tunnel hosts are genericized, the harness-bindings example's broker field is renamed, the payloads capture is renamed payloads-current.json, and the workbench seed entries are re-measured to their standing sizes; this manifest update records those deliberate changes in the same change.",
+ "reason": "Hardware-names cure (owner ruling 2026-12-17): the supervision-registry specimen's two fixture venue values move to a fictional local target name from the fixture set, growing the file by 6 bytes; this manifest update records that deliberate change in the same change.",
  "roots": [
   "contracts/persona/persona.json",
   "contracts/fixtures",
@@ -694,7 +694,7 @@
   "pipeline/*/tests/fixtures"
  ],
  "totals": {
-  "bytes": 676081,
+  "bytes": 676087,
   "lines": 21389,
   "files": 169
  }

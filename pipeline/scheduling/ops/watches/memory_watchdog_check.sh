@@ -174,7 +174,39 @@ fi
 # leg only; it is not part of the denylist set above.
 TOOLS_FILE="${SCHEDULER_TOOLS_FILE:-$USER_HOME_DIR/TOOLS.md}"
 venue_status_hits=""
-venue_name_re='local-main|local-hp|hp-envy|MSI|Colab'
+# The venue names this leg matches are never written in
+# this script: a fleet target's name is instance data, not
+# a tracked literal. The alternation starts from the
+# generic forms (any local-<target> id, the leasable kind,
+# the machine brand's short form) and gains every live
+# target name resolved at run time from the untracked
+# venue var — the lease files and the sampler's state
+# files name the targets.
+VENUE_VAR="${SCHEDULER_VENUE_VAR:-$WS_ROOT/supreme-octo-robot/pipeline/venue/var}"
+venue_name_re='local-[a-z0-9-]+|Colab|MSI'
+if [[ -d "$VENUE_VAR" ]]; then
+  # Local faces only: the local lease files, and the
+  # sampler state files whose names carry no trailing
+  # numeric segment — ephemeral session generations all
+  # carry one (or the kind name itself), standing local
+  # machines do not, and session narrative is specimen
+  # record, not this leg's class.
+  for vf in "$VENUE_VAR"/lease-local-*.json "$VENUE_VAR"/venue-state-*.json; do
+    [[ -e "$vf" ]] || continue
+    t="$(basename "$vf" .json)"
+    t="${t#lease-}"
+    t="${t#venue-state-}"
+    if [[ "$t" =~ -[0-9]+$ ]] || [[ "$t" == "colab" ]]; then
+      continue
+    fi
+    [[ -n "$t" ]] || continue
+    esc="$(printf '%s' "$t" | sed 's/\./\\./g')"
+    case "|$venue_name_re|" in
+      *"|$esc|"*) ;;
+      *) venue_name_re="$venue_name_re|$esc" ;;
+    esac
+  done
+fi
 venue_pred_re='not usable|not-usable|unusable|unreachable|\bdown\b|\bdark\b|\bdead\b|\bgone\b|is up|is live|\bhealthy\b|\busable\b'
 venue_addr_re='100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}'
 venue_exempt_re='[0-9]{4}-[0-9]{2}-[0-9]{2}|read fresh|route-check|stands struck|corrected|falsified|never been|engine-unreachable|at fire time|superseded|dead run|by ruling|sized down|r[0-9]{9,}'
