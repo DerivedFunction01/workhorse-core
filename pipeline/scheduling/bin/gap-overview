@@ -37,6 +37,30 @@ spends itself only on judgment and actuators:
   denominator, claimable rows unclaimed past one
   cadence flagged as gaps, and claimed rows past their
   checkpoint due flagged for the stall path;
+- the goal face (bin/gap_goals.py): open work the
+  armed-todo measure cannot see, in its two forms —
+  armed rows that never started (registered with a
+  cadence, still in a non-doing status: counted as
+  armed coverage by the todo measure, read by no
+  determination), past one cadence with no stop line
+  declared flagged as unarmed open work, and their
+  stop lines carried as declared-stop intake on the
+  same terms as a doing row's; and the goal-record
+  store (the work record's contract-11 store,
+  state/goals.json, read read-only): a non-terminal
+  goal record carrying open work in its own record —
+  its latest post's ongoing list, a standing
+  owner_waiting declaration, or its contract before
+  any post — with no live row standing under it (an
+  armed todo in status "doing", or a register row
+  claimed or doing, named by the record's own refs)
+  measures as unarmed open work in the coverage,
+  flagged past two missed intervals at the record's
+  ping cadence; a goal whose latest post declares a
+  blocked or parked state stands named in the face,
+  unflagged. Both forms ride the overview as the
+  unarmed_open_work section, and their counts ride
+  the coverage rows as unarmed_open;
 - the scheduler outbox: agent-due restart-reconcile
   pings still unacked, aged against their ack bound —
   measured like any other gap, not left to the
@@ -198,6 +222,10 @@ def stores():
             "GAP_OVERVIEW_REGISTER_DB",
             PIPELINE_ROOT / "workrecord" / "state" / "register.db",
         ),
+        "goals": _env_path(
+            "GAP_OVERVIEW_GOALS",
+            PIPELINE_ROOT / "workrecord" / "state" / "goals.json",
+        ),
         "local_test_dispositions": _env_path(
             "GAP_OVERVIEW_LOCAL_TEST_DISPOSITIONS",
             SCHED_ROOT / "state" / "local-test-watch-dispositions.json",
@@ -278,6 +306,11 @@ _presence_spec = _importlib_util.spec_from_file_location(
     "gap_presence", str(HERE.parent / "gap_presence.py"))
 _presence = _importlib_util.module_from_spec(_presence_spec)
 _presence_spec.loader.exec_module(_presence)
+
+_goals_spec = _importlib_util.spec_from_file_location(
+    "gap_goals", str(HERE.parent / "gap_goals.py"))
+_goals = _importlib_util.module_from_spec(_goals_spec)
+_goals_spec.loader.exec_module(_goals)
 
 
 def _load_writer():
@@ -1720,6 +1753,17 @@ def main(argv):
             programme, {"armed": 0, "doing": 0, "flagged": 0}
         )
         cov.update(reg_cov)
+    goals_summary, goals_flagged, goals_stops, goals_coverage, \
+        unarmed_entries = _goals.face(
+            st, now, parse_iso, todo_measure,
+            project_roots(st["repos_registry"]))
+    stops = stops + goals_stops
+    for programme, goal_cov in goals_coverage.items():
+        cov = coverage.setdefault(
+            programme, {"armed": 0, "doing": 0, "flagged": 0}
+        )
+        for key, count in goal_cov.items():
+            cov[key] = cov.get(key, 0) + count
     watcher_summary, watcher_episodes, watcher_flags = measure_watchers(
         st, now
     )
@@ -1741,7 +1785,7 @@ def main(argv):
     session_expected_waiting = _presence.expected_waiting(
         presence_face, _presence.pending_session_demand(st["venue_var"]))
     flagged = todo_flags + run_flags + attention_flags + watcher_flags \
-        + register_flags + ping_flags
+        + register_flags + ping_flags + goals_flagged
     state_dir = st["state"]
     state_dir.mkdir(parents=True, exist_ok=True)
     previous = None
@@ -1772,6 +1816,8 @@ def main(argv):
         "session_approval_expected_waiting": session_expected_waiting,
         "attention": attention_summary,
         "register": register_summary,
+        "goals": goals_summary,
+        "unarmed_open_work": unarmed_entries,
         "watchers": watcher_summary,
         "pings": ping_summary,
         "decisions": decision_section,
@@ -1833,6 +1879,16 @@ def main(argv):
                 "owner_items_expected_waiting": expected_waiting,
                 "session_approval_expected_waiting": (
                     session_expected_waiting
+                ),
+                "goals_active": goals_summary["active"],
+                "goals_unarmed": goals_summary["unarmed"],
+                "unarmed_open": sum(
+                    1 for e in unarmed_entries
+                    if e["kind"] == "unarmed-open-work"
+                ),
+                "unarmed_flagged": sum(
+                    1 for e in goals_flagged
+                    if e.get("kind") == "unarmed-open-work"
                 ),
                 "ping_overdue": ping_summary["overdue"],
                 "decision_pending": decision_section["pending"],
