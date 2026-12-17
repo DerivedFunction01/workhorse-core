@@ -32,6 +32,19 @@
 # file + line count only, never the literal itself.
 # 9 = the denylist itself is absent or unreadable with the
 # index matching (the check cannot run unprovisioned).
+# 10 = a venue-status candidate stands in a living surface
+# with the index matching (rule 0c in MAINTENANCE.md — a
+# venue's up/down/usable face, its dialed address, and its
+# liveness state are transient measurements that never
+# stand as text in a living surface; the surfaces carry
+# the pointer to the live measures and the read-fresh
+# rule only). A candidate is a line naming a venue
+# together with a status predicate in standing form, or a
+# line carrying a dialed tailnet address as standing
+# text; dated lines (specimen and measurement facts,
+# whose home is the dated records) and lines carrying a
+# pointer or correction marker are exempt. Findings
+# report file + line count only, never the claim text.
 # A topic overage, missing header, or denylist finding riding
 # on an index mismatch is appended to the exit-3 line instead.
 # Non-zero exits are failures under the
@@ -154,6 +167,36 @@ else
   denylist_missing="$DENYLIST_FILE is absent or unreadable"
 fi
 
+# Venue-status leg (rule 0c in MAINTENANCE.md): the living
+# surfaces — the topic files, the index, AGENTS.md,
+# TOOLS.md, and MAINTENANCE.md itself — carry no standing
+# venue-status claim. TOOLS.md joins the file set for this
+# leg only; it is not part of the denylist set above.
+TOOLS_FILE="${SCHEDULER_TOOLS_FILE:-$USER_HOME_DIR/TOOLS.md}"
+venue_status_hits=""
+venue_name_re='local-main|local-hp|hp-envy|MSI|Colab'
+venue_pred_re='not usable|not-usable|unusable|unreachable|\bdown\b|\bdark\b|\bdead\b|\bgone\b|is up|is live|\bhealthy\b|\busable\b'
+venue_addr_re='100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}'
+venue_exempt_re='[0-9]{4}-[0-9]{2}-[0-9]{2}|read fresh|route-check|stands struck|corrected|falsified|never been|engine-unreachable|at fire time|superseded|dead run|by ruling|sized down|r[0-9]{9,}'
+venue_files=()
+if [[ -d "$TOPICS_DIR" ]]; then
+  for f in "$TOPICS_DIR"/*.md; do
+    [[ -e "$f" ]] && venue_files+=("$f")
+  done
+fi
+[[ -r "$MEMORY_FILE" ]] && venue_files+=("$MEMORY_FILE")
+[[ -r "$AGENTS_FILE" ]] && venue_files+=("$AGENTS_FILE")
+[[ -r "$TOOLS_FILE" ]] && venue_files+=("$TOOLS_FILE")
+[[ -r "$MAINTENANCE_FILE" ]] && venue_files+=("$MAINTENANCE_FILE")
+for f in "${venue_files[@]}"; do
+  n="$(grep -E "$venue_name_re" "$f" 2>/dev/null | grep -E -i "$venue_pred_re" | grep -v -E -i "$venue_exempt_re" | wc -l)"
+  m="$(grep -E "$venue_addr_re" "$f" 2>/dev/null | grep -v -E -i "$venue_exempt_re" | wc -l)"
+  c=$((n + m))
+  if (( c > 0 )); then
+    venue_status_hits="${venue_status_hits:+$venue_status_hits; }$(basename "$f") has $c venue-status candidate line(s)"
+  fi
+done
+
 if [[ "$cur_hash" == "$base_hash" && "$cur_bytes" == "$base_bytes" ]]; then
   if [[ -n "$topic_over" ]]; then
     echo "TOPIC OVERAGE: $topic_over (index matches baseline)"
@@ -186,6 +229,10 @@ if [[ "$cur_hash" == "$base_hash" && "$cur_bytes" == "$base_bytes" ]]; then
     echo "DENYLIST MISSING: $denylist_missing (index matches baseline)"
     exit 9
   fi
+  if [[ -n "$venue_status_hits" ]]; then
+    echo "VENUE STATUS: $venue_status_hits (index matches baseline)"
+    exit 10
+  fi
   echo "match: MEMORY.md equals the baseline (sha256 $cur_hash, $cur_bytes bytes); topic files within thresholds ($topic_total bytes total)"
   exit 0
 fi
@@ -201,5 +248,8 @@ if [[ -n "$denylist_hits" ]]; then
 fi
 if [[ -n "$denylist_missing" ]]; then
   echo "DENYLIST MISSING: $denylist_missing"
+fi
+if [[ -n "$venue_status_hits" ]]; then
+  echo "VENUE STATUS: $venue_status_hits"
 fi
 exit 3
