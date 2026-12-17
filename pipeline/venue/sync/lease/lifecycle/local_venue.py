@@ -254,11 +254,8 @@ def _connect_verdict(proxy_url: str, dest: tuple[str, int]) -> str:
     to the forwarder's destination: "established" (a 200 from
     the proxy's tailnet route), "refused" (a 407 — the proxy
     rejecting the credential itself, the one definite death),
-    or "inconclusive" (anything else: no credential to test,
-    the proxy unreachable from this process, a timeout, a
-    short or foreign response — none of it proof the
-    credential is dead). The credential itself is never
-    logged."""
+    or "inconclusive" (anything else — none of it proof the
+    credential is dead). The credential is never logged."""
     u = urllib.parse.urlparse(proxy_url or "")
     if not u.username or not u.hostname:
         return "inconclusive"
@@ -306,9 +303,8 @@ def _route_candidate(candidate: str, dest: tuple[str, int], overlay_network: str
     lease-config field) the port is the tailnet route port, while the caller's
     verbatim value carries the general-egress port, whose
     route silently closes tailnet CONNECTs — so a verbatim
-    stocking verifies (the verdict itself connects on the
-    tailnet port) yet leaves the forwarder dialing a route
-    that can never carry its traffic. A non-tailnet
+    stocking verifies yet leaves the forwarder dialing a
+    route that can never carry its traffic. A non-tailnet
     destination's candidate stands verbatim, as does an
     unparseable one (the verdict judges it)."""
     u = urllib.parse.urlparse(candidate or "")
@@ -340,7 +336,7 @@ def _carries_credential(url: str | None) -> bool:
     return bool(urllib.parse.urlparse(url or "").username)
 
 
-def refresh_pin(target: dict, env: dict | None = None) -> bool:
+def refresh_pin(target: dict, env: dict | None = None, peer_dests: tuple = ()) -> bool:
     """Restock a forwarder target's pin from the calling
     process's own HTTPS_PROXY — the refresh-on-dispatch writer.
 
@@ -351,23 +347,22 @@ def refresh_pin(target: dict, env: dict | None = None) -> bool:
     prices the candidate, not just its verdict:
 
     - A candidate carrying no credential is refused
-      outright, before any verdict: the verdict itself
-      reads a credential-less value as inconclusive ("no
-      credential to test"), so unverified it would stock
-      over — and uncredential — a live pin (the
-      specimen: a credential-less refresh
-      during an outage response displaced a credentialed
-      pin with a 43-byte bare proxy URL).
-    - A refused candidate (a 407 — the proxy rejecting
-      the credential itself, the one definite death)
-      never writes.
+      outright, before any verdict: unverified it would
+      stock over — and uncredential — a live pin (the
+      specimen: a credential-less refresh during an
+      outage displaced a credentialed pin).
     - Displacement of a credentialed pin requires an
       established verdict. An inconclusive verification
-      (the proxy unreachable from this shell, a timeout,
-      a foreign response) is not proof of death, so an
-      unproven candidate stocks only where no credential
-      stands to lose: an absent pin, or one already
-      credential-less — the poisoned pin's recovery path.
+      is not proof of death, so an unproven candidate
+      stocks only where no credential stands to lose:
+      an absent pin, or one already credential-less —
+      the poisoned pin's recovery path.
+    - An inconclusive verdict on the target's own route
+      prices the ROUTE, not the credential: that leg may
+      be closed while the host stands. With peer_dests
+      named, the candidate is priced against each in
+      turn — established on any peer proves the
+      credential and stocks; refused on any peer refuses.
 
     An empty value never lands. True when the pin already
     holds or now holds the caller's credential."""
@@ -384,6 +379,14 @@ def refresh_pin(target: dict, env: dict | None = None) -> bool:
     if candidate == _pin_value(pin):
         return True
     verdict = _connect_verdict(candidate, dest)
+    if verdict == "inconclusive":
+        for peer in peer_dests:
+            peer_verdict = _connect_verdict(candidate, tuple(peer))
+            if peer_verdict == "refused":
+                return False
+            if peer_verdict == "established":
+                verdict = "established"
+                break
     if verdict == "refused":
         return False
     if verdict != "established" and _carries_credential(_pin_value(pin)):
@@ -404,9 +407,8 @@ def _tunnel_banner_ok(target: dict) -> bool:
     """Whether the tunnel behind the target's port actually
     serves: an SSH banner read through it. A forwarder holding
     a dead credential accepts the TCP connection and then
-    resets or hangs — the port answers, the banner never
-    comes — so for a forwarder target this, not the bare port,
-    is the liveness reading."""
+    resets or hangs, so for a forwarder target this, not the
+    bare port, is the liveness reading."""
     try:
         with socket.create_connection((target["host"], int(target.get("port") or 22)), timeout=5) as s:
             s.settimeout(5)
@@ -446,19 +448,15 @@ def ensure_transport(target: dict | None) -> bool:
     the command once and waits for the port. Any other target
     is the operator's own networking — reported as it answers,
     never launched at. Success is the port answering, not the
-    launched process surviving (a second launcher losing the
-    bind race still leaves the transport up).
+    launched process surviving.
 
     A forwarder target (one carrying `fwd_pin`/`fwd_dest`) is
-    held to the tunnel-shaped bar instead: the port answering
-    is not enough — the SSH banner must read through the
-    tunnel. Port up and banner down enters the serialized
-    revival judgment (_revive): the forwarder's own state
-    record licenses a kill only when its failure has
+    held to the tunnel-shaped bar instead: the SSH banner must
+    read through the tunnel. Port up and banner down enters
+    the serialized revival judgment (_revive): the forwarder's
+    own state record licenses a kill only when its failure has
     sustained across the revival window on every credential
-    source — a caller's banner reads alone never kill, and
-    a caller that finds a revival in progress waits for its
-    outcome. Every healthy ensure restocks the pin via
+    source. Every healthy ensure restocks the pin via
     refresh_pin, and the restock gets the whole window to
     heal the running forwarder in place before any kill is
     licensed."""

@@ -103,6 +103,51 @@ def test_refresh_inconclusive_never_displaces_a_credentialed_pin(repo, tmp_path,
     assert pin.read_text() == f"HTTPS_PROXY={STALE}\n"
 
 
+def test_refresh_peer_established_stocks_when_the_target_route_is_closed(repo, tmp_path, monkeypatch):
+    """An inconclusive verdict on the target's own route
+    prices the route, not the credential: established on
+    a peer destination proves the credential and stocks,
+    so a rotated pin heals while one leg is closed."""
+    lv = lease.local_venue
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+    peer = ("10.0.0.10", 22)
+    monkeypatch.setattr(
+        lv, "_connect_verdict",
+        lambda url, dest: "established" if dest == peer else "inconclusive")
+    assert lv.refresh_pin(_fwd_target(pin), env={"HTTPS_PROXY": CAND}, peer_dests=(peer,)) is True
+    assert pin.read_text() == f"HTTPS_PROXY={CAND}\n"
+
+
+def test_refresh_peer_refused_refuses_when_the_target_route_is_closed(repo, tmp_path, monkeypatch):
+    """A 407 on any peer is the definite death: the
+    candidate never stocks, whatever the target's own
+    closed route could not say."""
+    lv = lease.local_venue
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+    peer = ("10.0.0.10", 22)
+    monkeypatch.setattr(
+        lv, "_connect_verdict",
+        lambda url, dest: "refused" if dest == peer else "inconclusive")
+    assert lv.refresh_pin(_fwd_target(pin), env={"HTTPS_PROXY": CAND}, peer_dests=(peer,)) is False
+    assert pin.read_text() == f"HTTPS_PROXY={STALE}\n"
+
+
+def test_refresh_all_peers_inconclusive_keeps_the_standing_rule(repo, tmp_path, monkeypatch):
+    """Peers that cannot judge either way change nothing:
+    an unproven candidate still cannot displace a
+    credentialed pin."""
+    lv = lease.local_venue
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+    monkeypatch.setattr(lv, "_connect_verdict", lambda url, dest: "inconclusive")
+    assert lv.refresh_pin(
+        _fwd_target(pin), env={"HTTPS_PROXY": CAND},
+        peer_dests=(("10.0.0.10", 22), ("10.0.0.11", 22))) is False
+    assert pin.read_text() == f"HTTPS_PROXY={STALE}\n"
+
+
 def test_refresh_inconclusive_stocks_over_a_credentialless_pin(repo, tmp_path, monkeypatch):
     """The poisoned pin's recovery path: where the
     standing pin carries no credential, an inconclusive
