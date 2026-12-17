@@ -85,7 +85,7 @@
     "label": "Specimen family A",
     "record": "specimen-ci/specimen-family-a/STATE.md",
     "termination_condition": "Register delivered at specimen-ci/specimen-family-a/register-*.md with a BUILD-READY or NOT verdict",
-    "venue": "local-main"
+    "venue": "fable-east"
    },
    {
     "declared_at": "2026-11-25",
@@ -94,7 +94,7 @@
     "label": "Specimen family B",
     "record": "specimen-ci/specimen-family-b/STATE.md",
     "termination_condition": "Register delivered at specimen-ci/specimen-family-b/register-*.md with a BUILD-READY or NOT verdict",
-    "venue": "local-main"
+    "venue": "fable-east"
    },
    {
     "declared_at": "2026-11-25",
@@ -103,7 +103,7 @@
     "label": "Specimen family C",
     "record": "specimen-ci/specimen-family-c/STATE.md",
     "termination_condition": "Register delivered at specimen-ci/specimen-family-c/register-*.md with a BUILD-READY or NOT verdict",
-    "venue": "local-main"
+    "venue": "fable-east"
    },
    {
     "declared_at": "2026-11-25",
@@ -112,7 +112,7 @@
     "label": "Specimen family D",
     "record": "specimen-ci/specimen-family-d/STATE.md",
     "termination_condition": "Register delivered at specimen-ci/specimen-family-d/register-*.md with a BUILD-READY or NOT verdict",
-    "venue": "local-spare"
+    "venue": "fable-south"
    },
    {
     "declared_at": "2026-11-25",
@@ -121,7 +121,7 @@
     "label": "Specimen family E",
     "record": "specimen-ci/specimen-family-e/STATE.md",
     "termination_condition": "Register delivered at specimen-ci/specimen-family-e/register-*.md with a BUILD-READY or NOT verdict",
-    "venue": "local-main"
+    "venue": "fable-east"
    },
    {
     "declared_at": "2026-11-25",
@@ -130,7 +130,7 @@
     "label": "Specimen family F",
     "record": "specimen-ci/specimen-family-f/STATE.md",
     "termination_condition": "Register delivered at specimen-ci/specimen-family-f/register-*.md with a BUILD-READY or NOT verdict",
-    "venue": "local-spare"
+    "venue": "fable-south"
    },
    {
     "declared_at": "2026-11-25",
@@ -139,7 +139,7 @@
     "label": "Specimen family G",
     "record": "specimen-ci/specimen-family-g/STATE.md",
     "termination_condition": "Register delivered at specimen-ci/specimen-family-g/register-*.md with a BUILD-READY or NOT verdict",
-    "venue": "local-main"
+    "venue": "fable-east"
    },
    {
     "declared_at": "2026-11-25",
@@ -148,7 +148,7 @@
     "label": "Specimen family H",
     "record": "specimen-ci/specimen-family-h/STATE.md",
     "termination_condition": "Register delivered at specimen-ci/specimen-family-h/register-*.md with a BUILD-READY or NOT verdict",
-    "venue": "local-main"
+    "venue": "fable-east"
    },
    {
     "declared_at": "2026-11-25",
@@ -175,7 +175,7 @@
     "label": "Specimen formation",
     "record": "specimen-ci/specimen-formation/STATE.md",
     "termination_condition": "Composed tree settles at the gate",
-    "venue": "local-main",
+    "venue": "fable-east",
     "seat": "coordinator"
    }
   ],

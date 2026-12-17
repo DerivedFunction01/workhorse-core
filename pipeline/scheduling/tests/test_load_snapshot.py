@@ -112,7 +112,7 @@ class LoadSnapshotCase(unittest.TestCase):
             "threads": {self.repo: {"label": "thread-x"}},
             "service_patterns": [], "main": None}
         self.venues = [
-            {"kind": "msi", "name": "local", "live": True,
+            {"kind": "local", "name": "main", "live": True,
              "in_flight": None},
             {"kind": "colab", "name": "solar-falcon-70",
              "live": True, "in_flight": None}]
@@ -148,7 +148,7 @@ class LoadSnapshotCase(unittest.TestCase):
         self.assertEqual(snap["processes"][1]["cpu_pct"], 0.0)
         kinds = {(v["kind"], v["name"]) for v in snap["venues"]}
         self.assertEqual(
-            kinds, {("msi", "local"), ("colab", "solar-falcon-70")})
+            kinds, {("local", "main"), ("colab", "solar-falcon-70")})
         self.assertTrue(snap["episode"]["open"])
 
     def test_write_store_ring_bounded_to_episodes(self):

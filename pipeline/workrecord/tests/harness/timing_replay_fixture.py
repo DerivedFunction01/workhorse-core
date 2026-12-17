@@ -195,7 +195,7 @@ BODIES = {
         "convert."),
     "wc-verdict-fires": (
         "Landed main 9913333 (gate wc2-gate-20261126T183524Z "
-        "green on local-main). Composition at landing: local-run "
+        "green on the main local venue). Composition at landing: local-run "
         "conflict resolved to the preflight fold; the branch's "
         "hand-rolled --caller extraction replaced by flags.get "
         "(argv-idioms RED on the first gate fire, cured on the "
@@ -211,7 +211,7 @@ BODIES = {
         "gate jobs converted (attn-fold, plancheck, registries, "
         "settings, staffing): RUN 2 blocks replaced by "
         "conditional RE-PROOF; verdict = run1 green OR re-proof "
-        "green. Verified both paths on local-main: fire 163502Z "
+        "green. Verified both paths on the main local venue: fire 163502Z "
         "ran the red path (run1 RED on a real portability "
         "untracked-ref in the bullet itself, re-proof RED, "
         "verdict red — the form caught a genuine defect in its "

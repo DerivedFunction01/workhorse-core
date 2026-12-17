@@ -34,9 +34,9 @@ trim_ns_count() {
 trim_manifest_bad() {
   local store="$1" man="$2/manifest.tsv"
   [ -f "$man" ] || { echo 0; return 0; }
-  local bad=0 mb msha mdate mside mbundle heads
+  local bad=0 mb msha mdate mface mbundle heads
   local -A heads_of=()
-  while IFS=$'\t' read -r mb msha mdate mside mbundle; do
+  while IFS=$'\t' read -r mb msha mdate mface mbundle; do
     case "$mb" in ""|\#*|branch) continue ;; esac
     [ -n "$mbundle" ] || mbundle="branches.bundle"
     if [ "$mbundle" = "namespace" ] || [ ! -f "$2/$mbundle" ]; then

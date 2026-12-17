@@ -183,7 +183,7 @@ venue_status_hits=""
 # venue var — the lease files and the sampler's state
 # files name the targets.
 VENUE_VAR="${SCHEDULER_VENUE_VAR:-$WS_ROOT/supreme-octo-robot/pipeline/venue/var}"
-venue_name_re='local-[a-z0-9-]+|Colab|MSI'
+venue_name_re='local-[a-z0-9-]+|Colab'
 if [[ -d "$VENUE_VAR" ]]; then
   # Local faces only: the local lease files, and the
   # sampler state files whose names carry no trailing

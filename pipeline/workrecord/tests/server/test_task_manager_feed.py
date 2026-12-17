@@ -54,7 +54,7 @@ PROCESS = {
     "repo": "specimen-repo", "thread": "main",
 }
 
-VENUE = {"kind": "local", "name": "msi", "live": True,
+VENUE = {"kind": "local", "name": "main", "live": True,
          "in_flight": 2}
 
 MEM = {"total_kb": 16000000, "available_kb": 4000000,

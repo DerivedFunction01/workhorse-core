@@ -68,13 +68,13 @@ class LoadVenueWatchCase(unittest.TestCase):
         watch.SNAPSHOT = self.old_snapshot
 
     def cycle(self, load1, cpus=2, at=T0,
-              fleet=("solar-falcon-70-r111",), msi_live=True):
+              fleet=("solar-falcon-70-r111",), local_live=True):
         write_jobs(self.jobs, fleet)
         sessions = watch.live_sessions(self.jobs)
         return watch.run(
             "/nonexistent", load1=load1, cpus=cpus,
             sessions=sessions, tables=self.tables, elapsed_s=3.0,
-            msi_live=msi_live, routes=self.routes,
+            local_live=local_live, routes=self.routes,
             workspace=self.workspace, at=at)
 
     def store(self):
@@ -91,7 +91,7 @@ class LoadVenueWatchCase(unittest.TestCase):
         self.assertIn("check.py", lines[0])
         self.assertIn("repo=repo-a", lines[0])
         self.assertIn("thread=thread-a", lines[0])
-        self.assertIn("msi:local", lines[0])
+        self.assertIn("local:main", lines[0])
         self.assertIn("colab:solar-falcon-70", lines[0])
         self.assertNotIn("r111", lines[0])
 
@@ -107,7 +107,7 @@ class LoadVenueWatchCase(unittest.TestCase):
             snap["processes"][0]["thread"], "thread-a")
         kinds = [(v["kind"], v["name"], v["live"])
                  for v in snap["venues"]]
-        self.assertIn(("msi", "local", True), kinds)
+        self.assertIn(("local", "main", True), kinds)
         self.assertIn(("colab", "solar-falcon-70", True), kinds)
         self.assertTrue(snap["episode"]["open"])
         self.assertEqual(snap["episode"]["opened_at"], T0)
@@ -148,12 +148,12 @@ class LoadVenueWatchCase(unittest.TestCase):
         self.assertEqual(len(lines), 1)
 
     def test_no_live_venue_still_opens_and_speaks(self):
-        code, lines = self.cycle(40.0, fleet=(), msi_live=False)
+        code, lines = self.cycle(40.0, fleet=(), local_live=False)
         self.assertEqual(code, 0)
         self.assertEqual(len(lines), 1)
         self.assertIn("live venues: none", lines[0])
         venues = self.store()["current"]["venues"]
-        self.assertEqual(venues, [{"kind": "msi", "name": "local",
+        self.assertEqual(venues, [{"kind": "local", "name": "main",
                                    "live": False,
                                    "in_flight": None}])
 
@@ -177,7 +177,7 @@ class LoadVenueWatchCase(unittest.TestCase):
         code, lines = watch.run(
             "/nonexistent", load1=8.5, cpus=2,
             sessions=["solar-falcon-70"], tables=([], []),
-            elapsed_s=3.0, msi_live=False, routes=self.routes,
+            elapsed_s=3.0, local_live=False, routes=self.routes,
             workspace=self.workspace, at=T0)
         self.assertEqual(code, 0)
         self.assertEqual(len(lines), 1)
