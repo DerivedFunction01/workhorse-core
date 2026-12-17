@@ -112,7 +112,7 @@
     "label": "Specimen family D",
     "record": "specimen-ci/specimen-family-d/STATE.md",
     "termination_condition": "Register delivered at specimen-ci/specimen-family-d/register-*.md with a BUILD-READY or NOT verdict",
-    "venue": "local-hp"
+    "venue": "local-spare"
    },
    {
     "declared_at": "2026-11-25",
@@ -130,7 +130,7 @@
     "label": "Specimen family F",
     "record": "specimen-ci/specimen-family-f/STATE.md",
     "termination_condition": "Register delivered at specimen-ci/specimen-family-f/register-*.md with a BUILD-READY or NOT verdict",
-    "venue": "local-hp"
+    "venue": "local-spare"
    },
    {
     "declared_at": "2026-11-25",
