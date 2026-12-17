@@ -3,7 +3,7 @@
 per-process CPU twice a few seconds apart, write the
 bounded snapshot store every cycle (load_snapshot.py),
 and speak on an overload episode — naming the heaviest
-processes and every live venue, MSI and Colab alike.
+processes and every live venue, local and Colab alike.
 
 Episode rule (mechanical; episode state rides in the
 snapshot store's current.episode): the threshold is
@@ -19,7 +19,7 @@ re-speak is due.
 
 Venues: Colab sessions come from the registry's
 venue-liveness entries (session_name / live_sessions,
-as before); the MSI local venue is live when its
+as before); the main local venue is live when its
 transport answers — a TCP connect to 127.0.0.1:2222,
 injectable in tests. in_flight counts are not known to
 this watch and are served as null.
@@ -84,8 +84,8 @@ ROUTES = local_test_watch.ROUTES
 LOAD_FACTOR = float(os.environ.get("LOAD_MONITOR_FACTOR", "2.0"))
 RESPEAK_SECONDS = 15 * 60
 SAMPLE_INTERVAL_S = 3.0
-MSI_HOST = "127.0.0.1"
-MSI_PORT = 2222
+LOCAL_HOST = "127.0.0.1"
+LOCAL_PORT = 2222
 
 _RUN_SUFFIX = re.compile(r"-r\d+$")
 
@@ -140,7 +140,7 @@ def live_sessions(jobs_dir):
             for name in names]
 
 
-def probe_msi(host=MSI_HOST, port=MSI_PORT, timeout=1.0):
+def probe_local(host=LOCAL_HOST, port=LOCAL_PORT, timeout=1.0):
     """True when the local venue's transport answers a
     TCP connect (the forward listening on 127.0.0.1:2222)."""
     try:
@@ -150,11 +150,11 @@ def probe_msi(host=MSI_HOST, port=MSI_PORT, timeout=1.0):
         return False
 
 
-def build_venues(sessions, msi_live):
-    """The snapshot's venue list: the MSI local venue
+def build_venues(sessions, local_live):
+    """The snapshot's venue list: the main local venue
     first, then one entry per live Colab session."""
-    venues = [{"kind": "msi", "name": "local",
-               "live": bool(msi_live), "in_flight": None}]
+    venues = [{"kind": "local", "name": "main",
+               "live": bool(local_live), "in_flight": None}]
     venues.extend(
         {"kind": "colab", "name": name, "live": True,
          "in_flight": None}
@@ -200,13 +200,13 @@ def _finding_line(snapshot):
 
 def run(proc_root, jobs_dir=None, load1=None, cpus=None,
         sessions=None, at=None, tables=None, elapsed_s=None,
-        venues=None, msi_live=None, msi_probe=None,
+        venues=None, local_live=None, local_probe=None,
         routes=None, workspace=None, snapshot_path=None,
         interval_s=None, sleep=None, at_epoch=None):
     """One cycle: returns (exit_code, report_lines). All
     inputs injectable — tests pass a fake proc root and
     jobs dir, sampled tables/values outright, or a fake
-    MSI probe. Every successful cycle writes the
+    local probe. Every successful cycle writes the
     snapshot store."""
     snapshot_path = snapshot_path or SNAPSHOT
     workspace = workspace or WORKSPACE
@@ -236,10 +236,10 @@ def run(proc_root, jobs_dir=None, load1=None, cpus=None,
         elapsed_s = SAMPLE_INTERVAL_S
     if sessions is None:
         sessions = live_sessions(jobs_dir or JOBS_DIR)
-    if msi_live is None:
-        msi_live = (msi_probe or probe_msi)()
+    if local_live is None:
+        local_live = (local_probe or probe_local)()
     if venues is None:
-        venues = build_venues(sessions, msi_live)
+        venues = build_venues(sessions, local_live)
     if routes is None:
         routes = local_test_watch.load_routes()
     at = at or now()

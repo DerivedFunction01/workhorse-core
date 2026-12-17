@@ -98,7 +98,7 @@ class GapOverviewPredicateCase(unittest.TestCase):
 
         var = self.tmp / "venue-var"
         write(
-            var / "venue-state-msi.json",
+            var / "venue-state-opal.json",
             json.dumps({"classification": "live"}),
         )
         write(
@@ -221,7 +221,7 @@ class GapOverviewPredicateCase(unittest.TestCase):
         ov = self.overview()
         sessions = {s["session"]: s for s in ov["sessions"]}
         self.assertEqual(
-            set(sessions), {"msi", "teal", "hazel"}
+            set(sessions), {"opal", "teal", "hazel"}
         )
         teal = sessions["teal"]
         self.assertEqual(teal["state"], "advancing")
@@ -242,10 +242,10 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertEqual(hazel["tenants"], 0)
         # The base fixture's state file carries no
         # sampled_at: age unknown, never stale.
-        msi = sessions["msi"]
-        self.assertIsNone(msi["sample_age_s"])
-        self.assertFalse(msi["sampler_stale"])
-        self.assertEqual(msi["tenants"], 0)
+        opal = sessions["opal"]
+        self.assertIsNone(opal["sample_age_s"])
+        self.assertFalse(opal["sampler_stale"])
+        self.assertEqual(opal["tenants"], 0)
         self.assertEqual(MOD.SAMPLER_STALE_S, 900)
 
     def test_lease_target_folds_into_the_machines_entry(self):
@@ -388,14 +388,14 @@ class GapOverviewPredicateCase(unittest.TestCase):
         conc = ov["concentration"]
         self.assertTrue(conc["concentrated"])
         self.assertEqual(conc["heavy"], ["teal"])
-        self.assertEqual(conc["empty"], ["hazel", "msi"])
+        self.assertEqual(conc["empty"], ["hazel", "opal"])
         self.assertEqual(conc["tenant_bound"], 3)
         self.assertEqual(MOD.CONCENTRATION_TENANTS, 3)
 
     def test_concentration_needs_an_empty_live_session(self):
         (self.tmp / "venue-var" / "venue-state-hazel.json").unlink()
         (self.tmp / "venue-var" / "lease-hazel.json").unlink()
-        (self.tmp / "venue-var" / "venue-state-msi.json").unlink()
+        (self.tmp / "venue-var" / "venue-state-opal.json").unlink()
         self.assertEqual(MOD.main(["--once"]), 0)
         ov = self.overview()
         conc = ov["concentration"]

@@ -229,13 +229,13 @@ cap_collect_residue_stores() {
 # concurrent pass's rewrite. Reads the caller's
 # scope: manifest, cap_dir.
 cap_read_prior_manifest() {
-  local mb msha mdate mside mbundle
+  local mb msha mdate mface mbundle
   local -A heads_of=()
   [ -f "$manifest" ] || return 0
-  while IFS=$'\t' read -r mb msha mdate mside mbundle; do
+  while IFS=$'\t' read -r mb msha mdate mface mbundle; do
     case "$mb" in ""|\#*|branch) continue ;; esac
     [ -n "$mbundle" ] || mbundle="branches.bundle"
-    prior_lines+=("$mb"$'\t'"$msha"$'\t'"$mdate"$'\t'"$mside"$'\t'"$mbundle")
+    prior_lines+=("$mb"$'\t'"$msha"$'\t'"$mdate"$'\t'"$mface"$'\t'"$mbundle")
     if [ "$mbundle" != "namespace" ] && [ -f "$cap_dir/$mbundle" ]; then
       if [ -z "${heads_of[$mbundle]:-}" ]; then
         heads_of[$mbundle]="$($GIT -C "$main_dir" bundle list-heads "$cap_dir/$mbundle" 2>/dev/null | awk '{print $1}')"
@@ -248,7 +248,7 @@ $msha
 "*) prior_file_keys["$mb|$msha"]=1 ;;
       esac
     fi
-    old_side["$mb|$msha"]="$mside"
+    old_side["$mb|$msha"]="$mface"
   done <"$manifest"
 }
 

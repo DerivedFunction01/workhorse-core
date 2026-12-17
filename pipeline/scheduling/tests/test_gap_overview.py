@@ -222,7 +222,7 @@ class GapOverviewCase(unittest.TestCase):
             + "\n",
         )
         write(
-            self.tmp / "venue-var" / "venue-state-msi.json",
+            self.tmp / "venue-var" / "venue-state-opal.json",
             json.dumps({"classification": "live"}),
         )
         os.environ.update(
@@ -340,7 +340,7 @@ class GapOverviewCase(unittest.TestCase):
             [c["id"] for c in ov["terminal_unconsumed_candidates"]],
             ["run:term"],
         )
-        self.assertEqual(ov["venues"], {"msi": "live"})
+        self.assertEqual(ov["venues"], {"opal": "live"})
         self.assertEqual(ov["attention"]["handlers"], 2)
         self.assertEqual(ov["attention"]["items_total"], 4)
         self.assertEqual(ov["attention"]["items_open"], 3)

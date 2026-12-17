@@ -264,7 +264,7 @@ export async function taskManager(): Promise<TaskManagerResult> {
         },
       ],
       venues: [
-        { kind: "msi", name: "local", live: true, in_flight: 2 },
+        { kind: "local", name: "main", live: true, in_flight: 2 },
         { kind: "colab", name: "noble-shore-15", live: true, in_flight: 3 },
       ],
       jobs: [],
