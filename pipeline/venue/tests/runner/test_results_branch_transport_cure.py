@@ -126,6 +126,52 @@ def test_publisher_census_fail_closed_without_a_list(tmp_path):
     assert BRANCH not in _heads(origin)
 
 
+def test_publisher_census_reads_the_gated_tree_plant(tmp_path):
+    """The branch-gate geometry (workhorse specimens
+    branch-gate-goals-face-20261217T153105Z and
+    siblings): the provisioned lists stand in the
+    gated tree the payload cloned (out_dir/work/tree),
+    the env names nothing, and no plant stands at the
+    session root — the cwd-relative resolution read
+    the session root alone and every push failed
+    closed on "no provisioned list stands on the
+    session" after its checks had run. Cured: the
+    census prices the gated tree's state beside the
+    session root's — a banned output is refused
+    naming the list, and a clean output lands."""
+    mods = load_pkg(tmp_path)
+    origin = _bare_origin(tmp_path, branches=("master",))
+    work = tmp_path / "session"
+    work.mkdir()
+    tree_state = work / "job-out-run-a" / "work" / "tree" / "pipeline" / "platform" / "state"
+    tree_state.mkdir(parents=True)
+    (tree_state / "denylist.txt").write_text("# planted fixture\nbanned-fixture-token\n")
+    with _env("STARTER_DENYLIST_FILE", None):
+        verdict = _push(
+            mods,
+            origin,
+            work,
+            "run-a",
+            {"check.log": b"the log mentions banned-fixture-token in passing\n"},
+            spec_extra={"denylist_binds": True},
+        )
+    assert verdict["ok"] is False
+    assert "check.log" in verdict["error"] and "denylist.txt" in verdict["error"]
+    assert "banned-fixture-token" not in verdict["error"]
+    assert BRANCH not in _heads(origin)
+    with _env("STARTER_DENYLIST_FILE", None):
+        verdict = _push(
+            mods,
+            origin,
+            work,
+            "run-a",
+            {"check.log": b"an innocent log\n"},
+            spec_extra={"denylist_binds": True},
+        )
+    assert verdict["ok"] is True, verdict
+    assert BRANCH in _heads(origin)
+
+
 def test_publisher_census_unbound_leg_pushes(tmp_path):
     """Without the binding flag the census leg does not
     stand in the push's way — the leg binds by
