@@ -62,7 +62,7 @@ class VenueTrimDispatchTests(unittest.TestCase):
         local_bin.mkdir(parents=True)
         self._write_exe(local_bin / "ssh", SSH_STUB)
         self.targets = self.tmp / "targets.txt"
-        self.targets.write_text("venue-trim 2222 local-quux\n")
+        self.targets.write_text("venue-trim 2222 local-fixture\n")
         self.script = ops / "venue_trim_dispatch.sh"
 
     @staticmethod
@@ -89,7 +89,7 @@ class VenueTrimDispatchTests(unittest.TestCase):
         proc, attempts = self.run_dispatch("flaky")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(attempts, 2)
-        self.assertIn("== venue local-quux run venue-trim-TEST1:",
+        self.assertIn("== venue local-fixture run venue-trim-TEST1:",
                       proc.stdout)
         self.assertIn("VENUE-TRIM-EXIT rc=0", proc.stdout)
 
@@ -97,7 +97,7 @@ class VenueTrimDispatchTests(unittest.TestCase):
         proc, attempts = self.run_dispatch("down")
         self.assertEqual(proc.returncode, 3)
         self.assertEqual(attempts, 2)
-        self.assertIn("VENUE-TRIM-DISPATCH-FAILED venue=local-quux",
+        self.assertIn("VENUE-TRIM-DISPATCH-FAILED venue=local-fixture",
                       proc.stdout)
         self.assertIn("dispatch-output:", proc.stdout)
         self.assertIn("transport refused", proc.stdout)
