@@ -29,6 +29,14 @@
 #      landed in the tracked sources arrives here on
 #      this cadence. A dirty tree, a non-clone, or a
 #      failed fetch is logged and left, never forced.
+#      A REWRITTEN origin (a sanitization pass and its
+#      force-push) is this leg's own act too, under the
+#      serve-resync discipline: standing modifications
+#      are byte-compared against the rewritten tip,
+#      what differs is preserved in a named hold and
+#      reported, the rest resets clean to the tip, and
+#      origin/HEAD is reset with it. No seat waits on a
+#      hand resync after a rewrite.
 #   2. PLANT REFRESH — the instance's planted machinery
 #      (the disk guard, and this keeper itself) is
 #      compared against the clone's current templates;
@@ -51,21 +59,92 @@ TPL="$SDIR/template"
 
 logk() { echo "$(date -Is) $*" >> "$KLOG"; }
 
-sync_clone() {
-  [ -d "$CLONE/.git" ] || { logk "INFO CLONE-SYNC-SKIPPED reason=not-a-clone"; return 0; }
+runtime_face() {
   # The loop's own runtime faces (its state file and the
   # logs) stand in this tree and move on every pass; they
-  # are not dirt. Anything else modified or untracked is.
-  if git -C "$CLONE" status --porcelain 2>/dev/null \
-      | grep -vE 'host-trim\.(state|log)$|host-trim-keeper\.log$' \
-      | grep -q .; then
-    logk "INFO CLONE-SYNC-SKIPPED reason=dirty-tree"
+  # are continuity, never dirt and never a hold.
+  case "$1" in
+    *host-trim.state|*host-trim.log|*host-trim-keeper.log) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+resync_to_tip() {
+  # The serve-resync discipline, mechanized: standing
+  # modifications byte-compare against the new tip —
+  # equal is discard-safe, differing is preserved in a
+  # named hold and reported — then the tree resets
+  # clean to the tip and origin/HEAD resets with it.
+  # Local-only commits are named as a hold (they stay
+  # in the clone's object store); untracked files are
+  # never touched; the runtime faces are set aside and
+  # restored across the reset.
+  local tip="$1" branch="$2" hold_dir path aside f
+  hold_dir="$SDIR/resync-holds/$(date +%Y%m%dT%H%M%SZ)"
+  aside="$SDIR/.resync-aside"
+  rm -rf "$aside"; mkdir -p "$aside"
+  for f in host-trim.state host-trim.log host-trim-keeper.log; do
+    [ -f "$SDIR/$f" ] && cp "$SDIR/$f" "$aside/$f"
+  done
+  git -C "$CLONE" status --porcelain 2>/dev/null | while IFS= read -r line; do
+    path="${line:3}"
+    case "$path" in *" -> "*) path="${path##* -> }" ;; esac
+    runtime_face "$path" && continue
+    [ -f "$CLONE/$path" ] || continue
+    if git -C "$CLONE" show "$tip:$path" 2>/dev/null | cmp -s - "$CLONE/$path"; then
+      logk "INFO RESYNC-DISCARD-SAFE name=$path"
+    else
+      mkdir -p "$hold_dir/$(dirname "$path")"
+      cp "$CLONE/$path" "$hold_dir/$path"
+      logk "INFO RESYNC-HOLD name=$path hold=$hold_dir/$path"
+    fi
+  done
+  if ! git -C "$CLONE" merge-base --is-ancestor HEAD "$tip" 2>/dev/null; then
+    logk "INFO RESYNC-HOLD commits=$(git -C "$CLONE" rev-list "$tip"..HEAD 2>/dev/null | tr '\n' ' ')"
+  fi
+  if git -C "$CLONE" reset --hard "$tip" >/dev/null 2>&1; then
+    git -C "$CLONE" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$branch" 2>/dev/null || true
+    for f in host-trim.state host-trim.log host-trim-keeper.log; do
+      [ -f "$aside/$f" ] && cp "$aside/$f" "$SDIR/$f"
+    done
+    rm -rf "$aside"
+    logk "INFO RESYNCED sha=$(git -C "$CLONE" rev-parse --short HEAD 2>/dev/null) tip=$branch"
+  else
+    logk "WARN RESYNC-FAILED tip=$branch"
+  fi
+}
+
+sync_clone() {
+  [ -d "$CLONE/.git" ] || { logk "INFO CLONE-SYNC-SKIPPED reason=not-a-clone"; return 0; }
+  local branch tip
+  branch=$(git -C "$CLONE" symbolic-ref --short HEAD 2>/dev/null || echo main)
+  if ! timeout 120 git -C "$CLONE" fetch origin >/dev/null 2>&1; then
+    logk "WARN CLONE-SYNC-FAILED reason=fetch"
     return 0
   fi
-  if timeout 120 git -C "$CLONE" pull --ff-only origin HEAD >/dev/null 2>&1; then
+  tip=$(git -C "$CLONE" rev-parse "origin/$branch" 2>/dev/null) || { logk "WARN CLONE-SYNC-FAILED reason=no-remote-tip"; return 0; }
+  if [ "$(git -C "$CLONE" rev-parse HEAD 2>/dev/null)" = "$tip" ]; then
     logk "INFO CLONE-SYNCED sha=$(git -C "$CLONE" rev-parse --short HEAD 2>/dev/null)"
+    return 0
+  fi
+  if git -C "$CLONE" merge-base --is-ancestor HEAD "$tip" 2>/dev/null; then
+    # Fast-forward stands open: a clean tree pulls; a
+    # tree with standing modifications takes the same
+    # byte-compare discipline as a rewrite.
+    if git -C "$CLONE" status --porcelain 2>/dev/null \
+        | grep -vE 'host-trim\.(state|log)$|host-trim-keeper\.log$' \
+        | grep -q .; then
+      resync_to_tip "$tip" "$branch"
+    elif timeout 120 git -C "$CLONE" pull --ff-only origin HEAD >/dev/null 2>&1; then
+      logk "INFO CLONE-SYNCED sha=$(git -C "$CLONE" rev-parse --short HEAD 2>/dev/null)"
+    else
+      logk "WARN CLONE-SYNC-FAILED reason=pull"
+    fi
   else
-    logk "WARN CLONE-SYNC-FAILED"
+    # No ancestry either way the ff form can use: the
+    # origin history was rewritten (or this clone
+    # carries local commits). The resync act decides.
+    resync_to_tip "$tip" "$branch"
   fi
 }
 
