@@ -399,6 +399,6 @@ def test_suspended_programme_run_reports_reap_suspended_and_never_executes(tmp_p
 
 def test_colab_state_sessions_skips_locals_and_the_aggregate(tmp_path):
     ca = load_colab_actuate(tmp_path)
-    for name in ("local-main", "local-hp", "colab", "sess-1", "sess-2"):
+    for name in ("local-main", "local-aux", "colab", "sess-1", "sess-2"):
         (tmp_path / f"venue-state-{name}.json").write_text("{}")
-    assert ca.colab_state_sessions(tmp_path, {"local-main", "local-hp"}) == ["sess-1", "sess-2"]
+    assert ca.colab_state_sessions(tmp_path, {"local-main", "local-aux"}) == ["sess-1", "sess-2"]

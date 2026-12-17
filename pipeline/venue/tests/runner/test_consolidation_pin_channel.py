@@ -215,7 +215,7 @@ def test_channel_stall_face_convicts_and_refuses_by_name(tmp_path):
 
 def test_channel_pid_face_at_capacity_convicts(tmp_path):
     """The local form: a pid face at capacity (the
-    hp-envy exhaustion wave's face) convicts the local
+    local-aux exhaustion wave's face) convicts the local
     channel."""
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-local", {"open": {}, "pids_current": 4096,

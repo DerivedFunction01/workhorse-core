@@ -363,7 +363,7 @@ containers_face() {
   # service standing alone never reads up. Other
   # services never convict the stack — a member exiting
   # between passes restart-cycled the liveness leg
-  # unboundedly on the every-service form (hp-envy,
+  # unboundedly on the every-service form (local-aux,
   # 2026-12-14); their state rides the degraded face.
   local d; d=$(distro)
   [ -n "$d" ] || { echo "down"; return; }

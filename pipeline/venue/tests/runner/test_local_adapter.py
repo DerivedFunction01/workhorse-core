@@ -54,7 +54,7 @@ class FakeVenue:
 
     def shape_target(self, repo, shape_id):
         if self.bound is not None and shape_id == "local":
-            return ({"id": "local"}, "msi-hx18", self.bound)
+            return ({"id": "local"}, "local-main", self.bound)
         return (None, None, None)
 
     def probe(self, repo, now_dt=None, target_id=None, shape=None):
@@ -79,28 +79,28 @@ class FakeVenue:
 
 def test_resolve_carried_target_resolves_directly():
     mod = load_adapter()
-    fake = FakeVenue(targets={"msi-hx18": CARRIED}, bound=BOUND)
-    rec = {"target": "msi-hx18", "shape": "local"}
+    fake = FakeVenue(targets={"local-main": CARRIED}, bound=BOUND)
+    rec = {"target": "local-main", "shape": "local"}
     assert mod.resolve_target(REPO, rec, venue=fake) is CARRIED
 
 
 def test_resolve_unresolvable_carried_id_falls_through_to_shape_binding():
     mod = load_adapter()
-    fake = FakeVenue(targets={"msi-hx18": CARRIED}, bound=BOUND)
+    fake = FakeVenue(targets={"local-main": CARRIED}, bound=BOUND)
     rec = {"target": "local", "shape": "local"}
     assert mod.resolve_target(REPO, rec, venue=fake) is BOUND
 
 
 def test_resolve_unresolvable_carried_id_falls_through_to_sole_target():
     mod = load_adapter()
-    fake = FakeVenue(targets={"msi-hx18": SOLE}, bound=None)
+    fake = FakeVenue(targets={"local-main": SOLE}, bound=None)
     rec = {"target": "local", "shape": "retired-shape"}
     assert mod.resolve_target(REPO, rec, venue=fake) is SOLE
 
 
 def test_resolve_record_without_target_uses_shape_binding():
     mod = load_adapter()
-    fake = FakeVenue(targets={"msi-hx18": CARRIED}, bound=BOUND)
+    fake = FakeVenue(targets={"local-main": CARRIED}, bound=BOUND)
     assert mod.resolve_target(REPO, {"shape": "local"}, venue=fake) is BOUND
 
 
@@ -601,8 +601,8 @@ def test_confirm_launch_footprint_reads_root_pid(monkeypatch):
     fake = FakeSSH()
     fake.script["upload"] = [(0, b"KIND=footprint\nPID=4242\n", b"")]
     monkeypatch.setattr(mod, "_ssh", fake)
-    adapter = mod.LocalAdapter(repo=REPO, venue=FakeVenue(targets={"msi-hx18": TARGET}, bound=None))
-    out = adapter.confirm_launch({"run_id": "job-20261129T000000Z", "target": "msi-hx18"})
+    adapter = mod.LocalAdapter(repo=REPO, venue=FakeVenue(targets={"local-main": TARGET}, bound=None))
+    out = adapter.confirm_launch({"run_id": "job-20261129T000000Z", "target": "local-main"})
     assert out == {"verdict": "footprint", "root_pid": 4242}
 
 
@@ -611,8 +611,8 @@ def test_confirm_launch_absent_and_unknown(monkeypatch):
     fake = FakeSSH()
     fake.script["upload"] = [(0, b"KIND=absent\n", b"")]
     monkeypatch.setattr(mod, "_ssh", fake)
-    adapter = mod.LocalAdapter(repo=REPO, venue=FakeVenue(targets={"msi-hx18": TARGET}, bound=None))
-    rec = {"run_id": "job-20261129T000000Z", "target": "msi-hx18"}
+    adapter = mod.LocalAdapter(repo=REPO, venue=FakeVenue(targets={"local-main": TARGET}, bound=None))
+    rec = {"run_id": "job-20261129T000000Z", "target": "local-main"}
     assert adapter.confirm_launch(rec) == {"verdict": "absent", "root_pid": None}
     fake.script["upload"] = [(1, b"", b"boom")]
     assert adapter.confirm_launch(rec) == {"verdict": "unknown", "root_pid": None}

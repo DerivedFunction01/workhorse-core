@@ -350,7 +350,7 @@ def test_p2c_require_shape_excludes_other_shapes_before_the_choice(tmp_path):
     var, runs = _roots(tmp_path)
     _liveness(var, "local-one", {"open": {}}, age_s=30)
     _liveness(var, "sess-highram", {"open": {}}, age_s=30)
-    _lease(var, "local-one", "local-hp")
+    _lease(var, "local-one", "local-aux")
     _lease(var, "sess-highram", "cpu-highram")
     for i in range(3):
         _run(runs, f"other-{i}", "sess-highram", "running")
@@ -363,7 +363,7 @@ def test_p2c_require_shape_excludes_other_shapes_before_the_choice(tmp_path):
 def test_p2c_require_shape_none_when_no_candidate_carries_it(tmp_path):
     var, runs = _roots(tmp_path)
     _liveness(var, "local-one", {"open": {}}, age_s=30)
-    _lease(var, "local-one", "local-hp")
+    _lease(var, "local-one", "local-aux")
     choice = rc.choose_session(var_dir=var, runs_dir=runs, now=NOW,
                                require_shape="cpu-highram")
     assert choice is None

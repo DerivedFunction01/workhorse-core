@@ -94,7 +94,7 @@ stamp=$(date -Is)
 # stop: a stop on the budget alone fired every pass
 # against a shared backend file charged to one instance,
 # and nothing in this guard ever started the venue back
-# (hp-envy, 2026-12-14: the venue-host stopped gracefully
+# (local-aux, 2026-12-14: the venue-host stopped gracefully
 # on this cron's cadence all day, the trim loop restarting
 # it into the next stop). Where the host read does not
 # stand (no drvfs mount), the budget form governs alone.

@@ -31,7 +31,7 @@ def _write_job(jobs, name, timeout_s=300):
             {
                 "script": "run.sh",
                 "caller": "workhorse",
-                "shape": "local-hp",
+                "shape": "local-compact",
                 "timeout_s": timeout_s,
             }
         ),
@@ -69,7 +69,7 @@ def _fixture(tmp_path, monkeypatch, spec):
         "acquire_local",
         lambda repo, shape, caller, hours: {
             "action": "created",
-            "record": {"session": "local-hp", "target": "machine"},
+            "record": {"session": "local-aux", "target": "machine"},
         },
     )
     monkeypatch.setattr(mod, "_record_target", lambda rec: TARGET)
@@ -90,7 +90,7 @@ def _fixture(tmp_path, monkeypatch, spec):
 
 
 SPEC = {
-    "shape": "local-hp",
+    "shape": "local-compact",
     "jobs": [
         "job-a",
         {"name": "job-b", "connections": 5, "threads_per_connection": 39},

@@ -479,7 +479,7 @@ def test_capacity_declared_fallback_when_live_unreadable():
     # fallback for a local-class shape the table does not
     # carry, basis "fallback", never as a standing budget.
     assert vs.effective_pids_capacity({"pids_max": None}, "local") == 4096
-    assert vs.effective_pids_capacity({"pids_max": None}, "local-hp") == 4096
+    assert vs.effective_pids_capacity({"pids_max": None}, "local-compact") == 4096
     assert vs.effective_pids_capacity({"pids_max": None}, "unknown-shape") is None
     assert vs.effective_pids_capacity({"pids_max": None}) is None
     assert vs.pids_capacity_face({"pids_max": 2048}, "local") == {

@@ -91,11 +91,11 @@ _NAME_SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 # standing local venue is budgeted against.
 TEMPLATE_LOCAL_PIDS = 4096
 FALLBACK_LOCAL_PIDS = 1024
-LOCAL_SHAPES = ("local", "local-hp")
+LOCAL_SHAPES = ("local", "local-compact")
 
 DECLARED_CAPACITY = {
     "local": {"cores": 16, "pids": TEMPLATE_LOCAL_PIDS},
-    "local-hp": {"cores": 8, "pids": TEMPLATE_LOCAL_PIDS},
+    "local-compact": {"cores": 8, "pids": TEMPLATE_LOCAL_PIDS},
 }
 
 DEFAULT_FRACTION = 0.75

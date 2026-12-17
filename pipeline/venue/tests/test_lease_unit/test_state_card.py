@@ -148,21 +148,21 @@ def test_card_acquired_label_is_null_without_a_parseable_stamp():
 
 def test_card_for_a_local_lease_disables_adopt_by_venue():
     entry = _entry(
-        session="local-hp", venue="local", target="host-b",
-        shape="local-hp", rate_cu_per_hour=None,
+        session="local-aux", venue="local", target="host-b",
+        shape="local-compact", rate_cu_per_hour=None,
         caller="workhorse", budget_at_acquire=None,
         last_pulse_result=None)
     entry["keepalive_heartbeat_age_s"] = None
     card = _card_mod.lease_card(
         entry,
         _card_mod.spec_index([_spec(
-            id="local-hp", venue="local", label="Local HP",
+            id="local-aux", venue="local", label="Local Aux",
             high_mem=False, rate_cu_per_hour=None)]),
         grant_active_now=False, now_dt=NOW)
     assert card["venue"] == "local"
     assert card["venue_label"] == "Local"
     assert card["target"] == "host-b"
-    assert card["display_name"] == "Local Hp"
+    assert card["display_name"] == "Local Aux"
     assert card["rate_label"] == "Cost unconfirmed"
     assert card["diagnostics"] is None
     caps = card["capabilities"]
@@ -215,10 +215,10 @@ def test_state_build_serves_the_card_for_a_colab_lease(repo):
 
 def test_state_build_serves_the_card_for_a_local_lease(repo):
     lease.save_record(repo, {
-        "session": "local-hp",
+        "session": "local-aux",
         "venue": "local",
         "target": "host-b",
-        "shape": "local-hp",
+        "shape": "local-compact",
         "shape_spec": {"gpu": None, "tpu": None, "high_mem": False},
         "rate_cu_per_hour": None,
         "caller": "workhorse",
@@ -228,7 +228,7 @@ def test_state_build_serves_the_card_for_a_local_lease(repo):
         "last_used_at": "2026-10-29T08:46:55+00:00",
         "jobs": [],
     })
-    entry = _portion_entry(repo, make_extend_stub([]), "local-hp")
+    entry = _portion_entry(repo, make_extend_stub([]), "local-aux")
     card = entry["card"]
     assert card["venue"] == "local"
     assert card["venue_label"] == "Local"
