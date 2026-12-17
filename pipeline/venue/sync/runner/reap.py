@@ -175,22 +175,34 @@ RESULTS_PUSH_SOURCE = '''def _results_push(spec):
         # staged outputs scan against the provisioned
         # lists as they stand on the session — the
         # planted file the env names, else the platform
-        # state under the session root. A hit refuses
-        # the push, naming the file and the list, never
-        # the literal; a binding leg with no list
-        # standing refuses too (fail-closed, the
-        # workhorse form). The scan reads the staged
-        # bytes (what would land) on the gate
-        # matcher's substring+casefold semantics.
+        # state under either home a plant stands in on
+        # the session: the session root (the job-level
+        # plant) or the gated tree the payload cloned
+        # (out_dir/work/tree — the branch-gate form's
+        # plant, priced from the out dir this push
+        # already resolved, never from this process's
+        # cwd, which is the session root only by the
+        # wrapper's geometry and names neither tree).
+        # A hit refuses the push, naming the file and
+        # the list, never the literal; a binding leg
+        # with no list standing refuses too
+        # (fail-closed, the workhorse form). The scan
+        # reads the staged bytes (what would land) on
+        # the gate matcher's substring+casefold
+        # semantics.
         if spec.get("denylist_binds"):
             lists = []
             candidates = []
             named = os.environ.get("STARTER_DENYLIST_FILE")
             if named:
                 candidates.append(("denylist.txt", named))
-            state_dir = os.path.join(os.getcwd(), "pipeline", "platform", "state")
-            candidates.append(("denylist.txt", os.path.join(state_dir, "denylist.txt")))
-            candidates.append(("denylist.repo.txt", os.path.join(state_dir, "denylist.repo.txt")))
+            state_dirs = [
+                os.path.join(os.getcwd(), "pipeline", "platform", "state"),
+                os.path.join(out_dir, "work", "tree", "pipeline", "platform", "state"),
+            ]
+            for state_dir in state_dirs:
+                candidates.append(("denylist.txt", os.path.join(state_dir, "denylist.txt")))
+                candidates.append(("denylist.repo.txt", os.path.join(state_dir, "denylist.repo.txt")))
             seen_paths = set()
             for label, path in candidates:
                 if path in seen_paths:
@@ -204,7 +216,7 @@ RESULTS_PUSH_SOURCE = '''def _results_push(spec):
                 except OSError:
                     continue
             if not lists:
-                raise RuntimeError("results denylist: the destination binds the denylist leg but no provisioned list stands on the session (STARTER_DENYLIST_FILE or pipeline/platform/state) — the push does not land unscanned")
+                raise RuntimeError("results denylist: the destination binds the denylist leg but no provisioned list stands on the session (STARTER_DENYLIST_FILE, the session root's pipeline/platform/state, or the gated tree's) — the push does not land unscanned")
             def _scan_hit(name):
                 if name in staged:
                     lines = staged[name].decode("latin-1").splitlines()
