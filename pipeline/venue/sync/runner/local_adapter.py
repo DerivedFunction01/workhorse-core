@@ -671,7 +671,7 @@ class LocalAdapter:
                         int(surrogate["port"]),
                         pin_files=[
                             Path.home() / "workspace" / ".local-fwd.env",
-                            Path.home() / "workspace" / ".local-fwd-hp-envy.env",
+                            Path.home() / "workspace" / ".local-fwd-local-aux.env",
                         ],
                     )
                     if prox:

@@ -24,7 +24,7 @@ def test_declared_capacities_are_the_two_local_shapes():
         "pids": 4096,
         "pids_basis": "declared",
     }
-    assert env.declared_capacity("local-hp") == {
+    assert env.declared_capacity("local-compact") == {
         "cores": 8,
         "pids": 4096,
         "pids_basis": "declared",
@@ -76,7 +76,7 @@ def test_divide_default_burst_prices_one_worker_at_these_shares():
         5: [135, 135, 134, 134, 134],
         6: [112, 112, 112, 112, 112, 112],
     }
-    for shape, cores in (("local", 16), ("local-hp", 8)):
+    for shape, cores in (("local", 16), ("local-compact", 8)):
         # A fabricated 1024 ceiling: the division arithmetic
         # pins stand on their own numbers, not on whatever
         # the declared-capacity table currently carries.
@@ -145,7 +145,7 @@ def test_envelope_error_accepts_plain_and_object_entries():
     assert (
         env.envelope_error(
             {
-                "shape": "local-hp",
+                "shape": "local-compact",
                 "jobs": [{"name": "a", "connections": 5, "threads_per_connection": 39}],
                 "fraction": 0.5,
                 "burst_per_worker": 100,

@@ -46,7 +46,7 @@ TEMPLATE_LOCAL_PIDS = 4096
 FALLBACK_LOCAL_PIDS = 1024
 DEFAULT_PIDS_BY_SHAPE = {
     "local": TEMPLATE_LOCAL_PIDS,
-    "local-hp": TEMPLATE_LOCAL_PIDS,
+    "local-compact": TEMPLATE_LOCAL_PIDS,
 }
 
 # Byte bound on a venue's retained sample log. An append rides

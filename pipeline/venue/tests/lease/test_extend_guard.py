@@ -209,11 +209,11 @@ def test_guard_treats_lease_normally_after_operator_extend(tmp_path, monkeypatch
 # --- local-venue leases: the probe is the state reading ---
 
 
-def _craft_local(repo, session="local-hp-1", *, deadline_m=30, last_used_h=0):
+def _craft_local(repo, session="local-aux-1", *, deadline_m=30, last_used_h=0):
     """A local-venue lease record, in the shape acquire_local
     writes: venue/target stamped, no rate (the venue kind is
     budget-less), no Colab session behind it."""
-    rec = {"session": session, "venue": "local", "target": "host-b", "shape": "local-hp", "shape_spec": {"gpu": None, "tpu": None, "high_mem": False}, "rate_cu_per_hour": None, "caller": "workhorse", "account": "primary", "deadline": (PNOW + timedelta(minutes=deadline_m)).isoformat(), "acquired_at": (PNOW - timedelta(hours=8)).isoformat(), "last_used_at": (PNOW - timedelta(hours=last_used_h)).isoformat(), "jobs": []}
+    rec = {"session": session, "venue": "local", "target": "host-b", "shape": "local-compact", "shape_spec": {"gpu": None, "tpu": None, "high_mem": False}, "rate_cu_per_hour": None, "caller": "workhorse", "account": "primary", "deadline": (PNOW + timedelta(minutes=deadline_m)).isoformat(), "acquired_at": (PNOW - timedelta(hours=8)).isoformat(), "last_used_at": (PNOW - timedelta(hours=last_used_h)).isoformat(), "jobs": []}
     (repo / "var" / f"lease-{session}.json").write_text(json.dumps(rec))
     return rec
 
