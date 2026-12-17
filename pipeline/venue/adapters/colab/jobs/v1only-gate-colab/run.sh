@@ -12,7 +12,7 @@ SHA="STAMP_REQUIRED"
 # firing seat from the untracked repos registry. No tracked file names
 # a target repo, so the clone source rides the stamp, never a literal.
 CLONE_URL="STAMP_REQUIRED"
-DENYLIST_SHA256="4060246b846edd1e8405f9340454b37629765cb5f05504552870337b5980b83f"
+DENYLIST_SHA256="b1ca960e333d0a85ea46494d0507c584c35ba10daf4730b27ca1ccc07f283a89"
 OUT="$(readlink -f "${SHELL_JOB_OUT:?SHELL_JOB_OUT unset}")"
 WORK="$OUT/work"
 mkdir -p "$WORK"
