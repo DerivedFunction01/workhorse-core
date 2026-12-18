@@ -182,7 +182,7 @@ venue_status_hits=""
 # target name resolved at run time from the untracked
 # venue var — the lease files and the sampler's state
 # files name the targets.
-VENUE_VAR="${SCHEDULER_VENUE_VAR:-$WS_ROOT/supreme-octo-robot/pipeline/venue/var}"
+VENUE_VAR="${SCHEDULER_VENUE_VAR:-$(dirname "$SCHED_REPO_ROOT")/venue/var}"
 venue_name_re='local-[a-z0-9-]+|Colab'
 if [[ -d "$VENUE_VAR" ]]; then
   # Local faces only: the local lease files, and the
