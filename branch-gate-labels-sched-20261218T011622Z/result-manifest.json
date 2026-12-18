@@ -1,0 +1,19 @@
+{
+  "files": [
+    {
+      "path": "gate.md",
+      "sha256": "70838d2bad8bef05b3e0fe784cba9c92c2e347746f039228bc847418286acabe",
+      "bytes": 2447
+    },
+    {
+      "path": "check.log",
+      "sha256": "1d1cb9f970e4e86a5017c2cd0c074e9ab1be28b5af1b07ed841d4e01dbc15094",
+      "bytes": 79266
+    },
+    {
+      "path": "gate-heartbeat.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  ]
+}
