@@ -1,0 +1,544 @@
+=== check.py pipeline/scheduling ===
+
+##### package: scheduling (pipeline/scheduling)
+== portability gate (tracked files reference nothing outside this repo)
+denylist/personal-literal: ops/watches/memory_watchdog_check.sh:185 (content withheld)
+denylist: 1 finding(s)
+portability: ok (232 files scanned)
+-- FAIL: portability gate (tracked files reference nothing outside this repo)
+== paths discipline
+paths: note - pipeline/scheduling/bin/harness:85: root-climb (declared: single-file venue client: carries alone to any venue, so it bootstraps its in-tree state root from its own location)
+paths: note - pipeline/scheduling/bin/harness:155: root-climb (declared: single-file venue client: carries alone to any venue, so it bootstraps its in-tree state root from its own location)
+paths: note - pipeline/scheduling/bin/harness:248: root-climb (declared: single-file venue client: carries alone to any venue, so it bootstraps its in-tree state root from its own location)
+paths: note - pipeline/scheduling/bin/harness:429: root-climb (declared: single-file venue client: carries alone to any venue, so it bootstraps its in-tree state root from its own location)
+paths: note - pipeline/scheduling/tests/__init__.py:13: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/__init__.py:14: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/gap_overview_fixtures.py:8: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/gap_overview_fixtures.py:9: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/helpers.py:9: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/helpers.py:10: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_agent_admission.py:29: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_agent_admission.py:30: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_bridge_wake.py:8: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_bridge_wake.py:9: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_cardwatch_entry.py:20: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_cardwatch_entry.py:21: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_cardwatch_entry.py:28: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_cardwatch_entry.py:29: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_catalog.py:18: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_catalog.py:19: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_connector.py:11: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_connector.py:12: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_cure_delivery.py:23: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_cure_delivery.py:24: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_decision_actuate.py:21: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_decision_actuate.py:22: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_decision_contracts.py:24: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_decision_contracts.py:25: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_derivative_watcher.py:18: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_derivative_watcher.py:19: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_firetime_seam.py:43: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_firetime_seam.py:44: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_flap_probe.py:14: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_flap_probe.py:15: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_gap_actuate.py:21: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_gap_actuate.py:22: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_gap_actuate_candidacy.py:27: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_gap_actuate_candidacy.py:28: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_gap_actuate_held_live.py:23: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_gap_actuate_held_live.py:24: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_gap_consolidation_lane_e.py:29: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_gap_consolidation_lane_e.py:30: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_keeper_poller.py:25: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_keeper_poller.py:26: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_local_test_watch_standalone.py:19: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_local_test_watch_standalone.py:20: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_ops.py:15: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_ops.py:16: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_ops.py:218: cwd-root (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_ops_client.py:21: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_ops_client.py:22: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_ops_token.py:26: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_ops_token.py:27: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_portability_scan.py:10: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_portability_scan.py:11: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_proof_run.py:17: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_proof_run.py:18: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_register_rollup.py:13: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_register_rollup.py:14: root-climb (declared: test fixture location (census class (d)))24 valid entries, 0 invalid
+OVERLAY-ABSENT: foreign-census: escalate_body bodies/foreign-census.md (live overlay absent in this checkout)
+OVERLAY-ABSENT: stale-mockup-cleanup: escalate_body bodies/stale-mockup-cleanup.md (live overlay absent in this checkout)
+OVERLAY-ABSENT: venue-extend-guard: escalate_body bodies/venue-extend-guard.md (live overlay absent in this checkout)
+OVERLAY-ABSENT: workbench-viewer-doctor: escalate_body bodies/workbench-viewer-doctor.md (live overlay absent in this checkout)
+4 overlay-absent body reference(s) — the live overlay (bodies/) is not present in this checkout
+catalog v1: 21 classified rows, 14 adoptable entries, 0 invalid
+card-watch                                   scripted every 15m          none                                   wake/day   0.00  
+colab-store-prune                            scripted every 15m          none                                   wake/day   0.00  
+decision-actuate                             scripted every 5m           goal:15-minute-gap-closure-sweep       wake/day   0.00  
+file-registry-check                          scripted every 5m           none                                   wake/day   0.00  
+flap-watch                                   scripted every 5m           none                                   wake/day   0.00  
+foreign-census                               scripted every 1h           none                                   wake/day   0.00  OVERLAY-ABSENT escalate_body: bodies/foreign-census.md
+formation-clone-sweep                        scripted every 15m          goal:workhorse-superapp-build          wake/day   0.00  
+gap-actuate                                  scripted every 5m           goal:15-minute-gap-closure-sweep       wake/day   0.00  
+gap-overview                                 scripted every 5m           goal:15-minute-gap-closure-sweep       wake/day   0.00  
+load-monitor                                 scripted every 1m           none                                   wake/day   0.00  
+local-test-watch                             scripted every 1m           none                                   wake/day   0.00  
+restart-reconcile                            scripted every 5m           none                                   wake/day   0.00  
+stale-mockup-cleanup                         scripted daily 07:00        none                                   wake/day   0.00  OVERLAY-ABSENT escalate_body: bodies/stale-mockup-cleanup.md
+storage-watch                                scripted every 15m          none                                   wake/day   0.00  
+venue-cli-guard                              scripted every 5m           goal:multi-venue-multi-account-venue-runner wake/day   0.00  
+venue-extend-guard                           scripted every 30m          none                                   wake/day   0.00  OVERLAY-ABSENT escalate_body: bodies/venue-extend-guard.md
+venue-runner-transient-restore               scripted every 5m           none                                   wake/day   0.00  
+venue-state-actuate                          scripted every 5m           goal:multi-venue-multi-account-venue-runner wake/day   0.00  
+venue-state-sampler                          scripted every 2m           goal:multi-venue-multi-account-venue-runner wake/day   0.00  
+venue-trim-hourly                            scripted every 1h           goal:workhorse-superapp-build          wake/day   0.00  
+vm-restart-detector                          scripted every 5m           none                                   wake/day   0.00  
+workbench-viewer-doctor                      scripted every 15m          goal:workbench-viewer-server           wake/day   0.00  OVERLAY-ABSENT escalate_body: bodies/workbench-viewer-doctor.md
+worktree-trim-deep                           scripted every 12h          goal:workhorse-superapp-build          wake/day   0.00  
+worktree-trim-hourly                         scripted every 1h           goal:workhorse-superapp-build          wake/day   0.00  
+24 entries; expected steady-state main-thread wake-ups/day: 0.0
+4 overlay-absent body reference(s) — the live overlay (bodies/) is not present in this checkout
+
+paths: note - pipeline/scheduling/tests/test_restart_reconcile.py:8: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_restart_reconcile.py:9: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_restart_reconcile.py:15: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_sched_exec_argv.py:16: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_sched_exec_argv.py:17: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_sched_flap.py:12: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_sched_flap.py:13: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_scheduler_port_resolution.py:24: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_scheduler_port_resolution.py:25: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_serve_resync.py:19: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_serve_resync.py:20: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_serving_s8.py:23: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_serving_s8.py:24: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_storage_watch.py:21: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_storage_watch.py:22: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_venue_cli_guard.py:22: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_venue_cli_guard.py:23: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_venue_trim_dispatch.py:21: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_venue_trim_dispatch.py:22: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_vm_boot_check.py:23: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_vm_boot_check.py:24: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_watchdog.py:21: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_watchdog.py:22: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim.py:37: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim.py:38: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim_discovery.py:21: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim_discovery.py:22: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim_discovery.py:23: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim_discovery.py:35: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim_discovery.py:36: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim_drain.py:18: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim_drain.py:19: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim_sweep.py:39: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim_sweep.py:40: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim_venue.py:20: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tests/test_worktree_trim_venue.py:21: root-climb (declared: test fixture location (census class (d)))
+paths: note - pipeline/scheduling/tooling/ops_http_roundtrip.py:34: root-climb (declared: live tooling check location (the tooling layer module locates its package root from its own file, on the suites fixture form))
+paths: note - pipeline/scheduling/tooling/ops_http_roundtrip.py:35: root-climb (declared: live tooling check location (the tooling layer module locates its package root from its own file, on the suites fixture form))
+paths-discipline: ok
+-- PASS: paths discipline
+== sched validate
+==> /usr/bin/python3 bin/sched validate
+-- PASS: sched validate
+== sched census
+==> /usr/bin/python3 bin/sched census
+-- PASS: sched census
+== test suite
+==> no tests affected by the changes
+-- PASS: test suite
+== date uniqueness
+date-uniqueness: note - pipeline/scheduling/ops/timestamps.py:16: now-copy (declared: home: scheduling ops (the watches' shared Z-stamp clock, bound by path like ops/paths))
+date-uniqueness: ok (151 files scanned)
+-- PASS: date uniqueness
+
+##### repo (folder census)
+== folder census (tracked files per folder; warn 16, fail 24)
+folder-census: pipeline/venue/tests/runner: 104 files (family: test modules)
+folder-census: pipeline/venue/sync/runner: 84 files (family: runner core modules)
+folder-census: pipeline/scheduling/tests: 76 files (family: test modules)
+folder-census: pipeline/attention/tests/fixtures/venue-results/runs: 69 files (family: test fixtures)
+folder-census: pipeline/venue/tests/test_lease_unit: 44 files (family: test fixtures)
+folder-census: contracts/fixtures: 38 files (family: fixtures)
+folder-census: pipeline/gate: 29 files (family: gate scanners)
+folder-census: pipeline/scheduling/examples/registry: 29 files (family: registry examples)
+folder-census: pipeline/attention/tests: 27 files (family: test modules)
+folder-census: pipeline/scheduling/jobs: 25 files (family: registry entries)
+folder-census: pipeline/gate/tests: 24 files (family: test modules)
+folder-census: pipeline/platform/tests: 24 files (family: test modules)
+folder-census: pipeline/venue/bin: 24 files (family: bin scripts)
+folder-census: pipeline/workrecord/tests/harness: 24 files (family: test modules)
+folder-census: pipeline/workrecord/tests/lib: 24 files (family: test modules)
+folder-census: WARN pipeline/workrecord/tests/server: 22 files (fail at 24)
+folder-census: WARN pipeline/attention/services/measure: 20 files (fail at 24)
+folder-census: WARN pipeline/venue/tests/test_runner_fake: 20 files (fail at 24)
+folder-census: contracts/schemas: 19 files (family: schemas)
+folder-census: WARN pipeline/venue/sync: 19 files (fail at 24)
+folder-census: WARN pipeline/workrecord/server: 19 files (fail at 24)
+folder-census: WARN apps/workbench/frontend/src/lib/liveAdapter: 18 files (fail at 24)
+folder-census: WARN pipeline/workrecord/tests/fixtures/plan-check: 18 files (fail at 24)
+folder-census: WARN apps/workbench/frontend/src/sections: 17 files (fail at 24)
+folder-census: contracts: 17 files (family: contract documents)
+folder-census: WARN pipeline/platform/ops: 17 files (fail at 24)
+folder-census: WARN pipeline/attention: 16 files (fail at 24)
+folder-census: WARN pipeline/scheduling/bin: 16 files (fail at 24)
+
+##### repo (line cap)
+== repo line cap (tracked code files; cap 800, band 700)
+line-cap: BAND pipeline/venue/sync/runner/claims.py: 800 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/venue/sync/runner/dispatch.py: 799 lines (cap 800; decompose along real seams — growth past the committed count is a finding)<unknown>:19: SyntaxWarning: invalid escape sequence '\$'
+
+line-cap: BAND pipeline/evaluation/repos.py: 796 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/scheduling/ops/trim/trim_branchcap.sh: 796 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/venue/sync/runner/records.py: 792 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND apps/runner/frontend/src/venue/adapter/mock-projections.ts: 787 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/venue/sync/runner/results_form.py: 786 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/venue/sync/runner/local_adapter.py: 784 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/venue/sync/runner/sweep.py: 782 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/platform/ops/publish_proof.py: 781 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND apps/scheduler/frontend/src/mock/seeds.ts: 767 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND apps/workbench/frontend/src/sections/Mockups.tsx: 764 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/venue/adapters/local/host-trim.sh: 757 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/workrecord/server/serving.py: 757 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/venue/adapters/colab/snippets/lease/bridge_agent.py: 754 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/venue/sync/runner/routecheck.py: 752 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND apps/workbench/frontend/src/sections/Goals.tsx: 747 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/venue/sync/lease/lifecycle/lifecycle.py: 746 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND apps/runner/frontend/src/venue/adapter/mock.ts: 744 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/scheduling/ops/watches/local_test_watch.py: 742 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND skills/ppt_design/pptx_stdlib/core/build.py: 742 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/venue/sync/lease/state/state.py: 741 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND artifact/client/src/views/attention/settings-sections.tsx: 740 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND apps/scheduler/frontend/src/live/live-adapter.ts: 739 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/workrecord/server/feeds.py: 730 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/evaluation/diffs/builders.py: 722 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/venue/sync/runner/colab_actuate.py: 719 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/attention/services/measure/lanes.py: 714 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/scheduling/ops/server-care/restart_reconcile.py: 714 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND artifact/client/src/views/workbench/sections/plans/ChangesPanel.tsx: 712 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/attention/server.py: 711 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND pipeline/scheduling/server/registry.py: 701 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-cap: BAND apps/runner/frontend/src/venue/live-adapter/adapter.ts: 700 lines (cap 800; decompose along real seams — growth past the committed count is a finding)
+line-limit: ok (33 file(s) in the 700+ band)
+
+##### repo (root portability coverage)
+denylist: 0 finding(s)
+portability: ok (534 files scanned)
+
+##### repo (writer uniqueness)
+writer-uniqueness: note - pipeline/attention/register_caller.py:97: duplicate-staged-write (declared: standalone fallback seam — the venue-side caller registration record; the script runs on a venue host outside the pipeline tree and performs the protocol inline)
+writer-uniqueness: note - pipeline/evaluation/tests/test_datasets.py:58: truncate-write (declared: test fixture — writes dataset fixtures only inside the suite's temporary directory)
+writer-uniqueness: note - pipeline/evaluation/tests/test_repo_state.py:401: partial-staged-write (declared: test fixture — writes a history log only inside a TemporaryDirectory)
+writer-uniqueness: note - pipeline/evaluation/tests/test_repo_state.py:609: truncate-write (declared: test fixture — writes a history log only inside a TemporaryDirectory)
+writer-uniqueness: note - pipeline/scheduling/bin/derivative-watcher:653: truncate-write (declared: append-only evidence log — the derivative watcher heartbeat (one JSON line per cycle in its state dir) is diagnostic evidence, not a state store: the watcher's state file rides the platform staged writer; a torn final heartbeat line loses one cycle's evidence and corrupts nothing, so the staged-write protocol has nothing to protect there)
+writer-uniqueness: note - pipeline/scheduling/bin/derivative-watcher:657: truncate-write (declared: append-only evidence log — the derivative watcher heartbeat (one JSON line per cycle in its state dir) is diagnostic evidence, not a state store: the watcher's state file rides the platform staged writer; a torn final heartbeat line loses one cycle's evidence and corrupts nothing, so the staged-write protocol has nothing to protect there)
+writer-uniqueness: note - pipeline/scheduling/ops/paths.py:180: duplicate-staged-write (declared: standalone fallback seam — the ops tree's one staged-write home: delegates to the platform writer in-tree, performs the same protocol inline where the ops tree runs standalone)
+writer-uniqueness: note - pipeline/scheduling/ops/watches/file_registry.py:304: duplicate-staged-write (declared: standalone fallback seam — the scheduling file registry watch's state writes)
+writer-uniqueness: note - pipeline/scheduling/tests/test_worktree_trim_verify.py:45: truncate-write (declared: test fixture — seeds a prior-pass ledger only inside the suite's temporary directory)
+writer-uniqueness: note - pipeline/venue/adapters/colab/snippets/lease/bridge_agent.py:198: partial-staged-write (declared: venue adapter material: payload, snippets and probes run on or against a venue under its own conventions (census: venue-runtime class))
+writer-uniqueness: note - pipeline/venue/adapters/colab/snippets/lease/bridge_agent.py:699: partial-staged-write (declared: venue adapter material: payload, snippets and probes run on or against a venue under its own conventions (census: venue-runtime class))
+writer-uniqueness: note - pipeline/venue/adapters/local/local_compute_fwd.py:177: partial-staged-write (declared: venue adapter material: payload, snippets and probes run on or against a venue under its own conventions (census: venue-runtime class))
+writer-uniqueness: note - pipeline/venue/bin/colab-check:278: truncate-write (declared: exec-staging payloads: gate setup/run scripts staged under var/ solely to feed a session exec; regenerated per run, no durable state)
+writer-uniqueness: note - pipeline/venue/bin/colab-check:301: truncate-write (declared: exec-staging payloads: gate setup/run scripts staged under var/ solely to feed a session exec; regenerated per run, no durable state)
+writer-uniqueness: note - pipeline/venue/bin/colab-check:375: truncate-write (declared: exec-staging payloads: gate setup/run scripts staged under var/ solely to feed a session exec; regenerated per run, no durable state)
+writer-uniqueness: note - pipeline/venue/bin/colab-check:384: truncate-write (declared: exec-staging payloads: gate setup/run scripts staged under var/ solely to feed a session exec; regenerated per run, no durable state)
+writer-uniqueness: note - pipeline/venue/bin/venue-lease:281: truncate-write (declared: append-only evidence log — the rc120 chain log (var/rc120-chain.jsonl) is diagnostic evidence, not a state store: one O_APPEND line per stamp; a torn final line loses one evidence line and corrupts nothing, so the staged-write protocol has nothing to protect there)
+writer-uniqueness: note - pipeline/venue/sync/cli.py:379: truncate-write (declared: the venue sync funnel's binding-journal append — an append-only evidence line (var/binding-journal.jsonl), never a state store the staged protocol protects; the funnel's staged writes ride sync/writer_route.py)
+writer-uniqueness: note - pipeline/venue/sync/harness.py:187: truncate-write (declared: exec-staging payloads and the relay lock/log files: staged scripts feed session execs; the lock's flock is the mechanism and its bytes are diagnostic; the wait log is subprocess output, append-class in spirit)
+writer-uniqueness: note - pipeline/venue/sync/harness.py:233: truncate-write (declared: exec-staging payloads and the relay lock/log files: staged scripts feed session execs; the lock's flock is the mechanism and its bytes are diagnostic; the wait log is subprocess output, append-class in spirit)
+writer-uniqueness: note - pipeline/venue/sync/harness.py:408: truncate-write (declared: exec-staging payloads and the relay lock/log files: staged scripts feed session execs; the lock's flock is the mechanism and its bytes are diagnostic; the wait log is subprocess output, append-class in spirit)
+writer-uniqueness: note - pipeline/venue/sync/lease/core/foundation.py:195: duplicate-staged-write (declared: standalone fallback seam — the venue lease foundation's one writer (register E5))
+writer-uniqueness: note - pipeline/venue/sync/runner/colab_actuate.py:367: truncate-write (declared: exec-staging payload: the per-run reap script, staged under var/ to feed a session exec; regenerated per reap)
+writer-uniqueness: note - pipeline/venue/sync/runner<venue-workdir>_reclaim.py:90: truncate-write (declared: exec-staging payload: the reclamation census and removal scripts staged under var/ to feed a session exec; regenerated per call, no durable state)
+writer-uniqueness: note - pipeline/venue/sync/runner/execute.py:131: truncate-write (declared: exec-staging payloads: seed and launcher scripts staged under var/ to feed session execs; run records ride the lease core's writer seam)
+writer-uniqueness: note - pipeline/venue/sync/runner/execute.py:359: truncate-write (declared: exec-staging payloads: seed and launcher scripts staged under var/ to feed session execs; run records ride the lease core's writer seam)
+writer-uniqueness: note - pipeline/venue/sync/runner/execute.py:460: truncate-write (declared: exec-staging payloads: seed and launcher scripts staged under var/ to feed session execs; run records ride the lease core's writer seam)
+writer-uniqueness: note - pipeline/venue/sync/runner/launch.py:206: truncate-write (declared: exec-staging payload: the upload verify probe, staged under var/ to feed a session exec; regenerated per call)
+writer-uniqueness: note - pipeline/venue/sync/runner/launch.py:305: truncate-write (declared: exec-staging payload: the upload verify probe, staged under var/ to feed a session exec; regenerated per call)
+writer-uniqueness: note - pipeline/venue/sync/runner/launch.py:399: truncate-write (declared: exec-staging payload: the upload verify probe, staged under var/ to feed a session exec; regenerated per call)
+writer-uniqueness: note - pipeline/venue/sync/runner/payload_clone.py:305: truncate-write (declared: exec-staging payload: the generated driver script staged under var/ to feed a session exec; regenerated per run, no durable state)
+writer-uniqueness: note - pipeline/venue/sync/runner/pull.py:193: truncate-write (declared: exec-staging payload: the misplaced-output probe, staged under var/ to feed a session exec; regenerated per call)
+writer-uniqueness: note - pipeline/venue/sync/runner/reader.py:56: truncate-write (declared: exec-staging payload: the per-run reader script, staged under var/ to feed a session exec; regenerated per poll)
+writer-uniqueness: note - pipeline/venue/sync/runner/run_dir.py:96: truncate-write (declared: exec-staging payload: the generated probe scripts staged under var/ to feed a session exec; regenerated per call, no durable state)
+writer-uniqueness: note - pipeline/venue/sync/runner/run_dir.py:165: truncate-write (declared: exec-staging payload: the generated probe scripts staged under var/ to feed a session exec; regenerated per call, no durable state)
+writer-uniqueness: note - pipeline/venue/sync/runner/upload_batch.py:95: truncate-write (declared: exec-staging payload: the batched window probe, staged under var/ to feed a session exec; regenerated per call, no durable state)
+writer-uniqueness: note - pipeline/venue/sync/runner/verbs.py:69: truncate-write (declared: exec-staging payload: the git-identity plant script, staged under var/ to feed a session exec; the plant record rides the runner's writer seam)
+writer-uniqueness: note - pipeline/venue/sync/runner/window_resume.py:78: truncate-write (declared: exec-staging payload: the window evidence probe, staged under var/ to feed a session exec; regenerated per call, no durable state)
+writer-uniqueness: note - pipeline/venue/sync/sealed.py:174: duplicate-staged-write (declared: standalone fallback seam — the sealed-jobs store's one writer: the dispatcher's own key, blob and register writes, performed inline where venue-run loads the module by path outside the server context the writer route's /ops leg needs)
+writer-uniqueness: note - pipeline/venue/sync/transfer.py:169: truncate-write (declared: exec-staging payloads and hash-verified chunk parts: staged scripts feed session execs; chunk parts under var/chunks are verified per-part by SHA-256 before assembly, so their integrity does not rest on write atomicity)
+writer-uniqueness: note - pipeline/venue/sync/writer_route.py:180: duplicate-staged-write (declared: standalone fallback seam — the venue sync writer route's inline protocol: the one writer home for the funnel's and the liveness entries' state writes, delegating to the platform writer (performed by the /ops service first) in-tree)
+writer-uniqueness: note - pipeline/venue/tests/bridge/test_bridge_core.py:58: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/bridge/test_bridge_core.py:113: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/bridge/test_bridge_core.py:169: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/bridge/test_harness_unit.py:339: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/env/test_venue_fixtures_unit.py:87: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/env/test_venue_fixtures_unit.py:163: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/env/test_venue_fixtures_unit.py:176: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/fixtures/repo_fixture.py:211: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/lease/test_auto_fake.py:81: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/lease/test_extend_guard.py:62: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/lease/test_extend_guard.py:71: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/lease/test_extend_guard.py:117: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/lease/test_extend_guard.py:217: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/lease/test_liveness.py:71: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/lease/test_liveness.py:131: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/lease/test_liveness.py:137: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/lease/test_liveness.py:186: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/lease/test_liveness.py:254: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/lease/test_two_tier_fake.py:174: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/runner/test_colab_dispatch_parity.py:319: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/runner/test_colab_wedged_cure.py:83: partial-staged-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/runner/test_surrogate_bridge.py:261: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/runner/test_surrogate_bridge.py:265: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/runner/test_venue_classify.py:77: partial-staged-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/runner/test_venue_sample.py:528: partial-staged-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/sync/test_mirror.py:35: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/sync/test_mirror.py:68: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/sync/test_sync_claims_unit.py:561: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/sync/test_venue_s5_unit.py:63: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_adopt_nameless.py:56: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_adopt_nameless.py:205: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_adopt_nameless.py:221: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_authority.py:84: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_budget.py:31: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_budget.py:48: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_budget.py:69: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_budget_accounts.py:113: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_orphans.py:211: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_orphans.py:260: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_release_endpoint.py:42: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_release_endpoint.py:47: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_state.py:48: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_state.py:49: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/test_state.py:52: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_lease_unit/unit_harness.py:206: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_ops/test_store_prune.py:37: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_ops/test_store_prune.py:239: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_runner_fake/test_jobs_upload.py:57: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_runner_fake/test_jobs_upload.py:120: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_runner_fake/test_per_run_uploads.py:129: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_runner_fake/test_per_run_uploads.py:131: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_runner_fake/test_per_run_uploads.py:171: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_runner_fake/test_per_run_uploads.py:178: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_runner_fake/test_per_run_uploads.py:180: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_runner_fake/test_per_run_uploads.py:222: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/test_runner_fake/test_per_run_uploads.py:223: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/transfer/test_transfer_unit.py:417: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/ui/test_ui_outbox_reads.py:136: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/ui/test_ui_server.py:333: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/venue/tests/ui/test_ui_server.py:389: truncate-write (declared: test fixture location (census class (d)))
+writer-uniqueness: note - pipeline/workrecord/lib/util.py:203: partial-staged-write (declared: standalone fallback seam — the workrecord staged_write_bytes seam)
+writer-uniqueness: ok (1039 files scanned)<unknown>:19: SyntaxWarning: invalid escape sequence '\$'
+
+
+##### repo (argv idioms)
+argv-idioms: note - pipeline/venue/adapters/colab/snippets/channels/shell_job.py:59: known-args-forwarding (declared: remote-executed payload: snippet code runs on the venue under its own conventions; not an operator entry point (unified argv plan exclusion))
+argv-idioms: note - pipeline/venue/adapters/colab/snippets/lease/_remote_guard.py:20: membership-flag-test (declared: remote-executed payload: snippet code runs on the venue under its own conventions; not an operator entry point (unified argv plan exclusion))
+argv-idioms: note - pipeline/venue/adapters/colab/snippets/lease/renewal.py:75: membership-flag-test (declared: remote-executed payload: snippet code runs on the venue under its own conventions; not an operator entry point (unified argv plan exclusion))
+argv-idioms: note - pipeline/venue/adapters/colab/snippets/lease/renewal.py:264: known-args-forwarding (declared: remote-executed payload: snippet code runs on the venue under its own conventions; not an operator entry point (unified argv plan exclusion))
+argv-idioms: note - pipeline/venue/adapters/colab/snippets/lease/unassign_orphans.py:43: membership-flag-test (declared: remote-executed payload: snippet code runs on the venue under its own conventions; not an operator entry point (unified argv plan exclusion))
+argv-idioms: note - pipeline/venue/tests/fixtures/fake_colab.py:65: membership-flag-test (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:115: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:115: membership-flag-test (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:177: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:177: membership-flag-test (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:180: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:180: membership-flag-test (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:189: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:189: membership-flag-test (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:190: membership-flag-test (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:191: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:203: membership-flag-test (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:204: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:217: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:217: membership-flag-test (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/fixtures/stub_lease_bin.py:231: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/runner/test_colab_dispatch_parity.py:625: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/runner/test_payload_clone.py:105: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/runner/test_stale_running_rescue.py:77: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/runner/test_upload_batch_verify.py:119: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/runner/test_upload_window_cure.py:289: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/test_runner_fake/runner_harness.py:369: membership-flag-test (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/test_runner_fake/runner_harness.py:435: membership-flag-test (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/transfer/test_transfer_unit.py:83: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/transfer/test_transfer_unit.py:572: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: note - pipeline/venue/tests/transfer/test_transfer_unit.py:653: index-flag-extraction (declared: test fixture location: test doubles and harnesses mimic the legacy CLIs they stand in for)
+argv-idioms: ok (1447 files scanned)
+
+##### repo (fixture home)
+fixture-home: ok (478 files scanned)
+
+##### repo (fixture budget)
+fixture-budget: ok (169 files within the recorded face)
+
+##### repo (job registry)
+job-registry: ok (15 job folder(s), all recorded)
+
+##### repo (foreign census)
+FOREIGN-CENSUS: commit 050e0af663c8 message line 3: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit 2778652f2053 message line 8: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit 28bcc791193f message line 3: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit 367d6b6e93b7 message line 15: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit 3b2d07d82e64 message line 8: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit 5a7dd21e2db8 message line 14: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit 689577b68b81 message line 3: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit 74ed208c2f1a message line 8: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit 7716b140529f message line 6: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit 85eba828654c message line 6: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit c88daeffcf2c message line 7: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit cb896f5756e6 message line 8: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit cb896f5756e6 message line 9: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit d492b53aef2c message line 6: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit e71f4691a1ba message line 14: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit f05d8c0ee749 message line 5: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit f05d8c0ee749 message line 7: denylist literal in a commit message (content withheld)
+FOREIGN-CENSUS: commit fd27863353fb message line 3: denylist literal in a commit message (content withheld)
+foreign-census: 18 finding(s) in the surfaces the tree scanners do not read
+
+##### repo (import isolation)
+import-isolation: note - pipeline/attention/init_venv.py:36: imports sibling surface 'gate' (exceptioned: bootstrap)
+import-isolation: ok (98 files scanned)
+import-isolation: note - pipeline/evaluation/doctor.py:108: imports sibling surface 'dispatch' (exceptioned: doctor composition — the evaluation doctor reads the dispatch message store to diagnose it, by design)
+import-isolation: ok (21 files scanned)
+import-isolation: note - pipeline/registry/tests/test_cardwatch.py:68: imports sibling surface 'attention' (exceptioned: test mirror — the card watch's tests exercise its dispatch and attention seams)
+import-isolation: ok (25 files scanned)
+import-isolation: note - pipeline/scheduling/bin/decision-actuate:308: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/bin/decision-actuate:309: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/bin/gap-actuate:350: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/bin/gap-actuate:351: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/bin/gap_presence.py:54: imports sibling surface 'attention' (exceptioned: owner-presence composition — the gap overview's presence face evaluates the attention store's presence record with the attention read model itself, by design; the read model is evaluation's one home)
+import-isolation: note - pipeline/scheduling/bin/venue-cli-guard:166: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/bin/venue-cli-guard:167: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/cli/registry_cmds.py:15: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/cli/registry_cmds.py:16: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/cli/registry_cmds.py:17: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/cli/state_cmds.py:11: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/cli/state_cmds.py:12: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/cli/state_cmds.py:13: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/ops/bridge/bridge_wake.py:44: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/ops/server-care/restart_reconcile.py:111: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/ops/server-care/restart_reconcile.py:112: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/ops/watches/card_watch.py:169: imports sibling surface 'registry' (exceptioned: bridge watch — the card watch reads the registry card store and the attention store to post card updates, by design)
+import-isolation: note - pipeline/scheduling/ops/watches/card_watch.py:193: imports sibling surface 'registry' (exceptioned: bridge watch — the card watch reads the registry card store and the attention store to post card updates, by design)
+import-isolation: note - pipeline/scheduling/ops/watches/card_watch.py:206: imports sibling surface 'registry' (exceptioned: bridge watch — the card watch reads the registry card store and the attention store to post card updates, by design)
+import-isolation: note - pipeline/scheduling/ops/watches/foreign_census.py:33: imports sibling surface 'gate' (exceptioned: cadence census — the foreign-census watch runs the gate's foreign-census component in cadence mode over the principal tree, by design)
+import-isolation: note - pipeline/scheduling/server/bootrecord.py:49: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/server/firing/engine.py:29: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/server/firing/engine.py:30: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/server/firing/engine.py:31: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/server/main.py:13: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/server/serving/api.py:11: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/server/serving/connector.py:52: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))<unknown>:19: SyntaxWarning: invalid escape sequence '\$'
+
+import-isolation: note - pipeline/scheduling/tests/test_agent_admission.py:23: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_api.py:74: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_bridge_wake.py:11: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_bridge_wake.py:12: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_cardwatch_entry.py:214: imports sibling surface 'registry' (exceptioned: test mirror — the card-watch entry tests exercise the watch's registry seam)
+import-isolation: note - pipeline/scheduling/tests/test_cardwatch_entry.py:253: imports sibling surface 'registry' (exceptioned: test mirror — the card-watch entry tests exercise the watch's registry seam)
+import-isolation: note - pipeline/scheduling/tests/test_decision_actuate.py:31: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_decision_actuate.py:32: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_decision_contracts.py:21: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_decision_contracts.py:22: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_gap_actuate.py:31: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_gap_actuate.py:32: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_gap_actuate_candidacy.py:37: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_gap_actuate_candidacy.py:38: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_ledger_sqlite.py:7: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_outbox.py:6: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_outbox.py:7: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_venue_cli_guard.py:32: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: note - pipeline/scheduling/tests/test_venue_cli_guard.py:33: imports sibling surface 'dispatch' (exceptioned: ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam))
+import-isolation: ok (151 files scanned)
+import-isolation: note - pipeline/workrecord/init_venv.py:36: imports sibling surface 'gate' (exceptioned: bootstrap)
+import-isolation: note - pipeline/workrecord/lib/attention/posting.py:34: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/lib/writes/files.py:407: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/server/attention_api.py:64: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/server/attention_api.py:65: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/server/attention_api.py:66: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/server/attention_api.py:67: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/server/attention_api.py:68: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/server/attention_api.py:69: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/server/attention_workers.py:73: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/server/attention_workers.py:74: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/server/attention_workers.py:75: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/server/attention_workers.py:84: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/server/attention_workers.py:85: imports sibling surface 'attention' (exceptioned: fold seam — the workbench hosts the folded attention system (attention-system fold plan): the endpoint, the workers and the posting seam run the legacy attention services over the folded store until the A2 teardown removes them, by design)
+import-isolation: note - pipeline/workrecord/server/feeds.py:24: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/server/messages_api.py:28: imports sibling surface 'dispatch' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/server/messages_api.py:29: imports sibling surface 'dispatch' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/server/projects_feed.py:20: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/server/repos_feed.py:26: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/server/repos_feed.py:28: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/server/repos_feed.py:29: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/server/serving.py:36: imports sibling surface 'dispatch' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/server/serving.py:37: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/server/serving.py:38: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/tests/harness/test_doctor.py:18: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/tests/harness/test_doctor.py:19: imports sibling surface 'dispatch' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/tests/harness/test_doctor_estimates.py:18: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/tests/harness/test_progress_schedule.py:26: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/tests/server/fixture_ws.py:251: imports sibling surface 'dispatch' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/tests/server/test_server_feeds.py:321: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: note - pipeline/workrecord/wbcli/context.py:30: imports sibling surface 'evaluation' (exceptioned: aggregation seam — the workbench reads the surfaces' served models by design; it is the unified viewer, and its tests and fixtures mirror the seams they exercise)
+import-isolation: ok (169 files scanned)
+import-isolation: repo population 9 packages, 1014 files scanned
+
+##### repo (scanner runners)
+repo-scanners: 0 scanner runner(s) discovered
+
+##### repo (register-required)
+== repo register-required (tracked register match + write-surface ignore coverage)
+register-required: 25 tracked files on the registered surface
+  registered and tracked: 25
+  system-owned job: card-watch.yaml
+  system-owned job: colab-store-prune.yaml
+  system-owned job: decision-actuate.yaml
+  system-owned job: file-registry-check.yaml
+  system-owned job: flap-watch.yaml
+  system-owned job: foreign-census.yaml
+  system-owned job: formation-clone-sweep.yaml
+  system-owned job: gap-actuate.yaml
+  system-owned job: gap-overview.yaml
+  system-owned job: load-monitor.yaml
+  system-owned job: local-test-watch.yaml
+  system-owned job: restart-reconcile.yaml
+  system-owned job: stale-mockup-cleanup.yaml
+  system-owned job: storage-watch.yaml
+  system-owned job: venue-cli-guard.yaml
+  system-owned job: venue-extend-guard.yaml
+  system-owned job: venue-runner-transient-restore.yaml
+  system-owned job: venue-state-actuate.yaml
+  system-owned job: venue-state-sampler.yaml
+  system-owned job: venue-trim-hourly.yaml
+  system-owned job: vm-restart-detector.yaml
+  system-owned job: workbench-viewer-doctor.yaml
+  system-owned job: worktree-trim-deep.yaml
+  system-owned job: worktree-trim-hourly.yaml
+  write surface covered: pipeline/scheduling/state
+  write surface covered: pipeline/scheduling/bodies
+  write surface covered: pipeline/scheduling/jobs-overlay
+  write surface covered: pipeline/scheduling/staging
+  write surface covered: pipeline/venue/results/landings
+  write surface covered: pipeline/venue/var
+  write surface covered: pipeline/platform/var
+  write surface covered: pipeline/platform/state
+  write surface covered: pipeline/attention/var
+
+== gate summary
+scheduling       RED
+repo-census      green
+repo-linecap     green
+repo-portability green
+repo-writeruniqueness green
+repo-argvidioms  green
+repo-fixturehome green
+repo-fixturebudget green
+repo-jobregistry green
+repo-foreigncensus RED
+repo-importisolation green
+repo-scanners    green
+repo-registerrequired green
+check: RED — scheduling, repo-foreigncensus
+=== pipeline/scheduling exit 1 ===
