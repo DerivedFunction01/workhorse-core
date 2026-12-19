@@ -308,3 +308,23 @@ def test_settle_retirement_never_touches_the_plant_key_branch(tmp_path):
     _write_record(tmp_path, rec)
     assert lifecycle.retire_branch_at_settle(rec) is None
     assert "results/plant-github-key" in _heads(origin)
+
+
+def test_settle_retirement_on_an_already_absent_branch_retires(tmp_path):
+    """The branch already gone from origin (deleted at
+    settle, or by an earlier pass): the delete's
+    ref-does-not-exist answer is the act's desired end
+    state, so the finding reads retired, not
+    retire-failed — the due set drains instead of
+    re-issuing the same delete every cadence."""
+    mods = load_pkg(tmp_path)
+    lifecycle = mods["results_lifecycle"]
+    origin = _bare_origin(tmp_path, branches=("master",))
+    rec = _settle_rec(origin, "r1")
+    _write_record(tmp_path, rec)
+    _write_record(tmp_path, _settle_rec(origin, "r2"))
+    finding = lifecycle.retire_branch_at_settle(rec)
+    assert finding is not None and finding["action"] == "retired"
+    assert "error" not in finding
+    action, error = lifecycle._delete_branch(str(origin), BRANCH)
+    assert (action, error) == ("retired", None)
