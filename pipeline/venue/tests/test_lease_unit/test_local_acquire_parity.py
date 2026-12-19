@@ -156,3 +156,59 @@ def test_adopt_over_a_flapping_transport_retries_the_ensure(repo, tmp_path, monk
     out2 = lease.acquire_local(repo, "local", caller="beta", now_dt=NOW)
     assert out2["action"] == "adopted"
     assert len(calls) == 3
+
+
+def _transport_by_host(monkeypatch, live_hosts):
+    monkeypatch.setattr(lease.local_venue, "ensure_transport",
+                        lambda target: (target or {}).get("host") in live_hosts)
+    monkeypatch.setattr(lease.local_venue, "ADOPT_ENSURE_PAUSE_S", 0)
+
+
+def test_unpinned_refusal_fails_over_to_standing_registration(repo, tmp_path, monkeypatch):
+    var = _var(tmp_path, monkeypatch)
+    _bound_config(repo)
+    assert lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW)["action"] == "created"
+    assert lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW, target_id="machine-b")["action"] == "created"
+    _transport_by_host(monkeypatch, {"b.invalid"})
+    out = lease.acquire_local(repo, "local", caller="beta", now_dt=NOW)
+    assert out["action"] == "adopted"
+    assert out["record"]["session"] == "local-b"
+    assert out["record"]["target"] == "machine-b"
+    claims = _claims(var)
+    assert claims[-1]["session"] == "local-b" and claims[-1]["seam"] == "adopt"
+
+
+def test_unpinned_refusal_fails_over_and_registers_on_validated_target(repo, tmp_path, monkeypatch):
+    var = _var(tmp_path, monkeypatch)
+    _bound_config(repo)
+    assert lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW)["action"] == "created"
+    _transport_by_host(monkeypatch, {"b.invalid"})
+    out = lease.acquire_local(repo, "local", caller="beta", now_dt=NOW)
+    assert out["action"] == "created"
+    assert out["record"]["session"] == "local-b"
+    assert out["record"]["target"] == "machine-b"
+    assert [(c["session"], c["seam"]) for c in _claims(var)] == [
+        ("local-a", "acquire"), ("local-b", "acquire")]
+
+
+def test_unpinned_refusal_stands_when_no_target_validates(repo, tmp_path, monkeypatch):
+    var = _var(tmp_path, monkeypatch)
+    _bound_config(repo)
+    assert lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW)["action"] == "created"
+    assert lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW, target_id="machine-b")["action"] == "created"
+    _transport_by_host(monkeypatch, set())
+    out = lease.acquire_local(repo, "local", caller="beta", now_dt=NOW)
+    assert out["action"] == "refused-transport"
+    # No adoption and no registration was journaled for the
+    # refused dispatch on either target.
+    assert [c["seam"] for c in _claims(var)] == ["acquire", "acquire"]
+
+
+def test_pinned_refusal_does_not_fail_over(repo, tmp_path, monkeypatch):
+    var = _var(tmp_path, monkeypatch)
+    _bound_config(repo)
+    assert lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW)["action"] == "created"
+    _transport_by_host(monkeypatch, {"b.invalid"})
+    out = lease.acquire_local(repo, "local", caller="beta", now_dt=NOW, target_id="machine-a")
+    assert out["action"] == "refused-transport"
+    assert lease.load_record(repo, "local-b") is None
