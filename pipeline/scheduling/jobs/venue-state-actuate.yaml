@@ -11,7 +11,7 @@ run:
     - python3
     - ${REPO}/../venue/bin/venue-state-actuate
     - --once
-timeout_secs: 300
+timeout_secs: 600
 report:
   when: on_output
   ok_exit_codes:
