@@ -241,7 +241,7 @@ class TestSelfVerification(DiscoveryFixture):
         # it direct. Pre-cure the verdict sat in
         # repo-b's per-group tmpdir file, unmerged,
         # and died with the parent.
-        _git(self.main, "remote", "add", "origin",
+        _git(self.main, "remote", "set-url", "origin",
              "ext::sleep 120", env=self.env)
         repo_b = self.ws / "repo-b"
         repo_b.mkdir()
