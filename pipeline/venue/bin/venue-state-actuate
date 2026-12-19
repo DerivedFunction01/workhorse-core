@@ -506,6 +506,40 @@ def main(argv: list[str]) -> int:
         except Exception as exc:
             defect = True
             print(json.dumps({"target": "origin", "action": "error", "error": str(exc)}))
+    # The standing collection pass (the sweep): every
+    # non-terminal record reconciles against its venue on
+    # this surface's cadence — a local record against its
+    # container (an exit reading finalizes it, a running
+    # reading freshens its evidence, a dead or absent
+    # reading settles on the sweep's own confirming reads
+    # and clocks), a Colab record against the live census.
+    # Without a standing cadence the sweep ran only when a
+    # caller invoked a poll, so a detached run that
+    # completed cleanly stood "running" at its birth stamp
+    # indefinitely — indistinguishable on the record face
+    # from a dead one (the regx-global-extract specimen,
+    # 2026-12-19: four runs complete venue-side for 25
+    # minutes, records frozen at launch). The pass rides
+    # the full pass only, like the retirement pass above.
+    # Its findings print as their own lines; an unreadable
+    # Colab live list reconciles nothing Colab-side (the
+    # sweep's own rule) and is reported as a line, not a
+    # defect — the local leg reconciled regardless. A pass
+    # that cannot run is an error line of the same shape.
+    if not parsed["flags"].get("target"):
+        try:
+            findings, live_ok = mods["sweep"].orphan_sweep()
+            for finding in findings:
+                print(json.dumps({"target": "sweep", **finding}))
+            if not live_ok:
+                print(
+                    json.dumps(
+                        {"target": "sweep", "action": "live-list-unreadable"}
+                    )
+                )
+        except Exception as exc:
+            defect = True
+            print(json.dumps({"target": "sweep", "action": "error", "error": str(exc)}))
     return 1 if defect else 0
 
 
