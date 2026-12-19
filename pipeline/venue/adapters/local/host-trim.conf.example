@@ -3,40 +3,21 @@
 # Copy this file to host-trim.conf beside host-trim.sh ON
 # THE WINDOWS SIDE and edit there. The script reads ONLY
 # this file (plus its own state file beside it) — nothing
-# about its timing or targets comes from WSL-side config,
-# so the cadence is the config's whether Task Scheduler
-# fires the script every minute or a Git Bash loop drives
-# it: an invocation inside the interval is a logged SKIP.
-# Every key is optional; the values below are the defaults.
+# about its timing or targets comes from WSL-side config.
+# Every invocation measures and acts: the loop's sleep
+# is the only cadence, and no state from an earlier pass
+# defers or excuses a later one. Every key is optional;
+# the values below are the defaults.
 
-# Minutes between passes.
+# Minutes between loop passes.
 INTERVAL_MINUTES=15
 
-# Minutes between CHECK-only passes while the loop is
-# parked. A pass that exhausts its reclamation, or
-# restart-decides a measured state and wins nothing,
-# parks the loop: it measures at this interval and
-# acts again only when the measured state changes
-# (a data file moves, the stack's face changes, or
-# the run trees' mass clears). The loop's lifecycle
-# needs no owner act: it fast-forwards its own clone
-# each cycle and re-execs on a landed change, and a
-# WSL-side keeper re-arms it when its state face goes
-# stale.
-PARK_INTERVAL_MINUTES=120
-
 # A data file at or past this size (GB) triggers the act;
-# a crashed/stopped stack triggers it at any size.
+# a crashed/stopped stack triggers it at any size. The
+# trigger is the trigger: price a venue's admitted job
+# mass into this number when the config is formed — no
+# second accounting raises it at read time.
 TRIGGER_GB=120
-
-# The largest working envelope (GB) of any job class
-# this venue admits — its spill cap plus its staged
-# mass. The trigger and the envelope are one
-# accounting: the effective trigger is the larger of
-# TRIGGER_GB and this value, so a job's own admitted
-# mass can never trip the trimmer by construction.
-# 0 (the default) leaves TRIGGER_GB governing alone.
-JOB_ENVELOPE_GB=0
 
 # Extra data files to measure and compact, space-separated
 # Git Bash paths. The two standing files (Docker's
@@ -46,74 +27,54 @@ JOB_ENVELOPE_GB=0
 
 # Other consumers, space-separated Git Bash paths. Each is
 # measured at every pass and named in the CHECK line; at
-# act time a consumer DIRECTORY is pruned of entries older
-# than CONSUMER_KEEP_DAYS (a consumer file is measured
-# only). Docker's own log tree is the standing specimen.
+# act time a consumer DIRECTORY's entries are pruned
+# entire (a consumer file is measured only). Docker's
+# own log tree is the standing specimen.
 EXTRA_CONSUMERS=/c/Users/you/AppData/Local/Docker/log
-CONSUMER_KEEP_DAYS=7
 
 # The trim decision (the cure): before any compact the
-# loop reclaims inside the guest (docker system prune —
-# never volumes — plus DISCARD_CMD, the host's discard
-# pass inside the distro, e.g. an fstrim form) and
-# compacts only when the reclaim clears the floor.
-RECLAIM_FLOOR_MB=1024
+# loop reclaims inside the guest (docker system prune,
+# docker volume prune, plus DISCARD_CMD, the host's
+# discard pass inside the distro, e.g. an fstrim form)
+# and compacts on whatever the reclaim measured — any
+# measured reclaim is space a compact can win. Still at
+# or past the trigger after the ordinary tier, the same
+# pass escalates, ungated: the aggressive tier reclaims
+# the full standing set (dead containers, stale images,
+# builder cache, volumes, run trees) under
+# clean-session disposability, discards again, and
+# compacts once; a state that survives that loses the
+# data disk itself — docker_data.vhdx is deleted with
+# the estate stopped and Docker Desktop recreates it
+# clean on its next start (the CLI form of Troubleshoot
+# -> Clean / Purge data), after which the instance stack
+# rebuilds from its own compose. All images, containers,
+# and named volumes die with the disk; the instance dir
+# and the distro's own disk survive. A state that
+# survives every tier is reported
+# (ESCALATION-EXHAUSTED) and the next pass runs the
+# whole ladder again — nothing latches, nothing parks,
+# nothing stands down.
 # DISCARD_CMD=fstrim -a
 #
-# Consecutive no-win / no-shrink passes count to this
-# bound, where the state escalates into ACTIVE
-# reclamation under clean-session disposability — but
-# only as configured here: RECLAIM_SET names the faces
-# (containers images builder volumes runtrees) and
-# standing empty leaves the escalation inert (the bound
-# reports the state; nothing aggressive runs; nothing
-# in this block is default-on). RUNS_KEEP_HOURS is the
-# runs guard's keep bound, mirrored for the runtrees
-# face.
-MAX_NOPROGRESS=3
-# The liveness leg's restart bound: restarts against one
-# standing down-signature (the face plus the degraded
-# members) count to this bound, where the leg parks on
-# that signature — reported once as STACK-FLAP — until
-# the signature moves or the stack reads up. A member
-# service that exits between passes never convicts the
-# stack at all: the venue-host service is the verdict's
-# subject, and degraded members ride the CHECK line.
-STACK_FLAP_MAX=3
 # The restart's compose bound: the up is re-driven
 # until the daemon accepts it, and the stack-up
 # verdict polls the containers' own state, each to
 # this many attempts, pausing this long between.
 # COMPOSE_ATTEMPTS=12
 # COMPOSE_PAUSE_S=10
-# RECLAIM_SET=containers images builder volumes runtrees
-# Naming purge adds the escalation's last tier: a state
-# that survives the escalation's compact loses the data
-# disk itself — docker_data.vhdx is deleted with the
-# estate stopped and Docker Desktop recreates it clean
-# on its next start (the CLI form of Troubleshoot ->
-# Clean / Purge data), after which the instance stack
-# rebuilds from its own compose. All images, containers,
-# and named volumes die with the disk; the instance dir
-# and the distro's own disk survive. Without the entry,
-# a surviving state is reported (ESCALATION-EXHAUSTED)
-# and latched, as before.
-RUNS_KEEP_HOURS=24
 
 # Log file (Git Bash path). Default: host-trim.log beside
 # the script.
 # LOG_FILE=/c/Users/you/venue/host-trim.log
 
-# Restart targets: bring Docker Desktop and the venue
-# stack back after a compact (1) or leave the estate down
-# (0). INSTANCE_WSL is the venue instance dir inside the
+# INSTANCE_WSL is the venue instance dir inside the
 # distro — name your own instance folder here. With no
 # config file standing at all, the script's first run
 # asks which folder to target and forms the config from
 # the answer; a standing config is read, never asked
 # over.
 # DISTRO blank = the first distro wsl lists.
-RESTART_STACK=1
 INSTANCE_WSL=~/instance
 # DISTRO=Ubuntu
 # DOCKER_DESKTOP_EXE=/c/Program Files/Docker/Docker/Docker Desktop.exe

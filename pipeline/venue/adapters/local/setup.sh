@@ -240,6 +240,14 @@ if ! command -v crontab >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; t
   echo "==> installing cron"
   sudo apt-get install -y cron || true
 fi
+# No crontab means no guard cadence: formation refuses
+# rather than completing with the estate's backstop
+# uninstalled — a venue formed without its disk guard
+# is the state the guard exists to prevent.
+if ! command -v crontab >/dev/null 2>&1; then
+  echo "setup refused: no crontab available; disk-guard cron cannot be installed" >&2
+  exit 1
+fi
 if command -v crontab >/dev/null 2>&1; then
   # The guard script carries no read permission (the
   # non-readable form above), so its cron lives in root's
@@ -270,8 +278,6 @@ if command -v crontab >/dev/null 2>&1; then
   CLONE_ROOT="$(cd "$HERE/../../../.." && pwd)"
   ("${CRONTAB[@]}" -l 2>/dev/null | grep -v disk-guard | grep -v trim-vhdx | grep -v reset-kit | grep -v host-trim-keeper | grep -v cache-guard || true; echo "*/15 * * * *  $TARGET/disk-guard.sh"; echo "23 * * * *  $HOME/reset-kit-$VENUE_NAME/reset.sh"; echo "*/15 * * * *  $TARGET/host-trim-keeper.sh $CLONE_ROOT"; echo "@reboot  $TARGET/host-trim-keeper.sh $CLONE_ROOT"; echo "*/15 * * * *  $TARGET/cache-guard.sh") | "${CRONTAB[@]}" -
   echo "==> disk-guard + reset-kit + host-trim-keeper + cache-guard cron installed (${CRONTAB[*]})"
-else
-  echo "warning: no crontab available; disk-guard cron not installed" >&2
 fi
 
 # The build pulls public images only, and a credential-store
@@ -351,8 +357,9 @@ chmod 600 "$KIT/.env" "$KIT/authorized_keys" 2>/dev/null || true
 if [ ! -f "$KIT/reset.conf" ]; then
   {
     echo '# The hard-reset cadence in days (owner ruling, 2026-12-07).'
-    echo '# Empty or 0 is OFF; set it to arm the discipline (stated value: 3).'
-    echo 'RESET_EVERY_DAYS='
+    echo '# The discipline stands armed at the stated value; the owner'
+    echo '# edits this file to change the cadence or stand it down.'
+    echo 'RESET_EVERY_DAYS=3'
   } > "$KIT/reset.conf"
 fi
 echo "==> reset kit planted at $KIT"
@@ -417,14 +424,17 @@ docker exec venue-host bash -lc 'python3 --version; node --version; uv --version
 # through the keeper's forced form — the same act the
 # keeper's cron repeats whenever the loop's state face
 # goes stale — and no standing start/stop duty remains
-# for the owner. A failed arm does not fail formation:
-# the keeper retries on its cadence, and its log names
-# the failure.
+# for the owner. A failed arm fails formation: a venue
+# formed with its trim loop unarmed is the state the
+# loop exists to prevent, and the keeper's cadence is
+# the retry for a loop that dies later, not a
+# substitute for the formation arm.
 CLONE_ROOT="$(cd "$HERE/../../../.." && pwd)"
 if KEEPER_FORCE=1 bash "$TARGET/host-trim-keeper.sh" "$CLONE_ROOT" --force; then
   echo "==> host-trim loop armed (keeper, $CLONE_ROOT)"
 else
-  echo "warning: host-trim arm failed at formation; the keeper cron retries on its cadence" >&2
+  echo "setup refused: host-trim arm failed at formation target=$TARGET" >&2
+  exit 1
 fi
 
 echo "==> done: venue is up at $VENUE_NAME on the tailnet"
