@@ -6,13 +6,15 @@
 # instance via RUNS_GUARD_CRON). Every sweep:
 #
 #   1. ARCHIVE — a run dir under ${HOME}/runs moves to
-#      ${HOME}/runs-archive when it stands settled: its
-#      terminal face (a checkpoint carrying an exit_code, or
-#      the run's .exit-code face) has stood for
-#      RUNS_SETTLE_GRACE_MINUTES (default 30 — the
-#      collector's post-settle pull window), or, for a dir
-#      with no terminal face, its newest content is older
-#      than RUNS_ARCHIVE_AFTER_HOURS (default 6). Age reads
+#      ${HOME}/runs-archive the sweep it stands settled:
+#      its terminal face (a checkpoint carrying an
+#      exit_code, or the run's .exit-code face) stands —
+#      no grace stands between the settle and the
+#      archive; the collector's pull races the archive's
+#      keep window below, which is the layover's whole
+#      definition — or, for a dir with no terminal face,
+#      its newest content is older than
+#      RUNS_ARCHIVE_AFTER_HOURS (default 6). Age reads
 #      the newest file mtime inside the dir, never the dir's
 #      own stamp: a live run's output files keep moving, so
 #      a live run never reads old. Nothing generated is
@@ -25,11 +27,17 @@
 #      collector's pull, not a store: total retention is
 #      bounded by the keep figure, and no state exempts an
 #      entry.
-#   3. STAGING — the shared generated staging roots
-#      (phase3-work, phase3-input-*, phase3-stage-fetch
-#      under ${HOME}) are regenerable scratch: an entry
-#      quiet for RUNS_ARCHIVE_AFTER_HOURS is removed
-#      outright, no archive layover.
+#   3. STAGING — every non-hidden top-level directory
+#      under ${HOME} other than the runs stores is
+#      generated staging scratch by the estate's form
+#      (job work roots, input and span caches, stage
+#      trees): an entry quiet for
+#      RUNS_ARCHIVE_AFTER_HOURS is removed outright, no
+#      archive layover. The set is derived, never named:
+#      a programme's root joins by standing there, and
+#      no root is exempted by name. Hidden directories
+#      are the agent's own machinery and stand outside
+#      the census by structure.
 #   4. TRIM — after any removal the sweep issues fstrim on
 #      the container's filesystems when it can, so blocks
 #      freed inside the guest are released to the backend
@@ -68,7 +76,6 @@ RUNS_DIR="${RUNS_DIR:-$HOME/runs}"
 ARCHIVE_DIR="${RUNS_ARCHIVE_DIR:-$HOME/runs-archive}"
 AFTER_HOURS="${RUNS_ARCHIVE_AFTER_HOURS:-6}"
 KEEP_HOURS="${RUNS_ARCHIVE_KEEP_HOURS:-2}"
-SETTLE_GRACE_MINUTES="${RUNS_SETTLE_GRACE_MINUTES:-30}"
 LOG="${RUNS_GUARD_LOG:-$HOME/runs-guard.log}"
 stamp=$(date -Is)
 
@@ -82,18 +89,15 @@ fresh() {
 }
 
 # settled <dir>: succeeds when the run's terminal face
-# stands and has stood past the settle grace — a
-# checkpoint carrying an exit_code inside the dir, or the
-# dir's sibling .exit-code face, older than the grace.
+# stands — a checkpoint carrying an exit_code inside
+# the dir, or the dir's sibling .exit-code face. The
+# face standing is the whole test: settled is
+# archivable the sweep it is read.
 settled() {
-  local face=""
   if [ -f "$1/checkpoint.json" ] && grep -q '"exit_code"' "$1/checkpoint.json" 2>/dev/null; then
-    face="$1/checkpoint.json"
-  elif [ -f "$1.exit-code" ]; then
-    face="$1.exit-code"
+    return 0
   fi
-  [ -n "$face" ] || return 1
-  [ -z "$(find "$face" -newermt "-${SETTLE_GRACE_MINUTES} minutes" -print 2>/dev/null)" ]
+  [ -f "$1.exit-code" ]
 }
 
 removed=0
@@ -103,12 +107,16 @@ for d in "$RUNS_DIR"/*; do
   if settled "$d"; then
     if mv "$d" "$ARCHIVE_DIR/" 2>/dev/null; then
       archived=$((archived + 1))
-      echo "$stamp ARCHIVED ${d##*/} (settled, terminal face past ${SETTLE_GRACE_MINUTES}m grace)" >> "$LOG"
+      echo "$stamp ARCHIVED ${d##*/} (settled)" >> "$LOG"
+    else
+      echo "$stamp ARCHIVE-FAILED ${d##*/} (settled)" >> "$LOG"
     fi
   elif ! fresh "$d" "$AFTER_HOURS"; then
     if mv "$d" "$ARCHIVE_DIR/" 2>/dev/null; then
       archived=$((archived + 1))
       echo "$stamp ARCHIVED ${d##*/} (no writes for ${AFTER_HOURS}h)" >> "$LOG"
+    else
+      echo "$stamp ARCHIVE-FAILED ${d##*/} (no writes for ${AFTER_HOURS}h)" >> "$LOG"
     fi
   fi
 done
@@ -121,23 +129,32 @@ for d in "$ARCHIVE_DIR"/*; do
       pruned=$((pruned + 1))
       removed=1
       echo "$stamp PRUNED ${d##*/} (archived content older than ${KEEP_HOURS}h)" >> "$LOG"
+    else
+      echo "$stamp PRUNE-FAILED ${d##*/} (archived content older than ${KEEP_HOURS}h)" >> "$LOG"
     fi
   fi
 done
 [ "$archived" -gt 0 ] && removed=1
 
-# Staging roots: regenerable scratch, dropped outright
-# once quiet — no archive layover for generated staging.
+# Staging roots: every non-hidden top-level directory
+# other than the runs stores, derived from the home's
+# own census — regenerable scratch, dropped outright
+# once quiet, no archive layover for generated staging.
 staged=0
-for root in "$HOME"/phase3-work "$HOME"/phase3-stage-fetch "$HOME"/phase3-input-*; do
-  [ -d "$root" ] || continue
+for root in "$HOME"/*/; do
+  root="${root%/}"
+  case "$root" in
+    "$RUNS_DIR"|"$ARCHIVE_DIR") continue ;;
+  esac
   for d in "$root"/*; do
     [ -d "$d" ] || continue
     if ! fresh "$d" "$AFTER_HOURS"; then
       if rm -rf "$d" 2>/dev/null; then
         staged=$((staged + 1))
         removed=1
-        echo "$stamp STAGE-DROPPED ${d##*/} (staging quiet for ${AFTER_HOURS}h)" >> "$LOG"
+        echo "$stamp STAGE-DROPPED ${root##*/}/${d##*/} (staging quiet for ${AFTER_HOURS}h)" >> "$LOG"
+      else
+        echo "$stamp STAGE-DROP-FAILED ${root##*/}/${d##*/} (staging quiet for ${AFTER_HOURS}h)" >> "$LOG"
       fi
     fi
   done

@@ -1,12 +1,16 @@
 """Venue-form trim specimens (owner ruling:
 the same trim system maintains the local venues' disk
-under the identical rules). The fixture builds a fake
-venue home — run trees, clones, bundles — and runs
+under the identical rules, and no state exempts a
+surface). The fixture builds a fake venue home — run
+trees, clones, bundles — and runs
 ops/worktree_trim_venue.sh against it: caps bind every
 surface, dirty clones auto-commit in place before
-ranking, a failed auto-commit is reported by name and
-its clone is never cut unpreserved, and a population
-left over cap is reported as a defect (exit 3).
+ranking (the commit covers the index too), a failed
+auto-commit is reported by name and its clone still
+ranks and cuts, live and unmeasurable trees cut like
+any other, and the pass ends with every population at
+cap (exit 3 only when a cut itself is refused after
+retries).
 """
 
 import os
@@ -148,10 +152,11 @@ class TestVenueTrim(VenueFixture):
         self.assertTrue(busy.exists())
         self.assertTrue(young.exists())
 
-    def test_live_run_tree_is_never_cut_by_the_count_leg(self):
-        # root.pid names a live process: the tree is in
-        # flight, and the count cut skips it by name and
-        # takes the next-oldest dead trees instead.
+    def test_live_run_tree_is_cut_by_the_count_leg(self):
+        # root.pid names a live process: no state
+        # exempts a surface — the live tree ranks by
+        # activity like any other and, as the oldest,
+        # is the count leg's first cut.
         sleeper = subprocess.Popen(["sleep", "120"])
         self.addCleanup(sleeper.kill)
         live = self.make_run_tree("run-live", NOW - 50000)
@@ -162,12 +167,10 @@ class TestVenueTrim(VenueFixture):
         dead_b = self.make_run_tree("run-dead-b", NOW - 30000)
         out = self.run_venue({"WT_TRIM_VENUE_RUN_CAP": "1"})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.assertIn(
-            f"RUN-TREE-ACTIVE-SKIP path={live} pid={sleeper.pid}",
-            out.stdout)
-        self.assertTrue(live.exists())
+        self.assertIn(f"RUN-TREE-CUT path={live}", out.stdout)
+        self.assertFalse(live.exists())
         self.assertFalse(dead_a.exists())
-        self.assertFalse(dead_b.exists())
+        self.assertTrue(dead_b.exists())
 
     def test_dirty_clone_autocommits_and_ranks(self):
         a = self.make_clone("clone-a", NOW - 50000)
@@ -188,30 +191,30 @@ class TestVenueTrim(VenueFixture):
         self.assertEqual(
             _git(b, "status", "--porcelain", env=self.env).stdout, "")
 
-    def test_staged_clone_is_refused_never_committed(self):
-        # The controller trim's rule, venue form: a clone
-        # whose index already carries staged changes when
-        # the pass arrives holds foreign state — the trim
-        # refuses it by name, commits nothing, and the
-        # clone stands with its index untouched.
+    def test_staged_clone_autocommits_its_index(self):
+        # The auto-commit covers the whole working
+        # state, index included: a clone whose index
+        # already carries staged changes when the pass
+        # arrives is committed whole — the staged
+        # content lands in the trim's commit like the
+        # rest, and the clone ranks clean.
         b = self.make_clone("clone-b", NOW - 40000)
         head_before = _git(b, "rev-parse", "HEAD",
                            env=self.env).stdout.strip()
         (b / "f.txt").write_text("staged elsewhere\n")
         _git(b, "add", "f.txt", env=self.env)
         out = self.run_venue({"WT_TRIM_VENUE_CLONE_CAP": "5"})
-        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
-        self.assertIn(
-            f"AUTOCOMMIT-FAILED clone={b} step=add "
-            "reason=staged-state-present", out.stdout)
-        self.assertNotIn(f"AUTOCOMMIT clone={b} ", out.stdout)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn(f"AUTOCOMMIT clone={b} branch=main", out.stdout)
         self.assertTrue(b.exists())
-        self.assertEqual(
+        self.assertNotEqual(
             _git(b, "rev-parse", "HEAD",
                  env=self.env).stdout.strip(), head_before)
         self.assertEqual(
-            _git(b, "diff", "--cached", "--name-only",
-                 env=self.env).stdout.strip(), "f.txt")
+            _git(b, "show", "main:f.txt", env=self.env).stdout,
+            "staged elsewhere\n")
+        self.assertEqual(
+            _git(b, "status", "--porcelain", env=self.env).stdout, "")
 
     def test_detached_dirty_clone_gets_the_trim_branch(self):
         d = self.make_clone("clone-d", NOW - 40000)
@@ -226,9 +229,13 @@ class TestVenueTrim(VenueFixture):
             _git(d, "show", "trim/autocommit-clone-d:f.txt",
                  env=self.env).stdout, "detached work\n")
 
-    def test_autocommit_failure_keeps_clone_and_reports_over(self):
-        a = self.make_clone("clone-a", NOW - 50000)
-        b = self.make_clone("clone-b", NOW - 40000)
+    def test_autocommit_failure_clone_still_ranks_and_cuts(self):
+        # The failed commit is named, and the cap still
+        # binds: the uncommittable clone is the oldest,
+        # so the cut takes it like any other and the
+        # pass ends at cap, green.
+        a = self.make_clone("clone-a", NOW - 40000)
+        b = self.make_clone("clone-b", NOW - 50000)
         (b / "f.txt").write_text("unpreservable\n")
         bare = {k: v for k, v in os.environ.items()
                 if not k.startswith("GIT_")}
@@ -246,13 +253,14 @@ class TestVenueTrim(VenueFixture):
         })
         out = self.run_venue({"WT_TRIM_VENUE_CLONE_CAP": "1"},
                              env=bare)
-        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn(
             f"AUTOCOMMIT-FAILED clone={b} step=commit "
             "reason=no-identity", out.stdout)
-        self.assertIn("CLONE-CAP-OVER live=2 cap=1", out.stdout)
-        self.assertTrue(b.exists())
-        self.assertEqual((b / "f.txt").read_text(), "unpreservable\n")
+        self.assertIn("CLONES before=2 after=1 cap=1", out.stdout)
+        self.assertIn(f"CLONE-CUT path={b}", out.stdout)
+        self.assertFalse(b.exists())
+        self.assertTrue(a.exists())
 
     def test_worktree_clone_cut_prunes_its_registration(self):
         main = self.make_clone("clone-main", NOW - 30000)
@@ -271,7 +279,10 @@ class TestVenueTrim(VenueFixture):
         self.assertNotIn(str(wt), listing)
         self.assertTrue(main.exists())
 
-    def test_stale_bundle_cut_young_stands(self):
+    def test_every_bundle_is_cut_young_and_old(self):
+        # A bundle is never a preservation claim and
+        # carries no grace: the census's bundles are
+        # all cut, whatever their age.
         old = self.home / "transport-old.bundle"
         old.write_bytes(b"bundle\n")
         os.utime(old, (NOW - 90000, NOW - 90000))
@@ -281,8 +292,9 @@ class TestVenueTrim(VenueFixture):
         out = self.run_venue()
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn(f"BUNDLE-CUT path={old}", out.stdout)
+        self.assertIn(f"BUNDLE-CUT path={young}", out.stdout)
         self.assertFalse(old.exists())
-        self.assertTrue(young.exists())
+        self.assertFalse(young.exists())
 
 
 class TestVenueTrimBytesAndCaches(VenueFixture):
@@ -311,15 +323,14 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
         for name in names[2:]:
             self.assertTrue((self.home / "runs" / name).exists())
 
-    def test_live_run_tree_is_never_cut_by_the_byte_leg(self):
-        # The convicted pass, as a fixture: the store is
-        # over its byte budget and the only tree whose
-        # bytes could cover the excess is a live run in
-        # its merge phase (old root, fresh shard
-        # content, root.pid alive). The leg cuts the
-        # dead trees, skips the live one by name, and
-        # ends partial with the overage named uncuttable
-        # — it never takes the in-flight tree.
+    def test_live_run_tree_is_cut_by_the_byte_leg(self):
+        # The store is over its byte budget and the
+        # tree whose bytes cover the excess is a live
+        # run in its merge phase (old root, fresh shard
+        # content, root.pid alive). No state exempts a
+        # surface: the leg cuts by rank — the dead tree
+        # first, then the live one — and ends at
+        # budget, green.
         sleeper = subprocess.Popen(["sleep", "120"])
         self.addCleanup(sleeper.kill)
         live = self.make_sized_run_tree("run-live", NOW - 50000, 900_000)
@@ -333,22 +344,19 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
         os.utime(live, (NOW - 50000, NOW - 50000))
         dead = self.make_sized_run_tree("run-dead", NOW - 40000, 200_000)
         out = self.run_venue({"WT_TRIM_VENUE_RUN_BYTES": "450000"})
-        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
-        self.assertIn(
-            f"RUN-TREE-ACTIVE-SKIP path={live} pid={sleeper.pid}",
-            out.stdout)
-        self.assertIn(
-            f"RUN-BYTES-UNCUTTABLE path={live} "
-            f"reason=active pid={sleeper.pid}", out.stdout)
-        self._line(out, "RUN-BYTES-OVER")
-        self.assertTrue(live.exists())
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn(f"RUN-TREE-CUT path={live}", out.stdout)
+        self.assertFalse(live.exists())
         self.assertFalse(dead.exists())
+        line = self._line(out, "RUN-BYTES")
+        fields = dict(kv.split("=") for kv in line.split()[1:])
+        self.assertLessEqual(int(fields["after"]), 450000)
 
-    def test_run_bytes_still_over_reports_partial(self):
-        # An rm stub that refuses run-1: its bytes stay
-        # in the after figure (the total minus the cuts
-        # the leg could credit), the tree is named
-        # uncuttable, and the pass reports partial.
+    def test_cut_refused_after_retries_is_the_one_partial(self):
+        # An rm stub that refuses run-1 outright: the
+        # cut retries in-pass, still fails, and that
+        # raw act failure — the only one left — ends
+        # the pass at exit 3 with the tree named.
         stub = self.home / ".local" / "bin"
         stub.mkdir(parents=True)
         rm = stub / "rm"
@@ -363,10 +371,9 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
                                      200_000)
         out = self.run_venue({"WT_TRIM_VENUE_RUN_BYTES": "1000"})
         self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
-        self._line(out, "RUN-BYTES-OVER")
         self.assertIn(
-            f"RUN-BYTES-UNCUTTABLE path={self.home}/runs/run-1 "
-            "reason=cut-failed", out.stdout)
+            f"RUN-TREE-CUT-FAILED path={self.home}/runs/run-1",
+            out.stdout)
         self.assertFalse((self.home / "runs" / "run-0").exists())
         self.assertTrue((self.home / "runs" / "run-1").exists())
 
@@ -378,32 +385,31 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
         du.chmod(0o755)
         return du
 
-    def test_run_bytes_measure_failure_is_partial_never_a_skip(self):
+    def test_run_bytes_measure_failure_cuts_the_tree(self):
         # A du that fails everywhere: no tree can be
-        # measured and none has a figure to carry, so
-        # every tree is named unmeasured, nothing is
-        # cut on the byte leg, and the pass ends
-        # partial — the old form skipped the leg and
-        # exited green with the budget unenforced.
+        # measured, so no tree's bytes can be priced —
+        # every tree is cut as unmeasured and the pass
+        # ends green with the store empty. There is no
+        # carry state: the venue form keeps none.
         self._du_stub("#!/bin/bash\nexit 1\n")
         self.make_sized_run_tree("run-0", NOW - 50000, 200_000)
         self.make_sized_run_tree("run-1", NOW - 40000, 200_000)
         out = self.run_venue({"WT_TRIM_VENUE_RUN_BYTES": "1"})
-        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
-        self.assertNotIn("skipped=measure-timeout", out.stdout)
-        self.assertNotIn("RUN-TREE-CUT", out.stdout)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         for name in ("run-0", "run-1"):
             self.assertIn(
-                f"RUN-BYTES-UNMEASURED path={self.home}/runs/{name}",
-                out.stdout)
-            self.assertTrue((self.home / "runs" / name).exists())
+                f"RUN-BYTES-UNMEASURED-CUT "
+                f"path={self.home}/runs/{name}", out.stdout)
+            self.assertFalse((self.home / "runs" / name).exists())
+        self.assertFalse(
+            (self.home / ".worktree-trim-venue-run-bytes").exists())
 
     def test_run_bytes_one_tree_unmeasured_subset_still_enforced(self):
         # du fails for run-bad only: the measured
         # subset is still totalled and enforced (the
-        # oldest measured tree is cut to budget), the
-        # unmeasured tree is named, never cut by the
-        # byte leg, and the pass ends partial.
+        # oldest measured tree is cut to budget), and
+        # the unmeasured tree is cut in the same walk —
+        # the pass ends at budget, green.
         self._du_stub(
             "#!/bin/bash\n"
             "for a in \"$@\"; do case \"$a\" in *run-bad*) exit 1;;"
@@ -413,67 +419,18 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
         self.make_sized_run_tree("run-bad", NOW - 40000, 300_000)
         self.make_sized_run_tree("run-new", NOW - 30000, 300_000)
         out = self.run_venue({"WT_TRIM_VENUE_RUN_BYTES": "450000"})
-        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn(
-            f"RUN-BYTES-UNMEASURED path={self.home}/runs/run-bad",
-            out.stdout)
+            f"RUN-BYTES-UNMEASURED-CUT "
+            f"path={self.home}/runs/run-bad", out.stdout)
         self.assertIn(
             f"RUN-TREE-CUT path={self.home}/runs/run-old", out.stdout)
         self.assertFalse((self.home / "runs" / "run-old").exists())
-        self.assertTrue((self.home / "runs" / "run-bad").exists())
+        self.assertFalse((self.home / "runs" / "run-bad").exists())
         self.assertTrue((self.home / "runs" / "run-new").exists())
         line = self._line(out, "RUN-BYTES")
         fields = dict(kv.split("=") for kv in line.split()[1:])
         self.assertLessEqual(int(fields["after"]), 450000)
-
-    def test_run_bytes_carried_figure_from_prior_pass(self):
-        # Pass 1 measures cleanly and writes the carry
-        # state; in pass 2 run-bad's measure fails, so
-        # the tree is carried at pass 1's figure, named
-        # as carried, and the pass stays green.
-        self.make_sized_run_tree("run-a", NOW - 50000, 200_000)
-        bad = self.make_sized_run_tree("run-bad", NOW - 40000, 200_000)
-        first = self.run_venue()
-        self.assertEqual(first.returncode, 0,
-                         first.stdout + first.stderr)
-        state = self.home / ".worktree-trim-venue-run-bytes"
-        self.assertTrue(state.exists())
-        carried = None
-        for entry in state.read_text().splitlines():
-            fig, _, path = entry.partition("\t")
-            if path == str(bad):
-                carried = fig
-        self.assertIsNotNone(carried)
-        self._du_stub(
-            "#!/bin/bash\n"
-            "for a in \"$@\"; do case \"$a\" in *run-bad*) exit 1;;"
-            " esac; done\n"
-            "exec /usr/bin/du \"$@\"\n")
-        out = self.run_venue()
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.assertIn(
-            f"RUN-BYTES-CARRIED path={bad} bytes={carried}",
-            out.stdout)
-        self.assertNotIn("RUN-BYTES-UNMEASURED", out.stdout)
-        self.assertTrue(bad.exists())
-
-    def test_run_bytes_measure_budget_exhausted_names_every_tree(self):
-        # A zero measure budget: the deadline has
-        # passed before the first measure starts, so
-        # every tree reads unmeasured and the pass ends
-        # partial with each one named — enforcement
-        # degrades to a named partial, never a skip.
-        self.make_sized_run_tree("run-0", NOW - 50000, 200_000)
-        self.make_sized_run_tree("run-1", NOW - 40000, 200_000)
-        out = self.run_venue(
-            {"WT_TRIM_VENUE_RUN_BYTES_MEASURE_SECS": "0"})
-        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
-        self.assertNotIn("RUN-TREE-CUT", out.stdout)
-        for name in ("run-0", "run-1"):
-            self.assertIn(
-                f"RUN-BYTES-UNMEASURED path={self.home}/runs/{name}",
-                out.stdout)
-            self.assertTrue((self.home / "runs" / name).exists())
 
     def test_run_bytes_born_tree_named_and_counted(self):
         # A du stub with a side effect: measuring
@@ -531,61 +488,58 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
         self.assertEqual(fields["budget"], "650000")
         self.assertLessEqual(int(fields["after"]), 650000)
 
-    def test_cache_playwright_cuts_builds_keeps_newest(self):
+    def test_cache_playwright_builds_are_candidates_newest_too(self):
+        # The ms-playwright store enters as its builds,
+        # each a candidate like any other store: at a
+        # budget neither build fits, both cut, newest
+        # included — no build is kept by form.
         pw = self.home / ".cache" / "ms-playwright"
         old = self.make_cache_store("chromium-1000", NOW - 50000,
                                     300_000, parent=pw)
         new = self.make_cache_store("chromium-2000", NOW - 40000,
                                     300_000, parent=pw)
-        # The store dir's own mtime is content too: age it
-        # to the newest build, as a settled store stands.
         os.utime(pw, (NOW - 40000, NOW - 40000))
-        out = self.run_venue({"WT_TRIM_VENUE_CACHE_BYTES": "350000"})
+        out = self.run_venue({"WT_TRIM_VENUE_CACHE_BYTES": "100000"})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn(f"CACHE-CUT path={old} bytes=", out.stdout)
+        self.assertIn(f"CACHE-CUT path={new} bytes=", out.stdout)
         self.assertFalse(old.exists())
-        self.assertTrue(new.exists())
-        self.assertTrue(pw.exists())
+        self.assertFalse(new.exists())
 
-    def test_cache_active_store_skipped_and_cap_over(self):
+    def test_cache_active_store_is_cut_like_any_other(self):
+        # A store written seconds ago is in-flight
+        # provisioning on the old form's reading; no
+        # state exempts a surface, so it ranks by its
+        # content age and cuts when the budget needs
+        # it — here it is the only store, and it goes.
         active = self.make_cache_store("cache-active", NOW - 10, 500_000)
         out = self.run_venue({"WT_TRIM_VENUE_CACHE_BYTES": "100000"})
-        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
-        self.assertIn(f"CACHE-ACTIVE-SKIP path={active}", out.stdout)
-        self._line(out, "CACHE-CAP-OVER")
-        self.assertTrue(active.exists())
-
-    def test_cache_old_cut_active_kept_still_over(self):
-        old = self.make_cache_store("cache-old", NOW - 50000, 300_000)
-        active = self.make_cache_store("cache-active", NOW - 10, 500_000)
-        out = self.run_venue({"WT_TRIM_VENUE_CACHE_BYTES": "100000"})
-        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
-        self.assertIn(f"CACHE-CUT path={old} bytes=", out.stdout)
-        self.assertFalse(old.exists())
-        self.assertIn(f"CACHE-ACTIVE-SKIP path={active}", out.stdout)
-        self._line(out, "CACHE-CAP-OVER")
-        self.assertTrue(active.exists())
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn(f"CACHE-CUT path={active} bytes=", out.stdout)
+        self.assertFalse(active.exists())
+        line = self._line(out, "CACHE")
+        fields = dict(kv.split("=") for kv in line.split()[1:])
+        self.assertLessEqual(int(fields["after"]), 100000)
 
 
-class TestProtectedRoots(VenueFixture):
-    """The broker home and its keeper staging are standing
-    protected roots: no leg cuts them, whatever the census
-    says, and the overage a protection causes is named, not
-    silently absorbed."""
+class TestNoProtectedRoots(VenueFixture):
+    """There are no protected roots: a clone or a bundle
+    standing where a standing service lives is a census
+    member like any other, and the caps bind it."""
 
-    def test_broker_home_clone_is_never_cut(self):
+    def test_broker_home_clone_cuts_like_any_other(self):
         broker = self.make_clone("venue-broker", NOW - 50000)
         a = self.make_clone("clone-a", NOW - 40000)
         b = self.make_clone("clone-b", NOW - 30000)
         out = self.run_venue({"WT_TRIM_VENUE_CLONE_CAP": "1"})
-        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
-        self.assertIn(f"PROTECTED-SKIP path={broker}", out.stdout)
-        self.assertIn("CLONE-CAP-OVER", out.stdout)
-        self.assertTrue(broker.exists())
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertNotIn("PROTECTED-SKIP", out.stdout)
+        self.assertIn(f"CLONE-CUT path={broker}", out.stdout)
+        self.assertFalse(broker.exists())
         self.assertFalse(a.exists())
         self.assertTrue(b.exists())
 
-    def test_bundle_inside_broker_home_stands(self):
+    def test_bundle_inside_broker_home_is_cut(self):
         broker = self.home / "venue-broker"
         broker.mkdir()
         inside = broker / "old.bundle"
@@ -595,9 +549,10 @@ class TestProtectedRoots(VenueFixture):
         control.write_text("bundle\n")
         os.utime(control, (NOW - 90000, NOW - 90000))
         out = self.run_venue()
-        self.assertIn(f"PROTECTED-SKIP path={inside}", out.stdout)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn(f"BUNDLE-CUT path={inside}", out.stdout)
         self.assertIn(f"BUNDLE-CUT path={control}", out.stdout)
-        self.assertTrue(inside.exists())
+        self.assertFalse(inside.exists())
         self.assertFalse(control.exists())
 
 

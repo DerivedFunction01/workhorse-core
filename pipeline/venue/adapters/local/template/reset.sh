@@ -31,11 +31,13 @@
 # the recorded values; the stamp written.
 #
 # Cadence: RESET_EVERY_DAYS in the kit's reset.conf
-# — the owner's setting, shipped unset (off). The
-# host crontab runs the no-argument form hourly; it
-# fires only when the setting is set and the stamp
-# is older. --fire resets now; --plan prints the
-# boundary and the acts, touching nothing.
+# — formed armed at the stated value (3) by setup;
+# the owner edits the conf to change the cadence or
+# stand the discipline down. The host crontab runs
+# the no-argument form hourly; it fires when the
+# stamp stands older than the cadence. --fire resets
+# now; --plan prints the boundary and the acts,
+# touching nothing.
 set -u
 # Argument surface: [--due | --fire | --plan]. The
 # declared-surface form of the unified argv contract

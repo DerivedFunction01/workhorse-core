@@ -10,9 +10,8 @@
 #
 # The keeper's whole judgment is the loop's own state
 # face: the loop stamps its state file on every pass,
-# parked passes included, so a fresh stamp is the loop
-# alive. When the stamp goes stale past the park-aware
-# bound (the pass interval plus the park interval plus
+# so a fresh stamp is the loop alive. When the stamp
+# goes stale past the bound (the pass interval plus
 # slack), or no state stands at all, the keeper re-arms
 # the loop through its own --detach verb — which
 # refuses to double-arm against a live recorded pid,
@@ -24,19 +23,17 @@
 # currency legs (owner ruling, 2026-12-17: the loop
 # automates its own cures; no cure reaches this estate
 # as a manual copy act again):
-#   1. CLONE SYNC — the loop's clone fast-forwards from
-#      its origin when its tree stands clean, so a cure
-#      landed in the tracked sources arrives here on
-#      this cadence. A dirty tree, a non-clone, or a
-#      failed fetch is logged and left, never forced.
-#      A REWRITTEN origin (a sanitization pass and its
-#      force-push) is this leg's own act too, under the
-#      serve-resync discipline: standing modifications
-#      are byte-compared against the rewritten tip,
-#      what differs is preserved in a named hold and
-#      reported, the rest resets clean to the tip, and
-#      origin/HEAD is reset with it. No seat waits on a
-#      hand resync after a rewrite.
+#   1. CLONE SYNC — the loop's clone is brought to its
+#      origin's tip on every pass, in the resync form:
+#      standing modifications are byte-compared against
+#      the tip, what matches is discard-safe, and what
+#      differs is discarded too, named in the log — the
+#      clone is a plant, never a preservation surface,
+#      and no differing copy is held aside. Local-only
+#      commits are named in the log and the tree resets
+#      clean to the tip, origin/HEAD with it. No seat
+#      waits on a hand resync after a rewrite, and no
+#      dirty or diverged state survives a pass.
 #   2. PLANT REFRESH — the instance's planted machinery
 #      (the disk guard, and this keeper itself) is
 #      compared against the clone's current templates;
@@ -59,28 +56,23 @@ TPL="$SDIR/template"
 
 logk() { echo "$(date -Is) $*" >> "$KLOG"; }
 
-runtime_face() {
-  # The loop's own runtime faces (its state file and the
-  # logs) stand in this tree and move on every pass; they
-  # are continuity, never dirt and never a hold.
-  case "$1" in
-    *host-trim.state|*host-trim.log|*host-trim-keeper.log) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
 resync_to_tip() {
-  # The serve-resync discipline, mechanized: standing
-  # modifications byte-compare against the new tip —
-  # equal is discard-safe, differing is preserved in a
-  # named hold and reported — then the tree resets
-  # clean to the tip and origin/HEAD resets with it.
-  # Local-only commits are named as a hold (they stay
-  # in the clone's object store); untracked files are
-  # never touched; the runtime faces are set aside and
-  # restored across the reset.
-  local tip="$1" branch="$2" hold_dir path aside f
-  hold_dir="$SDIR/resync-holds/$(date +%Y%m%dT%H%M%SZ)"
+  # The serve-resync discipline, mechanized, with no
+  # preservation surface: standing modifications are
+  # byte-compared against the new tip and each is
+  # named in the log — equal as discard-safe, differing
+  # as discarded — then the tree resets clean to the
+  # tip and origin/HEAD resets with it. Local-only
+  # commits are named in the log (they stay in the
+  # clone's object store); untracked files are never
+  # touched. The loop's runtime faces (its state file
+  # and the logs) are set aside and restored across the
+  # reset by the aside mechanism — that is the reset's
+  # own mechanics, not an exemption: the faces are
+  # runtime state the reset would destroy, and the
+  # resync carries them the way any reset of a live
+  # tree must.
+  local tip="$1" branch="$2" path aside f
   aside="$SDIR/.resync-aside"
   rm -rf "$aside"; mkdir -p "$aside"
   for f in host-trim.state host-trim.log host-trim-keeper.log; do
@@ -89,18 +81,18 @@ resync_to_tip() {
   git -C "$CLONE" status --porcelain 2>/dev/null | while IFS= read -r line; do
     path="${line:3}"
     case "$path" in *" -> "*) path="${path##* -> }" ;; esac
-    runtime_face "$path" && continue
+    case "$path" in
+      *host-trim.state|*host-trim.log|*host-trim-keeper.log) continue ;;
+    esac
     [ -f "$CLONE/$path" ] || continue
     if git -C "$CLONE" show "$tip:$path" 2>/dev/null | cmp -s - "$CLONE/$path"; then
       logk "INFO RESYNC-DISCARD-SAFE name=$path"
     else
-      mkdir -p "$hold_dir/$(dirname "$path")"
-      cp "$CLONE/$path" "$hold_dir/$path"
-      logk "INFO RESYNC-HOLD name=$path hold=$hold_dir/$path"
+      logk "INFO RESYNC-DISCARDED name=$path"
     fi
   done
   if ! git -C "$CLONE" merge-base --is-ancestor HEAD "$tip" 2>/dev/null; then
-    logk "INFO RESYNC-HOLD commits=$(git -C "$CLONE" rev-list "$tip"..HEAD 2>/dev/null | tr '\n' ' ')"
+    logk "INFO RESYNC-DISCARDED commits=$(git -C "$CLONE" rev-list "$tip"..HEAD 2>/dev/null | tr '\n' ' ')"
   fi
   if git -C "$CLONE" reset --hard "$tip" >/dev/null 2>&1; then
     git -C "$CLONE" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$branch" 2>/dev/null || true
@@ -115,6 +107,15 @@ resync_to_tip() {
 }
 
 sync_clone() {
+  # The clone is brought to its origin's tip on every
+  # pass, whatever stands in it: a clean tree at the
+  # tip is the pass's postcondition, and any other
+  # state — dirty, diverged, rewritten origin — takes
+  # the resync act in the same pass. A pass that
+  # cannot fetch cannot resync; it reports and the
+  # next pass retries (the keeper's cadence is the
+  # retry — there is no in-pass act for a channel that
+  # does not answer).
   [ -d "$CLONE/.git" ] || { logk "INFO CLONE-SYNC-SKIPPED reason=not-a-clone"; return 0; }
   local branch tip
   branch=$(git -C "$CLONE" symbolic-ref --short HEAD 2>/dev/null || echo main)
@@ -123,29 +124,18 @@ sync_clone() {
     return 0
   fi
   tip=$(git -C "$CLONE" rev-parse "origin/$branch" 2>/dev/null) || { logk "WARN CLONE-SYNC-FAILED reason=no-remote-tip"; return 0; }
-  if [ "$(git -C "$CLONE" rev-parse HEAD 2>/dev/null)" = "$tip" ]; then
+  if [ "$(git -C "$CLONE" rev-parse HEAD 2>/dev/null)" = "$tip" ] \
+      && ! git -C "$CLONE" status --porcelain 2>/dev/null | grep -q .; then
     logk "INFO CLONE-SYNCED sha=$(git -C "$CLONE" rev-parse --short HEAD 2>/dev/null)"
     return 0
   fi
-  if git -C "$CLONE" merge-base --is-ancestor HEAD "$tip" 2>/dev/null; then
-    # Fast-forward stands open: a clean tree pulls; a
-    # tree with standing modifications takes the same
-    # byte-compare discipline as a rewrite.
-    if git -C "$CLONE" status --porcelain 2>/dev/null \
-        | grep -vE 'host-trim\.(state|log)$|host-trim-keeper\.log$' \
-        | grep -q .; then
-      resync_to_tip "$tip" "$branch"
-    elif timeout 120 git -C "$CLONE" pull --ff-only origin HEAD >/dev/null 2>&1; then
-      logk "INFO CLONE-SYNCED sha=$(git -C "$CLONE" rev-parse --short HEAD 2>/dev/null)"
-    else
-      logk "WARN CLONE-SYNC-FAILED reason=pull"
-    fi
-  else
-    # No ancestry either way the ff form can use: the
-    # origin history was rewritten (or this clone
-    # carries local commits). The resync act decides.
-    resync_to_tip "$tip" "$branch"
+  if git -C "$CLONE" merge-base --is-ancestor HEAD "$tip" 2>/dev/null \
+      && ! git -C "$CLONE" status --porcelain 2>/dev/null | grep -q . \
+      && timeout 120 git -C "$CLONE" pull --ff-only origin HEAD >/dev/null 2>&1; then
+    logk "INFO CLONE-SYNCED sha=$(git -C "$CLONE" rev-parse --short HEAD 2>/dev/null)"
+    return 0
   fi
+  resync_to_tip "$tip" "$branch"
 }
 
 refresh_plant() {
@@ -227,8 +217,7 @@ if [ -z "$epoch" ]; then
   exit 0
 fi
 interval=$(cfgv INTERVAL_MINUTES 15)
-park=$(cfgv PARK_INTERVAL_MINUTES 120)
-bound=$(( (interval + park + 30) * 60 ))
+bound=$(( (interval + 30) * 60 ))
 age=$(( $(date +%s) - epoch ))
 if [ "$age" -gt "$bound" ]; then
   logk "INFO ARM reason=stale age_s=$age bound_s=$bound"

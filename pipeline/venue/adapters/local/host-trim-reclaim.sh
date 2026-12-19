@@ -63,7 +63,10 @@ compact_one() {
   } > "$dp"
   powershell.exe -NoProfile -Command "Start-Process diskpart -ArgumentList '/s \"$(winpath "$dp")\"' -Verb RunAs -Wait" 2>&1 | log_lines || true
   rm -f "$dp"
-  log "INFO COMPACT method=diskpart result=attempted path=$p"
+  # No verdict of its own: the caller's COMPACTED line
+  # carries the measured size before and after, which
+  # is the only shrink figure the pass prices.
+  log "INFO COMPACT method=diskpart path=$p"
 }
 
 # --- the trim decision (the cure) -------------------------
@@ -154,11 +157,16 @@ run_discard() {
 
 guest_reclaim() {
   # The pre-compact reclaim: prune the engine estate
-  # that carries no state (never volumes), then the
-  # configured discard. Echoes the reclaimed MB.
-  local mb; mb=$(prune_mb_of docker system prune -f)
+  # that carries no state — the system prune and the
+  # volume prune alike (the system prune never touches
+  # volumes, and a reclaim that cannot see them prices
+  # the estate wrong) — then the configured discard.
+  # Echoes the reclaimed MB, both prunes summed.
+  local mb vb
+  mb=$(prune_mb_of docker system prune -f)
+  vb=$(prune_mb_of docker volume prune -a -f)
   run_discard
-  echo "$mb"
+  echo $(( mb + vb ))
 }
 
 trim_act() {
@@ -181,16 +189,14 @@ trim_act() {
   for p in $EXTRA_CONSUMERS; do
     if [ -d "$p" ]; then
       before=$(path_kb "$p")
-      find "$p" -mindepth 1 -maxdepth 1 -mtime "+$CONSUMER_KEEP_DAYS" -exec rm -rf {} + 2>/dev/null || true
+      # A consumer's entries are scratch by definition:
+      # the prune takes them entire, no age keep.
+      find "$p" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
       after=$(path_kb "$p")
-      say "INFO PRUNED file=${p##*/} size_k=${after} was_k=${before} keep_days=${CONSUMER_KEEP_DAYS}"
+      say "INFO PRUNED file=${p##*/} size_k=${after} was_k=${before}"
     fi
   done
-  if [ "$RESTART_STACK" = "1" ]; then
-    start_stack "$reason"
-  else
-    say "INFO RESTART-SKIPPED reason=config restart_stack=0"
-  fi
+  start_stack "$reason"
   say "INFO TRIM-END state=$(stack_face)"
 }
 
@@ -234,19 +240,13 @@ purge_data() {
     return 1
   fi
   say "INFO PURGE-DELETED file=${data##*/} freed_b=${before}"
-  if [ "$RESTART_STACK" = "1" ]; then
-    # The offline recovery: engine first (Desktop has
-    # recreated the data disk), then the planted image
-    # archives load, then the compose up — no pull, no
-    # build, no network fetch for the stack's images.
-    start_stack_engine "purge"
-    load_archives
-    compose_up
-  else
-    say "INFO RESTART-SKIPPED reason=config restart_stack=0"
-    say "WARN PURGE-END state=$(stack_face) restart_stack=0"
-    return 1
-  fi
+  # The offline recovery: engine first (Desktop has
+  # recreated the data disk), then the planted image
+  # archives load, then the compose up — no pull, no
+  # build, no network fetch for the stack's images.
+  start_stack_engine "purge"
+  load_archives
+  compose_up
   local after=0
   [ -f "$data" ] && after=$(size_b "$data")
   local back; back=$(stack_face)
@@ -255,74 +255,51 @@ purge_data() {
 }
 
 escalation_reclaim() {
-  # The escalation act, gated on the venue's configured
-  # reclaim set: reclaim actively under clean-session
-  # disposability through the faces RECLAIM_SET names,
-  # discard again, then one compact (trim_act). Returns
-  # 0 when the estate ends under the trigger or the
-  # compact shrank past the floor; 1 when the state
-  # survives, reported on the EXHAUSTED line with what
-  # was removed and what remains.
-  if [ -z "$RECLAIM_SET" ]; then
-    say "WARN ESCALATION-NOT-CONFIGURED trigger_gb=${TRIGGER_GB} reclaim_set=empty; the over-threshold state is reported on this line and no aggressive act runs"
-    state_set ESCALATED 1
-    return 1
-  fi
-  say "INFO ESCALATION-BEGIN trigger_gb=${TRIGGER_GB} reclaim_set=$RECLAIM_SET posture=clean-session-disposable"
-  local c_mb=0 i_mb=0 b_mb=0 v_mb=0 t_mb=0 face
-  for face in $RECLAIM_SET; do
-    case "$face" in
-      containers) c_mb=$(prune_mb_of docker container prune -f) ;;
-      images) i_mb=$(prune_mb_of docker image prune -a -f) ;;
-      builder) b_mb=$(prune_mb_of docker builder prune -a -f) ;;
-      # -a is load-bearing: this engine's volume prune
-      # removes only ANONYMOUS volumes by default, and
-      # venue volumes are named — without it the face is
-      # a no-op against the class it exists to remove
-      # (owner's rig, 2026-12-13: a named 6 GiB volume
-      # read volumes_mb=0 and survived the pass entire).
-      # The containers face was audited alongside: its
-      # prune carries no such default-shift — it removes
-      # every stopped container, and has no -a flag.
-      volumes) v_mb=$(prune_mb_of docker volume prune -a -f) ;;
-    esac
-  done
+  # The escalation act, standing and ungated: reclaim
+  # actively under clean-session disposability through
+  # the full standing set (dead containers, stale
+  # images, builder cache, volumes, run trees), discard
+  # again, then one compact (trim_act); still over the
+  # trigger, the purge tier runs in the same pass.
+  # Returns 0 when the estate ends under the trigger;
+  # 1 when the state survives every tier, reported on
+  # the EXHAUSTED line with what was removed and what
+  # remains. Nothing latches: the next pass runs the
+  # whole ladder again.
+  say "INFO ESCALATION-BEGIN trigger_gb=${TRIGGER_GB} posture=clean-session-disposable"
+  local c_mb i_mb b_mb v_mb t_mb=0
+  c_mb=$(prune_mb_of docker container prune -f)
+  i_mb=$(prune_mb_of docker image prune -a -f)
+  b_mb=$(prune_mb_of docker builder prune -a -f)
+  # -a is load-bearing: this engine's volume prune
+  # removes only ANONYMOUS volumes by default, and
+  # venue volumes are named — without it the face is
+  # a no-op against the class it exists to remove
+  # (owner's rig, 2026-12-13: a named 6 GiB volume
+  # read volumes_mb=0 and survived the pass entire).
+  # The containers face was audited alongside: its
+  # prune carries no such default-shift — it removes
+  # every stopped container, and has no -a flag.
+  v_mb=$(prune_mb_of docker volume prune -a -f)
   say "INFO ESCALATION-PRUNE containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb}"
-  case " $RECLAIM_SET " in
-    *" runtrees "*)
-      local d; d=$(distro)
-      if [ -n "$d" ]; then
-        local guest_script='keep_h="$1"
-total=0
+  local d; d=$(distro)
+  if [ -n "$d" ]; then
+    local guest_script='total=0
 for root in "$HOME/runs" "$HOME/runs-archive"; do
   [ -d "$root" ] || continue
   for dd in "$root"/*/; do
     [ -d "$dd" ] || continue
-    newest=$(find "$dd" -type f -printf "%T@\n" 2>/dev/null | sort -rn | head -1 || true)
-    [ -n "$newest" ] || newest=0
-    now=$(date +%s)
-    age_h=$(awk -v a="$now" -v b="$newest" "BEGIN {print int((a-b)/3600)}")
-    if [ "$age_h" -ge "$keep_h" ]; then
-      sz=$(du -sm "$dd" 2>/dev/null | cut -f1 || echo 0)
-      rm -rf "$dd"
-      total=$(( total + sz ))
-    fi
+    sz=$(du -sm "$dd" 2>/dev/null | cut -f1 || echo 0)
+    rm -rf "$dd"
+    total=$(( total + sz ))
   done
 done
 echo "$total"'
-        t_mb=$(printf '%s' "$guest_script" | timeout 120 wsl.exe -d "$d" -- bash -s -- "$RUNS_KEEP_HOURS" 2>/dev/null | tr -d '\r' | tail -1 || true)
-        case "$t_mb" in *[!0-9]*|"") t_mb=0 ;; esac
-      fi
-      ;;
-  esac
-  say "INFO ESCALATION-RUNTREES removed_mb=${t_mb} keep_hours=${RUNS_KEEP_HOURS}"
-  say "INFO ESCALATION-DF$faces guest_df=$(guest_df_face) overlay_df=$(overlay_df_face) runs_mass: $(runs_mass_face) docker_df: $(docker_df_face)"
-  if defer_if_live; then
-    # A defer is not an exhaustion: no latch — the next
-    # pass retries the escalation once the runs settle.
-    say "INFO ESCALATION-DEFER reason=inflight"
-    return 1
+    t_mb=$(printf '%s' "$guest_script" | timeout 120 wsl.exe -d "$d" -- bash -s 2>/dev/null | tr -d '\r' | tail -1 || true)
+    case "$t_mb" in *[!0-9]*|"") t_mb=0 ;; esac
   fi
+  say "INFO ESCALATION-RUNTREES removed_mb=${t_mb}"
+  say "INFO ESCALATION-DF$faces guest_df=$(guest_df_face) overlay_df=$(overlay_df_face) runs_mass: $(runs_mass_face) docker_df: $(docker_df_face)"
   run_discard
   trim_act
   local max_gb=0 g p afaces=""
@@ -331,47 +308,25 @@ echo "$total"'
     afaces="$afaces ${p##*/}_gb=${g}"
     [ "$g" -gt "$max_gb" ] && max_gb=$g
   done
-  if [ "$max_gb" -lt "$TRIGGER_GB" ] || [ "$TOTAL_SHRINK_MB" -ge "$RECLAIM_FLOOR_MB" ]; then
+  if [ "$max_gb" -lt "$TRIGGER_GB" ]; then
     say "INFO ESCALATION-RECLAIMED$afaces removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB}"
-    state_set NOPROGRESS 0
-    state_set ESCALATED 0
-    state_set ACTED_SIG ""
-    state_set PARKED 0
     return 0
   fi
-  case " $RECLAIM_SET " in
-    *" purge "*)
-      # The last tier: the state survived prune, discard,
-      # and compact — remove the data itself and let
-      # Desktop recreate it clean, then rebuild the stack.
-      if purge_data; then
-        # The faces are re-measured: the purge replaced
-        # the data disk after afaces was taken.
-        afaces=""
-        for p in $files; do
-          afaces="$afaces ${p##*/}_gb=$(size_gb "$p")"
-        done
-        say "INFO ESCALATION-RECLAIMED$afaces removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB} purge=done"
-        state_set NOPROGRESS 0
-        state_set ESCALATED 0
-        return 0
-      fi
-      ;;
-  esac
-  state_set PARKED 1
-  state_set PARK_SIG "$(state_signature "$files")"
-  say "WARN ESCALATION-EXHAUSTED$afaces trigger_gb=${TRIGGER_GB}; removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB}; remaining: guest_df=$(guest_df_face) overlay_df=$(overlay_df_face) runs_mass: $(runs_mass_face) docker_df: $(docker_df_face)"
-  state_set ESCALATED 1
-  return 1
-}
-
-count_nowin() {
-  local np; np=$(state_value NOPROGRESS)
-  np=$(( ${np:-0} + 1 ))
-  state_set NOPROGRESS "$np"
-  if [ "$np" -ge "$MAX_NOPROGRESS" ]; then
-    escalation_reclaim || true
+  # The last tier: the state survived prune, discard,
+  # and compact — remove the data itself and let
+  # Desktop recreate it clean, then rebuild the stack.
+  if purge_data; then
+    # The faces are re-measured: the purge replaced
+    # the data disk after afaces was taken.
+    afaces=""
+    for p in $files; do
+      afaces="$afaces ${p##*/}_gb=$(size_gb "$p")"
+    done
+    say "INFO ESCALATION-RECLAIMED$afaces removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB} purge=done"
+    return 0
   fi
+  say "WARN ESCALATION-EXHAUSTED$afaces trigger_gb=${TRIGGER_GB}; removed: containers_mb=${c_mb} images_mb=${i_mb} builder_mb=${b_mb} volumes_mb=${v_mb} run_trees_mb=${t_mb} compact_shrink_mb=${TOTAL_SHRINK_MB}; remaining: guest_df=$(guest_df_face) overlay_df=$(overlay_df_face) runs_mass: $(runs_mass_face) docker_df: $(docker_df_face)"
+  return 1
 }
 
 
@@ -385,10 +340,11 @@ start_stack() {
 }
 
 recover_stack() {
-  # The recovery cycle's pick: a first cycle on a down
-  # signature starts only; a wedged engine on its
-  # repeated signature escalates to the restart leg.
-  [ "$1" = "engine-unreachable" ] && [ "$(state_value FLAP_COUNT)" -ge 2 ] && { restart_stack "$2"; return; }
+  # The recovery cycle's pick: a wedged engine takes
+  # the restart leg on its face alone — no count of
+  # earlier passes gates it — and every other down
+  # face takes the plain start.
+  [ "$1" = "engine-unreachable" ] && { restart_stack "$2"; return; }
   start_stack "$2"
 }
 restart_stack() {
@@ -472,44 +428,6 @@ degraded_face() {
   return 0
 }
 
-flap_gate() {
-  # The liveness leg's restart bound. $1 = the down
-  # face. A restart that returns the stack to up only
-  # for the next pass to read the identical down
-  # signature again is a cycle, not a recovery: restarts
-  # against one standing signature are counted, and past
-  # STACK_FLAP_MAX the leg parks on that signature —
-  # reported once as STACK-FLAP — until the signature
-  # moves or the stack reads up (flap_clear). Returns 0
-  # when the restart may proceed.
-  local sig="$1:$(degraded_services)"
-  local n
-  if [ "$(state_value FLAP_SIG)" = "$sig" ]; then
-    n=$(( $(state_value FLAP_COUNT) + 1 ))
-    state_set FLAP_COUNT "$n"
-  else
-    state_set FLAP_SIG "$sig"
-    state_set FLAP_COUNT 1
-    state_set FLAP_REPORTED ""
-    n=1
-  fi
-  if [ "$n" -gt "$STACK_FLAP_MAX" ]; then
-    if [ "$(state_value FLAP_REPORTED)" != "$sig" ]; then
-      say "WARN STACK-FLAP sig=$sig restarts=$n max=$STACK_FLAP_MAX"
-      state_set FLAP_REPORTED "$sig"
-    fi
-    return 1
-  fi
-  return 0
-}
-
-flap_clear() {
-  # The stack read up: the flap accounting resets.
-  state_set FLAP_SIG ""
-  state_set FLAP_COUNT 0
-  state_set FLAP_REPORTED ""
-}
-
 compose_up() {
   # The compose half of the start. The up itself is
   # re-driven until the daemon accepts it — bounded by
@@ -547,67 +465,6 @@ compose_up() {
   else
     say "WARN STACK-UP face=$back"
   fi
-}
-
-
-# The trim-kill guard faces and the lifecycle faces
-# (moved from the driver under the same line-cap
-# decomposition: the act half carries the growth).
-live_runs_face() {
-  # The in-flight read: which runs stand live in the
-  # venue-host container right now. A run is live when
-  # its tree carries no exit face and its recorded root
-  # pid stands in the container's /proc, or its tree was
-  # touched inside the launch window (120 s) — the
-  # runner's own faces, read through the compose exec
-  # channel. Echoes the live run ids, one per line;
-  # echoes UNREADABLE when the channel does not answer
-  # (the probe's closing sentinel missing) — an unread
-  # in-flight face proves nothing either way.
-  local d; d=$(distro)
-  [ -n "$d" ] || { echo "UNREADABLE"; return; }
-  local probe='for dir in $HOME/runs/*/; do
-  [ -d "$dir" ] || continue
-  [ -f "$dir/exit" ] && continue
-  pid=$(cat "$dir/root.pid" 2>/dev/null || true)
-  live=0
-  case "$pid" in ""|*[!0-9]*) ;; *) [ -d "/proc/$pid" ] && live=1 ;; esac
-  if [ "$live" -eq 0 ]; then
-    newest=$(find "$dir" -type f -printf "%T@\n" 2>/dev/null | sort -rn | head -1 || true)
-    [ -n "$newest" ] || newest=0
-    age=$(awk -v a="$(date +%s)" -v b="$newest" "BEGIN {print int(a-b)}")
-    [ "$age" -lt 120 ] && live=1
-  fi
-  [ "$live" -eq 1 ] && basename "$dir"
-done
-echo PROBE-OK'
-  local out; out=$(printf '%s' "$probe" | timeout 60 wsl.exe -d "$d" -- bash -c "cd $INSTANCE_WSL && docker compose exec -T ubuntu bash -s" 2>/dev/null | tr -d '\r' || true)
-  case "$out" in
-    *PROBE-OK*) printf '%s\n' "$out" | grep -v '^PROBE-OK$' | grep -v '^$' || true ;;
-    *) echo "UNREADABLE" ;;
-  esac
-}
-
-defer_if_live() {
-  # The threshold guard: while any run stands live in
-  # the stack — or the in-flight face cannot be read —
-  # no restart-deciding act runs this pass. Returns 0
-  # (and logs the defer) when the pass must defer, 1
-  # when the way is clear. The read rides the decision
-  # point itself; the residual window between the final
-  # read and the stop is seconds, and a fire launching
-  # into a stack already stopping is refused by the
-  # runner's own placement validation.
-  local live; live=$(live_runs_face)
-  if [ "$live" = "UNREADABLE" ]; then
-    say "WARN TRIM-DEFER reason=inflight-unreadable"
-    return 0
-  fi
-  if [ -n "$live" ]; then
-    say "INFO TRIM-DEFER reason=live-runs runs=$(printf '%s' "$live" | paste -sd, -)"
-    return 0
-  fi
-  return 1
 }
 
 
@@ -650,28 +507,15 @@ capture_exe() {
   fi
 }
 
-state_signature() {
-  # The measured state a park decision keys on: the
-  # data files' exact sizes, the stack's face, and the
-  # run trees' total mass. The park lifts only when
-  # this changes — a file moves, the stack's face
-  # changes, or the mass clears (a venue-side clearing
-  # frees the overlay's blocks without moving the file,
-  # so the mass leg is what lets a cleared estate
-  # unpark and earn its compact).
-  local files="$1" sig="" p
-  for p in $files; do sig="$sig $(size_b "$p")"; done
-  local mass; mass=$(runs_mass_face | grep -oP 'runs_mb=\K[0-9]+' || true)
-  echo "sizes:${sig} face:$(stack_face) runs_mb:${mass:-na}"
-}
-
 self_update() {
   # Pass zero of the cycle: fast-forward the loop's own
   # clone from origin (ff-only) and re-exec when the
   # pair's own files changed, so a landed cure takes
   # effect on the next cycle with no host act. A
-  # non-ff or dirty-conflicting state is refused and
-  # reported once per HEAD — never forced. Outside a
+  # non-ff or dirty-conflicting state is refused —
+  # never forced, and never latched: the refusal is
+  # reported on every pass it stands, and the keeper's
+  # resync is the repair that clears it. Outside a
   # clone (a copied plant) the face is inert.
   local root; root=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null || true)
   [ -n "$root" ] || return 0
@@ -683,10 +527,7 @@ self_update() {
   fi
   if ! timeout 120 git -C "$root" pull --ff-only >/dev/null 2>&1; then
     local head; head=$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)
-    if [ "$(state_value UPDATE_REFUSED)" != "$head" ]; then
-      say "WARN SELF-UPDATE-REFUSED head=$head"
-      state_set UPDATE_REFUSED "$head"
-    fi
+    say "WARN SELF-UPDATE-REFUSED head=$head"
     return 0
   fi
   local after; after=$(git -C "$root" hash-object $pair 2>/dev/null | paste -sd, - || true)

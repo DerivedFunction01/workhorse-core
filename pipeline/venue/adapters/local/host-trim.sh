@@ -42,50 +42,41 @@
 # THE TRIM DECISION (owner ruling, the cure this loop
 # carries): a compact is decided on a guest-side reclaim,
 # never on cadence or size alone. Before any compact the
-# loop reclaims inside the guest (docker system prune —
-# never volumes — plus the configured discard pass,
-# DISCARD_CMD) and compacts only when the reclaim clears
-# the floor (RECLAIM_FLOOR_MB): the guest's discarded
-# blocks are the only space a compact can win, and a
-# pass that wins nothing shuts nothing down. The gate's
-# reading is the system prune's — which never touches
-# volumes — so on an estate whose configured reclaim
-# set stands, a sub-floor gate reading earns no NO-WIN:
-# the pass proceeds to the escalation, and a NO-WIN is
-# earned only by the escalation's own outcome (the
-# estate still at or past the trigger after the full
-# set plus its compact). Consecutive no-win and
-# no-shrink passes on an unconfigured estate count in
-# state; at the bound (MAX_NOPROGRESS) the state escalates — and the
-# escalation ACTS: it reclaims actively under
-# clean-session disposability (the backend data is
-# disposable state; what a job needs is re-planted or
-# re-fetched, not preserved) through the faces
-# RECLAIM_SET names (containers, images, builder,
+# loop reclaims inside the guest (docker system prune,
+# docker volume prune, plus the configured discard pass,
+# DISCARD_CMD) and compacts on whatever the reclaim
+# measured: the guest's discarded blocks are the only
+# space a compact can win, and any measured reclaim is
+# winnable space. Still at or past the trigger after
+# the ordinary tier, the same pass escalates — the
+# escalation ACTS, every pass, ungated: it reclaims
+# actively under clean-session disposability (the
+# backend data is disposable state; what a job needs is
+# re-planted or re-fetched, not preserved) through the
+# full standing set (containers, images, builder,
 # volumes, runtrees), discards again, and compacts once.
-# The escalation's last tier, when RECLAIM_SET also
-# names purge: a state that survives the escalation's
-# own compact is not merely reported — the data disk
-# itself is removed and Docker Desktop recreates it
-# clean on its next start (the CLI form of Troubleshoot
-# -> Clean / Purge data on this estate's layout: the
-# data is a standalone disk file, not a distro), and
-# the instance stack rebuilds from its own compose.
-# The purge never touches the distro's own disk, which
-# carries the instance dir. Only a state that survives
-# every tier is reported (ESCALATION-EXHAUSTED, with
-# what was removed and what remains) and latched to a
-# stand-down. The
-# escalation is configuration-gated: RECLAIM_SET standing
-# empty in host-trim.conf leaves it inert — the bound
-# reports ESCALATION-NOT-CONFIGURED and no aggressive
-# act runs; nothing here is default-on. The decision
-# governs passes where the stack stands up; a dead-stack
-# pass is the recovery cycle below, whose compact (when
-# size also triggers) has no guest to reclaim from and
-# stands outside the floor. Every log line carries a
-# timestamp — the loop's own lines and the output of the
-# acts it runs alike.
+# The escalation's last tier: a state that survives the
+# escalation's own compact is not merely reported — the
+# data disk itself is removed and Docker Desktop
+# recreates it clean on its next start (the CLI form of
+# Troubleshoot -> Clean / Purge data on this estate's
+# layout: the data is a standalone disk file, not a
+# distro), and the instance stack rebuilds from its own
+# compose. The purge never touches the distro's own
+# disk, which carries the instance dir. Only a state
+# that survives every tier is reported
+# (ESCALATION-EXHAUSTED, with what was removed and what
+# remains) — reported, never latched: the next pass
+# runs the whole ladder again. No state excuses a
+# surface: no floor, no count, no park, no stand-down,
+# no deferral for live runs, no configuration gate on
+# the escalation, and no second accounting raising the
+# trigger. The decision governs passes where the stack
+# stands up; a dead-stack pass is the recovery cycle
+# below, whose compact (when size also triggers) has
+# no guest to reclaim from. Every log line carries a
+# timestamp — the loop's own lines and the output of
+# the acts it runs alike.
 #
 # CONFIG AND STATE live beside the script on the Windows
 # side — nothing about timing or targets is read from
@@ -94,14 +85,13 @@
 # interval, the trigger, extra data files, the other
 # consumers, the log location, and the restart targets.
 # host-trim.state (written by the script) carries the
-# last run's epoch, action, and sizes: an invocation
-# inside the configured interval is a logged SKIP, so
-# the cadence is the config's whether Task Scheduler
-# fires the script every minute or a loop drives it.
+# last run's epoch, action, and sizes — a record of the
+# last pass, never a gate on the next one: every
+# invocation measures and acts.
 #
 # Run forms (one script, his choice):
-#   host-trim.sh [--once] [--force]   one pass; --force
-#                                bypasses the cadence gate
+#   host-trim.sh [--once]        one pass; every pass
+#                                measures and acts
 #   host-trim.sh --loop          repeat at the config's
 #                                interval in this window
 #   host-trim.sh --detach        the loop, docker-style:
@@ -123,7 +113,6 @@
 set -u
 
 MODE="once"
-FORCE=0
 LOGS_N=50
 prev=""
 for arg in "$@"; do
@@ -139,15 +128,14 @@ for arg in "$@"; do
     --stop) MODE="stop" ;;
     --status) MODE="status" ;;
     --logs) MODE="logs"; prev="--logs" ;;
-    --force) FORCE=1 ;;
     --help|-h)
-      echo "usage: host-trim.sh [--once | --loop] [--force]"
+      echo "usage: host-trim.sh [--once | --loop]"
       echo "       host-trim.sh --detach | --stop | --status | --logs [n]"
       exit 0
       ;;
     *)
       echo "host-trim: unexpected argument: $arg" >&2
-      echo "usage: host-trim.sh [--once | --loop] [--force]" >&2
+      echo "usage: host-trim.sh [--once | --loop]" >&2
       echo "       host-trim.sh --detach | --stop | --status | --logs [n]" >&2
       exit 2
       ;;
@@ -184,33 +172,17 @@ cfg() {
 SCRIPT_ARGV=("$@")
 INTERVAL_MINUTES=$(cfg INTERVAL_MINUTES 15)
 TRIGGER_GB=$(cfg TRIGGER_GB 120)
-JOB_ENVELOPE_GB=$(cfg JOB_ENVELOPE_GB 0)
-# Trigger coherence: the trigger and the job envelope
-# are one accounting. A venue that admits a job class
-# whose own working envelope (its spill cap plus its
-# staged mass) exceeds TRIGGER_GB carries that envelope
-# as JOB_ENVELOPE_GB, and the effective trigger is the
-# larger of the two — a threshold set below the envelope
-# trips on the job's own admitted mass by construction
-# (larger local host, 2026-12-13: trigger 120 against a 160 GiB spill
-# cap; the trimmer fired on the fire's own spill).
+# The trigger is the trigger: the configured number
+# alone. A venue that admits a large job class prices
+# that mass in its trigger when the config is formed —
+# no second accounting raises the trigger at read
+# time and lets an over-trigger estate stand.
 TRIGGER_GB_CFG=$TRIGGER_GB
-if [ "$JOB_ENVELOPE_GB" -gt "$TRIGGER_GB" ]; then
-  TRIGGER_GB=$JOB_ENVELOPE_GB
-fi
-CONSUMER_KEEP_DAYS=$(cfg CONSUMER_KEEP_DAYS 7)
 EXTRA_CONSUMERS=$(cfg EXTRA_CONSUMERS "")
 VHDX_EXTRA=$(cfg VHDX_FILES "")
-RESTART_STACK=$(cfg RESTART_STACK 1)
-RECLAIM_FLOOR_MB=$(cfg RECLAIM_FLOOR_MB 1024)
-MAX_NOPROGRESS=$(cfg MAX_NOPROGRESS 3)
-STACK_FLAP_MAX=$(cfg STACK_FLAP_MAX 3)
-RECLAIM_SET=$(cfg RECLAIM_SET "")
-PARK_INTERVAL_MINUTES=$(cfg PARK_INTERVAL_MINUTES 120)
 COMPOSE_ATTEMPTS=$(cfg COMPOSE_ATTEMPTS 12)
 COMPOSE_PAUSE_S=$(cfg COMPOSE_PAUSE_S 10)
 DISCARD_CMD=$(cfg DISCARD_CMD "")
-RUNS_KEEP_HOURS=$(cfg RUNS_KEEP_HOURS 24)
 # No default: the instance folder is this deployment's
 # own fact, carried by the config (the environment is
 # the test seam) — with no config standing, the first
@@ -264,34 +236,18 @@ write_state() {
   # $1 = action, $2 = sizes face. The captured Desktop
   # exe path rides across writes — it is state the loop
   # earned while the CLI stood up, spent by later
-  # dead-stack cycles.
+  # dead-stack cycles. Nothing else rides: no park,
+  # escalation, or refusal latch is state — a state
+  # the pass could not cure is re-measured and acted
+  # on again next pass, never remembered as a reason
+  # to stand down.
   local captured; captured=$(state_value DOCKER_DESKTOP_EXE_CAPTURED)
-  local np; np=$(state_value NOPROGRESS)
-  local esc; esc=$(state_value ESCALATED)
-  local pk; pk=$(state_value PARKED)
-  local pks; pks=$(state_value PARK_SIG)
-  local asg; asg=$(state_value ACTED_SIG)
-  local urf; urf=$(state_value UPDATE_REFUSED)
-  local urs; urs=$(state_value UNREADABLE_SIG)
-  local fsig; fsig=$(state_value FLAP_SIG)
-  local fcnt; fcnt=$(state_value FLAP_COUNT)
-  local frep; frep=$(state_value FLAP_REPORTED)
   {
     echo "LAST_RUN_EPOCH=$(date +%s)"
     echo "LAST_RUN=$(date -Is)"
     echo "LAST_ACTION=$1"
     echo "LAST_SIZES=$2"
     [ -n "$captured" ] && echo "DOCKER_DESKTOP_EXE_CAPTURED=$captured"
-    [ -n "$np" ] && echo "NOPROGRESS=$np"
-    [ -n "$esc" ] && echo "ESCALATED=$esc"
-    [ -n "$pk" ] && echo "PARKED=$pk"
-    [ -n "$pks" ] && echo "PARK_SIG=$pks"
-    [ -n "$asg" ] && echo "ACTED_SIG=$asg"
-    [ -n "$urf" ] && echo "UPDATE_REFUSED=$urf"
-    [ -n "$urs" ] && echo "UNREADABLE_SIG=$urs"
-    [ -n "$fsig" ] && echo "FLAP_SIG=$fsig"
-    [ -n "$fcnt" ] && echo "FLAP_COUNT=$fcnt"
-    [ -n "$frep" ] && echo "FLAP_REPORTED=$frep"
   } > "$STATE_FILE"
 }
 state_set() {
@@ -411,33 +367,35 @@ stack_face() {
 # The act family (stack start, archive load,
 # compact, guest reclaim, purge, escalation) stands in the sourced
 # part beside this script — the pair is the plant.
-# A plant without the part cannot act and refuses
-# by name rather than degrading silently.
-if [ -f "$DIR/host-trim-reclaim.sh" ]; then
-  . "$DIR/host-trim-reclaim.sh"
-else
-  echo "$(date -Is) ERROR PART-MISSING part=host-trim-reclaim.sh dir=$DIR" >> "${LOG:-$DIR/host-trim.log}"
-  echo "host-trim: act part missing beside the script: $DIR/host-trim-reclaim.sh" >&2
-  exit 2
+# A plant without the part is repaired in-pass before
+# anything else: the part is tracked in this clone, so
+# its bytes are restored from the clone's own HEAD and
+# the pass proceeds. Only a clone whose git cannot
+# produce the part refuses, by name — there is nothing
+# left to reach for.
+if [ ! -f "$DIR/host-trim-reclaim.sh" ]; then
+  _repo_root=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null || true)
+  if [ -n "$_repo_root" ] && git -C "$_repo_root" show \
+      "HEAD:pipeline/venue/adapters/local/host-trim-reclaim.sh" \
+      > "$DIR/host-trim-reclaim.sh.tmp" 2>/dev/null \
+      && [ -s "$DIR/host-trim-reclaim.sh.tmp" ]; then
+    mv "$DIR/host-trim-reclaim.sh.tmp" "$DIR/host-trim-reclaim.sh"
+    echo "$(date -Is) INFO PART-RESTORED part=host-trim-reclaim.sh source=clone-head" >> "${LOG:-$DIR/host-trim.log}"
+  else
+    rm -f "$DIR/host-trim-reclaim.sh.tmp"
+    echo "$(date -Is) ERROR PART-MISSING part=host-trim-reclaim.sh dir=$DIR" >> "${LOG:-$DIR/host-trim.log}"
+    echo "host-trim: act part missing beside the script and unrestorable from the clone: $DIR/host-trim-reclaim.sh" >&2
+    exit 2
+  fi
 fi
+. "$DIR/host-trim-reclaim.sh"
 
 one_pass() {
-  # Cadence gate: the config's interval binds every
-  # driver. A loop pass is its own cadence (it sleeps the
-  # interval), so the gate binds one-shot invocations.
-  if [ "$MODE" = "once" ] && [ "$FORCE" -eq 0 ]; then
-    local last; last=$(state_value LAST_RUN_EPOCH)
-    if [ -n "$last" ]; then
-      local now age
-      now=$(date +%s)
-      age=$(( now - last ))
-      if [ "$age" -lt $(( INTERVAL_MINUTES * 60 )) ]; then
-        say "INFO SKIP reason=cadence age_s=${age} interval_m=${INTERVAL_MINUTES}"
-        return 0
-      fi
-    fi
-  fi
-
+  # Every invocation measures and acts: the loop's
+  # sleep is the only cadence. No pass skips on its
+  # own clock, and no state from an earlier pass —
+  # no park, no stand-down, no count — defers or
+  # excuses this one.
   self_update
 
   local files; files=$(discover_vhdx)
@@ -447,19 +405,6 @@ one_pass() {
     return 0
   fi
   local state; state=$(stack_face)
-  local sig; sig=$(state_signature "$files")
-  if [ "$(state_value PARKED)" = "1" ]; then
-    if [ "$(state_value PARK_SIG)" = "$sig" ]; then
-      say "INFO PARKED state=unchanged"
-      write_state "parked" "$sig"
-      return 0
-    fi
-    say "INFO UNPARK reason=state-changed"
-    state_set PARKED 0
-    state_set ESCALATED 0
-    state_set NOPROGRESS 0
-    state_set ACTED_SIG ""
-  fi
   local due=0 faces=""
   local p
   for p in $files; do
@@ -479,10 +424,6 @@ one_pass() {
   if [ "$due" -eq 0 ] && [ "$state" = "up" ]; then
     log "INFO CHECK state=up$faces consumers=${cfaces:-none} trigger_gb=${TRIGGER_GB}$(degraded_face)"
     write_state "check-ok" "$faces"
-    # Below trigger: the no-progress accounting clears.
-    state_set NOPROGRESS 0
-    state_set ESCALATED 0
-    flap_clear
     return 0
   fi
   local reason="threshold"
@@ -496,98 +437,37 @@ one_pass() {
   # 2026-12-13): the loop owns the stack's liveness, not
   # only its disk. Any non-up face with no size trigger
   # is started, not trimmed, with the full timeline and
-  # no disk threshold in the decision. The unreadable
-  # face is reported once per standing signature and
-  # never looped on; the flap gate bounds restarts
-  # against every other standing signature the same way.
-  if [ "$state" = "unreadable" ]; then
-    if [ "$(state_value UNREADABLE_SIG)" != "$sig" ]; then
-      say "WARN STACK-UNREADABLE"
-      state_set UNREADABLE_SIG "$sig"
-    fi
-    write_state "unreadable" "$faces"
-    return 0
-  fi
+  # no disk threshold in the decision — the unreadable
+  # face included: a containers face that cannot be
+  # read prices as a down stack for the recovery
+  # decision, and the recovery act is the repair.
   if [ "$due" -eq 0 ] && [ "$state" != "up" ] && [ "$state" != "starting" ]; then
-    if ! flap_gate "$state"; then
-      write_state "flap-parked" "$faces"
-      return 0
-    fi
-    if [ "$RESTART_STACK" = "1" ]; then
-      recover_stack "$state" "$reason"
-    else
-      say "INFO RESTART-SKIPPED reason=config restart_stack=0"
-    fi
+    recover_stack "$state" "$reason"
     write_state "recover-$state" "$faces"
     return 0
   fi
   # Due with the stack up: the trim decision governs.
-  # The reclaim runs first, while the guest stands; a
-  # compact is decided only on a reclaim at or past the
-  # floor, and a pass that wins nothing shuts nothing
-  # down — it counts toward the escalation bound.
+  # The reclaim runs first, while the guest stands;
+  # the compact follows on whatever the reclaim
+  # measured — any measured reclaim is space a compact
+  # can win. Still over the trigger after the ordinary
+  # tier, the pass escalates in the same pass: the
+  # aggressive tier reclaims the full standing set and
+  # its purge tier last, and its outcome is the pass's
+  # verdict. Nothing latches: the next pass runs the
+  # whole ladder again.
   if [ "$state" = "up" ]; then
-    if defer_if_live; then
-      write_state "deferred" "$faces"
-      return 0
-    fi
-    if [ -n "$(state_value ACTED_SIG)" ] && [ "$(state_value ACTED_SIG)" = "$sig" ]; then
-      # The last restart-deciding act against this exact
-      # measured state removed and shrunk nothing worth
-      # the floor, and the state has not moved since:
-      # park rather than restart-decide it a second time.
-      state_set PARKED 1
-      state_set PARK_SIG "$sig"
-      say "INFO PARKED reason=no-win-unchanged"
-      write_state "parked" "$faces"
-      return 0
-    fi
-    if [ "$(state_value ESCALATED)" = "1" ]; then
-      say "INFO STAND-DOWN$faces noprogress=$(state_value NOPROGRESS)"
-      write_state "stand-down" "$faces"
-      return 0
-    fi
     local reclaim_mb; reclaim_mb=$(guest_reclaim)
-    if [ "$reclaim_mb" -lt "$RECLAIM_FLOOR_MB" ]; then
-      if [ -n "$RECLAIM_SET" ]; then
-        # Volumes-blind gate: the system prune's reading
-        # never covers the configured set (volumes above
-        # all), so it cannot earn this pass a NO-WIN. The
-        # escalation runs, and its own outcome — reclaimed
-        # and under the trigger, or exhausted and latched —
-        # is the pass's verdict.
-        escalation_reclaim || true
-        write_state "escalation" "$faces"
-        return 0
-      fi
-      say "INFO NO-WIN$faces reclaim_mb=${reclaim_mb} floor_mb=${RECLAIM_FLOOR_MB} noprogress=$(( $(state_value NOPROGRESS) + 1 ))"
-      count_nowin
-      write_state "no-win" "$faces"
-      return 0
-    fi
     say "INFO TRIM-BEGIN reason=$reason$faces trigger_gb=${TRIGGER_GB} reclaim_mb=${reclaim_mb} guest_df=$(guest_df_face) overlay_df=$(overlay_df_face) runs_mass: $(runs_mass_face) docker_df: $(docker_df_face)"
-    if defer_if_live; then
-      write_state "deferred" "$faces"
-      return 0
-    fi
     trim_act
-    if [ "$TOTAL_SHRINK_MB" -lt "$RECLAIM_FLOOR_MB" ]; then
-      state_set ACTED_SIG "$sig"
-    fi
-    if [ "$TOTAL_SHRINK_MB" -ge "$RECLAIM_FLOOR_MB" ]; then
-      write_state "trim-$reason" "$faces"
-      state_set NOPROGRESS 0
-      state_set ESCALATED 0
-    elif [ -n "$RECLAIM_SET" ]; then
-      # A no-shrink ordinary compact earns no NO-WIN on a
-      # configured estate either: the escalation's faces
-      # (the volumes the compact could not reach) have
-      # not run yet. Its outcome is the pass's verdict.
+    local still=0 p2
+    for p2 in $files; do
+      [ "$(size_gb "$p2")" -ge "$TRIGGER_GB" ] && still=1
+    done
+    if [ "$still" -eq 1 ]; then
       escalation_reclaim || true
       write_state "escalation" "$faces"
     else
-      say "INFO COMPACT-NO-SHRINK shrink_mb=${TOTAL_SHRINK_MB} floor_mb=${RECLAIM_FLOOR_MB} reclaim_mb=${reclaim_mb} noprogress=$(( $(state_value NOPROGRESS) + 1 ))"
-      count_nowin
       write_state "trim-$reason" "$faces"
     fi
     return 0
@@ -633,20 +513,11 @@ form_conf() {
     echo "# run from the answers it asked for; edit freely."
     echo "INTERVAL_MINUTES=$INTERVAL_MINUTES"
     echo "TRIGGER_GB=$TRIGGER_GB_CFG"
-    echo "PARK_INTERVAL_MINUTES=$PARK_INTERVAL_MINUTES"
-    echo "JOB_ENVELOPE_GB=$JOB_ENVELOPE_GB"
-    echo "CONSUMER_KEEP_DAYS=$CONSUMER_KEEP_DAYS"
     echo "EXTRA_CONSUMERS=$EXTRA_CONSUMERS"
     echo "VHDX_FILES=$VHDX_EXTRA"
-    echo "RESTART_STACK=$RESTART_STACK"
-    echo "RECLAIM_FLOOR_MB=$RECLAIM_FLOOR_MB"
-    echo "MAX_NOPROGRESS=$MAX_NOPROGRESS"
-    echo "STACK_FLAP_MAX=$STACK_FLAP_MAX"
     echo "COMPOSE_ATTEMPTS=$COMPOSE_ATTEMPTS"
     echo "COMPOSE_PAUSE_S=$COMPOSE_PAUSE_S"
-    echo "RECLAIM_SET=$RECLAIM_SET"
     echo "DISCARD_CMD=$DISCARD_CMD"
-    echo "RUNS_KEEP_HOURS=$RUNS_KEEP_HOURS"
     echo "INSTANCE_WSL=$INSTANCE_WSL"
     echo "DISTRO=$DISTRO_CFG"
     echo "DOCKER_DESKTOP_EXE=$DOCKER_DESKTOP_EXE_CFG"
@@ -741,16 +612,11 @@ esac
 if [ "$MODE" = "loop" ]; then
   echo $$ > "$PID_FILE"
   trap 'rm -f "$PID_FILE"' EXIT
-  say "INFO LOOP interval_m=${INTERVAL_MINUTES} trigger_gb=${TRIGGER_GB} envelope_gb=${JOB_ENVELOPE_GB}"
+  say "INFO LOOP interval_m=${INTERVAL_MINUTES} trigger_gb=${TRIGGER_GB}"
   while true; do
     one_pass
     INTERVAL_MINUTES=$(cfg INTERVAL_MINUTES 15)
-    PARK_INTERVAL_MINUTES=$(cfg PARK_INTERVAL_MINUTES 120)
-    if [ "$(state_value PARKED)" = "1" ]; then
-      sleep $(( PARK_INTERVAL_MINUTES * 60 ))
-    else
-      sleep $(( INTERVAL_MINUTES * 60 ))
-    fi
+    sleep $(( INTERVAL_MINUTES * 60 ))
   done
 else
   one_pass

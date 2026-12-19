@@ -89,7 +89,7 @@ if command -v cron >/dev/null 2>&1 && [ -x /usr/local/bin/runs-guard.sh ]; then
   AGENT_HOME="$(getent passwd agent | cut -d: -f6)"
   {
     echo "RUNS_ARCHIVE_AFTER_HOURS=${RUNS_ARCHIVE_AFTER_HOURS:-6}"
-    echo "RUNS_ARCHIVE_KEEP_HOURS=${RUNS_ARCHIVE_KEEP_HOURS:-24}"
+    echo "RUNS_ARCHIVE_KEEP_HOURS=${RUNS_ARCHIVE_KEEP_HOURS:-2}"
     echo "${RUNS_GUARD_CRON:-0 * * * *} /usr/local/bin/runs-guard.sh"
   } | crontab -u agent -
   chown agent:agent "$AGENT_HOME/runs-guard.log" 2>/dev/null || true
