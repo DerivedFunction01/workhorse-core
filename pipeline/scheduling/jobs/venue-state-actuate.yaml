@@ -1,5 +1,5 @@
 id: venue-state-actuate
-title: Venue-state actuator (every 5m) — bin/venue-state-actuate --once reads both local venues' state files and reaps job trees the classifier verdicts wedged, plus live trees past their run record's timeout: TERM the tree, KILL survivors, verify no process still names the run dir, write exit 143 venue-side, and settle the record with the decision evidence stamped as its reaped block; each reap prints one REAPJ line, which is this entry's report
+title: Venue-state actuator (every 5m) — bin/venue-state-actuate --once reads both local venues' state files and reaps job trees the classifier verdicts wedged, plus live trees past their run record's timeout: TERM the tree, KILL survivors, verify no process still names the run dir, write exit 143 venue-side, and settle the record with the decision evidence stamped as its reaped block; each reap prints one REAPJ line, which is this entry's report. The full pass also runs the standing collection sweep: every non-terminal run record reconciles against its venue (a local record against its container — exit finalizes, running freshens evidence, dead/absent settles on the sweep's confirming reads; a Colab record against the live census), so a detached run's record face tracks its venue without a caller's poll
 kind: scripted
 status: active
 cadence:
