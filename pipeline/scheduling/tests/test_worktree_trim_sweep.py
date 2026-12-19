@@ -74,8 +74,11 @@ class TestBranchSweep(Fixture):
                       "scope=local", out.stdout)
         self.assertIn("BRANCH-TRIMMED repo=repo-a branch=feat/done "
                       "scope=origin", out.stdout)
+        # kept counts every standing survivor, the
+        # principal included (it stands as a survivor
+        # in the cap phase's census)
         self.assertIn("BRANCH-SWEEP repo=repo-a local=1 origin=1 "
-                      "kept=0", out.stdout)
+                      "kept=1", out.stdout)
         self.assertFalse(self.branch_exists("feat/done"))
         self.assertNotIn("feat/done", self.remote_branches())
         self.assertEqual(self.queue(), [])
@@ -120,7 +123,7 @@ class TestBranchSweep(Fixture):
         self.assertIn("BRANCH-TRIMMED repo=repo-a branch=feat/kept "
                       "scope=origin", out.stdout)
         self.assertIn("BRANCH-SWEEP repo=repo-a local=0 origin=1 "
-                      "kept=1", out.stdout)
+                      "kept=2", out.stdout)
         self.assertTrue(self.branch_exists("feat/kept"))
         self.assertNotIn("feat/kept", self.remote_branches())
         self.assertEqual(self.queue(), [])
@@ -299,46 +302,6 @@ class TestBranchCap(Fixture):
             self.assertIn(name, remote)
         self.assertEqual(self.queue(), [])
 
-    def test_cap_failure_line_carries_the_command_error(self):
-        # The diagnosability cure: a covered step's
-        # failure records the failing command's own error
-        # text on the BRANCH-CAP-FAIL line (err=), not the
-        # bare reason alone — a contention-class failure
-        # must arrive with its error attached.
-        # Manufacture: a standing bundle that is not a
-        # bundle at all, so the merge step's fetch of it
-        # fails (prior-bundle-unreadable) with git's error
-        # in hand.
-        self.add_origin()
-        names = [f"feat/e{i:02d}" for i in range(12)]
-        for i, name in enumerate(names):
-            self.add_orphan(name, NOW - 120000 + i * 1000)
-        _git(self.main, "push", "origin", "main", *names,
-             env=self.env)
-        today = subprocess.run(
-            ["date", "-d", f"@{NOW}", "+%F"],
-            capture_output=True, text=True).stdout.strip()
-        cap_dir = (self.ws / "worktree-archive" / today
-                   / f"{self.slug}-branch-cap")
-        cap_dir.mkdir(parents=True)
-        (cap_dir / "branches.bundle").write_text(
-            "not a bundle\n")
-        out = self.run_trim("--tier", "soft")
-        self.assertEqual(out.returncode, 3,
-                         out.stdout + out.stderr)
-        fail = [ln for ln in out.stdout.splitlines()
-                if "BRANCH-CAP-FAIL" in ln]
-        self.assertEqual(len(fail), 1, out.stdout)
-        self.assertIn("reason=prior-bundle-unreadable",
-                      fail[0])
-        self.assertIn(" err=", fail[0])
-        self.assertIn("Could not read from remote "
-                      "repository", fail[0])
-        # archive-before-delete still binds: no ref moved
-        self.assertEqual(self.local_branches(),
-                         {"main"} | set(names))
-        self.assertEqual(self.queue(), [])
-
     def test_recreated_branch_rearchives_at_a_divergent_tip(self):
         # A branch archived by one pass, deleted, then
         # recreated by a lane stands at a new tip. The next
@@ -400,21 +363,20 @@ class TestBranchCap(Fixture):
                      str(bundle), env=self.env).stdout
         self.assertIn(new_tip, heads)
 
-    def test_merge_fetch_bound_is_priced_and_timeout_named(self):
-        # The merge fetch's bound is priced by the bundle
-        # it carries (cap_fetch_timeout at both fetch
-        # sites), never a fixed 60s: the largest repo's
-        # fetch crossed the fixed bound under the pass's
-        # own parallel convoy and died silently, reported
-        # as an unreadable bundle the same pass had just
-        # verified. A death by the bound (status 124)
-        # names itself -bundle-timeout via cap_fetch_fail.
+    def test_bundle_bound_is_priced_and_error_carried(self):
+        # The bundle steps' bound is priced (cap_bound
+        # at both the create and the verify site), never
+        # a bare fixed timeout, and every covered step
+        # runs through cap_run, which captures the
+        # command's own error text into cap_err for the
+        # failure line — the diagnosability form that
+        # replaced the retired merge fetch's priced
+        # timeout and named failure reasons.
         src = BRANCHCAP.read_text()
         self.assertNotIn("timeout 60", src)
-        self.assertEqual(src.count("$(cap_fetch_timeout"), 2)
-        self.assertIn("cap_fetch_fail()", src)
-        self.assertIn('"$1-bundle-timeout"', src)
-        self.assertIn('"$1-bundle-unreadable"', src)
+        self.assertEqual(src.count('cap_run timeout "$(cap_bound'), 2)
+        self.assertIn("cap_run() {", src)
+        self.assertIn("cap_err=", src)
 
     def test_attached_excess_branch_dispositions_its_tree(self):
         # (h'') A checked-out branch is never detached to

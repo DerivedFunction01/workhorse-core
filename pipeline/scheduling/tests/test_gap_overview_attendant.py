@@ -19,7 +19,7 @@ import os
 import unittest
 from pathlib import Path
 import testsupport
-from gap_overview_fixtures import MOD, NOW1, write
+from tests.gap_overview_fixtures import MOD, NOW1, write
 
 
 class GapOverviewAttendantCase(unittest.TestCase):

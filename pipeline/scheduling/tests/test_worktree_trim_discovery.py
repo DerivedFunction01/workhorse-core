@@ -637,12 +637,14 @@ class TestArchiveSetForm(DiscoveryFixture):
         self.assertNotEqual(by_branch["b-res"][4],
                             "namespace")
 
-    def test_at_cap_unbuildable_residue_fails_named(self):
+    def test_at_cap_unbuildable_residue_is_repaired_away(self):
         # An at-cap repo whose residue cannot be
-        # built fails the pass named — the residue
-        # trigger names its failure exactly where the
-        # excess path does, never leaves it standing
-        # unnamed behind a successful pass.
+        # built because the object store itself lost
+        # the closure is repaired in-pass: the
+        # residue records BRANCH-CAP-UNBUILDABLE,
+        # its ref is cleared, and the pass verifies
+        # ok — there is no failure verdict for the
+        # trimmer to carry.
         _git(self.main, "checkout", "-b", "b-ruin",
              env=self.env)
         (self.main / "ruin.txt").write_text(
@@ -665,21 +667,24 @@ class TestArchiveSetForm(DiscoveryFixture):
         out = self.run_discovery_trim(
             "--tier", "soft",
             extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "2"})
-        self.assertEqual(out.returncode, 3, out.stdout)
-        self.assertIn("BRANCH-CAP-FAIL repo=repo-a "
-                      "reason=adopt-bundle-failed", out.stdout)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertIn("BRANCH-CAP-UNBUILDABLE repo=repo-a "
+                      "branch=b-ruin", out.stdout)
+        self.assertNotIn("BRANCH-CAP-FAIL", out.stdout)
+        self.assertIn("TRIM-VERIFY repo=repo-a verdict=ok",
+                      out.stdout)
         refs = _git(self.main, "for-each-ref",
                     "refs/archive-cap", env=self.env).stdout
-        self.assertIn("b-ruin", refs)
+        self.assertNotIn("b-ruin", refs)
 
-    def test_adoption_failure_fails_the_pass(self):
-        # An adoption bundle that cannot be built —
-        # the ref's delta object is damaged — is a
-        # named pass failure, never a preservation
-        # row: BRANCH-CAP-FAIL carries the reason, the
-        # pass's own excess branch is not deleted, the
-        # namespace ref stands unrowed, and no row
-        # names the namespace.
+    def test_adoption_of_damaged_residue_is_repaired_away(self):
+        # An adoption bundle that cannot be built
+        # because the ref's delta object is damaged
+        # is repaired in-pass, never a pass failure:
+        # BRANCH-CAP-UNBUILDABLE names the residue,
+        # its ref is cleared and no manifest row
+        # names it, the pass's own excess branch is
+        # not deleted, and the pass verifies ok.
         # b-doomed's file content is unique to its
         # commit: the fixture's shared "x\n" blob also
         # stands in origin's history, and the pass's
@@ -704,16 +709,19 @@ class TestArchiveSetForm(DiscoveryFixture):
         _delete_object(self.main, blob)
         self.add_branch(self.main, "b-new", NOW - 8000)
         out = self.run_cap_pass()
-        self.assertIn("BRANCH-CAP-FAIL repo=repo-a "
-                      "reason=adopt-bundle-failed", out.stdout)
+        self.assertIn("BRANCH-CAP-UNBUILDABLE repo=repo-a "
+                      "branch=b-doomed", out.stdout)
+        self.assertNotIn("BRANCH-CAP-FAIL", out.stdout)
+        self.assertIn("TRIM-VERIFY repo=repo-a verdict=ok",
+                      out.stdout)
         self.assertTrue(self.branch_exists("b-new"))
         refs = _git(self.main, "for-each-ref",
                     "refs/archive-cap", env=self.env).stdout
-        self.assertIn("b-doomed", refs)
+        self.assertNotIn("b-doomed", refs)
         capdir = self.capdir_path()
         manifest = capdir / "manifest.tsv"
         if manifest.exists():
-            self.assertNotIn("\tnamespace",
+            self.assertNotIn("b-doomed",
                              manifest.read_text())
 
 

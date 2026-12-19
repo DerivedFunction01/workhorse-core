@@ -23,8 +23,8 @@ import unittest
 from pathlib import Path
 
 import testsupport
-from gap_overview_fixtures import MOD as OVERVIEW_MOD
-from gap_overview_fixtures import write
+from tests.gap_overview_fixtures import MOD as OVERVIEW_MOD
+from tests.gap_overview_fixtures import write
 
 BIN = Path(__file__).resolve().parents[1] / "bin" / "gap-actuate"
 SPEC = importlib.util.spec_from_loader("gap_actuate_e", loader=None)
