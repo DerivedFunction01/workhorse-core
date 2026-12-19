@@ -38,6 +38,8 @@ from tests.test_worktree_trim import (
 
 BRANCHCAP = (Path(__file__).resolve().parents[1]
              / "ops" / "trim" / "trim_branchcap.sh")
+BRANCHCAP_EXEC = (Path(__file__).resolve().parents[1]
+                  / "ops" / "trim" / "trim_branchcap_exec.sh")
 
 
 class TestBranchSweep(Fixture):
@@ -372,7 +374,7 @@ class TestBranchCap(Fixture):
         # failure line — the diagnosability form that
         # replaced the retired merge fetch's priced
         # timeout and named failure reasons.
-        src = BRANCHCAP.read_text()
+        src = BRANCHCAP_EXEC.read_text()
         self.assertNotIn("timeout 60", src)
         self.assertEqual(src.count('cap_run timeout "$(cap_bound'), 2)
         self.assertIn("cap_run() {", src)
