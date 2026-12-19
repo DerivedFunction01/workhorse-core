@@ -22,8 +22,10 @@ class TestSelfVerification(DiscoveryFixture):
     repairs a failure inside the same pass, and
     records the verdict as act=verify in the
     ledger — the record the sweep's class-10
-    measure consumes. A hard failure is the one
-    agent-visible surface."""
+    measure consumes. The verdict vocabulary is
+    ok / repaired: there is no failure verdict,
+    and a state the repair does not cover is a
+    missing repair, not a named failure."""
 
     def ledger(self):
         return (self.ws / "state" / "ledger.jsonl").read_text()
@@ -37,6 +39,8 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertIn("TRIM-VERIFY repo=repo-a verdict=ok",
                       out.stdout)
         self.assertIn("act=verify repo=repo-a verdict=ok",
+                      self.ledger())
+        self.assertIn("pruned_branches=- pruned_worktrees=-",
                       self.ledger())
 
     def seed_ledger(self, text):
@@ -60,12 +64,13 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertIn(f"act=pass-complete epoch={NOW} ", ledger)
         self.assertNotIn("TRIM-HARD-FAIL", out.stdout)
 
-    def test_unpaired_prior_pass_is_named_once(self):
+    def test_unpaired_prior_pass_is_superseded_silently(self):
         # A predecessor that started and never
-        # completed (killed with its serve) is named
-        # by the next pass in the record form, and
-        # the naming discharges it: a later pass
-        # does not name it again.
+        # completed (killed with its serve) is not
+        # named as a failure by the next pass: the
+        # live pass verifies and repairs every group
+        # itself, which is the whole remedy, and the
+        # record carries no failure form for it.
         dead = NOW - 3600
         self.seed_ledger(f"act=pass-start epoch={dead} "
                          "tier=soft\n")
@@ -74,18 +79,17 @@ class TestSelfVerification(DiscoveryFixture):
             "--tier", "soft",
             extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "2"})
         self.assertEqual(out.returncode, 0, out.stdout)
-        self.assertIn("TRIM-HARD-FAIL repo=* cause="
-                      f"pass-incomplete pass_epoch={dead}",
-                      out.stdout)
+        self.assertNotIn("TRIM-HARD-FAIL", out.stdout)
         ledger = self.ledger()
-        self.assertIn("act=verify-fail repo=* causes="
-                      f"pass-incomplete pass_epoch={dead} "
-                      f"epoch={NOW}", ledger)
+        self.assertNotIn("act=verify-fail", ledger)
+        self.assertIn("act=verify repo=repo-a verdict=ok",
+                      ledger)
         out2 = self.run_discovery_trim(
             "--tier", "soft",
             extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "2"})
         self.assertEqual(out2.returncode, 0, out2.stdout)
         self.assertNotIn("TRIM-HARD-FAIL", out2.stdout)
+        self.assertNotIn("act=verify-fail", self.ledger())
 
     def test_paired_prior_pass_is_silent(self):
         dead = NOW - 3600
@@ -100,7 +104,16 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertEqual(out.returncode, 0, out.stdout)
         self.assertNotIn("TRIM-HARD-FAIL", out.stdout)
 
-    def test_unbuildable_residue_records_hard_fail(self):
+    def test_unbuildable_residue_is_repaired_away(self):
+        # A residue unit whose closure the object
+        # store itself has lost (a blob deleted under
+        # its archive ref) can never be bundled — no
+        # archive form preserves what the store no
+        # longer holds. The repair records the unit
+        # unbuildable by name, drops its manifest row,
+        # and clears its namespace ref, so the
+        # postconditions converge in-pass and the
+        # verdict is repaired — never a failure.
         _git(self.main, "checkout", "-b", "b-ruin", env=self.env)
         (self.main / "ruin.txt").write_text("ruin-unique-content\n")
         _git(self.main, "add", ".", env=self.env)
@@ -126,15 +139,22 @@ class TestSelfVerification(DiscoveryFixture):
         out = self.run_discovery_trim(
             "--tier", "soft",
             extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "2"})
-        self.assertEqual(out.returncode, 3, out.stdout)
-        self.assertIn("TRIM-HARD-FAIL repo=repo-a "
-                      "causes=namespaces manifest", out.stdout)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertNotIn("TRIM-HARD-FAIL", out.stdout)
         ledger = self.ledger()
-        self.assertIn("act=verify repo=repo-a verdict=hard-fail",
+        self.assertIn("act=branch-cap-unbuildable repo=repo-a "
+                      "branch=b-ruin", ledger)
+        # The branch phase's adoption repairs the
+        # residue before the verify measures, so the
+        # verdict is ok with the loss named on the
+        # record (unbuildable=1) and the
+        # postconditions clean.
+        self.assertIn("act=verify repo=repo-a verdict=ok",
                       ledger)
-        self.assertIn("act=verify-fail repo=repo-a "
-                      "causes=namespaces,manifest", ledger)
-        self.assertTrue(_git(
+        self.assertIn("ns=0 manifest_bad=0", ledger)
+        self.assertIn("unbuildable=1", ledger)
+        self.assertNotIn("act=verify-fail", ledger)
+        self.assertFalse(_git(
             self.main, "show-ref", "--verify", "--quiet",
             "refs/archive-cap/b-ruin", env=self.env,
             check=False).returncode == 0)

@@ -206,6 +206,18 @@ branch_cap_phase() {
       row_rest="${rest#*|}"; row_sha="${row_rest%%|*}"
       cap_landing_local "$sel_store" "$row_sha" \
         && l_landed["$sel_store|$sel_nm"]=1
+      # The trim's own residue (cap_residue_local,
+      # in the support leaf): an autocommit snapshot
+      # whose holding tree no longer stands is
+      # selectable on the landed terms. A copy the
+      # blocked map names — checked out in a standing
+      # tree, or a principal — never reaches this
+      # test as residue.
+      if [ -z "${l_landed[$sel_store|$sel_nm]:-}" ] \
+          && [ -z "${l_blocked[$sel_store|$sel_nm]:-}" ] \
+          && cap_residue_local "$sel_nm"; then
+        l_landed["$sel_store|$sel_nm"]=1
+      fi
     done
   fi
   if [ "$origin_ok" -eq 1 ] && [ "$live_origin" -gt "$bcap" ]; then

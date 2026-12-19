@@ -402,12 +402,13 @@ fi
 # on its own record from its first seconds — the
 # start line goes direct to the standing ledger,
 # not through the per-group tmpdir merge a killed
-# pass never reaches — and the pairing names any
-# predecessor that never completed before this
-# pass does its own work.
+# pass never reaches. A predecessor that never
+# completed is superseded by this pass's own work:
+# every group is verified and repaired afresh, so
+# no naming act stands between the record and the
+# repair.
 if [ "$DRY_RUN" -eq 0 ]; then
   echo "act=pass-start epoch=$NOW tier=$TIER" >>"$STATE_DIR/ledger.jsonl"
-  check_prior_pass_completion
 fi
 if [ "$DRY_RUN" -eq 0 ]; then
   bash "$OPS_DIR/worktree_archive_clean.sh"

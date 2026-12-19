@@ -69,6 +69,28 @@ cap_landing_origin() {
   $GIT -C "$main_dir" merge-base --is-ancestor "$1" "refs/remotes/origin/$base_branch" 2>/dev/null
 }
 
+# cap_residue_local <name>: the trim's own residue
+# test for one local cap-census row. A branch in the
+# trim's own autocommit namespace (the minting prefix
+# in trim_archive.sh) is the trimmer's snapshot of a
+# tree's uncommitted state; when the holding tree no
+# longer stands, the snapshot is residue the trim
+# itself made, and it is selectable on the same
+# archive-before-delete terms as a landed branch —
+# the bundle preserves it whole, and no programme
+# work rides a copy whose tree is gone. A copy still
+# checked out in a standing tree is live work, not
+# residue, and never qualifies: the caller applies
+# this test only to rows the blocked map leaves
+# unblocked. The namespace is a property of the
+# machinery, not of any programme.
+cap_residue_local() {
+  case "$1" in
+    trim/autocommit-*) return 0 ;;
+  esac
+  return 1
+}
+
 # cap_bound <want>: a step timeout clamped to the
 # phase's remaining budget (the deadline is the
 # caller's CAP_DEADLINE_EPOCH), so no step — and no
@@ -268,7 +290,21 @@ $msha
 # disposition: a unit that cannot be built sets
 # cap_fail=adopt-bundle-failed and the pass fails
 # named, its own deletions unexecuted —
-# preservation rides the archive form only.
+# preservation rides the archive form only. A unit
+# whose closure the store itself has lost (a
+# damaged object: the bundle cannot be built
+# because the object is gone, not because the
+# build failed) is the one exception, and it is a
+# repair, not a disposition: the unit is recorded
+# unbuildable by name, its prior row is dropped
+# from the rebuilt manifest, and its namespace
+# refs are cleared with the adopted ones — the
+# archive for that branch died with the object,
+# and carrying the residue as a standing
+# inconsistency would leave the state unrepairable
+# by any later pass. Live excess selection is
+# untouched by this: no branch is ever deleted on
+# the strength of an unbuilt bundle.
 # Appends to the caller's adopt_rows, adopt_refs
 # and adopt_keys (dynamic scope, the leaf's
 # standing pattern). Reads the caller's scope:
@@ -374,6 +410,26 @@ cap_adopt_namespace() {
     esac
     if [ "$build_ok" -eq 1 ]; then
       adopt_rows+=("$akey"$'\t'"$asha"$'\t'"${unit_date[$ustr]}"$'\t'"prior"$'\t'"$(basename "$adopt_file")")
+      adopt_keys["$ustr"]=1
+      for aref in ${unit_refs[$ustr]}; do adopt_refs+=("$aref"); done
+    elif ! $GIT -C "$main_dir" cat-file -e "$asha^{commit}" 2>/dev/null \
+        || ! $GIT -C "$main_dir" rev-list --objects "$asha" >/dev/null 2>&1; then
+      # The store itself has lost part of this
+      # unit's closure (the rev-list walk meets the
+      # same hole the bundle build did): no archive
+      # form can preserve what the object store no
+      # longer holds. Record the unit unbuildable by
+      # name, drop its row from the rebuilt manifest
+      # (adopt_keys), and clear its refs with the
+      # adopted ones (adopt_refs) — the residue is
+      # repaired away, not carried as a standing
+      # inconsistency. A build failure over an
+      # intact closure keeps the cap_fail path
+      # below: preservation still rides the archive
+      # form only.
+      rm -f "$adopt_file"
+      echo "BRANCH-CAP-UNBUILDABLE repo=$slug branch=$akey sha=$asha reason=object-store-damaged" >>"$RESULT_FILE"
+      echo "act=branch-cap-unbuildable repo=$slug branch=$akey sha=$asha epoch=$NOW" >>"$LEDGER_FILE"
       adopt_keys["$ustr"]=1
       for aref in ${unit_refs[$ustr]}; do adopt_refs+=("$aref"); done
     else

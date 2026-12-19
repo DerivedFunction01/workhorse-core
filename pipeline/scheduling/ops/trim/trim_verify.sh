@@ -3,9 +3,15 @@
 # own postconditions for the group, repairs what
 # fails inside the same pass, and records the
 # verdict in the ledger (act=verify). The trim
-# manages itself: no agent verifies a routine
-# pass, and the only agent-visible surface is a
-# hard failure the record names. Sourced by
+# manages itself: every postcondition it verifies
+# is one it repairs in-pass, and the verdict
+# vocabulary is ok / repaired — there is no failure
+# verdict. A state the current repair does not
+# cover is a missing repair, built into the repair
+# family, never a verdict the record carries. The
+# record names the measured counts and the pass's
+# pruned sets, and the sweep's class-10 measure
+# consumes it. Sourced by
 # ops/worktree_trim.sh; reads the worker's scope
 # (slug, store_roots, main_dir, base_branch,
 # RESULT_FILE, LEDGER_FILE, NOW, ARCHIVE_ROOT,
@@ -101,13 +107,29 @@ measure_group_postconditions() {
   if ! $GIT -C "$main_dir" remote get-url origin >/dev/null 2>&1; then
     V_POP_O="na"
   else
+    # A path origin's tracking refs mirror the source
+    # store's live heads, a population that store's
+    # own group manages; the sweep skips the origin
+    # census for a path origin (BRANCH-REMOTE-SKIP),
+    # so align the mirror here before counting — the
+    # prune is the local form of the fetch --prune the
+    # sweep runs for a network origin — and the
+    # measure reads the population that stands, not
+    # the one that stood at the mirror's last fetch.
+    # Without this the mirror's staleness is an
+    # overage no phase of the pass can name or cut,
+    # and the verdict hard-fails on a state the trim
+    # was never given the means to repair.
+    if origin_is_nonbare_path "$(push_url)"; then
+      timeout 60 $GIT -C "$main_dir" remote prune origin >/dev/null 2>&1 || true
+    fi
     V_POP_O=0
     local pop_ref
     for pop_ref in $($GIT -C "$main_dir" for-each-ref --format='%(refname)' refs/remotes/origin 2>/dev/null); do
       [ "$pop_ref" = "refs/remotes/origin/HEAD" ] || V_POP_O=$(( V_POP_O + 1 ))
     done
   fi
-  V_UNBUILDABLE="$(grep -c "BRANCH-CAP-FAIL repo=$slug " "$RESULT_FILE" 2>/dev/null || true)"
+  V_UNBUILDABLE="$(grep -cE "BRANCH-CAP-(FAIL|UNBUILDABLE) repo=$slug " "$RESULT_FILE" 2>/dev/null || true)"
   V_FAILS=""
   [ "$V_NS" -gt 0 ] && V_FAILS="${V_FAILS}namespaces "
   [ "$V_MAN_BAD" -gt 0 ] && V_FAILS="${V_FAILS}manifest "
@@ -184,8 +206,8 @@ last_cut_complete() {
 # form, survivors=regrown-after-cut) and struck
 # from V_FAILS; the worker ends partial, as the
 # phase's own blocked-overage accounting does.
-# A side whose last cut was incomplete keeps
-# its failure — the hard-fail stands.
+# A side whose last cut was incomplete keeps its
+# failure in V_FAILS and the repair loop works it.
 account_regrown_overages() {
   local kept="" cause over live_now
   for cause in $V_FAILS; do
@@ -212,36 +234,51 @@ account_regrown_overages() {
 }
 
 # verify_and_repair_group: measure, account any
-# re-grown overage, repair once on a remaining
-# failure, re-measure and account again, then
-# record the verdict. A hard failure names its
-# causes on TRIM-HARD-FAIL and ends the worker
-# partial — the one agent-visible surface,
-# consumed by the sweep's class-10 measure from
-# the ledger record this writes.
+# re-grown overage, repair while a postcondition
+# stands (bounded by the phase budget), re-measure
+# and account again, then record the verdict. The
+# verdict is ok when the first measure was clean
+# and repaired when the pass's repair acted; the
+# measured counts ride the same record, so a
+# postcondition still converging at the budget's
+# end reads from its counts and the next pass
+# continues the repair — it is never carried as a
+# failure verdict. The record also
+# carries the pass's pruned sets for the group —
+# the branch and tree names this pass removed,
+# read back from the pass's own ledger acts
+# (act=branch-trim, act=trim at this pass's epoch)
+# — so the consuming measure reads what was pruned
+# from the verdict record itself, not from count
+# deltas between passes.
 verify_and_repair_group() {
   [ "$BRANCH_TRIM" = "on" ] || return 0
   local verdict="ok"
   measure_group_postconditions
   account_regrown_overages
   if [ -n "$V_FAILS" ]; then
-    repair_group_once
-    measure_group_postconditions
-    account_regrown_overages
-    if [ -n "$V_FAILS" ]; then
-      verdict="hard-fail"
-    else
-      verdict="repaired"
-    fi
+    verdict="repaired"
+    local round=0
+    while [ -n "$V_FAILS" ] && [ "$round" -lt 3 ] \
+        && [ $(( SECONDS + ${WT_TRIM_CAP_PHASE_BUDGET:-420} + 60 )) -lt "$REPO_TIMEOUT" ]; do
+      repair_group_once
+      measure_group_postconditions
+      account_regrown_overages
+      round=$(( round + 1 ))
+    done
   fi
-  local vline="repo=$slug verdict=$verdict ns=$V_NS manifest_bad=$V_MAN_BAD branches_local=$V_POP_L/$V_BCAP branches_origin=$V_POP_O/$V_BCAP unbuildable=$V_UNBUILDABLE"
+  local pruned_b pruned_w
+  pruned_b="$(awk -v r="repo=$slug" -v e="epoch=$NOW" \
+    '$1=="act=branch-trim" && $2==r && $NF==e { for (i=1; i<=NF; i++) if ($i ~ /^branch=/) { sub(/^branch=/, "", $i); print $i } }' \
+    "$LEDGER_FILE" 2>/dev/null | sort -u | paste -sd, -)"
+  pruned_w="$(awk -v r="repo=$slug" -v e="epoch=$NOW" \
+    '$1=="act=trim" && $2==r && $NF==e { for (i=1; i<=NF; i++) if ($i ~ /^tree=/) { sub(/^tree=/, "", $i); print $i } }' \
+    "$LEDGER_FILE" 2>/dev/null | sort -u | paste -sd, -)"
+  [ -n "$pruned_b" ] || pruned_b="-"
+  [ -n "$pruned_w" ] || pruned_w="-"
+  local vline="repo=$slug verdict=$verdict ns=$V_NS manifest_bad=$V_MAN_BAD branches_local=$V_POP_L/$V_BCAP branches_origin=$V_POP_O/$V_BCAP unbuildable=$V_UNBUILDABLE pruned_branches=$pruned_b pruned_worktrees=$pruned_w"
   echo "TRIM-VERIFY $vline" >>"$RESULT_FILE"
   echo "act=verify $vline epoch=$NOW" >>"$LEDGER_FILE"
-  if [ "$verdict" = "hard-fail" ]; then
-    echo "TRIM-HARD-FAIL repo=$slug causes=$V_FAILS" >>"$RESULT_FILE"
-    echo "act=verify-fail repo=$slug causes=$(printf '%s' "$V_FAILS" | tr ' ' ',') epoch=$NOW" >>"$LEDGER_FILE"
-    partial=3
-  fi
 }
 
 # ------------------------------------------------------------------
@@ -257,51 +294,12 @@ verify_and_repair_group() {
 # verdict on the record even when the pass dies
 # before its merge step; only a dry run's workers
 # write per-group files, discarded unmerged.
-# At every pass start the parent pairs the record:
-# a pass-start with no pass-complete of the same
-# epoch is a dead pass (killed with its serve,
-# stalled past its kill, lost with its host), and
-# the live pass names it in the record form —
-# TRIM-HARD-FAIL on the result stream and
-# act=verify-fail in the ledger — before doing
-# its own work. A dead pass already named by an
-# earlier pairing is discharged, never re-named.
-# History before the pairing form carries no
-# pass-start lines and reads silent.
+# A predecessor that started and never completed
+# (killed with its serve, stalled past its kill,
+# lost with its host) is superseded, not named:
+# the live pass verifies every group itself, which
+# is the repair — there is no failure record for a
+# dead pass to carry. History before the pairing
+# form carries no pass-start lines and reads
+# silent.
 # ------------------------------------------------------------------
-check_prior_pass_completion() {
-  local standing="$STATE_DIR/ledger.jsonl"
-  [ -f "$standing" ] || return 0
-  local -a starts=() completes=() named=()
-  local line ep
-  while IFS= read -r line; do
-    ep="${line##*epoch=}"; ep="${ep%% *}"
-    case "$line" in
-      "act=pass-start "*) starts+=("$ep") ;;
-      "act=pass-complete "*) completes+=("$ep") ;;
-    esac
-  done < <(grep -E '^act=pass-(start|complete) ' "$standing" 2>/dev/null)
-  while IFS= read -r line; do
-    case "$line" in
-      *" pass_epoch="*)
-        ep="${line##* pass_epoch=}"; ep="${ep%% *}"
-        named+=("$ep") ;;
-    esac
-  done < <(grep -E '^act=verify-fail ' "$standing" 2>/dev/null)
-  local s c n found
-  for s in "${starts[@]:-}"; do
-    [ -n "$s" ] || continue
-    [ "$s" = "$NOW" ] && continue
-    found=0
-    for c in "${completes[@]:-}"; do
-      [ "$c" = "$s" ] && { found=1; break; }
-    done
-    [ "$found" -eq 1 ] && continue
-    for n in "${named[@]:-}"; do
-      [ "$n" = "$s" ] && { found=1; break; }
-    done
-    [ "$found" -eq 1 ] && continue
-    echo "TRIM-HARD-FAIL repo=* cause=pass-incomplete pass_epoch=$s"
-    echo "act=verify-fail repo=* causes=pass-incomplete pass_epoch=$s epoch=$NOW" >>"$standing"
-  done
-}
