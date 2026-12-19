@@ -6,7 +6,8 @@ recurring machinery: the agent cron registry (read from its
 definition copies under the workspace cron.d, goals, and
 system-cron.d trees), the workhorse scheduler's YAML registry
 (pipeline/scheduling/jobs/), and the hook registry
-(~/hooks/definitions/). The index is derived at generation time
+(the hook definitions directory). The index is derived at
+generation time
 from those sources and nothing else, so it cannot rot against
 the registries it lists: re-run this script and the index is
 re-derived whole.
@@ -291,7 +292,7 @@ def main() -> int:
         "definition copies (workspace cron.d, goals/*/crons, "
         "system-cron.d), the scheduler YAML registry "
         "(pipeline/scheduling/jobs/), and the hook registry "
-        "(~/hooks/definitions/). Runtime-managed system crons "
+        "(the hook definitions directory). Runtime-managed system crons "
         "(the feed pulses and the profile-image job) are not "
         "indexed: their definition copies are not materialized "
         "in this workspace and they carry no authored spec. "
