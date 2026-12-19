@@ -226,7 +226,15 @@ def _delete_branch(clone_url, branch) -> "tuple[str, str | None]":
     (action, error): ("retired", None) or
     ("retire-failed", the named cause). One home for
     the act — the cadence pass and the settle-time
-    retirement both ride it."""
+    retirement both ride it.
+
+    A delete whose remote answers that the ref does
+    not exist is a retirement, not a failure: the
+    branch is already gone, which is the act's desired
+    end state (it was deleted at settle, or by an
+    earlier pass whose finding never drained the due
+    set). Reading absence as failure re-issues the same
+    delete every cadence forever."""
     env, wiring_err = _git_env(clone_url)
     if wiring_err is not None:
         return "retire-failed", wiring_err
@@ -236,7 +244,10 @@ def _delete_branch(clone_url, branch) -> "tuple[str, str | None]":
             capture_output=True, text=True, timeout=300, env=env)
         if r.returncode == 0:
             return "retired", None
-        return "retire-failed", (r.stderr or "").strip()[-200:]
+        stderr = (r.stderr or "").strip()
+        if "remote ref does not exist" in stderr:
+            return "retired", None
+        return "retire-failed", stderr[-200:]
     except (OSError, subprocess.TimeoutExpired) as exc:
         return "retire-failed", f"{type(exc).__name__}: {exc}"
 
