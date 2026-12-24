@@ -283,7 +283,7 @@ class LocalAdapter:
     name = "local"
     capabilities = AdapterCapabilities(
         collect_is_noop=True, confirmation_reads=CONFIRMATION_READS,
-        ending_semantics="record-only", resume_form="flag")
+        ending_semantics="record-only", resume_form="flag", stop_form="tree-term")
     confirmation_reads = CONFIRMATION_READS
     absence_window_s = ABSENCE_WINDOW_S
 
@@ -782,3 +782,16 @@ class LocalAdapter:
         if lines[0] == "KIND=absent":
             return {"verdict": "absent", "root_pid": None}
         return {"verdict": "unknown", "root_pid": None}
+
+    def stop_run(self, rec: dict, target: dict | None = None) -> dict:
+        """The operator stop (stop_form "tree-term"): the
+        leaf local_stop.py carries the act."""
+        try:
+            from . import local_stop
+        except (ImportError, ValueError):
+            import importlib.util
+            spec = importlib.util.spec_from_file_location(
+                "venue_local_stop", Path(__file__).with_name("local_stop.py"))
+            local_stop = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(local_stop)
+        return local_stop.stop_run(self, rec, target)

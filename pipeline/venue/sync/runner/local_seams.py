@@ -37,6 +37,9 @@ def attach_seams(g) -> dict:
         "save_record": g["save_record"],
         "caller": os.environ.get("VENUE_CALLER"),
         "now": g["now"],
+        "stop_run_tree": lambda rec, target: g["local_venue"].stop_run_tree(g["REPO"], rec, target=target),
+        "finalize_pull": g["local_pull"].finalize_pull,
+        "close_out": g["close_out_lease"],
     }
 
 

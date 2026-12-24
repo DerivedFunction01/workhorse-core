@@ -3,7 +3,7 @@
 
 Usage: venue-run <job-name> [--caller TAG] [--detach] [-- <job args>...]
        venue-run <job-name> [--resume RUN_ID] [--seed] [--daemonize] [--session NAME] [--caller TAG]
-       venue-run --poll RUN_ID | --wait RUN_ID [--max SECONDS] | --sweep | --collect-stale
+       venue-run --poll RUN_ID | --wait RUN_ID [--max SECONDS] | --stop RUN_ID [--reason TEXT] | --sweep | --collect-stale
        venue-run plant-git-identity --session NAME --repo ID_OR_PATH --tree SESSION_TREE [--caller TAG]
        venue-run <job-name> --union BRANCH=SHA --union BRANCH=SHA [--check-path PATH ...] [--caller TAG] [--detach]
        venue-run --envelope <name> [--caller TAG] [--detach]
@@ -19,7 +19,11 @@ thin twin's body), the local kind is this module's own
 (below, the fat twin's body). --poll exits 0 complete, 1
 failed, 3 still running; --wait the same at its bound —
 the still-running exit the two forms share, the bound's
-default the one both kinds carry (3600). --caller TAG
+default the one both kinds carry (3600). --stop ends an
+existing run's venue-side execution and settles its
+record: 0 only when the run stands complete, 1 on the
+stop settle, 2 no such run (a held run refuses — it was
+never launched), 3 stop unconfirmed. --caller TAG
 (or the manifest's "caller" key, or $VENUE_CALLER)
 attributes the run to its thread on both forms.
 
@@ -156,7 +160,7 @@ argv_mod = _load.platform_argv()
 # generated from this declaration, and anything outside it
 # — an unknown flag, a surplus positional, a value flag
 # with no value — is a usage refusal at exit 2, never
-# silently ignored or forwarded (BT5). The four modes are
+# silently ignored or forwarded (BT5). The five modes are
 # one mutually exclusive mode group; --detach and --caller
 # ride the dispatch mode, --max bounds the --wait mode,
 # and --union/--check-path ride it as repeatable value
@@ -166,10 +170,11 @@ argv_mod = _load.platform_argv()
 # a bounded --wait, that finds the run still running).
 DECL = {
     "name": "venue-run",
-    "summary": "The local form of the unified venue-run entry: job dispatch to the local venue, over SSH. A bare job name dispatches; --poll/--wait attach to an existing run and never dispatch.",
+    "summary": "The local form of the unified venue-run entry: job dispatch to the local venue, over SSH. A bare job name dispatches; --poll/--wait/--stop attach to an existing run and never dispatch.",
     "flags": {
         "poll": {"help": "attach: one poll of an existing run (run id, or a job name's newest run)"},
         "wait": {"help": "attach: wait for an existing run to settle"},
+        "stop": {"help": "attach: stop an existing run's venue-side execution and settle its record (run id, or a job name's newest run)"},
         "seal": {"help": "seal a job's script files in place"},
         "verify-sealed": {"help": "verify a sealed job's blobs against the register"},
         "detach": {"help": "dispatch and return at once (dispatch is detached on the venue either way)"},
@@ -184,11 +189,12 @@ DECL = {
         "failure-history": {"help": "serve the failure-history reading for the named job's family on this venue: the record store's drops, failures, and orphanings in the recent window, with the derived history class the granularity price stands on"},
         "check-path": {"takes_value": True, "repeatable": True, "help": "scoped check path for a union dispatch (repeatable)"},
         "max": {"takes_value": True, "help": "--wait bound in seconds (default 3600)"},
+        "reason": {"takes_value": True, "help": "--stop: the operator reason stamped on the stopped record"},
         "evidence": {"takes_value": True, "help": "the flag class and count that class a job for --seal (function only)"},
     },
     "positionals": [{"name": "target"}],
-    "mode_groups": [{"name": "mode", "flags": ["poll", "wait", "seal", "verify-sealed"]}],
-    "verdict_codes": {"3": "still running (--poll, or --wait at its bound)"},
+    "mode_groups": [{"name": "mode", "flags": ["poll", "wait", "seal", "verify-sealed", "stop"]}],
+    "verdict_codes": {"3": "still running (--poll, or --wait at its bound); stop unconfirmed (--stop)"},
 }
 
 _spec_l = importlib.util.spec_from_file_location("lease", REPO / "sync" / "lease" / "__init__.py", submodule_search_locations=[str(REPO / "sync" / "lease")])

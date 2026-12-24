@@ -425,6 +425,155 @@ def attach_parent(rec: dict, flags: dict, seams: dict) -> int:
     return wait_loop(rec["run_id"], max_s, seams, cycle, bound_out)
 
 
+def settle_stopped(rec: dict, form: str, reason, seams: dict) -> dict:
+    """The operator stop's settle, for a run whose
+    venue-side execution the stop act has confirmed ended
+    and whose own faces did not settle it: the record
+    carries the stop's provenance (operator_stop — the
+    caller, the reason, the time, the stop form) and
+    settles failed with exit 143, the SIGTERM exit the
+    run died by, through the one terminal write. The
+    declared-output pull rides the settle when the
+    caller's seams carry it (best-effort, the finalize
+    form: a pull failure never breaks the settle), the
+    consumption stamp names the stop as the delivery, and
+    the lease close-out runs when the seams carry it.
+    THE one stop settle: the local entry's stop route and
+    the runner verbs' stop legs both bind it, each through
+    its own seams."""
+    rec["operator_stop"] = {
+        "by": seams.get("caller") or rec.get("caller"),
+        "reason": reason or "operator stop",
+        "at": seams["now"](),
+        "form": form,
+    }
+    seams["mark_terminal"](rec, "failed", exit_code=143, finished_at=seams["now"]())
+    finalize_pull = seams.get("finalize_pull")
+    if finalize_pull is not None:
+        try:
+            finalize_pull(rec)
+        except Exception:  # noqa: BLE001 — a pull never breaks the settle it rides
+            pass
+    stamp = seams.get("stamp_consumption")
+    if stamp is not None:
+        caller = seams.get("caller") or rec.get("caller")
+        stamp(
+            rec,
+            f"closed by venue-runner: run ended by operator stop ({reason or 'operator stop'}) "
+            f"and settled failed/143 — the stop verdict was delivered to the stop "
+            f"caller ({caller or 'unnamed'})",
+            collector=caller)
+    close_out = seams.get("close_out")
+    if close_out is not None:
+        close_out(rec)
+    return {"state": "failed", "exit_code": 143, "stopped": True}
+
+
+def stop_run_single(rec: dict, reason, seams: dict) -> tuple:
+    """One local run's stop: resolve its target, bring the
+    transport up, run the venue's tree stop (the seams'
+    stop_run_tree binding of local_venue.stop_run_tree),
+    then give the run's own faces one chance — one
+    confirmed poll, under which the launch wrapper may
+    have written its exit file as the tree died, and the
+    shared finalize settles and pulls from it. Still
+    non-terminal after the poll: settle_stopped. Returns
+    (exit_code, out): 0 when the poll settled the run
+    complete, 1 on a failed settle (the stop's own or the
+    exit file's), 3 when the stop is unconfirmed — the
+    record then stands exactly as it stood, still
+    running. A target that does not resolve fails through
+    the seams' fail verb (out None)."""
+    target = seams["record_target"](rec)
+    if target is None:
+        return seams["fail"]("no local venue target resolves for this run (config/lease.json venue_targets.local)"), None
+    seams["venue"].ensure_transport(target)
+    stopper = seams.get("stop_run_tree")
+    if stopper is not None:
+        verdict = stopper(rec, target)
+    else:
+        verdict = seams["venue"].stop_run_tree(seams["repo"], rec, target=target)
+    if not verdict.get("stopped"):
+        return 3, {"run_id": rec["run_id"], "state": rec.get("state"), "stopped": False,
+                   "form": "tree-term", "detail": verdict.get("detail", "")}
+    seams["poll"](rec, target)
+    rec = seams["load_run_record"](rec["run_id"]) or rec
+    if rec.get("state") in seams["terminal_states"]:
+        return (0 if rec["state"] == "complete" else 1), {
+            "run_id": rec["run_id"], "state": rec["state"], "stopped": True,
+            "form": "tree-term", "pids": verdict.get("pids", [])}
+    settled = settle_stopped(rec, "tree-term", reason, seams)
+    return 1, {"run_id": rec["run_id"], **settled,
+               "form": "tree-term", "pids": verdict.get("pids", [])}
+
+
+def _stop_parent_reading(rec: dict, reason, seams: dict) -> dict:
+    """The stop reading of a shard set: every non-terminal
+    shard is stopped through its own kind's stop — the
+    seams' stop_shard when the caller provides one (the
+    runner package's binding routes each shard to its own
+    kind's stop verb); without it, a local shard composes
+    from this leaf's single-run stop, as the local entry's
+    seams always have — then the set derives from the
+    shard records alone and settles through settle_parent,
+    the derivation the attach poll serves."""
+    shard_records = []
+    for run_id in rec.get("shard_run_ids") or []:
+        shard = seams["load_run_record"](run_id) if run_id else None
+        if shard is not None and shard.get("state") not in seams["terminal_states"]:
+            stop_shard = seams.get("stop_shard")
+            if stop_shard is not None:
+                stop_shard(shard, reason)
+                shard = seams["load_run_record"](run_id) or shard
+            elif shard.get("venue") == "local":
+                stop_run_single(shard, reason, seams)
+                shard = seams["load_run_record"](run_id) or shard
+        shard_records.append(shard)
+    derived = seams["shard_set_state"](shard_records)
+    return settle_parent(rec, derived, seams)
+
+
+def stop(flags: dict, target_token, seams: dict) -> int:
+    """The --stop route: end the named run's venue-side
+    execution and settle its record. Resolution mirrors
+    attach (a run id, or a job name's newest run). A
+    terminal record serves its face — 0 complete, 1
+    otherwise. A held record refuses through the fail
+    verb (exit 2): it was never launched, there is nothing
+    to stop. A shard parent stops each shard through its
+    own kind and settles by the derivation. A stop the
+    venue does not confirm returns 3 with the record
+    standing exactly as it stood."""
+    fail = seams["fail"]
+    rec = seams["load_run_record"](target_token) if target_token else None
+    if rec is None and target_token:
+        rec = seams["newest_record_for_job"](target_token)
+    if rec is None:
+        return fail("--stop attaches to an existing run: name a run id, or a job name that has at least one run")
+    if rec.get("venue") != "local":
+        return fail(f"run {rec['run_id']} is not a local-venue run")
+    if rec.get("state") == "held":
+        return fail(f"run {rec['run_id']} is held — it was never launched; nothing to stop")
+    if seams["is_shard_parent"](rec):
+        if rec.get("state") in seams["terminal_states"]:
+            print(json.dumps({"run_id": rec["run_id"], "state": rec["state"]}, indent=2))
+            return 0 if rec["state"] == "complete" else 1
+        derived = _stop_parent_reading(rec, flags.get("reason"), seams)
+        print(json.dumps(
+            {"run_id": rec["run_id"], "state": derived["state"],
+             "shards": derived}, indent=2))
+        if derived["state"] == "running":
+            return 3
+        return 0 if derived["state"] == "complete" else 1
+    if rec.get("state") in seams["terminal_states"]:
+        print(json.dumps({"run_id": rec["run_id"], "state": rec["state"]}, indent=2))
+        return 0 if rec["state"] == "complete" else 1
+    rc, out = stop_run_single(rec, flags.get("reason"), seams)
+    if out is not None:
+        print(json.dumps(out, indent=2))
+    return rc
+
+
 def attach(flags: dict, target_token, seams: dict) -> int:
     """The --poll/--wait route: resolve the attach target's
     record and serve its verdict. Attach, never dispatch:
@@ -437,6 +586,8 @@ def attach(flags: dict, target_token, seams: dict) -> int:
     poll.)"""
     fail = seams["fail"]
     venue = seams["venue"]
+    if flags.get("stop"):
+        return stop(flags, target_token, seams)
     mode = "--wait" if flags["wait"] else "--poll"
     rec = seams["load_run_record"](target_token) if target_token else None
     if rec is None and target_token:
