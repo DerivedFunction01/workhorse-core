@@ -38,6 +38,7 @@ from .unknown_settle import settle_unknown
 from .reader import POLL_FAILURE_BOUND, launch_reading, read_reader, write_reader
 from .starting_settle import STALE_STARTING_S, _colab_starting_launch_test, _freshest_launcher_stamp
 from .local_settle import STALE_RUNNING_S, _evidence_age_s, _local_starting_launch_test, _local_stale_running_test
+from .local_timeout import reap_record
 
 
 def _never_evidenced(rec: dict) -> bool:
@@ -163,8 +164,6 @@ def _adapter(venue: str):
     return adapter
 
 
-
-
 def _local_reading(rec: dict) -> dict:
     """One local container reading in dict form, through
     the local adapter when it loads, else the lease leg it
@@ -276,8 +275,6 @@ def _colab_evidenced_leg(rec: dict) -> dict | None:
             save_record(rec)
         return None
     return _note_unresolved_read(rec)
-
-
 
 
 def _local_reconcile(rec: dict) -> dict | None:
@@ -509,6 +506,8 @@ def orphan_sweep() -> tuple[list[dict], bool]:
             finding = _local_reconcile(rec)
             if finding:
                 findings.append(finding)
+            if rec.get("state") not in TERMINAL_STATES:
+                findings.extend(reap_record(rec))
             continue
         if live is None:
             continue
