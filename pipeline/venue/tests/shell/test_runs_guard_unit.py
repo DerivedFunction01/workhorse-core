@@ -5,14 +5,24 @@ archive entries prune, quiet staging drops — and, when the plant
 sets RUNS_WORKSPACE_BUDGET_GB, the archive answers to a workspace
 budget: over-budget sweeps prune archive entries oldest-first
 until the two runs estates fit, sparing any entry still inside
-its post-settle grace and never touching the runs root. With the
-knob unset or zero the budget leg is inert and the sweep is the
-standing time rule alone.
+its post-settle grace and never touching the runs root. The knob
+takes an optional denomination — a bare integer or <n>G is GiB,
+<n>M is MiB — and the summary names the budget canonically
+(whole GiB as <n>G, anything else <n>M). With the knob unset or
+zero in any denomination the budget leg is inert and the sweep
+is the standing time rule alone.
 
 Fixtures allocate real blocks (fallocate, dd fallback): the
-budget's unit is GiB, so an over-budget fixture stands ~1.2 GB
-for the life of one test. Run with the suite's scratch TMPDIR,
-never a small tmpfs.
+guard prices with du, which reads allocated blocks, so a sparse
+file would read zero and void a specimen. The budget specimens
+straddle their thresholds at MiB scale through the M
+denomination, keeping the module's whole real allocation well
+under 200 MB. Every payload the module creates is swept up at
+the test's own teardown — by name, wherever the guard's acts
+moved it — so a completed run leaves directory skeletons only,
+and an interrupted run's residue is bounded by one test's
+payloads. Run with the suite's scratch TMPDIR, never a small
+tmpfs.
 
 A tree or archive entry carrying a .runs-guard-hold file at
 its root is held: no leg moves it — not the archive, not the
@@ -27,10 +37,21 @@ import subprocess
 import time
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent.parent
 GUARD = REPO / "adapters" / "local" / "template" / "runs-guard.sh"
 
 HOUR = 3600
+
+@pytest.fixture(autouse=True)
+def _reclaim_payloads(tmp_path):
+    yield
+    # The guard moves trees between its two estates, so a
+    # payload's created path is not where it ends the test:
+    # reclaim by name across the test's own scratch.
+    for payload in tmp_path.rglob("payload.bin"):
+        payload.unlink(missing_ok=True)
 
 
 def make_file(path: Path, size_mb: int) -> None:
@@ -96,16 +117,16 @@ def sweep_line(log: str) -> str:
 def test_budget_prunes_oldest_first_until_the_mass_fits(tmp_path):
     home = tmp_path / "agent"
     runs, archive = home / "runs", home / "runs-archive"
-    make_tree(runs, "live-run", 50, content_age_h=0, dir_age_h=0)
-    make_tree(archive, "old-a", 350, content_age_h=10, dir_age_h=30)
-    make_tree(archive, "old-b", 350, content_age_h=10, dir_age_h=20)
-    make_tree(archive, "old-c", 350, content_age_h=10, dir_age_h=10)
+    make_tree(runs, "live-run", 5, content_age_h=0, dir_age_h=0)
+    make_tree(archive, "old-a", 40, content_age_h=10, dir_age_h=30)
+    make_tree(archive, "old-b", 40, content_age_h=10, dir_age_h=20)
+    make_tree(archive, "old-c", 40, content_age_h=10, dir_age_h=10)
     log = run_guard(
         home,
         RUNS_ARCHIVE_AFTER_HOURS=6, RUNS_ARCHIVE_KEEP_HOURS=72,
-        RUNS_WORKSPACE_BUDGET_GB=1,
+        RUNS_WORKSPACE_BUDGET_GB="100M",
     )
-    # ~1100M against a 1024M budget: the oldest entry alone
+    # ~125M against a 100M budget: the oldest entry alone
     # brings the mass back under it, so exactly one is taken.
     assert not (archive / "old-a").exists()
     assert (archive / "old-b").is_dir()
@@ -114,39 +135,39 @@ def test_budget_prunes_oldest_first_until_the_mass_fits(tmp_path):
     pruned = [ln for ln in log.splitlines() if "BUDGET-PRUNED" in ln]
     assert len(pruned) == 1 and "old-a" in pruned[0]
     line = sweep_line(log)
-    assert "budget=1G" in line and "budget-pruned=1" in line
+    assert "budget=100M" in line and "budget-pruned=1" in line
 
 
 def test_budget_leg_is_quiet_when_the_mass_fits(tmp_path):
     home = tmp_path / "agent"
     runs, archive = home / "runs", home / "runs-archive"
-    make_tree(runs, "live-run", 50, content_age_h=0, dir_age_h=0)
-    make_tree(archive, "old-a", 200, content_age_h=10, dir_age_h=30)
+    make_tree(runs, "live-run", 5, content_age_h=0, dir_age_h=0)
+    make_tree(archive, "old-a", 20, content_age_h=10, dir_age_h=30)
     log = run_guard(
         home,
         RUNS_ARCHIVE_AFTER_HOURS=6, RUNS_ARCHIVE_KEEP_HOURS=72,
-        RUNS_WORKSPACE_BUDGET_GB=1,
+        RUNS_WORKSPACE_BUDGET_GB="200M",
     )
     assert (archive / "old-a").is_dir()
     assert "BUDGET-PRUNED" not in log
     line = sweep_line(log)
-    assert "budget=1G" in line and "budget-pruned=0" in line
+    assert "budget=200M" in line and "budget-pruned=0" in line
 
 
 def test_budget_never_takes_an_entry_inside_its_grace(tmp_path):
     home = tmp_path / "agent"
     runs, archive = home / "runs", home / "runs-archive"
-    make_tree(runs, "live-run", 400, content_age_h=0, dir_age_h=0)
+    make_tree(runs, "live-run", 30, content_age_h=0, dir_age_h=0)
     # The grace entry carries the oldest dir stamp but fresh
     # content — a just-settled tree whose pull the keep
     # window protects. It must survive even though the mass
     # cannot fit without it.
-    make_tree(archive, "grace-new", 700, content_age_h=0, dir_age_h=40)
-    make_tree(archive, "old-eligible", 150, content_age_h=10, dir_age_h=20)
+    make_tree(archive, "grace-new", 60, content_age_h=0, dir_age_h=40)
+    make_tree(archive, "old-eligible", 20, content_age_h=10, dir_age_h=20)
     log = run_guard(
         home,
         RUNS_ARCHIVE_AFTER_HOURS=6, RUNS_ARCHIVE_KEEP_HOURS=72,
-        RUNS_WORKSPACE_BUDGET_GB=1,
+        RUNS_WORKSPACE_BUDGET_GB="50M",
     )
     assert (archive / "grace-new").is_dir()
     assert not (archive / "old-eligible").exists()
@@ -154,6 +175,57 @@ def test_budget_never_takes_an_entry_inside_its_grace(tmp_path):
     pruned = [ln for ln in log.splitlines() if "BUDGET-PRUNED" in ln]
     assert len(pruned) == 1 and "old-eligible" in pruned[0]
     assert "budget-pruned=1" in sweep_line(log)
+
+
+def test_budget_denominations_agree(tmp_path):
+    # A bare integer, the G suffix, and the M figure for the
+    # same quantity are one budget: each prints the canonical
+    # face and prices the same fixture the same way.
+    for tag, knob in [("bare", "1"), ("gsuffix", "1G"),
+                      ("mfigure", "1024M")]:
+        home = tmp_path / tag / "agent"
+        runs, archive = home / "runs", home / "runs-archive"
+        make_tree(runs, "live-run", 5, content_age_h=0, dir_age_h=0)
+        make_tree(archive, "old-a", 20, content_age_h=10, dir_age_h=30)
+        log = run_guard(
+            home,
+            RUNS_ARCHIVE_AFTER_HOURS=6, RUNS_ARCHIVE_KEEP_HOURS=72,
+            RUNS_WORKSPACE_BUDGET_GB=knob,
+        )
+        assert (archive / "old-a").is_dir(), tag
+        assert "BUDGET-PRUNED" not in log, tag
+        line = sweep_line(log)
+        assert "budget=1G" in line and "budget-pruned=0" in line, tag
+
+
+@pytest.mark.parametrize("knob,expect_skip", [
+    ("0M", False),
+    ("0G", False),
+    ("abcM", True),
+    ("5K", True),
+    ("-5M", True),
+    ("1.5G", True),
+])
+def test_budget_zero_and_garbage_are_inert(tmp_path, knob, expect_skip):
+    home = tmp_path / "agent"
+    runs, archive = home / "runs", home / "runs-archive"
+    make_tree(runs, "live-run", 5, content_age_h=0, dir_age_h=0)
+    # Aged past its grace: a live budget leg at any small
+    # figure would take this entry, so its standing proves
+    # the leg never priced it.
+    make_tree(archive, "old-a", 20, content_age_h=10, dir_age_h=30)
+    log = run_guard(
+        home,
+        RUNS_ARCHIVE_AFTER_HOURS=6, RUNS_ARCHIVE_KEEP_HOURS=72,
+        RUNS_WORKSPACE_BUDGET_GB=knob,
+    )
+    assert (archive / "old-a").is_dir()
+    assert "BUDGET-PRUNED" not in log
+    assert "budget=" not in sweep_line(log)
+    if expect_skip:
+        assert "BUDGET-SKIPPED" in log
+    else:
+        assert "BUDGET" not in log
 
 
 def test_knob_unset_is_the_standing_time_rule_alone(tmp_path):
@@ -211,16 +283,16 @@ def test_held_trees_survive_archive_and_prune(tmp_path):
 def test_held_entry_survives_the_budget_prune(tmp_path):
     home = tmp_path / "agent"
     runs, archive = home / "runs", home / "runs-archive"
-    make_tree(runs, "live-run", 50, content_age_h=0, dir_age_h=0)
-    held_old = make_tree(archive, "held-old", 350,
+    make_tree(runs, "live-run", 5, content_age_h=0, dir_age_h=0)
+    held_old = make_tree(archive, "held-old", 40,
                          content_age_h=10, dir_age_h=30)
     mark_held(held_old, content_age_h=10, dir_age_h=30)
-    make_tree(archive, "old-b", 350, content_age_h=10, dir_age_h=20)
-    make_tree(archive, "old-c", 350, content_age_h=10, dir_age_h=10)
+    make_tree(archive, "old-b", 40, content_age_h=10, dir_age_h=20)
+    make_tree(archive, "old-c", 40, content_age_h=10, dir_age_h=10)
     log = run_guard(
         home,
         RUNS_ARCHIVE_AFTER_HOURS=6, RUNS_ARCHIVE_KEEP_HOURS=72,
-        RUNS_WORKSPACE_BUDGET_GB=1,
+        RUNS_WORKSPACE_BUDGET_GB="100M",
     )
     # The held entry is the oldest and the first the budget
     # leg would take; it stands, the next-oldest unmarked
@@ -267,9 +339,9 @@ def test_no_markers_no_held_accounting(tmp_path):
 def test_knob_zero_is_inert(tmp_path):
     home = tmp_path / "agent"
     runs, archive = home / "runs", home / "runs-archive"
-    make_tree(runs, "live-run", 50, content_age_h=0, dir_age_h=0)
-    make_tree(archive, "old-a", 600, content_age_h=10, dir_age_h=30)
-    make_tree(archive, "old-b", 600, content_age_h=10, dir_age_h=20)
+    make_tree(runs, "live-run", 5, content_age_h=0, dir_age_h=0)
+    make_tree(archive, "old-a", 40, content_age_h=10, dir_age_h=30)
+    make_tree(archive, "old-b", 40, content_age_h=10, dir_age_h=20)
     log = run_guard(
         home,
         RUNS_ARCHIVE_AFTER_HOURS=6, RUNS_ARCHIVE_KEEP_HOURS=72,
