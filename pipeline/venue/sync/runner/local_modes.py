@@ -24,7 +24,7 @@ def route_modes(flags, target_token, seams):
     and dispatches)."""
     fail = seams["fail"]
     if flags.get("target") is not None and (
-        flags["seal"] or flags["verify-sealed"] or flags["poll"] or flags["wait"]
+        flags["seal"] or flags["verify-sealed"] or flags["poll"] or flags["wait"] or flags["stop"]
         or flags.get("envelope") is not None or flags.get("failure-history")
         or flags.get("shards") is not None or flags.get("refire") is not None
     ):
@@ -37,14 +37,15 @@ def route_modes(flags, target_token, seams):
         if target_token is None:
             return fail("usage: venue-run --verify-sealed <job-name>")
         return seams["verify_sealed"](target_token)
-    if flags["poll"] or flags["wait"]:
+    if flags["poll"] or flags["wait"] or flags["stop"]:
         # The attach route lives in the runner leaf
         # (sync/runner/local_attach.py): attach, never
         # dispatch — an invocation carrying an attach flag
         # resolves to an existing run record or fails in
         # the leaf; it can never fall through to the job
         # path, whose bare job name is the only dispatch
-        # spelling.
+        # spelling. --stop rides the same route: the leaf's
+        # attach delegates to its stop form on the flag.
         return seams["attach"](flags, target_token, seams["attach_seams"]())
     if flags.get("envelope") is not None:
         # The envelope form names its whole dispatch; nothing rides it.

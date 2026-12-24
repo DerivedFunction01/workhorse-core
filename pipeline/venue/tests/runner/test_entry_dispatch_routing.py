@@ -110,6 +110,26 @@ def test_attach_routes_by_the_records_carried_venue(tmp_path):
     assert dispatch.classify(["--wait", "run-colab"], seams) == "colab"
 
 
+def test_stop_is_an_attach_spelling(tmp_path):
+    """--stop rides the attach classification (the per-run
+    stop cure): the target resolves by its record's
+    carried venue in both spellings — the Colab value
+    form, the local positional form, and the equals form —
+    and a --reason value is never mistaken for the
+    target."""
+    seams = _seams(tmp_path, records=[
+        {"run_id": "run-local", "job": "j", "venue": "local"},
+        {"run_id": "run-colab", "job": "j", "venue": "colab"},
+    ])
+    assert dispatch.classify(["--stop", "run-local"], seams) == "local"
+    assert dispatch.classify(["--stop", "run-colab"], seams) == "colab"
+    assert dispatch.classify(["--stop=run-colab"], seams) == "colab"
+    assert dispatch.classify(
+        ["--reason", "owner cancel", "--stop", "run-local"], seams) == "local"
+    assert dispatch.classify(
+        ["--stop", "run-colab", "--reason", "owner cancel"], seams) == "colab"
+
+
 def test_attach_record_without_a_venue_refuses_indeterminate(tmp_path):
     """The record-kind fallthrough pin: a record carrying
     no venue field decided Colab by default; it now

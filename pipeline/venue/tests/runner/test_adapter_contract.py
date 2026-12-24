@@ -136,6 +136,9 @@ class _FullAdapter:
     def put_file(self, target, local_path, remote_path):
         return contract.PutReceipt(remote_path=remote_path, bytes=0)
 
+    def stop_run(self, rec, target=None):
+        return {"stopped": False, "form": "none", "detail": ""}
+
 
 def test_protocol_surface_checks_structurally():
     assert isinstance(_FullAdapter(), contract.VenueAdapter)

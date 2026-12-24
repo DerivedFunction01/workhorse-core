@@ -64,7 +64,7 @@ class ColabAdapter:
     venue = "colab"
     capabilities = AdapterCapabilities(
         collect_is_noop=False, confirmation_reads=1,
-        ending_semantics="stop-runtime", resume_form="flag")
+        ending_semantics="stop-runtime", resume_form="flag", stop_form="session-stop")
 
     def __init__(self, colab_fn=None, repo=None, lease_pkg=None, transfer_mod=None, reader_mod=None, pull_mod=None):
         self.colab = colab_fn if colab_fn is not None else colab
@@ -337,6 +337,30 @@ class ColabAdapter:
             "session": session,
             "absent_since": since.isoformat() if since is not None else None,
         }
+
+    # ------------------------------------------------ stop
+
+    def stop_run(self, rec: dict, target=None) -> dict:
+        """The operator stop (stop_form "session-stop"): the
+        run's session runtime is stopped through the lease's
+        stop_session_safe — the broker verdict's one stop
+        form, whose verdict is verified against the
+        server-side listing, never assumed from the call.
+        The session resolves as every other leg resolves it:
+        the launch session the record's launch landed on,
+        else the record's session. No session resolves: no
+        stop stands. The record is untouched — the core
+        settles it from the verdict."""
+        session = rec.get("launch_session") or rec.get("session")
+        if not session:
+            return {"stopped": False, "form": "session-stop",
+                    "detail": "the record names no session to stop"}
+        verdict = self.lease.stop_session_safe(self.colab, session)
+        if verdict in ("stopped", "unassigned-fallback"):
+            return {"stopped": True, "form": "session-stop", "session": session,
+                    "detail": f"session {session}: {verdict}"}
+        return {"stopped": False, "form": "session-stop", "session": session,
+                "detail": f"session {session}: {verdict}"}
 
     # ------------------------------------------------ channel
 

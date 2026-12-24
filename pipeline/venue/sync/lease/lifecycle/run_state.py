@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The local run-state read (moved out of local_venue
 for the file cap): one tri-state read of a local run's
-container run dir. The lease module re-exports
-read_run_state, so every standing caller
+container run dir, and the process-listing primitives
+the operator stop's tree selection stands on. The lease
+module re-exports read_run_state, so every standing caller
 (venue.read_run_state) reads through the same name.
 The reader's venue primitives — the run's target and
 the ssh argv — are the lease module's own, resolved
@@ -101,4 +102,69 @@ def read_run_state(repo: Path, rec: dict, target: dict | None = None) -> dict:
 
 def _lv():
     return importlib.import_module(".local_venue", __package__)
+
+
+def proc_listing(repo: Path, target: dict) -> tuple[str, list] | None:
+    """One /proc listing of the container: (home, rows)
+    with rows of (pid, ppid, cwd), or None when the read
+    itself failed — a lost read is never a verdict."""
+    remote = (
+        'echo "HOME=$HOME"; '
+        "for p in /proc/[0-9]*; do pid=${p#/proc/}; "
+        "ppid=$(sed -n 's/^PPid:[[:space:]]*//p' \"$p/status\" 2>/dev/null); "
+        "cwd=$(readlink \"$p/cwd\" 2>/dev/null); "
+        "printf '%s\\t%s\\t%s\\n' \"$pid\" \"$ppid\" \"$cwd\"; done"
+    )
+    try:
+        r = subprocess.run(_lv().ssh_args(repo, target) + [remote], capture_output=True, timeout=90)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    lines = r.stdout.decode(errors="replace").splitlines()
+    if not lines or not lines[0].startswith("HOME="):
+        return None
+    home = lines[0][len("HOME="):].strip()
+    rows = []
+    for line in lines[1:]:
+        parts = line.split("\t")
+        if len(parts) != 3:
+            continue
+        try:
+            rows.append((int(parts[0]), int(parts[1]), parts[2]))
+        except ValueError:
+            continue
+    return home, rows
+
+
+def select_tree_pids(rows, run_dir: str, root_pid) -> list[int]:
+    """The stop set from one /proc listing: rows of
+    (pid, ppid, cwd). A process belongs to the run when
+    its cwd is the run dir, when it is the record's root
+    pid, or when it descends from either — a detached
+    child may have moved its cwd out of the run dir, so
+    the cwd match alone under-collects. Pure: the listing
+    is data and the selection is this function alone, so
+    the set is testable without a venue."""
+    children: dict[int, list[int]] = {}
+    present = set()
+    seeds = set()
+    for pid, ppid, cwd in rows:
+        present.add(pid)
+        children.setdefault(ppid, []).append(pid)
+        if cwd == run_dir:
+            seeds.add(pid)
+    if isinstance(root_pid, int) and root_pid > 0 and root_pid in present:
+        # The root seeds only as a listed process: a root
+        # the listing does not show is gone, and its bare
+        # number may already name another process.
+        seeds.add(root_pid)
+    found = set(seeds)
+    stack = list(seeds)
+    while stack:
+        for child in children.get(stack.pop(), []):
+            if child not in found:
+                found.add(child)
+                stack.append(child)
+    return sorted(found)
 

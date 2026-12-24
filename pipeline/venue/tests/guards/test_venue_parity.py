@@ -32,6 +32,19 @@ when a row carries a status outside the closed set; when
 the census population is not covered exactly once; or when
 the register's own summary disagrees with its rows.
 
+The operator-action population is derived, not censused:
+the action set is read by AST from the operator CLIs' own
+declarations (bin/venue-lease's verb table, bin/venue-run's
+DECL flags, the Colab router's DECLARATION flags), and
+every derived action must be assigned to exactly one
+register row (a row's "verbs"), with a one-kind action
+standing only on an intrinsic-exception or known-gap row
+that names its kind ("kinds"). The frozen census alone
+could not see a one-kind action with no row — the
+lease-layer session stop stood invisible that way until
+the per-run stop cure — so the population now comes from
+the declarations themselves.
+
 The self-check tests are part of the guard: a scanner that
 read nothing would pass vacuously, so the suite pins the
 probe runner against a miniature tree, the capability
@@ -77,7 +90,7 @@ ADAPTER_MODULES = {
 # The contract's closed vocabularies for its declared
 # fields; a field whose vocabulary vanished is a contract
 # the register can no longer be checked against.
-CONTRACT_VOCABULARIES = ("ENDING_SEMANTICS", "RESUME_FORMS")
+CONTRACT_VOCABULARIES = ("ENDING_SEMANTICS", "RESUME_FORMS", "STOP_FORMS")
 
 _FILE_PROBE_KEYS = {"file", "pattern"}
 _ADAPTER_PROBE_KEYS = {"adapter", "capability", "value"}
@@ -164,6 +177,19 @@ def validate_register(register):
                     problems.extend(_probe_problems(row_id, probe))
         if status == "known-gap" and not row.get("gap"):
             problems.append(f"row {row_id}: status 'known-gap' names no gap")
+        verbs = row.get("verbs")
+        if verbs is not None and (
+                not isinstance(verbs, list) or not verbs
+                or any(not isinstance(v, str) or not v for v in verbs)):
+            problems.append(
+                f"row {row_id}: 'verbs' must be a non-empty list of operator action names")
+        kinds = row.get("kinds")
+        if kinds is not None and (
+                not isinstance(kinds, list) or not kinds
+                or any(k not in ("local", "colab") for k in kinds)
+                or len(kinds) != len(set(kinds))):
+            problems.append(
+                f"row {row_id}: 'kinds' must be a duplicate-free subset of ['local', 'colab']")
     surface = register.get("surface_files")
     if not isinstance(surface, list) or not surface or \
             any(not isinstance(s, str) or not s for s in surface):
@@ -283,6 +309,118 @@ def capability_agreement_problems(root, register):
     return problems
 
 
+def _declaration_dict(root, rel, name):
+    """The dict literal a module assigns to `name` at its
+    top level (an operator CLI's declaration), or None."""
+    try:
+        tree = ast.parse((Path(root) / rel).read_text())
+    except (OSError, SyntaxError):
+        return None
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == name for t in node.targets):
+            return node.value if isinstance(node.value, ast.Dict) else None
+    return None
+
+
+def _dict_string_keys(node):
+    if not isinstance(node, ast.Dict):
+        return []
+    return [k.value for k in node.keys
+            if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+
+
+def _subdict(decl, key):
+    if not isinstance(decl, ast.Dict):
+        return None
+    for k, v in zip(decl.keys, decl.values):
+        if isinstance(k, ast.Constant) and k.value == key:
+            return v
+    return None
+
+
+def operator_actions(root):
+    """The live operator action set, derived from the
+    operator CLIs' own declarations — never from the
+    register, so a declaration the register does not
+    account for is visible here: bin/venue-lease's verb
+    table (the dict literal whose keys carry both
+    "release" and "release-session"), bin/venue-run's
+    local DECL flag names, and the Colab router's
+    DECLARATION flag names (sync/runner/main.py). This
+    derivation is the population cure: the register's
+    frozen census could not see a one-kind action with
+    no row (the lease-layer session stop was that hole),
+    so the population now derives from the declarations
+    themselves."""
+    actions = set()
+    try:
+        lease_tree = ast.parse((Path(root) / "bin/venue-lease").read_text())
+    except (OSError, SyntaxError):
+        lease_tree = None
+    if lease_tree is not None:
+        for node in ast.walk(lease_tree):
+            keys = _dict_string_keys(node)
+            if "release" in keys and "release-session" in keys:
+                actions.update(keys)
+                break
+    for rel, name in (("bin/venue-run", "DECL"),
+                      ("sync/runner/main.py", "DECLARATION")):
+        decl = _declaration_dict(root, rel, name)
+        actions.update(_dict_string_keys(_subdict(decl, "flags")))
+    return actions
+
+
+def operator_action_problems(root, register):
+    """The operator-action population, checked against the
+    register's rows: every derived action is assigned to
+    exactly one row (a row's optional "verbs"), no row
+    assigns an action no declaration carries, and the
+    kind rules hold — a row whose "kinds" names exactly
+    one kind carries its verbs only as an intrinsic
+    exception or a named gap, and an intrinsic-exception
+    row carrying verbs names the one kind they serve."""
+    problems = []
+    derived = operator_actions(root)
+    if not derived:
+        return ["the operator action derivation read no actions "
+                "from the operator declarations"]
+    assigned = {}
+    for row in register["rows"]:
+        for verb in row.get("verbs") or []:
+            assigned.setdefault(verb, []).append(row["id"])
+    for verb in sorted(set(assigned) - derived):
+        problems.append(
+            f"register assigns action {verb!r} (rows {assigned[verb]}), "
+            "which no operator declaration carries")
+    for verb in sorted(derived - set(assigned)):
+        problems.append(
+            f"operator action {verb!r} is covered by no register row — "
+            "an action with no row is invisible to this guard")
+    for verb in sorted(assigned):
+        if len(assigned[verb]) > 1:
+            problems.append(
+                f"operator action {verb!r} is covered by more than one "
+                f"row: {assigned[verb]}")
+    for row in register["rows"]:
+        if not row.get("verbs"):
+            continue
+        kinds = row.get("kinds") or ["local", "colab"]
+        if len(kinds) == 1 and row.get("status") not in (
+                "intrinsic-exception", "known-gap"):
+            problems.append(
+                f"row {row['id']}: its verbs serve one kind only "
+                f"({kinds}) under status {row.get('status')!r} — a "
+                "one-kind action stands as a named intrinsic exception "
+                "or a named gap, never as 'both'")
+        if row.get("status") == "intrinsic-exception" and len(kinds) != 1:
+            problems.append(
+                f"row {row['id']}: an intrinsic-exception row carrying "
+                "verbs must name the one kind its verbs serve "
+                f"(kinds {row.get('kinds')!r})")
+    return problems
+
+
 def run_probes(root, row):
     """Execute one 'both' row's probes against the tree at
     root; returns the failures, each naming the row, the
@@ -331,6 +469,43 @@ def test_both_rows_probes_pass_on_the_tree():
 def test_register_and_adapter_contract_agree():
     problems = capability_agreement_problems(REPO, load_register())
     assert not problems, "register / adapter-contract disagreement:\n" + "\n".join(problems)
+
+
+def test_operator_actions_are_covered_exactly_once():
+    problems = operator_action_problems(REPO, load_register())
+    assert not problems, "operator-action coverage disagreement:\n" + "\n".join(problems)
+
+
+def test_operator_action_coverage_catches_an_uncovered_action():
+    register = load_register()
+    row = next(r for r in register["rows"] if r["id"] == "G12")
+    row["verbs"] = [v for v in row["verbs"] if v != "reason"]
+    problems = operator_action_problems(REPO, register)
+    assert any("'reason'" in p and "no register row" in p for p in problems)
+
+
+def test_operator_action_coverage_catches_a_double_cover():
+    register = load_register()
+    row = next(r for r in register["rows"] if r["id"] == "G12")
+    other = next(r for r in register["rows"] if r["id"] == "1.13")
+    other["verbs"] = list(other["verbs"]) + [row["verbs"][0]]
+    problems = operator_action_problems(REPO, register)
+    assert any("more than one row" in p for p in problems)
+
+
+def test_operator_action_coverage_catches_a_one_kind_action_on_a_both_row():
+    register = load_register()
+    row = next(r for r in register["rows"] if r["id"] == "G12")
+    row["kinds"] = ["colab"]
+    problems = operator_action_problems(REPO, register)
+    assert any("G12" in p and "one kind only" in p for p in problems)
+
+
+def test_validation_rejects_a_bad_kinds_value():
+    register = load_register()
+    register["rows"][0]["kinds"] = ["orbital"]
+    problems = validate_register(register)
+    assert any("kinds" in p for p in problems)
 
 
 def test_known_gaps_are_exactly_the_named_set():

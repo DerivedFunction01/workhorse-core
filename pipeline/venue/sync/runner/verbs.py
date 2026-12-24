@@ -2,8 +2,10 @@
 """The non-launch verbs: --poll (one bounded reconcile of a
 launched run — a held run's poll is the hold's own read,
 the held-state plan's row 6), --wait (a bounded wait over
-the local record only), and the lease close-out a
-reconciled run's terminal transition performs.
+the local record only), --stop (the operator stop: end a
+run's venue-side execution and settle its record), and
+the lease close-out a reconciled run's terminal
+transition performs.
 """
 
 import json
@@ -159,7 +161,20 @@ def _local_attach_seams() -> dict:
     seams["rederive"] = lambda rec, target: local_attach.rederive(rec, target, seams)
     seams["poll"] = lambda rec, target: local_attach.poll(rec, target, seams)
     seams["wait"] = lambda rec, target, max_s, timeout_s: local_attach.wait(rec, target, max_s, timeout_s, seams)
+    seams["stop_run_tree"] = lambda rec, target: lease.local_venue.stop_run_tree(REPO, rec, target=target)
+    seams["finalize_pull"] = lambda rec: _stop_finalize_pull(rec)
+    seams["close_out"] = close_out_lease
+    seams["stop_shard"] = lambda shard, reason: stop_run(shard["run_id"], reason=reason)
     return seams
+
+
+def _stop_finalize_pull(rec: dict) -> None:
+    """The stop settle's declared-output pull for a local
+    record: local_pull.finalize_pull, the same leg the
+    shared local finalize rides."""
+    from . import local_pull
+
+    local_pull.finalize_pull(rec)
 
 
 def _poll_parent(rec: dict) -> int:
@@ -384,6 +399,97 @@ def poll_run(run_id: str) -> int:
         return rc
     print(json.dumps({"run_id": run_id, "state": rec["state"], "collector_stale": collector_stale(rec), "collector": rec.get("collector")}, indent=2))
     return 3
+
+
+def _colab_stop_adapter():
+    """The Colab adapter in the runner package's own
+    construction form (the sweep's): the funnel's colab,
+    this repo, the lease package."""
+    from .colab_adapter import ColabAdapter
+    from .foundation import colab
+
+    return ColabAdapter(colab_fn=colab, repo=REPO, lease_pkg=lease)
+
+
+def _stop_parent(rec: dict, reason: str | None) -> int:
+    """The stop form for a shard-set parent: stop each
+    non-terminal shard through its own kind's stop verb,
+    then derive and settle the parent through the standing
+    derivation — the poll parent's form, with stops in
+    place of polls. Exit codes mirror poll_run: 0
+    complete, 1 settled short of complete, 3 still
+    running."""
+    for shard_id in rec.get("shard_run_ids") or []:
+        shard = load_run_record(shard_id) if shard_id else None
+        if shard is not None and shard.get("state") not in TERMINAL_STATES:
+            stop_run(shard["run_id"], reason=reason)
+    derived = _settle_parent(rec, _parent_derivation(rec))
+    print(json.dumps({"run_id": rec["run_id"], "state": derived["state"], "shards": derived}, indent=2))
+    if derived["state"] == "running":
+        return 3
+    return 0 if derived["state"] == "complete" else 1
+
+
+def stop_run(run_id: str, reason: str | None = None) -> int:
+    """The operator stop: end a launched run's venue-side
+    execution and settle its record. Resolution mirrors
+    poll_run (a run id, or a job name's newest run). Each
+    kind's adapter performs its declared stop form — the
+    local tree-term, the Colab session-stop — and returns
+    a verdict; the adapter never touches the record. A
+    verdict of not stopped prints the face and returns 3
+    with the record standing exactly as it stood. On a
+    confirmed stop the run's own faces get one chance (the
+    local confirmed poll; one poll_run for Colab), and a
+    record still non-terminal settles through the one stop
+    settle (local_attach.settle_stopped): operator_stop
+    provenance, failed/143, the consumption stamp, the
+    lease close-out. Exit 0 only when the run stands
+    complete (its own finish in the same window), 1 on a
+    stop settle, 2 no such run — a held run included: it
+    was never launched and refuses here — 3 stop
+    unconfirmed."""
+    from . import local_attach
+
+    rec = load_run_record(run_id)
+    if rec is None:
+        rec = newest_record_for_job(run_id)
+        if rec is not None:
+            run_id = rec["run_id"]
+    if rec is None:
+        print(f"venue-run --stop: no run record for {run_id}", file=sys.stderr)
+        return 2
+    if is_shard_parent(rec) and rec.get("state") != "held":
+        return _stop_parent(rec, reason)
+    if rec.get("venue") == "local":
+        return local_attach.attach(
+            {"poll": False, "wait": False, "stop": True, "max": None, "reason": reason},
+            run_id, _local_attach_seams())
+    if rec.get("state") in TERMINAL_STATES:
+        print(json.dumps({"run_id": run_id, "state": rec["state"]}, indent=2))
+        return 0 if rec["state"] == "complete" else 1
+    if rec.get("state") == "held":
+        print(f"venue-run --stop: run {run_id} is held — it was never launched; nothing to stop", file=sys.stderr)
+        return 2
+    adapter = _colab_stop_adapter()
+    verdict = adapter.stop_run(rec)
+    if not verdict.get("stopped"):
+        print(json.dumps({"run_id": run_id, "state": rec.get("state"), "stopped": False,
+                          "form": verdict.get("form"), "detail": verdict.get("detail", "")}, indent=2))
+        return 3
+    poll_run(run_id)
+    rec = load_run_record(run_id) or rec
+    if rec.get("state") in TERMINAL_STATES:
+        return 0 if rec["state"] == "complete" else 1
+    settled = local_attach.settle_stopped(rec, verdict.get("form") or "session-stop", reason, {
+        "mark_terminal": mark_terminal,
+        "stamp_consumption": stamp_consumption,
+        "now": now,
+        "caller": os.environ.get("VENUE_CALLER"),
+        "close_out": close_out_lease,
+    })
+    print(json.dumps({"run_id": run_id, **settled, "form": verdict.get("form")}, indent=2))
+    return 1
 
 
 def wait_run(run_id: str, max_seconds: int) -> int:

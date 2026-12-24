@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verb routing: --sweep / --poll / --wait,
+"""Verb routing: --sweep / --poll / --wait, --stop,
 --reclaim-content and plant-git-identity never pay the
 launch path's costs and dispatch here; everything else
 is a launch and hands off to dispatch.launch, whose
@@ -29,7 +29,7 @@ from .foundation import JOBS, VENUE, now
 from .records import TERMINAL_STATES, claim_first_save, is_shard_parent, load_run_record, mark_terminal, save_record, stamp_parent, store_failure_history, venue_fragility
 from .shard_dispatch import dispatch as shard_set_dispatch
 from .sweep import collect_stale_detached, orphan_sweep
-from .verbs import plant_git_identity, poll_run, wait_run
+from .verbs import plant_git_identity, poll_run, stop_run, wait_run
 
 # The unified argv contract home, loaded by location under
 # a private name (the stdlib owns the bare name `platform`),
@@ -53,6 +53,10 @@ DECLARATION = {
         "collect-stale": {"help": "collect stale detached runs"},
         "poll": {"takes_value": True,
                  "help": "reconcile one launched run"},
+        "stop": {"takes_value": True,
+                 "help": "stop one launched run: end its session runtime and settle its record"},
+        "reason": {"takes_value": True,
+                   "help": "--stop: the operator reason stamped on the stopped record"},
         "wait": {"takes_value": True,
                  "help": "read one run's local record only"},
         "max": {"takes_value": True,
@@ -81,12 +85,12 @@ DECLARATION = {
 # --session / --caller are also launch flags, so they never
 # trigger the router parse on their own.
 _ROUTER_TOKENS = ("--sweep", "--collect-stale", "--poll",
-                  "--wait", "--shards", "--refire",
+                  "--wait", "--stop", "--shards", "--refire",
                   "--failure-history", "--reclaim-content",
                   "plant-git-identity")
 
 _VERB_FLAGS = ("sweep", "collect-stale", "poll", "wait",
-               "reclaim-content")
+               "stop", "reclaim-content")
 
 
 def _shard_fail(message, code=2):
@@ -211,6 +215,8 @@ def main() -> int:
             flags["reclaim-content"], dry_run="dry-run" in present)
     if "poll" in present:
         return poll_run(flags["poll"])
+    if "stop" in present:
+        return stop_run(flags["stop"], reason=flags.get("reason"))
     if "wait" in present:
         # The one --wait default bound, both venue kinds
         # (local_attach.WAIT_DEFAULT_MAX_S).

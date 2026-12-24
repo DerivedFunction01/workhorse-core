@@ -96,6 +96,15 @@ ENDING_SEMANTICS = ("record-only", "stop-runtime")
 # discipline; "none" the kind has no resume form.
 RESUME_FORMS = ("flag", "none")
 
+# Declared stop forms: how an adapter's stop_run act
+# ends a run's venue-side execution. "tree-term" — the
+# run's process tree is terminated in its venue (the
+# local container's per-run tree). "session-stop" — the
+# run's session runtime is stopped: the session is the
+# smallest process handle the Colab kind exposes.
+# "none" — the kind declares no stop act.
+STOP_FORMS = ("tree-term", "session-stop", "none")
+
 
 @dataclass(frozen=True)
 class ProbeResult:
@@ -259,18 +268,23 @@ class AdapterCapabilities:
     - ending_semantics: what the one release verb does
       on this kind — ENDING_SEMANTICS.
     - resume_form: the kind's re-drive form — RESUME_FORMS.
+    - stop_form: how the adapter's stop_run act ends a
+      run's venue-side execution — STOP_FORMS.
     """
 
     collect_is_noop: bool
     confirmation_reads: int
     ending_semantics: str
     resume_form: str
+    stop_form: str = "none"
 
     def __post_init__(self):
         if self.ending_semantics not in ENDING_SEMANTICS:
             raise ValueError(f"ending semantics {self.ending_semantics!r} not in {ENDING_SEMANTICS}")
         if self.resume_form not in RESUME_FORMS:
             raise ValueError(f"resume form {self.resume_form!r} not in {RESUME_FORMS}")
+        if self.stop_form not in STOP_FORMS:
+            raise ValueError(f"stop form {self.stop_form!r} not in {STOP_FORMS}")
         if self.confirmation_reads < 1:
             raise ValueError("confirmation_reads is a count of agreeing reads, at least one")
 
@@ -351,6 +365,16 @@ class VenueAdapter(Protocol):
         a verified read-back."""
         ...
 
+    def stop_run(self, rec: dict, target=None) -> dict:
+        """End the run's venue-side execution and return
+        the verdict {"stopped": bool, "form": the
+        adapter's stop_form, "detail": str}. stopped
+        stands only on the kind's own post-stop read: an
+        act whose effect could not be read back is not a
+        stop. The record is untouched — the core settles
+        it from the verdict."""
+        ...
+
 
 class BaseVenueAdapter:
     """The protocol as a base: an adapter subclasses,
@@ -393,4 +417,7 @@ class BaseVenueAdapter:
         raise NotImplementedError
 
     def put_file(self, target, local_path, remote_path: str) -> PutReceipt:
+        raise NotImplementedError
+
+    def stop_run(self, rec: dict, target=None) -> dict:
         raise NotImplementedError

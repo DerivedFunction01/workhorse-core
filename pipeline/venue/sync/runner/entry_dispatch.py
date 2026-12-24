@@ -40,7 +40,7 @@ The classification, in order:
   record's carried venue (the run being re-driven is
   evidence of its kind even when its job has left the
   trees); neither evidence refuses venue-indeterminate.
-- An attach (--poll / --wait — the shared spellings whose
+- An attach (--poll / --wait / --stop — the shared spellings whose
   grammars differ: a value flag on the Colab form, a
   boolean flag with a positional target on the local form,
   the target token the same in both) resolves its target:
@@ -104,7 +104,7 @@ COLAB_ONLY_TOKENS = (
 # --envelope, the envelope's own name) decides by the
 # trees each kind holds.
 KIND_FLAG_TOKENS = ("--seed", "--union", "--envelope")
-ATTACH_TOKENS = ("--poll", "--wait")
+ATTACH_TOKENS = ("--poll", "--wait", "--stop")
 # Shared value flags whose values the positional scan must
 # not mistake for a target. (The kind-only value flag
 # --session classifies by its token before the scan ever
@@ -114,7 +114,7 @@ ATTACH_TOKENS = ("--poll", "--wait")
 # --envelope — are skipped so a union's constituents, a
 # check path, or an envelope's name is never mistaken for
 # the job the scan serves.)
-_VALUE_FLAGS = ("--caller", "--max", "--resume", "--union", "--check-path", "--envelope")
+_VALUE_FLAGS = ("--caller", "--max", "--resume", "--union", "--check-path", "--envelope", "--reason")
 
 
 def _core_args(args):

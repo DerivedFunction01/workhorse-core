@@ -578,3 +578,72 @@ def release_local(repo: Path, session: str | None = None) -> dict:
         return {"action": "no-lease"}
     records.delete_record(repo, name)
     return {"action": "released", "session": name}
+
+
+def stop_run_tree(repo: Path, rec: dict, target: dict | None = None) -> dict:
+    """Stop one local run's process tree in its container
+    (the operator stop's venue-side act, contract stop
+    form "tree-term"): TERM the run's processes — every
+    process whose cwd is the run dir, plus the record's
+    root pid and its descendants — wait up to 10s, KILL
+    the survivors, and re-read. Returns {"stopped",
+    "pids", "reading"}: stopped stands only when the
+    post-stop read shows no selected pid alive and the
+    run-state read is not "running"; a read that fails
+    anywhere returns stopped False with the run state's
+    own face — a lost read is never a verdict."""
+    run_id = rec.get("run_id")
+    if not isinstance(run_id, str) or not run_state._RUN_ID_SAFE.match(run_id):
+        return {"stopped": False, "pids": [], "reading": "unknown",
+                "detail": "the run id is not path-safe; nothing was signalled"}
+    if target is None:
+        target = run_target(repo, rec)
+    if target is None:
+        return {"stopped": False, "pids": [], "reading": "unknown",
+                "detail": "no local target resolves for the record"}
+    listing = run_state.proc_listing(repo, target)
+    if listing is None:
+        return {"stopped": False, "pids": [], "reading": "unknown",
+                "detail": "the container's process listing could not be read"}
+    home, rows = listing
+    run_dir = f"{home}/runs/{run_id}"
+    pids = run_state.select_tree_pids(rows, run_dir, rec.get("root_pid"))
+    if pids:
+        pid_list = " ".join(str(pid) for pid in pids)
+        remote = (
+            f"kill -TERM {pid_list} 2>/dev/null; "
+            "for i in 1 2 3 4 5 6 7 8 9 10; do "
+            f"alive=0; for pid in {pid_list}; do "
+            "kill -0 $pid 2>/dev/null && alive=1; done; "
+            "[ $alive -eq 0 ] && break; sleep 1; done; "
+            f"kill -KILL {pid_list} 2>/dev/null; "
+            f"left=\"\"; for pid in {pid_list}; do "
+            "kill -0 $pid 2>/dev/null && left=\"$left $pid\"; done; "
+            "echo \"SURVIVORS=$left\""
+        )
+        try:
+            r = subprocess.run(ssh_args(repo, target) + [remote], capture_output=True, timeout=90)
+        except (OSError, subprocess.TimeoutExpired):
+            return {"stopped": False, "pids": pids, "reading": "unknown",
+                    "detail": "the stop signal could not be delivered or read back"}
+        if r.returncode != 0:
+            return {"stopped": False, "pids": pids, "reading": "unknown",
+                    "detail": "the stop signal could not be delivered or read back"}
+        survivors = []
+        for line in r.stdout.decode(errors="replace").splitlines():
+            if line.startswith("SURVIVORS="):
+                survivors = [int(tok) for tok in line[len("SURVIVORS="):].split() if tok.isdigit()]
+        if survivors:
+            state = read_run_state(repo, rec, target=target)
+            return {"stopped": False, "pids": pids, "reading": state.get("reading", "unknown"),
+                    "detail": f"pids still alive after TERM and KILL: {survivors}"}
+    state = read_run_state(repo, rec, target=target)
+    reading = state.get("reading", "unknown")
+    if reading == "running":
+        return {"stopped": False, "pids": pids, "reading": reading,
+                "detail": "the run still reads running after the stop"}
+    if reading == "unknown":
+        return {"stopped": False, "pids": pids, "reading": reading,
+                "detail": "the post-stop read could not be taken"}
+    return {"stopped": True, "pids": pids, "reading": reading,
+            "detail": f"stopped {len(pids)} process(es); the run reads {reading}"}
