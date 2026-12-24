@@ -38,7 +38,27 @@
 #      no root is exempted by name. Hidden directories
 #      are the agent's own machinery and stand outside
 #      the census by structure.
-#   4. TRIM — after any removal the sweep issues fstrim on
+#   4. BUDGET — when RUNS_WORKSPACE_BUDGET_GB is set (a
+#      positive integer of GiB; unset or 0 leaves this
+#      leg inert), the two runs estates are priced
+#      together after the acts above: while their
+#      combined mass stands over the budget, archive
+#      entries are pruned oldest-first (the entry's
+#      own mtime) until the mass fits or no eligible
+#      entry remains. An entry is eligible only once
+#      its newest content is older than
+#      RUNS_ARCHIVE_AFTER_HOURS: a just-settled tree
+#      inside its post-settle grace — the layover the
+#      collector's pull races — is never budget-pruned,
+#      and the runs root itself is never touched, as
+#      live and unarchived trees are not this guard's
+#      to kill. The time rule alone let an archive of
+#      settled trees stand at full size beside a live
+#      build dying for disk; the budget is the price
+#      the keep answers to. The figure is plant-time
+#      (the instance .env via the compose environment
+#      block); no default stands in its place.
+#   5. TRIM — after any removal the sweep issues fstrim on
 #      the container's filesystems when it can, so blocks
 #      freed inside the guest are released to the backend
 #      data file instead of standing allocated in it.
@@ -76,6 +96,7 @@ RUNS_DIR="${RUNS_DIR:-$HOME/runs}"
 ARCHIVE_DIR="${RUNS_ARCHIVE_DIR:-$HOME/runs-archive}"
 AFTER_HOURS="${RUNS_ARCHIVE_AFTER_HOURS:-6}"
 KEEP_HOURS="${RUNS_ARCHIVE_KEEP_HOURS:-2}"
+BUDGET_GB="${RUNS_WORKSPACE_BUDGET_GB:-}"
 LOG="${RUNS_GUARD_LOG:-$HOME/runs-guard.log}"
 stamp=$(date -Is)
 
@@ -160,6 +181,56 @@ for root in "$HOME"/*/; do
   done
 done
 
+# Budget leg: price the two runs estates against the
+# plant-set workspace budget and prune the archive
+# oldest-first while the combined mass stands over it.
+# Inert unless the knob carries a positive integer; a
+# measurement failure logs and leaves the standing
+# acts' result standing — this leg never fails a sweep.
+budget_pruned=0
+budget_face=""
+if [ -n "$BUDGET_GB" ]; then
+  case "$BUDGET_GB" in
+    *[!0-9]*)
+      echo "$stamp BUDGET-SKIPPED (RUNS_WORKSPACE_BUDGET_GB is not a positive integer: $BUDGET_GB)" >> "$LOG"
+      ;;
+    *)
+      if [ "$BUDGET_GB" -gt 0 ]; then
+        b_runs=$(du -sk "$RUNS_DIR" 2>/dev/null | cut -f1)
+        b_arch=$(du -sk "$ARCHIVE_DIR" 2>/dev/null | cut -f1)
+        if [ -z "$b_runs" ] || [ -z "$b_arch" ]; then
+          echo "$stamp BUDGET-SKIPPED (workspace measure failed)" >> "$LOG"
+          budget_face=" budget=${BUDGET_GB}G workspace=unmeasured"
+        else
+          before_kb=$((b_runs + b_arch))
+          budget_kb=$((10#$BUDGET_GB * 1024 * 1024))
+          mass_kb=$before_kb
+          if [ "$mass_kb" -gt "$budget_kb" ]; then
+            while IFS= read -r entry; do
+              [ -n "$entry" ] || continue
+              [ "$mass_kb" -gt "$budget_kb" ] || break
+              d=${entry#* }
+              fresh "$d" "$AFTER_HOURS" && continue
+              ekb=$(du -sk "$d" 2>/dev/null | cut -f1); ekb=${ekb:-0}
+              if rm -rf "$d" 2>/dev/null; then
+                budget_pruned=$((budget_pruned + 1))
+                removed=1
+                mass_kb=$((mass_kb - ekb))
+                echo "$stamp BUDGET-PRUNED ${d##*/} (entry $((ekb / 1024))M; workspace over the ${BUDGET_GB}G budget)" >> "$LOG"
+              else
+                echo "$stamp BUDGET-PRUNE-FAILED ${d##*/} (workspace over the ${BUDGET_GB}G budget)" >> "$LOG"
+              fi
+            done <<EOF
+$(find "$ARCHIVE_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/null | sort -n)
+EOF
+          fi
+          budget_face=" budget=${BUDGET_GB}G workspace=$((before_kb / 1024))M->$((mass_kb / 1024))M budget-pruned=$budget_pruned"
+        fi
+      fi
+      ;;
+  esac
+fi
+
 # Freed blocks only leave the backend data file when the
 # guest issues TRIM; an unprivileged failure is a log line,
 # never a sweep failure.
@@ -173,4 +244,4 @@ fi
 
 runs_kb=$(du -sk "$RUNS_DIR" 2>/dev/null | cut -f1); runs_kb=${runs_kb:-0}
 arch_kb=$(du -sk "$ARCHIVE_DIR" 2>/dev/null | cut -f1); arch_kb=${arch_kb:-0}
-echo "$stamp SWEEP archived=$archived pruned=$pruned staged=$staged runs=$((runs_kb / 1024))M archive=$((arch_kb / 1024))M" >> "$LOG"
+echo "$stamp SWEEP archived=$archived pruned=$pruned staged=$staged runs=$((runs_kb / 1024))M archive=$((arch_kb / 1024))M$budget_face" >> "$LOG"

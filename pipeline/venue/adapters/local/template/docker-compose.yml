@@ -35,9 +35,13 @@ services:
       # Runs guard knobs (the in-container disk discipline):
       # the sweep's cron interval and its archive bounds,
       # settable per instance through the instance .env.
+      # The workspace budget forwards empty when the
+      # instance does not set it — the guard's budget
+      # leg is inert until a plant prices one.
       - "RUNS_GUARD_CRON=${RUNS_GUARD_CRON:-0 * * * *}"
       - RUNS_ARCHIVE_AFTER_HOURS=${RUNS_ARCHIVE_AFTER_HOURS:-6}
       - RUNS_ARCHIVE_KEEP_HOURS=${RUNS_ARCHIVE_KEEP_HOURS:-24}
+      - RUNS_WORKSPACE_BUDGET_GB=${RUNS_WORKSPACE_BUDGET_GB:-}
     volumes:
       - ./workspace:/workspace
       - ./authorized_keys:/run/secrets/authorized_keys:ro
