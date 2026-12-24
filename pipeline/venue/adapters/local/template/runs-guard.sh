@@ -39,8 +39,10 @@
 #      are the agent's own machinery and stand outside
 #      the census by structure.
 #   4. BUDGET — when RUNS_WORKSPACE_BUDGET_GB is set (a
-#      positive integer of GiB; unset or 0 leaves this
-#      leg inert), the two runs estates are priced
+#      positive figure with an optional denomination: a
+#      bare integer or <n>G is GiB, <n>M is MiB; unset
+#      or 0 in any denomination leaves this leg inert),
+#      the two runs estates are priced
 #      together after the acts above: while their
 #      combined mass stands over the budget, archive
 #      entries are pruned oldest-first (the entry's
@@ -231,26 +233,45 @@ done
 # Budget leg: price the two runs estates against the
 # plant-set workspace budget and prune the archive
 # oldest-first while the combined mass stands over it.
-# Inert unless the knob carries a positive integer; a
+# Inert unless the knob carries a positive figure (a
+# bare integer or <n>G in GiB, <n>M in MiB); a
 # measurement failure logs and leaves the standing
 # acts' result standing — this leg never fails a sweep.
+# The summary names the budget in its canonical
+# denomination: whole GiB as <n>G, anything else <n>M.
 budget_pruned=0
 budget_face=""
 if [ -n "$BUDGET_GB" ]; then
+  budget_num="$BUDGET_GB"
+  budget_unit="G"
   case "$BUDGET_GB" in
-    *[!0-9]*)
+    *M) budget_num=${BUDGET_GB%M}; budget_unit="M" ;;
+    *G) budget_num=${BUDGET_GB%G} ;;
+  esac
+  case "$budget_num" in
+    ''|*[!0-9]*)
       echo "$stamp BUDGET-SKIPPED (RUNS_WORKSPACE_BUDGET_GB is not a positive integer: $BUDGET_GB)" >> "$LOG"
       ;;
     *)
-      if [ "$BUDGET_GB" -gt 0 ]; then
+      budget_value=$((10#$budget_num))
+      if [ "$budget_value" -gt 0 ]; then
+        if [ "$budget_unit" = "M" ]; then
+          budget_kb=$((budget_value * 1024))
+        else
+          budget_kb=$((budget_value * 1024 * 1024))
+        fi
+        if [ $((budget_kb % (1024 * 1024))) -eq 0 ]; then
+          budget_label="$((budget_kb / 1024 / 1024))G"
+        else
+          budget_label="$((budget_kb / 1024))M"
+        fi
         b_runs=$(du -sk "$RUNS_DIR" 2>/dev/null | cut -f1)
         b_arch=$(du -sk "$ARCHIVE_DIR" 2>/dev/null | cut -f1)
         if [ -z "$b_runs" ] || [ -z "$b_arch" ]; then
           echo "$stamp BUDGET-SKIPPED (workspace measure failed)" >> "$LOG"
-          budget_face=" budget=${BUDGET_GB}G workspace=unmeasured"
+          budget_face=" budget=$budget_label workspace=unmeasured"
         else
           before_kb=$((b_runs + b_arch))
-          budget_kb=$((10#$BUDGET_GB * 1024 * 1024))
           mass_kb=$before_kb
           if [ "$mass_kb" -gt "$budget_kb" ]; then
             while IFS= read -r entry; do
@@ -264,15 +285,15 @@ if [ -n "$BUDGET_GB" ]; then
                 budget_pruned=$((budget_pruned + 1))
                 removed=1
                 mass_kb=$((mass_kb - ekb))
-                echo "$stamp BUDGET-PRUNED ${d##*/} (entry $((ekb / 1024))M; workspace over the ${BUDGET_GB}G budget)" >> "$LOG"
+                echo "$stamp BUDGET-PRUNED ${d##*/} (entry $((ekb / 1024))M; workspace over the $budget_label budget)" >> "$LOG"
               else
-                echo "$stamp BUDGET-PRUNE-FAILED ${d##*/} (workspace over the ${BUDGET_GB}G budget)" >> "$LOG"
+                echo "$stamp BUDGET-PRUNE-FAILED ${d##*/} (workspace over the $budget_label budget)" >> "$LOG"
               fi
             done <<EOF
 $(find "$ARCHIVE_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/null | sort -n)
 EOF
           fi
-          budget_face=" budget=${BUDGET_GB}G workspace=$((before_kb / 1024))M->$((mass_kb / 1024))M budget-pruned=$budget_pruned"
+          budget_face=" budget=$budget_label workspace=$((before_kb / 1024))M->$((mass_kb / 1024))M budget-pruned=$budget_pruned"
         fi
       fi
       ;;
