@@ -425,7 +425,7 @@ def attach_parent(rec: dict, flags: dict, seams: dict) -> int:
     return wait_loop(rec["run_id"], max_s, seams, cycle, bound_out)
 
 
-def settle_stopped(rec: dict, form: str, reason, seams: dict) -> dict:
+def settle_stopped(rec: dict, form: str, reason, seams: dict, provenance=None) -> dict:
     """The operator stop's settle, for a run whose
     venue-side execution the stop act has confirmed ended
     and whose own faces did not settle it: the record
@@ -440,13 +440,37 @@ def settle_stopped(rec: dict, form: str, reason, seams: dict) -> dict:
     the lease close-out runs when the seams carry it.
     THE one stop settle: the local entry's stop route and
     the runner verbs' stop legs both bind it, each through
-    its own seams."""
-    rec["operator_stop"] = {
-        "by": seams.get("caller") or rec.get("caller"),
-        "reason": reason or "operator stop",
-        "at": seams["now"](),
-        "form": form,
-    }
+    its own seams.
+
+    provenance, when the caller passes one, is a
+    (key, stamp) pair naming the act that ended the run
+    in place of the operator default — the timeout
+    reaper settles through this same home under its own
+    key ("timeout_reap") and stamp, so a machine act
+    never carries an operator's name; the consumption
+    note follows the act named by the reason either
+    way. The default is the operator_stop construction,
+    unchanged."""
+    caller = seams.get("caller") or rec.get("caller")
+    if provenance is None:
+        key = "operator_stop"
+        stamp = {
+            "by": caller,
+            "reason": reason or "operator stop",
+            "at": seams["now"](),
+            "form": form,
+        }
+        note = (
+            f"closed by venue-runner: run ended by operator stop ({reason or 'operator stop'}) "
+            f"and settled failed/143 — the stop verdict was delivered to the stop "
+            f"caller ({caller or 'unnamed'})")
+    else:
+        key, stamp = provenance
+        note = (
+            f"closed by venue-runner: run ended by {reason} "
+            f"and settled failed/143 — the verdict stands on the record "
+            f"for the run's caller ({caller or 'unnamed'})")
+    rec[key] = stamp
     seams["mark_terminal"](rec, "failed", exit_code=143, finished_at=seams["now"]())
     finalize_pull = seams.get("finalize_pull")
     if finalize_pull is not None:
@@ -454,22 +478,16 @@ def settle_stopped(rec: dict, form: str, reason, seams: dict) -> dict:
             finalize_pull(rec)
         except Exception:  # noqa: BLE001 — a pull never breaks the settle it rides
             pass
-    stamp = seams.get("stamp_consumption")
-    if stamp is not None:
-        caller = seams.get("caller") or rec.get("caller")
-        stamp(
-            rec,
-            f"closed by venue-runner: run ended by operator stop ({reason or 'operator stop'}) "
-            f"and settled failed/143 — the stop verdict was delivered to the stop "
-            f"caller ({caller or 'unnamed'})",
-            collector=caller)
+    stamp_consumption = seams.get("stamp_consumption")
+    if stamp_consumption is not None:
+        stamp_consumption(rec, note, collector=caller)
     close_out = seams.get("close_out")
     if close_out is not None:
         close_out(rec)
     return {"state": "failed", "exit_code": 143, "stopped": True}
 
 
-def stop_run_single(rec: dict, reason, seams: dict) -> tuple:
+def stop_run_single(rec: dict, reason, seams: dict, provenance=None) -> tuple:
     """One local run's stop: resolve its target, bring the
     transport up, run the venue's tree stop (the seams'
     stop_run_tree binding of local_venue.stop_run_tree),
@@ -483,7 +501,15 @@ def stop_run_single(rec: dict, reason, seams: dict) -> tuple:
     exit file's), 3 when the stop is unconfirmed — the
     record then stands exactly as it stood, still
     running. A target that does not resolve fails through
-    the seams' fail verb (out None)."""
+    the seams' fail verb (out None).
+
+    provenance, when the caller names one (the timeout
+    reaper's (key, stamp) pair), is stamped on the record
+    the moment the stop confirms — before the poll — so
+    the act's stamp stands whichever face settles the
+    run, its own exit file or the settle below, which
+    stamps the same pair again on its own write. The
+    operator path names none and stamps nothing here."""
     target = seams["record_target"](rec)
     if target is None:
         return seams["fail"]("no local venue target resolves for this run (config/lease.json venue_targets.local)"), None
@@ -496,13 +522,19 @@ def stop_run_single(rec: dict, reason, seams: dict) -> tuple:
     if not verdict.get("stopped"):
         return 3, {"run_id": rec["run_id"], "state": rec.get("state"), "stopped": False,
                    "form": "tree-term", "detail": verdict.get("detail", "")}
+    if provenance is not None:
+        key, stamp = provenance
+        rec[key] = stamp
+        save = seams.get("save_record")
+        if save is not None:
+            save(rec)
     seams["poll"](rec, target)
     rec = seams["load_run_record"](rec["run_id"]) or rec
     if rec.get("state") in seams["terminal_states"]:
         return (0 if rec["state"] == "complete" else 1), {
             "run_id": rec["run_id"], "state": rec["state"], "stopped": True,
             "form": "tree-term", "pids": verdict.get("pids", [])}
-    settled = settle_stopped(rec, "tree-term", reason, seams)
+    settled = settle_stopped(rec, "tree-term", reason, seams, provenance=provenance)
     return 1, {"run_id": rec["run_id"], **settled,
                "form": "tree-term", "pids": verdict.get("pids", [])}
 

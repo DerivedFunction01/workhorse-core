@@ -1655,6 +1655,7 @@
   "sync/runner/local_settle.py",
   "sync/runner/local_stop.py",
   "sync/runner/local_surrogate.py",
+  "sync/runner/local_timeout.py",
   "sync/runner/local_transport.py",
   "sync/runner/local_union.py",
   "sync/runner/local_upload.py",
