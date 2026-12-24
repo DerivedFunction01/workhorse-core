@@ -84,12 +84,18 @@ printf 'MaxStartups 30:50:200\n' > /etc/ssh/sshd_config.d/60-venue-maxstartups.c
 # block) and start the cron daemon, so the in-container
 # disk discipline runs from the container's first hour.
 # The knobs are written into the crontab itself because
-# cron does not inherit the container env.
+# cron does not inherit the container env. The workspace
+# budget knob is written only when the instance sets
+# it: an unset budget leaves the guard's budget leg
+# inert, and no default stands in its place.
 if command -v cron >/dev/null 2>&1 && [ -x /usr/local/bin/runs-guard.sh ]; then
   AGENT_HOME="$(getent passwd agent | cut -d: -f6)"
   {
     echo "RUNS_ARCHIVE_AFTER_HOURS=${RUNS_ARCHIVE_AFTER_HOURS:-6}"
     echo "RUNS_ARCHIVE_KEEP_HOURS=${RUNS_ARCHIVE_KEEP_HOURS:-2}"
+    if [ -n "${RUNS_WORKSPACE_BUDGET_GB:-}" ]; then
+      echo "RUNS_WORKSPACE_BUDGET_GB=${RUNS_WORKSPACE_BUDGET_GB}"
+    fi
     echo "${RUNS_GUARD_CRON:-0 * * * *} /usr/local/bin/runs-guard.sh"
   } | crontab -u agent -
   chown agent:agent "$AGENT_HOME/runs-guard.log" 2>/dev/null || true
