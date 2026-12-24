@@ -31,7 +31,9 @@
 # the trim's own mechanisms only:
 #   - uncommitted work is AUTO-COMMITTED in place before
 #     ranking: the trim commits the tree's full working
-#     state (git add -A) on its checked-out branch — for
+#     state (git add -A under the trim's own capture
+#     exclusions and noise bound — trim_archive.sh) on
+#     its checked-out branch — for
 #     a detached tree, on trim/autocommit-<tree> (the
 #     deterministic branch the trim names for that tree;
 #     a same-named branch standing at another tip moves

@@ -343,6 +343,62 @@ class TestTrim(Fixture):
         self.assertTrue(subject.startswith("worktree-trim:"),
                         subject)
 
+    def test_autocommit_excludes_the_noise_classes(self):
+        # The capture set is the trim's own rule, never
+        # the worktree's ignore state: untracked
+        # dependency trees, bytecode caches, and build
+        # products a lane's repo does not ignore are
+        # held out of the preservation commit, while
+        # the lane's real work state commits as ever.
+        tree = self.add_tree("repo-a-n-wt", "feat/n",
+                             [("n.txt", "committed\n")], NOW - 4000)
+        (tree / "n.txt").write_text("dirty change\n")
+        for rel in ("node_modules/pkg/index.js",
+                    "__pycache__/n.cpython-312.pyc",
+                    "dist/bundle.js", "build/out.o"):
+            p = tree / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("byproduct\n")
+        out = self.run_trim("--tier", "soft",
+                            extra_env={"WT_TRIM_CAP_REPO_A": "0"})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("AUTOCOMMIT repo=repo-a tree=repo-a-n-wt "
+                      "branch=feat/n", out.stdout)
+        self.assertNotIn("AUTOCOMMIT-FAILED", out.stdout)
+        names = _git(self.main, "ls-tree", "-r", "--name-only",
+                     "feat/n", env=self.env).stdout
+        self.assertIn("n.txt", names)
+        self.assertNotIn("node_modules", names)
+        self.assertNotIn("__pycache__", names)
+        self.assertNotIn("dist/", names)
+        self.assertNotIn("build/", names)
+        self.assertEqual(
+            _git(self.main, "show", "feat/n:n.txt",
+                 env=self.env).stdout, "dirty change\n")
+
+    def test_autocommit_over_the_noise_bound_is_refused(self):
+        # A capture staging more files than the noise
+        # bound is not lane work state, whatever its
+        # composition: the trim refuses it by name,
+        # commits nothing, and the pass ends partial
+        # with the tree's state uncommitted.
+        tree = self.add_tree("repo-a-b-wt", "feat/b",
+                             [("b.txt", "committed\n")], NOW - 4000)
+        tip_before = _git(self.main, "rev-parse", "feat/b",
+                          env=self.env).stdout.strip()
+        for i in range(301):
+            (tree / f"f{i:03d}.txt").write_text("x\n")
+        out = self.run_trim("--tier", "soft",
+                            extra_env={"WT_TRIM_CAP_REPO_A": "0"})
+        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
+        self.assertIn("AUTOCOMMIT-FAILED repo=repo-a "
+                      "tree=repo-a-b-wt branch=feat/b step=add "
+                      "reason=capture-noise-bound-301",
+                      out.stdout)
+        self.assertEqual(
+            _git(self.main, "rev-parse", "feat/b",
+                 env=self.env).stdout.strip(), tip_before)
+
     def test_staged_state_is_dispositioned_never_committed(self):
         # The staged-revert near-miss form: an index carrying
         # changes staged before the pass — a tracked file
