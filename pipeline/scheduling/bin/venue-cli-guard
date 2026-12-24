@@ -29,7 +29,7 @@ bare colab). uv resolves the way the venv bootstrap's
 find_uv resolves it (PATH, then the per-user install
 locations). Healthy is both resolving AND the resolved
 CLI answering a light probe (the CLI's own version
-face, `colab version`, 30 s bound, exit 0). Healthy records "ok" and exits 0.
+face, `colab version`, 90 s bound, exit 0). Healthy records "ok" and exits 0.
 
 Restore, the 2026-12-10 runbook in order:
   a. uv missing: fetch the uv installer's script from
@@ -103,7 +103,14 @@ JOB_ID = "venue-cli-guard"
 UV_INSTALL_URL = "https://astral.sh/uv/install.sh"
 PIP_INDEX_URL = "https://pypi.tuna.tsinghua.edu.cn/simple"
 
-PROBE_TIMEOUT_S = 30
+# The version probe's bound prices the CLI's cold start,
+# not its answer: a healthy plant answers `colab version`
+# in ~17 s wall on a quiet read (mostly interpreter and
+# import time), and the post-restore verify runs it cold
+# right after an install. 30 s fired restore cycles
+# against a healthy plant (2026-12-24); 90 s is ~5x the
+# measured answer and stays far inside the job's bound.
+PROBE_TIMEOUT_S = 90
 UV_INSTALL_TIMEOUT_S = 300
 DOWNLOAD_TIMEOUT_S = 900
 TOOL_TIMEOUT_S = 300
