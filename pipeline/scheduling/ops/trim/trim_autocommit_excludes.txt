@@ -1,0 +1,15 @@
+# The worktree trim's own capture exclusions, read by
+# auto_commit_tree as git's core.excludesFile for the
+# capture's add and status. The capture set is the
+# trim's rule, never the worktree's ignore state: a
+# lane repo that does not ignore its dependency trees
+# or build products does not get them swept into the
+# trim's preservation commit. Gitignore semantics: an
+# excludes file never untracks a tracked file, so a
+# tracked file under one of these names keeps its
+# ordinary behavior; only untracked byproducts are
+# held out of the capture.
+node_modules/
+__pycache__/
+dist/
+build/

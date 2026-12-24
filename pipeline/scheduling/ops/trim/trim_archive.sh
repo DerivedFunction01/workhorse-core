@@ -25,6 +25,13 @@
 #      while its archive stands (2026-11-21 cure — the
 #      pre-cure trim deleted the branch locally and queued
 
+# The capture noise bound: the most files one
+# auto-commit may stage. Lane work state is tens of
+# files; the noise captures on record ran to
+# thousands. A capture over the bound is refused by
+# name (capture-noise-bound), never committed.
+AUTOCOMMIT_MAX_FILES=300
+
 # full working state in place, on its checked-out
 # branch — for a detached tree, on the deterministic
 # trim/autocommit-<tree> branch (suffixed with the
@@ -70,10 +77,32 @@ auto_commit_tree() {
      && ! $GIT -C "$ac_path" diff --cached --quiet >/dev/null 2>&1; then
     echo "step=add reason=staged-state-present"; return 1
   fi
-  $GIT -C "$ac_path" add -A >/dev/null 2>&1 || { echo "step=add reason=add-failed"; return 1; }
+  # The capture set is the trim's own rule, never the
+  # worktree's ignore state: the trim-owned excludes
+  # file names the standing noise classes (dependency
+  # trees, bytecode caches, build products), so
+  # untracked byproducts a lane's repo does not ignore
+  # are never swept into the preservation commit. The
+  # same file rides the status read in the commit
+  # branch below, so a noise-only tree reads as the
+  # clean capture it is.
+  local ac_excludes="$OPS_DIR/trim/trim_autocommit_excludes.txt"
+  $GIT -C "$ac_path" -c core.excludesFile="$ac_excludes" add -A >/dev/null 2>&1 || { echo "step=add reason=add-failed"; return 1; }
+  # Noise bound: a capture staging more than
+  # AUTOCOMMIT_MAX_FILES files is not lane work state,
+  # whatever its composition — refuse it by name and
+  # unstage, so the tree ranks with its state
+  # uncommitted and the archive preserves it if the
+  # cut takes it.
+  local ac_staged
+  ac_staged="$($GIT -C "$ac_path" diff --cached --name-only 2>/dev/null | wc -l | tr -d '[:space:]')"
+  if [ "$ac_staged" -gt "$AUTOCOMMIT_MAX_FILES" ]; then
+    $GIT -C "$ac_path" reset >/dev/null 2>&1
+    echo "step=add reason=capture-noise-bound-$ac_staged"; return 1
+  fi
   local ac_err
   if ! ac_err="$($GIT -C "$ac_path" commit -m "worktree-trim: auto-commit of uncommitted work in $ac_tname (tier $TIER pass)" 2>&1)"; then
-    if [ -n "$($GIT -C "$ac_path" status --porcelain 2>/dev/null)" ]; then
+    if [ -n "$($GIT -C "$ac_path" -c core.excludesFile="$ac_excludes" status --porcelain 2>/dev/null)" ]; then
       case "$ac_err" in
         *"unable to auto-detect"*|*"empty ident"*|*"no name was provided"*)
           echo "step=commit reason=no-identity" ;;
