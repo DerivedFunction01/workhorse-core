@@ -26,7 +26,7 @@
 #      removed outright. The archive is a layover for the
 #      collector's pull, not a store: total retention is
 #      bounded by the keep figure, and no state exempts an
-#      entry.
+#      entry but the hold below.
 #   3. STAGING — every non-hidden top-level directory
 #      under ${HOME} other than the runs stores is
 #      generated staging scratch by the estate's form
@@ -62,6 +62,20 @@
 #      the container's filesystems when it can, so blocks
 #      freed inside the guest are released to the backend
 #      data file instead of standing allocated in it.
+#   HOLD — a run dir or archive entry carrying a
+#      .runs-guard-hold file at its root is held: no leg
+#      moves it — it is not archived, pruned, or
+#      budget-pruned — however old or settled it stands.
+#      The marker's existence is the whole signal (a
+#      consumer plants it when a tree is its standing
+#      input at a path this guard would otherwise
+#      clear); its first line is provenance, carried on
+#      the sweep's HELD line for that tree. Removing
+#      the marker returns the tree to the standing
+#      rules on the next sweep. The staging census
+#      never reaches a held tree: it walks the home's
+#      other roots and excludes both runs estates by
+#      structure.
 #
 # The bounds are env-settable (the instance .env via the
 # compose environment block); the defaults are the standing
@@ -94,6 +108,7 @@ fi
 
 RUNS_DIR="${RUNS_DIR:-$HOME/runs}"
 ARCHIVE_DIR="${RUNS_ARCHIVE_DIR:-$HOME/runs-archive}"
+HOLD_MARKER=".runs-guard-hold"
 AFTER_HOURS="${RUNS_ARCHIVE_AFTER_HOURS:-6}"
 KEEP_HOURS="${RUNS_ARCHIVE_KEEP_HOURS:-2}"
 BUDGET_GB="${RUNS_WORKSPACE_BUDGET_GB:-}"
@@ -121,10 +136,41 @@ settled() {
   [ -f "$1.exit-code" ]
 }
 
+# held <dir>: succeeds when the dir carries a hold
+# marker at its root. Existence is the whole test;
+# the marker's content is provenance only.
+held() {
+  [ -f "$1/$HOLD_MARKER" ]
+}
+
+# held_note <dir>: the marker's first line, or the
+# standing placeholder when it carries none.
+held_note() {
+  note=$(head -n 1 "$1/$HOLD_MARKER" 2>/dev/null)
+  [ -n "$note" ] || note="no provenance"
+  printf '%s' "$note"
+}
+
+# Hold census: one HELD line per held tree or entry
+# across both estates, counted for the summary. The
+# legs below re-test held() at their own act, so the
+# census is accounting, never the skip mechanism.
+held_count=0
+for d in "$RUNS_DIR"/* "$ARCHIVE_DIR"/*; do
+  [ -d "$d" ] || continue
+  if held "$d"; then
+    held_count=$((held_count + 1))
+    echo "$stamp HELD ${d##*/} ($(held_note "$d"))" >> "$LOG"
+  fi
+done
+held_face=""
+[ "$held_count" -gt 0 ] && held_face=" held=$held_count"
+
 removed=0
 archived=0
 for d in "$RUNS_DIR"/*; do
   [ -d "$d" ] || continue
+  held "$d" && continue
   if settled "$d"; then
     if mv "$d" "$ARCHIVE_DIR/" 2>/dev/null; then
       archived=$((archived + 1))
@@ -145,6 +191,7 @@ done
 pruned=0
 for d in "$ARCHIVE_DIR"/*; do
   [ -d "$d" ] || continue
+  held "$d" && continue
   if ! fresh "$d" "$KEEP_HOURS"; then
     if rm -rf "$d" 2>/dev/null; then
       pruned=$((pruned + 1))
@@ -210,6 +257,7 @@ if [ -n "$BUDGET_GB" ]; then
               [ -n "$entry" ] || continue
               [ "$mass_kb" -gt "$budget_kb" ] || break
               d=${entry#* }
+              held "$d" && continue
               fresh "$d" "$AFTER_HOURS" && continue
               ekb=$(du -sk "$d" 2>/dev/null | cut -f1); ekb=${ekb:-0}
               if rm -rf "$d" 2>/dev/null; then
@@ -244,4 +292,4 @@ fi
 
 runs_kb=$(du -sk "$RUNS_DIR" 2>/dev/null | cut -f1); runs_kb=${runs_kb:-0}
 arch_kb=$(du -sk "$ARCHIVE_DIR" 2>/dev/null | cut -f1); arch_kb=${arch_kb:-0}
-echo "$stamp SWEEP archived=$archived pruned=$pruned staged=$staged runs=$((runs_kb / 1024))M archive=$((arch_kb / 1024))M$budget_face" >> "$LOG"
+echo "$stamp SWEEP archived=$archived pruned=$pruned staged=$staged runs=$((runs_kb / 1024))M archive=$((arch_kb / 1024))M$budget_face$held_face" >> "$LOG"
