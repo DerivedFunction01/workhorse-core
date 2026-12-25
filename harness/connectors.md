@@ -1,7 +1,7 @@
 # Connectors — the harness bindings
 
-The coding skills (`skills/coding_plan/`,
-`skills/coding_implementation/`, `skills/coding_compaction/`)
+The coding skills (`skills/coding/coding_plan/`,
+`skills/coding/coding_implementation/`, `skills/coding/coding_compaction/`)
 work against external services through whatever connectors
 the agent's harness provides. Each section below is one
 harness's binding those skills point at, rendered from its
