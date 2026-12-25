@@ -41,19 +41,20 @@ import urllib.parse
 PUBLIC_CONTROL_DEST = ("api.github.com", 443)
 
 
-def public_control_verdict(candidate):
-    """The candidate's verdict against the public control,
-    ridden on the candidate's own (general-route) port. A
-    candidate naming no port cannot be priced and reads
-    inconclusive, as does any failure to price it."""
-    from . import local_venue
+# The proxy family's general-route port: the tailnet
+# route's sibling. A candidate addressed to the tailnet
+# port is the rewritten (pin) form of a credential whose
+# general-route form rides this port — the pin stores only
+# the rewritten form, and a caller without the shell's
+# offered value (the scheduler's shells carry none) prices
+# the credential through it.
+_PROXY_GENERAL_PORT = 3128
 
-    u = urllib.parse.urlparse(candidate or "")
-    if not u.username or not u.hostname or not u.port:
-        return "inconclusive"
+
+def _verdict_on(local_venue, candidate, port):
     try:
         return local_venue._connect_verdict(
-            candidate, PUBLIC_CONTROL_DEST, port=u.port)
+            candidate, PUBLIC_CONTROL_DEST, port=port)
     except TypeError:
         try:
             return local_venue._connect_verdict(candidate, PUBLIC_CONTROL_DEST)
@@ -61,6 +62,26 @@ def public_control_verdict(candidate):
             return "inconclusive"
     except Exception:
         return "inconclusive"
+
+
+def public_control_verdict(candidate):
+    """The candidate's verdict against the public control,
+    ridden on the candidate's own (general-route) port. A
+    candidate addressed to the tailnet port — the pin's
+    rewritten form — is also priced on the general port:
+    established or refused on either route decides (a 407
+    is the credential's death on any route), inconclusive
+    on both judges nothing. A candidate naming no port
+    cannot be priced and reads inconclusive."""
+    from . import local_venue
+
+    u = urllib.parse.urlparse(candidate or "")
+    if not u.username or not u.hostname or not u.port:
+        return "inconclusive"
+    verdict = _verdict_on(local_venue, candidate, u.port)
+    if verdict != "inconclusive" or u.port != local_venue._PROXY_TAILNET_PORT:
+        return verdict
+    return _verdict_on(local_venue, candidate, _PROXY_GENERAL_PORT)
 
 
 def _priced_credential(local_venue, target, env):
