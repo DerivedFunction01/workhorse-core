@@ -22,10 +22,12 @@ class TestSelfVerification(DiscoveryFixture):
     repairs a failure inside the same pass, and
     records the verdict as act=verify in the
     ledger — the record the sweep's class-10
-    measure consumes. The verdict vocabulary is
-    ok / repaired: there is no failure verdict,
-    and a state the repair does not cover is a
-    missing repair, not a named failure."""
+    measure consumes. The verdict is computed
+    from the final measured counts: ok, repaired,
+    or over-cap — a group still over its branch
+    cap at pass end is a failed pass on that
+    group, and its record carries the failure
+    until a later pass's counts read at cap."""
 
     def ledger(self):
         return (self.ws / "state" / "ledger.jsonl").read_text()
@@ -42,6 +44,26 @@ class TestSelfVerification(DiscoveryFixture):
                       self.ledger())
         self.assertIn("pruned_branches=- pruned_worktrees=-",
                       self.ledger())
+
+    def test_over_cap_at_pass_end_verdicts_over_cap(self):
+        # Branches the cap phase cannot cut (here
+        # unlanded) leave the group over cap at pass
+        # end: the OVER line names them, and the
+        # verdict is over-cap — naming the overage
+        # reports it, it does not excuse it into ok
+        # or repaired.
+        self.add_branch(self.main, "b-one", NOW - 50)
+        self.add_branch(self.main, "b-two", NOW - 40)
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "1"})
+        self.assertIn("BRANCH-CAP-OVER repo=repo-a",
+                      out.stdout)
+        self.assertIn("TRIM-VERIFY repo=repo-a verdict=over-cap",
+                      out.stdout)
+        self.assertIn("act=verify repo=repo-a verdict=over-cap",
+                      self.ledger())
+        self.assertIn("branches_local=3/1", self.ledger())
 
     def seed_ledger(self, text):
         state = self.ws / "state"
