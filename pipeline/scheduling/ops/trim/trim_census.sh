@@ -54,6 +54,41 @@ trim_census() {
   fi
 }
 
+# tree_newest_touch <path>: the tree's newest file
+# mtime (epoch seconds), read in shallow batches
+# (owner ruling, 2026-12-25): the tree's top-level
+# files as one batch, then one batch per top-level
+# directory, each batch a walk-exclusion-pruned
+# find under its own bound
+# (WORKTREE_TRIM_TOUCH_BATCH_SECS, default 20)
+# writing to a scratch file — a batch that hits
+# its bound or fails contributes what it read and
+# never aborts the census, so the deep traversal
+# of a very large tree is priced per batch rather
+# than standing between the pass and its window.
+tree_newest_touch() {
+  local root="$1" best=0 entry t scratch
+  scratch="$(mktemp)"
+  walk_prune_args
+  timeout "${WORKTREE_TRIM_TOUCH_BATCH_SECS:-20}" find "$root" -maxdepth 1 -type f ! -name .git -printf '%T@\n' >"$scratch" 2>/dev/null
+  t="$(sort -rn "$scratch" 2>/dev/null | head -1 | cut -d. -f1)"
+  [ -n "$t" ] && best="$t"
+  local -a excl_names=()
+  while IFS= read -r n; do excl_names+=( "$n" ); done < <(walk_exclude_names)
+  while IFS= read -r entry; do
+    [ -d "$entry" ] || continue
+    # A top-level directory the exclusion set names
+    # is never a batch: the set prunes by name at
+    # every depth, the batch root included.
+    is_in "$(basename "$entry")" "${excl_names[@]:-}" && continue
+    timeout "${WORKTREE_TRIM_TOUCH_BATCH_SECS:-20}" find "$entry" -path '*/.git' -prune -o "${WALK_PRUNE_ARGS[@]}" -o -type f -printf '%T@\n' >"$scratch" 2>/dev/null
+    t="$(sort -rn "$scratch" 2>/dev/null | head -1 | cut -d. -f1)"
+    [ -n "$t" ] && [ "$t" -gt "$best" ] && best="$t"
+  done < <(find "$root" -mindepth 1 -maxdepth 1 ! -name .git 2>/dev/null)
+  rm -f "$scratch"
+  echo "$best"
+}
+
 census_store() {
   # $1 = a store root of the group. Appends its rows to
   # $rows_file and its paths to census_paths.
@@ -76,7 +111,7 @@ census_store() {
     if [ -d "$cur_path" ]; then
       last_commit="$($GIT -C "$cur_path" log -1 --format=%ct HEAD 2>/dev/null || echo 0)"
       [ -z "$last_commit" ] && last_commit=0
-      newest_touch="$(find "$cur_path" -path '*/.git' -prune -o -path '*/node_modules' -prune -o -type f -printf '%T@\n' 2>/dev/null | sort -rn | head -1 | cut -d. -f1)"
+      newest_touch="$(tree_newest_touch "$cur_path")"
       [ -z "$newest_touch" ] && newest_touch=0
       activity=$(( last_commit > newest_touch ? last_commit : newest_touch ))
       if [ "$cur_head" != "" ] && [ -n "$store_base" ]; then

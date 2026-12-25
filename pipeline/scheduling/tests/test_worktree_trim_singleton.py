@@ -1,9 +1,12 @@
 """Pass-singleton specimens for the worktree trim (the
 pass-singleton cure), sharing the fixture harness in
 test_worktree_trim.py: a second parent finding the pass
-lock held exits 0 silently and spawns no workers, worker
-mode never touches the lock, and a dry run is never
-blocked by it.
+lock held exits 0 with silent streams and spawns no
+workers (its only trace is the act=pass-blocked line on
+the ledger), worker mode never touches the lock, a dry
+run is never blocked by it, and a pass whose predecessor
+died without a terminal line writes that line for it
+before its own start.
 
 The lock is held from the specimen by flocking the
 lockfile directly — the honest equivalent of a standing
@@ -55,6 +58,39 @@ class TestSingleton(Fixture):
         self.assertEqual(out.stderr, "")
         self.assertTrue(elder.exists())
         self.assertEqual(self.archives(), [])
+        ledger = (self.ws / "state" / "ledger.jsonl").read_text()
+        self.assertIn("act=pass-blocked", ledger)
+        self.assertIn("reason=singleton-held", ledger)
+
+    def test_killed_predecessor_is_terminalized(self):
+        # A pass-start with no terminal line after it is
+        # a pass that died whole (its job's timeout, the
+        # host): the next pass writes its terminal line
+        # before its own start, so every started pass
+        # ends with a completion record.
+        state = self.ws / "state"
+        state.mkdir(parents=True, exist_ok=True)
+        (state / "ledger.jsonl").write_text(
+            "act=pass-start epoch=1790000000 tier=soft\n")
+        self.add_landed_tree(
+            "repo-a-e-wt", "feat/e", [("e.txt", "e\n")],
+            NOW - 9000)
+        out = self.run_trim("--tier", "soft")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        lines = (state / "ledger.jsonl").read_text().splitlines()
+        failed = [i for i, ln in enumerate(lines)
+                  if ln.startswith("act=pass-failed ")
+                  and "epoch=1790000000" in ln
+                  and "reason=no-completion-record" in ln]
+        starts = [i for i, ln in enumerate(lines)
+                  if ln.startswith("act=pass-start ")
+                  and f"epoch={NOW}" in ln]
+        self.assertTrue(failed, lines)
+        self.assertTrue(starts, lines)
+        self.assertLess(failed[0], starts[0])
+        self.assertTrue(any(
+            ln.startswith("act=pass-complete ")
+            and f"epoch={NOW}" in ln for ln in lines), lines)
 
     def test_worker_mode_never_touches_the_lock(self):
         # Workers are the standing pass's own children: a

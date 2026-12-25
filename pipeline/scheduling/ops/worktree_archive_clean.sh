@@ -158,7 +158,20 @@ purge_one() {
   esac
   if [ "$NOW" -ge "$expiry" ]; then
     local bytes
-    bytes="$(du -sb "$adir" 2>/dev/null | cut -f1)"
+    # Archive sizing reads the tree's substance, not
+    # its generated content: the walk-exclusion set
+    # rides in from the parent pass (or, standalone,
+    # from the register alone).
+    local -a du_ex=()
+    local xn
+    if [ -z "${WORKTREE_TRIM_WALK_EXCLUDES:-}" ] \
+        && [ -f "$STATE_DIR/walk-excludes.txt" ]; then
+      WORKTREE_TRIM_WALK_EXCLUDES="$(grep -v '^#' "$STATE_DIR/walk-excludes.txt" | tr -d ' \t\r' | paste -sd' ' -)"
+    fi
+    for xn in ${WORKTREE_TRIM_WALK_EXCLUDES:-}; do
+      du_ex+=( --exclude="$xn" )
+    done
+    bytes="$(du -sb "${du_ex[@]}" "$adir" 2>/dev/null | cut -f1)"
     if [ "$DRY_RUN" -eq 1 ]; then
       echo "WOULD-PURGE repo=${repo:-?} tree=${tree:-?} archive=$adir bytes=${bytes:-0}"
     else
