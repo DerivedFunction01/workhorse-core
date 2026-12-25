@@ -216,12 +216,26 @@ run_worker() {
   [ -z "$base_branch" ] && base_branch="main"
   local cap; cap="$(cap_for "$slug")"
 
-  # GitHub pushes ride SSH from this machine: when the account
-  # key sits beside the workspace, pin it explicitly (the
-  # passwd-entry HOME and the real home can differ by shell).
-  local home_dir; home_dir="$(dirname "$WS_ROOT")"
-  if [ -f "$home_dir/.ssh/id_ed25519" ]; then
-    export GIT_SSH_COMMAND="ssh -i $home_dir/.ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=$home_dir/.ssh/known_hosts"
+  # No key is named here: the trim carries no specific
+  # ssh key path, tracked or workspace-linked. What it
+  # does cure is a stale inherited pin: a GIT_SSH_COMMAND
+  # handed down by the caller's environment whose key or
+  # known-hosts file no longer exists fails every remote
+  # op with host-key verification errors, so such a pin
+  # is dropped and git falls back to its own configured
+  # ssh command (the GitHub wiring lives in that config,
+  # not in this script).
+  if [ -n "${GIT_SSH_COMMAND:-}" ]; then
+    local -a ssh_words=()
+    read -ra ssh_words <<< "$GIT_SSH_COMMAND"
+    local ssh_i ssh_missing=0
+    for ((ssh_i=0; ssh_i<${#ssh_words[@]}; ssh_i++)); do
+      case "${ssh_words[ssh_i]}" in
+        -i) [ -f "${ssh_words[ssh_i+1]:-}" ] || ssh_missing=1 ;;
+        UserKnownHostsFile=*) [ -f "${ssh_words[ssh_i]#UserKnownHostsFile=}" ] || ssh_missing=1 ;;
+      esac
+    done
+    [ "$ssh_missing" = 1 ] && unset GIT_SSH_COMMAND
   fi
 
   # Principal branches (2026-11-23 cure): the refs the
