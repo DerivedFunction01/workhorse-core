@@ -8,8 +8,10 @@ spends itself only on judgment and actuators:
 - the work record's armed rows (every project, every
   program — discovered from the armed directory and the
   repos registry, never a program list) and their todo
-  files' conforming progress-checkpoint stamps, aged
-  against each row's own cadence;
+  files' progress evidence (conforming
+  progress-checkpoint stamps and the files' own
+  machine transition records), aged against each row's
+  own cadence;
 - declared stop lines in those todo files, carried as
   intake for the stop classifier (parsed here, verdicted
   by the agent pass through the attention classifier);
@@ -356,8 +358,19 @@ CHECKPOINT_PREFIX = "progress-checkpoint:"
 
 
 def todo_measure(todo_path):
-    """(status, newest checkpoint, stop line) from a todo
-    file; (None, None, None) when the file is absent."""
+    """(status, newest progress, stop line) from a todo
+    file; (None, None, None) when the file is absent.
+
+    Progress evidence is the newest of two machine
+    records the workbench itself writes into the file:
+    a conforming progress-checkpoint stamp (an ISO
+    instant at the head of the line) and a transition
+    record (the set-status act log, one JSON object per
+    line carrying its `at`). Prose checkpoints carry no
+    instant and never count; a lane whose checkpoints
+    stand in prose form still moves its basis by its
+    transitions, so a frozen armed_at never ages a
+    working row stalled on this measure's face."""
     try:
         lines = Path(todo_path).read_text(
             encoding="utf-8", errors="replace"
@@ -375,6 +388,15 @@ def todo_measure(todo_path):
             dt = parse_iso(stamp)
             if dt and (newest is None or dt > newest):
                 newest = dt
+        elif line.startswith("transition:"):
+            try:
+                rec = json.loads(line[len("transition:"):].strip())
+            except json.JSONDecodeError:
+                rec = None
+            if isinstance(rec, dict):
+                dt = parse_iso(rec.get("at"))
+                if dt and (newest is None or dt > newest):
+                    newest = dt
         elif line.startswith("stop:"):
             stop = line[len("stop:"):].strip()
     return status, newest, stop
