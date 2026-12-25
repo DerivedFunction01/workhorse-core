@@ -4,11 +4,18 @@
 # fails inside the same pass, and records the
 # verdict in the ledger (act=verify). The trim
 # manages itself: every postcondition it verifies
-# is one it repairs in-pass, and the verdict
-# vocabulary is ok / repaired — there is no failure
-# verdict. A state the current repair does not
-# cover is a missing repair, built into the repair
-# family, never a verdict the record carries. The
+# is one it repairs in-pass, and the verdict is
+# computed from the final measured counts — ok
+# when the first measure was clean, repaired when
+# the repair acted and the final measure stands
+# clean. One verdict is a failure form (owner
+# ruling, 2026-12-24): a group whose branch counts
+# still stand over cap at pass end reads over-cap,
+# a failed pass on that group, and the record
+# stays a defect on the ledger until a later
+# pass's counts read at cap. A state the current
+# repair does not cover is a missing repair,
+# built into the repair family. The
 # record names the measured counts and the pass's
 # pruned sets, and the sweep's class-10 measure
 # consumes it. Sourced by
@@ -68,21 +75,12 @@ $msha
 # measurements and V_FAILS (the failing
 # postconditions, space-joined) from the group's
 # live state and this pass's own result record.
-# An over-cap population the pass already named
-# is a reported state, not a failure: the OVER
-# line (survivors dispositioned on their KEPT
-# lines), a FAIL line (the execution that could
-# not cut it, with its cause), or a SKIP line
-# (the execution the phase budget deferred). An
-# unnamed overage — a population that grew after
-# the census, or a cut nobody recorded — is.
-# over_named <side>: the pass's own record names
-# this side's overage (OVER, FAIL, or SKIP line).
-over_named() {
-  grep -q "BRANCH-CAP-OVER repo=$slug side=$1" "$RESULT_FILE" 2>/dev/null \
-    || grep -q "BRANCH-CAP-FAIL repo=$slug " "$RESULT_FILE" 2>/dev/null \
-    || grep -q "BRANCH-CAP-SKIP repo=$slug " "$RESULT_FILE" 2>/dev/null
-}
+# An over-cap population is a failing
+# postcondition whether or not the pass's record
+# names it: naming an overage (an OVER, FAIL, or
+# SKIP line) reports it, it does not excuse it —
+# the population enters the repair loop's work
+# every pass until its counts read at cap.
 
 measure_group_postconditions() {
   V_NS=0; V_MAN_BAD=0; V_POP_L=0
@@ -133,11 +131,10 @@ measure_group_postconditions() {
   V_FAILS=""
   [ "$V_NS" -gt 0 ] && V_FAILS="${V_FAILS}namespaces "
   [ "$V_MAN_BAD" -gt 0 ] && V_FAILS="${V_FAILS}manifest "
-  if [ "$V_POP_L" -gt "$V_BCAP" ] && ! over_named local; then
+  if [ "$V_POP_L" -gt "$V_BCAP" ]; then
     V_FAILS="${V_FAILS}branches_local "
   fi
-  if [ "$V_POP_O" != "na" ] && [ "$V_POP_O" -gt "$V_BCAP" ] \
-      && ! over_named origin; then
+  if [ "$V_POP_O" != "na" ] && [ "$V_POP_O" -gt "$V_BCAP" ]; then
     V_FAILS="${V_FAILS}branches_origin "
   fi
   V_FAILS="${V_FAILS% }"
@@ -238,12 +235,12 @@ account_regrown_overages() {
 # stands (bounded by the phase budget), re-measure
 # and account again, then record the verdict. The
 # verdict is ok when the first measure was clean
-# and repaired when the pass's repair acted; the
-# measured counts ride the same record, so a
-# postcondition still converging at the budget's
-# end reads from its counts and the next pass
-# continues the repair — it is never carried as a
-# failure verdict. The record also
+# and repaired when the pass's repair acted and
+# the final measure stands clean; a group whose
+# branch counts still stand over cap at the end
+# reads over-cap — the repair continues next
+# pass, and the record carries the failure until
+# the counts read at cap. The record also
 # carries the pass's pruned sets for the group —
 # the branch and tree names this pass removed,
 # read back from the pass's own ledger acts
@@ -266,6 +263,10 @@ verify_and_repair_group() {
       account_regrown_overages
       round=$(( round + 1 ))
     done
+  fi
+  if [ "$V_POP_L" -gt "$V_BCAP" ] \
+      || { [ "$V_POP_O" != "na" ] && [ "$V_POP_O" -gt "$V_BCAP" ]; }; then
+    verdict="over-cap"
   fi
   local pruned_b pruned_w
   pruned_b="$(awk -v r="repo=$slug" -v e="epoch=$NOW" \
