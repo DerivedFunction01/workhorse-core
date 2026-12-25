@@ -72,7 +72,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..core import foundation, records
-from . import local_identity, run_state, transport_revival
+from . import local_identity, route_pricing, run_state, transport_revival
 from .run_state import read_run_state  # noqa: F401 — re-exported for standing callers
 
 # The paths spine (paths.py at the package root) owns the
@@ -192,19 +192,22 @@ def _pin_value(pin: Path) -> str:
     return ""
 
 
-def _connect_verdict(proxy_url: str, dest: tuple[str, int]) -> str:
+def _connect_verdict(proxy_url: str, dest: tuple[str, int], port: int | None = None) -> str:
     """The three-way verdict on one proxy credential CONNECTed
     to the forwarder's destination: "established" (a 200 from
     the proxy's tailnet route), "refused" (a 407 — the proxy
     rejecting the credential itself, the one definite death),
     or "inconclusive" (anything else — none of it proof the
-    credential is dead). The credential is never logged."""
+    credential is dead). The credential is never logged.
+    The CONNECT rides the tailnet route port unless `port`
+    names another: the public control's verdict rides the
+    proxy's general route, the caller's own port."""
     u = urllib.parse.urlparse(proxy_url or "")
     if not u.username or not u.hostname:
         return "inconclusive"
     cred = f"{u.username}:{u.password or ''}"
     try:
-        remote = socket.create_connection((u.hostname, _PROXY_TAILNET_PORT), timeout=10)
+        remote = socket.create_connection((u.hostname, port or _PROXY_TAILNET_PORT), timeout=10)
     except OSError:
         return "inconclusive"
     try:
@@ -306,6 +309,13 @@ def refresh_pin(target: dict, env: dict | None = None, peer_dests: tuple = ()) -
       named, the candidate is priced against each in
       turn — established on any peer proves the
       credential and stocks; refused on any peer refuses.
+    - When every tailnet verdict is inconclusive the
+      whole leg may be down, peers included: the
+      candidate is then priced against the public
+      control on the general route (which does not ride
+      the leg) — established proves the credential and
+      stocks, refused refuses, inconclusive judges
+      nothing and the standing rule governs.
 
     An empty value never lands. True when the pin already
     holds or now holds the caller's credential."""
@@ -313,10 +323,10 @@ def refresh_pin(target: dict, env: dict | None = None, peer_dests: tuple = ()) -
     dest = _fwd_dest(target)
     if pin is None or dest is None:
         return False
-    candidate = (os.environ if env is None else env).get("HTTPS_PROXY", "")
-    if not candidate:
+    offered = (os.environ if env is None else env).get("HTTPS_PROXY", "")
+    if not offered:
         return False
-    candidate = _route_candidate(candidate, dest, target.get("overlay_network"))
+    candidate = _route_candidate(offered, dest, target.get("overlay_network"))
     if not _carries_credential(candidate):
         return False
     if candidate == _pin_value(pin):
@@ -330,6 +340,21 @@ def refresh_pin(target: dict, env: dict | None = None, peer_dests: tuple = ()) -
             if peer_verdict == "established":
                 verdict = "established"
                 break
+    if verdict == "inconclusive":
+        # The tailnet leg itself may be the fault (every
+        # tailnet destination closed at once): the public
+        # control judges the credential on the general
+        # route, which does not ride the leg. Established
+        # there proves the credential and stocks it, so a
+        # pin rotated mid-outage heals before the leg
+        # returns; refused there is the definite death;
+        # inconclusive there judges nothing and the
+        # standing rule below governs.
+        public = route_pricing.public_control_verdict(offered)
+        if public == "refused":
+            return False
+        if public == "established":
+            verdict = "established"
     if verdict == "refused":
         return False
     if verdict != "established" and _carries_credential(_pin_value(pin)):

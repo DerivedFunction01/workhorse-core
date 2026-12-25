@@ -508,3 +508,112 @@ def test_ssh_probe_rides_the_verdict_bound(monkeypatch):
     assert lv._ssh_probe(Path("/repo"), target) is True
     assert f"ConnectTimeout={lv.VERDICT_CONNECT_TIMEOUT_S}" in seen["args"]
     assert seen["timeout"] > lv.VERDICT_CONNECT_TIMEOUT_S
+
+
+CAND_PORTED = "http://new:new@proxy.invalid:3128"
+
+
+def _route_pricing():
+    import importlib
+
+    return importlib.import_module("lease.lifecycle.route_pricing")
+
+
+def test_refresh_public_control_established_stocks_when_the_tailnet_leg_is_closed(repo, tmp_path, monkeypatch):
+    """Every tailnet verdict inconclusive — the leg itself
+    down, peers included — the public control judges the
+    credential on the general route: established there
+    proves the credential and stocks it, so a pin rotated
+    mid-outage heals before the leg returns."""
+    lv = lease.local_venue
+    rp = _route_pricing()
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+
+    def fake(url, dest, port=None):
+        if dest == rp.PUBLIC_CONTROL_DEST and port == 3128:
+            return "established"
+        return "inconclusive"
+
+    monkeypatch.setattr(lv, "_connect_verdict", fake)
+    assert lv.refresh_pin(_fwd_target(pin), env={"HTTPS_PROXY": CAND_PORTED}) is True
+    assert pin.read_text() == f"HTTPS_PROXY={CAND_PORTED}\n"
+
+
+def test_refresh_public_control_refused_refuses(repo, tmp_path, monkeypatch):
+    """A 407 on the general route is the definite death,
+    as on any route: the candidate never stocks."""
+    lv = lease.local_venue
+    rp = _route_pricing()
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+
+    def fake(url, dest, port=None):
+        if dest == rp.PUBLIC_CONTROL_DEST:
+            return "refused"
+        return "inconclusive"
+
+    monkeypatch.setattr(lv, "_connect_verdict", fake)
+    assert lv.refresh_pin(_fwd_target(pin), env={"HTTPS_PROXY": CAND_PORTED}) is False
+    assert pin.read_text() == f"HTTPS_PROXY={STALE}\n"
+
+
+def test_refresh_public_control_inconclusive_keeps_the_standing_rule(repo, tmp_path, monkeypatch):
+    """A public control that cannot judge changes nothing:
+    an unproven candidate still cannot displace a
+    credentialed pin."""
+    lv = lease.local_venue
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+    monkeypatch.setattr(lv, "_connect_verdict", lambda url, dest, port=None: "inconclusive")
+    assert lv.refresh_pin(_fwd_target(pin), env={"HTTPS_PROXY": CAND_PORTED}) is False
+    assert pin.read_text() == f"HTTPS_PROXY={STALE}\n"
+
+
+def _classify_setup(tmp_path, monkeypatch, verdicts, public="inconclusive", banner=False):
+    lv = lease.local_venue
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+    monkeypatch.setattr(lv, "_tunnel_banner_ok", lambda target: banner)
+    monkeypatch.setattr(
+        lv, "_connect_verdict",
+        lambda url, dest, port=None: verdicts.get(dest, "inconclusive"))
+    rp = _route_pricing()
+    monkeypatch.setattr(rp, "public_control_verdict", lambda candidate: public)
+    return rp, _fwd_target(pin)
+
+
+def test_classify_banner_ok_is_ok(repo, tmp_path, monkeypatch):
+    rp, target = _classify_setup(tmp_path, monkeypatch, {}, banner=True)
+    assert rp.classify_route(target, env={}) == "ok"
+
+
+def test_classify_refused_on_the_destination_is_credential_refused(repo, tmp_path, monkeypatch):
+    rp, target = _classify_setup(tmp_path, monkeypatch, {("10.0.0.9", 22): "refused"})
+    assert rp.classify_route(target, env={}) == "credential-refused"
+
+
+def test_classify_established_connect_with_a_dark_banner_is_destination_closed(repo, tmp_path, monkeypatch):
+    rp, target = _classify_setup(tmp_path, monkeypatch, {("10.0.0.9", 22): "established"})
+    assert rp.classify_route(target, env={}) == "destination-closed"
+
+
+def test_classify_peer_established_is_destination_closed(repo, tmp_path, monkeypatch):
+    peer = ("10.0.0.10", 22)
+    rp, target = _classify_setup(tmp_path, monkeypatch, {peer: "established"})
+    assert rp.classify_route(target, peer_dests=(peer,), env={}) == "destination-closed"
+
+
+def test_classify_all_tailnet_closed_with_the_general_route_up_is_the_proxy_leg(repo, tmp_path, monkeypatch):
+    rp, target = _classify_setup(tmp_path, monkeypatch, {}, public="established")
+    assert rp.classify_route(target, env={}) == "proxy-tailnet-leg"
+
+
+def test_classify_nothing_priced_is_unknown(repo, tmp_path, monkeypatch):
+    rp, target = _classify_setup(tmp_path, monkeypatch, {})
+    assert rp.classify_route(target, env={}) == "unknown"
+
+
+def test_classify_a_target_without_a_forwarder_destination_is_unknown(repo, tmp_path, monkeypatch):
+    rp, _ = _classify_setup(tmp_path, monkeypatch, {})
+    assert rp.classify_route({"host": "127.0.0.1", "port": 2222}, env={}) == "unknown"
