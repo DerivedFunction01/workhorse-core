@@ -349,6 +349,66 @@ class GapOverviewCase(unittest.TestCase):
         self.assertEqual(len(ov["expectations"]["new"]), 7)
         self.assertEqual(ov["expectations"]["persisting"], [])
 
+    def test_transition_records_move_the_progress_basis(self):
+        # A lane whose progress-checkpoint lines stand in
+        # prose form (no leading instant) still records
+        # its acts in the file's machine transition log;
+        # the basis is the newest transition, never the
+        # frozen armed_at.
+        todos = self.root / ".plans" / "bundle-a" / "todos"
+        transition = (
+            'transition: {{"at": "{at}", "actor": "set-status", '
+            '"verb": "set-status", "field": "status", '
+            '"old": "doing", "new": "doing"}}\n'
+        )
+        write(
+            todos / "moved.md",
+            "status: doing\n"
+            "progress-checkpoint: record act landed, "
+            "carriage on the records branch\n"
+            + transition.format(at="2026-11-28T11:30:00+00:00")
+            + transition.format(at="2026-11-28T11:59:00+00:00"),
+        )
+        write(
+            todos / "movedstale.md",
+            "status: doing\n"
+            "progress-checkpoint: capture phase complete\n"
+            + transition.format(at="2026-11-28T11:00:00+00:00"),
+        )
+        armed = self.tmp / "armed"
+        for name in ("moved", "movedstale"):
+            write(
+                armed / f"wb-armed-proj-{name}.json",
+                json.dumps(
+                    {
+                        "armed_at": "2026-11-28T10:00:00+00:00",
+                        "bundle": "bundle-a",
+                        "cadence_minutes": 15,
+                        "programme": "proj",
+                        "project": "proj",
+                        "status": "doing",
+                        "todo": name,
+                        "title": f"todo {name}",
+                    }
+                ),
+            )
+        self.assertEqual(MOD.main(["--once"]), 0)
+        ov = self.overview()
+        ids = {item["id"] for item in ov["flagged"]}
+        self.assertNotIn("todo:proj:moved", ids)
+        self.assertIn("todo:proj:movedstale", ids)
+        movedstale = next(
+            i for i in ov["flagged"] if i["id"] == "todo:proj:movedstale"
+        )
+        self.assertEqual(
+            movedstale["last_progress_at"], "2026-11-28T11:00:00+00:00"
+        )
+        self.assertEqual(movedstale["age_s"], 3600)
+        self.assertEqual(
+            ov["coverage"]["proj"],
+            {"armed": 6, "doing": 5, "flagged": 2, "active_runs": 2},
+        )
+
     def test_lane_rollup_keeps_completed_phase_callers(self):
         self.assertEqual(MOD.main(["--once"]), 0)
         ov = self.overview()
