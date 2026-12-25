@@ -109,5 +109,45 @@ branch_cap_for() {
 
 iso_of() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
 
+# The walk-exclusion set (owner ruling, 2026-12-25):
+# directory names the trim's own content walks never
+# descend into — generated content whose reads cost
+# the pass its window and decide nothing. The floor
+# names are generic machinery; the untracked register
+# at $STATE_DIR/walk-excludes.txt adds instance
+# names, one gitignore-style name or glob per line.
+# The set prunes READS only (the census activity
+# read, the bundle census, archive sizing): a tree's
+# standing, the census counts, and every disposition
+# derive from git state, and no entry can hold,
+# hide, or exempt a tree or a branch — the checkout
+# search does not consume the register.
+WALK_EXCLUDE_FLOOR="node_modules dist build __pycache__ .next pytest-of-* .tmp-*"
+walk_exclude_names() {
+  local n
+  for n in $WALK_EXCLUDE_FLOOR; do echo "$n"; done
+  if [ -n "${STATE_DIR:-}" ] && [ -f "$STATE_DIR/walk-excludes.txt" ]; then
+    while IFS= read -r n; do
+      n="${n%%#*}"
+      n="$(printf '%s' "$n" | tr -d '[:space:]')"
+      [ -n "$n" ] && echo "$n"
+    done <"$STATE_DIR/walk-excludes.txt"
+  fi
+}
+# walk_prune_args: fill the global WALK_PRUNE_ARGS
+# array with a find prune group over the set:
+# \( -name a -o -name b ... \) -prune
+WALK_PRUNE_ARGS=()
+walk_prune_args() {
+  WALK_PRUNE_ARGS=( \( )
+  local first=1 n
+  while IFS= read -r n; do
+    [ "$first" -eq 1 ] || WALK_PRUNE_ARGS+=( -o )
+    WALK_PRUNE_ARGS+=( -name "$n" )
+    first=0
+  done < <(walk_exclude_names)
+  WALK_PRUNE_ARGS+=( \) -prune )
+}
+
 is_in() { local x="$1"; shift; local y; for y in "$@"; do [ "$y" = "$x" ] && return 0; done; return 1; }
 

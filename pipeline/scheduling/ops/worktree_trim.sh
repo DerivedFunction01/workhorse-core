@@ -400,7 +400,14 @@ mkdir -p "$STATE_DIR"
 # worker timeout's kill-after grace.
 if [ "$DRY_RUN" -eq 0 ]; then
   exec {PASS_LOCK_FD}>"$STATE_DIR/trim-pass.lock"
-  flock -n "$PASS_LOCK_FD" || exit 0
+  if ! flock -n "$PASS_LOCK_FD"; then
+    # The blocked branch records itself (decision-tree
+    # completeness): a pass that never starts leaves
+    # its own line, so the record distinguishes a
+    # running pass from a vanished one.
+    echo "act=pass-blocked epoch=$(date +%s) reason=singleton-held" >>"$STATE_DIR/ledger.jsonl"
+    exit 0
+  fi
 fi
 # Pass pairing (silent-launch cure): the pass is
 # on its own record from its first seconds — the
@@ -412,8 +419,26 @@ fi
 # no naming act stands between the record and the
 # repair.
 if [ "$DRY_RUN" -eq 0 ]; then
+  # A predecessor that died without its terminal
+  # line (killed whole: the job timeout, the host)
+  # is terminalized by its successor before this
+  # pass starts, so every started pass ends with a
+  # completion record on the ledger — written by
+  # the dead pass where it could, by its successor
+  # where it could not.
+  ledger="$STATE_DIR/ledger.jsonl"
+  if [ -f "$ledger" ]; then
+    dead_epoch="$(tail -n 2000 "$ledger" | awk '
+      /^act=pass-start / { for (i=1;i<=NF;i++) if ($i ~ /^epoch=/) { split($i,a,"="); last=a[2]; term=0 } }
+      /^act=pass-(complete|failed) / { term=1 }
+      END { if (last != "" && term == 0) print last }')"
+    if [ -n "$dead_epoch" ]; then
+      echo "act=pass-failed epoch=$dead_epoch reason=no-completion-record" >>"$ledger"
+    fi
+  fi
   echo "act=pass-start epoch=$NOW tier=$TIER" >>"$STATE_DIR/ledger.jsonl"
 fi
+export WORKTREE_TRIM_WALK_EXCLUDES="$(walk_exclude_names | paste -sd' ' -)"
 if [ "$DRY_RUN" -eq 0 ]; then
   bash "$OPS_DIR/worktree_archive_clean.sh"
 else
@@ -447,13 +472,25 @@ if [ -n "${WORKTREE_TRIM_REPOS:-}" ]; then
   done
 else
   groups_file="$tmpdir/groups.tsv"
-  discover_groups "$groups_file"
+  discovery_rc=0
+  discover_groups "$groups_file" || discovery_rc=$?
   while IFS=$'\t' read -r g_slug g_principal g_members; do
     [ -n "$g_slug" ] || continue
     unit_slugs+=("$g_slug")
     unit_principal["$g_slug"]="$g_principal"
     unit_members["$g_slug"]="$(printf '%s' "$g_members" | tr ' ' ':')"
   done <"$groups_file"
+  if [ "$DRY_RUN" -eq 0 ] \
+      && { [ "$discovery_rc" -ne 0 ] || [ "${#unit_slugs[@]}" -eq 0 ]; }; then
+    # A discovery that fails or finds nothing is a
+    # failed pass, recorded as one: no vacuous
+    # pass-complete may clear the staleness measure
+    # for a pass that trimmed nothing.
+    echo "DISCOVERY-FAILED rc=$discovery_rc groups=${#unit_slugs[@]}"
+    echo "act=pass-failed epoch=$NOW reason=discovery rc=$discovery_rc" >>"$STATE_DIR/ledger.jsonl"
+    rm -rf "$tmpdir"
+    exit 3
+  fi
 fi
 declare -A wpids=()
 for slug in "${unit_slugs[@]:-}"; do
@@ -557,7 +594,8 @@ if [ "$DRY_RUN" -eq 0 ]; then
       echo "BUNDLE-CENSUS-SKIP root=$broot reason=output-unavailable bound=${bundle_census_timeout}s"
       continue
     fi
-    timeout "$bundle_census_timeout" find "$broot" -maxdepth "$bdepth" -path '*/.git' -prune -o -name '*.bundle' -type f -print >"$blist" 2>/dev/null
+    walk_prune_args
+    timeout "$bundle_census_timeout" find "$broot" -maxdepth "$bdepth" -path '*/.git' -prune -o "${WALK_PRUNE_ARGS[@]}" -o -name '*.bundle' -type f -print >"$blist" 2>/dev/null
     brc=$?
     if [ "$brc" -eq 124 ]; then
       echo "BUNDLE-CENSUS-SKIP root=$broot reason=walk-timeout bound=${bundle_census_timeout}s"

@@ -122,9 +122,10 @@ trim_rank_cut() {
   # place and re-enters this same ranking as a clean tree
   # — no state holds a tree out of the cap (the header's
   # no-held-set contract). A failed auto-commit is
-  # reported by name and ends the pass partial; the tree
-  # still ranks, its dirty state riding the archive if
-  # the cut takes it. Then the whole population ranks:
+  # reported by name as a record and nothing more: the
+  # tree still ranks, its dirty state riding the archive
+  # if the cut takes it, and the pass does not end
+  # partial for it. Then the whole population ranks:
   # the cap binds every tree alike.
   #
   # One failure class is a disposition, not a refusal
@@ -156,9 +157,16 @@ trim_rank_cut() {
            && [ "$p" != "$main_dir" ]; then
           staged_paths+=("$p")
         else
+          # A failed auto-commit is a record, not a
+          # pass outcome (owner ruling, 2026-12-25):
+          # the trim does not do the commit, and the
+          # tree's disposition proceeds on the standing
+          # forms — it still ranks, and the archive
+          # move takes it with its dirty state riding.
+          # The failure never holds the tree out of
+          # the cut and never ends the pass partial.
           echo "AUTOCOMMIT-FAILED repo=$slug tree=$(basename "$p") branch=$b $ac_step $ac_reason" >>"$RESULT_FILE"
           echo "act=autocommit-failed repo=$slug tree=$(basename "$p") branch=$b $ac_step $ac_reason epoch=$NOW" >>"$LEDGER_FILE"
-          partial=3
         fi
       fi
     fi

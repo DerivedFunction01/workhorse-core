@@ -10,6 +10,7 @@ unset so discovery — not the configured set — enumerates
 the population.
 """
 
+import os
 import subprocess
 import unittest
 from datetime import datetime
@@ -83,6 +84,94 @@ class TestDiscoveryCensus(DiscoveryFixture):
         # the no-origin repo is its own group, never folded
         # into repo-a's census
         self.assertFalse(any("repo=solo" in ln for ln in census))
+
+
+class TestWalkExclusions(DiscoveryFixture):
+    # The walk-exclusion set (owner ruling,
+    # 2026-12-25): the census activity read never
+    # descends into generated content, so a touch
+    # inside it does not rank a tree — and the
+    # untracked register adds instance names to the
+    # same read. The exclusion prunes reads only:
+    # both trees are discovered, censused, and cut
+    # on their real activity.
+
+    def _two_trees(self, recent_dir):
+        a = self.add_tree("repo-a-a-wt", "feat/a",
+                          [("a.txt", "a\n")], NOW - 8000)
+        b = self.add_tree("repo-a-b-wt", "feat/b",
+                          [("b.txt", "b\n")], NOW - 9000)
+        gen = b / recent_dir / "gen.js"
+        gen.parent.mkdir(parents=True, exist_ok=True)
+        gen.write_text("generated\n")
+        os.utime(gen, (NOW - 10, NOW - 10))
+        return a, b
+
+    def test_generated_touch_does_not_rank_a_tree(self):
+        a, b = self._two_trees("dist")
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_CAP_REPO_A": "1"})
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertTrue(a.exists())
+        self.assertFalse(b.exists())
+
+    def test_deep_touch_still_ranks_a_tree(self):
+        # The batched read still finds a touch deep in
+        # one top-level directory: batching bounds the
+        # read's cost, not its reach.
+        a = self.add_tree("repo-a-a-wt", "feat/a",
+                          [("a.txt", "a\n")], NOW - 8000)
+        b = self.add_tree("repo-a-b-wt", "feat/b",
+                          [("b.txt", "b\n")], NOW - 9000)
+        deep = b / "src" / "deep" / "deep.txt"
+        deep.parent.mkdir(parents=True, exist_ok=True)
+        deep.write_text("deep\n")
+        os.utime(deep, (NOW - 10, NOW - 10))
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_CAP_REPO_A": "1"})
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertTrue(b.exists())
+        self.assertFalse(a.exists())
+
+    def test_unreadable_batch_never_aborts_the_census(self):
+        # One unreadable directory batch contributes
+        # nothing and the census completes on the
+        # readable batches: the tree ranks by its
+        # readable activity and is cut behind its
+        # rival, and the pass ends whole.
+        a = self.add_tree("repo-a-a-wt", "feat/a",
+                          [("a.txt", "a\n")], NOW - 8000)
+        b = self.add_tree("repo-a-b-wt", "feat/b",
+                          [("b.txt", "b\n")], NOW - 9000)
+        locked = b / "locked"
+        locked.mkdir()
+        (locked / "new.txt").write_text("new\n")
+        os.utime(locked / "new.txt", (NOW - 10, NOW - 10))
+        os.chmod(locked, 0)
+        try:
+            out = self.run_discovery_trim(
+                "--tier", "soft",
+                extra_env={"WT_TRIM_CAP_REPO_A": "1"})
+        finally:
+            if locked.exists():
+                os.chmod(locked, 0o755)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertTrue(a.exists())
+        self.assertFalse(b.exists())
+
+    def test_walk_excludes_register_is_honored(self):
+        state = self.ws / "state"
+        state.mkdir(parents=True, exist_ok=True)
+        (state / "walk-excludes.txt").write_text("vendor-cache\n")
+        a, b = self._two_trees("vendor-cache")
+        out = self.run_discovery_trim(
+            "--tier", "soft",
+            extra_env={"WT_TRIM_CAP_REPO_A": "1"})
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertTrue(a.exists())
+        self.assertFalse(b.exists())
 
 
 class TestDiscoveryTreeCut(DiscoveryFixture):
@@ -683,8 +772,13 @@ class TestArchiveSetForm(DiscoveryFixture):
         # is repaired in-pass, never a pass failure:
         # BRANCH-CAP-UNBUILDABLE names the residue,
         # its ref is cleared and no manifest row
-        # names it, the pass's own excess branch is
-        # not deleted, and the pass verifies ok.
+        # names it, and the pass's own excess branch
+        # is not deleted. The group still ends over
+        # its branch cap (the unlanded survivor
+        # against a cap of 1), which the 2026-12-24
+        # ruling reads as an over-cap verdict, not
+        # an ok: the adoption is the repair, the
+        # overage is the standing defect.
         # b-doomed's file content is unique to its
         # commit: the fixture's shared "x\n" blob also
         # stands in origin's history, and the pass's
@@ -712,7 +806,7 @@ class TestArchiveSetForm(DiscoveryFixture):
         self.assertIn("BRANCH-CAP-UNBUILDABLE repo=repo-a "
                       "branch=b-doomed", out.stdout)
         self.assertNotIn("BRANCH-CAP-FAIL", out.stdout)
-        self.assertIn("TRIM-VERIFY repo=repo-a verdict=ok",
+        self.assertIn("TRIM-VERIFY repo=repo-a verdict=over-cap",
                       out.stdout)
         self.assertTrue(self.branch_exists("b-new"))
         refs = _git(self.main, "for-each-ref",

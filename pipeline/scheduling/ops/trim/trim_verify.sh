@@ -175,8 +175,22 @@ repair_group_once() {
   done
   case " $V_FAILS " in
     *" branches_local "*|*" branches_origin "*)
-      if [ $(( SECONDS + ${WT_TRIM_CAP_PHASE_BUDGET:-420} + 60 )) -lt "$REPO_TIMEOUT" ]; then
-        branch_sweep
+      # A cap phase that already executed this pass
+      # and named its survivors (a BRANCH-CAP-OVER
+      # record in the pass's own output) addressed
+      # the population: its blocking dispositions are
+      # pass-stable census facts, and re-running the
+      # sweep against the state that execution
+      # consumed — holding trees archived by the
+      # branch dispositions — takes branches the
+      # phase deliberately kept. The overage stands
+      # as the over-cap verdict and the next pass
+      # censuses afresh. The retry remains for an
+      # overage no cap execution addressed this pass.
+      if ! grep -q "^BRANCH-CAP-OVER repo=$slug " "$RESULT_FILE" 2>/dev/null; then
+        if [ $(( SECONDS + ${WT_TRIM_CAP_PHASE_BUDGET:-420} + 60 )) -lt "$REPO_TIMEOUT" ]; then
+          branch_sweep
+        fi
       fi
       ;;
   esac

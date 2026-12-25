@@ -379,9 +379,12 @@ class TestTrim(Fixture):
     def test_autocommit_over_the_noise_bound_is_refused(self):
         # A capture staging more files than the noise
         # bound is not lane work state, whatever its
-        # composition: the trim refuses it by name,
-        # commits nothing, and the pass ends partial
-        # with the tree's state uncommitted.
+        # composition: the trim refuses it by name and
+        # commits nothing — and under the 2026-12-25
+        # ruling the refusal is a record, not a pass
+        # outcome: the tree is still trimmed (at cap 0
+        # it archives, its state uncommitted) and the
+        # pass does not end partial for it.
         tree = self.add_tree("repo-a-b-wt", "feat/b",
                              [("b.txt", "committed\n")], NOW - 4000)
         tip_before = _git(self.main, "rev-parse", "feat/b",
@@ -390,13 +393,40 @@ class TestTrim(Fixture):
             (tree / f"f{i:03d}.txt").write_text("x\n")
         out = self.run_trim("--tier", "soft",
                             extra_env={"WT_TRIM_CAP_REPO_A": "0"})
-        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn("AUTOCOMMIT-FAILED repo=repo-a "
                       "tree=repo-a-b-wt branch=feat/b step=add "
                       "reason=capture-noise-bound-301",
                       out.stdout)
+        self.assertFalse(tree.exists())
         self.assertEqual(
             _git(self.main, "rev-parse", "feat/b",
+                 env=self.env).stdout.strip(), tip_before)
+
+    def test_autocommit_add_failure_still_trims(self):
+        # A dirty tree whose capture fails at the add
+        # step (an unreadable file) is not held out of
+        # the cut: the failure is recorded, the tree
+        # archives with its state uncommitted, and the
+        # pass ends whole.
+        tree = self.add_tree("repo-a-x-wt", "feat/x",
+                             [("x.txt", "committed\n")], NOW - 4000)
+        tip_before = _git(self.main, "rev-parse", "feat/x",
+                          env=self.env).stdout.strip()
+        bad = tree / "bad.bin"
+        bad.write_text("unreadable\n")
+        os.chmod(bad, 0)
+        out = self.run_trim("--tier", "soft",
+                            extra_env={"WT_TRIM_CAP_REPO_A": "0"})
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("AUTOCOMMIT-FAILED repo=repo-a "
+                      "tree=repo-a-x-wt branch=feat/x step=add "
+                      "reason=add-failed", out.stdout)
+        self.assertIn("ARCHIVED repo=repo-a tree=repo-a-x-wt",
+                      out.stdout)
+        self.assertFalse(tree.exists())
+        self.assertEqual(
+            _git(self.main, "rev-parse", "feat/x",
                  env=self.env).stdout.strip(), tip_before)
 
     def test_staged_state_is_dispositioned_never_committed(self):
