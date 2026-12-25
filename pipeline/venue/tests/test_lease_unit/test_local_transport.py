@@ -617,3 +617,36 @@ def test_classify_nothing_priced_is_unknown(repo, tmp_path, monkeypatch):
 def test_classify_a_target_without_a_forwarder_destination_is_unknown(repo, tmp_path, monkeypatch):
     rp, _ = _classify_setup(tmp_path, monkeypatch, {})
     assert rp.classify_route({"host": "127.0.0.1", "port": 2222}, env={}) == "unknown"
+
+
+STALE_TAILNET = "http://old:old@proxy.invalid:3130"
+
+
+def test_public_control_prices_the_general_port_for_a_tailnet_form_candidate(repo, monkeypatch):
+    """The pin stores only the tailnet-rewritten form; a
+    caller holding just that form (the scheduler's shells
+    carry no offered value) still prices the credential:
+    the tailnet form is re-priced on the general port."""
+    lv = lease.local_venue
+    rp = _route_pricing()
+
+    def fake(url, dest, port=None):
+        if dest == rp.PUBLIC_CONTROL_DEST and port == rp._PROXY_GENERAL_PORT:
+            return "established"
+        return "inconclusive"
+
+    monkeypatch.setattr(lv, "_connect_verdict", fake)
+    assert rp.public_control_verdict(STALE_TAILNET) == "established"
+
+
+def test_public_control_a_general_route_refusal_is_the_definite_death(repo, monkeypatch):
+    lv = lease.local_venue
+    rp = _route_pricing()
+
+    def fake(url, dest, port=None):
+        if dest == rp.PUBLIC_CONTROL_DEST and port == rp._PROXY_GENERAL_PORT:
+            return "refused"
+        return "inconclusive"
+
+    monkeypatch.setattr(lv, "_connect_verdict", fake)
+    assert rp.public_control_verdict(STALE_TAILNET) == "refused"
