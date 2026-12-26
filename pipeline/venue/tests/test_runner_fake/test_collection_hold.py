@@ -17,7 +17,7 @@ from test_finalize import _truncating_download_wrapper, install_stray_job
 
 def test_poll_holds_a_complete_payload_whose_outputs_fail_to_transfer(tmp_path):
     env = runner_env(tmp_path)
-    install_stray_job(env, "holdlane")
+    install_stray_job(env, "holdlane", results_route="pull")
     r1 = subprocess.run([sys.executable, str(run_bin(env)), "holdlane"], capture_output=True, text=True, env=env, timeout=300)
     assert r1.returncode == 0, r1.stdout + r1.stderr
     first = json.loads(r1.stdout)

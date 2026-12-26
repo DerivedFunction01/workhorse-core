@@ -36,7 +36,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
-from module_loader import load_module  # noqa: E402
+from module_loader import evict_package, load_module  # noqa: E402
 
 DEST = "wrap.py"
 SIZE = 2788
@@ -93,6 +93,7 @@ class ScriptedColab:
 
 
 def load_launch(tmp_path, colab):
+    evict_package("runner_probe_unit")
     package = types.ModuleType("runner_probe_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_probe_unit"] = package

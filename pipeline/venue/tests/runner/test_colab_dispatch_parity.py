@@ -53,7 +53,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
-from module_loader import load_module  # noqa: E402
+from module_loader import evict_package, load_module  # noqa: E402
 
 STARTED = "2026-12-01T07:18:21+00:00"
 SESSION = "b2-session"
@@ -103,6 +103,17 @@ class StubLease:
         pass
 
 
+def _json_object_from_output(text):
+    """The foundation's JSON-object read in miniature:
+    the last line of the output that opens an object,
+    parsed; no such line is a ValueError."""
+    for line in reversed((text or "").splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            return json.loads(line)
+    raise ValueError("no JSON object in output")
+
+
 def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     """dispatch + its real records / claims / entry /
     manifest / venue_actuate leaves under a stub package:
@@ -110,6 +121,10 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     the sibling leaves the plain path hands off to
     (execute, launch setup, pull normalize, replace's
     acquire)."""
+    # Evict first: leaves a prior load pulled in implicitly
+    # (held, placement, routecheck) cache across loads and
+    # would keep the first test's stub bindings.
+    evict_package("runner_b2_unit")
     package = types.ModuleType("runner_b2_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_b2_unit"] = package
@@ -125,9 +140,15 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.colab = lambda *a, **k: subprocess.CompletedProcess(a, 0, "usage", "")
     foundation.colab_bin = lambda: Path("/bin/true")
+    foundation.boot_id = lambda: "b2-boot"
     foundation.lease = StubLease()
     foundation.mirror = lambda op: None
-    foundation.repo_registry = None
+    # The real foundation binds the real registry module
+    # (foundation.repo_registry = _load.sync("repo_registry"));
+    # the stub binds the same module, loaded by path — a None
+    # here reads as an unreadable registry at the fire legs.
+    foundation.repo_registry = load_module(
+        "repo_registry_b2", REPO / "sync" / "repo_registry.py")
     sys.modules["runner_b2_unit.foundation"] = foundation
 
     def acquire_session(rec, shape_id, caller, pin_session, window_floor_s, resume):
@@ -176,7 +197,8 @@ def _plant_job(repo_root: Path):
     manifest = {"name": JOB, "venue": "colab",
                 "script": f"adapters/colab/jobs/{JOB}/run.sh", "uploads": [],
                 "shape": "cpu-highram", "timeout": 180,
-                "footprint": {"workers": 1}, "heartbeat": "hb.txt"}
+                "footprint": {"workers": 1}, "heartbeat": "hb.txt",
+                "results": {"route": "pull"}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     (job_dir / "run.sh").write_text("#!/bin/sh\n")
     (repo_root / "token").write_text("x")
@@ -339,7 +361,7 @@ def test_unpinned_fire_holds_on_the_fleet_face(tmp_path, monkeypatch, capsys):
     """An unpinned fire while the fleet's state file
     reads fresh saturated: the record is born held on
     the fleet face — no target named, the placement
-    block in its unnamed form."""
+    block in its machinery-chosen (p2c) form."""
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_state(tmp_path / "var", "colab", _state("saturated", _fresh(), venue="colab"))
@@ -355,7 +377,7 @@ def test_unpinned_fire_holds_on_the_fleet_face(tmp_path, monkeypatch, capsys):
     assert hold["face"] == "fleet"
     assert hold["state_key"] == "colab"
     assert hold["verdict"] == "saturated"
-    assert rec["placement"]["form"] == "unnamed"
+    assert rec["placement"]["form"] == "p2c"
 
 
 def test_stale_fleet_file_admits(tmp_path, monkeypatch):
@@ -630,6 +652,7 @@ class FakeColab:
 
 
 def load_execute(repo_root: Path, colab) -> tuple:
+    evict_package("runner_b2_exec_unit")
     package = types.ModuleType("runner_b2_exec_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_b2_exec_unit"] = package
@@ -639,6 +662,9 @@ def load_execute(repo_root: Path, colab) -> tuple:
     foundation.lease = StubLease()
     foundation.mirror = lambda op: None
     foundation.now = lambda: STARTED
+    foundation.json_object_from_output = _json_object_from_output
+    foundation.transfer = types.SimpleNamespace(
+        chunked_upload=lambda *a, **k: {"ok": True}, HEALTH_FAILURE_CLUSTER=2)
     sys.modules["runner_b2_exec_unit.foundation"] = foundation
     saves = []
 
@@ -647,7 +673,8 @@ def load_execute(repo_root: Path, colab) -> tuple:
 
     for leaf, attrs in (
         ("launch", {
-            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id: "STAMP",
+            "UPLOAD_CHUNK_THRESHOLD_BYTES": 50 * 1024 * 1024,
+            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None: "STAMP",
             "drive_branch_window": lambda *a, **k: None,
             "ensure_run_dir": lambda session, run_id, **k: None,
             "rewrite_upload_args": lambda args, names, run_id: list(args),
@@ -656,7 +683,8 @@ def load_execute(repo_root: Path, colab) -> tuple:
             "upload_one": lambda session, src, dest_name, tag, remote_dir=None, **k: None,
             "upload_seed_files": lambda session, seed_ctx, run_id, **k: None,
         }),
-        ("pull", {"finalize_run": lambda *a, **k: (0, {"state": "complete"}), "pull_outputs": lambda *a: None}),
+        ("pull", {"finalize_run": lambda *a, **k: (0, {"state": "complete"}), "pull_outputs": lambda *a: None,
+                  "results_route": lambda rec: "branch" if isinstance(rec.get("results"), dict) and rec["results"].get("route") == "branch" else "pull"}),
         ("reader", {
             "_absence_grace_s": lambda: 0,
             "_launch_age_s": lambda rec: 0,
@@ -667,6 +695,8 @@ def load_execute(repo_root: Path, colab) -> tuple:
         ("records", {
             "mark_terminal": lambda rec, state, **kw: rec.update(state=state),
             "save_record": save_record,
+            "save_collector_evidence": lambda rec, caller=None: (save_record(rec), rec)[1],
+            "stamp_evidence": lambda rec, leg, **kw: rec.update(evidence_leg=leg),
             "stamp_collector": lambda rec, caller: None,
             "stamp_consumption": lambda rec, note, **kw: False,
         }),

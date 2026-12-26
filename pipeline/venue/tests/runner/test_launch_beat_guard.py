@@ -80,6 +80,17 @@ class ScriptedSave:
                 raise outcome
 
 
+def _json_object_from_output(text):
+    """The foundation's JSON-object read in miniature:
+    the last line of the output that opens an object,
+    parsed; no such line is a ValueError."""
+    for line in reversed((text or "").splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            return json.loads(line)
+    raise ValueError("no JSON object in output")
+
+
 def load_beat():
     _evict_package("runner_beat_unit")
     package = types.ModuleType("runner_beat_unit")
@@ -189,16 +200,20 @@ def load_execute(repo_root: Path, save):
     foundation.lease = lease
     foundation.mirror = lambda op: None
     foundation.now = lambda: STARTED
+    foundation.json_object_from_output = _json_object_from_output
+    foundation.transfer = types.SimpleNamespace(
+        chunked_upload=lambda *a, **k: {"ok": True}, HEALTH_FAILURE_CLUSTER=2)
     sys.modules["runner_beat_exec_unit.foundation"] = foundation
 
-    def upload_one(session, src, dest_name, tag, remote_dir=None, heartbeat=None):
+    def upload_one(session, src, dest_name, tag, remote_dir=None, heartbeat=None, batch=None):
         if heartbeat is not None:
             heartbeat()
         return None
 
     for leaf, attrs in (
         ("launch", {
-            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id: "STAMP",
+            "UPLOAD_CHUNK_THRESHOLD_BYTES": 50 * 1024 * 1024,
+            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None: "STAMP",
             "drive_branch_window": lambda *a, **k: None,
             "ensure_run_dir": lambda session, run_id, **k: None,
             "ensure_run_subdirs": lambda session, run_id, subdirs, **k: None,
@@ -208,7 +223,8 @@ def load_execute(repo_root: Path, save):
             "upload_one": upload_one,
             "upload_seed_files": lambda session, seed_ctx, run_id, **k: None,
         }),
-        ("pull", {"finalize_run": lambda *a, **k: (0, {"state": "complete"}), "pull_outputs": lambda *a: None}),
+        ("pull", {"finalize_run": lambda *a, **k: (0, {"state": "complete"}), "pull_outputs": lambda *a: None,
+                  "results_route": lambda rec: "branch" if isinstance(rec.get("results"), dict) and rec["results"].get("route") == "branch" else "pull"}),
         ("reader", {
             "_absence_grace_s": lambda: 0,
             "_launch_age_s": lambda rec: 0,
@@ -219,6 +235,12 @@ def load_execute(repo_root: Path, save):
         ("records", {
             "mark_terminal": lambda rec, state, **kw: rec.update(state=state),
             "save_record": save,
+            # The collector's evidence save in miniature: the
+            # real one merges against the standing record and
+            # saves through the same writer, returning the
+            # record — here, the harness's own save.
+            "save_collector_evidence": lambda rec, caller=None: (save(rec), rec)[1],
+            "stamp_evidence": lambda rec, leg, **kw: rec.update(evidence_leg=leg),
             "stamp_collector": lambda rec, caller: None,
             "stamp_consumption": lambda rec, note, **kw: False,
         }),

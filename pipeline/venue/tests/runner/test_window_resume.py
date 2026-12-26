@@ -248,7 +248,7 @@ class StubWindowResume:
 
 
 def load_execute(repo_root: Path, calls: list):
-    _evict_package("runner_wr_exec_unit")
+    evict_package("runner_wr_exec_unit")
     package = types.ModuleType("runner_wr_exec_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_wr_exec_unit"] = package
@@ -259,13 +259,16 @@ def load_execute(repo_root: Path, calls: list):
         append_launch_outcome=lambda *a, **k: None, finish_job=lambda *a, **k: None)
     foundation.mirror = lambda op: None
     foundation.now = lambda: STARTED
+    foundation.json_object_from_output = _json_object_from_output
+    foundation.transfer = types.SimpleNamespace(
+        chunked_upload=lambda *a, **k: {"ok": True}, HEALTH_FAILURE_CLUSTER=2)
     sys.modules["runner_wr_exec_unit.foundation"] = foundation
     saves = []
 
     def save_record(rec):
         saves.append(json.loads(json.dumps(rec)))
 
-    def upload_one(session, src, dest_name, tag, remote_dir=None, heartbeat=None):
+    def upload_one(session, src, dest_name, tag, remote_dir=None, heartbeat=None, batch=None):
         if heartbeat is not None:
             heartbeat()
         calls.append(dest_name)
@@ -273,7 +276,8 @@ def load_execute(repo_root: Path, calls: list):
 
     for leaf, attrs in (
         ("launch", {
-            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id: "STAMP",
+            "UPLOAD_CHUNK_THRESHOLD_BYTES": 50 * 1024 * 1024,
+            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None: "STAMP",
             "drive_branch_window": lambda *a, **k: None,
             "ensure_run_dir": lambda session, run_id, **k: None,
             "ensure_run_subdirs": lambda session, run_id, subdirs, **k: None,
@@ -298,6 +302,8 @@ def load_execute(repo_root: Path, calls: list):
         ("records", {
             "mark_terminal": lambda rec, state, **kw: rec.update(state=state),
             "save_record": save_record,
+            "save_collector_evidence": lambda rec, caller=None: (save_record(rec), rec)[1],
+            "stamp_evidence": lambda rec, leg, **kw: rec.update(evidence_leg=leg),
             "stamp_collector": lambda rec, caller: None,
             "stamp_consumption": lambda rec, note, **kw: False,
         }),

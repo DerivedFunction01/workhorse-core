@@ -61,7 +61,7 @@ def _install_data_job(env, name):
     manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py",
                 "args": ["--data", "/content/data.bin"], "uploads": ["var/data.bin"],
                 "outputs": ["result.txt"], "shape": "cpu-highram",
-                "checkpoint_pull_seconds": 1, "timeout": 180}
+                "checkpoint_pull_seconds": 1, "timeout": 180, "footprint": {"workers": 1}, "results": {"route": "pull"}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 
@@ -105,7 +105,7 @@ def _install_named_data_job(env, name, basename):
     manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py",
                 "args": ["--data", f"/content/{basename}"], "uploads": [f"var/{basename}"],
                 "outputs": ["result.txt"], "shape": "cpu-highram",
-                "checkpoint_pull_seconds": 1, "timeout": 300}
+                "checkpoint_pull_seconds": 1, "timeout": 300, "footprint": {"workers": 1}, "results": {"route": "pull"}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 
@@ -165,7 +165,7 @@ def test_shell_job_pair_resolves_sibling_uploads_per_run(tmp_path):
     manifest = {"name": "perrunsh", "script": "adapters/colab/snippets/channels/shell_job.py",
                 "args": ["--script", "/content/gate.sh"], "uploads": ["var/gate.sh", "var/key.bin"],
                 "outputs": ["result.txt"], "shape": "cpu-highram",
-                "checkpoint_pull_seconds": 1, "timeout": 180}
+                "checkpoint_pull_seconds": 1, "timeout": 180, "footprint": {"workers": 1}, "results": {"route": "pull"}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     (root / "var").mkdir(exist_ok=True)
     (root / "var" / "gate.sh").write_text(

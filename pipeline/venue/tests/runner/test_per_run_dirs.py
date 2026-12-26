@@ -136,7 +136,7 @@ def test_upload_one_remote_dir_plain_lands_in_the_run_dir(tmp_path):
 def test_upload_one_remote_dir_chunked_carries_the_prefixed_name(tmp_path):
     captured = {}
 
-    def chunked(session, src, remote_name, staging_token=None):
+    def chunked(session, src, remote_name, staging_token=None, progress=None):
         captured.update(session=session, remote_name=remote_name, staging_token=staging_token)
         return {"ok": True}
 
@@ -293,8 +293,12 @@ def test_prepare_branch_addresses_the_run_dir(tmp_path):
     # the {"failed": [...]} form. The script predates the
     # plant gate — the upload-verify answer landed in the
     # plant probe's slot and read as a malformed verdict.
+    # The substrate upload then opens with its own
+    # probe-before-upload read of the run-dir slot — an
+    # absent reading for the fresh directory — before the
+    # upload and its post-upload verify (probe_ok).
     plant_ok = json.dumps({"failed": [], "greeting": "Hi x! You have successfully authenticated"}) + "\n"
-    colab = ScriptedColab([("stdout", plant_ok), ("stdout", probe_ok), ("stdout", f"base clone at {SHA} tree abc\n")])
+    colab = ScriptedColab([("stdout", plant_ok), ("absent",), ("stdout", probe_ok), ("stdout", f"base clone at {SHA} tree abc\n")])
     launch, _journal = load_launch(tmp_path, colab)
     branch = {"kind": "branch", "repo": "r", "branch": "b", "sha": SHA}
     err, info = launch.prepare_branch("sess", branch, "https://example.invalid/r.git", "dest", "run-1")

@@ -41,6 +41,7 @@ def load_claims(runs: Path):
     foundation.VENUE = "test-venue"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.lease = types.SimpleNamespace(load_config=lambda repo: {})
+    foundation.colab_bin = lambda: "/stub/bin/colab"
     sys.modules["runner_manifest_unit.foundation"] = foundation
     load_module("runner_manifest_unit.records", REPO / "sync" / "runner" / "records.py", register=True)
     return load_module("runner_manifest_unit.claims", REPO / "sync" / "runner" / "claims.py", register=True)

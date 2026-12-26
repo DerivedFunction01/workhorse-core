@@ -46,7 +46,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
-from module_loader import load_module  # noqa: E402
+from module_loader import evict_package, load_module  # noqa: E402
 
 DEST = "wrap.py"
 SIZE = 2788
@@ -102,6 +102,7 @@ class ScriptedFunnel:
 
 
 def load_launch(tmp_path, funnel):
+    evict_package("runner_plain_unit")
     package = types.ModuleType("runner_plain_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_plain_unit"] = package

@@ -121,10 +121,11 @@ credential store is part of the form. The node names
 ride `FUNNEL_GRANT_NODES`, its value the two names
 comma-joined, from the environment or a line in the
 same pin. Renewal is a
-dated setup item: the console's keys expire at 90 days,
-so the standing key (created 2026-12-25) expires
-2027-03-26; create its replacement the same way and
-replace the pin's value before that date.
+standing setup item: the console's keys expire at 90
+days, so the standing key's replacement is created the
+same way and the pin's value replaced before the key
+lapses; the key's own expiry stands in the pin's
+record, not in this doc.
 The credential and the node names are instance state:
 neither stands in tracked text, and the script refuses
 by name when either is unconfigured. The console

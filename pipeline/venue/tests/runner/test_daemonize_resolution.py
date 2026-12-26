@@ -73,9 +73,15 @@ def load_dispatch(repo_root: Path):
     foundation.epoch = _epoch
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.colab = None
+    foundation.colab_bin = lambda: "/stub/bin/colab"
+    foundation.boot_id = lambda: "daemonize-boot"
     foundation.lease = None
     foundation.mirror = lambda op: None
-    foundation.repo_registry = None
+    # The real foundation binds the real registry module
+    # (foundation.repo_registry = _load.sync("repo_registry"));
+    # the stub binds the same module, loaded by path.
+    foundation.repo_registry = load_module(
+        "repo_registry_daemonize", REPO / "sync" / "repo_registry.py")
     sys.modules["runner_daemonize_unit.foundation"] = foundation
 
     def close_launch_failure(rec, error, leg):
@@ -123,14 +129,17 @@ def _manifest(tree_root: Path, name: str, manifest: dict, script: bool = True):
 
 def _local_manifest(name):
     # The local form's declaration: manifest-relative script.
-    return {"name": name, "venue": "local", "script": "run.sh", "uploads": []}
+    return {"name": name, "venue": "local", "script": "run.sh", "uploads": [],
+            "footprint": {"workers": 1}, "heartbeat": "hb.txt"}
 
 
 def _colab_manifest(repo_root: Path, name):
     # The Colab form's declaration: venue-root script path,
     # as the production manifests name it.
     return {"name": name, "venue": "colab",
-            "script": f"adapters/colab/jobs/{name}/run.sh", "uploads": []}
+            "script": f"adapters/colab/jobs/{name}/run.sh", "uploads": [],
+            "footprint": {"workers": 1}, "heartbeat": "hb.txt", "timeout_s": 180,
+            "results": {"route": "pull"}}
 
 
 class _FakeProc:

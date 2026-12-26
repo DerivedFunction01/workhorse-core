@@ -457,6 +457,20 @@ class _Lease2(_Lease):
         pass
 
 
+def _epoch(value):
+    """The foundation's epoch in miniature: a served stamp
+    → epoch seconds, else None; a naive stamp reads as UTC."""
+    if value is None:
+        return None
+    try:
+        when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.timestamp()
+
+
 def _load_execute_followup(tmp_path, script, colab=None, launch_over=None):
     """execute under a stub package in this file's shape,
     with the REAL records leaf and stub launch/manifest/
@@ -473,6 +487,7 @@ def _load_execute_followup(tmp_path, script, colab=None, launch_over=None):
     foundation.RUNS = runs
     foundation.VENUE = "test-venue"
     foundation.now = _now_factory()
+    foundation.epoch = _epoch
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.colab = colab or (lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
     foundation.lease = _Lease2()
