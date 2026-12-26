@@ -209,8 +209,8 @@
    "lines": 0
   },
   "contracts/fixtures/scheduler-entry-bridge-drain.yaml": {
-   "bytes": 1977,
-   "lines": 19
+   "bytes": 2024,
+   "lines": 20
   },
   "contracts/fixtures/scheduler-entry-bridge-wake.yaml": {
    "bytes": 2929,
@@ -678,7 +678,7 @@
   }
  },
  "kind": "fixture-population-budget",
- "reason": "Hardware-names cure (owner ruling 2026-12-17): the supervision-registry specimen's two fixture venue values move to a fictional local target name from the fixture set, growing the file by 6 bytes; this manifest update records that deliberate change in the same change.",
+ "reason": "Bridge-drain specimen restored to the current entry schema: the specimen gains the executor line the schema requires of agent entries, in the same change that restores the tracked bridge-drain entry from it; this manifest update records that deliberate growth.",
  "roots": [
   "contracts/persona/persona.json",
   "contracts/fixtures",
@@ -694,8 +694,8 @@
   "pipeline/*/tests/fixtures"
  ],
  "totals": {
-  "bytes": 676087,
-  "lines": 21389,
+  "bytes": 676134,
+  "lines": 21390,
   "files": 169
  }
 }
