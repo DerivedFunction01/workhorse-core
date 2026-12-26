@@ -182,7 +182,14 @@ next pass. The leg logs one line per pass,
 `FUNNEL state=up port=10000 name=<node>.<tailnet>.ts.net`
 (or `state=republished` with the CLI's answer when it
 had to act); the name on that line is the endpoint step
-3 plants. The config keys are `FUNNEL` (off by
+3 plants. A pass whose publication stands also logs one
+`FUNNEL-DIAG` line — the daemon's backend state, the
+backend SSH endpoint's answer inside the shared
+network namespace, and the node's latest
+funnel/serve/cert log note — because a publication can
+stand in the daemon's configuration while its data
+path does not, and the diagnosis walks those faces in
+that order. The config keys are `FUNNEL` (off by
 default), `FUNNEL_PORT`, and `FUNNEL_BACKEND`, all in
 host-trim.conf.example. A publication the policy has
 not granted fails in the status read and is re-acted on
