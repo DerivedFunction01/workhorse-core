@@ -903,6 +903,26 @@ ancestor of the target ref is unlanded work, whatever its
 gate verdict, and is recovered onto the current tip in
 the same movement that discovers it.
 
+Cleanup is part of the landing, by default: the seat
+that lands work removes its working tree and deletes its
+branch, on every face it pushed to, in the same act as
+the landing; a line that ends without landing —
+completed, abandoned, or superseded — is cleaned in the
+act that ends it. A landed branch or an ownerless
+working tree left standing is a defect of the seat that
+made it, cured on detection by that seat. Deletion
+verifies provenance first: ancestry where history is
+intact, patch-equivalence where a rewrite broke
+ancestry; what cannot be proven landed or owned is
+reported to its owning seat, never deleted blind.
+Periodic cleanup machinery is the backstop for what
+seats miss, never the mechanism of record: an estate its
+seats keep clean gives that machinery nothing live to
+mistake for residue. This paragraph is the default form:
+an owner's explicit preference for a repo or a line
+overrides it, and the override is recorded where that
+repo's own rules live.
+
 ## Gates
 
 A gate scopes to the change: a lane's gate runs the tests
