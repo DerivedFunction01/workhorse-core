@@ -142,7 +142,9 @@ class FakeAPI:
     def __call__(self, key, method, path, body=None, headers=None):
         self.calls.append((method, path, body, headers or {}))
         if method == "GET":
-            return 200, {"ETag": '"v1"'}, self.policy
+            # The API's own casing for the header is
+            # "Etag": the read prices it case-insensitively.
+            return 200, {"Etag": '"v1"'}, self.policy
         if path.endswith("/validate"):
             status, text = self.validate
             return status, {}, text
