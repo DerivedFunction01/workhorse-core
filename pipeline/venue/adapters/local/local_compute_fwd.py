@@ -19,8 +19,10 @@ proxy-tailnet attempts all fail retries through the target
 host's Tailscale Funnel endpoint — a public ts.net name the
 host publishes over its venue SSH endpoint. The funnel
 attempt CONNECTs to the endpoint through the proxy's
-general route (the candidate's own port), wraps the stream
-in TLS to the endpoint's name, and SSH rides inside. The
+general route (the candidate rewritten onto the general
+port, per the dial form in docs/funnel-transport.md),
+wraps the stream in TLS to the endpoint's name, and SSH
+rides inside. The
 failover is per-connection, in the same order the diagnosis
 walks: the primary route first, the funnel route second,
 and the state surface records each route's outcomes apart,
@@ -439,11 +441,21 @@ def _wrap_tls(sock, host):
     return ssl.create_default_context().wrap_socket(sock, server_hostname=host)
 
 
+# The proxy's two routes, by port: the tailnet port
+# silently closes public destinations, so a funnel
+# attempt dials the general port — the candidate
+# rewritten onto it when the candidate carries the
+# tailnet port (the dial form, docs/funnel-transport.md
+# step 1, the same rewrite route_pricing prices by).
+_PROXY_TAILNET_PORT = 3130
+_PROXY_GENERAL_PORT = 3128
+
+
 def _attempt_funnel(url):
     """One funnel attempt: CONNECT to the funnel endpoint
-    through the proxy's general route (the candidate's
-    own port — the tailnet port silently closes public
-    destinations), then TLS to the endpoint's name.
+    through the proxy's general route (the candidate
+    rewritten onto the general port when it carries the
+    tailnet port), then TLS to the endpoint's name.
     ((socket, b""), "established") on success — the exact
     head read leaves no leftover — else (None, outcome)
     with the standing outcome vocabulary."""
@@ -455,8 +467,9 @@ def _attempt_funnel(url):
     cred = _cred(url)
     if not cred or not u.hostname or not u.port:
         return None, "connect-error"
+    dial_port = _PROXY_GENERAL_PORT if u.port == _PROXY_TAILNET_PORT else u.port
     try:
-        remote = socket.create_connection((u.hostname, u.port), timeout=30)
+        remote = socket.create_connection((u.hostname, dial_port), timeout=30)
     except OSError as exc:
         print(f"FUNNEL CONNECT error for cred [{_tag(url)}]: {exc}", flush=True)
         return None, "connect-error"
