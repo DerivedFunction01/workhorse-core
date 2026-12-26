@@ -407,12 +407,41 @@ funnel_leg() {
   local d="$FUNNEL_D"
   local status; status=$(funnel_ts 30 funnel status 2>/dev/null || true)
   if printf '%s' "$status" | grep -q "$FUNNEL_PORT"; then
-    local dns; dns=$(funnel_ts 30 status --json 2>/dev/null | grep -oP '"DNSName": *"\K[^"]+' | head -1)
+    local sjson; sjson=$(funnel_ts 30 status --json 2>/dev/null || true)
+    local dns; dns=$(printf '%s' "$sjson" | grep -oP '"DNSName": *"\K[^"]+' | head -1)
     log "INFO FUNNEL state=up port=$FUNNEL_PORT name=${dns%.} distro=$d${FUNNEL_CONTAINER:+ container=$FUNNEL_CONTAINER}"
+    funnel_diag "$d" "$sjson"
     return 0
   fi
   local out; out=$(funnel_ts 60 funnel --bg --tls-terminated-tcp="$FUNNEL_PORT" "tcp://$FUNNEL_BACKEND" 2>&1 || true)
   log "WARN FUNNEL state=republished port=$FUNNEL_PORT detail=$(printf '%s' "$out" | tail -1)"
+}
+
+# funnel_diag <distro> <status json>: the publication
+# stands in the daemon's config, so the pass prices the
+# data path's host-side faces on one bounded line — the
+# daemon's backend state, the backend SSH endpoint's
+# answer inside the shared network namespace, and the
+# node's own latest funnel/serve/cert log note. A
+# publication can stand while its data path does not;
+# this line is the evidence that separates the two, in
+# the order the manual diagnosis walks them. Container
+# form only: the distro form has no container log to
+# read and logs backend state alone.
+funnel_diag() {
+  local d="$1" sjson="$2"
+  local backend; backend=$(printf '%s' "$sjson" | grep -oP '"BackendState": *"\K[^"]+' | head -1)
+  local ssh=na notes=none
+  if [ -n "${FUNNEL_CONTAINER:-}" ]; then
+    if timeout 15 wsl.exe -d "$d" -- docker exec venue-host bash -c 'timeout 3 bash -c "</dev/tcp/127.0.0.1/22"' >/dev/null 2>&1; then
+      ssh=ok
+    else
+      ssh=fail
+    fi
+    local raw; raw=$(timeout 20 wsl.exe -d "$d" -- docker logs --tail 300 "$FUNNEL_CONTAINER" 2>&1 | tr -d '\r' | grep -iE 'funnel|serve|cert|acme' | tail -1 || true)
+    [ -n "$raw" ] && notes=$(printf '%s' "$raw" | cut -c1-160)
+  fi
+  log "INFO FUNNEL-DIAG backend=${backend:-unknown} ssh=$ssh notes=$notes"
 }
 
 # funnel_ts <timeout_s> <tailscale args...>: run the
