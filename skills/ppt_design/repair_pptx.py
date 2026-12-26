@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Repair the PowerPoint strictness class in a built PPTX package.
 
-Run with no arguments for usage. Standard library only.
-"""
-
-USAGE = """USAGE
-    python3 repair_pptx.py DECK.pptx [-o OUT.pptx] [--check]
-
-    --check   report what would change and write nothing.
-    -o        output path (default: repair in place).
+Run with no arguments for usage. The argument surface
+parses through the unified argv contract
+(pipeline/platform/argv.py), loaded by location from
+this file's repo root: --check is a boolean (a value
+form such as --check=x refuses), -o/--output takes its
+value in the space or equals form, and an unknown or
+malformed token is a usage refusal (exit 2), never a
+silent drop or a traceback. That home is the script's
+one repo dependency; everything else is standard
+library.
 
 WHAT IT CURES (each cure is a convicted PowerPoint repair trigger or a
 schema violation strict loaders reject, found on real builds):
@@ -36,14 +38,51 @@ schema violation strict loaders reject, found on real builds):
 
 The script is the optional route for a deck whose generator cannot
 cure these at source. Decks built under this skill cure them in the
-generator instead. Standard library only. XML edits are text-level
+generator instead. XML edits are text-level
 and confined to the convicted constructs, so untouched parts stay
 byte-identical.
 """
 
+import importlib.util as _importlib_util
+import os
 import re
 import sys
 import zipfile
+
+# The unified argv contract home (pipeline/platform/argv.py),
+# loaded by location under a private name — the tree's
+# standing seam for platform modules (the stdlib owns the
+# bare name `platform`). The path derives from this file's
+# location: skills/ppt_design/ up to the repo root.
+_argv_spec = _importlib_util.spec_from_file_location(
+    "pipeline_platform_argv",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                 "..", "..", "pipeline", "platform", "argv.py"))
+platform_argv = _importlib_util.module_from_spec(_argv_spec)
+_argv_spec.loader.exec_module(platform_argv)
+
+# The declared surface, parsed by the unified argv
+# module (pipeline/platform/argv.py): both value forms
+# are one flag, unknown flags and surplus positionals
+# refuse at exit 2, and help is generated from this
+# declaration.
+DECLARATION = {
+    "name": "repair_pptx",
+    "summary": "repair the PowerPoint strictness class "
+               "in a built PPTX package",
+    "flags": {
+        "check": {"help": "report what would change and "
+                          "write nothing"},
+        "output": {"takes_value": True, "short": "o",
+                   "help": "output path (default: repair "
+                           "in place)"},
+    },
+    "positionals": [
+        {"name": "deck", "required": True,
+         "help": "the PPTX package to repair"},
+    ],
+    "verdict_codes": {"check-findings": 1},
+}
 
 CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
 REL_TYPE_THEME = "/theme"
@@ -292,18 +331,20 @@ def write_package(path, parts, order):
 
 
 def main(argv):
-    check = "--check" in argv
-    out = None
-    rest = list(argv[1:])
-    if "-o" in rest:
-        at = rest.index("-o")
-        out = rest[at + 1]
-        del rest[at:at + 2]
-    args = [a for a in rest if not a.startswith("-")]
-    if len(args) != 1:
-        print(USAGE.split("WHAT IT CURES")[0])
-        return 2
-    parts, order = read_package(args[0])
+    try:
+        parsed = platform_argv.parse(DECLARATION, list(argv[1:]))
+    except platform_argv.UsageError as exc:
+        print(f"repair_pptx: {exc}", file=sys.stderr)
+        print(platform_argv.help_text(DECLARATION),
+              file=sys.stderr, end="")
+        return platform_argv.USAGE_EXIT
+    if "help" in parsed:
+        print(parsed["help"], end="")
+        return 0
+    check = parsed["flags"]["check"]
+    out = parsed["flags"]["output"]
+    path = parsed["positionals"]["deck"]
+    parts, order = read_package(path)
     report = []
     cure_theme_sharing(parts, report)
     cure_dangling_overrides(parts, report)
@@ -319,8 +360,8 @@ def main(argv):
     if check:
         print("--check: nothing written")
         return 1
-    write_package(out or args[0], parts, order)
-    print("written: %s" % (out or args[0]))
+    write_package(out or path, parts, order)
+    print("written: %s" % (out or path))
     return 0
 
 
