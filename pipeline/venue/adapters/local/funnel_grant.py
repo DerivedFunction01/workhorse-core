@@ -410,7 +410,10 @@ def _get_policy(key):
         headers={"Accept": "application/hujson"})
     if status != 200:
         raise RuntimeError("read: the policy read answered %d" % status)
-    return headers.get("ETag") or headers.get("etag"), text
+    for name, value in headers.items():
+        if name.lower() == "etag":
+            return value, text
+    return None, text
 
 
 def _record(verdict):
