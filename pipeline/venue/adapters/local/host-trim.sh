@@ -398,13 +398,33 @@ funnel_leg() {
     log "WARN FUNNEL state=unreadable detail=no-distro"
     return 0
   fi
-  local status; status=$(timeout 30 wsl.exe -d "$d" -- tailscale funnel status 2>/dev/null || true)
+  # The wsl exec context carries a minimal PATH that
+  # does not reliably name the CLI, so the leg resolves
+  # the binary's own path inside the distro and calls
+  # it by that path for the whole pass: the install
+  # locations first, then a login shell's resolution.
+  local ts=""
+  local p
+  for p in /usr/bin/tailscale /usr/local/bin/tailscale /snap/bin/tailscale; do
+    if timeout 30 wsl.exe -d "$d" -- test -x "$p" 2>/dev/null; then
+      ts="$p"
+      break
+    fi
+  done
+  if [ -z "$ts" ]; then
+    ts=$(timeout 30 wsl.exe -d "$d" -- bash -lc 'command -v tailscale' 2>/dev/null || true)
+  fi
+  if [ -z "$ts" ]; then
+    log "WARN FUNNEL state=unreadable detail=no-tailscale-binary"
+    return 0
+  fi
+  local status; status=$(timeout 30 wsl.exe -d "$d" -- "$ts" funnel status 2>/dev/null || true)
   if printf '%s' "$status" | grep -q "$FUNNEL_PORT"; then
-    local dns; dns=$(timeout 30 wsl.exe -d "$d" -- tailscale status --json 2>/dev/null | grep -oP '"DNSName": *"\K[^"]+' | head -1)
+    local dns; dns=$(timeout 30 wsl.exe -d "$d" -- "$ts" status --json 2>/dev/null | grep -oP '"DNSName": *"\K[^"]+' | head -1)
     log "INFO FUNNEL state=up port=$FUNNEL_PORT name=${dns%.}"
     return 0
   fi
-  local out; out=$(timeout 60 wsl.exe -d "$d" -- tailscale funnel --bg --tls-terminated-tcp="$FUNNEL_PORT" "tcp://$FUNNEL_BACKEND" 2>&1 || true)
+  local out; out=$(timeout 60 wsl.exe -d "$d" -- "$ts" funnel --bg --tls-terminated-tcp="$FUNNEL_PORT" "tcp://$FUNNEL_BACKEND" 2>&1 || true)
   log "WARN FUNNEL state=republished port=$FUNNEL_PORT detail=$(printf '%s' "$out" | tail -1)"
 }
 
