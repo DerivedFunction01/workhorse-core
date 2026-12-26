@@ -60,34 +60,81 @@ routes up.
 Three steps, in order. Steps 2 and 3 are inert until
 step 1 stands.
 
-### Step 1 (owner-side): the tailnet policy grant
+### Step 1: the tailnet policy grant (scripted)
 
 Funnel is disabled by the tailnet policy until the
 policy grants the `funnel` node attribute. The grant is
-an act on the tailnet's Access controls page, performed
-by the tailnet's owner; it is recorded here as a setup
-step whoever performs it. The console offers an "Add
-Funnel to policy" act; the default block it inserts
-grants every member, so the standing form is the same
-block with its target scoped to exactly the venue host
-nodes:
+applied by the venue machinery's own script,
+`pipeline/venue/adapters/local/funnel_grant.py`, never
+by a console edit. The script reads the live policy
+through the Tailscale API (GET
+`/api/v2/tailnet/-/acl`, HuJSON), verifies or inserts
+the grant block below, validates the candidate whole
+(POST `/acl/validate`), writes it only when absent
+under the read's ETag (POST `/acl` with If-Match), and
+verifies by read-back. It is idempotent, preserves the
+policy's own bytes outside the inserted block, and
+records its verdict at `var/funnel-grant-last.json`:
+standing, applied, absent, unconfigured, or error with
+its stage. `--check` prices; `--apply` is the enable
+act, run from a shell whose egress answers.
+
+The grant block, scoped to exactly the venue host
+nodes (the console's default block grants every member;
+this route's grant does not):
 
 ```json
 "nodeAttrs": [
   {
-    "target": ["hp-envy-ubuntu", "msi"],
+    "target": ["<venue host node>", "<venue host node>"],
     "attr": ["funnel"],
   },
 ],
 ```
 
-Node names in a target are the nodes' tailnet names.
-The same console surface carries the two prerequisites
-the grant assumes, checked in the same act: MagicDNS
-enabled and HTTPS certificates enabled (both on the
-console's DNS page). No other tailnet change is part of
-this route: the endpoint nodes already stand Connected
-under the standing policy.
+The target's two slots are the venue host nodes'
+tailnet names, exactly the set the pin's
+FUNNEL_GRANT_NODES names and no others; the names
+themselves are instance state and stand in the pin,
+never in tracked text.
+The script's prerequisite is an API credential: an API
+key, or an OAuth client carrying the policy_file scope,
+created once by the owner in the console (Settings,
+Keys) and held as env/config in the venue machinery's
+own terms: the `TAILSCALE_API_KEY` environment variable,
+or an untracked pin file (mode 600, the transport pins'
+class) carrying `TAILSCALE_API_KEY=`. The script reads
+the environment first and the pin second (the pin named
+by `TAILSCALE_API_PIN`, default `${HOME}/.tailscale-api.env`;
+on this estate the pin stands at
+`${WS}/.keys/tailscale-api.env`), and no harness's
+credential store is part of the form. The node names
+ride `FUNNEL_GRANT_NODES`, its value the two names
+comma-joined, from the environment or a line in the
+same pin. Renewal is a
+dated setup item: the console's keys expire at 90 days,
+so the standing key (created 2026-12-25) expires
+2027-03-26; create its replacement the same way and
+replace the pin's value before that date.
+The credential and the node names are instance state:
+neither stands in tracked text, and the script refuses
+by name when either is unconfigured. The console
+surface also carries the two settings the grant
+assumes, checked once when the credential is created:
+MagicDNS enabled and HTTPS certificates enabled (both
+on the console's DNS page). No other tailnet change is
+part of this route: the endpoint nodes already stand
+Connected under the standing policy.
+
+Fallback, named rather than defaulted to: if the API
+route ever refuses the act, the fallback form is the
+node's own CLI enable flow, `tailscale funnel` inside
+the distro, which drives the policy update through
+Tailscale's own approval rather than a hand edit. A
+manual edit of the policy file is never the form.
+
+Until the script's first verified run lands, the grant
+stands priced and scripted, not applied.
 
 ### Step 2 (host-side): the publication
 
@@ -121,7 +168,7 @@ The endpoint is instance state, planted untracked like
 the standing pins:
 
 - The funnel pin file, beside the target's `.local-fwd`
-  pin (for local-aux, `~/.local-funnel-local-aux.env`),
+  pin (for local-aux, `${HOME}/.local-funnel-local-aux.env`),
   mode 600, carrying two lines: `FUNNEL_HOST=<node>.<tailnet>.ts.net`
   (the name from step 2's FUNNEL line) and
   `FUNNEL_PORT=10000`.
