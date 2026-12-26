@@ -36,6 +36,7 @@ origin, the run's tree pushed with plain git.
 
 import hashlib
 import json
+import os
 import subprocess as sp
 import sys
 import types
@@ -66,6 +67,16 @@ def load_pkg(tmp: Path):
     package = types.ModuleType("runner_finalize_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_finalize_unit"] = package
+    # The results payload leg scans against the
+    # provisioned denylists, fail-closed: every specimen
+    # package stands a provisioned fixture list (a
+    # fictional literal no clean payload carries) and
+    # points the seam at it, so a verified close is a
+    # scanned close (test_results_branch's loader shape).
+    deny_dir = tmp / "denylist-state"
+    deny_dir.mkdir(parents=True, exist_ok=True)
+    (deny_dir / "denylist.txt").write_text("# fixture denylist\nbanned-fixture-token\n")
+    os.environ["VENUE_DENYLIST_DIR"] = str(deny_dir)
     foundation = types.ModuleType("runner_finalize_unit.foundation")
     foundation.REPO = tmp
     foundation.RUNS = tmp / "runs"

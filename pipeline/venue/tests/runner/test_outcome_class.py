@@ -18,6 +18,7 @@ carries none.
 import json
 import sys
 import types
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
@@ -125,6 +126,20 @@ def test_unseparated_failures_fall_by_launch_evidence():
     assert classify({"state": "failed"}) == "launch"
 
 
+def _epoch(value):
+    """The foundation's epoch in miniature: a served stamp
+    → epoch seconds, else None; a naive stamp reads as UTC."""
+    if value is None:
+        return None
+    try:
+        when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.timestamp()
+
+
 def load_records(runs: Path):
     package = types.ModuleType("runner_outcome_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
@@ -134,6 +149,7 @@ def load_records(runs: Path):
     foundation.RUNS = runs
     foundation.VENUE = "test-venue"
     foundation.now = lambda: STARTED
+    foundation.epoch = _epoch
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     sys.modules["runner_outcome_unit.foundation"] = foundation
     load_module("runner_outcome_unit.outcome", REPO / "sync" / "runner" / "outcome.py", register=True)
@@ -153,7 +169,11 @@ def test_writer_stamps_terminal_records_only(tmp_path):
     assert "outcome_class" not in on_disk
 
     # A resume sheds the prior attempt's class with its state.
-    rec.update(state="starting")
+    # The re-drive lands on production's resume form (dispatch's
+    # fresh birth record): a new record carrying the resumed
+    # stamp and none of the terminal pair — the write layer
+    # refuses any other form over a standing terminal record.
+    rec = {"run_id": rec["run_id"], "job": "job", "state": "starting", "started_at": STARTED, "resumed": True}
     records.save_record(rec)
     on_disk = json.loads((tmp_path / "job-20261124T054815Z.json").read_text())
     assert "outcome_class" not in on_disk

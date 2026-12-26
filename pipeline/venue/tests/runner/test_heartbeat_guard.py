@@ -483,6 +483,20 @@ def test_local_pass_supplies_the_declaration_and_stamps_the_hold(
         "actuate": va,
         "colab_actuate": types.SimpleNamespace(),
         "records": records,
+        # The entry's fresh-face probe of the target, in
+        # miniature: the command is a marker (the fake ssh
+        # answers every call with the reap line), and the
+        # parse returns the fresh face this specimen stands
+        # on — the candidate's root no longer stands in the
+        # fresh table (the root-pid-dead evidence that
+        # licenses the reap attempt; the payload's own
+        # heartbeat reading is what then holds it).
+        "sample": types.SimpleNamespace(
+            build_probe_command=lambda: "probe-command",
+            parse_sample=lambda stdout, venue, now: {
+                "jobs": [{"run_id": RUN_ID, "tree_alive": False}]
+            },
+        ),
         "sweep": sweep,
         "foundation": foundation,
     }

@@ -214,6 +214,11 @@ def load_leaf(tmp_path, colab):
     foundation.REPO = tmp_path
     foundation.colab = colab
     foundation.json_object_from_output = _json_object_from_output
+    # The transfer seam in the stub form production names:
+    # no _session_stall_detail read, so the launch-health
+    # gate reads no signal from it; the cluster bound is
+    # the real transfer's.
+    foundation.transfer = types.SimpleNamespace(HEALTH_FAILURE_CLUSTER=2)
     foundation.lease = types.SimpleNamespace(
         append_launch_outcome=lambda *a, **k: None)
     sys.modules["runner_batch_leaf.foundation"] = foundation
@@ -449,8 +454,13 @@ def test_threshold_boundary_leg(tmp_path):
     assert face.finish() is None
     assert len(transfer_calls) == 1
     assert funnel.exec_calls == 2 and funnel.upload_calls == 1
-    assert journal == [{"stage": "probe", "ok": True, "detail": "at.bin"},
-                       {"stage": "upload", "ok": True, "detail": "over.bin"}]
+    # The journal order is the production face's: the
+    # transfer leg journals its upload outcome as it lands,
+    # while the batched leg's probe outcome journals at the
+    # face's post read (finish) — the deferred verify's
+    # outcome is not known, or journaled, before then.
+    assert journal == [{"stage": "upload", "ok": True, "detail": "over.bin"},
+                       {"stage": "probe", "ok": True, "detail": "at.bin"}]
 
 
 # --- window_batch: the pricing and its exclusions ------------------------
@@ -576,7 +586,7 @@ def load_execute(repo_root: Path, calls: list):
 
     for leaf, attrs in (
         ("launch", {
-            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id: "STAMP",
+            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None: "STAMP",
             "drive_branch_window": lambda *a, **k: None,
             "ensure_run_dir": lambda session, run_id, **k: None,
             "ensure_run_subdirs": lambda session, run_id, subdirs, **k: None,
@@ -602,6 +612,11 @@ def load_execute(repo_root: Path, calls: list):
         ("records", {
             "mark_terminal": lambda rec, state, **kw: rec.update(state=state),
             "save_record": save_record,
+            # The collector's evidence save in miniature:
+            # saves through the harness's own writer and
+            # returns the record, as the real one does.
+            "save_collector_evidence": lambda rec, caller=None: (save_record(rec), rec)[1],
+            "stamp_evidence": lambda rec, leg, **kw: rec.update(evidence_leg=leg),
             "stamp_collector": lambda rec, caller: None,
             "stamp_consumption": lambda rec, note, **kw: False,
         }),

@@ -33,7 +33,7 @@ def install_partial_job(env, name):
         "(out / 'present.txt').write_text('here\\n')\n"
         "sys.exit(0)\n"
     )
-    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["present.txt", "absent.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 180}
+    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["present.txt", "absent.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 180, "footprint": {"workers": 1}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 
@@ -142,11 +142,13 @@ def test_finalize_holds_a_held_empty_pull_until_it_collects(tmp_path):
     assert held["heartbeat.log"]["bytes"] > 0, held
 
 
-def install_stray_job(env, name):
+def install_stray_job(env, name, results_route=None):
     """A bare job whose payload writes one declared output to
     its out dir and the other to its cwd root — the
     cwd-relative addressing slip behind the
-    missing-outputs specimens."""
+    missing-outputs specimens. A caller whose specimen is
+    the pull route's own face (the collection hold) names
+    it; the rest take the caller's program default."""
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():
@@ -165,7 +167,9 @@ def install_stray_job(env, name):
         "Path('stray.txt').write_text('stray\\n')\n"
         "sys.exit(0)\n"
     )
-    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["present.txt", "stray.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 180}
+    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["present.txt", "stray.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 180, "footprint": {"workers": 1}}
+    if results_route:
+        manifest["results"] = {"route": results_route}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 
@@ -224,7 +228,7 @@ def install_stale_stray_job(env, name):
         "os.utime(p, (old, old))\n"
         "sys.exit(0)\n"
     )
-    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["present.txt", "stray.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 180}
+    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["present.txt", "stray.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 180, "footprint": {"workers": 1}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 
@@ -274,7 +278,7 @@ def install_sleepy_stray_job(env, name):
         "time.sleep(120)\n"
         "sys.exit(0)\n"
     )
-    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["present.txt", "stray.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 300}
+    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["present.txt", "stray.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 300, "footprint": {"workers": 1}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 
@@ -382,7 +386,7 @@ def install_sleepy_mapped_job(env, name):
         "time.sleep(120)\n"
         "sys.exit(0)\n"
     )
-    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": [{"local": "present.txt", "remote": "/content/x/present.txt"}, {"local": "stray.txt", "remote": "/content/x/stray.txt"}], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 300}
+    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": [{"local": "present.txt", "remote": "/content/x/present.txt"}, {"local": "stray.txt", "remote": "/content/x/stray.txt"}], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 300, "footprint": {"workers": 1}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 

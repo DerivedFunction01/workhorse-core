@@ -23,15 +23,22 @@ KEEPER = ROOT / "bin" / "broker-keeper"
 _MOD = None
 
 
-def load_keeper():
+def load_keeper(fresh=False):
+    """The keeper module, cached across the file's passes:
+    _run_pass replaces the module's _ssh/_scp seams with
+    the fake venue's, so a specimen whose subject is one
+    of those seams itself loads fresh (fresh=True) and
+    gets the keeper's own seam back."""
     global _MOD
-    if _MOD is None:
+    if _MOD is None or fresh:
         spec = importlib.util.spec_from_loader(
             "broker_keeper_under_test",
             SourceFileLoader("broker_keeper_under_test", str(KEEPER)))
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        _MOD = mod
+        if not fresh:
+            _MOD = mod
+        return mod
     return _MOD
 
 
@@ -190,7 +197,7 @@ def test_unreadable_probe_retries_before_any_verdict(tmp_path):
 def test_scp_retries_once_on_failure(tmp_path, monkeypatch):
     """A ship that fails once (the banner window) and then
     lands returns True on the second attempt."""
-    mod = load_keeper()
+    mod = load_keeper(fresh=True)
     calls = []
 
     class _Proc:

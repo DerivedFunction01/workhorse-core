@@ -154,7 +154,7 @@ def _detach_smoke(env):
     return json.loads(r.stdout)
 
 
-def install_bare_job(env, name, exit_code, uploads=None):
+def install_bare_job(env, name, exit_code, uploads=None, payload_route=None):
     """Replace the fixture repo's jobs symlink with a real dir
     holding one checkpoint-less job: its payload writes its
     declared output and exits with the given code, speaking
@@ -181,6 +181,8 @@ def install_bare_job(env, name, exit_code, uploads=None):
     manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["result.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 180, "footprint": {"workers": 1}}
     if uploads:
         manifest["uploads"] = uploads
+    if payload_route:
+        manifest["payload"] = {"route": payload_route}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 

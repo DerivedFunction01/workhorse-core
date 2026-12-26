@@ -117,9 +117,16 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     foundation.epoch = _epoch
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.colab = lambda *a, **k: subprocess.CompletedProcess(a, 0, "usage", "")
+    foundation.colab_bin = lambda: "/stub/bin/colab"
+    foundation.boot_id = lambda: "bd-boot"
     foundation.lease = StubLease()
     foundation.mirror = lambda op: None
-    foundation.repo_registry = None
+    # The real foundation binds the real registry module
+    # (foundation.repo_registry = _load.sync("repo_registry"));
+    # the stub binds the same module, loaded by path — a None
+    # here reads as an unreadable registry at the fire legs.
+    foundation.repo_registry = load_module(
+        "repo_registry_bd", REPO / "sync" / "repo_registry.py")
     sys.modules["runner_bd_unit.foundation"] = foundation
 
     def acquire_session(rec, shape_id, caller, pin_session, window_floor_s, resume):
@@ -185,8 +192,16 @@ def _plant_job(repo_root: Path, name: str = JOB, manifest_over: dict | None = No
     job_dir = repo_root / "adapters" / "colab" / "jobs" / name
     job_dir.mkdir(parents=True, exist_ok=True)
     manifest = {"name": name, "venue": "colab", "script": "run.py", "uploads": [],
-                "shape": "cpu-highram", "timeout_s": 180}
+                "shape": "cpu-highram", "timeout_s": 180, "footprint": {"workers": 1},
+                "heartbeat": "hb.txt", "results": {"route": "pull"}}
     manifest.update(manifest_over or {})
+    # A None override removes the key: an envelope
+    # constituent plants with no results declaration (the
+    # grouped form's results leg is not built — a results
+    # declaration rides a solo fire only).
+    for key, value in (manifest_over or {}).items():
+        if value is None:
+            manifest.pop(key, None)
     (job_dir / "job.json").write_text(json.dumps(manifest))
     (job_dir / "run.py").write_text("print('hi')\n")
     for fname, data in (files or {}).items():
@@ -303,9 +318,9 @@ ENVELOPE_SPEC = {
 
 def _plant_envelope(repo_root: Path, spec: dict, job_b_over: dict | None = None):
     jobs = repo_root / "adapters" / "colab" / "jobs"
-    _plant_job(repo_root, "job-a", manifest_over={"uploads": ["data.txt"], "args": ["/content/data.txt"]},
+    _plant_job(repo_root, "job-a", manifest_over={"uploads": ["data.txt"], "args": ["/content/data.txt"], "results": None},
                files={"data.txt": b"payload-a"})
-    _plant_job(repo_root, "job-b", manifest_over=job_b_over or {})
+    _plant_job(repo_root, "job-b", manifest_over={"results": None, **(job_b_over or {})})
     env_dir = jobs / "test-env"
     env_dir.mkdir(parents=True, exist_ok=True)
     (env_dir / "envelope.json").write_text(json.dumps(spec))
@@ -502,13 +517,20 @@ def load_execute(repo_root: Path, uploads: list, subdir_calls: list):
     foundation.lease = StubLease()
     foundation.mirror = lambda op: None
     foundation.now = lambda: STARTED
+    foundation.json_object_from_output = _json_object_from_output
+    foundation.transfer = types.SimpleNamespace(
+        chunked_upload=lambda *a, **k: {"ok": True}, HEALTH_FAILURE_CLUSTER=2)
     sys.modules["runner_bd_exec_unit.foundation"] = foundation
     saves = []
 
     def save_record(rec):
         saves.append(json.loads(json.dumps(rec)))
 
-    def upload_one(session, src, dest_name, tag, remote_dir=None, heartbeat=None):
+    def save_collector_evidence(rec, caller=None):
+        save_record(rec)
+        return rec
+
+    def upload_one(session, src, dest_name, tag, remote_dir=None, heartbeat=None, batch=None):
         uploads.append({"src_bytes": Path(src).read_bytes(), "dest": dest_name, "remote_dir": remote_dir})
         return None
 
@@ -518,7 +540,8 @@ def load_execute(repo_root: Path, uploads: list, subdir_calls: list):
 
     for leaf, attrs in (
         ("launch", {
-            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id: "STAMP",
+            "UPLOAD_CHUNK_THRESHOLD_BYTES": 50 * 1024 * 1024,
+            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None: "STAMP",
             "drive_branch_window": lambda *a, **k: None,
             "ensure_run_dir": lambda session, run_id, **k: None,
             "ensure_run_subdirs": ensure_run_subdirs,
@@ -528,7 +551,8 @@ def load_execute(repo_root: Path, uploads: list, subdir_calls: list):
             "upload_one": upload_one,
             "upload_seed_files": lambda session, seed_ctx, run_id, **k: None,
         }),
-        ("pull", {"finalize_run": lambda *a, **k: (0, {"state": "complete"}), "pull_outputs": lambda *a: None}),
+        ("pull", {"finalize_run": lambda *a, **k: (0, {"state": "complete"}), "pull_outputs": lambda *a: None,
+                  "results_route": lambda rec: "branch" if isinstance(rec.get("results"), dict) and rec["results"].get("route") == "branch" else "pull"}),
         ("reader", {
             "_absence_grace_s": lambda: 0,
             "_launch_age_s": lambda rec: 0,
@@ -539,6 +563,8 @@ def load_execute(repo_root: Path, uploads: list, subdir_calls: list):
         ("records", {
             "mark_terminal": lambda rec, state, **kw: rec.update(state=state),
             "save_record": save_record,
+            "save_collector_evidence": save_collector_evidence,
+            "stamp_evidence": lambda rec, leg, **kw: rec.update(evidence_leg=leg),
             "stamp_collector": lambda rec, caller: None,
             "stamp_consumption": lambda rec, note, **kw: False,
         }),

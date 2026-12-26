@@ -211,8 +211,18 @@ def parse_results(job) -> "dict | None":
     declared = job.get("results")
     if not isinstance(declared, dict):
         return None
-    if declared.get("route") == "pull" and declared.get("branch") is None and declared.get("repo") is None:
-        return {"route": "pull"}
+    route = declared.get("route")
+    if route is not None:
+        # A route field standing is the pull form's
+        # claim, and it is usable only standing alone:
+        # a branch or repo beside it (or a route naming
+        # anything else) is the both-forms defect
+        # results_error names in the composed pass, and
+        # no consumer gated on that pass may see a
+        # branch declaration parsed out of it here.
+        if route == "pull" and declared.get("branch") is None and declared.get("repo") is None:
+            return {"route": "pull"}
+        return None
     branch = declared.get("branch")
     if not isinstance(branch, str) or not branch:
         return None

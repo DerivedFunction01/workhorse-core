@@ -22,6 +22,7 @@ Two shapes:
 
 import json
 import shutil
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -61,6 +62,38 @@ def write_config(root: Path) -> Path:
     (cfg_dir / "lease.json").write_text(json.dumps(fixture_config(), sort_keys=True, separators=(",", ":")))
     (cfg_dir / "callers.json").write_text(json.dumps({"callers": list(FIXTURE_CALLERS)}))
     return Path(root)
+
+
+def write_results_registry(root: Path) -> Path:
+    """The fixture's repos registry (config/repos.json): the
+    results form's standing material — a home entry whose
+    local path is the checkout root the registry's home
+    resolution climbs to from the venue root, a results
+    entry whose clone URL is a bare origin the fixture
+    itself creates beside the registry, and a program
+    default for each fixture caller, the standing form a
+    fire with no declared results resolves through."""
+    root = Path(root)
+    origin = root / "results-origin.git"
+    if not origin.exists():
+        subprocess.run(["git", "init", "--bare", "-q", str(origin)],
+                       check=True, capture_output=True)
+    entry = {"clone_url": str(origin), "dest": "fixture-results",
+             "venv": ".venv", "init": {"argv": ["init_venv.py"], "cwd": "clone"}}
+    registry = {
+        "repos": {
+            "fixture-home": {**entry, "local_path": str(root.parent.parent)},
+            "fixture-results": {**entry, "local_path": str(root / "results-home")},
+        },
+        "results_defaults": {
+            caller: {"repo": "fixture-results", "branch": f"results/{caller}"}
+            for caller in FIXTURE_CALLERS
+        },
+    }
+    cfg_dir = root / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "repos.json").write_text(json.dumps(registry, sort_keys=True))
+    return root
 
 
 def seed_rates(var: Path) -> Path:
@@ -120,6 +153,7 @@ def cli_repo(root: Path, var: Path) -> Path:
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(CHECKOUT / "adapters" / "colab" / name)
     write_config(root)
+    write_results_registry(root)
     seed_rates(var)
     return root
 

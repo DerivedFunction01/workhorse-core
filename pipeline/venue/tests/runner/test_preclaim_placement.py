@@ -59,6 +59,9 @@ MANIFEST = {
     "script": "adapters/colab/snippets/channels/shell_job.py",
     "outputs": ["verdicts.json"],
     "timeout_s": 60,
+    "footprint": {"workers": 1},
+    "heartbeat": "hb.txt",
+    "results": {"route": "pull"},
 }
 STALE_TARGET = "fable-fern-11"
 OK_TARGET = "fable-fern-12"
@@ -78,6 +81,10 @@ def load_claims(runs: Path):
     foundation.VENUE = "test-venue"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.boot_id = lambda: "test-boot"
+    foundation.colab_bin = lambda: "/stub/bin/colab"
+    foundation.lease = types.SimpleNamespace(
+        load_config=lambda repo: {},
+        resolve_caller=lambda repo, flag=None, env=None: flag if flag is not None else env)
     sys.modules["runner_preclaim_placement_unit.foundation"] = foundation
     load_module("runner_preclaim_placement_unit.records", REPO / "sync" / "runner" / "records.py", register=True)
     return load_module("runner_preclaim_placement_unit.claims", REPO / "sync" / "runner" / "claims.py", register=True)

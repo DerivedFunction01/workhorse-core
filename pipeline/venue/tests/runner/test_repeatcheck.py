@@ -27,6 +27,20 @@ sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
 
+def _epoch(value):
+    """The foundation's epoch in miniature: a served stamp
+    → epoch seconds, else None; a naive stamp reads as UTC."""
+    if value is None:
+        return None
+    try:
+        when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.timestamp()
+
+
 def _load_rc():
     package = types.ModuleType("runner_rc_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
@@ -37,6 +51,7 @@ def _load_rc():
     foundation.VENUE = "colab"
     foundation.PLATFORM_ARGV = REPO.parent / "platform" / "argv.py"
     foundation.now = lambda: datetime.now(timezone.utc).isoformat()
+    foundation.epoch = _epoch
     foundation.staged_write = lambda path, payload: Path(path).write_bytes(
         payload if isinstance(payload, bytes) else payload.encode()
     )

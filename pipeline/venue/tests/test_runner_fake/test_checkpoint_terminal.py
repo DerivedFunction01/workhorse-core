@@ -39,7 +39,7 @@ def install_checkpoint_linger_job(env, name, exit_code):
         "(out / 'result.txt').write_text('linger-result\\n')\n"
         "time.sleep(120)\n"
     )
-    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["result.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 180}
+    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["result.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 180, "footprint": {"workers": 1}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 

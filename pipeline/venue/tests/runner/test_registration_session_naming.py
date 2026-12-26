@@ -114,9 +114,15 @@ def _load(repo_root: Path, execute_calls: list, session: str):
     foundation.epoch = _epoch
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.colab = lambda *a, **k: subprocess.CompletedProcess(a, 0, "usage", "")
+    foundation.colab_bin = lambda: "/stub/bin/colab"
     foundation.lease = RegistrationLease()
     foundation.mirror = lambda op: None
-    foundation.repo_registry = None
+    # The real foundation binds the real registry module
+    # (foundation.repo_registry = _load.sync("repo_registry"));
+    # the stub binds the same module, loaded by path — a None
+    # here reads as an unreadable registry at the fire legs.
+    foundation.repo_registry = load_module(
+        "repo_registry_reg", REPO / "sync" / "repo_registry.py")
     sys.modules["runner_reg_unit.foundation"] = foundation
 
     def acquire_session(rec, shape_id, caller, pin_session, window_floor_s, resume):
@@ -159,7 +165,9 @@ def _plant_job(repo_root: Path):
     job_dir.mkdir(parents=True, exist_ok=True)
     manifest = {"name": JOB, "venue": "colab",
                 "script": f"adapters/colab/jobs/{JOB}/run.sh", "uploads": [],
-                "shape": "cpu-highram", "timeout": 180}
+                "shape": "cpu-highram", "timeout": 180,
+                "footprint": {"workers": 1}, "heartbeat": "hb.txt",
+                "results": {"route": "pull"}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     (job_dir / "run.sh").write_text("#!/bin/sh\n")
     (repo_root / "token").write_text("x")
@@ -223,8 +231,13 @@ def test_envelope_claim_registers_on_the_adopted_session_not_the_recent_lease(tm
     facts = {"name": ENVELOPE, "spec": {}, "shape_id": "cpu-highram",
              "caller": "test-caller", "timeout_s": 180,
              "constituents": [{"name": JOB}], "budget": 100, "fraction": 0.5}
-    jobs = [{"name": JOB, "script_name": "run.sh",
-             "script": b"#!/bin/sh\n", "uploads": []}]
+    # The composed per-job entry envelope_dispatch hands
+    # launch_grouped: the manifest, its declaration index,
+    # and its division's env stamps (a sole constituent
+    # carries the envelope's whole share).
+    jobs = [{"name": JOB, "index": 0, "script_name": "run.sh",
+             "script": b"#!/bin/sh\n", "job": {}, "uploads": [],
+             "stamps": {"workers": 1, "thread_share": 1, "pool_cap": 1}}]
     assert envelope.launch_grouped(facts, jobs) == 0
     assert len(execute_calls) == 1
     run_id = _only_run_id(repo_root)

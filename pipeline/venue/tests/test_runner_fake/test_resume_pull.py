@@ -43,7 +43,7 @@ def _install_gated_job(env, name, payload_source, outputs):
     job_dir = jobs_dir / name
     job_dir.mkdir(parents=True, exist_ok=True)
     (job_dir / "payload.py").write_text(payload_source)
-    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": outputs, "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 300}
+    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": outputs, "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 300, "footprint": {"workers": 1}, "results": {"route": "pull"}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 

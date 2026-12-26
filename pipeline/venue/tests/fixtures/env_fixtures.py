@@ -134,4 +134,18 @@ def runner_env(tmp_path, **extra):
     # land in the fixture, never the checkout.
     root = repo_fixture.cli_repo(tmp_path / "repo", tmp_path / "var")
     _disable_provisioning(root)
-    return dict(os.environ, HOME=str(home), TEST_REPO_ROOT=str(root), COLAB_BIN=str(FAKE), FAKE_COLAB_STATE=str(tmp_path / "fake"), VENUE_RUNNER_VAR=str(tmp_path / "var"), **FAKE_ENV_KEEPALIVE, **FAKE_ENV_GATE, **extra)
+    # The results push's session-side ssh wiring: on a real
+    # session the plant-github-key plant installs
+    # ~/.ssh/id_venue + known_hosts_venue; the fake session
+    # reads the same face under the scratch HOME, so the
+    # fixture plants the pair (the fixture origin is a local
+    # path — the wiring stands, and no ssh is ever dialed).
+    ssh_dir = home / ".ssh"
+    ssh_dir.mkdir(parents=True, exist_ok=True)
+    (ssh_dir / "id_venue").write_text("fixture-key\n")
+    (ssh_dir / "known_hosts_venue").write_text("fixture-hosts\n")
+    # A registered fixture caller claims the suite's fires:
+    # the results form resolves an unattributed fire to no
+    # program default, so the claim is part of the fixture
+    # (an explicit VENUE_CALLER in a test's extra env wins).
+    return dict(os.environ, HOME=str(home), TEST_REPO_ROOT=str(root), COLAB_BIN=str(FAKE), FAKE_COLAB_STATE=str(tmp_path / "fake"), VENUE_RUNNER_VAR=str(tmp_path / "var"), VENUE_CALLER="alpha", **FAKE_ENV_KEEPALIVE, **FAKE_ENV_GATE, **extra)

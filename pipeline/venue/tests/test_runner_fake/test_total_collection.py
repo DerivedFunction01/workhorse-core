@@ -34,7 +34,7 @@ def _install(env, name, payload, outputs, timeout=300):
     job_dir = jobs_dir / name
     job_dir.mkdir(parents=True, exist_ok=True)
     (job_dir / "payload.py").write_text(payload)
-    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": outputs, "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": timeout}
+    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": outputs, "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": timeout, "footprint": {"workers": 1}, "results": {"route": "pull"}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 

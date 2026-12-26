@@ -130,6 +130,7 @@ def _load_dispatch_package(tmp_path):
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.epoch = lambda v: datetime.fromisoformat(str(v)).timestamp() if v else None
     foundation.colab = lambda *a, **k: subprocess.CompletedProcess(a, 0, "usage ok", "")
+    foundation.colab_bin = lambda: "/stub/bin/colab"
     foundation.lease = lease
     foundation.TOKEN = tmp_path / "token"
     foundation.TOKEN.write_text("x")
@@ -169,6 +170,7 @@ def _load_dispatch_package(tmp_path):
             "pin_resolution_error": lambda *a, **k: None,
             "preflight_error": lambda *a, **k: None,
             "script_field_error": lambda job: None,
+            "script_verdict_for": lambda job: None,
             "seal_entry_for": lambda *a, **k: None,
             "sealed_module": lambda: object(),
             "staged_uploads": lambda *a, **k: [],
@@ -197,7 +199,8 @@ def _load_dispatch_package(tmp_path):
             "spawn_daemon": lambda *a, **k: (None, None),
             "stamp_takeover": lambda rec: None,
         },
-        "entry_dispatch": {"resolve_job": lambda name, trees: (None, None)},
+        "entry_dispatch": {"resolve_job": lambda name, trees: (None, None),
+                           "VenueIndeterminate": type("VenueIndeterminate", (Exception,), {})},
         "local_seal": {"open_for_dispatch": lambda *a, **k: {"error": None, "script_bytes": b"", "sealed_bytes": {}}},
         "local_union": {
             "clone_src": lambda repo: None,

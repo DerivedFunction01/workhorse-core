@@ -35,18 +35,32 @@ import shutil
 import subprocess
 import sys
 import types
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
-from module_loader import load_module  # noqa: E402
+from module_loader import evict_package, load_module  # noqa: E402
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 OTHER = "fedcba9876543210fedcba9876543210fedcba98"
 BRANCH = {"kind": "branch", "repo": "specimen-repo", "branch": "cure/x-20261123", "sha": SHA}
 PLANT_OK = json.dumps({"failed": [], "greeting": "Hi ExampleUser! You've successfully authenticated, but GitHub does not provide shell access."}) + "\n"
 PLANT_SPLIT = json.dumps({"failed": ["hosts", "greeting"], "greeting": "Host key verification failed."}) + "\n"
+
+
+def _epoch(value):
+    """The foundation's epoch in miniature: a served stamp
+    → epoch seconds, else None; a naive stamp reads as UTC."""
+    if value is None:
+        return None
+    try:
+        when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.timestamp()
 
 
 def _json_object_from_output(text):
@@ -61,7 +75,9 @@ class ScriptedColab:
     """Uploads land unless upload_rc says otherwise; exec
     outcomes follow the script: ("probe",) renders the
     verify probe's own output for the fixture base_clone.sh,
-    ("stdout", text) returns text, ("timeout",) raises."""
+    ("absent",) renders the probe's output for an empty
+    slot (size and hash both null), ("stdout", text)
+    returns text, ("timeout",) raises."""
 
     def __init__(self, script, probe_file, upload_rc=0):
         self.script = list(script)
@@ -83,17 +99,26 @@ class ScriptedColab:
             data = self.probe_file.read_bytes()
             body = json.dumps({"size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
             return subprocess.CompletedProcess(argv, 0, body + "\n", "")
+        if outcome[0] == "absent":
+            body = json.dumps({"size": None, "sha256": None})
+            return subprocess.CompletedProcess(argv, 0, body + "\n", "")
         if outcome[0] == "stdout":
             return subprocess.CompletedProcess(argv, 0, outcome[1], "")
         raise AssertionError(outcome)
 
 
 def load_launch(tmp_path, colab):
+    evict_package("runner_branch_unit")
     package = types.ModuleType("runner_branch_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_branch_unit"] = package
     foundation = types.ModuleType("runner_branch_unit.foundation")
     foundation.REPO = tmp_path
+    foundation.RUNS = tmp_path / "runs"
+    foundation.VENUE = "test-venue"
+    foundation.now = lambda: "2026-11-23T00:00:00+00:00"
+    foundation.epoch = _epoch
+    foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.PLATFORM_ARGV = tmp_path / "argv.py"
     foundation.colab = colab
     foundation.json_object_from_output = _json_object_from_output
@@ -258,12 +283,12 @@ def test_prepare_branch_refuses_a_fetch_that_never_lands(tmp_path):
 
 def test_prepare_branch_refuses_when_the_substrate_upload_fails(tmp_path):
     src = make_base_clone(tmp_path)
-    colab = ScriptedColab([("stdout", PLANT_OK)], src, upload_rc=1)
+    colab = ScriptedColab([("stdout", PLANT_OK), ("absent",)], src, upload_rc=1)
     launch, _foundation, _journal = load_launch(tmp_path, colab)
     err, info = launch.prepare_branch("sess", BRANCH, "https://example.invalid/r.git", "specimen-repo", "run-4")
     assert err is not None and "base_clone.sh upload" in err
     assert info == {}
-    assert colab.exec_calls == 1  # the plant probe only; the clone never runs
+    assert colab.exec_calls == 2  # the plant probe and the upload's pre-probe; the clone never runs
 
 
 # --- the plant verification (plant cure) ---
