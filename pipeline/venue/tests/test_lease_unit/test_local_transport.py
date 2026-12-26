@@ -650,3 +650,90 @@ def test_public_control_a_general_route_refusal_is_the_definite_death(repo, monk
 
     monkeypatch.setattr(lv, "_connect_verdict", fake)
     assert rp.public_control_verdict(STALE_TAILNET) == "refused"
+
+
+# --- the funnel leg ---------------------------------------------------
+# The second route's pricing: the endpoint comes from the
+# target's funnel pin (instance state), the credentials
+# are priced in their general form, and the verdicts are
+# the leg's own — an unconfigured target is a
+# configuration fact, never a fault.
+
+
+def _funnel_target(tmp_path, pin, funnel_text="FUNNEL_HOST=funnel.invalid\nFUNNEL_PORT=10000\n"):
+    fpin = tmp_path / "funnel.env"
+    fpin.write_text(funnel_text)
+    target = _fwd_target(pin)
+    target["funnel_pin"] = str(fpin)
+    return target
+
+
+def test_funnel_endpoint_parses_the_pin(repo, tmp_path):
+    rp = _route_pricing()
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+    target = _funnel_target(tmp_path, pin)
+    assert rp.funnel_endpoint(target) == ("funnel.invalid", 10000)
+
+
+def test_funnel_verdict_unconfigured_without_a_funnel_pin(repo, tmp_path):
+    rp = _route_pricing()
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+    assert rp.funnel_verdict(_fwd_target(pin), env={}) == "unconfigured"
+
+
+def test_funnel_verdict_unconfigured_when_the_pin_names_no_endpoint(repo, tmp_path):
+    rp = _route_pricing()
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+    target = _funnel_target(tmp_path, pin, funnel_text="FUNNEL_HOST=\n")
+    assert rp.funnel_verdict(target, env={}) == "unconfigured"
+
+
+def test_funnel_verdict_established_prices_the_offered_credential(repo, tmp_path, monkeypatch):
+    rp = _route_pricing()
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+    seen = []
+
+    def fake(candidate, endpoint):
+        seen.append(candidate)
+        return "established"
+
+    monkeypatch.setattr(rp, "_funnel_once", fake)
+    target = _funnel_target(tmp_path, pin)
+    assert rp.funnel_verdict(target, env={"HTTPS_PROXY": CAND_PORTED}) == "established"
+    assert seen[0] == CAND_PORTED
+
+
+def test_funnel_verdict_prices_the_pin_in_its_general_form(repo, tmp_path, monkeypatch):
+    """The pin stores the tailnet-rewritten form (port
+    3130), which silently closes public destinations: a
+    caller with no offered credential (the scheduler's
+    shells) still prices the funnel leg, on the general
+    port's rewrite of the pin's value."""
+    rp = _route_pricing()
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE_TAILNET}\n")
+    seen = []
+
+    def fake(candidate, endpoint):
+        seen.append(candidate)
+        return "established"
+
+    monkeypatch.setattr(rp, "_funnel_once", fake)
+    target = _funnel_target(tmp_path, pin)
+    assert rp.funnel_verdict(target, env={}) == "established"
+    assert seen and all(":3128" in c for c in seen)
+
+
+def test_funnel_verdict_refused_only_when_every_candidate_is_refused(repo, tmp_path, monkeypatch):
+    rp = _route_pricing()
+    pin = tmp_path / "pin.env"
+    pin.write_text(f"HTTPS_PROXY={STALE}\n")
+    target = _funnel_target(tmp_path, pin)
+    monkeypatch.setattr(rp, "_funnel_once", lambda candidate, endpoint: "refused")
+    assert rp.funnel_verdict(target, env={"HTTPS_PROXY": CAND_PORTED}) == "refused"
+    monkeypatch.setattr(rp, "_funnel_once", lambda candidate, endpoint: "inconclusive")
+    assert rp.funnel_verdict(target, env={"HTTPS_PROXY": CAND_PORTED}) == "inconclusive"
