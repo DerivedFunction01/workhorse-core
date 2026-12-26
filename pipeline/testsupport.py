@@ -99,10 +99,11 @@ def reap_stale(root: Path | None = None) -> list[Path]:
         stamp = child / _STAMP
         try:
             age = now - child.stat().st_mtime
+            stamped = stamp.is_file()
         except OSError:
             continue
         if age > _MAX_AGE_SECONDS or (
-                stamp.is_file() and _owner_dead(stamp)):
+                stamped and _owner_dead(stamp)):
             shutil.rmtree(child, ignore_errors=True)
             if not child.exists():
                 removed.append(child)

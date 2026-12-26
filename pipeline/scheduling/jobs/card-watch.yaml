@@ -21,6 +21,7 @@ report:
   fail_patterns:
     - CARD_WATCH_DEFECT
 state_paths:
+  - ${REPO}/state/connector-bridge
   - ${REPO}/ops-tokens/card-watch.token
 classification: 'fixed command (one Python script): each pass builds the bridged card source under the dedicated read-only caller (card-watch, read scope only, token read from its token file at call time), hands source and clock to the registry watcher core, and branches only on the core''s enumerable outcome — exit 0 pass complete (silent), exit 3 source-stale non-run (no watcher state touched, never read as zero cards), exit 4 partial history; the core decides when a pass speaks and its line is relayed verbatim, a line carrying CARD_WATCH_DEFECT on an otherwise-normal exit is a failure by report rule (the repeated-source-stale escalation rides that marker), and a missing or nonconforming core exits 5 as a failure. Speaking is fully determined by those branches; the adapter judges no card content, holds no approve or deny capability, and writes no runtime decision.'
 lifetime: permanent

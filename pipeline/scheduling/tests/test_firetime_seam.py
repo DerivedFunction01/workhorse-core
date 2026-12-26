@@ -301,7 +301,7 @@ class EngineFireTests(unittest.TestCase):
 
     def test_saved_tiers_govern_the_next_fire(self):
         root = testsupport.scratch_dir(root=os.path.expanduser("~"))
-        self.addCleanup(testsupport.release, root)
+        self.addCleanup(shutil.rmtree, root, True)
         values, _sources = make_home(root)
         clock = Clock(T0)
         shutil.copy(os.path.join(PKG_ROOT, "ops", "watches", "storage_watch.py"),
@@ -350,8 +350,8 @@ class EngineFireTests(unittest.TestCase):
                                   extra=block))
         env = {
             "STORAGE_WATCH_STATE_DIR": os.path.join(root, "watch-state"),
-            "STORAGE_WATCH_HOME_PATH": root,
-            "STORAGE_WATCH_TMP_PATH": root,
+            "STORAGE_WATCH_HOME_PATH": str(root),
+            "STORAGE_WATCH_TMP_PATH": str(root),
             "STORAGE_WATCH_STORES": "",
             "STORAGE_WATCH_FREE_BYTES": str(free_gb * GB),
             "STORAGE_WATCH_TRASH_DIR": os.path.join(root, "trash"),

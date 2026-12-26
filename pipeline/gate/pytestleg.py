@@ -12,10 +12,35 @@ resolved test files, the unittest leg's form; an empty
 resolution is the no-tests-affected green."""
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
 from . import venvbuild
+
+
+def _scratch_env(pkg) -> dict | None:
+    """The pytest child's environment when the caller's
+    TMPDIR leaves scratch on the default tmpfs (unset,
+    or rooted at /tmp): pytest's basetemp follows TMPDIR,
+    and a bare-shell gate fire would plant the suite's
+    whole basetemp mass on the small system tmpfs. The
+    pin routes it to the package's own var scratch —
+    the suite-venv's home — so the prescription lives
+    in the gate, not in the caller's shell. A caller
+    TMPDIR rooted anywhere else is respected as-is
+    (None: inherit)."""
+    tmpdir = os.environ.get("TMPDIR")
+    if tmpdir:
+        resolved = os.path.abspath(tmpdir)
+        if resolved != "/tmp" and not resolved.startswith(
+                "/tmp" + os.sep):
+            return None
+    scratch = pkg.root / "var" / "tmp"
+    scratch.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env["TMPDIR"] = str(scratch)
+    return env
 
 
 def _suite_venv(pkg, suite: dict) -> str | None:
@@ -81,4 +106,4 @@ def run_pytest(pkg, leg: dict, targeted_files,
             else:
                 expanded.append(item)
         argv = expanded
-    return run_argv(argv, pkg.root)
+    return run_argv(argv, pkg.root, _scratch_env(pkg))
