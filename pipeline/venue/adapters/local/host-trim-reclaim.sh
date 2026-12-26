@@ -544,22 +544,44 @@ self_update() {
 }
 
 # --- the funnel leg's resolution -----------------------
-# The funnel leg calls the node's Tailscale CLI inside
-# a WSL distro, but neither the distro nor the binary's
-# home is fixed: the leg's exec context carries a
-# minimal PATH, and the node may live in any of the
-# host's distros. Resolution walks the manual diagnosis
-# in script form, per distro: the install locations, a
-# login shell's PATH, the running daemon's own
-# directory (the CLI ships beside tailscaled), the
-# service's exec line, and a bounded find. The probe's
-# findings ride the leg's FUNNEL line, so a miss is
-# evidence, not a guess.
+# The funnel leg calls the node's Tailscale CLI wherever
+# the node lives. Resolution walks the manual diagnosis
+# in script form, in its order: first the venue stack's
+# own sidecar container (the template's form: the
+# tailscale service owns the node's identity and shares
+# its network namespace with the workspace service, so
+# the CLI stands at `docker exec agent-tailscale
+# tailscale` in the stack's distro), then the WSL
+# distros, whose binary home is not fixed: the leg's
+# exec context carries a minimal PATH, and the node may
+# live in any of the host's distros — per distro, the
+# install locations, a login shell's PATH, the running
+# daemon's own directory (the CLI ships beside
+# tailscaled), the service's exec line, and a bounded
+# find. The probe's findings ride the leg's FUNNEL line,
+# so a miss is evidence, not a guess.
 FUNNEL_D=""
 FUNNEL_TS=""
+FUNNEL_CONTAINER=""
 FUNNEL_MARKS=""
 FUNNEL_SVC=""
 FUNNEL_DAEMON=""
+
+# funnel_try_container: the stack's sidecar container.
+# Sets FUNNEL_D (the stack's distro, the exec's route
+# in) / FUNNEL_TS / FUNNEL_CONTAINER on a hit.
+funnel_try_container() {
+  FUNNEL_CONTAINER=""
+  local d; d=$(distro)
+  [ -n "$d" ] || return 1
+  if timeout 20 wsl.exe -d "$d" -- docker exec agent-tailscale tailscale status >/dev/null 2>&1; then
+    FUNNEL_D="$d"
+    FUNNEL_TS="tailscale"
+    FUNNEL_CONTAINER="agent-tailscale"
+    return 0
+  fi
+  return 1
+}
 
 # funnel_cli_beside <tailscaled path>: echoes the CLI
 # path standing beside a tailscaled binary, or nothing.
@@ -615,15 +637,22 @@ funnel_try_distro() {
   return 1
 }
 
-# funnel_resolve: the stack's distro first, then every
-# other user distro; sets FUNNEL_D / FUNNEL_TS on a hit
-# and FUNNEL_MARKS with the per-distro miss marks.
+# funnel_resolve: the sidecar container first, then the
+# stack's distro and every other user distro; sets
+# FUNNEL_D / FUNNEL_TS (and FUNNEL_CONTAINER on a
+# container hit) on a hit and FUNNEL_MARKS with the
+# per-place miss marks.
 funnel_resolve() {
   FUNNEL_D=""
   FUNNEL_TS=""
+  FUNNEL_CONTAINER=""
   FUNNEL_MARKS=""
   FUNNEL_SVC=""
   FUNNEL_DAEMON=""
+  if funnel_try_container; then
+    return 0
+  fi
+  FUNNEL_MARKS="container:miss"
   local first; first=$(distro)
   local list; list=$(wsl.exe -l -q 2>/dev/null | tr -d '\0\r' | grep -v '^docker-desktop' | grep -v '^$' || true)
   local ordered="$first" d

@@ -375,7 +375,7 @@ stack_face() {
 funnel_leg() {
   # The funnel route's host-side leg
   # (docs/funnel-transport.md): the venue SSH endpoint
-  # published on the distro node's public ts.net name, so
+  # published on the node's public ts.net name, so
   # the runner's second route stands whenever the stack
   # does. Inert unless the config turns it on. The pass
   # prices the standing publication from the node's own
@@ -394,9 +394,10 @@ funnel_leg() {
   FUNNEL_BACKEND=$(cfg FUNNEL_BACKEND 127.0.0.1:22)
   [ "$FUNNEL" = "on" ] || return 0
   # Resolution is the sourced part's funnel_resolve:
-  # the stack's distro first, then every other user
-  # distro, each probed at its install locations, its
-  # login shell, its running daemon's directory, its
+  # the stack's sidecar container first (the template's
+  # node form), then the stack's distro and every other
+  # user distro, each probed at its install locations,
+  # its login shell, its running daemon's directory, its
   # service exec line, and a bounded find. A total miss
   # logs the probe's findings as the pass's evidence.
   if ! funnel_resolve; then
@@ -404,15 +405,29 @@ funnel_leg() {
     return 0
   fi
   local d="$FUNNEL_D"
-  local ts="$FUNNEL_TS"
-  local status; status=$(timeout 30 wsl.exe -d "$d" -- "$ts" funnel status 2>/dev/null || true)
+  local status; status=$(funnel_ts 30 funnel status 2>/dev/null || true)
   if printf '%s' "$status" | grep -q "$FUNNEL_PORT"; then
-    local dns; dns=$(timeout 30 wsl.exe -d "$d" -- "$ts" status --json 2>/dev/null | grep -oP '"DNSName": *"\K[^"]+' | head -1)
-    log "INFO FUNNEL state=up port=$FUNNEL_PORT name=${dns%.} distro=$d"
+    local dns; dns=$(funnel_ts 30 status --json 2>/dev/null | grep -oP '"DNSName": *"\K[^"]+' | head -1)
+    log "INFO FUNNEL state=up port=$FUNNEL_PORT name=${dns%.} distro=$d${FUNNEL_CONTAINER:+ container=$FUNNEL_CONTAINER}"
     return 0
   fi
-  local out; out=$(timeout 60 wsl.exe -d "$d" -- "$ts" funnel --bg --tls-terminated-tcp="$FUNNEL_PORT" "tcp://$FUNNEL_BACKEND" 2>&1 || true)
+  local out; out=$(funnel_ts 60 funnel --bg --tls-terminated-tcp="$FUNNEL_PORT" "tcp://$FUNNEL_BACKEND" 2>&1 || true)
   log "WARN FUNNEL state=republished port=$FUNNEL_PORT detail=$(printf '%s' "$out" | tail -1)"
+}
+
+# funnel_ts <timeout_s> <tailscale args...>: run the
+# node's Tailscale CLI wherever funnel_resolve found
+# it — inside the sidecar container when the node
+# lives there (its backend address is the shared
+# network namespace's own loopback), else the binary
+# the distro probe resolved.
+funnel_ts() {
+  local t="$1"; shift
+  if [ -n "${FUNNEL_CONTAINER:-}" ]; then
+    timeout "$t" wsl.exe -d "$FUNNEL_D" -- docker exec "$FUNNEL_CONTAINER" tailscale "$@"
+  else
+    timeout "$t" wsl.exe -d "$FUNNEL_D" -- "$FUNNEL_TS" "$@"
+  fi
 }
 
 # The act family (stack start, archive load,
