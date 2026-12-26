@@ -543,3 +543,108 @@ self_update() {
   fi
 }
 
+# --- the funnel leg's resolution -----------------------
+# The funnel leg calls the node's Tailscale CLI inside
+# a WSL distro, but neither the distro nor the binary's
+# home is fixed: the leg's exec context carries a
+# minimal PATH, and the node may live in any of the
+# host's distros. Resolution walks the manual diagnosis
+# in script form, per distro: the install locations, a
+# login shell's PATH, the running daemon's own
+# directory (the CLI ships beside tailscaled), the
+# service's exec line, and a bounded find. The probe's
+# findings ride the leg's FUNNEL line, so a miss is
+# evidence, not a guess.
+FUNNEL_D=""
+FUNNEL_TS=""
+FUNNEL_MARKS=""
+FUNNEL_SVC=""
+FUNNEL_DAEMON=""
+
+# funnel_cli_beside <tailscaled path>: echoes the CLI
+# path standing beside a tailscaled binary, or nothing.
+funnel_cli_beside() {
+  case "${1##*/}" in
+    tailscaled) printf '%s' "${1%d}" ;;
+  esac
+}
+
+# funnel_try_distro <distro>: sets FUNNEL_TS on a hit.
+funnel_try_distro() {
+  local dd="$1" p v args daemon svc svcbin cand found
+  FUNNEL_TS=""
+  for p in /usr/bin/tailscale /usr/local/bin/tailscale /snap/bin/tailscale; do
+    if timeout 20 wsl.exe -d "$dd" -- test -x "$p" 2>/dev/null; then
+      FUNNEL_TS="$p"
+      return 0
+    fi
+  done
+  v=$(timeout 20 wsl.exe -d "$dd" -- bash -lc 'command -v tailscale' 2>/dev/null || true)
+  if [ -n "$v" ]; then
+    FUNNEL_TS="$v"
+    return 0
+  fi
+  args=$(timeout 20 wsl.exe -d "$dd" -- ps -eo args 2>/dev/null | grep -m 1 '[t]ailscaled' || true)
+  daemon=$(printf '%s' "$args" | awk '{print $1}')
+  if [ -n "$daemon" ]; then
+    FUNNEL_DAEMON="$daemon"
+    cand=$(funnel_cli_beside "$daemon")
+    if [ -n "$cand" ] && timeout 20 wsl.exe -d "$dd" -- test -x "$cand" 2>/dev/null; then
+      FUNNEL_TS="$cand"
+      return 0
+    fi
+  fi
+  svc=$(timeout 20 wsl.exe -d "$dd" -- systemctl show tailscaled -p ExecStart --value 2>/dev/null || true)
+  svcbin=$(printf '%s' "$svc" | grep -oP 'path=\K[^ ;}]+' | head -1)
+  if [ -z "$svcbin" ]; then
+    svcbin=$(printf '%s' "$svc" | awk '{print $1}')
+  fi
+  if [ -n "$svcbin" ]; then
+    FUNNEL_SVC="$svcbin"
+    cand=$(funnel_cli_beside "$svcbin")
+    if [ -n "$cand" ] && timeout 20 wsl.exe -d "$dd" -- test -x "$cand" 2>/dev/null; then
+      FUNNEL_TS="$cand"
+      return 0
+    fi
+  fi
+  found=$(timeout 30 wsl.exe -d "$dd" -- find /usr /opt /snap /home -maxdepth 5 -name tailscale -type f 2>/dev/null | head -1 || true)
+  if [ -n "$found" ]; then
+    FUNNEL_TS="$found"
+    return 0
+  fi
+  return 1
+}
+
+# funnel_resolve: the stack's distro first, then every
+# other user distro; sets FUNNEL_D / FUNNEL_TS on a hit
+# and FUNNEL_MARKS with the per-distro miss marks.
+funnel_resolve() {
+  FUNNEL_D=""
+  FUNNEL_TS=""
+  FUNNEL_MARKS=""
+  FUNNEL_SVC=""
+  FUNNEL_DAEMON=""
+  local first; first=$(distro)
+  local list; list=$(wsl.exe -l -q 2>/dev/null | tr -d '\0\r' | grep -v '^docker-desktop' | grep -v '^$' || true)
+  local ordered="$first" d
+  while IFS= read -r d; do
+    if [ -n "$d" ] && [ "$d" != "$first" ]; then
+      ordered="$ordered
+$d"
+    fi
+  done <<EOF2
+$list
+EOF2
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    if funnel_try_distro "$d"; then
+      FUNNEL_D="$d"
+      return 0
+    fi
+    FUNNEL_MARKS="${FUNNEL_MARKS:+$FUNNEL_MARKS,}$d:miss"
+  done <<EOF2
+$ordered
+EOF2
+  return 1
+}
+
