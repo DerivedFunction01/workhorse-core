@@ -47,6 +47,19 @@
 #      after the repair verb acted on the supervised unit — this
 #      ladder starts nothing outside the unit, so an answering
 #      port is the unit's own process by construction.
+#  10. Dead-vs-loaded classification before the ladder: a failed
+#      probe is not a death certificate. Before any repair verb,
+#      the ladder classifies the unit's process: dead (no live
+#      MainPID) or wedged (alive, but the server's own activity
+#      record — the newest event stamp in its state database —
+#      neither advances across the sample window nor stands
+#      inside the fresh window) goes to the ladder; alive with
+#      advancing or fresh activity is LOADED, not dead — the
+#      probe starved, the server did not. A loaded verdict exits
+#      0, spends no episode, and restarts nothing: a restart's
+#      cgroup stop would SIGTERM every in-flight job the loaded
+#      server is carrying, which is the harm this rung exists to
+#      prevent. The keeper's next poll re-classifies.
 #
 # Exit 0: server healthy (or restored and verified). A healthy
 #         server with an unrepairable-right-now unit (render or
@@ -61,7 +74,9 @@
 # files). Test/drill seams (env): SCHEDULER_ROOT, SCHEDULER_UNIT_DIR,
 # SCHEDULER_SYSTEMCTL, SCHEDULER_CURL, SCHEDULER_SED,
 # SCHEDULER_HEALTH_URL, SCHEDULER_POLL_SECS, SCHEDULER_FRESH_POLL_SECS,
-# SCHEDULER_PROBE_SECS, SCHEDULER_PROBE_BUDGET_SECS.
+# SCHEDULER_PROBE_SECS, SCHEDULER_PROBE_BUDGET_SECS,
+# SCHEDULER_LOADED_SAMPLE_SECS, SCHEDULER_LOADED_FRESH_SECS,
+# SCHEDULER_DB.
 set -uo pipefail
 
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/paths.sh"
@@ -88,6 +103,9 @@ POLL_SECS="${SCHEDULER_POLL_SECS:-60}"
 FRESH_POLL_SECS="${SCHEDULER_FRESH_POLL_SECS:-180}"
 PROBE_SECS="${SCHEDULER_PROBE_SECS:-5}"
 PROBE_BUDGET_SECS="${SCHEDULER_PROBE_BUDGET_SECS:-8}"
+LOADED_SAMPLE_SECS="${SCHEDULER_LOADED_SAMPLE_SECS:-20}"
+LOADED_FRESH_SECS="${SCHEDULER_LOADED_FRESH_SECS:-180}"
+DB_FILE="${SCHEDULER_DB:-$ROOT/state/scheduler.db}"
 STATE_DIR="$ROOT/state"
 EPISODE_FILE="$STATE_DIR/keeper-episode"
 TEMPLATE="$ROOT/ops/server-care/scheduler-server.service.tmpl"
@@ -116,6 +134,58 @@ healthy() {
   # process cannot stall the ladder.
   timeout -s KILL "$PROBE_BUDGET_SECS" "$CURL" --fail --silent \
     --max-time "$PROBE_SECS" "$HEALTH_URL" >/dev/null 2>&1
+}
+
+# Rung 10: the dead-vs-loaded classification. The unit's MainPID
+# is the process evidence; the newest event stamp in the server's
+# state database is its activity evidence — written by the firing
+# loop itself, so it advances only while the loop truly turns.
+server_pid() {
+  "$SYSTEMCTL" show --property=MainPID --value "$UNIT_NAME" 2>/dev/null || echo 0
+}
+
+pid_alive() {
+  local pid="$1"
+  [[ "$pid" =~ ^[0-9]+$ ]] && (( pid > 0 )) && kill -0 "$pid" 2>/dev/null
+}
+
+latest_activity() {
+  python3 -c '
+import sqlite3, sys
+try:
+    db = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
+    row = db.execute("select max(ts_epoch) from events").fetchone()
+    if row and row[0] is not None:
+        print(row[0])
+except Exception:
+    pass
+' "$DB_FILE" 2>/dev/null
+}
+
+# Returns 0 when the server is loaded (alive, activity advancing
+# or fresh, or the probe recovered inside the sample window);
+# 1 when it reads dead or wedged and the ladder should run.
+server_loaded() {
+  local pid a b now
+  pid="$(server_pid)"
+  pid_alive "$pid" || return 1
+  a="$(latest_activity)"
+  sleep "$LOADED_SAMPLE_SECS"
+  if healthy; then
+    return 0
+  fi
+  b="$(latest_activity)"
+  if [[ -n "$a" && -n "$b" ]] && \
+     awk -v a="$a" -v b="$b" 'BEGIN { exit !(b > a) }'; then
+    return 0
+  fi
+  now="$(date +%s)"
+  if [[ -n "$b" ]] && \
+     awk -v b="$b" -v now="$now" -v fresh="$LOADED_FRESH_SECS" \
+       'BEGIN { exit !(now - b < fresh) }'; then
+    return 0
+  fi
+  return 1
 }
 
 render_unit() {
@@ -206,6 +276,16 @@ if healthy; then
       ;;
   esac
   rm -f "$EPISODE_FILE"
+  exit 0
+fi
+
+# The probe failed. Rung 10 classifies before the ladder: an
+# alive server whose activity advances is loaded, not dead, and
+# restarting it would SIGTERM the in-flight jobs it carries.
+# Loaded exits 0 and spends no episode; the keeper re-classifies
+# on its next poll.
+if server_loaded; then
+  echo "watchdog: server process alive and its activity record is advancing — loaded, not dead; no restart, no episode spent"
   exit 0
 fi
 

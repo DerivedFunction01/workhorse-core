@@ -301,6 +301,17 @@ class Engine:
                 stdout_tail=result.stdout_tail[-500:], stderr_tail=result.stderr_tail[-500:],
             )
             self._apply_report_rules(entry, due, result)
+            if result.detached and result.proc is not None:
+                # Trusted timeout (EC-5): the record above is
+                # terminal, but the process lives on detached.
+                # Hold this execution thread on the handle —
+                # unsignalled, unbounded — so _running keeps
+                # naming the job and its later points skip as
+                # overlap (EC-1) until the process exits itself.
+                try:
+                    result.proc.wait()
+                except (OSError, ValueError):
+                    pass
         finally:
             with self._lock:
                 self._running.pop(entry.id, None)

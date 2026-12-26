@@ -1,5 +1,6 @@
 import os
 import tempfile
+import time
 import unittest
 
 from server import registry
@@ -136,7 +137,7 @@ class EngineTests(EngineCase):
         self.assertEqual(self.ledger(engine, "refire", "job-a"), [])
 
     def test_ec5_timeout_isolated(self):
-        slow = write_script(self.tmp, "slow.py", "import time\ntime.sleep(10)\n")
+        slow = write_script(self.tmp, "slow.py", "import time\ntime.sleep(4)\n")
         script_b, marker_b = self.marker_script("b")
         write_entry(self.tmp, "job-a", scripted_yaml("job-a", slow, timeout=1))
         write_entry(self.tmp, "job-b", scripted_yaml("job-b", script_b))
@@ -147,6 +148,49 @@ class EngineTests(EngineCase):
         self.assertEqual(runs["job-a"]["status"], "timeout")
         self.assertEqual(runs["job-b"]["status"], "ok")
         self.assertEqual(self.count(marker_b), 1)
+
+    def test_ec5_timeout_detaches_trusted_run(self):
+        # Trusted class: a registry job that exceeds its budget is
+        # recorded as a timeout and DETACHED, never signalled. The
+        # record closes at the timeout with no exit code; the
+        # escalation detail carries the pid and the detached flag;
+        # and the engine still holds the job as running, so its
+        # next point skips as overlap while the process lives.
+        slow = write_script(self.tmp, "slow.py", "import time\ntime.sleep(6)\n")
+        script_b, marker_b = self.marker_script("b")
+        write_entry(self.tmp, "job-a", scripted_yaml("job-a", slow, timeout=1))
+        write_entry(self.tmp, "job-b", scripted_yaml("job-b", script_b))
+        engine = self.engine(inline=False)
+        self.clock.advance(minutes=6)
+        engine.tick()
+        runs = {}
+        for _ in range(75):
+            runs = {r["job_id"]: r for r in self.ledger(engine, "run")}
+            if "job-a" in runs:
+                break
+            time.sleep(0.2)
+        self.assertIn("job-a", runs)
+        self.assertEqual(runs["job-a"]["status"], "timeout")
+        self.assertIsNone(runs["job-a"]["exit_code"])
+        pings = [p for p in engine.outbox.pending()
+                 if p["job_id"] == "job-a"]
+        self.assertEqual(len(pings), 1)
+        self.assertTrue(pings[0]["detail"]["detached"])
+        self.assertGreater(pings[0]["detail"]["pid"], 0)
+        self.assertIn("job-a", engine.health_data()["running"])
+        # The detached process is still alive: job-a's next point
+        # skips as overlap, while job-b fires again on cadence.
+        self.clock.advance(minutes=5)
+        engine.tick()
+        skips = self.ledger(engine, "skipped_overlap", "job-a")
+        self.assertEqual(len(skips), 1)
+        for _ in range(50):
+            if self.count(marker_b) >= 2:
+                break
+            time.sleep(0.2)
+        self.assertEqual(self.count(marker_b), 2)
+        engine.wait_idle(timeout=10)
+        self.assertNotIn("job-a", engine.health_data()["running"])
 
     def test_ec7_fail_pattern(self):
         script = write_script(self.tmp, "fp.py", "print('verify-failed on item 3')\n")
