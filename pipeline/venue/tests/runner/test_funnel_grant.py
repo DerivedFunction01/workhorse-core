@@ -132,6 +132,9 @@ def test_insert_is_idempotent_by_construction():
 # --- the API walk -----------------------------------------------------------
 
 
+ADDRS = ["100.64.0.1", "100.64.0.2"]
+
+
 class FakeAPI:
     def __init__(self, policy_text, validate=(200, ""), write_status=200):
         self.policy = policy_text
@@ -141,6 +144,12 @@ class FakeAPI:
 
     def __call__(self, key, method, path, body=None, headers=None):
         self.calls.append((method, path, body, headers or {}))
+        if method == "GET" and path.endswith("/devices"):
+            devices = [{"name": "%s.example.ts.net" % name,
+                        "hostname": name,
+                        "addresses": [addr, "fd7a:115c:a1e0::1"]}
+                       for name, addr in zip(NODES, ADDRS)]
+            return 200, {}, json.dumps({"devices": devices})
         if method == "GET":
             # The API's own casing for the header is
             # "Etag": the read prices it case-insensitively.
@@ -166,10 +175,10 @@ def run_main(monkeypatch, tmp_path, mod, api, argv):
 
 def test_check_on_a_standing_grant_only_reads(monkeypatch, tmp_path, capsys):
     mod = load_mod()
-    standing = mod.insert_grant(DEFAULT_POLICY, NODES)
+    standing = mod.insert_grant(DEFAULT_POLICY, ADDRS)
     api = FakeAPI(standing)
     assert run_main(monkeypatch, tmp_path, mod, api, ["--check"]) == 0
-    assert [c[0] for c in api.calls] == ["GET"]
+    assert [c[0] for c in api.calls] == ["GET", "GET"]
     assert json.loads(capsys.readouterr().out)["grant"] == "standing"
 
 
@@ -177,7 +186,7 @@ def test_check_on_an_absent_grant_writes_nothing(monkeypatch, tmp_path, capsys):
     mod = load_mod()
     api = FakeAPI(DEFAULT_POLICY)
     assert run_main(monkeypatch, tmp_path, mod, api, ["--check"]) == 2
-    assert [c[0] for c in api.calls] == ["GET"]
+    assert [c[0] for c in api.calls] == ["GET", "GET"]
     assert json.loads(capsys.readouterr().out)["grant"] == "absent"
 
 
@@ -187,13 +196,16 @@ def test_apply_writes_the_validated_candidate_under_the_reads_etag(
     api = FakeAPI(DEFAULT_POLICY)
     assert run_main(monkeypatch, tmp_path, mod, api, ["--apply"]) == 0
     methods = [(c[0], c[1]) for c in api.calls]
-    assert methods == [("GET", "/tailnet/-/acl"),
+    assert methods == [("GET", "/tailnet/-/devices"),
+                       ("GET", "/tailnet/-/acl"),
                        ("POST", "/tailnet/-/acl/validate"),
                        ("POST", "/tailnet/-/acl"),
                        ("GET", "/tailnet/-/acl")]
-    write = api.calls[2]
+    write = api.calls[3]
     assert write[3].get("If-Match") == '"v1"'
-    assert mod.grant_stands(mod.parse_policy(write[2]), NODES)
+    # The write carries the resolved addresses, never
+    # the node names the grammar refuses.
+    assert mod.grant_stands(mod.parse_policy(write[2]), ADDRS)
     assert json.loads(capsys.readouterr().out)["grant"] == "applied"
     recorded = json.loads((tmp_path / "last.json").read_text())
     assert recorded["grant"] == "applied"
@@ -215,6 +227,21 @@ def test_a_conflict_on_write_is_named_not_retried(monkeypatch, tmp_path, capsys)
     assert run_main(monkeypatch, tmp_path, mod, api, ["--apply"]) == 3
     verdict = json.loads(capsys.readouterr().out)
     assert verdict["stage"] == "conflict"
+
+
+def test_an_unresolvable_node_is_a_named_error(monkeypatch, tmp_path, capsys):
+    mod = load_mod()
+    api = FakeAPI(DEFAULT_POLICY)
+    monkeypatch.setattr(mod, "_api", api)
+    monkeypatch.setattr(mod, "_STATE_PATH", tmp_path / "last.json")
+    monkeypatch.setenv("TAILSCALE_API_KEY", "tskey-api-test")
+    monkeypatch.setenv("FUNNEL_GRANT_NODES", "node-a,ghost-node")
+    monkeypatch.setenv("TAILSCALE_API_PIN", str(tmp_path / "absent.env"))
+    assert mod.main(["--apply"]) == 3
+    verdict = json.loads(capsys.readouterr().out)
+    assert verdict["grant"] == "error" and verdict["stage"] == "resolve"
+    # Nothing was read from or written to the policy.
+    assert all("acl" not in c[1] for c in api.calls)
 
 
 def test_no_credential_is_unconfigured_and_calls_nothing(

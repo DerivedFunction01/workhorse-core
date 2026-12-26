@@ -13,6 +13,17 @@ back only when absent, and verifies by read-back:
   POST /api/v2/tailnet/-/acl            (If-Match: the GET's ETag)
   GET  /api/v2/tailnet/-/acl            (the read-back verify)
 
+The policy grammar prices nodeAttrs targets as
+addresses: a bare node name, and its full DNS name
+alike, read "invalid address" at the validator. The
+script therefore resolves the configured node names to
+their tailnet IPv4 addresses through the devices read
+(GET /api/v2/tailnet/-/devices) on every run, and the
+grant stands or is inserted by address; a re-enrolled
+node's new address reads absent and re-applies, so the
+scope follows the nodes rather than their old
+addresses.
+
 Idempotent: a grant already standing is a verify-only
 run. The write preserves the policy's own bytes outside
 the inserted block (the file is HuJSON — comments and
@@ -416,6 +427,37 @@ def _get_policy(key):
     return None, text
 
 
+def _resolve_addresses(key, nodes):
+    """Each configured node's tailnet IPv4 address, from
+    the devices read: a node matches by its hostname, its
+    full DNS name, or that name's first label. A name no
+    device carries is a resolve error, named: the script
+    never guesses an address."""
+    status, _h, text = _api(key, "GET", "/tailnet/-/devices")
+    if status != 200:
+        raise RuntimeError("resolve: the devices read answered %d" % status)
+    devices = json.loads(text).get("devices") or []
+    addresses = []
+    for node in nodes:
+        found = None
+        for device in devices:
+            names = {device.get("hostname") or "",
+                     device.get("name") or "",
+                     (device.get("name") or "").split(".")[0]}
+            if node in names:
+                for addr in device.get("addresses") or []:
+                    if addr.count(".") == 3 and ":" not in addr:
+                        found = addr
+                        break
+            if found:
+                break
+        if not found:
+            raise RuntimeError(
+                "resolve: no device named %s stands on the tailnet" % node)
+        addresses.append(found)
+    return addresses
+
+
 def _record(verdict):
     """The verdict's record: stdout for the caller, the
     var face for the record. A failed record write is
@@ -456,21 +498,29 @@ def main(argv):
                            "vault class"})
         return 2
     try:
+        addrs = _resolve_addresses(key, nodes)
+    except (ConnectionError, RuntimeError, ValueError) as exc:
+        _record({"grant": "error", "stage": "resolve", "nodes": nodes,
+                 "detail": str(exc)})
+        return 3
+    try:
         etag, text = _get_policy(key)
         policy = parse_policy(text)
     except (ConnectionError, RuntimeError, ValueError) as exc:
         _record({"grant": "error", "stage": "read", "nodes": nodes,
                  "detail": str(exc)})
         return 3
-    if grant_stands(policy, nodes):
-        _record({"grant": "standing", "nodes": nodes, "etag": etag})
+    if grant_stands(policy, addrs):
+        _record({"grant": "standing", "nodes": nodes,
+                 "addresses": addrs, "etag": etag})
         return 0
     if not apply_mode:
-        _record({"grant": "absent", "nodes": nodes, "etag": etag,
+        _record({"grant": "absent", "nodes": nodes, "addresses": addrs,
+                 "etag": etag,
                  "detail": "the grant does not stand; --apply writes it"})
         return 2
     try:
-        candidate = insert_grant(text, nodes)
+        candidate = insert_grant(text, addrs)
     except ValueError as exc:
         _record({"grant": "error", "stage": "insert", "nodes": nodes,
                  "detail": str(exc)})
@@ -507,7 +557,7 @@ def main(argv):
                                % (status, body[:200])})
             return 3
         _etag2, text2 = _get_policy(key)
-        if not grant_stands(parse_policy(text2), nodes):
+        if not grant_stands(parse_policy(text2), addrs):
             _record({"grant": "error", "stage": "verify", "nodes": nodes,
                      "detail": "the write answered 200 but the read-back "
                                "does not carry the grant"})
@@ -516,7 +566,7 @@ def main(argv):
         _record({"grant": "error", "stage": "write", "nodes": nodes,
                  "detail": str(exc)})
         return 3
-    _record({"grant": "applied", "nodes": nodes})
+    _record({"grant": "applied", "nodes": nodes, "addresses": addrs})
     return 0
 
 

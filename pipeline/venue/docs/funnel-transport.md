@@ -86,17 +86,26 @@ this route's grant does not):
 ```json
 "nodeAttrs": [
   {
-    "target": ["<venue host node>", "<venue host node>"],
+    "target": ["<venue host node address>", "<venue host node address>"],
     "attr": ["funnel"],
   },
 ],
 ```
 
 The target's two slots are the venue host nodes'
-tailnet names, exactly the set the pin's
-FUNNEL_GRANT_NODES names and no others; the names
-themselves are instance state and stand in the pin,
-never in tracked text.
+tailnet IPv4 addresses, and no others. The policy
+grammar prices targets as addresses: a bare node name,
+and its full DNS name alike, read "invalid address" at
+the validator (priced against the live validator when
+the script first ran), so the script resolves the
+nodes the pin's FUNNEL_GRANT_NODES names to their
+addresses through the devices read on every run, and
+the grant stands or is inserted by address. A
+re-enrolled node's new address reads absent and
+re-applies, so the scope follows the nodes. The names
+and addresses themselves are instance state and stand
+in the pin and the fleet's own records, never in
+tracked text.
 The script's prerequisite is an API credential: an API
 key, or an OAuth client carrying the policy_file scope,
 created once by the owner in the console (Settings,
