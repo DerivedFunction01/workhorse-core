@@ -300,6 +300,35 @@ def test_funnel_route_tries_each_candidate_before_giving_up(
     assert state["funnel"]["last_outcome"] == "established"
 
 
+def test_funnel_attempt_rewrites_a_tailnet_port_candidate_to_the_general_port(
+        monkeypatch, tmp_path):
+    # The standing candidates carry the tailnet port
+    # (the pin's form); the funnel attempt must dial the
+    # proxy's general port, not the candidate's own —
+    # the tailnet port silently closes public
+    # destinations (the dial form, funnel-transport.md).
+    url_t = "http://a:a@proxy.invalid:3130"
+    url_u = "http://b:b@proxy.invalid:3130"
+    mod, pin = load_fwd(monkeypatch, tmp_path, url_t, pin_url=url_u,
+                        funnel=FUNNEL_PIN)
+    monkeypatch.setattr(mod, "_wrap_tls", lambda sock, host: sock)
+    dialed = []
+    queue = [FakeSocket([REFUSED]), FakeSocket([REFUSED]),
+             FakeSocket([REFUSED]), FakeSocket([OK])]
+
+    def record(addr, timeout=0):
+        dialed.append(addr)
+        return queue.pop(0)
+
+    monkeypatch.setattr(mod.socket, "create_connection", record)
+    sock, _leftover = mod.connect_remote()
+    assert sock is not None
+    # Two primary attempts on the tailnet port, then the
+    # funnel attempts on the general port.
+    assert dialed[0][1] == 3130 and dialed[1][1] == 3130
+    assert dialed[2][1] == 3128 and dialed[3][1] == 3128
+
+
 def test_no_funnel_pin_leaves_the_standing_behavior_untouched(
         monkeypatch, tmp_path):
     mod, pin = load_fwd(monkeypatch, tmp_path, URL_A, pin_url=URL_B)
