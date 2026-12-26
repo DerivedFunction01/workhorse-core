@@ -15,6 +15,8 @@ a healthy unit and the watchdog exits 0 while the server is up.
 import os
 import shutil
 import subprocess
+import threading
+import time
 import unittest
 import testsupport
 
@@ -25,7 +27,13 @@ FAKE_SYSTEMCTL = """#!/usr/bin/env bash
 echo "$*" >> "$FAKE_SYSTEMCTL_LOG"
 case "$1" in
   daemon-reload) exit 0 ;;
-  show) cat "$FAKE_LOAD_STATE_FILE" ;;
+  show)
+    if [[ "$*" == *MainPID* ]]; then
+      cat "$FAKE_MAINPID_FILE"
+    else
+      cat "$FAKE_LOAD_STATE_FILE"
+    fi
+    ;;
   start|restart)
     if [[ -z "${FAKE_NO_RECOVER:-}" ]]; then
       echo 1 > "$FAKE_HEALTH_FILE"
@@ -51,7 +59,14 @@ exit 1
 """
 
 
-class WatchdogCase(unittest.TestCase):
+class WatchdogFixture:
+    """The ladder fixture: fake systemctl + fake curl steered by
+    flag files over a scratch root. Split from the test cases so
+    a fixture variant (the port-resolution case pre-writes the
+    unit) runs only its own tests — inheriting the behavior
+    suite against a mutated fixture convicted the variant's
+    copies of tests whose premises its setUp removes."""
+
     def setUp(self):
         self.tmp = testsupport.scratch_dir('watchdog-test-')
         self.addCleanup(testsupport.release, self.tmp)
@@ -90,8 +105,21 @@ class WatchdogCase(unittest.TestCase):
         self.log = os.path.join(self.tmp, "systemctl.log")
         self.load_file = os.path.join(self.tmp, "load-state")
         self.health_file = os.path.join(self.tmp, "health")
+        self.mainpid_file = os.path.join(self.tmp, "mainpid")
         self.set_load("loaded")
         self.set_health(1)
+        # Rung 10 fixture: the classification reads the unit's
+        # MainPID and the state database's newest event stamp.
+        # The default pid is a reaped child's — dead — so the
+        # pre-classification tests keep their ladder semantics;
+        # the loaded tests plant a live pid and activity rows.
+        dead = subprocess.Popen(["sleep", "0.1"])
+        dead.wait()
+        self.set_mainpid(dead.pid)
+        self.state_dir = os.path.join(self.root, "state")
+        os.makedirs(self.state_dir)
+        self.db_path = os.path.join(self.state_dir, "scheduler.db")
+        self.plant_activity(time.time() - 3600)
 
     # -- fixture helpers -------------------------------------------------
     def set_load(self, value):
@@ -101,6 +129,30 @@ class WatchdogCase(unittest.TestCase):
     def set_health(self, value):
         with open(self.health_file, "w") as fh:
             fh.write(str(value))
+
+    def set_mainpid(self, pid):
+        with open(self.mainpid_file, "w") as fh:
+            fh.write(str(pid) + "\n")
+
+    def plant_activity(self, ts_epoch):
+        import sqlite3
+        db = sqlite3.connect(self.db_path)
+        db.execute("create table if not exists events "
+                   "(id integer, ts text, ts_epoch real, kind text, "
+                   "job_id text, status text, record text)")
+        db.execute("delete from events")
+        db.execute("insert into events values (1, '', ?, 'run', "
+                   "'job-a', 'ok', '{}')", (ts_epoch,))
+        db.commit()
+        db.close()
+
+    def append_activity(self, ts_epoch):
+        import sqlite3
+        db = sqlite3.connect(self.db_path)
+        db.execute("insert into events values (2, '', ?, 'run', "
+                   "'job-a', 'ok', '{}')", (ts_epoch,))
+        db.commit()
+        db.close()
 
     def render(self):
         with open(os.path.join(self.root, "ops", "server-care",
@@ -130,9 +182,11 @@ class WatchdogCase(unittest.TestCase):
             "SCHEDULER_CURL": self.curl,
             "SCHEDULER_POLL_SECS": "2",
             "SCHEDULER_FRESH_POLL_SECS": "4",
+            "SCHEDULER_LOADED_SAMPLE_SECS": "1",
             "FAKE_SYSTEMCTL_LOG": self.log,
             "FAKE_LOAD_STATE_FILE": self.load_file,
             "FAKE_HEALTH_FILE": self.health_file,
+            "FAKE_MAINPID_FILE": self.mainpid_file,
         })
         if extra_env:
             env.update(extra_env)
@@ -140,6 +194,7 @@ class WatchdogCase(unittest.TestCase):
             ["bash", os.path.join(self.root, "ops", "server-care", "watchdog.sh")],
             capture_output=True, text=True, env=env, timeout=60)
 
+class WatchdogCase(WatchdogFixture, unittest.TestCase):
     # -- rung 3: presence before health ----------------------------------
     def test_healthy_missing_unit_reinstalled_quietly(self):
         result = self.run_watchdog()
@@ -238,6 +293,55 @@ class WatchdogCase(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertNotIn("start", self.systemctl_log())
 
+    # -- rung 10: dead vs loaded ------------------------------------------
+    def test_down_but_loaded_no_restart_no_episode(self):
+        # The probe fails, but the unit's process is alive and
+        # its activity record advances inside the sample window:
+        # loaded, not dead. The ladder must not run — a restart
+        # would SIGTERM the in-flight jobs the server carries.
+        self.write_unit(self.render())
+        self.set_health(0)
+        self.set_mainpid(os.getpid())
+        inserter = threading.Thread(
+            target=self._append_after, args=(0.5,), daemon=True)
+        inserter.start()
+        result = self.run_watchdog()
+        inserter.join(timeout=5)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("loaded, not dead", result.stdout)
+        self.assertNotIn("restart", self.systemctl_log())
+        self.assertNotIn("start", self.systemctl_log())
+        episode = os.path.join(self.root, "state", "keeper-episode")
+        self.assertFalse(os.path.exists(episode))
+
+    def _append_after(self, delay):
+        time.sleep(delay)
+        self.append_activity(time.time())
+
+    def test_down_alive_but_frozen_goes_to_ladder(self):
+        # Alive process, activity record an hour stale and not
+        # advancing: the loop is wedged, not loaded — the ladder
+        # runs and the restart restores the server.
+        self.write_unit(self.render())
+        self.set_health(0)
+        self.set_mainpid(os.getpid())
+        result = self.run_watchdog()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn(f"restart {UNIT_NAME}", self.systemctl_log())
+
+    def test_down_fresh_activity_counts_as_loaded(self):
+        # No advance inside the short sample window, but the
+        # newest activity stands inside the fresh window: the
+        # loop fired moments ago, so this is load, not a wedge.
+        self.write_unit(self.render())
+        self.set_health(0)
+        self.set_mainpid(os.getpid())
+        self.plant_activity(time.time() - 30)
+        result = self.run_watchdog()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("loaded, not dead", result.stdout)
+        self.assertNotIn("restart", self.systemctl_log())
+
     # -- rung 8: one attempt per episode ----------------------------------
     def test_unrecoverable_ladder_spends_one_attempt(self):
         self.write_unit(self.render())
@@ -265,7 +369,7 @@ exit 7
 """
 
 
-class WatchdogPortResolutionCase(WatchdogCase):
+class WatchdogPortResolutionCase(WatchdogFixture, unittest.TestCase):
     """The probe port is the scheduler's own resolved port
     (SCHEDULER_PORT override, then the live config's port),
     never a standing literal: the fixture curl records the

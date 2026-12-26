@@ -2,13 +2,22 @@
 
 Runs the entry's argv in its own subprocess group, captures
 stdout/stderr keeping only the tail up to the configured cap (the
-process is never killed for output alone, EC-6), kills the whole
-group on timeout (EC-5), and classifies the run: ok, failure (exit
-outside ok_exit_codes, or a fail_patterns hit on an ok exit, EC-7),
-timeout, or spawn_error (EC-8).
+process is never killed for output alone, EC-6), and classifies
+the run: ok, failure (exit outside ok_exit_codes, or a fail_patterns
+hit on an ok exit, EC-7), timeout, or spawn_error (EC-8).
+
+Timeout (EC-5, trusted class): every entry this executor fires is
+a registry job — built-in machinery, trusted by origin. A trusted
+run is never killed for exceeding its budget: the timeout is
+recorded, the process is DETACHED (left running, unsignalled), and
+the result carries its pid so the run stays observable. The kill
+path survives only on the agent-started (untrusted) surface, the
+ops executor, which never travels this code. The engine keeps the
+job marked running until the detached process exits on its own,
+so the no-self-overlap rule (EC-1) follows the process, not the
+record.
 """
 import os
-import signal
 import subprocess
 import threading
 
@@ -55,6 +64,9 @@ class RunResult:
         self.due = due
         self.status = "ok"          # ok | failure | timeout | spawn_error
         self.exit_code = None
+        self.pid = None             # child pid, set on a detached timeout
+        self.detached = False       # trusted timeout: recorded, not killed
+        self.proc = None            # live handle on a detached timeout
         self.matched_pattern = None
         self.stdout_tail = ""
         self.stderr_tail = ""
@@ -67,6 +79,8 @@ class RunResult:
     def detail(self):
         return {
             "exit_code": self.exit_code,
+            "pid": self.pid,
+            "detached": self.detached,
             "matched_pattern": self.matched_pattern,
             "error": self.error,
             "stdout_tail": self.stdout_tail[-2000:],
@@ -123,20 +137,18 @@ def run_entry(entry, due, capture_cap):
         proc.wait(timeout=entry.timeout_secs)
         result.exit_code = proc.returncode
     except subprocess.TimeoutExpired:
+        # Trusted class (EC-5): record the timeout and detach.
+        # The process is left running and unsignalled; its exit
+        # is unobserved here, so exit_code stays None and the pid
+        # + handle ride the result — the engine waits on the
+        # handle to keep the overlap guard on the process.
         result.status = "timeout"
-        try:
-            os.killpg(proc.pid, signal.SIGTERM)
-        except (ProcessLookupError, PermissionError):
-            pass
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                pass
-            proc.wait(timeout=5)
-        result.exit_code = proc.returncode
+        result.pid = proc.pid
+        result.detached = True
+        result.proc = proc
+        result.stdout_tail = out_tail.text()
+        result.stderr_tail = err_tail.text()
+        return result
     for thread in threads:
         thread.join(timeout=5)
     result.stdout_tail = out_tail.text()
