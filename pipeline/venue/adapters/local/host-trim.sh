@@ -393,35 +393,22 @@ funnel_leg() {
   FUNNEL_PORT=$(cfg FUNNEL_PORT 10000)
   FUNNEL_BACKEND=$(cfg FUNNEL_BACKEND 127.0.0.1:22)
   [ "$FUNNEL" = "on" ] || return 0
-  local d; d=$(distro)
-  if [ -z "$d" ]; then
-    log "WARN FUNNEL state=unreadable detail=no-distro"
+  # Resolution is the sourced part's funnel_resolve:
+  # the stack's distro first, then every other user
+  # distro, each probed at its install locations, its
+  # login shell, its running daemon's directory, its
+  # service exec line, and a bounded find. A total miss
+  # logs the probe's findings as the pass's evidence.
+  if ! funnel_resolve; then
+    log "WARN FUNNEL state=unreadable detail=probe marks=${FUNNEL_MARKS:-none} svc=${FUNNEL_SVC:-none} daemon=${FUNNEL_DAEMON:-none}"
     return 0
   fi
-  # The wsl exec context carries a minimal PATH that
-  # does not reliably name the CLI, so the leg resolves
-  # the binary's own path inside the distro and calls
-  # it by that path for the whole pass: the install
-  # locations first, then a login shell's resolution.
-  local ts=""
-  local p
-  for p in /usr/bin/tailscale /usr/local/bin/tailscale /snap/bin/tailscale; do
-    if timeout 30 wsl.exe -d "$d" -- test -x "$p" 2>/dev/null; then
-      ts="$p"
-      break
-    fi
-  done
-  if [ -z "$ts" ]; then
-    ts=$(timeout 30 wsl.exe -d "$d" -- bash -lc 'command -v tailscale' 2>/dev/null || true)
-  fi
-  if [ -z "$ts" ]; then
-    log "WARN FUNNEL state=unreadable detail=no-tailscale-binary"
-    return 0
-  fi
+  local d="$FUNNEL_D"
+  local ts="$FUNNEL_TS"
   local status; status=$(timeout 30 wsl.exe -d "$d" -- "$ts" funnel status 2>/dev/null || true)
   if printf '%s' "$status" | grep -q "$FUNNEL_PORT"; then
     local dns; dns=$(timeout 30 wsl.exe -d "$d" -- "$ts" status --json 2>/dev/null | grep -oP '"DNSName": *"\K[^"]+' | head -1)
-    log "INFO FUNNEL state=up port=$FUNNEL_PORT name=${dns%.}"
+    log "INFO FUNNEL state=up port=$FUNNEL_PORT name=${dns%.} distro=$d"
     return 0
   fi
   local out; out=$(timeout 60 wsl.exe -d "$d" -- "$ts" funnel --bg --tls-terminated-tcp="$FUNNEL_PORT" "tcp://$FUNNEL_BACKEND" 2>&1 || true)

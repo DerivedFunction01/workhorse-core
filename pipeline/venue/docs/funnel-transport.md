@@ -158,10 +158,20 @@ re-issues it when it does not stand:
 tailscale funnel --bg --tls-terminated-tcp=10000 tcp://127.0.0.1:22
 ```
 
-run inside the venue's WSL distro, where the node
-lives. `--bg` makes the publication a standing
+run inside the WSL distro where the node lives.
+`--bg` makes the publication a standing
 configuration of the node's daemon, not a foreground
-process. The leg logs one line per pass,
+process. Which distro carries the node, and where its
+CLI stands inside it, is resolved by the leg on every
+pass, not assumed: the stack's distro first, then
+every other user distro, each probed at the standard
+install locations, a login shell's PATH, the running
+daemon's own directory (the CLI ships beside
+tailscaled), the service's exec line, and a bounded
+find. A pass that resolves nowhere logs the probe's
+findings (per-distro marks, the service exec path,
+the daemon path) on its FUNNEL line and retries on
+the next pass. The leg logs one line per pass,
 `FUNNEL state=up port=10000 name=<node>.<tailnet>.ts.net`
 (or `state=republished` with the CLI's answer when it
 had to act); the name on that line is the endpoint step
