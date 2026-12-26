@@ -569,8 +569,8 @@
    "lines": 7
   },
   "pipeline/venue/tests/fixtures/env_fixtures.py": {
-   "bytes": 5976,
-   "lines": 137
+   "bytes": 6783,
+   "lines": 151
   },
   "pipeline/venue/tests/fixtures/fake_colab.py": {
    "bytes": 5917,
@@ -585,8 +585,8 @@
    "lines": 77
   },
   "pipeline/venue/tests/fixtures/repo_fixture.py": {
-   "bytes": 10456,
-   "lines": 214
+   "bytes": 11851,
+   "lines": 248
   },
   "pipeline/venue/tests/fixtures/stub_lease_bin.py": {
    "bytes": 11000,
@@ -678,7 +678,7 @@
   }
  },
  "kind": "fixture-population-budget",
- "reason": "Bridge-drain specimen restored to the current entry schema: the specimen gains the executor line the schema requires of agent entries, in the same change that restores the tracked bridge-drain entry from it; this manifest update records that deliberate growth.",
+ "reason": "Venue suite harness cure (8c9b9124b7): the two venue fixture modules record their grown faces \u2014 env_fixtures.py plants the dummy venue ssh wiring pair and the VENUE_CALLER claim the dispatch harness now requires, and repo_fixture.py plants the repos registry with per-caller results defaults (write_results_registry, its bare origin now born through testsupport's home verb); this manifest update records that deliberate growth.",
  "roots": [
   "contracts/persona/persona.json",
   "contracts/fixtures",
@@ -694,8 +694,8 @@
   "pipeline/*/tests/fixtures"
  ],
  "totals": {
-  "bytes": 676134,
-  "lines": 21390,
-  "files": 169
+  "bytes": 678472,
+  "files": 169,
+  "lines": 21438
  }
 }
