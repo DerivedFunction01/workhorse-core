@@ -45,6 +45,19 @@
 # whose home is the dated records) and lines carrying a
 # pointer or correction marker are exempt. Findings
 # report file + line count only, never the claim text.
+# 11 = a conditional-register defect with the index
+# matching (the two-class rule in MAINTENANCE.md: every
+# entry in ${HOME}/memory/conditional.md carries, in its
+# own text, the condition that ends it and the live source
+# that verifies it, in Ends:/Verify: form; the register
+# absent or unreadable is the same defect). Findings report
+# the count only, never the entry text.
+# 12 = a present-tense state pattern stands in MEMORY.md's
+# Core section with the index matching (conditional state
+# never stands in Core; named patterns only — an embargo,
+# a stands-disabled/held face, an in-flight face, an
+# until-fixed face — never prose judgment). Findings
+# report the count only.
 # A topic overage, missing header, or denylist finding riding
 # on an index mismatch is appended to the exit-3 line instead.
 # Non-zero exits are failures under the
@@ -155,6 +168,7 @@ if [[ -r "$DENYLIST_FILE" ]]; then
     [[ -r "$AGENTS_FILE" ]] && deny_files+=("$AGENTS_FILE")
     [[ -r "$MAINTENANCE_FILE" ]] && deny_files+=("$MAINTENANCE_FILE")
     [[ -r "$MEMORY_FILE" ]] && deny_files+=("$MEMORY_FILE")
+    [[ -r "$USER_HOME_DIR/memory/conditional.md" ]] && deny_files+=("$USER_HOME_DIR/memory/conditional.md")
     for f in "${deny_files[@]}"; do
       n="$(grep -c -F -f "$deny_tmp" "$f" 2>/dev/null || true)"
       if [[ "${n:-0}" =~ ^[0-9]+$ ]] && (( n > 0 )); then
@@ -229,6 +243,38 @@ for f in "${venue_files[@]}"; do
   fi
 done
 
+# Conditional-register leg (two-class rule in MAINTENANCE.md):
+# every entry in the register carries Ends: and Verify: in
+# its own text. An entry opens at a bullet line and runs to
+# the next bullet or heading. The register absent or
+# unreadable is the same defect class.
+CONDITIONAL_FILE="${SCHEDULER_CONDITIONAL_FILE:-$USER_HOME_DIR/memory/conditional.md}"
+conditional_hits=""
+if [[ ! -r "$CONDITIONAL_FILE" ]]; then
+  conditional_hits="conditional register $CONDITIONAL_FILE is absent or unreadable"
+else
+  cond_bad="$(awk '
+    function flush() { if (inentry && !(seen ~ /Ends:/ && seen ~ /Verify:/)) bad++ }
+    /^## / { flush(); inentry=0; seen=""; next }
+    /^- / { flush(); inentry=1; seen=$0; next }
+    { if (inentry) seen = seen " " $0 }
+    END { flush(); print bad+0 }
+  ' "$CONDITIONAL_FILE")"
+  if [[ "${cond_bad:-0}" =~ ^[0-9]+$ ]] && (( cond_bad > 0 )); then
+    conditional_hits="$(basename "$CONDITIONAL_FILE") has $cond_bad conditional entr(ies) naming no end condition or verifying source"
+  fi
+fi
+
+# Core state-pattern leg (two-class rule): named present-tense
+# state patterns never stand in MEMORY.md's Core section;
+# conditional state lives in the register. Patterns only,
+# never prose judgment.
+core_state_hits=""
+core_state_n="$(sed -n '/^## Core/,/^## Router/p' "$MEMORY_FILE" 2>/dev/null | grep -E -i -c 'embargo|stands disabled|stands held|in flight|until [^.]{0,60}fixed' || true)"
+if [[ "${core_state_n:-0}" =~ ^[0-9]+$ ]] && (( core_state_n > 0 )); then
+  core_state_hits="MEMORY.md Core has $core_state_n present-tense state line(s) (conditional state stands in the register, never in Core)"
+fi
+
 if [[ "$cur_hash" == "$base_hash" && "$cur_bytes" == "$base_bytes" ]]; then
   if [[ -n "$topic_over" ]]; then
     echo "TOPIC OVERAGE: $topic_over (index matches baseline)"
@@ -265,6 +311,14 @@ if [[ "$cur_hash" == "$base_hash" && "$cur_bytes" == "$base_bytes" ]]; then
     echo "VENUE STATUS: $venue_status_hits (index matches baseline)"
     exit 10
   fi
+  if [[ -n "$conditional_hits" ]]; then
+    echo "CONDITIONAL DEFECT: $conditional_hits (index matches baseline)"
+    exit 11
+  fi
+  if [[ -n "$core_state_hits" ]]; then
+    echo "CORE STATE: $core_state_hits (index matches baseline)"
+    exit 12
+  fi
   echo "match: MEMORY.md equals the baseline (sha256 $cur_hash, $cur_bytes bytes); topic files within thresholds ($topic_total bytes total)"
   exit 0
 fi
@@ -283,5 +337,11 @@ if [[ -n "$denylist_missing" ]]; then
 fi
 if [[ -n "$venue_status_hits" ]]; then
   echo "VENUE STATUS: $venue_status_hits"
+fi
+if [[ -n "$conditional_hits" ]]; then
+  echo "CONDITIONAL DEFECT: $conditional_hits"
+fi
+if [[ -n "$core_state_hits" ]]; then
+  echo "CORE STATE: $core_state_hits"
 fi
 exit 3
