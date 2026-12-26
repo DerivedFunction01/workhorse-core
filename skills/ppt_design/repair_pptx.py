@@ -1,46 +1,8 @@
 #!/usr/bin/env python3
 """Repair the PowerPoint strictness class in a built PPTX package.
-
-Run with no arguments for usage. The argument surface
-parses through the unified argv contract
-(pipeline/platform/argv.py), loaded by location from
-this file's repo root: --check is a boolean (a value
-form such as --check=x refuses), -o/--output takes its
-value in the space or equals form, and an unknown or
-malformed token is a usage refusal (exit 2), never a
-silent drop or a traceback. That home is the script's
-one repo dependency; everything else is standard
-library.
-
-WHAT IT CURES (each cure is a convicted PowerPoint repair trigger or a
-schema violation strict loaders reject, found on real builds):
-
-    theme sharing     two masters (slide master and notes master, in
-                      practice) resolving to the same theme part.
-                      PowerPoint binds one theme per master and clones
-                      the theme on save, flagging the file for repair.
-                      The later master gets a cloned theme part.
-    dangling override a [Content_Types].xml Override naming a part the
-                      package does not contain (generators that emit
-                      one slideMaster override per slide are the
-                      standing source).
-    master list order in ppt/presentation.xml the notes and handout
-                      master id lists written after the slide id list,
-                      against the schema sequence.
-    repeated pPr      a text paragraph carrying a second <a:pPr>; the
-                      schema allows it only as the first child.
-    duplicate ids     a cNvPr id repeated inside one part.
-    unused defaults   a content-type Default whose extension no part
-                      in the package uses.
-    package form      directory entries dropped, [Content_Types].xml
-                      written first and _rels/.rels second, media
-                      parts stored and every other part deflated.
-
-The script is the optional route for a deck whose generator cannot
-cure these at source. Decks built under this skill cure them in the
-generator instead. XML edits are text-level
-and confined to the convicted constructs, so untouched parts stay
-byte-identical.
+Run with no arguments for usage. The cure catalogue and the
+argv contract this script parses through live in workflows.md,
+in the PPTX workflow's repair bullet.
 """
 
 import importlib.util as _importlib_util
@@ -50,10 +12,8 @@ import sys
 import zipfile
 
 # The unified argv contract home (pipeline/platform/argv.py),
-# loaded by location under a private name — the tree's
-# standing seam for platform modules (the stdlib owns the
-# bare name `platform`). The path derives from this file's
-# location: skills/ppt_design/ up to the repo root.
+# loaded by location under a private name: the tree's standing
+# seam for platform modules (the stdlib owns the bare `platform`).
 _argv_spec = _importlib_util.spec_from_file_location(
     "pipeline_platform_argv",
     os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -61,11 +21,9 @@ _argv_spec = _importlib_util.spec_from_file_location(
 platform_argv = _importlib_util.module_from_spec(_argv_spec)
 _argv_spec.loader.exec_module(platform_argv)
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): both value forms
-# are one flag, unknown flags and surplus positionals
-# refuse at exit 2, and help is generated from this
-# declaration.
+# The declared surface, parsed by the unified argv module:
+# both value forms are one flag, unknown flags and surplus
+# positionals refuse at exit 2, help generated from this.
 DECLARATION = {
     "name": "repair_pptx",
     "summary": "repair the PowerPoint strictness class "
