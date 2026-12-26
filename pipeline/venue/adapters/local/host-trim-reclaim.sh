@@ -523,6 +523,12 @@ self_update() {
   local before; before=$(git -C "$root" hash-object $pair 2>/dev/null | paste -sd, - || true)
   [ -n "$before" ] || return 0
   if [ "${HOST_TRIM_REEXECED:-}" = "$before" ]; then
+    # The marker is spent being honored: it guards the
+    # re-exec'd process's birth pass only. Left standing
+    # it skips every later pull as well — and the pair
+    # can only change by pulling, so a marker that
+    # outlives its pass latches the update shut.
+    HOST_TRIM_REEXECED=""
     return 0
   fi
   if ! timeout 120 git -C "$root" pull --ff-only >/dev/null 2>&1; then
