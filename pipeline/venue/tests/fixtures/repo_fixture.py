@@ -22,9 +22,10 @@ Two shapes:
 
 import json
 import shutil
-import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
+
+import testsupport
 
 CHECKOUT = Path(__file__).resolve().parent.parent.parent
 
@@ -76,8 +77,7 @@ def write_results_registry(root: Path) -> Path:
     root = Path(root)
     origin = root / "results-origin.git"
     if not origin.exists():
-        subprocess.run(["git", "init", "--bare", "-q", str(origin)],
-                       check=True, capture_output=True)
+        testsupport.synthetic_bare_repo_at(origin)
     entry = {"clone_url": str(origin), "dest": "fixture-results",
              "venv": ".venv", "init": {"argv": ["init_venv.py"], "cwd": "clone"}}
     registry = {
