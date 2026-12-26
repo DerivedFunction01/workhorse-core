@@ -224,6 +224,10 @@
     {
      "kind": "test fixture \u2014 seeds a prior-pass ledger only inside the suite's temporary directory",
      "path": "pipeline/scheduling/tests/test_worktree_trim_verify.py"
+    },
+    {
+     "kind": "test fixture — seeds a prior-pass ledger only inside the suite's temporary directory",
+     "path": "pipeline/scheduling/tests/test_worktree_trim_singleton.py"
     }
    ],
    "leg": "repowriteruniqueness",
