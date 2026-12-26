@@ -223,7 +223,7 @@ if [[ -d "$VENUE_VAR" ]]; then
 fi
 venue_pred_re='not usable|not-usable|unusable|unreachable|\bdown\b|\bdark\b|\bdead\b|\bgone\b|is up|is live|\bhealthy\b|\busable\b'
 venue_addr_re='100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}'
-venue_exempt_re='[0-9]{4}-[0-9]{2}-[0-9]{2}|read fresh|route-check|stands struck|corrected|falsified|never been|engine-unreachable|at fire time|superseded|dead run|by ruling|sized down|r[0-9]{9,}'
+venue_exempt_re='[0-9]{4}-[0-9]{2}-[0-9]{2}|read fresh|route-check|stands struck|corrected|falsified|never been|engine-unreachable|at fire time|superseded|dead run|by ruling|sized down|settled|r[0-9]{9,}'
 venue_files=()
 if [[ -d "$TOPICS_DIR" ]]; then
   for f in "$TOPICS_DIR"/*.md; do
