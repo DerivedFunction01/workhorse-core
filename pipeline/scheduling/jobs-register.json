@@ -7,6 +7,11 @@
    "class": "document"
   },
   {
+   "id": "bridge-drain",
+   "file": "bridge-drain.yaml",
+   "class": "agent"
+  },
+  {
    "id": "card-watch",
    "file": "card-watch.yaml",
    "class": "scripted"

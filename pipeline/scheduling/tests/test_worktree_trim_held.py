@@ -208,10 +208,12 @@ class TestAutoCommit(Fixture):
     def test_autocommit_failure_is_reported_by_name(self):
         # No identity configured anywhere the commit can
         # read: the trim invents none. The failure is
-        # reported by name with its step and reason, the
-        # pass ends partial (exit 3), and the tree is NOT
-        # silently held for it — at cap 0 it archives with
-        # its uncommitted state riding the archive whole.
+        # reported by name with its step and reason as a
+        # record, not a pass outcome (the owner's
+        # autocommit-as-record ruling): the pass still
+        # ends clean, the tree is NOT silently held for
+        # it — at cap 0 it archives with its uncommitted
+        # state riding the archive whole.
         tree = self.add_tree("repo-a-f-wt", "feat/f",
                              [("f.txt", "committed\n")], NOW - 4000)
         (tree / "f.txt").write_text("dirty change\n")
@@ -232,7 +234,7 @@ class TestAutoCommit(Fixture):
                        "GIT_CONFIG_NOSYSTEM": "1",
                        "GIT_CONFIG_GLOBAL": str(empty_global),
                        "HOME": str(self.ws)})
-        self.assertEqual(out.returncode, 3,
+        self.assertEqual(out.returncode, 0,
                          out.stdout + out.stderr)
         self.assertIn("AUTOCOMMIT-FAILED repo=repo-a "
                       "tree=repo-a-f-wt branch=feat/f "

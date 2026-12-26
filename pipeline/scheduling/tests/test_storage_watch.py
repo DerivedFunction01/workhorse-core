@@ -11,6 +11,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import unittest
 from collections import namedtuple
 from contextlib import redirect_stdout

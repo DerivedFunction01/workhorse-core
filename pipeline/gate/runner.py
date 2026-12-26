@@ -339,9 +339,11 @@ from .repolegs import (  # noqa: F401 — re-exported for check.py
     run_repo_scanners, run_repo_writeruniqueness)
 
 
-def _run_argv(argv: list[str], cwd: Path) -> int:
+def _run_argv(argv: list[str], cwd: Path,
+              env: dict | None = None) -> int:
     print(f"==> {' '.join(argv)}")
-    return subprocess.run(argv, cwd=cwd, check=False).returncode
+    return subprocess.run(argv, cwd=cwd, check=False,
+                          env=env).returncode
 
 
 def _missing_interpreter(pkg: Package) -> str | None:

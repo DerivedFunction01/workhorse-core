@@ -313,8 +313,8 @@ class TestArchiveSetForm(DiscoveryFixture):
         # names it, and the pass's own excess branch
         # is not deleted. The group still ends over
         # its branch cap (the unlanded survivor
-        # against a cap of 1), which the 2026-12-24
-        # ruling reads as an over-cap verdict, not
+        # against a cap of 1), which the owner's
+        # over-cap ruling reads as an over-cap verdict, not
         # an ok: the adoption is the repair, the
         # overage is the standing defect.
         # b-doomed's file content is unique to its

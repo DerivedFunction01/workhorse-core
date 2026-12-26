@@ -87,9 +87,10 @@ class TestDiscoveryCensus(DiscoveryFixture):
 
 
 class TestWalkExclusions(DiscoveryFixture):
-    # The walk-exclusion set (owner ruling,
-    # 2026-12-25): the census activity read never
-    # descends into generated content, so a touch
+    # The walk-exclusion set (owner ruling — the
+    # walk-exclusion ruling): the census activity
+    # read never descends into generated content,
+    # so a touch
     # inside it does not rank a tree — and the
     # untracked register adds instance names to the
     # same read. The exclusion prunes reads only:

@@ -380,8 +380,9 @@ class TestTrim(Fixture):
         # A capture staging more files than the noise
         # bound is not lane work state, whatever its
         # composition: the trim refuses it by name and
-        # commits nothing — and under the 2026-12-25
-        # ruling the refusal is a record, not a pass
+        # commits nothing — and under the owner's
+        # autocommit-as-record ruling the refusal is a
+        # record, not a pass
         # outcome: the tree is still trimmed (at cap 0
         # it archives, its state uncommitted) and the
         # pass does not end partial for it.
