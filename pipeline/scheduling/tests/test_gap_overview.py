@@ -310,9 +310,12 @@ class GapOverviewCase(unittest.TestCase):
             },
         )
         # The armed program's own intake is undisturbed.
+        # (The base fixture's fourth row is armed done
+        # over the still-doing fresh todo: the file
+        # governs the doing count, so it counts.)
         self.assertEqual(
             ov["coverage"]["proj"],
-            {"armed": 4, "doing": 3, "flagged": 1, "active_runs": 2},
+            {"armed": 4, "doing": 4, "flagged": 1, "active_runs": 2},
         )
 
     def test_flags_stale_todo_and_never_evidenced_run(self):
@@ -330,7 +333,7 @@ class GapOverviewCase(unittest.TestCase):
         self.assertEqual(stale["bound_s"], 900)
         self.assertEqual(
             ov["coverage"]["proj"],
-            {"armed": 4, "doing": 3, "flagged": 1, "active_runs": 2},
+            {"armed": 4, "doing": 4, "flagged": 1, "active_runs": 2},
         )
         self.assertEqual(len(ov["declared_stops"]), 1)
         self.assertEqual(
@@ -406,7 +409,7 @@ class GapOverviewCase(unittest.TestCase):
         self.assertEqual(movedstale["age_s"], 3600)
         self.assertEqual(
             ov["coverage"]["proj"],
-            {"armed": 6, "doing": 5, "flagged": 2, "active_runs": 2},
+            {"armed": 6, "doing": 6, "flagged": 2, "active_runs": 2},
         )
 
     def test_lane_rollup_keeps_completed_phase_callers(self):
@@ -448,6 +451,47 @@ class GapOverviewCase(unittest.TestCase):
             i for i in ov["flagged"] if i["id"] == "run:never-ev"
         )
         self.assertEqual(run["first_flagged_at"], NOW1)
+
+    def test_coverage_doing_reads_the_todo_file_over_the_row(self):
+        # A row armed as doing whose todo file has since
+        # completed is not doing work: the file governs
+        # the coverage count over the row's arming-time
+        # snapshot. A row whose todo file cannot speak
+        # (absent file) keeps the row's own status.
+        write(
+            self.root / ".plans" / "bundle-a" / "todos" / "finished.md",
+            "status: done\n"
+            "progress-checkpoint: 2026-11-28T11:59:00Z — landed\n",
+        )
+        armed = self.tmp / "armed"
+        for name, todo, armed_at in (
+            ("finished", "finished", "2026-11-28T10:00:00+00:00"),
+            ("ghost", "ghost", "2026-11-28T11:58:00+00:00"),
+        ):
+            write(
+                armed / f"wb-armed-proj-{name}.json",
+                json.dumps(
+                    {
+                        "armed_at": armed_at,
+                        "bundle": "bundle-a",
+                        "cadence_minutes": 15,
+                        "programme": "proj",
+                        "project": "proj",
+                        "status": "doing",
+                        "todo": todo,
+                        "title": f"todo {name}",
+                    }
+                ),
+            )
+        self.assertEqual(MOD.main(["--once"]), 0)
+        ov = self.overview()
+        self.assertEqual(
+            ov["coverage"]["proj"],
+            {"armed": 6, "doing": 5, "flagged": 1, "active_runs": 2},
+        )
+        ids = {item["id"] for item in ov["flagged"]}
+        self.assertNotIn("todo:proj:finished", ids)
+        self.assertNotIn("todo:proj:ghost", ids)
 
     def test_unreadable_attention_store_is_flagged(self):
         os.environ["GAP_OVERVIEW_ATTENTION_DB"] = str(

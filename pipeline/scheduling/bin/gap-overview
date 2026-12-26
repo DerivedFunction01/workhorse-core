@@ -526,9 +526,6 @@ def measure_todos(st, now):
             programme, {"armed": 0, "doing": 0, "flagged": 0}
         )
         cov["armed"] += 1
-        if row.get("status") != "doing":
-            continue
-        cov["doing"] += 1
         root = roots.get(row.get("project") or "")
         todo_path = None
         if root:
@@ -544,6 +541,21 @@ def measure_todos(st, now):
             if todo_path
             else (None, None, None)
         )
+        # The todo file is the live record; the armed
+        # row's status is the snapshot taken when the
+        # row was armed. When the file carries a status
+        # it governs the doing count — a row whose todo
+        # has since completed is not doing work, however
+        # the row still reads. The row's status is the
+        # fallback only when the file cannot speak (no
+        # resolvable path, an absent file, or a file
+        # carrying no status line).
+        if status is not None:
+            if status != "doing":
+                continue
+        elif row.get("status") != "doing":
+            continue
+        cov["doing"] += 1
         cadence_s = int(row.get("cadence_minutes") or 15) * 60
         basis = newest or parse_iso(row.get("armed_at"))
         age_s = (now - basis).total_seconds() if basis else None
