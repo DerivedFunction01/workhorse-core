@@ -385,6 +385,13 @@ funnel_leg() {
   # endpoint from. A publication the tailnet policy has
   # not granted fails in the status read and is re-acted
   # on the next pass, never latched.
+  # The funnel keys are re-read every pass: the enable
+  # act is a config edit, and a config value the running
+  # loop read once at startup is a switch that does
+  # nothing until an unrelated restart.
+  FUNNEL=$(cfg FUNNEL off)
+  FUNNEL_PORT=$(cfg FUNNEL_PORT 10000)
+  FUNNEL_BACKEND=$(cfg FUNNEL_BACKEND 127.0.0.1:22)
   [ "$FUNNEL" = "on" ] || return 0
   local d; d=$(distro)
   if [ -z "$d" ]; then
