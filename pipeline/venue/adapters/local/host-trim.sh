@@ -183,6 +183,14 @@ VHDX_EXTRA=$(cfg VHDX_FILES "")
 COMPOSE_ATTEMPTS=$(cfg COMPOSE_ATTEMPTS 12)
 COMPOSE_PAUSE_S=$(cfg COMPOSE_PAUSE_S 10)
 DISCARD_CMD=$(cfg DISCARD_CMD "")
+# The funnel route (docs/funnel-transport.md): off unless
+# the config turns it on. FUNNEL_PORT is the public
+# listener — Funnel admits only 443, 8443, and 10000.
+# FUNNEL_BACKEND is the venue SSH endpoint inside the
+# distro, in the tailscale CLI's target form.
+FUNNEL=$(cfg FUNNEL off)
+FUNNEL_PORT=$(cfg FUNNEL_PORT 10000)
+FUNNEL_BACKEND=$(cfg FUNNEL_BACKEND 127.0.0.1:22)
 # No default: the instance folder is this deployment's
 # own fact, carried by the config (the environment is
 # the test seam) — with no config standing, the first
@@ -364,6 +372,35 @@ stack_face() {
   containers_face
 }
 
+funnel_leg() {
+  # The funnel route's host-side leg
+  # (docs/funnel-transport.md): the venue SSH endpoint
+  # published on the distro node's public ts.net name, so
+  # the runner's second route stands whenever the stack
+  # does. Inert unless the config turns it on. The pass
+  # prices the standing publication from the node's own
+  # funnel status and re-issues it when it does not
+  # stand; the node's DNS name rides the FUNNEL line,
+  # which is where the runner's funnel pin takes its
+  # endpoint from. A publication the tailnet policy has
+  # not granted fails in the status read and is re-acted
+  # on the next pass, never latched.
+  [ "$FUNNEL" = "on" ] || return 0
+  local d; d=$(distro)
+  if [ -z "$d" ]; then
+    log "WARN FUNNEL state=unreadable detail=no-distro"
+    return 0
+  fi
+  local status; status=$(timeout 30 wsl.exe -d "$d" -- tailscale funnel status 2>/dev/null || true)
+  if printf '%s' "$status" | grep -q "$FUNNEL_PORT"; then
+    local dns; dns=$(timeout 30 wsl.exe -d "$d" -- tailscale status --json 2>/dev/null | grep -oP '"DNSName": *"\K[^"]+' | head -1)
+    log "INFO FUNNEL state=up port=$FUNNEL_PORT name=${dns%.}"
+    return 0
+  fi
+  local out; out=$(timeout 60 wsl.exe -d "$d" -- tailscale funnel --bg --tls-terminated-tcp="$FUNNEL_PORT" "tcp://$FUNNEL_BACKEND" 2>&1 || true)
+  log "WARN FUNNEL state=republished port=$FUNNEL_PORT detail=$(printf '%s' "$out" | tail -1)"
+}
+
 # The act family (stack start, archive load,
 # compact, guest reclaim, purge, escalation) stands in the sourced
 # part beside this script — the pair is the plant.
@@ -420,6 +457,9 @@ one_pass() {
     # The CLI stands: earn the exe path a dead cycle
     # will need, before anything else can go wrong.
     capture_exe
+    # The funnel publication rides the up face: the
+    # endpoint it publishes is the stack's own SSH.
+    funnel_leg
   fi
   if [ "$due" -eq 0 ] && [ "$state" = "up" ]; then
     log "INFO CHECK state=up$faces consumers=${cfaces:-none} trigger_gb=${TRIGGER_GB}$(degraded_face)"
@@ -518,6 +558,9 @@ form_conf() {
     echo "COMPOSE_ATTEMPTS=$COMPOSE_ATTEMPTS"
     echo "COMPOSE_PAUSE_S=$COMPOSE_PAUSE_S"
     echo "DISCARD_CMD=$DISCARD_CMD"
+    echo "FUNNEL=$FUNNEL"
+    echo "FUNNEL_PORT=$FUNNEL_PORT"
+    echo "FUNNEL_BACKEND=$FUNNEL_BACKEND"
     echo "INSTANCE_WSL=$INSTANCE_WSL"
     echo "DISTRO=$DISTRO_CFG"
     echo "DOCKER_DESKTOP_EXE=$DOCKER_DESKTOP_EXE_CFG"

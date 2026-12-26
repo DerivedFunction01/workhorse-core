@@ -48,11 +48,16 @@ class FakeSocket:
         self.closed = True
 
 
-def load_fwd(monkeypatch, tmp_path, launch_url, pin_url=None):
+def load_fwd(monkeypatch, tmp_path, launch_url, pin_url=None, funnel=None):
     pin = tmp_path / "pin.env"
     if pin_url is not None:
         pin.write_text(f"HTTPS_PROXY={pin_url}\n")
-    monkeypatch.setattr(sys, "argv", ["local_compute_fwd.py", "10.0.0.9", "22", str(pin)])
+    argv = ["local_compute_fwd.py", "10.0.0.9", "22", str(pin)]
+    if funnel is not None:
+        fpin = tmp_path / "funnel.env"
+        fpin.write_text(funnel)
+        argv += ["2222", str(fpin)]
+    monkeypatch.setattr(sys, "argv", argv)
     monkeypatch.setenv("HTTPS_PROXY", launch_url)
     spec = importlib.util.spec_from_file_location("local_compute_fwd_under_test", FWD)
     mod = importlib.util.module_from_spec(spec)
@@ -128,15 +133,22 @@ def test_parse_only_launch_forms(monkeypatch, tmp_path):
         "port": "22",
         "pin": "/pins/a.env",
         "listen_port": "2222",
+        "funnel_pin": None,
     }
     short = mod._argv.parse_only(mod.DECLARATION, ["10.0.0.9", "22", "/pins/a.env"])
     assert short["ok"]
     assert short["result"]["positionals"]["listen_port"] is None
+    assert short["result"]["positionals"]["funnel_pin"] is None
+    with_funnel = mod._argv.parse_only(
+        mod.DECLARATION,
+        ["10.0.0.9", "22", "/pins/a.env", "2222", "/pins/funnel.env"])
+    assert with_funnel["ok"]
+    assert with_funnel["result"]["positionals"]["funnel_pin"] == "/pins/funnel.env"
     for bad in (
         [],
         ["10.0.0.9"],
         ["10.0.0.9", "22"],
-        ["10.0.0.9", "22", "/pins/a.env", "2222", "extra"],
+        ["10.0.0.9", "22", "/pins/a.env", "2222", "/pins/funnel.env", "extra"],
     ):
         out = mod._argv.parse_only(mod.DECLARATION, bad)
         assert not out["ok"] and out["exit_code"] == 2
@@ -235,3 +247,74 @@ def test_state_handover_preserves_the_previous_instance(monkeypatch, tmp_path):
     assert state["started_at"] != "2000-01-01T00:00:00+00:00"
     assert state["sources"]["last_good"]["attempts"] == 0
     assert state["consecutive_failures"] == 0
+
+
+# --- the funnel route -------------------------------------------------
+# The second route's specimens: the proxy tailnet route
+# dead on every credential, the connection still lands
+# through the funnel endpoint — CONNECTed on the general
+# route, TLS-wrapped (the wrap is the module's seam,
+# replaced here), the endpoint named in the state face.
+
+FUNNEL_PIN = "FUNNEL_HOST=funnel.invalid\nFUNNEL_PORT=10000\n"
+URL_G = "http://a:a@proxy.invalid:3128"
+URL_H = "http://b:b@proxy.invalid:3128"
+
+
+def test_funnel_route_carries_the_connection_the_tailnet_route_drops(
+        monkeypatch, tmp_path):
+    mod, pin = load_fwd(monkeypatch, tmp_path, URL_G, pin_url=URL_H,
+                        funnel=FUNNEL_PIN)
+    monkeypatch.setattr(mod, "_wrap_tls", lambda sock, host: sock)
+    tailnet_a, tailnet_b = FakeSocket([REFUSED]), FakeSocket([REFUSED])
+    funnel_sock = FakeSocket([OK])
+    script_proxy(monkeypatch, mod, [tailnet_a, tailnet_b, funnel_sock])
+    sock, leftover = mod.connect_remote()
+    assert sock is funnel_sock
+    assert leftover == b""
+    # The funnel CONNECT names the endpoint, on the
+    # candidate's own (general-route) port.
+    assert b"CONNECT funnel.invalid:10000" in funnel_sock.sent
+    state = _read_state(pin)
+    assert state["funnel"]["endpoint"] == "funnel.invalid:10000"
+    assert state["funnel"]["attempts"] == 1
+    assert state["funnel"]["failures"] == 0
+    assert state["funnel"]["last_outcome"] == "established"
+    assert state["last_outcome"] == "established"
+
+
+def test_funnel_route_tries_each_candidate_before_giving_up(
+        monkeypatch, tmp_path):
+    mod, pin = load_fwd(monkeypatch, tmp_path, URL_G, pin_url=URL_H,
+                        funnel=FUNNEL_PIN)
+    monkeypatch.setattr(mod, "_wrap_tls", lambda sock, host: sock)
+    script_proxy(monkeypatch, mod, [
+        FakeSocket([REFUSED]), FakeSocket([REFUSED]),
+        FakeSocket([REFUSED]), FakeSocket([OK]),
+    ])
+    sock, _leftover = mod.connect_remote()
+    assert sock is not None
+    state = _read_state(pin)
+    assert state["funnel"]["attempts"] == 2
+    assert state["funnel"]["failures"] == 1
+    assert state["funnel"]["last_outcome"] == "established"
+
+
+def test_no_funnel_pin_leaves_the_standing_behavior_untouched(
+        monkeypatch, tmp_path):
+    mod, pin = load_fwd(monkeypatch, tmp_path, URL_A, pin_url=URL_B)
+    script_proxy(monkeypatch, mod, [FakeSocket([REFUSED]), FakeSocket([REFUSED])])
+    assert mod.connect_remote() is None
+    state = _read_state(pin)
+    assert state["funnel"]["endpoint"] is None
+    assert state["funnel"]["attempts"] == 0
+
+
+def test_funnel_pin_without_an_endpoint_stands_no_route(
+        monkeypatch, tmp_path):
+    mod, pin = load_fwd(monkeypatch, tmp_path, URL_A, pin_url=URL_B,
+                        funnel="FUNNEL_HOST=\n")
+    script_proxy(monkeypatch, mod, [FakeSocket([REFUSED]), FakeSocket([REFUSED])])
+    assert mod.connect_remote() is None
+    state = _read_state(pin)
+    assert state["funnel"]["attempts"] == 0

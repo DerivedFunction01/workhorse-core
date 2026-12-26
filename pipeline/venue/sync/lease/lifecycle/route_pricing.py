@@ -27,10 +27,25 @@ verdicts on the target's destination and any peer
 destinations, and the public control. It reads no state
 and changes none; the verdicts are the calling moment's,
 never a standing claim about the venue.
+
+The funnel leg (funnel_verdict, docs/funnel-transport.md)
+prices the target's second route: the host's Tailscale
+Funnel endpoint, a public ts.net name dialed through the
+proxy's general route and wrapped in TLS. Its verdicts
+are "established" (an SSH banner read through the funnel
+stream), "refused" (every priced credential answered
+407), "inconclusive" (nothing priced decided), and
+"unconfigured" (the target names no funnel pin, or the
+pin names no endpoint — the route does not stand for
+this target, which is a configuration fact, not a fault).
 """
 
+import base64
 import os
+import socket
+import ssl
 import urllib.parse
+from pathlib import Path
 
 # The public control destination: a public host the proxy's
 # general route serves, priced when every tailnet verdict is
@@ -138,3 +153,146 @@ def classify_route(target, peer_dests=(), env=None):
     if public == "established":
         return "proxy-tailnet-leg"
     return "unknown"
+
+
+# --- the funnel leg -------------------------------------------------
+# The funnel endpoint is instance state, never tracked
+# code: the target's untracked `funnel_pin` field names a
+# pin file of the .local-fwd pin class whose FUNNEL_HOST /
+# FUNNEL_PORT lines carry the endpoint the host side
+# published (docs/funnel-transport.md, host-side setup).
+
+
+def funnel_endpoint(target):
+    """(host, port) of the target's funnel endpoint from
+    its funnel pin, or None when the target names no
+    funnel pin or the pin names no endpoint."""
+    pin = target.get("funnel_pin")
+    if not isinstance(pin, str) or not pin:
+        return None
+    host = port = None
+    try:
+        lines = Path(pin).read_text().splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        line = line.strip()
+        if line.startswith("FUNNEL_HOST="):
+            host = line.split("=", 1)[1].strip().strip('"').strip("'")
+        elif line.startswith("FUNNEL_PORT="):
+            try:
+                port = int(line.split("=", 1)[1].strip())
+            except ValueError:
+                port = None
+    if host and port:
+        return host, port
+    return None
+
+
+def _funnel_once(candidate, endpoint):
+    """One priced funnel attempt with one credential:
+    CONNECT to the endpoint through the proxy at the
+    candidate's own port (the general route — the funnel
+    endpoint is a public destination), TLS to the
+    endpoint's name on a 200, and the SSH banner behind
+    it. "established" only on the banner; a 407 is
+    "refused"; everything else is "inconclusive" — a
+    funnel that does not answer judges the route, never
+    the host behind it."""
+    from . import local_venue
+
+    host, port = endpoint
+    u = urllib.parse.urlparse(candidate or "")
+    if not u.username or not u.hostname or not u.port:
+        return "inconclusive"
+    cred = f"{u.username}:{u.password or ''}"
+    try:
+        remote = socket.create_connection((u.hostname, u.port), timeout=15)
+    except OSError:
+        return "inconclusive"
+    try:
+        auth = base64.b64encode(cred.encode()).decode()
+        remote.sendall(
+            f"CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}:{port}\r\n"
+            f"Proxy-Authorization: Basic {auth}\r\n\r\n".encode()
+        )
+        # The head is read byte-exactly: bytes past the
+        # terminator belong to the TLS handshake and must
+        # stay in the socket for the wrap below.
+        head = b""
+        while b"\r\n\r\n" not in head:
+            chunk = remote.recv(1)
+            if not chunk:
+                return "inconclusive"
+            head += chunk
+        status = head.split(b"\r\n")[0]
+        if b" 407 " in status or status.endswith(b" 407"):
+            return "refused"
+        if b" 200 " not in status:
+            return "inconclusive"
+        tls = ssl.create_default_context().wrap_socket(
+            remote, server_hostname=host)
+        tls.settimeout(10)
+        return "established" if tls.recv(64).startswith(b"SSH-") \
+            else "inconclusive"
+    except OSError:
+        return "inconclusive"
+    finally:
+        try:
+            remote.close()
+        except OSError:
+            pass
+
+
+def _general_form(candidate):
+    """The candidate rewritten onto the general route's
+    port when it carries the tailnet port (the pin's
+    stored form): the funnel endpoint is a public
+    destination, which the tailnet port silently closes.
+    Any other candidate stands as written."""
+    from . import local_venue
+
+    u = urllib.parse.urlparse(candidate or "")
+    if u.port != local_venue._PROXY_TAILNET_PORT or not u.hostname:
+        return candidate
+    auth = ""
+    if u.username:
+        auth = u.username
+        if u.password:
+            auth += f":{u.password}"
+        auth += "@"
+    return urllib.parse.urlunparse(
+        u._replace(netloc=f"{auth}{u.hostname}:{_PROXY_GENERAL_PORT}"))
+
+
+def funnel_verdict(target, env=None):
+    """The funnel route's verdict for one target, as this
+    module's header names them. Credentials priced: the
+    caller's offered value in its general form, then the
+    standing pin's value in its general form — established
+    on either proves the route; refused stands only when
+    every priced candidate was refused."""
+    from . import local_venue
+
+    endpoint = funnel_endpoint(target)
+    if endpoint is None:
+        return "unconfigured"
+    _cred, general = _priced_credential(local_venue, target, env)
+    pin_path = local_venue._fwd_pin_path(target)
+    pin_value = local_venue._pin_value(pin_path) \
+        if pin_path is not None else ""
+    candidates = []
+    for value in (general, pin_value):
+        form = _general_form(value)
+        if local_venue._carries_credential(form) and form not in candidates:
+            candidates.append(form)
+    if not candidates:
+        return "inconclusive"
+    refused = True
+    for candidate in candidates:
+        verdict = _funnel_once(candidate, endpoint)
+        if verdict == "established":
+            return "established"
+        if verdict != "refused":
+            refused = False
+    return "refused" if refused else "inconclusive"

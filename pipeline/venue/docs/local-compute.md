@@ -22,6 +22,10 @@ host (e.g. `$HOME/venue-host/` in WSL), fill it in, `docker compose up -d`.
 - First tunnel request to an exact tailnet IP/name needs the operator's
   approval; it then covers other TCP ports on that same address. Keep
   using one address form.
+- The funnel route is the second transport form for when the proxy's
+  tailnet leg fails: the host publishes the venue SSH endpoint at its
+  public ts.net name and the VM dials it through the proxy's general
+  route. `funnel-transport.md` carries its setup and rules.
 
 ## Venue character (for runner registration)
 

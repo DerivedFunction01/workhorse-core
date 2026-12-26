@@ -56,6 +56,17 @@ process's own credential under refresh_pin's stocking rule:
 an empty value never lands, a CONNECT-refused (407) value
 never lands, and a value whose verification is inconclusive
 lands because an unreachable proxy is not proof of death.
+
+A target may declare a second route in `funnel_pin` (the
+pin file naming the host's Tailscale Funnel endpoint —
+docs/funnel-transport.md): the forwarder launched with
+that pin fails each connection over to the funnel route
+when the proxy tailnet route fails, so this module's
+banner bar is route-agnostic — the banner reads through
+the target's port on whichever route carried it. The
+funnel leg is priced apart by route_pricing.funnel_verdict,
+and a funnel read that does not establish judges the
+route, never the host.
 """
 
 import base64

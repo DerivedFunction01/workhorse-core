@@ -57,6 +57,20 @@ EXTRA_CONSUMERS=/c/Users/you/AppData/Local/Docker/log
 # nothing stands down.
 # DISCARD_CMD=fstrim -a
 #
+# The funnel route (docs/funnel-transport.md): the venue
+# SSH endpoint published on this node's public ts.net
+# name, the runner's second route when the proxy tailnet
+# leg fails. Off by default; turning it on asks the loop
+# to keep the publication standing on every up pass. The
+# tailnet policy must grant the funnel attribute to this
+# node first (the doc's setup step — an owner-side
+# console act). FUNNEL_PORT is the public listener:
+# Funnel admits only 443, 8443, and 10000. FUNNEL_BACKEND
+# is the venue SSH endpoint inside the distro.
+# FUNNEL=on
+# FUNNEL_PORT=10000
+# FUNNEL_BACKEND=127.0.0.1:22
+#
 # The restart's compose bound: the up is re-driven
 # until the daemon accepts it, and the stack-up
 # verdict polls the containers' own state, each to

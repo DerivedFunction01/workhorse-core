@@ -13,6 +13,19 @@ CONNECT, with no forwarder restart and no lost connection: the
 failover happens inside the connection that discovers the
 death. Only credential hashes (12 hex) are ever logged.
 
+Second route (the funnel form, docs/funnel-transport.md):
+when the launch names a funnel pin, a connection whose
+proxy-tailnet attempts all fail retries through the target
+host's Tailscale Funnel endpoint — a public ts.net name the
+host publishes over its venue SSH endpoint. The funnel
+attempt CONNECTs to the endpoint through the proxy's
+general route (the candidate's own port), wraps the stream
+in TLS to the endpoint's name, and SSH rides inside. The
+failover is per-connection, in the same order the diagnosis
+walks: the primary route first, the funnel route second,
+and the state surface records each route's outcomes apart,
+so a later reader sees which route carried the traffic.
+
 The argv is a declared surface on the unified argument
 contract (pipeline/platform/argv.py), in the lease config's
 `start` argv order: target, port, pin file, listen port.
@@ -40,6 +53,7 @@ import importlib.util
 import json
 import os
 import socket
+import ssl
 import sys
 import threading
 import time
@@ -72,6 +86,7 @@ DECLARATION = {
         {"name": "port", "required": True, "help": "port on the target"},
         {"name": "pin", "required": True, "help": "pin file, re-read on every CONNECT"},
         {"name": "listen_port", "help": "localhost listen port (default 2222)"},
+        {"name": "funnel_pin", "help": "pin file naming the funnel route's endpoint (FUNNEL_HOST / FUNNEL_PORT lines); when it stands, a connection the proxy tailnet route fails retries through the funnel endpoint"},
     ],
 }
 
@@ -83,9 +98,9 @@ def _usage_exit(message: str) -> SystemExit:
 
 
 def _parse_argv(argv):
-    """((target host, target port), pin path, listen port)
-    from the declared surface. A refusal is a loud usage
-    exit, never a fallback."""
+    """((target host, target port), pin path, listen port,
+    funnel pin path or None) from the declared surface. A
+    refusal is a loud usage exit, never a fallback."""
     try:
         result = _argv.parse(DECLARATION, argv)
     except _argv.UsageError as exc:
@@ -99,10 +114,11 @@ def _parse_argv(argv):
         listen = int(pos["listen_port"]) if pos["listen_port"] else 2222
     except ValueError:
         raise _usage_exit("port and listen_port must be integers") from None
-    return (pos["target"], port), Path(pos["pin"]), listen
+    funnel = Path(pos["funnel_pin"]) if pos["funnel_pin"] else None
+    return (pos["target"], port), Path(pos["pin"]), listen, funnel
 
 
-TARGET, PIN, _LAUNCH_LISTEN_PORT = _parse_argv(sys.argv[1:])
+TARGET, PIN, _LAUNCH_LISTEN_PORT, FUNNEL_PIN = _parse_argv(sys.argv[1:])
 LAUNCH_URL = os.environ.get("HTTPS_PROXY", "")
 
 _lock = threading.Lock()
@@ -129,6 +145,15 @@ _overall_state = {
     "consecutive_failures": 0,
     "failing_since": None,
 }
+# The funnel route's outcomes, recorded apart from the
+# proxy route's sources: which route carried the traffic
+# is the diagnosis's own fact, read from here.
+_funnel_state = {
+    "last_outcome": None,
+    "last_at": None,
+    "attempts": 0,
+    "failures": 0,
+}
 _previous_instance = [None]
 _state_sig = [None]
 _state_written_at = [0.0]
@@ -148,6 +173,7 @@ def _state_snapshot() -> dict:
         "last_at": _overall_state["last_at"],
         "consecutive_failures": _overall_state["consecutive_failures"],
         "failing_since": _overall_state["failing_since"],
+        "funnel": dict(_funnel_state, endpoint=_funnel_endpoint_label()),
         "previous_instance": _previous_instance[0],
     }
 
@@ -229,6 +255,49 @@ def _record_attempt(source: str, outcome: str) -> None:
         entry["last_outcome"] = outcome
         entry["last_at"] = _now_iso()
     _write_state()
+
+
+def _record_funnel(outcome: str) -> None:
+    with _state_lock:
+        _funnel_state["attempts"] += 1
+        if outcome != "established":
+            _funnel_state["failures"] += 1
+        _funnel_state["last_outcome"] = outcome
+        _funnel_state["last_at"] = _now_iso()
+    _write_state()
+
+
+def _funnel_endpoint():
+    """(host, port) of the funnel route's endpoint, from
+    the funnel pin's FUNNEL_HOST / FUNNEL_PORT lines —
+    re-read on every attempt, like the credential pin, so
+    planting or correcting the endpoint takes effect with
+    no forwarder restart. None when no funnel pin was
+    launched or the pin names no endpoint: the funnel
+    route then simply does not stand for this forwarder."""
+    if FUNNEL_PIN is None:
+        return None
+    host = port = None
+    try:
+        for line in FUNNEL_PIN.read_text().splitlines():
+            line = line.strip()
+            if line.startswith("FUNNEL_HOST="):
+                host = line.split("=", 1)[1].strip().strip('"').strip("'")
+            elif line.startswith("FUNNEL_PORT="):
+                try:
+                    port = int(line.split("=", 1)[1].strip())
+                except ValueError:
+                    port = None
+    except OSError:
+        return None
+    if host and port:
+        return host, port
+    return None
+
+
+def _funnel_endpoint_label():
+    endpoint = _funnel_endpoint()
+    return f"{endpoint[0]}:{endpoint[1]}" if endpoint else None
 
 
 def _record_overall(established: bool) -> None:
@@ -341,6 +410,82 @@ def _try_connect(url):
     return got
 
 
+def _read_head_exact(remote):
+    """The CONNECT response head, read one byte at a time
+    so no byte past the header terminator is consumed:
+    the funnel attempt wraps the same socket in TLS, and
+    TLS bytes swallowed into a leftover would corrupt the
+    handshake. The head is a few hundred bytes; the exact
+    read costs nothing at CONNECT time. None on a short
+    or failed read."""
+    buf = b""
+    try:
+        while b"\r\n\r\n" not in buf:
+            chunk = remote.recv(1)
+            if not chunk:
+                return None
+            buf += chunk
+    except OSError:
+        return None
+    return buf
+
+
+def _wrap_tls(sock, host):
+    """Wrap a CONNECTed socket in TLS to the funnel
+    endpoint's name, verified against the public trust
+    store (the endpoint's certificate is publicly trusted
+    by construction). The test seam: specimens replace
+    this to keep the handshake out of the unit surface."""
+    return ssl.create_default_context().wrap_socket(sock, server_hostname=host)
+
+
+def _attempt_funnel(url):
+    """One funnel attempt: CONNECT to the funnel endpoint
+    through the proxy's general route (the candidate's
+    own port — the tailnet port silently closes public
+    destinations), then TLS to the endpoint's name.
+    ((socket, b""), "established") on success — the exact
+    head read leaves no leftover — else (None, outcome)
+    with the standing outcome vocabulary."""
+    endpoint = _funnel_endpoint()
+    if endpoint is None:
+        return None, "connect-error"
+    host, port = endpoint
+    u = urllib.parse.urlparse(url or "")
+    cred = _cred(url)
+    if not cred or not u.hostname or not u.port:
+        return None, "connect-error"
+    try:
+        remote = socket.create_connection((u.hostname, u.port), timeout=30)
+    except OSError as exc:
+        print(f"FUNNEL CONNECT error for cred [{_tag(url)}]: {exc}", flush=True)
+        return None, "connect-error"
+    try:
+        auth = base64.b64encode(cred.encode()).decode()
+        remote.sendall(
+            f"CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}:{port}\r\n"
+            f"Proxy-Authorization: Basic {auth}\r\n\r\n".encode()
+        )
+        head = _read_head_exact(remote)
+        if head is None:
+            remote.close()
+            return None, "connect-error"
+        status = head.split(b"\r\n")[0]
+        if b" 200 " not in status:
+            print(f"FUNNEL CONNECT refused for cred [{_tag(url)}]:", head[:120], flush=True)
+            remote.close()
+            outcome = "proxy-407" if b" 407 " in status or status.endswith(b" 407") else "connect-error"
+            return None, outcome
+        return (_wrap_tls(remote, host), b""), "established"
+    except OSError as exc:
+        print(f"FUNNEL CONNECT error for cred [{_tag(url)}]: {exc}", flush=True)
+        try:
+            remote.close()
+        except OSError:
+            pass
+        return None, "connect-error"
+
+
 def connect_remote():
     for name, url in _candidate_sources():
         got, outcome = _attempt(url)
@@ -352,6 +497,22 @@ def connect_remote():
                     _last_good[0] = url
             _record_overall(True)
             return got
+    if _funnel_endpoint() is not None:
+        # The primary route failed on every credential:
+        # the same candidates retry through the funnel
+        # endpoint before the connection is given up —
+        # the failover happens inside the connection that
+        # discovers the primary route's death.
+        for name, url in _candidate_sources():
+            got, outcome = _attempt_funnel(url)
+            _record_funnel(outcome)
+            if got is not None:
+                with _lock:
+                    if _last_good[0] != url:
+                        print(f"route failover -> funnel via cred [{_tag(url)}]", flush=True)
+                        _last_good[0] = url
+                _record_overall(True)
+                return got
     _record_overall(False)
     return None
 
