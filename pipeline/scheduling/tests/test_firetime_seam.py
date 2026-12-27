@@ -300,18 +300,23 @@ class EngineFireTests(unittest.TestCase):
     CRITICAL at the saved ones, with no restart anywhere."""
 
     def test_saved_tiers_govern_the_next_fire(self):
-        root = testsupport.scratch_dir(root=os.path.expanduser("~"))
-        self.addCleanup(shutil.rmtree, root, True)
+        base = testsupport.scratch_dir(root=os.path.expanduser("~"))
+        self.addCleanup(shutil.rmtree, base, True)
+        root = os.path.join(base, "a", "home")
+        os.makedirs(root)
         values, _sources = make_home(root)
         clock = Clock(T0)
-        watch_dir = os.path.join(root, "ops", "watches")
-        os.makedirs(watch_dir)
         shutil.copy(os.path.join(PKG_ROOT, "ops", "watches", "storage_watch.py"),
-                    os.path.join(watch_dir, "storage_watch.py"))
+                    os.path.join(root, "storage_watch.py"))
         shutil.copy(os.path.join(PKG_ROOT, "ops", "paths.py"),
-                    os.path.join(root, "ops", "paths.py"))
-        shutil.copy(os.path.join(PKG_ROOT, "env.py"),
-                    os.path.join(root, "env.py"))
+                    os.path.join(root, "paths.py"))
+        # The flat copies' env loaders climb from the copy's
+        # own location: paths.py one level, the watch two.
+        # The home stands two levels below the fixture base,
+        # so both landings are inside the fixture tree.
+        for landing in (os.path.join(root, "..", "env.py"),
+                        os.path.join(root, "..", "..", "env.py")):
+            shutil.copy(os.path.join(PKG_ROOT, "env.py"), landing)
         # The fired watch's free-space reading enters as a
         # fixture through its env seam (STORAGE_WATCH_FREE_BYTES),
         # never from the host's disk: 450 GB is the regime a live
@@ -347,8 +352,7 @@ class EngineFireTests(unittest.TestCase):
             "      right: home_low_free_gb\n"
             "      message: The critical tier must sit below the low tier.\n"
         )
-        script = os.path.join(root, "ops", "watches",
-                               "storage_watch.py")
+        script = os.path.join(root, "storage_watch.py")
         write_entry(root, "storage-fixture",
                     scripted_yaml("storage-fixture", script,
                                   report="  when: on_output\n",
