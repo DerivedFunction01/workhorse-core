@@ -69,6 +69,8 @@ class ProcessActuatorTests(unittest.TestCase):
         (cls.ops / "registry.d").mkdir(parents=True)
         for name in ("unitreg.py", "supervise.sh"):
             shutil.copy2(OPS_DIR / name, cls.ops / name)
+        shutil.copy2(OPS_DIR.parent / "env.py",
+                     cls.ops.parent / "env.py")
         shutil.copy2(OPS_DIR / "actuators" / "process.sh",
                      cls.ops / "actuators" / "process.sh")
         (cls.ops / "units-spec.json").write_text(
