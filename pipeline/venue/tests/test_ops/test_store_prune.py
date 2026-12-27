@@ -25,11 +25,14 @@ def _sandbox(tmp_path: Path) -> Path:
     # The script loads its foundation module (and the paths
     # spine it binds) from the store root it is pointed at —
     # a real store is a full venue tree, so the sandbox
-    # carries those two files or the module never loads.
+    # carries those files or the module never loads; the
+    # foundation module's env loader climbs to the same
+    # root, so the venue env home stands there too.
     core = root / "sync" / "lease" / "core"
     core.mkdir(parents=True)
     shutil.copy(REPO / "sync" / "lease" / "core" / "foundation.py", core / "foundation.py")
     shutil.copy(REPO / "paths.py", root / "paths.py")
+    shutil.copy(REPO / "env.py", root / "env.py")
     # The terminal-job class's exclusion config,
     # provisioned with no exclusions: the class runs in
     # the sandbox by default, and the named-exclusion
