@@ -615,10 +615,6 @@
     {
      "kind": "remote-executed payload: job payload code runs on the venue under its own conventions, shipped without the repo tree; the env home cannot ride it",
      "path": "pipeline/venue/adapters/colab/jobs/**"
-    },
-    {
-     "kind": "synced tree: the carried ppt_design skill is canonical-owned (spec-driven-starter) and syncs down whole; carrier machinery exempts synced files rather than rewriting them — a carrier-side change to a synced file's shape goes to canonical first, then syncs down",
-     "path": "skills/design/ppt_design/**"
     }
    ],
    "homes": [
