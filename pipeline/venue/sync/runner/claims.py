@@ -33,18 +33,14 @@ import time
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
-from .foundation import REPO, RUNS, epoch, now
+from .foundation import REPO, RUNS, env, epoch, now
 from .manifest_form import form_error as _manifest_form_error, inject_form_defaults
 from .manifest_shape import form_local_entries, manifest_base, manifest_entry_path, normalize_manifest, parse_transport, preflight_error, script_verdict_for, seal_entry_for
 from .placement_preclaim import preclaim_refusal
 from .records import claim_first_save, load_run_record, mark_terminal, save_record, venue_write_off_s
 from .results_preclaim import results_preclaim_error
 from .union_form import union_form as _union_form
-import importlib.util
-_env_spec = importlib.util.spec_from_file_location(
-    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
-env = importlib.util.module_from_spec(_env_spec)
-_env_spec.loader.exec_module(env)
+
 CLAIM_DEADLINE_S = 180
 
 # The manifest read: a job manifest is written by tooling

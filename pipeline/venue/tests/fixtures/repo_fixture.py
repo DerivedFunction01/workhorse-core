@@ -133,6 +133,11 @@ def cli_repo(root: Path, var: Path) -> Path:
     paths_link = root / "paths.py"
     if not paths_link.exists():
         paths_link.symlink_to(CHECKOUT / "paths.py")
+    # The venue env home sits beside the paths spine: the
+    # runner foundation loads it by the same climb.
+    env_link = root / "env.py"
+    if not env_link.exists():
+        env_link.symlink_to(CHECKOUT / "env.py")
     # The platform layer sits beside the package root: the
     # entry layer's loader climbs to it by path for the
     # unified writer and the unified argument parser (the

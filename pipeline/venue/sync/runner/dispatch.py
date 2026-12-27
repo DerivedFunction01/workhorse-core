@@ -24,7 +24,7 @@ from .claims import JobDiverged, JobUnsealed, ManifestUnreadable, adopt, attach_
 from .entry_dispatch import VenueIndeterminate, resolve_job
 from . import routecheck as _routecheck
 from .execute import close_launch_failure, execute
-from .foundation import JOBS, LOCAL_JOBS, REPO, RUNS, TOKEN, colab, lease, mirror, now, repo_registry, staged_write
+from .foundation import JOBS, LOCAL_JOBS, REPO, RUNS, TOKEN, colab, env, lease, mirror, now, repo_registry, staged_write
 from .launch import build_seed_ctx, orphan_notes, transport_setup
 from .local_seal import open_for_dispatch as seal_open_for_dispatch
 from .local_union import clone_src, stage_constituents, union_payload
@@ -43,11 +43,7 @@ from .held import hold_reading as _hold_reading, name_exit_session as _held_name
 from .placement import bind_session as _bind_session, choose_face as _placement_choose_face, failover_acquire as _placement_failover_acquire, fire_face as _placement_fire_face, pinned_dispatch_face as _pinned_dispatch_face, record_refusal as _record_placement_refusal
 from .payloadcheck import refusal_for_uploads as _payload_refusal_for_uploads
 from .venue_actuate import share_for as _venue_share_for
-import importlib.util
-_env_spec = importlib.util.spec_from_file_location(
-    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
-env = importlib.util.module_from_spec(_env_spec)
-_env_spec.loader.exec_module(env)
+
 def _envelope_fail(message: str) -> int:
     """envelope_dispatch's fail seam for this entry: the
     local entry's shape (the refusal on stderr, exit 2)."""

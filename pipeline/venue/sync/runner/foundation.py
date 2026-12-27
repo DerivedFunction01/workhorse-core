@@ -30,6 +30,14 @@ _paths_spec = _ilu.spec_from_file_location(
 _paths = _ilu.module_from_spec(_paths_spec)
 _paths_spec.loader.exec_module(_paths)
 
+# The venue env home, loaded by the same derived-path
+# form: the runner package is imported top-level, so no
+# relative import reaches the venue root.
+_env_spec = _ilu.spec_from_file_location(
+    "pipeline_venue_env", Path(__file__).parent.parent.parent / "env.py")
+env = _ilu.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
+
 REPO = _paths.REPO
 PLATFORM_ARGV = _paths.PLATFORM_ARGV
 RUNS = _paths.RUNS_DIR
