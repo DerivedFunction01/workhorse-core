@@ -47,9 +47,13 @@ own finding rather than as every session missing. For a
 local record whose target is a forwarder, the forwarder's
 own state file (<pin>.state.json, written by the forwarder
 beside its pin) is read too: every credential source
-failing over a sustained window serves as
+failing over a sustained window, with at least one
+credential actually refused (a proxy-407 among the
+sources' last outcomes), serves as
 forwarder-credential-exhaustion in place of the bare
-pulse-failing it explains, and a recently established
+pulse-failing it explains — a streak of connect-errors
+alone refused no credential and is the closed
+destination's own face, never this finding — and a recently established
 tunnel in that record is positive evidence the route is
 alive, clearing the pulse finding the tunnel's health
 contradicts.
@@ -374,7 +378,8 @@ def forwarder_reading(now, rec):
     `<pin>.state.json` the forwarder writes beside its pin
     (local_compute_fwd.py). Exhaustion: a failing streak is
     open, every credential source the instance has attempted
-    last failed (proxy-407 or connect-error), and the streak
+    last failed (proxy-407 or connect-error), at least one
+    of them was refused at a proxy-407, and the streak
     has run at least FWD_EXHAUSTION_S. Route-alive: the
     record's last overall outcome is an established tunnel
     inside the same window — positive evidence from the
@@ -402,9 +407,22 @@ def forwarder_reading(now, rec):
     all_failing = bool(attempted) and all(
         entry.get("last_outcome") in ("proxy-407", "connect-error") for entry in attempted
     )
+    # Exhaustion is a credential verdict, and a credential is
+    # only ever refused at a proxy-407: a streak whose every
+    # failure is a connect-error has had no credential refused
+    # at all — the CONNECT itself died, which is the closed
+    # destination's face (route-check carries it as
+    # destination-closed), and restocking a pin against it
+    # only resets this streak's clock so it re-trips the
+    # window forever. Such a streak is not exhaustion: the
+    # bare pulse-failing stands.
+    any_refused = any(
+        entry.get("last_outcome") == "proxy-407" for entry in attempted
+    )
     if (
         not alive
         and all_failing
+        and any_refused
         and failing_since is not None
         and (state.get("consecutive_failures") or 0) > 0
         and _age_s(now, failing_since) >= FWD_EXHAUSTION_S

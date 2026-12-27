@@ -421,6 +421,26 @@ def test_forwarder_exhaustion_replaces_pulse_failing(tmp_path):
     assert r2.returncode == 0 and r2.stdout == "", "a persisting finding must not re-speak"
 
 
+def test_forwarder_connect_error_only_streak_is_not_exhaustion(tmp_path):
+    """Every attempted source failing on connect-error
+    alone — the destination closed, no credential ever
+    refused (no proxy-407 anywhere in the streak) — is
+    not credential exhaustion: the bare pulse-failing
+    stands and the destination's own class carries the
+    route fact. Specimen: a local target off for days,
+    its forwarder's streak re-tripping the exhaustion
+    window after every pin restock, each restock only
+    resetting the streak's clock."""
+    state = _fwd_state()
+    for entry in state["sources"].values():
+        entry["last_outcome"] = "connect-error"
+    fx = _fwd_fx(tmp_path, state)
+    r = fx.run(SESSION)
+    assert r.returncode == 3 and "pulse-failing" in r.stdout
+    assert "forwarder-credential-exhaustion" not in r.stdout
+    assert "forwarder-credential-exhaustion" not in fx.state()["open"]
+
+
 def test_forwarder_recent_established_clears_the_pulse_finding(tmp_path):
     state = _fwd_state(
         last_outcome="established",
