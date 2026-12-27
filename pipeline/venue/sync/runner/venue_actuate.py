@@ -164,7 +164,22 @@ def saturation_refusal(state, *, now_epoch, max_age_s=STATE_FRESH_S):
     )
 
 
-def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=False, live_workers=0):
+SHARE_CHUNKS = (2, 4, 6, 8)
+
+
+def _chunk_for(workers: int) -> int:
+    """The conservative chunk a not-exactly-known share
+    falls to: the largest ladder chunk (SHARE_CHUNKS) at
+    or below the computed share, capped at the ladder's
+    top; a computed share of one stays one — the floor is
+    never inflated by quantization."""
+    for chunk in reversed(SHARE_CHUNKS):
+        if workers >= chunk:
+            return chunk
+    return workers
+
+
+def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=False, live_workers=0, known_exact=False):
     """The parallelism share a dispatch stamps for one job.
 
     With a fresh state file carrying the table's occupancy,
@@ -202,6 +217,22 @@ def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=Fa
     The store reading is the runner's own, so the
     division prices even on stale sampler state; with
     no live workers it changes nothing.
+
+    Quantization (owner direction, priced from the
+    store's own history): unless the caller certifies
+    the active set is known exactly (known_exact — the
+    birth's census found every live tenant stamped and
+    the set stable across its pricing window), the
+    granted share falls to the ladder's chunk at or
+    below the computed share (SHARE_CHUNKS 2/4/6/8),
+    basis suffixed "-chunked" when it binds. The store's
+    repeated-job history prices the conservatism: across
+    ten thousand stamped local runs no repeated job
+    class shows a wall-time gain from shares above the
+    ladder's top, while summed live workers exceeded
+    the host's cores at over half of local births — an
+    uncertain set is worth a chunk, never a near-full
+    share. A known-exact set keeps the exact division.
     Returns {"workers", "free_fraction", "basis"}; workers
     is None when no core count is declared (nothing to
     stamp — the job form's own default stands).
@@ -235,6 +266,10 @@ def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=Fa
         cap = max(1, cores - int(live_workers))
         if result["workers"] > cap:
             result = {**result, "workers": cap, "basis": result["basis"] + "-divided"}
+    if not known_exact and result["workers"] is not None and result["workers"] > 1:
+        chunk = _chunk_for(result["workers"])
+        if chunk != result["workers"]:
+            result = {**result, "workers": chunk, "basis": result["basis"] + "-chunked"}
     return result
 
 
@@ -245,12 +280,18 @@ def divided_share(state, cores, *, now_epoch, gate_class=False, runs_dir, sessio
     feed the division directly. The caller naming no
     session prices no division — an unbound fire's
     substrate probe prices its session at gate time
-    instead. The gate class is the caller's to name,
-    exactly as share_for's is: this leaf guesses neither."""
+    instead. The division here is certified exact
+    (known_exact): the Colab dispatch claims its record
+    before it prices, and a session's tenancy is admitted
+    by the lease, not by open birth — the chunk fallback
+    is the local hosts' rule, where admission is open
+    and the birth race lives. The gate class is the
+    caller's to name, exactly as share_for's is: this
+    leaf guesses neither."""
     from .records_share import live_share_workers
 
     live = live_share_workers(runs_dir, session=session, exclude_run_id=exclude_run_id) if session else 0
-    return share_for(state, cores, now_epoch=now_epoch, gate_class=gate_class, live_workers=live)
+    return share_for(state, cores, now_epoch=now_epoch, gate_class=gate_class, live_workers=live, known_exact=True)
 
 
 # --- the process-table match (mirrored in the reap payload) ---

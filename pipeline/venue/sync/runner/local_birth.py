@@ -73,6 +73,63 @@ def _live_workers(seams, ctx, exclude_run_id) -> int:
         session=ctx.get("session"), exclude_run_id=exclude_run_id)
 
 
+# The provisional share a fresh birth claims under
+# while it prices: the ladder's second chunk (venue_
+# actuate.SHARE_CHUNKS). Priced from the store's local
+# concurrency: births are alone at claim time in just
+# under half of local records and two-way in a fifth,
+# so four simultaneous provisional claims exactly fill
+# a 16-core host and a fifth birth's census already
+# reads a full house — no racer ever prices on an
+# empty store.
+PROVISIONAL_SHARE = {"workers": 4, "free_fraction": None, "basis": "provisional-chunk"}
+
+
+def _price_share(seams, ctx, gate_class, exclude_run_id):
+    """Price a birth's share against the co-tenancy
+    census (records.live_share_census, bound as a seam).
+    The set is known exactly — and the exact division
+    stands — only when the binding is named, every live
+    tenant on it carries a share stamp, no record in the
+    store is unreadable, and the census is unchanged
+    across the pricing window; anything else prices the
+    chunked fallback (venue_actuate.share_for). A seam
+    set with no census binding prices the pre-census
+    form (division only, chunked — the set cannot be
+    certified from a sum alone)."""
+    share_for = seams["venue_actuate"].share_for
+    cores = (ctx["shape_entry"] or {}).get("cores")
+    census_fn = seams.get("live_share_census")
+    if census_fn is None:
+        return share_for(
+            ctx["venue_state"], cores, now_epoch=seams["epoch"](),
+            gate_class=gate_class,
+            live_workers=_live_workers(seams, ctx, exclude_run_id))
+
+    def census():
+        return census_fn(
+            seams["runs_dir"], target=ctx.get("target_id"),
+            session=ctx.get("session"), exclude_run_id=exclude_run_id)
+
+    first = census()
+    known = (ctx.get("target_id") is not None
+             and first["unstamped"] == 0 and first["unreadable"] == 0)
+    share = share_for(
+        ctx["venue_state"], cores, now_epoch=seams["epoch"](),
+        gate_class=gate_class, live_workers=first["workers"], known_exact=known)
+    if known:
+        second = census()
+        if second != first:
+            # The set moved inside the pricing window —
+            # a racer claimed or a tenant closed: it was
+            # never known exactly, and the fresher census
+            # prices the chunked fallback.
+            share = share_for(
+                ctx["venue_state"], cores, now_epoch=seams["epoch"](),
+                gate_class=gate_class, live_workers=second["workers"], known_exact=False)
+    return share
+
+
 def birth_record(job_name, job, ctx, seams) -> tuple[dict, str]:
     claims = seams["claims"]
     manifest_shape = seams["manifest_shape"]
@@ -142,29 +199,33 @@ def birth_record(job_name, job, ctx, seams) -> tuple[dict, str]:
         rec["sealed"] = True
     if ctx["union_payload"] is not None:
         rec["constituents"] = ctx["union_payload"]["constituents"]
-    # The share stamp: the job's parallelism share (declared
-    # cores scaled by the venue's free pid fraction) rides
+    # The share stamp: the job's parallelism share rides
     # the record, and into the run environment as
     # GATE_WORKERS when the state file sized it, overriding
-    # the job form's $(nproc) default where the form reads it.
-    share = seams["venue_actuate"].share_for(
-        ctx["venue_state"], (ctx["shape_entry"] or {}).get("cores"), now_epoch=seams["epoch"](),
-        # The gate class is known exactly where the birth
-        # carries a union payload — the local gate form —
-        # and only there: the stale-state floor engages
-        # for those births, and no other birth's class is
-        # guessed.
-        gate_class=ctx["union_payload"] is not None,
-        # The co-tenancy division: the workers the store
-        # shows already live on this target, priced by the
-        # share leaf against this birth's declared cores.
-        live_workers=_live_workers(seams, ctx, exclude_run_id=resume_id),
-    )
-    rec["share"] = share
+    # the job form's $(nproc) default where the form reads
+    # it. The gate class is known exactly where the birth
+    # carries a union payload — the local gate form — and
+    # only there: the stale-state floor engages for those
+    # births, and no other birth's class is guessed.
+    gate_class = ctx["union_payload"] is not None
     if preclaimed or resume_id is not None:
+        # The record already stands in the store (an
+        # adopted claim, a resume's own record): price
+        # against the census with this run excluded, then
+        # the plain save below's form.
+        rec["share"] = _price_share(seams, ctx, gate_class, exclude_run_id=run_id)
         seams["save_record"](rec)
     else:
+        # A fresh birth claims first under the provisional
+        # chunk, then prices and saves again: a racer born
+        # in the same instant claims on the same form, so
+        # each birth's census sees the other at the chunk
+        # instead of both reading an empty store into
+        # near-full shares.
+        rec["share"] = dict(PROVISIONAL_SHARE)
         run_id = seams["claim_first_save"](rec)
+        rec["share"] = _price_share(seams, ctx, gate_class, exclude_run_id=run_id)
+        seams["save_record"](rec)
     return rec, run_id
 
 
@@ -215,9 +276,7 @@ def birth_held_record(job_name, job, ctx, seams) -> tuple[dict | None, str | Non
         rec["target_pin"] = target_pin
         rec["pin_resolved"] = ctx["target_id"] or target_pin
     rec["placement"] = block
-    rec["share"] = seams["venue_actuate"].share_for(
-        ctx["venue_state"], (ctx["shape_entry"] or {}).get("cores"), now_epoch=seams["epoch"](),
-        live_workers=_live_workers(seams, ctx, exclude_run_id=None))
+    rec["share"] = _price_share(seams, ctx, gate_class=False, exclude_run_id=None)
     run_id = seams["claim_first_save"](rec)
     seams["held"].park(
         rec, hold["reading"], state_key=hold["state_key"],

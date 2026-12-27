@@ -677,15 +677,45 @@ def test_share_divides_against_live_co_tenant_workers():
     share = va.share_for(None, 16, now_epoch=NOW, live_workers=15)
     assert share["workers"] == 1 and share["basis"] == "no-state-divided"
     # A division that does not bind changes nothing, basis
-    # included; and no live workers is the pre-cure form.
+    # included; and no live workers under a certified set
+    # is the exact form — uncertified, the same sizing
+    # chunks to the ladder's top (the quantization test
+    # below carries that interaction in full).
     share = va.share_for(_share_state(512), 16, now_epoch=NOW, live_workers=4)
     assert share["workers"] == 8 and share["basis"] == "state"
-    share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=0)
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=0, known_exact=True)
     assert share == {"workers": 16, "free_fraction": 1.0, "basis": "state"}
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=0)
+    assert share == {"workers": 8, "free_fraction": 1.0, "basis": "state-chunked"}
     # The gate floor is already the minimum: the division
     # never lifts it and never needs to cut it.
     share = va.share_for(None, 16, now_epoch=NOW, gate_class=True, live_workers=16)
     assert share["workers"] == 1 and share["basis"] == "no-state-gate-floor"
+
+
+def test_share_quantizes_to_the_chunk_ladder_unless_the_set_is_known_exactly():
+    # Owner direction, priced from the store: a share
+    # whose active set is not certified falls to the
+    # ladder chunk at or below it (2/4/6/8, capped at 8);
+    # a certified set keeps the exact division.
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW)
+    assert share["workers"] == 8 and share["basis"] == "state-chunked"
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW, known_exact=True)
+    assert share["workers"] == 16 and share["basis"] == "state"
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=10)
+    assert share["workers"] == 6 and share["basis"] == "state-divided"
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=11)
+    assert share["workers"] == 4 and share["basis"] == "state-divided-chunked"
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=11, known_exact=True)
+    assert share["workers"] == 5 and share["basis"] == "state-divided"
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=15)
+    assert share["workers"] == 1 and share["basis"] == "state-divided"
+    # The ladder's own values stand unchanged, and a
+    # sub-chunk sizing keeps its value (never inflated).
+    share = va.share_for(_share_state(512), 8, now_epoch=NOW)
+    assert share["workers"] == 4 and share["basis"] == "state"
+    share = va.share_for(_share_state(768), 8, now_epoch=NOW)
+    assert share["workers"] == 2 and share["basis"] == "state"
 
 
 def test_timeout_killed_fields_carry_the_reaper_verdict_and_progress():

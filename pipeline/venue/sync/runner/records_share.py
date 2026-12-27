@@ -17,27 +17,34 @@ from pathlib import Path
 from .outcome import TERMINAL_STATES
 
 
-def live_share_workers(runs_dir, *, target=None, session=None, exclude_run_id=None) -> int:
-    """The workers already committed on one venue binding:
-    the sum of share.workers over the store's non-terminal,
-    non-held records on that binding (a target names a local
-    host; a session names a Colab assignment — a record
-    carrying a target is matched on it, else on its
-    session). Held records hold no workers — they have not
-    launched; terminal records have released theirs.
-    Unreadable records and unparsed shares count as zero:
-    a birth prices on the evidence the store can actually
-    show."""
-    total = 0
+def live_share_census(runs_dir, *, target=None, session=None, exclude_run_id=None) -> dict:
+    """The co-tenancy census on one venue binding:
+    {workers, stamped, unstamped, unreadable} over the
+    store's non-terminal, non-held records on the binding
+    (a target names a local host; a session names a Colab
+    assignment — a record carrying a target is matched on
+    it, else on its session). Held records hold no
+    workers — they have not launched; terminal records
+    have released theirs. The counts beside the sum are
+    the exactness evidence a birth prices against: a live
+    record with no numeric share stamp (unstamped), or a
+    record file that cannot be read at all (unreadable),
+    is tenancy the sum cannot see — the census names it
+    instead of folding it into a silent zero, and the
+    birth falls back to the conservative chunked share
+    while any stands (venue_actuate.share_for)."""
+    census = {"workers": 0, "stamped": 0, "unstamped": 0, "unreadable": 0}
     runs_dir = Path(runs_dir)
     if not runs_dir.exists():
-        return 0
+        return census
     for path in runs_dir.glob("*.json"):
         try:
             rec = json.loads(path.read_text())
         except (OSError, json.JSONDecodeError):
+            census["unreadable"] += 1
             continue
         if not isinstance(rec, dict):
+            census["unreadable"] += 1
             continue
         if rec.get("state") in TERMINAL_STATES or rec.get("state") == "held":
             continue
@@ -53,5 +60,16 @@ def live_share_workers(runs_dir, *, target=None, session=None, exclude_run_id=No
             continue
         workers = (rec.get("share") or {}).get("workers")
         if isinstance(workers, (int, float)) and workers > 0:
-            total += int(workers)
-    return total
+            census["workers"] += int(workers)
+            census["stamped"] += 1
+        else:
+            census["unstamped"] += 1
+    return census
+
+
+def live_share_workers(runs_dir, *, target=None, session=None, exclude_run_id=None) -> int:
+    """The workers already committed on one venue binding:
+    the census's summed share.workers (live_share_census,
+    whose counts carry the reading's exactness)."""
+    return live_share_census(
+        runs_dir, target=target, session=session, exclude_run_id=exclude_run_id)["workers"]

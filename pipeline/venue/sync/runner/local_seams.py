@@ -62,6 +62,7 @@ def birth_seams(g) -> dict:
         "runs_dir": g["RUNS"],
         "save_record": g["save_record"],
         "live_share_workers": g["live_share_workers"],
+        "live_share_census": g["live_share_census"],
         "claim_first_save": g["claim_first_save"],
         "mark_terminal": g["mark_terminal"],
         "stamp_consumption": g["stamp_consumption"],

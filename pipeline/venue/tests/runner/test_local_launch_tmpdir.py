@@ -107,6 +107,34 @@ def test_tmpdir_rides_beside_the_share_stamp(monkeypatch):
     assert "TMPDIR=$PWD/tmp GATE_WORKERS=6 bash run.sh" in remote
 
 
+def test_priced_share_forms_ride_and_missing_evidence_forms_do_not(monkeypatch):
+    """The division and the chunk fallback are priced
+    sizings: their stamps ride into the run environment
+    like the state sizing's. A missing-evidence form
+    (a gate floor, a stale-state full share) stamps
+    nothing — the job form's own default stands."""
+    for basis, workers, rides in (
+        ("state-divided", 6, True),
+        ("state-divided-chunked", 4, True),
+        ("no-state-chunked", 8, True),
+        ("stale-state-gate-floor", 1, False),
+        ("stale-state", 16, False),
+        ("provisional-chunk", 4, False),
+    ):
+        fake = FakeSSH()
+        mod = load_launch(monkeypatch, fake)
+        rec = {
+            "run_id": "job-local-20261127T120000Z",
+            "share": {"basis": basis, "workers": workers},
+        }
+        assert mod._launch(rec, SCRIPT, TARGET) is None
+        remote = fake.remote("launch")
+        if rides:
+            assert f"GATE_WORKERS={workers} bash run.sh" in remote, basis
+        else:
+            assert "GATE_WORKERS" not in remote, basis
+
+
 def _envelope_jobs():
     stamps = {"workers": 1, "thread_share": 384, "pool_cap": 384}
     return [

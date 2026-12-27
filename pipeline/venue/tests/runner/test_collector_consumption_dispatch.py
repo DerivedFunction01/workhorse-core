@@ -214,7 +214,7 @@ def _load_dispatch_package(tmp_path):
         "venue_actuate": {
             "load_state": lambda var_dir, key: None,
             "saturation_refusal": lambda state, now_epoch=None: None,
-            "share_for": lambda state, cores, now_epoch=None, gate_class=False, live_workers=0: None,
+            "share_for": lambda state, cores, now_epoch=None, gate_class=False, live_workers=0, known_exact=False: None,
         },
         "envelope": {},
     }

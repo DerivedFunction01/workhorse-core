@@ -519,7 +519,7 @@ def test_birth_stamps_the_transport_form(tmp_path):
     seams = {
         "claims": types.SimpleNamespace(adopt=lambda run_id, shape_id: None),
         "manifest_shape": shape,
-        "venue_actuate": types.SimpleNamespace(share_for=lambda state, cores, now_epoch=None, gate_class=False, live_workers=0: {"workers": 1}),
+        "venue_actuate": types.SimpleNamespace(share_for=lambda state, cores, now_epoch=None, gate_class=False, live_workers=0, known_exact=False: {"workers": 1}),
         "save_record": saved.append,
         "claim_first_save": lambda rec: saved.append(rec) or rec["run_id"],
         "now": _now, "environ": {}, "epoch": lambda: 0.0,
@@ -546,7 +546,7 @@ def test_birth_declares_the_local_form(tmp_path):
     seams = {
         "claims": types.SimpleNamespace(adopt=lambda run_id, shape_id: None),
         "manifest_shape": shape,
-        "venue_actuate": types.SimpleNamespace(share_for=lambda state, cores, now_epoch=None, gate_class=False, live_workers=0: {"workers": 1}),
+        "venue_actuate": types.SimpleNamespace(share_for=lambda state, cores, now_epoch=None, gate_class=False, live_workers=0, known_exact=False: {"workers": 1}),
         "save_record": saved.append,
         "claim_first_save": lambda rec: saved.append(rec) or rec["run_id"],
         "now": _now, "environ": {}, "epoch": lambda: 0.0,

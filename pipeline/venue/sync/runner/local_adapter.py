@@ -633,7 +633,9 @@ class LocalAdapter:
             # ride from its record likewise.
             share = rec.get("share") or {}
             env_prefix = "TMPDIR=$PWD/tmp "
-            if share.get("basis") == "state" and share.get("workers"):
+            # Priced sizings ride (state, -divided, -chunked forms); missing-evidence forms stamp nothing (V5).
+            _basis = share.get("basis") or ""
+            if share.get("workers") and (_basis == "state" or "-divided" in _basis or "-chunked" in _basis):
                 env_prefix += f"GATE_WORKERS={share['workers']} "
             surrogate = rec.get("surrogate") or {}
             if surrogate:

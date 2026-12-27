@@ -111,13 +111,30 @@ def test_live_share_workers_counts_only_live_tenants_on_the_binding(tmp_path):
     records = mods["records"]
     runs = tmp_path / "runs"
     runs.mkdir(parents=True, exist_ok=True)
-    _plant_share(runs, "live-a", "polling", 16, target="local-aux", session="host-a")
-    _plant_share(runs, "live-b", "running", 15, target="local-aux", session="host-a")
-    _plant_share(runs, "done-c", "complete", 16, target="local-aux", session="host-a")
-    _plant_share(runs, "held-d", "held", 16, target="local-aux", session="host-a")
-    _plant_share(runs, "other-e", "polling", 16, target="local-prime", session="host-b")
-    _plant_share(runs, "noshare-f", "polling", None, target="local-aux", session="host-a")
-    assert records.live_share_workers(runs, target="local-aux") == 31
-    assert records.live_share_workers(runs, target="local-aux", exclude_run_id="live-a") == 15
+    _plant_share(runs, "live-a", "polling", 16, target="aux-host", session="host-a")
+    _plant_share(runs, "live-b", "running", 15, target="aux-host", session="host-a")
+    _plant_share(runs, "done-c", "complete", 16, target="aux-host", session="host-a")
+    _plant_share(runs, "held-d", "held", 16, target="aux-host", session="host-a")
+    _plant_share(runs, "other-e", "polling", 16, target="main-host", session="host-b")
+    _plant_share(runs, "noshare-f", "polling", None, target="aux-host", session="host-a")
+    assert records.live_share_workers(runs, target="aux-host") == 31
+    assert records.live_share_workers(runs, target="aux-host", exclude_run_id="live-a") == 15
     assert records.live_share_workers(runs, session="host-b") == 16
     assert records.live_share_workers(runs, target="nowhere") == 0
+
+
+def test_live_share_census_names_the_tenancy_the_sum_cannot_see(tmp_path):
+    # The exactness evidence: a live tenant with no share
+    # stamp counts as unstamped, a torn record file as
+    # unreadable (store-wide — a torn record's binding is
+    # itself unreadable), and neither folds into the sum.
+    mods = load_pkg(tmp_path)
+    records = mods["records"]
+    runs = tmp_path / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    _plant_share(runs, "live-a", "polling", 16, target="aux-host", session="host-a")
+    bare = {"run_id": "bare-b", "job": "share-job", "state": "running", "target": "aux-host", "session": "host-a"}
+    (runs / "bare-b.json").write_text(json.dumps(bare))
+    (runs / "torn-c.json").write_text("{not json")
+    census = records.live_share_census(runs, target="aux-host")
+    assert census == {"workers": 16, "stamped": 1, "unstamped": 1, "unreadable": 1}
