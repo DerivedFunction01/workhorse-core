@@ -142,7 +142,7 @@ chmod u+r "$TARGET/entrypoint.sh"
 # includes it (DISK_GUARD_VHDX); on backends with no such file
 # the seam stays unwritten and the folder measure stands.
 VHDX_PATH=""
-for candidate in /mnt/c/Users/*/AppData/Local/Docker/wsl/disk/docker_data.vhdx; do
+for candidate in "/mnt/c/Users"/*/AppData/Local/Docker/wsl/disk/docker_data.vhdx; do
   if [ -f "$candidate" ]; then
     VHDX_PATH="$candidate"
     break

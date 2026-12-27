@@ -30,7 +30,7 @@ the one implementation.
 # Portability exceptions (gate component directives):
 # portability-exception: ~/.local/share/uv/tools/google-colab-cli/bin/colab — the google-colab-cli uv tool venv binary, this funnel's documented resolution target
 # portability-exception: ~/.local/bin/colab. — the removed per-user CLI shim location, named in the docstring above to forbid it (the trailing period is the sentence's, captured in the matched string)
-# portability-exception: ~/workspace/.keys/colab-cli-plant/tools/google-colab-cli/bin/colab — the durable workspace plant home's tool venv binary, constructed from home-relative parts in _durable_colab_bin below, never written as a literal path
+# portability-exception: the durable workspace plant home's tool venv binary (the colab-cli-plant tree under the workspace key home) — constructed from home-relative parts in _durable_colab_bin below, never written as a literal path
 
 import json
 import sys

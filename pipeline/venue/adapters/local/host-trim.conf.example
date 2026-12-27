@@ -22,15 +22,17 @@ TRIGGER_GB=120
 # Extra data files to measure and compact, space-separated
 # Git Bash paths. The two standing files (Docker's
 # docker_data.vhdx, the distro's ext4.vhdx) are always
-# discovered by glob; this adds, never replaces.
-# VHDX_FILES=/c/Users/you/AppData/Local/Docker/wsl/data/ext4.vhdx
+# discovered by glob; this adds, never replaces. In the
+# examples below, <profile> is your own Git Bash home —
+# `echo $HOME` in Git Bash prints it.
+# VHDX_FILES=<profile>/AppData/Local/Docker/wsl/data/ext4.vhdx
 
 # Other consumers, space-separated Git Bash paths. Each is
 # measured at every pass and named in the CHECK line; at
 # act time a consumer DIRECTORY's entries are pruned
 # entire (a consumer file is measured only). Docker's
 # own log tree is the standing specimen.
-EXTRA_CONSUMERS=/c/Users/you/AppData/Local/Docker/log
+# EXTRA_CONSUMERS=<profile>/AppData/Local/Docker/log
 
 # The trim decision (the cure): before any compact the
 # loop reclaims inside the guest (docker system prune,
@@ -80,7 +82,7 @@ EXTRA_CONSUMERS=/c/Users/you/AppData/Local/Docker/log
 
 # Log file (Git Bash path). Default: host-trim.log beside
 # the script.
-# LOG_FILE=/c/Users/you/venue/host-trim.log
+# LOG_FILE=<profile>/venue/host-trim.log
 
 # INSTANCE_WSL is the venue instance dir inside the
 # distro — name your own instance folder here. With no

@@ -273,9 +273,9 @@ state_set() {
 discover_vhdx() {
   local found=""
   local p
-  for p in /c/Users/*/AppData/Local/Docker/wsl/disk/docker_data.vhdx \
-           /c/Users/*/AppData/Local/Packages/*Ubuntu*/LocalState/ext4.vhdx \
-           /c/Users/*/AppData/Local/Packages/*Debian*/LocalState/ext4.vhdx; do
+  for p in "/c/Users"/*/AppData/Local/Docker/wsl/disk/docker_data.vhdx \
+           "/c/Users"/*/AppData/Local/Packages/*Ubuntu*/LocalState/ext4.vhdx \
+           "/c/Users"/*/AppData/Local/Packages/*Debian*/LocalState/ext4.vhdx; do
     [ -f "$p" ] && found="$found $p"
   done
   if [ -n "$VHDX_EXTRA" ]; then

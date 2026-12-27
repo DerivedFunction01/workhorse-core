@@ -186,7 +186,7 @@ cfgv() {
 
 arm() {
   local bash_exe="${GIT_BASH_EXE:-}" cand
-  for cand in "/mnt/c/Program Files/Git/bin/bash.exe" /mnt/c/Users/*/AppData/Local/Programs/Git/bin/bash.exe; do
+  for cand in "/mnt/c/Program Files/Git/bin/bash.exe" "/mnt/c/Users"/*/AppData/Local/Programs/Git/bin/bash.exe; do
     [ -n "$bash_exe" ] && break
     if [ -f "$cand" ]; then bash_exe="$cand"; break; fi
   done
