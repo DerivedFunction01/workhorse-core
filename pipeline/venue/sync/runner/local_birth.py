@@ -150,7 +150,12 @@ def birth_record(job_name, job, ctx, seams) -> tuple[dict, str]:
         run_id = resume_id
     else:
         run_id = daemon_id or f"{job_name}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
-    rec = claims.adopt(run_id, shape_id) if daemon_id else None
+    if ctx.get("pre_adopted") is not None:
+        rec = ctx["pre_adopted"]
+    elif daemon_id and not ctx.get("adopt_attempted"):
+        rec = claims.adopt(run_id, shape_id)
+    else:
+        rec = None
     preclaimed = rec is not None
     if resume_rec is not None:
         rec = resume_rec

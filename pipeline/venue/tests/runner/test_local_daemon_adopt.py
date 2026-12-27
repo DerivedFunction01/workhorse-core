@@ -79,7 +79,7 @@ def _claim() -> dict:
     }
 
 
-def _drive(tmp_path, monkeypatch, capsys, *, claim, daemon_env, adopt_calls):
+def _drive(tmp_path, monkeypatch, capsys, *, claim, daemon_env, adopt_calls, events=None):
     mod = load_module("venue_run_daemon_adopt_unit", REPO / "bin" / "venue-run")
     jobs = tmp_path / "jobs"
     job_dir = jobs / "daemon-local"
@@ -104,6 +104,8 @@ def _drive(tmp_path, monkeypatch, capsys, *, claim, daemon_env, adopt_calls):
         # claim moved to "starting" with claim_adopted_at,
         # or None when no daemonize pre-claim stands.
         adopt_calls.append((run_id, shape_id))
+        if events is not None:
+            events.append("adopt")
         prior = store.get(run_id)
         if prior is None or prior.get("state") != "claiming" or prior.get("claim_by") != "daemonize-parent":
             return None
@@ -119,14 +121,15 @@ def _drive(tmp_path, monkeypatch, capsys, *, claim, daemon_env, adopt_calls):
     monkeypatch.setattr(mod.sealed, "entry_for", lambda register, job: None)
     monkeypatch.setattr(mod.lease, "caller_claim_error", lambda repo, flag, env: None)
     monkeypatch.setattr(mod.lease, "resolve_caller", lambda repo, flag, env: "workhorse")
-    monkeypatch.setattr(
-        mod.lease,
-        "acquire_local",
-        lambda repo, shape, caller, hours: {
+    def fake_acquire(repo, shape, caller, hours):
+        if events is not None:
+            events.append("acquire")
+        return {
             "action": "created",
             "record": {"session": "local-fixture", "target": "machine"},
-        },
-    )
+        }
+
+    monkeypatch.setattr(mod.lease, "acquire_local", fake_acquire)
     monkeypatch.setattr(
         mod, "_record_target", lambda rec: {"host": "machine.invalid", "user": "agent"}
     )
@@ -191,6 +194,24 @@ def test_daemon_child_adopts_the_standing_claim(tmp_path, monkeypatch, capsys):
     assert rec["timeout_s"] == 300
     assert rec["heartbeat"] == "heartbeat.json"
     assert rec["heartbeat_max_age_s"] == 1800
+
+
+def test_adoption_precedes_the_lease_acquisition(tmp_path, monkeypatch, capsys):
+    """The adopt-first pin: the child adopts and saves
+    the claim before the entry's lease acquisition runs,
+    so the record stands "starting" with a live driver
+    for the whole entry path (acquisition, transport
+    ensures, repeat gate) instead of reading "claiming"
+    — a stillborn claim's face — until the birth."""
+    adopt_calls: list = []
+    events: list = []
+    out, store, births, saves = _drive(
+        tmp_path, monkeypatch, capsys,
+        claim=_claim(), daemon_env=True, adopt_calls=adopt_calls, events=events,
+    )
+    assert events.index("adopt") < events.index("acquire")
+    assert saves[0]["state"] == "starting"
+    assert saves[0]["claim_adopted_at"] == ADOPTED_AT
 
 
 def test_daemon_child_without_a_claim_claims_the_minted_id_itself(
