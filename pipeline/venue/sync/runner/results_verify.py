@@ -303,9 +303,14 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
         stamp["checkpoint"] = "absent"
     try:
         usage_after = colab("usage", timeout=120).stdout.strip()
-    except subprocess.TimeoutExpired:
+    except (subprocess.TimeoutExpired, OSError):
         # Accounting context only: a usage read that times out
-        # must never strand a run at its finalize step.
+        # must never strand a run at its finalize step — and
+        # neither may a transiently missing CLI plant (the
+        # ~/.local wipe class: colab_bin() unresolvable raises
+        # FileNotFoundError, an OSError, and an uncaught one
+        # killed the collector daemon mid-finalize, leaving a
+        # completed run's record at polling forever).
         usage_after = ""
     declared = [name for name in job.get("outputs") or [] if isinstance(name, str)]
     if exit_code not in (None, 0):

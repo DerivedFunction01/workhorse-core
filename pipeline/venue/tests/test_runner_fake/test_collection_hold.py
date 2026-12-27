@@ -72,3 +72,76 @@ def test_poll_holds_a_complete_payload_whose_outputs_fail_to_transfer(tmp_path):
     results = Path(env["TEST_REPO_ROOT"]) / "results" / seeded_id
     assert (results / "present.txt").read_text() == "here\n"
     assert (results / "stray.txt").read_text() == "stray\n"
+
+
+def _seed_held_record(tmp_path):
+    """The specimen's held record, built the same way as
+    the hold test above: a finished payload, a seeded
+    polling record over it, and a truncating download
+    channel that puts the record into its hold."""
+    env = runner_env(tmp_path)
+    install_stray_job(env, "holdlane", results_route="pull")
+    r1 = subprocess.run([sys.executable, str(run_bin(env)), "holdlane"], capture_output=True, text=True, env=env, timeout=300)
+    assert r1.returncode == 0, r1.stdout + r1.stderr
+    first = json.loads(r1.stdout)
+    runs = runs_dir(env)
+    first_rec = json.loads((runs / f"{first['run_id']}.json").read_text())
+    (runs / f"{first['run_id']}.json").unlink()
+    seeded_id = "seeded-hold-20261114T000000Z"
+    seeded = runs / f"{seeded_id}.json"
+    seeded.write_text(json.dumps({
+        "run_id": seeded_id,
+        "job": "holdlane",
+        "venue": "colab",
+        "session": first_rec["session"],
+        "state": "polling",
+        "started_at": first_rec["started_at"],
+        "remote_out": first_rec["remote_out"],
+    }))
+    env.update(COLAB_BIN=str(_truncating_download_wrapper(tmp_path)), FAKE_COLAB_REAL=str(FAKE))
+    r2 = run_verb(env, "--poll", seeded_id)
+    assert r2.returncode == 3, r2.stdout + r2.stderr
+    rec = json.loads(seeded.read_text())
+    assert rec.get("collection_pending") == ["present.txt", "stray.txt"], rec.get("collection_pending")
+    return env, seeded
+
+
+def _backdate(rec_path, keys, seconds):
+    from datetime import datetime, timedelta, timezone
+
+    rec = json.loads(rec_path.read_text())
+    for key in keys:
+        if rec.get(key):
+            stamp = datetime.fromisoformat(str(rec[key]))
+            rec[key] = (stamp - timedelta(seconds=seconds)).astimezone(timezone.utc).isoformat()
+    rec_path.write_text(json.dumps(rec))
+
+
+def test_stale_collection_hold_settles_through_the_collector_pass(tmp_path):
+    """The r4 specimen's cure: the held record's poller is
+    gone (its hold and collector stamps aged past the hold
+    bound), the channel still fails — the standing
+    collector's stale-hold pass drives one decline-hold
+    poll and the record closes with the collection failure
+    named on it, instead of standing at polling forever."""
+    env, seeded = _seed_held_record(tmp_path)
+    _backdate(seeded, ["collection_since", "collector_at", "last_evidence_at"], 3600)
+    r = run_verb(env, "--collect-stale")
+    assert r.returncode == 0, r.stdout + r.stderr
+    rec = json.loads(seeded.read_text())
+    assert rec["state"] == "complete", rec
+    assert rec.get("collection_failed") == ["present.txt", "stray.txt"], rec.get("collection_failed")
+    assert "collection_pending" not in rec and "collection_since" not in rec, rec
+
+
+def test_fresh_collection_hold_is_not_settled_by_the_collector_pass(tmp_path):
+    """A live hold keeps its alibi: inside the bound, with
+    a fresh collector stamp, the pass leaves the record
+    exactly as the hold left it — the settle never
+    pre-empts a retry that is still being driven."""
+    env, seeded = _seed_held_record(tmp_path)
+    r = run_verb(env, "--collect-stale")
+    assert r.returncode == 0, r.stdout + r.stderr
+    rec = json.loads(seeded.read_text())
+    assert rec["state"] == "polling", rec
+    assert rec.get("collection_pending") == ["present.txt", "stray.txt"], rec.get("collection_pending")

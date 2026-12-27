@@ -89,6 +89,89 @@ def test_a_download_that_delivers_empty_is_not_a_pull(tmp_path):
     assert not list(results.glob("*.pulling")), "a refused pull left a staging file behind"
 
 
+def _vanishing_wrapper(tmp_path):
+    """A COLAB_BIN wrapper that delegates to the fake and
+    deletes itself on the first download — the finalize-time
+    plant loss (the ~/.local wipe class): every channel call
+    up to the pull works, and the finalize's own usage read
+    then finds no binary at the resolved path, raising
+    FileNotFoundError inside the runner."""
+    wrapper = tmp_path / "vanishing_colab.py"
+    wrapper.write_text(
+        "#!/usr/bin/env python3\n"
+        "import os, subprocess, sys\n"
+        "from pathlib import Path\n"
+        "args = sys.argv[1:]\n"
+        "rc = subprocess.run([sys.executable, os.environ['FAKE_COLAB_REAL'], *args]).returncode\n"
+        "if 'download' in args:\n"
+        "    Path(__file__).unlink()\n"
+        "sys.exit(rc)\n"
+    )
+    wrapper.chmod(0o755)
+    return wrapper
+
+
+def _install_single_pull_job(env, name):
+    """A bare pull-route job writing its one declared
+    output — the bact-r4 specimen's route, with exactly one
+    download between the reader pass and the finalize's
+    usage read."""
+    root = Path(env["TEST_REPO_ROOT"])
+    jobs_dir = root / "adapters" / "colab" / "jobs"
+    if jobs_dir.is_symlink():
+        jobs_dir.unlink()
+    job_dir = jobs_dir / name
+    job_dir.mkdir(parents=True, exist_ok=True)
+    (job_dir / "payload.py").write_text(
+        "import argparse, sys\n"
+        "from pathlib import Path\n"
+        "ap = argparse.ArgumentParser()\n"
+        "ap.add_argument('--out', required=True)\n"
+        "a = ap.parse_args()\n"
+        "out = Path(a.out)\n"
+        "out.mkdir(parents=True, exist_ok=True)\n"
+        "(out / 'present.txt').write_text('here\\n')\n"
+        "sys.exit(0)\n"
+    )
+    manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["present.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 180, "footprint": {"workers": 1}, "results": {"route": "pull"}}
+    (job_dir / "job.json").write_text(json.dumps(manifest))
+    return job_dir
+
+
+def test_finalize_survives_the_cli_plant_vanishing_mid_finalize(tmp_path):
+    """The bact-r4 specimen's root cause: the payload
+    completed, the pull landed, and the CLI plant vanished
+    before the finalize's usage read — the finalize must
+    still write the run's terminal state (usage is
+    accounting context only), never die on the missing
+    binary and leave the record at polling."""
+    env = runner_env(tmp_path)
+    _install_single_pull_job(env, "vanishlane")
+    r1 = subprocess.run([sys.executable, str(run_bin(env)), "vanishlane"], capture_output=True, text=True, env=env, timeout=300)
+    assert r1.returncode == 0, r1.stdout + r1.stderr
+    first = json.loads(r1.stdout)
+    runs = runs_dir(env)
+    first_rec = json.loads((runs / f"{first['run_id']}.json").read_text())
+    (runs / f"{first['run_id']}.json").unlink()
+    seeded_id = "seeded-vanish-20261114T000000Z"
+    seeded = runs / f"{seeded_id}.json"
+    seeded.write_text(json.dumps({
+        "run_id": seeded_id,
+        "job": "vanishlane",
+        "venue": "colab",
+        "session": first_rec["session"],
+        "state": "polling",
+        "started_at": first_rec["started_at"],
+        "remote_out": first_rec["remote_out"],
+    }))
+    env.update(COLAB_BIN=str(_vanishing_wrapper(tmp_path)), FAKE_COLAB_REAL=str(FAKE))
+    r2 = run_verb(env, "--poll", seeded_id)
+    assert "FileNotFoundError" not in r2.stderr, r2.stdout + r2.stderr
+    rec = json.loads(seeded.read_text())
+    assert rec["state"] == "complete", rec
+    assert {e["path"] for e in rec["pulled"]} == {"present.txt"}, rec.get("pulled")
+
+
 def test_finalize_holds_a_held_empty_pull_until_it_collects(tmp_path):
     """A record already holding a 0-byte pulled entry (landed
     before the size cross-check existed) whose remote output

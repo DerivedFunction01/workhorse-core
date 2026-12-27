@@ -203,14 +203,24 @@ def _poll_parent(rec: dict) -> int:
     return rc
 
 
-def poll_run(run_id: str) -> int:
+def poll_run(run_id: str, decline_hold: bool = False) -> int:
     """One bounded reconcile of a launched run (E5): orphan
     sweep, one reader exec, one pull, one record update — nothing
     here waits, so any caller (an agent, a scheduler job) can
     drive a detached run to its terminal state by repeating the
     verb. Exit 0 complete, 1 failed/orphaned, 2 no such run or
     not staged, 3 still running — a held run included: its
-    poll prints the hold face and settles nothing."""
+    poll prints the hold face and settles nothing.
+
+    decline_hold is the stale-hold settle's seam (the sweep's
+    collection-hold pass): the finalize first runs under the
+    hold as usual, so a residue that collects on this pass
+    closes clean; only when it still stands collecting does
+    the settle re-run the finalize with the hold declined, on
+    the same reader state — the close then proceeds with the
+    collection failure named on the record, the foreground
+    poller's own bound-expiry form, driven by the standing
+    collector for a record whose poller is gone."""
     rec = load_run_record(run_id)
     if rec is None:
         # The target may name a job rather than a run: its
@@ -378,6 +388,8 @@ def poll_run(run_id: str) -> int:
     if complete or past_deadline:
         stamp_collector(rec, env.get("VENUE_CALLER"))
         rc, result = finalize_run(rec, job, session, remote_out, state, rec.get("usage_before"))
+        if result.get("state") == "collecting" and decline_hold:
+            rc, result = finalize_run(rec, job, session, remote_out, state, rec.get("usage_before"), hold=False)
         if result.get("state") == "collecting":
             # Not a close: outputs probed present remotely
             # failed to transfer on this pass, so the record

@@ -550,9 +550,14 @@ def finalize_run(rec: dict, job: dict, session: str, remote_out: str, reader_sta
         exit_code = reader_state.get("exit_stamp")
     try:
         usage_after = colab("usage", timeout=120).stdout.strip()
-    except subprocess.TimeoutExpired:
+    except (subprocess.TimeoutExpired, OSError):
         # Accounting context only: a usage read that times out
-        # must never strand a run at its finalize step.
+        # must never strand a run at its finalize step — and
+        # neither may a transiently missing CLI plant (the
+        # ~/.local wipe class: colab_bin() unresolvable raises
+        # FileNotFoundError, an OSError, and an uncaught one
+        # killed the collector daemon mid-finalize, leaving a
+        # completed run's record at polling forever).
         usage_after = ""
     if exit_code not in (None, 0):
         mark_terminal(rec, "failed", finished_at=now(), error=f"job payload exited {exit_code}", pulled=pulled, usage_before=usage_before, usage_after=usage_after)

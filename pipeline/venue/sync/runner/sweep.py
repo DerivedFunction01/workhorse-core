@@ -20,7 +20,12 @@ whose daemon driver is decidable as dead, which the local
 reconcile also takes record-by-record — and the birth-lost
 pass (birth.settle_launch_losts), the settle for starting
 records whose claiming launcher is provably dead on the
-record's birth face, before any launch stamp landed.
+record's birth face, before any launch stamp landed. The
+collection-hold pass (settle_stale_collection_holds)
+closes the remaining frozen face: a record in a collection
+hold whose poller died mid-hold, decidable from the hold's
+own stamps past the foreground hold bound, settled by one
+decline-hold poll on the same heartbeat.
 """
 
 import contextlib
@@ -39,6 +44,7 @@ sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 from .foundation import REPO, RUNS, colab, lease, now
 from .birth import settle_launch_losts
+from .collection_settle import settle_stale_collection_holds
 from .claims import daemon_orphan, settle_daemon_orphan, settle_daemon_orphans
 from .records import TERMINAL_STATES, collector_stale, emit_terminal_event, finalize_local_record, mark_terminal, progress_units, save_record, save_collector_evidence, stamp_collector, stamp_terminal_consumption_evidence
 from .unknown_settle import settle_unknown
@@ -480,8 +486,6 @@ def terminal_stale_never_evidenced() -> list[dict]:
         if finding:
             findings.append(finding)
     return findings
-
-
 def orphan_sweep() -> tuple[list[dict], bool]:
     """Reconcile non-terminal run records against live sessions.
 
@@ -680,7 +684,7 @@ def collect_stale_detached(budget_s: int = COLLECT_PASS_BUDGET_S, max_records: i
     never breaks the reap duty that hosts it."""
     from .verbs import poll_run  # lazy: verbs imports this module
 
-    summary: dict = {"checked": 0, "attended": [], "finalized": [], "errors": [], "capped": False, "terminaled_never_evidenced": [], "terminaled_daemon_orphaned": [], "terminaled_birth_lost": [], "terminal_stamped_consumed": []}
+    summary: dict = {"checked": 0, "attended": [], "finalized": [], "errors": [], "capped": False, "terminaled_never_evidenced": [], "terminaled_daemon_orphaned": [], "terminaled_birth_lost": [], "terminaled_collection_holds": [], "terminal_stamped_consumed": []}
     if not RUNS.exists():
         return summary
     # The pass clock starts here, at the pass's head: the
@@ -714,6 +718,10 @@ def collect_stale_detached(budget_s: int = COLLECT_PASS_BUDGET_S, max_records: i
         summary["terminaled_birth_lost"] = [f["run_id"] for f in settle_launch_losts()]
     except Exception:  # noqa: BLE001 — never break the hosting reap
         summary["errors"].append({"run_id": None, "error": "birth_lost_pass_failed"})
+    try:
+        summary["terminaled_collection_holds"] = [f["run_id"] for f in settle_stale_collection_holds()]
+    except Exception:  # noqa: BLE001 — never break the hosting reap
+        summary["errors"].append({"run_id": None, "error": "collection_hold_pass_failed"})
     candidates = []
     for f in sorted(RUNS.glob("*.json")):
         try:
