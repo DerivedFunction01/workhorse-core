@@ -951,6 +951,22 @@ a gate queue is dispatched as one union fire by the
 dispatcher itself, and the fire's record names its
 constituents — per-item gate queues are abolished.
 
+Promotions hold to declared standing verifications:
+where a programme's contract declares a standing
+verification on a cadence — a census of its deployed
+face, a periodic audit — a promotion closes only while
+that verification stands inside its cadence. A promotion
+closed over a stale or never-run verification is a gate
+failure, and the promotion record names the
+verification's state as its ground, never as a caveat
+beside a closure. Where a programme's product answers
+to a client or an owner whose rulings set standing
+bars, a ruling enters the programme's preference record
+in the act that hears it; a ruling carried only in
+conversation is unrecorded, binds no later run, and its
+rediscovery by violation is a defect of the seat that
+heard it and did not record it.
+
 A full run is a proof instrument, not a landing gate:
 where one is owed it runs last, and even it may skip
 areas the delta does not touch; a proof whose subject is
