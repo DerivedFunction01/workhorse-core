@@ -2,6 +2,7 @@
 declaration, the doctor, and the progress/goal
 stall-verdict reads the scheduler entries run."""
 import os
+import sys
 from pathlib import Path
 
 from lib.derived import active as active_mod  # noqa: E402
@@ -24,6 +25,7 @@ import importlib.util as _env_importlib
 _env_spec = _env_importlib.spec_from_file_location(
     "pipeline_workrecord_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
 env = _env_importlib.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 # Portability exception (gate component directive):

@@ -10,12 +10,14 @@ own names (_attach_seams, _birth_seams, and the rest).
 """
 
 import os
+import sys
 import time
 from pathlib import Path
 import importlib.util as _env_importlib
 _env_spec = _env_importlib.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
 env = _env_importlib.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 

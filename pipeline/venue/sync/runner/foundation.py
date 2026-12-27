@@ -36,6 +36,7 @@ _paths_spec.loader.exec_module(_paths)
 _env_spec = _ilu.spec_from_file_location(
     "pipeline_venue_env", Path(__file__).parent.parent.parent / "env.py")
 env = _ilu.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 REPO = _paths.REPO

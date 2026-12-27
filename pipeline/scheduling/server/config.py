@@ -5,6 +5,7 @@ default. `resolve()` returns (values, sources) so /health can report
 the resolved value of every key and which layer set it.
 """
 import json
+import sys
 import os
 
 from . import paths as _paths
@@ -12,6 +13,7 @@ import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
 env_home = importlib.util.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
 def _root_list(value):
     """Coerce an extra-write-roots value: a list of paths, or

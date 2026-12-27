@@ -44,6 +44,7 @@ listed under `unresolved_references`).
 """
 
 import os
+import sys
 import re
 from pathlib import Path
 
@@ -51,6 +52,7 @@ import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_workrecord_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
 env = importlib.util.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 from . import bundles as bundle_mod
 from .transitions import append_transition, is_transition_line

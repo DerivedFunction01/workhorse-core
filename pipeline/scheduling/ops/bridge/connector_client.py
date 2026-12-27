@@ -29,6 +29,7 @@ still raise ConnectorError.
 Stdlib only; no paths beyond the connector's own URL seam.
 """
 import json
+import sys
 import os
 import time
 import urllib.error
@@ -37,6 +38,7 @@ import importlib.util as _env_importlib
 _env_spec = _env_importlib.spec_from_file_location(
     "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
 env = _env_importlib.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 def _default_url():

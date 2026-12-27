@@ -54,6 +54,7 @@ registers for any slug no checkout claims.
 """
 
 import os
+import sys
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -65,6 +66,7 @@ import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_workrecord_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
 env = importlib.util.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 def _is_scratch(here: Path, root: Path) -> bool:
     """True when a walked directory is scratch relative

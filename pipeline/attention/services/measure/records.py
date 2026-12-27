@@ -10,6 +10,7 @@ gone."""
 from __future__ import annotations
 
 import glob as glob_mod
+import sys
 import json
 import os
 import re
@@ -24,6 +25,7 @@ import importlib.util as _env_importlib
 _env_spec = _env_importlib.spec_from_file_location(
     "pipeline_attention_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "settings.py"))
 env = _env_importlib.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 CHECKPOINT = re.compile(r"progress-checkpoint:\s*(\S+)")

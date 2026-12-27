@@ -64,6 +64,7 @@ they do under item 4.
 """
 
 import hashlib
+import sys
 import os
 import subprocess
 from pathlib import Path
@@ -75,6 +76,7 @@ import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
 env = importlib.util.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 def read_slots(session, tag, phase, slots, heartbeat=None):
     """One probe exec reading every named slot's size

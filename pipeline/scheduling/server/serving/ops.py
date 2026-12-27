@@ -54,6 +54,7 @@ per-repo standalone form of the service does not survive.
 """
 
 import hashlib
+import sys
 import os
 import shlex
 import signal
@@ -66,6 +67,7 @@ import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
 env_home = importlib.util.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
 DEFAULT_TIMEOUT_SECS = 120
 MAX_TIMEOUT_SECS = 600

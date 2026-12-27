@@ -12,6 +12,7 @@ write is refused here before it is sent — the audit
 events carry the actor the caller claimed.
 """
 import json
+import sys
 import os
 import urllib.error
 import urllib.request
@@ -19,6 +20,7 @@ import importlib.util as _env_importlib
 _env_spec = _env_importlib.spec_from_file_location(
     "pipeline_workrecord_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
 env = _env_importlib.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 DEFAULT_URL = "http://127.0.0.1:8902"

@@ -41,6 +41,7 @@ down the serve it observes. Callers still wrap the call
 and continue without a record on any other failure.
 """
 import os
+import sys
 import subprocess
 import time
 import uuid
@@ -51,6 +52,7 @@ import importlib.util as _env_importlib
 _env_spec = _env_importlib.spec_from_file_location(
     "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
 env = _env_importlib.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 RECORD_NAME = "serve-boots.json"

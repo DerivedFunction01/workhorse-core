@@ -33,6 +33,7 @@ the one implementation.
 # portability-exception: ~/workspace/.keys/colab-cli-plant/tools/google-colab-cli/bin/colab — the durable workspace plant home's tool venv binary, constructed from home-relative parts in _durable_colab_bin below, never written as a literal path
 
 import json
+import sys
 import os
 import shutil
 import subprocess
@@ -43,6 +44,7 @@ import importlib.util as _ilu
 _env_spec = _ilu.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
 env_home = _ilu.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
 
 # The paths spine (paths.py at the package root) owns the

@@ -6,6 +6,7 @@ beyond these helpers.
 """
 
 import hashlib
+import sys
 import json
 import os
 import tempfile
@@ -18,6 +19,7 @@ import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_workrecord_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
 env = importlib.util.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 def now_iso(timespec=None) -> str:
     """Current UTC time as an ISO-8601 string (the one format

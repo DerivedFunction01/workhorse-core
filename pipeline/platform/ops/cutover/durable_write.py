@@ -33,11 +33,13 @@ ops route, whose server process is never denied.
 """
 
 import importlib.util
+import sys
 import os
 import time
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_platform_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
 env = importlib.util.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 _ATTEMPTS = max(1, int(env.get("DURABLE_WRITE_ATTEMPTS", "4")))

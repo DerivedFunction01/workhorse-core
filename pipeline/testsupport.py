@@ -40,6 +40,7 @@ Pytest consumers use synthetic_repo_at with tmp_path:
 from __future__ import annotations
 
 import json
+import sys
 import os
 import re
 import shutil
@@ -51,6 +52,7 @@ import importlib.util as _env_importlib
 _env_spec = _env_importlib.spec_from_file_location(
     "pipeline_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "env.py"))
 env = _env_importlib.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 _STAMP = ".fixture-owner"

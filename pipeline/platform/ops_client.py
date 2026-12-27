@@ -59,6 +59,7 @@ decision, never the client's. A well-formed server answer
 """
 
 import hashlib
+import sys
 import importlib.util as _ilu
 import json
 import os
@@ -70,6 +71,7 @@ from pathlib import Path
 _env_spec = _ilu.spec_from_file_location(
     "pipeline_platform_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "env.py"))
 env_home = _ilu.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
 
 _paths_spec = _ilu.spec_from_file_location(

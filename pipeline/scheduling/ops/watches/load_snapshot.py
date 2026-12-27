@@ -25,12 +25,14 @@ Stdlib only; paths derive from ops/paths.py. The store
 path is overridable by env LOAD_MONITOR_SNAPSHOT.
 """
 import json
+import sys
 import os
 
 import importlib.util as _importlib_util
 _env_spec = _importlib_util.spec_from_file_location(
     "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
 env = _importlib_util.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 _here = os.path.dirname(os.path.abspath(__file__))

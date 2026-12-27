@@ -20,6 +20,7 @@ line arrive as callables — beat.LaunchBeat and execute's
 _daemon_log_line keep their homes."""
 
 import json
+import sys
 import os
 import subprocess
 import time
@@ -31,6 +32,7 @@ import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
 env = importlib.util.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 def _footprint_of(state) -> bool:
     return bool(state) and bool(state.get("job_pids") or state.get("exit_stamp") is not None or state.get("job_log_tail") or state.get("checkpoint"))

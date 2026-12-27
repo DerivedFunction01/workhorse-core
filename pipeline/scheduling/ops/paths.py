@@ -18,10 +18,12 @@ falls back to the original one-level-up derivations, which is
 what a standalone copy's script always resolved.
 """
 import os
+import sys
 import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
 env = importlib.util.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 OPS_DIR = os.path.dirname(os.path.abspath(__file__))

@@ -1,4 +1,5 @@
 import importlib.util as _ilu
+import sys
 import json
 import os
 import re
@@ -7,6 +8,7 @@ from pathlib import Path
 _env_spec = _ilu.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "env.py"))
 env = _ilu.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 # The paths spine (paths.py at the package root) owns the

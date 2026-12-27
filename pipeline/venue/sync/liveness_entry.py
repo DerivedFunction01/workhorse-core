@@ -46,12 +46,14 @@ byte-identical.
 from __future__ import annotations
 
 import importlib.util as _ilu
+import sys
 import json
 import os
 from pathlib import Path
 _env_spec = _ilu.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
 env_home = _ilu.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
 
 # The paths spine (paths.py at the package root) owns the
