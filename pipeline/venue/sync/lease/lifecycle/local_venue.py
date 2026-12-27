@@ -88,8 +88,8 @@ from .run_state import read_run_state  # noqa: F401 — re-exported for standing
 import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "env.py"))
-env = importlib.util.module_from_spec(_env_spec)
-_env_spec.loader.exec_module(env)
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form, as
 # the lease core binds it.
@@ -338,7 +338,7 @@ def refresh_pin(target: dict, env: dict | None = None, peer_dests: tuple = ()) -
     dest = _fwd_dest(target)
     if pin is None or dest is None:
         return False
-    offered = (env.mapping() if env is None else env).get("HTTPS_PROXY", "")
+    offered = (env_home.mapping() if env is None else env).get("HTTPS_PROXY", "")
     if not offered:
         return False
     candidate = _route_candidate(offered, dest, target.get("overlay_network"))

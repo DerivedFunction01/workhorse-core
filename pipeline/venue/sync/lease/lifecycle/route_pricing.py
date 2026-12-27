@@ -49,8 +49,8 @@ from pathlib import Path
 import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "env.py"))
-env = importlib.util.module_from_spec(_env_spec)
-_env_spec.loader.exec_module(env)
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 # The public control destination: a public host the proxy's
 # general route serves, priced when every tailnet verdict is
 # inconclusive. It judges the credential only — established
@@ -110,7 +110,7 @@ def _priced_credential(local_venue, target, env):
     target's route, else the standing pin's value. The
     general-route value is the same credential in its
     unrewritten form, the form the public control prices."""
-    offered = (env.mapping() if env is None else env).get("HTTPS_PROXY", "")
+    offered = (env_home.mapping() if env is None else env).get("HTTPS_PROXY", "")
     dest = local_venue._fwd_dest(target)
     if offered and dest is not None:
         candidate = local_venue._route_candidate(
