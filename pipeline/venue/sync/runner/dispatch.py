@@ -42,7 +42,7 @@ from .venue_actuate import load_state as _venue_load_state
 from .held import hold_reading as _hold_reading, name_exit_session as _held_name_exit_session, park_and_save as _park_held, resume_outcome as _held_resume_outcome, saturation_reading as _held_reading, spawn_held_daemon as _spawn_held_daemon
 from .placement import bind_session as _bind_session, choose_face as _placement_choose_face, failover_acquire as _placement_failover_acquire, fire_face as _placement_fire_face, pinned_dispatch_face as _pinned_dispatch_face, record_refusal as _record_placement_refusal
 from .payloadcheck import refusal_for_uploads as _payload_refusal_for_uploads
-from .venue_actuate import share_for as _venue_share_for
+from .venue_actuate import divided_share as _venue_divided_share
 
 def _envelope_fail(message: str) -> int:
     """envelope_dispatch's fail seam for this entry: the
@@ -604,15 +604,13 @@ def launch(args: list[str]) -> int:
         # The constituents stamp, as a local union birth stamps it.
         rec["constituents"] = union["constituents"]
     _share_key = pin_session or "colab"
-    rec["share"] = _venue_share_for(
-        _venue_load_state(_var_dir, _share_key),
-        shape.get("cores"),
-        now_epoch=time.time(),
-        # The gate class is known exactly where the fire
-        # carries the gate form (a union/check dispatch),
-        # and only there — no other fire's class is guessed.
+    # The gate class is known exactly where the fire
+    # carries the gate form (a union/check dispatch),
+    # and only there — no other fire's class is guessed.
+    rec["share"] = _venue_divided_share(
+        _venue_load_state(_var_dir, _share_key), shape.get("cores"), now_epoch=time.time(),
         gate_class=bool(union_values or check_paths),
-    )
+        runs_dir=RUNS, session=pin_session, exclude_run_id=rec.get("run_id"))
     if _repeat_verdict is not None and _repeat_verdict["verdict"] in ("HALF_OPEN", "OVERRIDE"):
         # The probe / override stamp: a fire admitted
         # against a convicted history carries the verdict

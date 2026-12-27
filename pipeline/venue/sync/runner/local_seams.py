@@ -61,6 +61,7 @@ def birth_seams(g) -> dict:
         "var_dir": Path(env.get("VENUE_RUNNER_VAR", g["REPO"] / "var")),
         "runs_dir": g["RUNS"],
         "save_record": g["save_record"],
+        "live_share_workers": g["live_share_workers"],
         "claim_first_save": g["claim_first_save"],
         "mark_terminal": g["mark_terminal"],
         "stamp_consumption": g["stamp_consumption"],

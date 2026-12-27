@@ -214,7 +214,7 @@ def _load_dispatch_package(tmp_path):
         "venue_actuate": {
             "load_state": lambda var_dir, key: None,
             "saturation_refusal": lambda state, now_epoch=None: None,
-            "share_for": lambda state, cores, now_epoch=None, gate_class=False: None,
+            "share_for": lambda state, cores, now_epoch=None, gate_class=False, live_workers=0: None,
         },
         "envelope": {},
     }
@@ -238,7 +238,7 @@ def _arm_dispatch(monkeypatch, dispatch):
     monkeypatch.setattr(dispatch, "_venue_load_state", lambda var_dir, key: None)
     monkeypatch.setattr(dispatch, "_hold_reading", lambda var_dir, pin_session, now_epoch=None: None)
     monkeypatch.setattr(dispatch, "_held_reading", lambda state, now_epoch=None: None)
-    monkeypatch.setattr(dispatch, "_venue_share_for", lambda state, cores, now_epoch=None, gate_class=False: None)
+    monkeypatch.setattr(dispatch, "_venue_divided_share", lambda state, cores, now_epoch=None, gate_class=False, runs_dir=None, session=None, exclude_run_id=None: None)
 
 
 def _assert_dispatch_close(tmp_path, run_id, leg, error):

@@ -164,7 +164,7 @@ def saturation_refusal(state, *, now_epoch, max_age_s=STATE_FRESH_S):
     )
 
 
-def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=False):
+def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=False, live_workers=0):
     """The parallelism share a dispatch stamps for one job.
 
     With a fresh state file carrying the table's occupancy,
@@ -185,6 +185,23 @@ def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=Fa
     share was a floor on missing evidence, not a sizing.
     A gate is the job class whose burst starves a venue,
     so it is the class that may not size itself blind.
+
+    Co-tenancy division (live_workers — the workers the
+    record store shows already committed on this birth's
+    venue binding, records.live_share_workers): whatever
+    the state-based sizing above computes, the share is
+    capped at the cores the live tenants have not taken
+    (declared cores minus live_workers, floored at one),
+    and the basis gains "-divided" when the cap binds.
+    The pid fraction cannot see this commitment — two
+    gate jobs at a handful of pids apiece read as an
+    empty host while their workers oversubscribe every
+    core (specimen: three local gates stamped 16, 16,
+    and 15 workers onto one 16-core host inside eight
+    minutes, two of them on stale state at full cores).
+    The store reading is the runner's own, so the
+    division prices even on stale sampler state; with
+    no live workers it changes nothing.
     Returns {"workers", "free_fraction", "basis"}; workers
     is None when no core count is declared (nothing to
     stamp — the job form's own default stands).
@@ -194,21 +211,46 @@ def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=Fa
     cores = int(cores)
     if state is None:
         if gate_class:
-            return {"workers": 1, "free_fraction": None, "basis": "no-state-gate-floor"}
-        return {"workers": cores, "free_fraction": None, "basis": "no-state"}
-    if not _fresh(state, now_epoch, max_age_s):
+            result = {"workers": 1, "free_fraction": None, "basis": "no-state-gate-floor"}
+        else:
+            result = {"workers": cores, "free_fraction": None, "basis": "no-state"}
+    elif not _fresh(state, now_epoch, max_age_s):
         if gate_class:
-            return {"workers": 1, "free_fraction": None, "basis": "stale-state-gate-floor"}
-        return {"workers": cores, "free_fraction": None, "basis": "stale-state"}
-    current = state.get("pids_current")
-    capacity = state.get("pids_capacity")
-    if current is None or not capacity:
-        if gate_class:
-            return {"workers": 1, "free_fraction": None, "basis": "no-occupancy-gate-floor"}
-        return {"workers": cores, "free_fraction": None, "basis": "no-occupancy"}
-    free = max(0.0, min(1.0, 1.0 - current / capacity))
-    workers = max(1, int(cores * free)) if free > 0 else 1
-    return {"workers": workers, "free_fraction": round(free, 4), "basis": "state"}
+            result = {"workers": 1, "free_fraction": None, "basis": "stale-state-gate-floor"}
+        else:
+            result = {"workers": cores, "free_fraction": None, "basis": "stale-state"}
+    else:
+        current = state.get("pids_current")
+        capacity = state.get("pids_capacity")
+        if current is None or not capacity:
+            if gate_class:
+                result = {"workers": 1, "free_fraction": None, "basis": "no-occupancy-gate-floor"}
+            else:
+                result = {"workers": cores, "free_fraction": None, "basis": "no-occupancy"}
+        else:
+            free = max(0.0, min(1.0, 1.0 - current / capacity))
+            workers = max(1, int(cores * free)) if free > 0 else 1
+            result = {"workers": workers, "free_fraction": round(free, 4), "basis": "state"}
+    if live_workers and result["workers"] is not None:
+        cap = max(1, cores - int(live_workers))
+        if result["workers"] > cap:
+            result = {**result, "workers": cap, "basis": result["basis"] + "-divided"}
+    return result
+
+
+def divided_share(state, cores, *, now_epoch, gate_class=False, runs_dir, session=None, exclude_run_id=None):
+    """share_for with the co-tenancy division priced from
+    the record store: the live workers on the fire's
+    session binding (records_share.live_share_workers)
+    feed the division directly. The caller naming no
+    session prices no division — an unbound fire's
+    substrate probe prices its session at gate time
+    instead. The gate class is the caller's to name,
+    exactly as share_for's is: this leaf guesses neither."""
+    from .records_share import live_share_workers
+
+    live = live_share_workers(runs_dir, session=session, exclude_run_id=exclude_run_id) if session else 0
+    return share_for(state, cores, now_epoch=now_epoch, gate_class=gate_class, live_workers=live)
 
 
 # --- the process-table match (mirrored in the reap payload) ---

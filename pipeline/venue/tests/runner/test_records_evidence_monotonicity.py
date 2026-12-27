@@ -93,3 +93,31 @@ def test_first_write_lands_as_is(tmp_path):
     records.save_record(_record(mods, last_evidence_at=STALE))
     standing = _standing(tmp_path)
     assert standing["last_evidence_at"] == STALE
+
+
+def _plant_share(runs, run_id, state, workers, **extra):
+    rec = {"run_id": run_id, "job": "share-job", "state": state,
+           "share": {"workers": workers, "free_fraction": None, "basis": "state"}, **extra}
+    (runs / f"{run_id}.json").write_text(json.dumps(rec))
+
+
+def test_live_share_workers_counts_only_live_tenants_on_the_binding(tmp_path):
+    # The co-tenancy reading a birth prices against: live
+    # records on the same target sum their stamped
+    # workers; terminal and held records hold none, other
+    # targets are another host's tenancy, and the birth's
+    # own record is excluded by id.
+    mods = load_pkg(tmp_path)
+    records = mods["records"]
+    runs = tmp_path / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    _plant_share(runs, "live-a", "polling", 16, target="local-aux", session="host-a")
+    _plant_share(runs, "live-b", "running", 15, target="local-aux", session="host-a")
+    _plant_share(runs, "done-c", "complete", 16, target="local-aux", session="host-a")
+    _plant_share(runs, "held-d", "held", 16, target="local-aux", session="host-a")
+    _plant_share(runs, "other-e", "polling", 16, target="local-prime", session="host-b")
+    _plant_share(runs, "noshare-f", "polling", None, target="local-aux", session="host-a")
+    assert records.live_share_workers(runs, target="local-aux") == 31
+    assert records.live_share_workers(runs, target="local-aux", exclude_run_id="live-a") == 15
+    assert records.live_share_workers(runs, session="host-b") == 16
+    assert records.live_share_workers(runs, target="nowhere") == 0

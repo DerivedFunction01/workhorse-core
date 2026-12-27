@@ -58,6 +58,21 @@ form for all three refusal legs.
 from datetime import datetime, timezone
 
 
+def _live_workers(seams, ctx, exclude_run_id) -> int:
+    """The co-tenancy count a birth prices its share
+    against: the store's live share workers on this
+    birth's target (records.live_share_workers, bound as
+    a seam by the entry). An entry that binds no such
+    seam prices on no division — the pre-cure form, kept
+    for seam sets composed before the binding existed."""
+    counter = seams.get("live_share_workers")
+    if counter is None:
+        return 0
+    return counter(
+        seams["runs_dir"], target=ctx.get("target_id"),
+        session=ctx.get("session"), exclude_run_id=exclude_run_id)
+
+
 def birth_record(job_name, job, ctx, seams) -> tuple[dict, str]:
     claims = seams["claims"]
     manifest_shape = seams["manifest_shape"]
@@ -140,6 +155,10 @@ def birth_record(job_name, job, ctx, seams) -> tuple[dict, str]:
         # for those births, and no other birth's class is
         # guessed.
         gate_class=ctx["union_payload"] is not None,
+        # The co-tenancy division: the workers the store
+        # shows already live on this target, priced by the
+        # share leaf against this birth's declared cores.
+        live_workers=_live_workers(seams, ctx, exclude_run_id=resume_id),
     )
     rec["share"] = share
     if preclaimed or resume_id is not None:
@@ -197,7 +216,8 @@ def birth_held_record(job_name, job, ctx, seams) -> tuple[dict | None, str | Non
         rec["pin_resolved"] = ctx["target_id"] or target_pin
     rec["placement"] = block
     rec["share"] = seams["venue_actuate"].share_for(
-        ctx["venue_state"], (ctx["shape_entry"] or {}).get("cores"), now_epoch=seams["epoch"]())
+        ctx["venue_state"], (ctx["shape_entry"] or {}).get("cores"), now_epoch=seams["epoch"](),
+        live_workers=_live_workers(seams, ctx, exclude_run_id=None))
     run_id = seams["claim_first_save"](rec)
     seams["held"].park(
         rec, hold["reading"], state_key=hold["state_key"],

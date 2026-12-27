@@ -660,6 +660,34 @@ def test_gate_class_share_floors_on_missing_or_stale_evidence():
     assert share["workers"] == 8 and share["basis"] == "no-state"
 
 
+def test_share_divides_against_live_co_tenant_workers():
+    # The oversubscription specimen: the state-based sizing
+    # is capped at the cores the live tenants have not
+    # taken, on every evidence face — fresh state included
+    # (the pid fraction reads an empty host while two
+    # gates' workers oversubscribe it), stale state
+    # included (the store reading is fresh when the
+    # sampler's is not).
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=16)
+    assert share["workers"] == 1 and share["basis"] == "state-divided"
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=10)
+    assert share["workers"] == 6 and share["basis"] == "state-divided"
+    share = va.share_for(_share_state(0, at_epoch=NOW - 7200), 16, now_epoch=NOW, live_workers=16)
+    assert share["workers"] == 1 and share["basis"] == "stale-state-divided"
+    share = va.share_for(None, 16, now_epoch=NOW, live_workers=15)
+    assert share["workers"] == 1 and share["basis"] == "no-state-divided"
+    # A division that does not bind changes nothing, basis
+    # included; and no live workers is the pre-cure form.
+    share = va.share_for(_share_state(512), 16, now_epoch=NOW, live_workers=4)
+    assert share["workers"] == 8 and share["basis"] == "state"
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=0)
+    assert share == {"workers": 16, "free_fraction": 1.0, "basis": "state"}
+    # The gate floor is already the minimum: the division
+    # never lifts it and never needs to cut it.
+    share = va.share_for(None, 16, now_epoch=NOW, gate_class=True, live_workers=16)
+    assert share["workers"] == 1 and share["basis"] == "no-state-gate-floor"
+
+
 def test_timeout_killed_fields_carry_the_reaper_verdict_and_progress():
     # Stall-cure step 5: a timeout settle's verdict is the
     # reaper's — TIMEOUT_KILLED — with the run's last

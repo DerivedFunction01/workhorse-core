@@ -33,6 +33,7 @@ from .records_shards import (
     shard_stamp_from_env,
     stamp_parent,
 )
+from .records_share import live_share_workers
 import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
