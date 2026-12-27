@@ -156,7 +156,7 @@
    "layer": 1,
    "name": "--caller attribution",
    "status": "both",
-   "note": "One caller registry (lease.resolve_caller) consumed by both entries.",
+   "note": "One caller registry (lease.resolve_caller) consumed by both entries; registration is the registry's own write verb (venue-lease caller-register), self-serve through the venue route.",
    "probes": [
     {
      "file": "sync/runner/dispatch.py",
@@ -168,7 +168,8 @@
     }
    ],
    "verbs": [
-    "caller"
+    "caller",
+    "caller-register"
    ]
   },
   {

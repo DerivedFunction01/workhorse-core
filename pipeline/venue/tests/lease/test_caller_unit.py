@@ -201,3 +201,65 @@ def test_approval_event_omits_caller_for_an_unattributed_record(tmp_path, monkey
     assert lease_mod._capture_session_host(repo, rec, "acquire", spool_on_first=True)
     events = [json.loads(line) for line in (repo / "var" / "reaper-events.jsonl").read_text().splitlines() if line.strip()]
     assert events[0]["kind"] == "approval-needed" and "caller" not in events[0]
+
+
+def _registry_file(repo):
+    return json.loads((repo / "config" / "callers.json").read_text())
+
+
+def test_register_caller_writes_registry_and_validates(tmp_path, monkeypatch):
+    repo = caller_repo(tmp_path, monkeypatch)
+    result = lease_mod.register_caller(repo, "gamma")
+    assert result == {"action": "caller-registered", "caller": "gamma",
+                      "programme": "gamma", "already": False}
+    assert lease_mod.validate_caller(repo, "gamma") == "gamma"
+    assert lease_mod.programme_for(repo, "gamma") == "gamma"
+    raw = _registry_file(repo)
+    assert raw["callers"] == ["alpha", "beta", "gamma"]
+    assert raw["programmes"] == {"gamma": "gamma"}
+
+
+def test_register_caller_names_its_programme(tmp_path, monkeypatch):
+    repo = caller_repo(tmp_path, monkeypatch)
+    result = lease_mod.register_caller(repo, "delta", "gamma")
+    assert result["programme"] == "gamma"
+    assert lease_mod.programme_for(repo, "delta:lane") == "gamma"
+
+
+def test_register_caller_idempotent_and_moves_programme(tmp_path, monkeypatch):
+    repo = caller_repo(tmp_path, monkeypatch)
+    lease_mod.register_caller(repo, "gamma")
+    again = lease_mod.register_caller(repo, "gamma")
+    assert again["already"] is True
+    moved = lease_mod.register_caller(repo, "gamma", "delta")
+    assert moved["already"] is False
+    assert _registry_file(repo)["callers"].count("gamma") == 1
+    assert lease_mod.programme_for(repo, "gamma") == "delta"
+
+
+def test_register_caller_preserves_other_registry_keys(tmp_path, monkeypatch):
+    repo = caller_repo(tmp_path, monkeypatch)
+    raw = _registry_file(repo)
+    raw["active"] = ["alpha"]
+    (repo / "config" / "callers.json").write_text(json.dumps(raw))
+    lease_mod.register_caller(repo, "gamma")
+    assert _registry_file(repo)["active"] == ["alpha"]
+    assert lease_mod.is_active_caller(repo, "alpha") is True
+
+
+def test_register_caller_refuses_bad_shapes(tmp_path, monkeypatch):
+    import pytest
+    repo = caller_repo(tmp_path, monkeypatch)
+    for bad in ("Gamma", "ga mma", "gamma:lane", "", "-gamma"):
+        with pytest.raises(ValueError):
+            lease_mod.register_caller(repo, bad)
+    with pytest.raises(ValueError):
+        lease_mod.register_caller(repo, "gamma", "Bad Programme")
+    assert "gamma" not in _registry_file(repo)["callers"]
+
+
+def test_register_caller_machinery_writes_nothing(tmp_path, monkeypatch):
+    repo = caller_repo(tmp_path, monkeypatch)
+    result = lease_mod.register_caller(repo, "test")
+    assert result["already"] is True and result["machinery"] is True
+    assert "test" not in _registry_file(repo)["callers"]

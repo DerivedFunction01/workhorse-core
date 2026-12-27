@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Thin CLI over sync/lease/ — the shared-session lease.
 
-Usage: venue-lease status [session]|acquire --shape ID [--hours H] [--via TAG] [--caller TAG] [--work-class CLASS] [--create] [--venue V]|extend SESSION --hours H [--caller TAG]|adopt (SESSION|--endpoint EP) [--deadline ISO|--hours H] [--caller TAG] [--shape ID]|shorten SESSION (--deadline ISO|--hours H) [--caller TAG]|claim-sync SESSION [--caller TAG]|release-sync SESSION [--caller TAG]|release [session]|release-session (SESSION|--endpoint EP)|reap [--gate-pending-hosts CSV] [--gate-probe-hosts CSV]|keepalive|auto|request [--shape ID] [--reason TEXT] [--caller TAG] [--work-class CLASS] [--at ISO-TIME] [--additional]|unrequest|grant --hours H [--burst SHAPE]|extend-grant --hours H|ungrant|standing|state|budget-caps [--daily V] [--monthly V] [--standing-daily V] [--venue V] [--account V]|accounts|admission --shape ID [--via TAG] [--caller TAG] [--work-class CLASS]|plan --shape ID
+Usage: venue-lease status [session]|acquire --shape ID [--hours H] [--via TAG] [--caller TAG] [--work-class CLASS] [--create] [--venue V]|extend SESSION --hours H [--caller TAG]|adopt (SESSION|--endpoint EP) [--deadline ISO|--hours H] [--caller TAG] [--shape ID]|shorten SESSION (--deadline ISO|--hours H) [--caller TAG]|claim-sync SESSION [--caller TAG]|release-sync SESSION [--caller TAG]|release [session]|release-session (SESSION|--endpoint EP)|reap [--gate-pending-hosts CSV] [--gate-probe-hosts CSV]|keepalive|auto|request [--shape ID] [--reason TEXT] [--caller TAG] [--work-class CLASS] [--at ISO-TIME] [--additional]|unrequest|grant --hours H [--burst SHAPE]|extend-grant --hours H|ungrant|standing|state|budget-caps [--daily V] [--monthly V] [--standing-daily V] [--venue V] [--account V]|accounts|admission --shape ID [--via TAG] [--caller TAG] [--work-class CLASS]|plan --shape ID|caller-register CALLER [--programme P]
 Prints one JSON result. `reap` is the reaper-hook duty (deadline +
 orphan reconciliation across all lease records); its gate flags
 carry the hook's approval-gate scope — the tunnel hosts with no
@@ -37,6 +37,10 @@ every write lands in the config's budgets block for that
 there are no flat cap keys. `accounts` is the read-only census of the
 venue's accounts: resolved caps, credential status, attributed
 spend.
+`caller-register` is the self-serve caller registration (owner
+ruling, 2026-12-27): any thread registers its own caller in the
+local registry through this route — no seat in the loop — and
+the claim seams accept the caller from that moment.
 `admission` is the session shape
 gate's verdict for one shape (the session-creating wrappers that
 bypass the lease core consult it): prints admitted, or the
@@ -190,6 +194,12 @@ DECL = {
         "plan": {
             "flags": {"shape": {"takes_value": True, "help": "shape id"}},
             "positionals": [{"name": "shape"}],
+        },
+        "caller-register": {
+            "flags": {
+                "programme": {"takes_value": True, "help": "programme the caller's runs report under (default: the caller itself)"},
+            },
+            "positionals": [{"name": "caller"}],
         },
     },
 }
@@ -509,6 +519,12 @@ def main() -> int:
         result = lease.set_budget_caps(REPO, **updates)
     elif cmd == "accounts":
         result = lease.accounts_state(REPO)
+    elif cmd == "caller-register":
+        try:
+            result = lease.register_caller(REPO, pos.get("caller"), flags.get("programme"))
+        except ValueError as exc:
+            print(f"venue-lease: {exc}", file=sys.stderr)
+            return 2
     elif cmd == "admission":
         caller, err = resolve_cli_caller(flags.get("caller"))
         shape = _shape(parsed) if err is None else None
