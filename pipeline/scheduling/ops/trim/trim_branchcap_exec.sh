@@ -299,7 +299,7 @@ cap_execute_store() {
   local pln
   for pln in "${pass_rows[@]:-}"; do
     [ -n "$pln" ] || continue
-    echo "BRANCH-ARCHIVED repo=$slug branch=$(printf '%s' "$pln" | cut -f1) sides=$(printf '%s' "$pln" | cut -f4) sha=$(printf '%s' "$pln" | cut -f2) bundle=$pass_bundle" >>"$RESULT_FILE"
+    echo "BRANCH-ARCHIVED repo=$slug branch=$(printf '%s' "$pln" | cut -f1) sides=$(printf '%s' "$pln" | cut -f4) sha=$(printf '%s' "$pln" | cut -f2) bundle=$pass_bundle cleanup-defect=originating-seat trim-role=backstop" >>"$RESULT_FILE"
     echo "act=branch-archived repo=$slug branch=$(printf '%s' "$pln" | cut -f1) sides=$(printf '%s' "$pln" | cut -f4) sha=$(printf '%s' "$pln" | cut -f2) epoch=$NOW" >>"$LEDGER_FILE"
   done
   flock -u "$cap_lock_fd" 2>/dev/null

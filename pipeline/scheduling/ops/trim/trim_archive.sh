@@ -21,6 +21,14 @@
 #      archived tree prints one ARCHIVED
 #      line — the archive ping's content: the owning lane
 #      has that hour to move back what it actually needs.
+#      Every cut line (ARCHIVED, BRANCH-ARCHIVED, PRUNED,
+#      AUTOCOMMIT) carries the attribution
+#      cleanup-defect=originating-seat trim-role=backstop:
+#      a trimmer cut is the originating seat's missed
+#      cleanup, booked against that seat's repo — the
+#      trim is the backstop, never the mechanism of
+#      record for a seat's own cleanup (the rule's home
+#      is the workspace AGENTS.md cleanup entry).
 #   4. branches: an archived tree's branch is NOT trimmed
 #      while its archive stands (2026-11-21 cure — the
 #      pre-cure trim deleted the branch locally and queued
@@ -148,7 +156,7 @@ trim_rank_cut() {
         a="$($GIT -C "$p" rev-list --count "$base_branch..HEAD" 2>/dev/null || echo -1)"
         m=0; $GIT -C "$p" merge-base --is-ancestor HEAD "$base_branch" 2>/dev/null && m=1
         d=0
-        echo "AUTOCOMMIT repo=$slug tree=$(basename "$p") branch=$b head=$h" >>"$RESULT_FILE"
+        echo "AUTOCOMMIT repo=$slug tree=$(basename "$p") branch=$b head=$h cleanup-defect=originating-seat trim-role=backstop" >>"$RESULT_FILE"
         echo "act=autocommit repo=$slug tree=$(basename "$p") branch=$b head=$h epoch=$NOW" >>"$LEDGER_FILE"
       else
         local ac_step="${ac_out%% *}" ac_reason="${ac_out##* }"
@@ -199,7 +207,7 @@ trim_targets() {
     local tname; tname="$(basename "$p")"
     if [ ! -d "$p" ]; then
       $GIT -C "$main_dir" worktree prune >/dev/null 2>&1
-      echo "PRUNED repo=$slug tree=$tname reason=path-missing" >>"$RESULT_FILE"
+      echo "PRUNED repo=$slug tree=$tname reason=path-missing cleanup-defect=originating-seat trim-role=backstop" >>"$RESULT_FILE"
       echo "act=prune repo=$slug tree=$tname epoch=$NOW" >>"$LEDGER_FILE"
       continue
     fi
@@ -352,7 +360,7 @@ archive_worktree_act() {
   last_archive_dir="$adir"
   local note="branch-kept-until-purge"
   [ "$via" = "branch-disposition" ] && note="branch-drops-this-pass"
-  local line="ARCHIVED repo=$slug tree=$tname branch=$b archive=$adir expires=$EXPIRY_ISO note=$note restore=ops/worktree_restore.sh"
+  local line="ARCHIVED repo=$slug tree=$tname branch=$b archive=$adir expires=$EXPIRY_ISO note=$note restore=ops/worktree_restore.sh cleanup-defect=originating-seat trim-role=backstop"
   [ -n "$staged_patch" ] && line="$line staged_patch=$staged_patch"
   [ "$via" = "branch-disposition" ] && line="$line via=branch-disposition"
   echo "$line" >>"$RESULT_FILE"
