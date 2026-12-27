@@ -17,7 +17,28 @@ GETENV = 'import os\nX = os.getenv("A")\n'
 MAPPING = 'import os\nX = dict(os.environ)\n'
 CLEAN = "import os\nX = os.pathsep\n"
 TEST_FILE = 'import os\nX = os.environ.get("A")\n'
-HOME = 'import os\nX = os.environ.get("A")\n'
+HOME = (
+    "import os\n"
+    "def get(name, default=None):\n"
+    "    return os.environ.get(name, default)\n"
+    "def require(name):\n"
+    "    return os.environ[name]\n"
+    "def has(name):\n"
+    "    return name in os.environ\n"
+    "def mapping():\n"
+    "    return os.environ\n"
+    "def put(name, value):\n"
+    "    os.environ[name] = value\n"
+    "def unset(name):\n"
+    "    os.environ.pop(name, None)\n"
+    "def pop(name, default=None):\n"
+    "    return os.environ.pop(name, default)\n"
+    "def setdefault(name, value):\n"
+    "    return os.environ.setdefault(name, value)\n"
+    "def update(mapping_):\n"
+    "    os.environ.update(mapping_)\n")
+PARTIAL_HOME = "import os\ndef get(name, default=None):\n" \
+    "    return os.environ.get(name, default)\n"
 
 
 def _tree(case, files):
@@ -61,6 +82,25 @@ class AccessTests(unittest.TestCase):
         root = _tree(self, {"payload/snippets/x.py": GET})
         exc = [{"kind": "remote payload", "path": "payload/**"}]
         _rows, failures, _n = envseam.scan(root, exceptions=exc)
+        self.assertEqual(failures, [])
+
+
+class HomeSurfaceTests(unittest.TestCase):
+    def test_home_missing_verbs_fails_at_the_home(self):
+        root = _tree(self, {"pkg/env.py": PARTIAL_HOME})
+        _rows, failures, _n = envseam.scan(
+            root, homes=["pkg/env.py"])
+        self.assertEqual(len(failures), 1)
+        rule, relpath, _line, detail = failures[0]
+        self.assertEqual(rule, "env-seam/home-surface")
+        self.assertEqual(relpath, "pkg/env.py")
+        self.assertIn("require", detail)
+        self.assertIn("update", detail)
+
+    def test_complete_home_passes(self):
+        root = _tree(self, {"pkg/env.py": HOME})
+        _rows, failures, _n = envseam.scan(
+            root, homes=["pkg/env.py"])
         self.assertEqual(failures, [])
 
 

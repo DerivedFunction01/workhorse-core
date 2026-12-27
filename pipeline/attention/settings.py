@@ -24,6 +24,42 @@ from attention.paths import REPO_ROOT as REPO_ROOT
 DEFAULT_WINDOWS = ("07:30", "12:30", "17:30")
 
 
+def get(name, default=None):
+    return os.environ.get(name, default)
+
+
+def require(name):
+    return os.environ[name]
+
+
+def has(name):
+    return name in os.environ
+
+
+def mapping():
+    return os.environ
+
+
+def put(name, value):
+    os.environ[name] = value
+
+
+def unset(name):
+    os.environ.pop(name, None)
+
+
+def pop(name, default=None):
+    return os.environ.pop(name, default)
+
+
+def setdefault(name, value):
+    return os.environ.setdefault(name, value)
+
+
+def update(mapping_):
+    os.environ.update(mapping_)
+
+
 def _scheduler_port() -> int | None:
     """The scheduler surface's port: the SCHEDULER_PORT
     override when set, else the scheduling live config's

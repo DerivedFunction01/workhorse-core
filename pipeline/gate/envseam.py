@@ -73,6 +73,31 @@ def _accesses(tree):
     return found
 
 
+VERBS = ("get", "require", "has", "mapping", "put",
+         "unset", "pop", "setdefault", "update")
+
+
+def _home_surface(root, homes):
+    """One row per declared home missing a verb: a home
+    is the surface its callers call, so a home without
+    the full verb set is a failure at the home itself."""
+    rows = []
+    for home in homes:
+        try:
+            tree = ast.parse(
+                (root / home).read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, SyntaxError):
+            continue
+        defs = {node.name for node in tree.body
+                if isinstance(node, ast.FunctionDef)}
+        missing = [verb for verb in VERBS if verb not in defs]
+        if missing:
+            rows.append(("env-seam/home-surface", home, 0,
+                         "env home lacks verb(s): "
+                         + ", ".join(missing)))
+    return rows
+
+
 def scan(root, homes=(), exceptions=()):
     """(rows, failures, scanned) over tracked production
     Python: any environment access outside a declared
@@ -80,7 +105,7 @@ def scan(root, homes=(), exceptions=()):
     is a failure."""
     root = Path(root)
     home_set = set(homes)
-    rows = []
+    rows = _home_surface(root, homes)
     files = population(root)
     for relpath in files:
         if relpath in home_set:
