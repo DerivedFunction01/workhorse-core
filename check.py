@@ -99,6 +99,11 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "root_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "", "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 REPO_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO_ROOT / "pipeline"))
@@ -290,7 +295,7 @@ def main() -> int:
 
     parallel = (
         len(selected) > 1 and not args.legs and not args.fix
-        and os.environ.get("GATE_SERIAL") != "1")
+        and env.get("GATE_SERIAL") != "1")
     if parallel:
         # Across packages: independent gates, separate
         # child processes with separate state, run

@@ -42,6 +42,10 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_platform_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 OPS_DIR = Path(__file__).resolve().parent
 ROOT = OPS_DIR.parents[2]
@@ -166,7 +170,7 @@ def detect_actuator():
 
 
 def _which(name):
-    for entry in os.environ.get("PATH", "").split(os.pathsep):
+    for entry in env_home.get("PATH", "").split(os.pathsep):
         candidate = Path(entry) / name
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return str(candidate)
@@ -182,14 +186,14 @@ def read_config(name):
 
 
 def live_actuator():
-    env = os.environ.get("WORKHORSE_ACTUATOR")
+    env = env_home.get("WORKHORSE_ACTUATOR")
     if env:
         return env
     return read_config("platform.json").get("actuator", "systemd")
 
 
 def boot_id():
-    source = Path(os.environ.get(
+    source = Path(env_home.get(
         "WORKHORSE_BOOT_ID_FILE",
         "/proc/sys/kernel/random/boot_id"))
     try:
@@ -346,7 +350,7 @@ class Bootstrap:
                 self.acted.append(f"start:{unit}")
             proc = _run(
                 ["bash", str(self.ops / "watchdog.sh")],
-                env={**os.environ, "CORE_UNIT": unit,
+                env={**env_home.mapping(), "CORE_UNIT": unit,
                      "WORKHORSE_ACTUATOR": self.actuator_name})
             if proc.returncode != 0:
                 self.escalations.append(unit)

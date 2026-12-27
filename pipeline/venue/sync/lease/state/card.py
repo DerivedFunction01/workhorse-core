@@ -43,6 +43,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from ..core import foundation
+from .... import env
 
 
 def _display_tz():
@@ -52,7 +53,7 @@ def _display_tz():
     value); UTC when unbound. Labels are computed
     in it so a card reads the same on every
     surface."""
-    return ZoneInfo(os.environ.get("VENUE_CARD_TZ") or "UTC")
+    return ZoneInfo(env.get("VENUE_CARD_TZ") or "UTC")
 
 _VENUE_LABELS = {"colab": "Colab", "local": "Local"}
 

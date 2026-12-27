@@ -1,46 +1,8 @@
 #!/usr/bin/env python3
-"""Line-cap component: no tracked code file over the cap
-(800 lines; a file AT the cap passes, over the cap is a
-finding), and no file in the creep band growing past its
-committed count.
-
-Repo-scoped by default: the composed gate runs this
-once over the whole tracked tree — every tracked code
-file counts, and no package or
-folder declares or registers for coverage. The repo
-population is tracked files (git ls-files --cached) with
-a code extension; the find fallback applies the same
-extension and skip rules in a git-less tree. (The older
-per-package form survives as this module's scan() over a
-package root, with the surviving enumeration — git
-ls-files --cached --others --exclude-standard, the
-scheduler check.sh form — because a pre-landing check on
-a package counts the file about to be added. The folder
-census deliberately does NOT share that choice: it counts
-tracked files only. The asymmetry is stated here and in
-foldercensus.py.)
-
-The creep band (owner doctrine: a file approaching the
-cap is a warning to decompose, not to work around): a
-non-test code file at or over BAND (700) and not over
-the cap is listed on every run, and may not grow — its
-baseline is its committed line count at HEAD, read via
-git show, and a working-tree count over that baseline is
-a finding. There is no register and no allowlist: git is
-the baseline. Test suites are exempt from the band (a
-suite grows by cases, not by behaviour mixture); they
-stay under the hard cap. Shared test infrastructure is
-not a suite and stays in the band.
-
-One behaviour is carried from the retired shell form's
-successor by design: the enumeration completes and
-reports every finding, noting enumerated files missing
-from the working tree, instead of dying mid-loop.
-
-Usage: linecap.py [--root DIR] [--cap N] [--band N]
-       [--tracked] [--ext .py,.ts]
-Exit: 0 = no findings; 1 = findings (over cap, or a band
-file grown past its committed count).
+"""Line-cap component: no tracked code file over the
+cap (800 lines; a file at the cap passes), and no file
+in the creep band (700+) growing past its committed
+count at HEAD. Findings name the file and its count.
 """
 import os
 import re
@@ -65,10 +27,9 @@ _INFRA_BASENAMES = {
 
 
 def is_test_suite(relpath):
-    """A test suite by file name (Steam's form): test_*,
-    *_test, *.test.*, *.spec.*. Shared test infrastructure
-    (conftest/support/fakes and the like) is not a suite,
-    wherever it lives."""
+    """A test suite by file name: test_*, *_test,
+    *.test.*, *.spec.*. Shared test infrastructure
+    (conftest/support/fakes) is not a suite."""
     base = relpath.rsplit("/", 1)[-1]
     if base in _INFRA_BASENAMES:
         return False
@@ -140,9 +101,8 @@ def count_lines(path):
 
 def committed_lines(root, relpath):
     """The file's line count as committed at HEAD, or
-    None when it has no committed version (a new file —
-    the band lists it; the growth ban takes its baseline
-    from its first commit)."""
+    None when it has no committed version; a new file's
+    growth baseline is its first commit."""
     try:
         out = subprocess.run(
             ["git", "show", f"HEAD:{relpath}"],
@@ -157,18 +117,9 @@ def committed_lines(root, relpath):
 
 def scan(root, cap=DEFAULT_CAP, band=DEFAULT_BAND,
          extensions=None, tracked=False, baseline=False):
-    """ScanResult over the tree at root.
-
-    findings: [(relpath, lines)] over the cap.
-    band: [(relpath, lines)] at/over band, not over the
-    cap, not a test suite — listed on every run.
-    growth: [(relpath, lines, baseline)] band files whose
-    count exceeds their committed baseline (only when
-    baseline=True; the repo leg passes it, package-form
-    callers in a package root pass their package-relative
-    paths against the repo HEAD the same way).
-    missing: enumerated files absent from the working
-    tree."""
+    """ScanResult over the tree at root: findings over
+    the cap; band at/over band under the cap, suites
+    exempt; growth past baseline only if baseline=True."""
     findings = []
     band_rows = []
     growth = []
@@ -234,13 +185,9 @@ def render(result, cap=DEFAULT_CAP, band=DEFAULT_BAND):
 
 
 def expand_equals(argv):
-    """The unified contract's value forms, applied to a
-    gate component CLI's token list: `--flag=value`
-    expands to the two-token form, so the space and
-    equals forms are the same flag (BT12). A boolean
-    flag's attached value expands with it and is refused
-    downstream as a surplus token, never silently
-    taken."""
+    """``--flag=value`` expands to the two-token form, so
+    the space and equals forms are the same flag; a
+    boolean flag's attached value is refused downstream."""
     args = []
     for token in argv:
         if token.startswith("--") and "=" in token:

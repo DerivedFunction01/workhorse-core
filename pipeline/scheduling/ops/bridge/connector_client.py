@@ -33,6 +33,11 @@ import os
 import time
 import urllib.error
 import urllib.request
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 def _default_url():
     """The connector service's URL when CONNECTOR_CLIENT_URL
@@ -43,7 +48,7 @@ def _default_url():
     guessed port. None when neither yields a port: a real
     (non-shadow) call then refuses named, in the client's
     own ConnectorError shape."""
-    env_port = os.environ.get("SCHEDULER_PORT")
+    env_port = env.get("SCHEDULER_PORT")
     if env_port:
         try:
             return f"http://127.0.0.1:{int(env_port)}"
@@ -59,7 +64,7 @@ def _default_url():
         return None
 
 
-URL = (os.environ.get("CONNECTOR_CLIENT_URL")
+URL = (env.get("CONNECTOR_CLIENT_URL")
        or _default_url() or "").rstrip("/")
 ENV_TOKEN = "CONNECTOR_CLIENT_TOKEN"
 POLL_SECONDS = 1200
@@ -79,7 +84,7 @@ class Client:
     def __init__(self, token=None, url=None, opener=None,
                  poll_seconds=POLL_SECONDS, sleeper=time.sleep):
         self.token = (token if token is not None
-                      else os.environ.get(ENV_TOKEN))
+                      else env.get(ENV_TOKEN))
         self.url = (url or URL).rstrip("/")
         self._opener = opener or urllib.request.urlopen
         self.poll_seconds = poll_seconds

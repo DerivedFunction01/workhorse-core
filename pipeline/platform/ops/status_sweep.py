@@ -37,6 +37,10 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_platform_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 OPS_DIR = Path(__file__).resolve().parent
 ROOT = OPS_DIR.parents[2]
@@ -141,7 +145,7 @@ def collect(root, stale_s=DEFAULT_STALE_S, bootstrap_exit=None,
     registry = unitreg.load(ops)
     now = time.time() if now is None else now
     platform = _read_json(var / "config" / "platform.json") or {}
-    actuator = os.environ.get(
+    actuator = env.get(
         "WORKHORSE_ACTUATOR", platform.get("actuator", "systemd"))
     reasons = []
     units = {}

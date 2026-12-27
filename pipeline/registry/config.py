@@ -19,6 +19,7 @@ import os
 from pathlib import Path
 
 from . import paths as _paths
+from .. import env as env_home
 
 _HERE = Path(_paths.PACKAGE_DIR)
 
@@ -42,7 +43,7 @@ def resolve_config(live=None, env=None) -> tuple:
     maps each key to where its value came from — "env",
     "live", or "default" (contract 04's per-key source
     reporting)."""
-    env = os.environ if env is None else env
+    env = env_home.mapping() if env is None else env
     live_values = {}
     if live is None:
         try:

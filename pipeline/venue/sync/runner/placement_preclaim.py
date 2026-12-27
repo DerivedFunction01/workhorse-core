@@ -44,6 +44,7 @@ the mint.
 import os
 import time
 from pathlib import Path
+from ... import env
 
 
 def _flag_in_parse(args, flag):
@@ -120,7 +121,7 @@ def _caller(args, repo):
         return None
     return lease.resolve_caller(
         repo, flag=_flag_in_parse(args, "--caller"),
-        env=os.environ.get("VENUE_CALLER"))
+        env=env.get("VENUE_CALLER"))
 
 
 def _chosen_preclaim_refusal(placement, job_name, args, *, repo, var_dir, runs_dir, venue):
@@ -209,8 +210,8 @@ def placement_preclaim_refusal(job_name, args, *, repo, runs_dir, venue=None):
         return None
     pin = _flag_in_parse(args, "--session")
     if pin is None:
-        pin = os.environ.get("VENUE_RUN_SESSION")
-    var_dir = Path(os.environ.get("VENUE_RUNNER_VAR", repo / "var"))
+        pin = env.get("VENUE_RUN_SESSION")
+    var_dir = Path(env.get("VENUE_RUNNER_VAR", repo / "var"))
     if pin is None:
         return _chosen_preclaim_refusal(
             placement, job_name, args, repo=repo, var_dir=var_dir,

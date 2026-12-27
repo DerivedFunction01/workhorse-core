@@ -30,6 +30,7 @@ import os
 import time
 from datetime import datetime, timezone
 
+from ... import env
 from .foundation import REPO, RUNS, colab, lease, now
 from .birth import settle_launch_losts
 from .claims import daemon_orphan, settle_daemon_orphan, settle_daemon_orphans
@@ -196,7 +197,7 @@ def _colab_reading(rec: dict) -> dict:
     if not session or not remote_out:
         return {"reading": "unknown"}
     reader = write_reader(str(rec.get("run_id")), remote_out, [])
-    confirm_timeout = int(os.environ.get("VENUE_RUN_CONFIRM_TIMEOUT_S") or min(int(os.environ.get("VENUE_RUN_POLL_TIMEOUT_S", "300")), 120))
+    confirm_timeout = int(env.get("VENUE_RUN_CONFIRM_TIMEOUT_S") or min(int(env.get("VENUE_RUN_POLL_TIMEOUT_S", "300")), 120))
     state, _err = read_reader(session, reader, confirm_timeout)
     if state is None:
         return {"reading": "unknown"}
@@ -721,8 +722,8 @@ def collect_stale_detached(budget_s: int = COLLECT_PASS_BUDGET_S, max_records: i
             candidates.append(rec)
     candidates.sort(key=_evidence_epoch)
     summary["checked"] = len(candidates)
-    previous_caller = os.environ.get("VENUE_CALLER")
-    os.environ["VENUE_CALLER"] = COLLECTOR_CALLER
+    previous_caller = env.get("VENUE_CALLER")
+    env.put("VENUE_CALLER", COLLECTOR_CALLER)
     processed = 0
     try:
         for rec in candidates:
@@ -755,9 +756,9 @@ def collect_stale_detached(budget_s: int = COLLECT_PASS_BUDGET_S, max_records: i
                 summary["attended"].append(run_id)
     finally:
         if previous_caller is None:
-            os.environ.pop("VENUE_CALLER", None)
+            env.unset("VENUE_CALLER")
         else:
-            os.environ["VENUE_CALLER"] = previous_caller
+            env.put("VENUE_CALLER", previous_caller)
     # The consumption backstop rides the same heartbeat —
     # LAST, on the budget the phases above did not spend:
     # terminal records whose collection stands on the

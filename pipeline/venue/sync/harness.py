@@ -49,6 +49,11 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 _ENVELOPE_ID_RE = re.compile(r"[A-Za-z0-9._-]{1,128}")
 # The scheduler repo is the sibling deployment this module's
@@ -56,7 +61,7 @@ _ENVELOPE_ID_RE = re.compile(r"[A-Za-z0-9._-]{1,128}")
 # from the home dir (never a literal path — tracked files are
 # portable), overridable for another deployment's layout.
 SCHEDULER_REPO = Path(
-    os.environ.get("HARNESS_SCHEDULER_REPO") or (Path.home() / "workspace" / "scheduler")
+    env.get("HARNESS_SCHEDULER_REPO") or (Path.home() / "workspace" / "scheduler")
 )
 
 
@@ -68,7 +73,7 @@ def _service_url():
     driver mints from), never a guessed port. None when
     neither yields a port: the relay then refuses each
     request in its own refusal shape, naming the cause."""
-    env_port = os.environ.get("SCHEDULER_PORT")
+    env_port = env.get("SCHEDULER_PORT")
     if env_port:
         try:
             return f"http://127.0.0.1:{int(env_port)}"

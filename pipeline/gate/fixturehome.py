@@ -1,63 +1,8 @@
 #!/usr/bin/env python3
-"""Fixture-home component: every fixture directory and
-fixture git repo a test creates rides the one unified
-home (pipeline/testsupport.py) — creation, teardown, and
-the reaping of residue from interrupted runs.
-
-The invariant (owner ruling, fixture-leak cure): a suite
-seeds its own fixtures and cleans up after itself, and
-the mechanism is unified — one home owns it, so a leak
-class is cured once, in the home, not file by file. A
-test that creates its fixture outside the home deposits
-it in the ambient temp dir, where nothing reaps it: the
-standing census found ~570 such fixture repos across the
-workspace temp roots, every one from a suite that built
-its own.
-
-Two checks over the test population — every tracked
-Python source under a tests/ directory — both AST-level:
-
-- mkdtemp — a tempfile.mkdtemp call (attribute or bare
-  imported name). Fixture directories come from
-  testsupport.scratch_dir / synthetic_repo, whose root
-  the home reaps; a direct mkdtemp lands outside it.
-- git-init — a git invocation that initializes a repo:
-  a list/tuple literal whose subcommand — the first
-  bare constant element after "git", skipping -C/-c
-  flag pairs — is "init", or a command string carrying
-  "git" followed by "init" passed to a
-  command-execution call. (A commit message of "init"
-  is not the subcommand and is never a finding.) Repos
-  are born through testsupport.synthetic_repo /
-  synthetic_repo_at, which own the init (and the fixture
-  identity that makes commits work). Other git verbs
-  (add, commit, worktree, clone, checkout) operate on
-  the home's repos and are not findings.
-
-The home itself (pipeline/testsupport.py) is not in the
-test population and is never scanned. Specimen sources
-embedded as string constants in scanner tests are text,
-not call or list nodes, and are never findings.
-
-Exceptions — a suite whose subject is repo construction
-itself (the trimmer's test harness builds repos step by
-step through its own git helper to exercise the trimmer)
-is declared in the leg declaration, in the
-paths-discipline form ({"path": repo-relative, "kind":
-the ruling's name}); its directories still ride the
-home — the declaration covers the hand-driven git verbs
-only. A declaration whose file is scanned but carries
-no finding is itself a failure (stale-exception).
-
-Repo form (the runner's repofixturehome leg): the
-population is the whole tracked tree's test sources;
-the recorded exceptions live once, in the gate
-package's repo leg declaration.
-
-Usage (module form, from the pipeline root):
-python3 -m gate.fixturehome [--root DIR]
-Exit: 0 = no undeclared findings; 1 = undeclared
-findings or stale exceptions; 2 = usage error.
+"""Fixture-home component: test fixtures are created
+only through the unified home (pipeline/testsupport.py).
+A direct mkdtemp or git init in a test source is a
+finding; declarations cover hand-driven git verbs only.
 """
 import ast
 import json
@@ -86,9 +31,8 @@ def _call_name(node):
 
 def _subcommand(node):
     """The git subcommand a list/tuple literal invokes:
-    the first bare constant element after "git",
-    skipping -C/-c flag pairs; None when the form does
-    not prove one (a starred or computed element first)."""
+    the first bare constant after "git", skipping -C/-c
+    pairs; None when the form does not prove one."""
     elts = node.elts
     if not elts:
         return None
@@ -180,12 +124,8 @@ def _declared_files(relpath, exceptions):
 
 def evaluate(files, exceptions):
     """(rows, failures) over {repo-relative path: source
-    text}, restricted to the test population. Rows are
-    every finding: (relpath, lineno, kind, declared)
-    with declared the exception's kind or None; a
-    stale-exception row carries lineno 0 and the
-    declaration's kind. Failures are the undeclared
-    findings plus the stale declarations."""
+    text}, test population only: findings as (relpath,
+    lineno, kind, declared); failures undeclared+stale."""
     exceptions = list(EXCEPTIONS) + list(exceptions)
     rows = []
     failures = []
@@ -217,9 +157,8 @@ def evaluate(files, exceptions):
 def scan(root, repo_root, exceptions=(), exclude=(),
          tracked=False):
     """(rows, failures, scanned) over the test sources
-    under root (a package dir, or the repo root for the
-    repo-scoped leg). tracked=True restricts the
-    population to tracked files."""
+    under root; tracked=True restricts the population
+    to tracked files."""
     files = {}
     scanned = 0
     enumerate = enumerate_tracked_files if tracked \
@@ -244,9 +183,9 @@ def scan(root, repo_root, exceptions=(), exclude=(),
 
 
 def render(rows, failures, scanned=None):
-    """The leg's output block, the paths-discipline form:
-    declared findings as notes with their kind, undeclared
-    as failures, stale declarations named."""
+    """The leg's output block: declared findings as
+    notes with their kind, undeclared as failures,
+    stale declarations named."""
     lines = []
     for relpath, lineno, kind, declared in rows:
         if kind == "stale-exception":

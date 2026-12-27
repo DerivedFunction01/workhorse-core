@@ -59,6 +59,7 @@ from .. import util as util_mod
 from ..plans import bundles as bundle_parser
 from ..util import write_text
 from . import schedule as schedule_mod
+from ... import env
 
 REPO_ROOT = schedule_mod.REPO_ROOT
 
@@ -70,7 +71,7 @@ def armed_dir():
     override names the dir directly; it is created on
     first write, since the armed dir is this link's own
     runtime directory."""
-    override = os.environ.get("WB_ATTENTION_ARMED_DIR")
+    override = env.get("WB_ATTENTION_ARMED_DIR")
     if override:
         return Path(override)
     return REPO_ROOT / "armed"

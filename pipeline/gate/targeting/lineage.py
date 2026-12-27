@@ -1,21 +1,7 @@
 """AST-based static import lineage analyzer and targeted
-test resolver. Ported from the source reference
-(foundation/checks/lineage.py); see the package docstring
-for the generalization notes. Two adaptations are
-deliberate and load-bearing here:
-
-- A file carries one module name per import root that
-  contains it (the mega repo's packages import through
-  more than one root — the package root and the pipeline
-  root — where the source house has exactly one tree).
-- `from A import b` records both A and A.b. The source
-  house's import style is leaf-module imports, so its
-  graph never needs the expansion; this repo's houses
-  write `from lib import registry` pervasively, and
-  without the expansion a change to lib/registry.py would
-  under-select — the one failure a gate must never have.
-  The cost is over-selection when b is a symbol, never
-  under-selection.
+test resolver. A file carries one module name per import
+root containing it; `from A import b` records both A and
+A.b, so selection may over-select but never under-selects.
 """
 from __future__ import annotations
 
@@ -115,11 +101,9 @@ class LineageGraph:
                  scan_dirs: list[Path] | None = None):
         self.repo_root = Path(repo_root)
         self.import_roots = [Path(r) for r in import_roots]
-        # Files enter the graph from the scan dirs; their
-        # module names are computed against the import roots.
-        # The two differ where a package imports a sibling
-        # through the pipeline root but only that sibling's
-        # tree belongs in its graph.
+        # Files enter the graph from the scan dirs; module names
+        # are computed against the import roots — the two differ
+        # where only a sibling's tree belongs in the graph.
         self.scan_dirs = ([Path(d) for d in scan_dirs]
                           if scan_dirs is not None
                           else list(self.import_roots))
@@ -199,11 +183,9 @@ class LineageGraph:
         test_prefixes: tuple[str, ...],
         mirror_dirs: list[Path],
     ) -> SelectionResult:
-        """Resolve all affected test files via direct edits,
-        conftest scoping, name mirrors, and reverse AST
-        traversal. All paths are repo-relative; a test file
-        is one under a test prefix whose name matches the
-        unittest discovery pattern (test*.py)."""
+        """Resolve all affected test files via direct edits, conftest
+        scoping, name mirrors, and reverse AST traversal. All paths
+        are repo-relative; a test file is one under a test prefix."""
 
         def is_test_file(rel: str) -> bool:
             name = Path(rel).name

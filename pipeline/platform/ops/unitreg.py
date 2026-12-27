@@ -22,6 +22,11 @@ import os
 import re
 import sys
 from pathlib import Path
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_platform_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 OPS_DIR = Path(__file__).resolve().parent
 REGISTRY_DIR = OPS_DIR / "registry.d"
@@ -214,7 +219,7 @@ def runtime_values(root):
     return {
         "ROOT": str(repo),
         "PYTHON": python,
-        "HOME": os.environ.get("HOME", ""),
+        "HOME": env.get("HOME", ""),
         "VAR": str(repo / "pipeline" / "platform" / "var"),
     }
 
@@ -304,8 +309,8 @@ def main(argv=None):
                 port = surface.get("port") or {}
                 if "from" in port:
                     port_text = "config"
-                elif "env" in port and os.environ.get(port["env"]):
-                    port_text = os.environ[port["env"]]
+                elif "env" in port and env.get(port["env"]):
+                    port_text = env.require(port["env"])
                 else:
                     port_text = str(port.get("default", ""))
                 print(f"{surface['name']} {port_text} "

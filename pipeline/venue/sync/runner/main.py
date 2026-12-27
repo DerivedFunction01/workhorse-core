@@ -30,6 +30,7 @@ from .records import TERMINAL_STATES, claim_first_save, is_shard_parent, load_ru
 from .shard_dispatch import dispatch as shard_set_dispatch
 from .sweep import collect_stale_detached, orphan_sweep
 from .verbs import plant_git_identity, poll_run, stop_run, wait_run
+from ... import env
 
 # The unified argv contract home, loaded by location under
 # a private name (the stdlib owns the bare name `platform`),
@@ -123,7 +124,7 @@ def _shard_seams() -> dict:
         "venue_fragility": venue_fragility,
         "failure_history": lambda job, venue: store_failure_history(job=job, venue=venue),
         "now": now,
-        "caller_env": os.environ.get("VENUE_CALLER"),
+        "caller_env": env.get("VENUE_CALLER"),
     }
 
 
@@ -196,7 +197,7 @@ def main() -> int:
         # The reap command's collector ride passes its remaining
         # command budget through the env; a direct call keeps the
         # pass's own default budget.
-        raw_budget = os.environ.get("VENUE_COLLECT_BUDGET_S")
+        raw_budget = env.get("VENUE_COLLECT_BUDGET_S")
         budget_s = None
         if raw_budget:
             try:
@@ -234,4 +235,4 @@ def main() -> int:
         return _usage_refusal(
             "plant-git-identity needs --session NAME "
             "--repo ID_OR_PATH --tree SESSION_TREE [--caller TAG]")
-    return plant_git_identity(session, repo, tree, flags["caller"] or os.environ.get("VENUE_CALLER"))
+    return plant_git_identity(session, repo, tree, flags["caller"] or env.get("VENUE_CALLER"))

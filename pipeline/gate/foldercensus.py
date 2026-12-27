@@ -1,43 +1,8 @@
 #!/usr/bin/env python3
-"""Folder-census component: no long lists of flat files in
-a single folder (a flat folder is the same
-serialization defect as a fat file — one folder's growth
-serializes every change that has to find, order, or merge
-files in it).
-
-The census counts tracked files per directory over the
-tracked enumeration (gate.linecap's
-enumerate_tracked_files: git ls-files --cached, run at
-the repo root). Tracked only: untracked staging in a
-working tree is not the tree the verdict names, and an
-earlier form of
-this census that counted untracked files failed a clean
-tracked tree on venue job staging. Every folder counts
-by default — a folder is never registered into the
-census; the family declarations below are the exception
-form, not the entry ticket. Folders at or over the warn
-threshold print in the gate output on every run, so an
-approach is visible before it trips:
-
-- at or over WARN (16): a warning row;
-- at or over FAIL (24): the leg fails —
-
-unless the folder is DECLARED a family: single-kind
-folders (a jobs registry, fixtures, schemas, snippets,
-bin scripts, held archive copies, test modules) are flat
-by form, not by defect. A family is declared in a
-package's gate.json as data — {"path": <repo-relative
-folder>, "kind": <the one kind it holds>} — and is a
-structural fact reviewed like code, never a defect
-exemption: the census still reports the folder, marked
-with its kind, and the declaration covers exactly that
-path — or, with a trailing "/**", that folder's whole
-subtree (held archive copies live in per-source
-subfolders).
-
-Thresholds are the composed gate's config: the gate
-package's gate.json declares them on its foldercensus
-leg (warn/fail); the values here are the defaults.
+"""Folder-census component: no long lists of flat files
+in a single folder. Fails on an undeclared folder at or
+over the fail threshold; folders at or over warn print
+on every run.
 """
 from collections import Counter
 from pathlib import PurePosixPath
@@ -75,11 +40,9 @@ def is_family(folder, families):
 
 def evaluate(counts, families, warn=DEFAULT_WARN,
              fail=DEFAULT_FAIL):
-    """(rows, failures). Rows cover every folder at or
-    over warn, sorted by count descending then path:
-    (folder, count, status, kind) with status 'family',
-    'warn', or 'fail'. Failures are the undeclared folders
-    at or over fail."""
+    """(rows, failures): rows are (folder, count, status, kind)
+    for every folder at or over warn, sorted by count descending
+    then path; failures are undeclared folders at or over fail."""
     rows = []
     failures = []
     for folder, count in counts.items():

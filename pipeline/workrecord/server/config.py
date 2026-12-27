@@ -29,6 +29,10 @@ import os
 from pathlib import Path
 
 import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_workrecord_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 _spec = importlib.util.spec_from_file_location(
     "workrecord_server_paths",
@@ -294,7 +298,7 @@ def _coerce(raw: str, default):
 
 
 def config_path() -> Path:
-    raw = os.environ.get("WB_VIEWER_CONFIG")
+    raw = env_home.get("WB_VIEWER_CONFIG")
     return Path(raw) if raw else REPO_ROOT / "config.json"
 
 
@@ -313,7 +317,7 @@ def load() -> dict:
                                  f"{key!r}")
             cfg[key] = value
     for key, default in DEFAULTS.items():
-        env = os.environ.get("WB_VIEWER_" + key.upper())
+        env = env_home.get("WB_VIEWER_" + key.upper())
         if env is not None:
             cfg[key] = _coerce(env, default)
     # Derived values, resolved once here so callers never

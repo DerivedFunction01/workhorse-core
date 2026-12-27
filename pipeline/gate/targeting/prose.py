@@ -1,8 +1,6 @@
 """Comment- and docstring-only detection for changed Python
-files. Ported unchanged in mechanism from the source repo's
-reference (foundation/checks/prose.py): a changed file
-whose docstring-stripped AST equals its HEAD baseline's
-selects no tests. Untracked files have no baseline and are
+files: a changed file whose docstring-stripped AST equals
+its HEAD baseline's selects no tests. Untracked files are
 never prose-only; an unparsable side counts as logic.
 """
 from __future__ import annotations
@@ -64,11 +62,9 @@ def _head_source(repo_root: Path, rel_path: str) -> str | None:
 
 def prose_only_python_files(repo_relative_paths, untracked,
                             repo_root: Path) -> frozenset[str]:
-    """The subset of the given repo-relative Python paths
-    that are equivalent to their baseline once prose is
-    removed. HEAD is the baseline, not the index, so a
-    staged-but-reverted edit is also recognised as a no-op.
-    """
+    """The subset of the given paths equivalent to their baseline
+    once prose is removed. HEAD is the baseline, not the index,
+    so a staged-but-reverted edit is also recognised as a no-op."""
     untracked = frozenset(untracked)
     prose: set[str] = set()
     for rel_path in repo_relative_paths:

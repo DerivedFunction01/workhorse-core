@@ -35,9 +35,13 @@ ops route, whose server process is never denied.
 import importlib.util
 import os
 import time
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_platform_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
-_ATTEMPTS = max(1, int(os.environ.get("DURABLE_WRITE_ATTEMPTS", "4")))
-_BASE_DELAY_S = float(os.environ.get("DURABLE_WRITE_BASE_DELAY_S", "0.3"))
+_ATTEMPTS = max(1, int(env.get("DURABLE_WRITE_ATTEMPTS", "4")))
+_BASE_DELAY_S = float(env.get("DURABLE_WRITE_BASE_DELAY_S", "0.3"))
 _MAX_DELAY_S = 5.0
 
 

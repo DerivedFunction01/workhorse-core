@@ -9,6 +9,10 @@ import os
 import urllib.error
 import urllib.request
 from pathlib import Path
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_attention_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 _spec = importlib.util.spec_from_file_location(
     "attention_paths", Path(__file__).resolve().parent / "paths.py"
@@ -58,7 +62,7 @@ class EmptyAnswer(AttentionError):
 
 def caller_name() -> str:
     """The governed caller: env first, then the record."""
-    env = os.environ.get("ATTN_CALLER", "").strip()
+    env = env_home.get("ATTN_CALLER", "").strip()
     if env:
         return env
     if CALLER_RECORD.is_file():
@@ -73,7 +77,7 @@ def caller_name() -> str:
 
 
 def base_url() -> str:
-    return os.environ.get("ATTN_URL", DEFAULT_URL).rstrip("/")
+    return env_home.get("ATTN_URL", DEFAULT_URL).rstrip("/")
 
 
 def request(method: str, path: str, payload: dict | None = None) -> dict:

@@ -51,6 +51,7 @@ from pathlib import Path
 from .foundation import REPO, colab, now
 from .records import mark_terminal, save_collector_evidence, save_record
 from .results_form import denylist_leg_binds, payload_denylist_error
+from ... import env as env_home
 
 
 def _denylist_leg_binds(stamp) -> bool:
@@ -83,8 +84,8 @@ def _denylist_leg_binds(stamp) -> bool:
 # hold, never a verdict on the push. A local-path or
 # https remote needs no wiring and rides bare.
 _KEY_HOME_ENV = "VENUE_GIT_KEY_HOME"
-_KEY_FILE = os.environ.get("VENUE_GIT_KEY_FILE", "id_machine")
-_HOSTS_FILE = os.environ.get("VENUE_GIT_HOSTS_FILE", "known_hosts_machine")
+_KEY_FILE = env_home.get("VENUE_GIT_KEY_FILE", "id_machine")
+_HOSTS_FILE = env_home.get("VENUE_GIT_HOSTS_FILE", "known_hosts_machine")
 
 
 def _ssh_form(url) -> bool:
@@ -151,14 +152,14 @@ def _git_env(url) -> "tuple[dict | None, str | None]":
     strict host-key verification."""
     if not _ssh_form(url) and not _ssh_form(_effective_url(url)):
         return None, None
-    named = os.environ.get(_KEY_HOME_ENV)
+    named = env_home.get(_KEY_HOME_ENV)
     home = Path(named) if named else Path.home() / "workspace" / ".keys"
     key = home / _KEY_FILE
     hosts = home / _HOSTS_FILE
     for needed in (key, hosts):
         if not needed.is_file():
             return None, f"the origin verification's git ssh wiring does not stand: {needed} is absent from the machine's key home — origin could not be read, so the collection holds rather than verdict the push"
-    env = dict(os.environ)
+    env = dict(env_home.mapping())
     env["GIT_SSH_COMMAND"] = f"ssh -i {key} -o IdentitiesOnly=yes -o UserKnownHostsFile={hosts} -o StrictHostKeyChecking=yes"
     return env, None
 

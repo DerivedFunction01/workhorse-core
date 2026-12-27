@@ -93,6 +93,10 @@ import sys
 from datetime import datetime, timezone
 
 import importlib.util as _importlib_util
+_env_spec = _importlib_util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _importlib_util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _paths_spec = _importlib_util.spec_from_file_location(
@@ -120,27 +124,27 @@ from lib.util import parse_instant as parse_ts  # noqa: E402
 UTC = timezone.utc
 WORKSPACE = paths.WORKSPACE_ROOT
 
-RUNS_DIR = os.environ.get(
+RUNS_DIR = env.get(
     "SCHEDULER_RECONCILE_RUNS_DIR") or os.path.join(
         os.path.dirname(REPO), "venue", "results", "runs")
-BOOT_ID_FILE = os.environ.get(
+BOOT_ID_FILE = env.get(
     "SCHEDULER_VM_BOOT_ID_FILE") or "/proc/sys/kernel/random/boot_id"
-STATE_PATH = os.environ.get(
+STATE_PATH = env.get(
     "SCHEDULER_RECONCILE_STATE") or os.path.join(
         paths.STATE_DIR, "restart-reconcile.json")
 STATE_DIR = paths.STATE_DIR
-OWNERS_PATH = os.environ.get(
+OWNERS_PATH = env.get(
     "SCHEDULER_RECONCILE_OWNERS") or os.path.join(
         paths.BODIES_DIR, "restart-reconcile-owners.yaml")
 BODY_REF = "bodies/restart-reconcile.md"
 JOB_PREFIX = "restart-reconcile-"
-LEDGER_DB = os.environ.get(
+LEDGER_DB = env.get(
     "SCHEDULER_RECONCILE_LEDGER_DB") or os.path.join(
         paths.STATE_DIR, "scheduler.db")
 FIRED_PREFIX = "fired:"
 NONTERMINAL = {"polling", "starting", "running", "launched"}
 DEFAULT_STALE_SECS = int(
-    os.environ.get("SCHEDULER_RECONCILE_STALE_SECS") or 1800)
+    env.get("SCHEDULER_RECONCILE_STALE_SECS") or 1800)
 MAX_DETAIL_ITEMS = 25
 
 

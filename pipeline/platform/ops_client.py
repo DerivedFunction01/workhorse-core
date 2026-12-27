@@ -67,6 +67,10 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+_env_spec = _ilu.spec_from_file_location(
+    "pipeline_platform_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "env.py"))
+env_home = _ilu.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 _paths_spec = _ilu.spec_from_file_location(
     "pipeline_platform_paths", Path(__file__).resolve().parent / "paths.py"
@@ -88,7 +92,7 @@ _DEFAULT_HOST = "127.0.0.1"
 
 
 def token_dir(env=None):
-    env = os.environ if env is None else env
+    env = env_home.mapping() if env is None else env
     return env.get(TOKEN_DIR_ENV) or _paths.OPS_TOKEN_DIR
 
 
@@ -115,7 +119,7 @@ def server_url(env=None):
     unresolved and this raises WriterError (io_error) —
     a stale guessed port would send ops at a silent or
     wrong service and report it as the server's answer."""
-    env = os.environ if env is None else env
+    env = env_home.mapping() if env is None else env
     host = env.get("SCHEDULER_HOST")
     port = env.get("SCHEDULER_PORT")
     if host is None or port is None:

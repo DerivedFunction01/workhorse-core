@@ -43,6 +43,7 @@ from .held import hold_reading as _hold_reading, name_exit_session as _held_name
 from .placement import bind_session as _bind_session, choose_face as _placement_choose_face, failover_acquire as _placement_failover_acquire, fire_face as _placement_fire_face, pinned_dispatch_face as _pinned_dispatch_face, record_refusal as _record_placement_refusal
 from .payloadcheck import refusal_for_uploads as _payload_refusal_for_uploads
 from .venue_actuate import share_for as _venue_share_for
+from ... import env
 
 def _envelope_fail(message: str) -> int:
     """envelope_dispatch's fail seam for this entry: the
@@ -120,7 +121,7 @@ def launch(args: list[str]) -> int:
         # C7: the envelope form reads its pin's channel verdict here.
         if session_flag is not None:
             _env_channel = _routecheck.channel_refusal(
-                session_flag, var_dir=Path(os.environ.get("VENUE_RUNNER_VAR", REPO / "var")), runs_dir=RUNS)
+                session_flag, var_dir=Path(env.get("VENUE_RUNNER_VAR", REPO / "var")), runs_dir=RUNS)
             if _env_channel is not None:
                 print(f"venue-run: {_env_channel}", file=sys.stderr)
                 return 2
@@ -148,7 +149,7 @@ def launch(args: list[str]) -> int:
             "claim_first_save": claim_first_save,
             "mark_terminal": mark_terminal,
             "now": now,
-            "caller_env": os.environ.get("VENUE_CALLER"),
+            "caller_env": env.get("VENUE_CALLER"),
             "venue": "colab",
             "declared_capacity": _envelope_capacity,
             "launch_grouped": _launch_grouped,
@@ -156,7 +157,7 @@ def launch(args: list[str]) -> int:
         envelope_flags = {
             "caller": caller_flag,
             "detach": detach_flag,
-            "pin_session": session_flag if session_flag is not None else os.environ.get("VENUE_RUN_SESSION"),
+            "pin_session": session_flag if session_flag is not None else env.get("VENUE_RUN_SESSION"),
         }
         return _envelope_dispatch(envelope_flag, envelope_flags, envelope_seams)
     if not positional:
@@ -204,7 +205,7 @@ def launch(args: list[str]) -> int:
         if resume:
             print("venue-run: --union does not ride a resume dispatch", file=sys.stderr)
             return 2
-    if daemonize_flag and not os.environ.get("VENUE_RUN_DAEMON_CHILD"):
+    if daemonize_flag and not env.get("VENUE_RUN_DAEMON_CHILD"):
         # --daemonize: the fire must survive its firing context
         # (a bounded context's pipes and timeout killpg take a
         # merely-nohup'd runner with it). The parent claims the
@@ -323,12 +324,12 @@ def launch(args: list[str]) -> int:
         job,
         script_path=script_path,
         uploads_base=manifest_base(job, REPO),
-        claim_error=lease.caller_claim_error(REPO, flag=claim_raw, env=os.environ.get("VENUE_CALLER")),
+        claim_error=lease.caller_claim_error(REPO, flag=claim_raw, env=env.get("VENUE_CALLER")),
         shape_error=field_err,
         pin_error=pin_resolution_error(parse_transport(job), repo=REPO, repo_registry=repo_registry),
         payload_error=payload_fire_error(job, repo=REPO, repo_registry=repo_registry),
         form_error=None if job.get("venue") == "local" else _manifest_form_error(job, job_name),
-        results_error=results_fire_error(job, claim_raw or os.environ.get("VENUE_CALLER"), repo=REPO, repo_registry=repo_registry),
+        results_error=results_fire_error(job, claim_raw or env.get("VENUE_CALLER"), repo=REPO, repo_registry=repo_registry),
         sealed_files={f["name"] for f in seal_entry["files"]} if seal_entry else (),
     )
     if preflight:
@@ -394,11 +395,11 @@ def launch(args: list[str]) -> int:
     normalize_manifest_outputs(job)
     # Caller claim: flag over the manifest's caller key over
     # $VENUE_CALLER; its registration settled in the pass above.
-    caller = lease.resolve_caller(REPO, flag=claim_raw, env=os.environ.get("VENUE_CALLER"))
+    caller = lease.resolve_caller(REPO, flag=claim_raw, env=env.get("VENUE_CALLER"))
     # Session pin: flag over the env seam, mirroring the caller
     # claim's precedence. A pin names the lease this run must
     # adopt (acquire refuses pin-unavailable, never substitutes).
-    pin_session = session_flag if session_flag is not None else os.environ.get("VENUE_RUN_SESSION")
+    pin_session = session_flag if session_flag is not None else env.get("VENUE_RUN_SESSION")
     # The job's shape, resolved before the placement leg
     # it constrains: a manifest may name it, else the
     # config's default_shape — no shape is hardcoded here.
@@ -413,7 +414,7 @@ def launch(args: list[str]) -> int:
     # saturated venue is parked in its record as held —
     # the reading taken here, the park landing at the
     # claim below, the record born held.
-    _var_dir = Path(os.environ.get("VENUE_RUNNER_VAR", REPO / "var"))
+    _var_dir = Path(env.get("VENUE_RUNNER_VAR", REPO / "var"))
     _hold = None if resume else _hold_reading(_var_dir, pin_session, now_epoch=time.time())
     if not resume:
         # Placement leg (route-check semantics, tracked):
@@ -464,7 +465,7 @@ def launch(args: list[str]) -> int:
         if _repeat_refusal is not None:
             print(f"venue-run: job {job_name}: {_repeat_refusal}", file=sys.stderr)
             return 2
-    if not TOKEN.exists() and not os.environ.get("COLAB_BIN"):
+    if not TOKEN.exists() and not env.get("COLAB_BIN"):
         print("venue-run: STAGED — no colab login yet. Run ops/bootstrap_local.sh, then the one-time login (see README).", file=sys.stderr)
         return 2
 
@@ -474,7 +475,7 @@ def launch(args: list[str]) -> int:
     # the child through the env (see --daemonize above); the
     # claim below suffixes it on a collision exactly as for a
     # self-minted id.
-    daemon_id = os.environ.get("VENUE_RUN_ID") if os.environ.get("VENUE_RUN_DAEMON_CHILD") else None
+    daemon_id = env.get("VENUE_RUN_ID") if env.get("VENUE_RUN_DAEMON_CHILD") else None
     run_id = resume or daemon_id or f"{job_name}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     rec = None
     if resume:
@@ -511,7 +512,7 @@ def launch(args: list[str]) -> int:
                     _held_child = bool(daemon_id) and daemon_id == run_id
                     _kind, _payload = _held_resume_outcome(
                         rec, _var_dir, child=_held_child,
-                        directive=os.environ.get("VENUE_RUN_HELD_EXIT"),
+                        directive=env.get("VENUE_RUN_HELD_EXIT"),
                         now_epoch=time.time(), read_at=now())
                     if _kind == "refuse":
                         print(f"venue-run: {_payload}", file=sys.stderr)
@@ -571,7 +572,7 @@ def launch(args: list[str]) -> int:
         # trio stamps its coordinates on the record at
         # creation; a defective trio raises here, before
         # any claim, rather than half-applying.
-        _shard_stamp = shard_stamp_from_env(os.environ)
+        _shard_stamp = shard_stamp_from_env(env.mapping())
         if _shard_stamp is not None:
             rec.update(_shard_stamp)
     if caller:

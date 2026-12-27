@@ -8,6 +8,7 @@ import json
 import os
 
 from . import paths as _paths
+from .. import env as env_home
 
 
 def _root_list(value):
@@ -114,7 +115,7 @@ def resolve(path=None, env=None):
     """Return (values, sources). `home` defaults to the config file's
     own directory (the repo root), so the server runs identically
     from systemd, a shell, or a test."""
-    env = os.environ if env is None else env
+    env = env_home.mapping() if env is None else env
     path = default_config_path() if path is None else path
     file_values = load_file(path)
     values, sources = {}, {}

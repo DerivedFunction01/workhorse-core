@@ -47,6 +47,7 @@ import os
 import re
 from pathlib import Path
 
+from ... import env
 from . import bundles as bundle_mod
 from .transitions import append_transition, is_transition_line
 from ..plans import bundles as bundle_parser
@@ -374,8 +375,8 @@ def rename_todos(plans_dir, *, apply: bool = False,
     if armed_directory is not None:
         seam_env["WB_ATTENTION_ARMED_DIR"] = \
             str(armed_directory)
-    saved_env = {k: os.environ.get(k) for k in seam_env}
-    os.environ.update(seam_env)
+    saved_env = {k: env.get(k) for k in seam_env}
+    env.update(seam_env)
     try:
         fresh = {t["legacy_id"]: t
                  for t in bundle_parser.list_todos(plans_dir)
@@ -423,9 +424,9 @@ def rename_todos(plans_dir, *, apply: bool = False,
     finally:
         for key, value in saved_env.items():
             if value is None:
-                os.environ.pop(key, None)
+                env.pop(key, None)
             else:
-                os.environ[key] = value
+                env.put(key, value)
     return report
 
 

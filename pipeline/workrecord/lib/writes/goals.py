@@ -86,6 +86,7 @@ from pathlib import Path
 from .. import paths as _paths
 from .. import util as util_mod
 from ..progress import schedule as schedule_mod
+from ... import env
 
 REPO_ROOT = _paths.PACKAGE_DIR
 
@@ -130,7 +131,7 @@ def default_store_path() -> Path:
     """The store's home: WB_GOALS_FILE when set, else the
     service state dir (the server config's state_dir
     default, resolved the same way)."""
-    override = os.environ.get("WB_GOALS_FILE")
+    override = env.get("WB_GOALS_FILE")
     if override:
         return Path(override)
     return REPO_ROOT / "state" / "goals.json"
@@ -449,14 +450,14 @@ _SELF_REMOVAL = (
 
 
 def _workspace_root():
-    override = os.environ.get("WB_WORKSPACE_ROOT")
+    override = env.get("WB_WORKSPACE_ROOT")
     if override:
         return Path(override)
     return REPO_ROOT.parent.parent
 
 
 def _harness_root():
-    override = os.environ.get("WB_VIEWER_ROOT")
+    override = env.get("WB_VIEWER_ROOT")
     if override:
         return Path(override)
     return REPO_ROOT

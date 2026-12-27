@@ -83,6 +83,7 @@ from . import report as progress_mod
 from .. import paths as _paths
 from .. import util as util_mod
 from ..plans import bundles as bundle_parser
+from ... import env
 
 REPO_ROOT = _paths.PACKAGE_DIR
 
@@ -94,7 +95,7 @@ STOP_STATUSES = bundle_parser.TODO_STOP_STATUSES
 
 
 def _workspace_root():
-    override = os.environ.get("WB_WORKSPACE_ROOT")
+    override = env.get("WB_WORKSPACE_ROOT")
     if override:
         return Path(override)
     return REPO_ROOT.parent.parent.parent
@@ -104,7 +105,7 @@ def jobs_dir():
     """The pipeline's own scheduling registry dir, or
     None when this machine has no pipeline registry
     (the sync no-ops)."""
-    override = os.environ.get("WB_SCHEDULER_JOBS_DIR")
+    override = env.get("WB_SCHEDULER_JOBS_DIR")
     if override:
         path = Path(override)
         return path if path.is_dir() else None

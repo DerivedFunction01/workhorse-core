@@ -16,6 +16,7 @@ import os
 from .entry_dispatch import _flag_value
 from .manifest_shape import pin_resolution_error
 from .results_form import results_fire_error
+from ... import env
 
 
 def results_preclaim_error(job, args, transport, *, repo):
@@ -43,6 +44,6 @@ def results_preclaim_error(job, args, transport, *, repo):
     pin_err = None
     if repo_registry is not None:
         flag = _flag_value(args, "--caller")
-        caller = (flag if flag is not None else job.get("caller")) or os.environ.get("VENUE_CALLER")
+        caller = (flag if flag is not None else job.get("caller")) or env.get("VENUE_CALLER")
         pin_err = pin_resolution_error(transport, repo=repo, repo_registry=repo_registry) or results_fire_error(job, caller, repo=repo, repo_registry=repo_registry)
     return pin_err

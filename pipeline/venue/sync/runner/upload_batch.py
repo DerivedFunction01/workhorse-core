@@ -71,6 +71,7 @@ from pathlib import Path
 from .foundation import REPO, colab, json_object_from_output, lease
 from .run_dir import run_upload_dir
 from .upload_plain import probe_slot
+from ... import env
 
 
 def read_slots(session, tag, phase, slots, heartbeat=None):
@@ -109,7 +110,7 @@ def read_slots(session, tag, phase, slots, heartbeat=None):
     )
     if heartbeat is not None:
         heartbeat()
-    timeout = int(os.environ.get("VENUE_RUN_PROBE_TIMEOUT_S", "300"))
+    timeout = int(env.get("VENUE_RUN_PROBE_TIMEOUT_S", "300"))
     try:
         r = colab("exec", "-s", session, "--timeout", "120", "-f", str(script), timeout=timeout)
     except subprocess.TimeoutExpired:

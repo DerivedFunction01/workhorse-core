@@ -1,158 +1,7 @@
 #!/usr/bin/env python3
-"""Gate runner: loads per-package declarations and composes
-the shared legs into a package gate (plan §4.16).
-
-A declaration is data (gate.json beside the package's
-code), never a script. It names the package's interpreter,
-its targeting layout, and its legs in order. Leg kinds:
-
-- linecap      — the line-cap component (gate.linecap)
-- portability  — the portability/denylist component
-                 (gate.portability); fail_on_denylist is
-                 "auto" (fail exactly when a denylist is
-                 provisioned — the retired check.sh rule),
-                 "required" (an unprovisioned denylist is
-                 itself a gate error), true, or false
-- importisolation — the import-isolation component
-                 (gate.importisolation): the package
-                 imports nothing from sibling surfaces
-                 (AC-14 invariant (a); not gate.isolation,
-                 the test-isolation state hash)
-- writeruniqueness — the writer-uniqueness component
-                 (gate.writeruniqueness): one unified
-                 writer (contract 15, §4.15) — no
-                 truncate-write of a state-shaped path
-                 and no duplicate staged-write
-                 implementation outside
-                 pipeline/platform/writer.py (AC-14
-                 invariant (b), static half)
-- dateuniqueness — the date-uniqueness component
-                 (gate.dateuniqueness): one shared date
-                 helper per intent per cluster — no
-                 divergent parse / normalize / format /
-                 epoch / now copy outside the homed
-                 modules named in gate/date_families.json
-- livingdates  — the living-dates component
-                 (gate.livingdates): living documents
-                 and code comments carry no dates.
-                 Repo-scoped: its population is the whole
-                 tracked tree, so it is declared once in
-                 the gate package's declaration and the
-                 dispatch scans from the repo root, never
-                 a package root
-- command      — a package's own leg, as argv data with
-                 {python} / {root} substitution
-- unittest     — a unittest suite (discover form); under
-                 targeting it runs only the resolved test
-                 modules instead of the whole suite
-- isolation-unittest — a unittest suite wrapped in the
-                 test-isolation state hash (gate.isolation)
-- pytest       — a pytest suite declared by the package's
-                 `suite` key (argv with {python} /
-                 {workers}, requirement pins, the
-                 scratch-venv interpreter story): the leg
-                 builds the venv through the gate
-                 venvbuild, resolves the argv against it
-                 and the derived worker count, and
-                 verdicts on pytest's exit code; under
-                 targeting it runs the resolved test
-                 files instead of the whole suite
-- ruff-format / ruff-lint / scanners — the static legs
-                 (gate.staticlegs)
-- frontend     — a leg the app suites serve (declared,
-                 not re-implemented): argv run in the app
-                 directory when that package is gated
-- foldercensus — the folder census (gate.foldercensus):
-                 repo-scoped, not per-package. A package
-                 declares it once as the composed gate's
-                 config (warn/fail thresholds); the root
-                 check executes it once per run against the
-                 families every declaration names, so
-                 run_package skips it (recorded as skipped)
-- rootportability — the portability component over the
-                 root coverage set (see root_coverage_files):
-                 repo-scoped like the census. Declared once
-                 in the gate package's declaration; the root
-                 check executes it once per run, so
-                 run_package skips it (recorded as skipped)
-- repolinecap  — the line-cap component in its repo form
-                 (gate.linecap.scan_repo): repo-scoped like
-                 the census. The gate package's declaration
-                 carries its cap/band values as config; the
-                 root check executes it once per run over
-                 every tracked code file in the tree —
-                 coverage is by default, never declared per
-                 package, so run_package skips it (recorded
-                 as skipped). The per-package linecap kind
-                 survives only as the component's CLI form;
-                 no package declares it.
-- repowriteruniqueness — the writer-uniqueness component
-                 in its repo form (gate.writeruniqueness):
-                 repo-scoped like the census. The gate
-                 package's declaration carries the recorded
-                 exceptions as data; the root check executes
-                 it once per run over every tracked Python
-                 source in the tree — coverage is by
-                 default, never declared per package, so
-                 run_package skips it (recorded as skipped).
-                 The per-package writeruniqueness kind is
-                 retired.
-- repoargvidioms — the argv-idioms component in its
-                 repo form (gate.argvidioms): repo-scoped
-                 like the census. The gate package's
-                 declaration carries the recorded
-                 exceptions as data; the root check
-                 executes it once per run over every
-                 tracked source in the tree — coverage is
-                 by default, never declared per package,
-                 so run_package skips it (recorded as
-                 skipped).
-- repoimportisolation — the import-isolation component
-                 in its repo form (gate.importisolation):
-                 the invariant is per-package by nature, so
-                 the root check runs the component for every
-                 composed pipeline package automatically —
-                 the population derives from the tree's
-                 package set, never from a declaration. The
-                 gate package's declaration carries the
-                 recorded exceptions (repo-relative paths);
-                 run_package skips the config declaration
-                 (recorded as skipped). The per-package
-                 importisolation kind is retired.
-- reposcanners — the scanner-runner leg in its repo form
-                 (gate.staticlegs.scanners): a pipeline
-                 package carrying a scanners.py module at
-                 its root (the runner contract: run_all
-                 (root)) is run automatically — discovery is
-                 tree-derived, never declared. Declared once
-                 in the gate package as the composed gate's
-                 config; run_package skips it (recorded as
-                 skipped).
-
-Execution runs every declared leg, in declared order,
-and each leg verdicts independently: a red leg never
-leaves later legs unverdicted. (The fail-fast form this
-replaced — the retired check files' own semantics —
-aborted the package at its first red leg; a composed
-re-gate showed the cost:
-attention's ruff-format failure left its ruff-lint and
-suite legs unrun, and the platform suite verdicted
-only through the formation's leg-1D diagnostic patch.)
-The package verdict is the conjunction of its legs'
-verdicts. An explicit leg filter is diagnostic in
-selection only — it narrows which legs run, never how
-they verdict.
-
-Parallelism (tests always run parallel — parallelism
-is what catches flaky tests):
-package gates compose concurrently at the root check,
-and a unittest suite with enough modules shards across
-worker processes. The worker count is derived, never a
-bare constant at a call site (see derive_workers). A
-test that fails under parallel execution is reported
-by name as a parallel failure — never retried into
-green inside the gate, never silently quarantined.
-"""
+"""Gate runner: loads per-package declarations and
+composes the shared legs into a package gate. A
+declaration is data (gate.json), never a script."""
 from __future__ import annotations
 
 import concurrent.futures
@@ -167,10 +16,13 @@ from pathlib import Path
 from . import foldercensus, isolation, linecap, pathdiscipline
 from . import importisolation, portability, staticlegs
 from . import dateuniqueness, livingdates, writeruniqueness
+from . import envseam, proselength
 from . import pytestleg
+from . import env as env_home
 
 TEST_LEG_KINDS = ("unittest", "isolation-unittest", "pytest")
-SCANNER_LEG_KINDS = ("portability", "scanners", "livingdates")
+SCANNER_LEG_KINDS = ("portability", "scanners", "livingdates",
+                     "proselength", "envseam")
 INTERPRETER_LEG_KINDS = (
     "command", "unittest", "isolation-unittest",
     "ruff-format", "ruff-lint", "scanners")
@@ -231,9 +83,8 @@ def load_packages(repo_root: Path) -> list[Package]:
 
 def load_families(packages: list[Package]) -> list[dict]:
     """Every folder-family declaration in the repo, from
-    every package's gate.json: structural facts about the
-    tree, aggregated regardless of which packages a run
-    selected."""
+    every package's gate.json, aggregated regardless of
+    which packages a run selected."""
     families: list[dict] = []
     for pkg in packages:
         families.extend(pkg.decl.get("families", []))
@@ -254,17 +105,8 @@ def census_config(packages: list[Package]) -> tuple[int, int]:
 def root_coverage_files(repo_root: Path,
                         packages: list[Package]) -> list[str]:
     """The root coverage set: every tracked scannable file
-    no package's portability leg scans. A package's
-    portability leg scans its own root tree, so the covered
-    trees are exactly the roots of the packages that
-    declare one; the root set is the tracked tree minus
-    those roots. The two sets are disjoint by construction
-    and their union is the whole tracked tree — the
-    coverage invariant the composed gate holds: every
-    tracked file is portability-scanned exactly once.
-    (Before this leg, the trees outside pipeline/ —
-    apps/, contracts/, docs/, the root files — sat in no
-    package's scan root and no leg ever read them.)"""
+    no package's portability leg scans. The two sets are
+    disjoint and their union is the whole tracked tree."""
     covered = []
     for pkg in packages:
         if any(leg.get("leg") == "portability"
@@ -290,15 +132,9 @@ def _root_portability_fail_mode(packages: list[Package]) -> str:
 
 def run_root_portability(repo_root: Path,
                          packages: list[Package]) -> LegOutcome:
-    """The repo-scoped root portability leg: the shared
-    component (gate.portability) over the root coverage
-    set, printed in the component's own forms. The
-    denylist leg carries the declaration's
-    fail_on_denylist with the same semantics as a package
-    leg — provisioned resolves against the repo root (env
-    first, else state/denylist.txt under it); a "required"
-    declaration makes an unprovisioned denylist a leg
-    error (code 2), never a skip."""
+    """The repo-scoped root portability leg over the root
+    coverage set; a "required" declaration makes an
+    unprovisioned denylist a leg error, never a skip."""
     files = root_coverage_files(repo_root, packages)
     findings = portability.scan_generic(str(repo_root), files)
     for rule, relpath, lineno in findings:
@@ -347,16 +183,9 @@ def _run_argv(argv: list[str], cwd: Path,
 
 
 def _missing_interpreter(pkg: Package) -> str | None:
-    """The bare-clone interpreter guard: a package whose
-    declaration names an interpreter path (the venv form)
-    that is not built would otherwise die inside
-    subprocess with a FileNotFoundError traceback. The
-    original gate's form instead: print the instruction
-    naming the package's init step and fail the leg
-    (exit 2 there; a failed leg here). Returns the message
-    to print, or None when the interpreter stands. A bare
-    command name (PATH-resolved) names no path and is not
-    guarded."""
+    """The bare-clone interpreter guard: a declared interpreter
+    path that is not built fails the leg with the init-step
+    instruction, never a traceback; None when it stands."""
     python = pkg.python()
     if "/" not in python or os.path.isfile(python):
         return None
@@ -396,13 +225,9 @@ WORKERS_ENV = "GATE_WORKERS"
 def derive_workers(decl: dict | None = None,
                    leg: dict | None = None) -> int:
     """The worker count for parallel test execution,
-    derived — never a bare constant at a call site.
-    Precedence: the GATE_WORKERS environment override,
-    the leg's own "workers", the package declaration's
-    "workers", then the default for this machine (2 —
-    the calibration for this box; a bigger venue
-    declares in its gate.json or exports the env)."""
-    raw = os.environ.get(WORKERS_ENV)
+    derived — never a bare constant at a call site:
+    env override, leg, package, machine default."""
+    raw = env_home.get(WORKERS_ENV)
     if raw:
         try:
             return max(1, int(raw))
@@ -445,23 +270,15 @@ def parse_shard_output(text: str) -> tuple[int, list[str]]:
 def _run_unittest_sharded(python: str, modules: list[str],
                           workers: int, cwd: Path,
                           path_root: Path | None = None) -> int:
-    """Run the suite as concurrent shard processes, each
-    its own `python -m unittest <modules>`, then aggregate
-    counts and verdicts. Shards share nothing but the
-    working directory's read surface; each is a separate
-    process with separate state. `path_root` (the leg's
-    top dir) rides PYTHONPATH so module names resolve
-    exactly as discover's sys.path insertion resolves
-    them, while the working directory stays the serial
-    run's. Failures are reported by name as parallel
-    failures (the flake policy): no retry, no quarantine,
-    inside the gate."""
+    """Run the suite as concurrent shard processes and
+    aggregate counts and verdicts; failures are named,
+    never retried into green or quarantined."""
     shards = shard_modules(modules, workers)
     print(f"==> parallel unittest: {len(modules)} module(s) "
           f"in {len(shards)} shard(s)")
     env = None
     if path_root is not None:
-        env = dict(os.environ)
+        env = dict(env_home.mapping())
         prior = env.get("PYTHONPATH")
         env["PYTHONPATH"] = str(path_root) + (
             os.pathsep + prior if prior else "")
@@ -607,6 +424,18 @@ def run_leg(pkg: Package, leg: dict, *, repo_root: Path,
         for line in livingdates.render(rows, failures, scanned):
             print(line)
         code = 1 if failures else 0
+    elif kind == "proselength":
+        rows, failures, scanned = proselength.scan(repo_root)
+        for line in proselength.render(rows, failures, scanned):
+            print(line)
+        code = 1 if failures else 0
+    elif kind == "envseam":
+        rows, failures, scanned = envseam.scan(
+            repo_root, leg.get("homes", []),
+            leg.get("exceptions", []))
+        for line in envseam.render(rows, failures, scanned):
+            print(line)
+        code = 1 if failures else 0
     elif kind == "command":
         argv = [
             item.replace("{python}", pkg.python())
@@ -665,8 +494,7 @@ def run_package(pkg: Package, *, repo_root: Path,
                 targeted_files=None) -> PackageResult:
     """Compose the package's declared legs. targeted_files,
     when not None, is the AST-resolved test set for its
-    test legs (repo-relative paths); an empty list means
-    the changes touch no test in this package."""
+    test legs; an empty list means no test is affected."""
     result = PackageResult(package=pkg.name, ok=True)
     diagnostic = legs_filter is not None
     for leg in pkg.decl.get("legs", []):

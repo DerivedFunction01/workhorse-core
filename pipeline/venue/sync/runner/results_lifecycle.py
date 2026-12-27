@@ -32,6 +32,7 @@ from pathlib import Path
 
 from .foundation import RUNS, epoch
 from .records import TERMINAL_STATES
+from ... import env as env_home
 
 # The retirement grace: a branch's youngest settled
 # results face must be at least this old before the branch
@@ -41,7 +42,7 @@ RETIRE_GRACE_S = 24 * 60 * 60
 
 
 def _grace_s() -> int:
-    return int(os.environ.get("VENUE_RESULTS_RETIRE_GRACE_S", str(RETIRE_GRACE_S)))
+    return int(env_home.get("VENUE_RESULTS_RETIRE_GRACE_S", str(RETIRE_GRACE_S)))
 
 
 def _settled_epoch(rec) -> "float | None":
@@ -140,8 +141,8 @@ def _all_records() -> list:
 # retire-failed with the absence named; a local-path or
 # https remote needs no wiring and rides bare.
 _KEY_HOME_ENV = "VENUE_GIT_KEY_HOME"
-_KEY_FILE = os.environ.get("VENUE_GIT_KEY_FILE", "id_machine")
-_HOSTS_FILE = os.environ.get("VENUE_GIT_HOSTS_FILE", "known_hosts_machine")
+_KEY_FILE = env_home.get("VENUE_GIT_KEY_FILE", "id_machine")
+_HOSTS_FILE = env_home.get("VENUE_GIT_HOSTS_FILE", "known_hosts_machine")
 
 
 def _ssh_form(url) -> bool:
@@ -208,14 +209,14 @@ def _git_env(url) -> "tuple[dict | None, str | None]":
     strict host-key verification."""
     if not _ssh_form(url) and not _ssh_form(_effective_url(url)):
         return None, None
-    named = os.environ.get(_KEY_HOME_ENV)
+    named = env_home.get(_KEY_HOME_ENV)
     home = Path(named) if named else Path.home() / "workspace" / ".keys"
     key = home / _KEY_FILE
     hosts = home / _HOSTS_FILE
     for needed in (key, hosts):
         if not needed.is_file():
             return None, f"the retirement act's git ssh wiring does not stand: {needed} is absent from the machine's key home — the branch stands unretired"
-    env = dict(os.environ)
+    env = dict(env_home.mapping())
     env["GIT_SSH_COMMAND"] = f"ssh -i {key} -o IdentitiesOnly=yes -o UserKnownHostsFile={hosts} -o StrictHostKeyChecking=yes"
     return env, None
 

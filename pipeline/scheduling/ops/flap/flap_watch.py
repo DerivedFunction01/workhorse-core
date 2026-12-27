@@ -41,6 +41,10 @@ import sys
 import time
 
 import importlib.util as _importlib_util
+_env_spec = _importlib_util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _importlib_util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _paths_spec = _importlib_util.spec_from_file_location(
@@ -65,11 +69,11 @@ sys.path.insert(0, OPS_DIR)
 
 import flap_series  # noqa: E402
 
-STATE = os.environ.get("FLAP_WATCH_STATE",
+STATE = env.get("FLAP_WATCH_STATE",
                        os.path.join(paths.STATE_DIR, "flap-watch.json"))
-SERIES = os.environ.get("FLAP_WATCH_SERIES",
+SERIES = env.get("FLAP_WATCH_SERIES",
                         os.path.join(paths.STATE_DIR, "flap-watch-series.jsonl"))
-ARMS_ROOT = os.environ.get("FLAP_WATCH_ARMS",
+ARMS_ROOT = env.get("FLAP_WATCH_ARMS",
                            os.path.join(paths.STATE_DIR, "flap-watch-arms"))
 def _load_bindings(pipeline_root):
     """The registry bindings module, loaded by path — the
@@ -109,7 +113,7 @@ def _registered_watch_target(target_id):
     unregistered id resolves to None."""
     try:
         pipeline_root = os.path.dirname(REPO)
-        store_path = os.environ.get("PIPELINE_REGISTRY_STORE")
+        store_path = env.get("PIPELINE_REGISTRY_STORE")
         if store_path:
             if not os.path.isabs(store_path):
                 store_path = os.path.join(
@@ -138,7 +142,7 @@ def _registered_cgroup():
     registry, or a target with no flap_cgroup_path resolves
     to None — the cgroup arm skips cleanly on that host;
     tracked code carries no default cgroup path."""
-    target_id = os.environ.get("WATCH_TARGET_ID") or ""
+    target_id = env.get("WATCH_TARGET_ID") or ""
     if not target_id:
         return None
     row = _registered_watch_target(target_id)
@@ -147,7 +151,7 @@ def _registered_cgroup():
     return row.get("flap_cgroup_path") or None
 
 
-CGROUP = os.environ.get("FLAP_WATCH_CGROUP") \
+CGROUP = env.get("FLAP_WATCH_CGROUP") \
     or _registered_cgroup()
 CANARY = os.path.join(OPS_DIR, "flap_canary.py")
 

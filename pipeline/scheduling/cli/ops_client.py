@@ -31,6 +31,10 @@ import sys
 
 from cli import paths as _paths
 from server import config as config_mod
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 TOKEN_DIR_ENV = "SCHED_OPS_TOKEN_DIR"
 
@@ -84,11 +88,11 @@ def caller_of(result):
     the --caller flag (either value form), else
     $SCHED_CALLER, else the standing default."""
     return (result["flags"].get("caller")
-            or os.environ.get("SCHED_CALLER") or "sched-cli")
+            or env_home.get("SCHED_CALLER") or "sched-cli")
 
 
 def token_dir(env=None):
-    env = os.environ if env is None else env
+    env = env_home.mapping() if env is None else env
     return env.get(TOKEN_DIR_ENV) or _paths.OPS_TOKEN_DIR
 
 

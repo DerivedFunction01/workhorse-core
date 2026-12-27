@@ -53,6 +53,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from stackdump import StackDumpWatchdog
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 UI_DIR = Path(__file__).resolve().parent
 REPO = UI_DIR.parent
@@ -106,15 +110,15 @@ STATE_REFRESH_AFTER_S = state_surface.STATE_REFRESH_AFTER_S
 
 
 def lease_bin() -> str:
-    return os.environ.get("VENUE_LEASE_BIN", str(REPO / "bin" / "venue-lease"))
+    return env_home.get("VENUE_LEASE_BIN", str(REPO / "bin" / "venue-lease"))
 
 
 def ui_sh() -> str:
-    return os.environ.get("VENUE_LEASE_UI_SH", str(UI_DIR / "ui.sh"))
+    return env_home.get("VENUE_LEASE_UI_SH", str(UI_DIR / "ui.sh"))
 
 
 def var_dir() -> Path:
-    return Path(os.environ.get("VENUE_RUNNER_VAR", REPO / "var"))
+    return Path(env_home.get("VENUE_RUNNER_VAR", REPO / "var"))
 
 
 def outbox_path() -> Path:
@@ -161,7 +165,7 @@ def run_core(*args: str,
             # (unconditionally — a stale inherited value must never
             # speak for the panel), paired with the --via panel tag
             # on the action calls. The core's bypass requires both.
-            env={**os.environ, "VENUE_LEASE_ACTOR": "panel"},
+            env={**env_home.mapping(), "VENUE_LEASE_ACTOR": "panel"},
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return 1, None, f"{type(exc).__name__}: {exc}"
@@ -446,8 +450,8 @@ def load_ui_config() -> tuple[str, int]:
         port = int(cfg.get("port", port))
     except (OSError, json.JSONDecodeError, ValueError):
         pass
-    host = os.environ.get("VENUE_LEASE_UI_HOST", host)
-    raw_port = os.environ.get("VENUE_LEASE_UI_PORT")
+    host = env_home.get("VENUE_LEASE_UI_HOST", host)
+    raw_port = env_home.get("VENUE_LEASE_UI_PORT")
     if raw_port:
         port = int(raw_port)
     return host, port
@@ -496,7 +500,7 @@ def _ensure_runtime() -> None:
                 *args, timeout=STATE_COMPUTE_TIMEOUT_S),
             store=SHAPE_STORE)
     if STACKDUMP is None and \
-            os.environ.get("VENUE_LEASE_UI_STACKDUMP", "1") != "0":
+            env_home.get("VENUE_LEASE_UI_STACKDUMP", "1") != "0":
         STACKDUMP = StackDumpWatchdog(
             "venue-lease-panel",
             stackdump_health,

@@ -40,6 +40,7 @@ from .placement_preclaim import preclaim_refusal
 from .records import claim_first_save, load_run_record, mark_terminal, save_record, venue_write_off_s
 from .results_preclaim import results_preclaim_error
 from .union_form import union_form as _union_form
+from ... import env
 
 CLAIM_DEADLINE_S = 180
 
@@ -720,7 +721,7 @@ def spawn_daemon(job_name: str, args: list, manifest_path, venue=None) -> tuple[
     rec = pre_claim(job_name, minted, None, None, venue=venue)
     claimed = rec["run_id"]
     log_path = RUNS.parent / f"{claimed}.daemon.log"
-    child_env = dict(os.environ)
+    child_env = dict(env.mapping())
     child_env["VENUE_RUN_ID"] = claimed
     child_env["VENUE_RUN_DAEMON_CHILD"] = "1"
     child_args = [a for a in args if a != "--daemonize"]

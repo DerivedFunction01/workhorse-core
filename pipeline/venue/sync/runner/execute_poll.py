@@ -19,6 +19,7 @@ from .manifest_shape import timeout_s_of
 from .pull import finalize_run, pull_outputs, results_route
 from .reader import _absence_grace_s, _launch_age_s, read_reader, register_poll_failure
 from .records import mark_terminal, save_collector_evidence, stamp_collector, stamp_consumption
+from ... import env
 
 
 def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_before):
@@ -32,7 +33,7 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
     # stranded the record at polling while the payload
     # completed). The timeout is env-tunable for the same
     # reason the cadence is a manifest value: tests shrink it.
-    poll_timeout = int(os.environ.get("VENUE_RUN_POLL_TIMEOUT_S", "300"))
+    poll_timeout = int(env.get("VENUE_RUN_POLL_TIMEOUT_S", "300"))
     state = {}
     while time.time() < deadline:
         time.sleep(cadence)
@@ -117,7 +118,7 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
         # without the hold and names the collection failure
         # on the record — closing is honest there because
         # the teardown ends collection either way.
-        hold_deadline = time.time() + int(os.environ.get("VENUE_RUN_COLLECTION_HOLD_S", "900"))
+        hold_deadline = time.time() + int(env.get("VENUE_RUN_COLLECTION_HOLD_S", "900"))
         while result.get("state") == "collecting" and time.time() < hold_deadline:
             time.sleep(cadence)
             state2, _hold_error = read_reader(session, reader, poll_timeout)

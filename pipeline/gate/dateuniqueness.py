@@ -1,103 +1,8 @@
 #!/usr/bin/env python3
-"""Date-uniqueness component: one shared date helper per
-intent,
-re-expressed as a registry gate leg.
-
-NOT gate.writeruniqueness (the write graph) and not
-gate.importisolation (the import graph between
-surfaces): this component guards the date-helper graph —
-where parse / normalize / format / epoch / now behaviour
-is allowed to be implemented.
-
-The invariant: every date/datetime intent has one homed
-module per cluster — extension only at the home — because
-a private copy drifts: the tree carried 33 production
-copies of five intents, several
-already divergent in exactly the corners that matter
-(naive stamps forced to UTC or not, malformed stamps
-raising or serving None, second-precision truncation or
-full precision). A divergent copy fails here at birth.
-
-The family -> home map is DATA, not code:
-date_families.json beside this module names the families,
-each family's homed modules and exports, the sanctioned
-private copies (function-level, each with its reason),
-and the out-of-scope file classes. Extend the map there,
-never here. Homes are per cluster because the tree's
-import rules forbid one literal module for every surface
-(attention's import isolation, the venue's standalone
-by-path loads, the workrecord lib's own root) — the
-invariant is one owner per intent per cluster, with the
-map naming every owner.
-
-The check, over a package's tracked Python sources, is
-AST-level and shape-based (a name registry is proven
-insufficient — copies hide under any name): a function
-whose own scope (nested scopes pruned) performs one
-family's intent as a thin wrapper is a copy of that
-family. The shape rules, applied in order (first match
-wins), are the census's counting rule, so the leg's
-count and the census's count are the same number from
-the same tree:
-
-- normalize: the scope checks isinstance(x, datetime)
-  AND calls fromisoformat, and returns both the guarded
-  argument and a parse-derived value.
-- parse: the scope calls fromisoformat or strptime,
-  every call is parse machinery (PARSE_OK), and some
-  return is parse-derived.
-- epoch: some return is/contains a .timestamp() call and
-  every call is epoch machinery (EPOCH_OK).
-- now: the scope calls datetime.now/utcnow or time.time
-  with only now machinery (NOW_OK), or builds a
-  strftime(gmtime()) Z-stamp (GMTIME_OK).
-- format: some return is/contains an .isoformat() or
-  .strftime() call, no parse call, and every call is
-  format machinery (FORMAT_OK).
-
-A function that merely uses date operations inside a
-larger computation — or composes a home (iso(now()), a
-delegation to the home's parse) — is a consumer, not a
-copy, and is never a finding.
-
-Declared seams, two forms. The map's sanctioned copies
-(function-level, in the map's data) and the leg's own
-exceptions (the paths-discipline form {"path", "kind"}:
-exact path, or a subtree with a trailing '/**'). A
-declared finding is reported as a note with its reason
-and never fails the leg. The registry discipline cuts
-both ways: reliance without declaration is an ordinary
-finding, and a declaration whose file — when its
-package's leg scans it — no longer carries a matching
-pattern is itself a finding (stale-exception). An entry
-for a file outside the scanned package is not judged by
-that run. Findings name file + family, never content.
-
-Out of scope, as the map declares: the test class (a
-tests/ path segment or a test_*.py basename — local
-helpers in test modules are fixtures) and the deployed
-class (pipeline/venue/adapters/** — snippets shipped to
-sessions, standalone by construction). The client
-(TypeScript) surface's per-view homes are recorded in
-the map as data; this component parses Python only.
-
-Known limits, stated plainly:
-
-- the scan is AST-level over direct forms. A helper
-  assembled through variables (the parse callable held
-  in a name, machinery split across functions) is a
-  flow pass's business, not this leg's — the
-  paths-discipline component's limit form.
-- a file that does not parse yields no findings here;
-  it fails the legs that compile it.
-
-Usage (module form, from the pipeline root):
-python3 -m gate.dateuniqueness [--root DIR]
-Exit: 0 = no undeclared findings; 1 = findings;
-2 = usage error. Standalone, the scanned package's
-dateuniqueness leg declaration (if any) adds its
-exceptions to the component data; under the runner, the
-leg's exceptions are passed in.
+"""Date-uniqueness component: one homed module per
+date/datetime intent per cluster, enforced by shape.
+An undeclared function performing a family's intent
+outside its home fails; findings name file and family.
 """
 import ast
 import json
@@ -107,9 +12,8 @@ import sys
 
 from .linecap import enumerate_files, expand_equals
 
-# The family -> home map is scanner data (see the module
-# docstring): families, homed modules, sanctioned copies,
-# out-of-scope classes.
+# The family -> home map is scanner data:
+# date_families.json, beside this module.
 DATA_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "date_families.json")
@@ -145,8 +49,8 @@ def _call_name(call):
 
 def _scope_nodes(scope):
     """The nodes of one scope with nested scopes pruned:
-    a nested def / class / lambda is its own scope, judged
-    on its own statements, never its enclosing scope's."""
+    a nested def, class, or lambda is its own scope,
+    judged on its own statements only."""
     stack = list(ast.iter_child_nodes(scope))
     while stack:
         node = stack.pop()
@@ -313,8 +217,7 @@ def _functions_of(tree):
 def scan_source(text):
     """[(lineno, family, qualname, name)] — every function
     in one file whose own scope performs a family's
-    intent. A file that does not parse yields no findings
-    (it fails the legs that compile it)."""
+    intent; an unparsable file yields no findings."""
     try:
         tree = ast.parse(text)
     except SyntaxError:
@@ -367,13 +270,8 @@ def _declared_files(relpath, exceptions):
 
 def evaluate(files, exceptions=(), data=None):
     """(rows, failures) over {repo-relative path: source
-    text}. Rows are every finding: (relpath, lineno, kind,
-    declared) with kind '<family>-copy' and declared the
-    home / sanction / exception's kind or None; a
-    stale-exception row carries lineno 0 and the
-    declaration's kind. Failures are the undeclared
-    findings plus the stale declarations, in the same row
-    shape. Out-of-scope file classes are never scanned."""
+    text}: every finding as (relpath, lineno, kind,
+    declared); failures are undeclared plus stale."""
     data = DATA if data is None else data
     homes = _homes(data)
     sanctioned = data.get("sanctioned_copies", [])
@@ -515,12 +413,9 @@ def _leg_exceptions(root):
 
 
 def _repo_root(root):
-    """The mega repo root for a standalone run (the
-    runner passes its own): the map's paths are
-    repo-relative, so a package-root scan must resolve
-    them against the same root the runner uses — the
-    git top level of the scanned tree, falling back to
-    the root itself when git cannot answer."""
+    """The mega repo root for a standalone run: the git
+    top level of the scanned tree, falling back to the
+    root itself when git cannot answer."""
     try:
         out = subprocess.run(
             ["git", "-C", root, "rev-parse",

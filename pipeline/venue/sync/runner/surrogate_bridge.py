@@ -76,6 +76,10 @@ import subprocess
 import time
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 CA_NAME = "ca-bundle.pem"
 SOCKET_NAME = ".auth.sock"
@@ -178,7 +182,7 @@ def passthru_socket_value(broker_or_stamp, environ=None) -> "str | None":
     socket variable, passed through to the launch
     environment unchanged. None when the variable is
     unregistered or unset — the adapter stamps nothing."""
-    environ = os.environ if environ is None else environ
+    environ = env.mapping() if environ is None else environ
     var = broker_or_stamp.get("socket_env_var")
     if not isinstance(var, str) or not var:
         return None
@@ -281,7 +285,7 @@ def proxy_url(port: int, environ=None, pin_files=()) -> "str | None":
     HTTPS_PROXY= line); its userinfo — the proxy credential
     — rides through unchanged and is never logged or
     recorded by this module's callers."""
-    environ = os.environ if environ is None else environ
+    environ = env.mapping() if environ is None else environ
     raw = (environ.get("HTTPS_PROXY") or "").strip()
     if not raw:
         for pin in pin_files:

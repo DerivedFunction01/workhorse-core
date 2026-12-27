@@ -85,6 +85,7 @@ from pathlib import Path
 from ..core import foundation, records
 from . import local_identity, route_pricing, run_state, transport_revival
 from .run_state import read_run_state  # noqa: F401 — re-exported for standing callers
+from .... import env
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form, as
@@ -334,7 +335,7 @@ def refresh_pin(target: dict, env: dict | None = None, peer_dests: tuple = ()) -
     dest = _fwd_dest(target)
     if pin is None or dest is None:
         return False
-    offered = (os.environ if env is None else env).get("HTTPS_PROXY", "")
+    offered = (env.mapping() if env is None else env).get("HTTPS_PROXY", "")
     if not offered:
         return False
     candidate = _route_candidate(offered, dest, target.get("overlay_network"))

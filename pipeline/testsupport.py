@@ -47,6 +47,11 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 _STAMP = ".fixture-owner"
 _MAX_AGE_SECONDS = 24 * 60 * 60
@@ -55,7 +60,7 @@ _UNSAFE_PREFIX = re.compile(r"[^A-Za-z0-9._-]+")
 
 def fixture_root() -> Path:
     """The home root every fixture lives under."""
-    override = os.environ.get("FIXTURE_HOME_DIR")
+    override = env.get("FIXTURE_HOME_DIR")
     if override:
         return Path(override)
     return Path(tempfile.gettempdir()) / "fixture-home"
@@ -138,7 +143,7 @@ def release(path: Path) -> None:
 
 
 def _under_override_root(resolved: Path) -> bool:
-    override = os.environ.get("FIXTURE_HOME_DIR")
+    override = env.get("FIXTURE_HOME_DIR")
     if not override:
         return False
     root = Path(override).resolve()

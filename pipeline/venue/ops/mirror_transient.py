@@ -20,6 +20,10 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+_env_spec = _ilu.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = _ilu.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
@@ -59,7 +63,7 @@ DECLARATION = {
 
 
 def home() -> Path:
-    override = os.environ.get("VENUE_RUNNER_HOME")
+    override = env.get("VENUE_RUNNER_HOME")
     return Path(override) if override else Path.home()
 
 
@@ -110,7 +114,7 @@ def resolve(item: dict) -> tuple[Path, Path]:
     # under the override root (the suite's mirror
     # tests shared the one real mirror file through this seam
     # and raced under parallel workers).
-    root = home() if os.environ.get("VENUE_RUNNER_HOME") else REPO
+    root = home() if env.get("VENUE_RUNNER_HOME") else REPO
     return canonical, root / item["mirror"]
 
 

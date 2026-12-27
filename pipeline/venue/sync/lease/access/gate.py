@@ -3,6 +3,7 @@ import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from ..core import foundation, catalog
+from .... import env as env_home
 
 def shape_class(shape: dict) -> str:
     """A catalog entry's shape class: "gpu" / "tpu" for accelerator
@@ -94,7 +95,7 @@ def check_session_admission(repo: Path, shape_id: str, via: str | None = None, s
         shape = catalog.catalog_shapes(repo).get(shape_id) or {}
     policy = session_gate_policy(repo)
     cls = shape_class(shape)
-    env = os.environ.get(foundation.ACTOR_ENV_CLAIM) or None
+    env = env_home.get(foundation.ACTOR_ENV_CLAIM) or None
     verdict = {"allowed": False, "shape": shape_id, "shape_class": cls, "via": via, "env_actor": env, "bypass": False, "caller": caller, "work_class": work_class}
     if not policy["enabled"]:
         return {**verdict, "allowed": True, "basis": "disabled"}

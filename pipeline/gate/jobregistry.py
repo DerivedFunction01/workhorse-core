@@ -1,34 +1,8 @@
 #!/usr/bin/env python3
 """Job-registry component: the venue job population
-cannot silently grow.
-
-The sanctioned job set lives in one manifest
-(pipeline/gate/job-manifest.json): the job roots (the
-venue adapters' jobs trees), the recorded job folders
-under each root, and a stated reason for the recorded
-set. This leg recomputes the population from the
-tracked tree and errors when a job folder stands in a
-job root that the manifest does not record:
-
-- a tracked job folder absent from the manifest
-  (unregistered job), or
-- a manifest whose stated reason is empty.
-
-A new job is legitimate only by deliberately updating
-the manifest in the same change, with the reason
-restated there — the update is the approval surface,
-and this leg's failure is what forces it. Removing a
-job never fails here; the next deliberate manifest
-update records the new set.
-
-The mechanism is generic: it reads the population and
-the manifest only — no job name is hardcoded here.
-
-Usage (module form, from the pipeline root):
-python3 -m gate.jobregistry [--root DIR]
-Exit: 0 = every job folder recorded;
-1 = an unregistered job or an unreasoned manifest;
-2 = usage error.
+cannot silently grow past the set recorded in
+job-manifest.json; fails on an unrecorded job folder
+or a manifest with no stated reason.
 """
 import json
 import os

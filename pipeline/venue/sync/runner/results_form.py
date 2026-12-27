@@ -109,6 +109,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from ... import env as env_home
 
 # The branch discipline's head cap on a results home repo's
 # origin: a fire that would stand a NEW branch past the cap
@@ -363,8 +364,8 @@ def resolve_results(job, caller, registry, home_repo=None) -> "tuple[dict | None
 # wiring decision is made on the URL git will reach,
 # and the pinned command overrides the ambient one.
 _KEY_HOME_ENV = "VENUE_GIT_KEY_HOME"
-_KEY_FILE = os.environ.get("VENUE_GIT_KEY_FILE", "id_machine")
-_HOSTS_FILE = os.environ.get("VENUE_GIT_HOSTS_FILE", "known_hosts_machine")
+_KEY_FILE = env_home.get("VENUE_GIT_KEY_FILE", "id_machine")
+_HOSTS_FILE = env_home.get("VENUE_GIT_HOSTS_FILE", "known_hosts_machine")
 
 
 def _ssh_form(url) -> bool:
@@ -432,7 +433,7 @@ def _git_ssh_command(url) -> "tuple[str | None, str | None]":
     verification."""
     if not _ssh_form(url) and not _ssh_form(_effective_url(url)):
         return None, None
-    named = os.environ.get(_KEY_HOME_ENV)
+    named = env_home.get(_KEY_HOME_ENV)
     home = Path(named) if named else Path.home() / "workspace" / ".keys"
     key = home / _KEY_FILE
     hosts = home / _HOSTS_FILE
@@ -455,7 +456,7 @@ def origin_heads(clone_url) -> "tuple[list | None, str | None]":
         return None, wiring_err
     env = None
     if command is not None:
-        env = dict(os.environ)
+        env = dict(env_home.mapping())
         env["GIT_SSH_COMMAND"] = command
     try:
         probe = subprocess.run(
@@ -539,9 +540,9 @@ def _denylist_lists(venue_repo) -> list:
     matcher = _denylist_matcher()
     if matcher is None:
         return []
-    named_dir = os.environ.get(_DENYLIST_DIR_ENV)
+    named_dir = env_home.get(_DENYLIST_DIR_ENV)
     state_dir = Path(named_dir) if named_dir else Path(venue_repo).parent.parent / "pipeline" / "platform" / "state"
-    named_file = os.environ.get(_DENYLIST_FILE_ENV)
+    named_file = env_home.get(_DENYLIST_FILE_ENV)
     candidates = [
         ("denylist.txt", Path(named_file) if named_file else state_dir / "denylist.txt"),
         ("denylist.repo.txt", state_dir / "denylist.repo.txt"),

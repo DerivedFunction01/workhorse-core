@@ -102,6 +102,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+_env_spec = _ilu.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = _ilu.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form. The
@@ -112,7 +116,7 @@ _paths_spec = _ilu.spec_from_file_location(
 _paths = _ilu.module_from_spec(_paths_spec)
 _paths_spec.loader.exec_module(_paths)
 
-_env_home = os.environ.get("VENUE_RUNNER_HOME")
+_env_home = env.get("VENUE_RUNNER_HOME")
 REPO = Path(_env_home) if _env_home else _paths.REPO_RESOLVED
 
 # The unified argv contract home, loaded by location

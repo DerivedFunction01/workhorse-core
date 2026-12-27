@@ -49,6 +49,10 @@ import importlib.util as _ilu
 import json
 import os
 from pathlib import Path
+_env_spec = _ilu.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env_home = _ilu.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
@@ -69,10 +73,10 @@ _MODULE_REPO = _paths.REPO_RESOLVED
 
 
 def jobs_dir(repo: Path) -> Path | None:
-    env = os.environ.get("VENUE_LIVENESS_JOBS_DIR")
+    env = env_home.get("VENUE_LIVENESS_JOBS_DIR")
     if env:
         return Path(env)
-    if os.environ.get("PYTEST_CURRENT_TEST"):
+    if env_home.get("PYTEST_CURRENT_TEST"):
         return None
     if Path(repo).resolve() != _MODULE_REPO:
         return None
@@ -137,7 +141,7 @@ def sync_for_record(repo: Path, rec: dict) -> str:
         path = entry_path(repo, session)
         if path is None:
             return "unavailable"
-        if not os.environ.get("VENUE_LIVENESS_JOBS_DIR"):
+        if not env_home.get("VENUE_LIVENESS_JOBS_DIR"):
             body = path.parent.parent / "bodies" / "venue-liveness.md"
             if not body.exists():
                 return "unavailable"
@@ -201,7 +205,7 @@ def reconcile(repo: Path, records: list) -> dict:
 def var_dir(repo: Path) -> Path:
     """The repo's var dir, honoring the same VENUE_RUNNER_VAR
     seam the lease core uses."""
-    return Path(os.environ.get("VENUE_RUNNER_VAR", Path(repo) / "var"))
+    return Path(env_home.get("VENUE_RUNNER_VAR", Path(repo) / "var"))
 
 
 def load_records(repo: Path) -> list:

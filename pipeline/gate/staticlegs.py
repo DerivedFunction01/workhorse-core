@@ -1,24 +1,8 @@
 #!/usr/bin/env python3
-"""Static legs: ruff format/lint and the policy-scanner leg,
-as components (plan §4.16).
-
-The shapes are the source repos' check.py legs, factored
-so a package declaration names them instead of a fourth
-copy of the driver living in a per-repo check file:
-
-- ruff format: [python, -m, ruff, format, --check, *targets]
-  (or without --check under fix).
-- ruff lint:   [python, -m, ruff, check, *targets]
-  (or with --fix under fix).
-- scanners:    import the package's registered scanner
-  runner from the package root and call it — the runner
-  module and the argument form ("root" passes the package
-  root path; "none" passes nothing) are declaration data,
-  because the two reference houses differ on exactly that
-  seam and both forms must be receivable at S7.
-
-Each function runs its command in the package root and
-returns the exit code; the gate runner owns the reporting.
+"""Static legs: ruff format/lint and the policy-scanner
+leg, as components. A package declaration names them
+instead of a fourth copy of the driver living in a
+per-repo check file.
 """
 import subprocess
 import sys

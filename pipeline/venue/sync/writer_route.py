@@ -56,6 +56,10 @@ import importlib.util as _ilu
 import os
 import time
 from pathlib import Path
+_env_spec = _ilu.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = _ilu.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
@@ -201,8 +205,8 @@ def _local_write_with_retry(path: Path, data: bytes, mode) -> None:
     once. Exhaustion raises the last denial with the target
     byte-identical — the protocol never lands a partial
     write, on any attempt."""
-    attempts = _attempts(os.environ)
-    backoff = _backoff(os.environ)
+    attempts = _attempts(env.mapping())
+    backoff = _backoff(env.mapping())
     for attempt in range(attempts):
         try:
             _local_write(path, data, mode)

@@ -23,9 +23,9 @@ def legal_authors():
     """The resolved author set for a new post: AUTHORS
     plus the configured agent author, when the deployment
     names one in the environment."""
-    import os
+    from .. import env
 
-    agent = os.environ.get(AGENT_AUTHOR_ENV) or ""
+    agent = env.get(AGENT_AUTHOR_ENV) or ""
     agent = agent.strip()
     if agent and agent not in AUTHORS:
         return AUTHORS + (agent,)

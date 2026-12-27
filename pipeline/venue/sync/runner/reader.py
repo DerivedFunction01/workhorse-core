@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .foundation import REPO, colab, json_object_from_output, lease, now
 from .records import mark_terminal, save_collector_evidence, save_record, stamp_collector
+from ... import env
 
 # E11: consecutive poll failures before the poller classifies the
 # session. The classification itself uses the reap pass's reduced
@@ -30,7 +31,7 @@ def _absence_grace_s() -> int:
     """The launch-absence grace: env-tunable for the reason the
     poll timeout is (tests shrink it), defaulting to the
     constant."""
-    return int(os.environ.get("VENUE_RUN_ABSENCE_GRACE_S", str(LAUNCH_ABSENCE_GRACE_S)))
+    return int(env.get("VENUE_RUN_ABSENCE_GRACE_S", str(LAUNCH_ABSENCE_GRACE_S)))
 
 
 def _launch_age_s(rec: dict) -> float:
@@ -146,7 +147,7 @@ def launch_reading(rec: dict) -> str:
     if not session or not remote_out:
         return "unknown"
     reader = write_reader(str(rec.get("run_id")), remote_out, [])
-    confirm_timeout = int(os.environ.get("VENUE_RUN_CONFIRM_TIMEOUT_S") or min(int(os.environ.get("VENUE_RUN_POLL_TIMEOUT_S", "300")), 120))
+    confirm_timeout = int(env.get("VENUE_RUN_CONFIRM_TIMEOUT_S") or min(int(env.get("VENUE_RUN_POLL_TIMEOUT_S", "300")), 120))
     state, _err = read_reader(session, reader, confirm_timeout)
     if state is None:
         return "unknown"

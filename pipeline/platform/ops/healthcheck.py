@@ -46,8 +46,12 @@ import json
 import os
 import sys
 import urllib.request
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_platform_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
-TIMEOUT_S = float(os.environ.get("WORKHORSE_HEALTH_TIMEOUT_S", "5"))
+TIMEOUT_S = float(env.get("WORKHORSE_HEALTH_TIMEOUT_S", "5"))
 
 
 def _load_unitreg():
@@ -152,7 +156,7 @@ def _scheduler_port():
     override when set, else the scheduling live config's
     port (the one source of truth — the same config the
     serve binds). None when neither yields a port."""
-    env_port = os.environ.get("SCHEDULER_PORT")
+    env_port = env.get("SCHEDULER_PORT")
     if env_port:
         try:
             return int(env_port)
@@ -174,7 +178,7 @@ def _surface_url(surface):
         if resolved is None:
             return None
     elif "env" in port:
-        resolved = os.environ.get(port["env"], str(port["default"]))
+        resolved = env.get(port["env"], str(port["default"]))
     else:
         resolved = port.get("default")
     return f"http://127.0.0.1:{resolved}{surface['path']}"

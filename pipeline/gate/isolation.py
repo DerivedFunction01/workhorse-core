@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
-"""Test-isolation state hash: the component form of the
-attention check.py proof (plan §4.16). A package's suite
-runs wrapped in a snapshot of its real state files; any
-difference after the run means a test touched real state,
-and the leg fails even when every test passes.
-
-Parameterized the way the attention gate hardcodes it:
-a base root, the state subpaths under it, and the first
-path components to exclude (its venv form: the state tree
-minus the venv directory). Snapshot keys are base-relative
-POSIX paths; values are SHA-256 digests.
+"""Test-isolation state hash: a package's suite runs
+wrapped in a snapshot of its real state files; any
+difference after the run fails the leg even when
+every test passes.
 """
 import hashlib
 import os
@@ -17,10 +10,8 @@ import os
 
 def state_snapshot(base, subpaths, exclude_first=()):
     """{relative path: sha256} over the given state subpaths
-    of base. Keys are base-relative; a file is skipped when
-    the first component of its path within its subpath is
-    in exclude_first (the attention form: the state tree
-    minus the venv directory inside it)."""
+    of base; a file is skipped when the first component of
+    its path within its subpath is in exclude_first."""
     base = os.path.abspath(base)
     snapshot = {}
     for sub in subpaths:

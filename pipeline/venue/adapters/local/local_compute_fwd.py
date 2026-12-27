@@ -62,6 +62,10 @@ import time
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 
 def _load_platform_argv():
@@ -121,7 +125,7 @@ def _parse_argv(argv):
 
 
 TARGET, PIN, _LAUNCH_LISTEN_PORT, FUNNEL_PIN = _parse_argv(sys.argv[1:])
-LAUNCH_URL = os.environ.get("HTTPS_PROXY", "")
+LAUNCH_URL = env.get("HTTPS_PROXY", "")
 
 _lock = threading.Lock()
 _last_good = [LAUNCH_URL]

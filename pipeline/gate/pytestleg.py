@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
-"""The pytest leg kind (gate.runner dispatch): a package
-whose suite is a pytest suite declares it once in its
-gate.json `suite` key — the argv with {python} /
-{workers}, the requirement pins, the scratch-venv
-interpreter story. The leg builds the declared scratch
-venv through the gate venvbuild, resolves the argv
-against it and the worker count the runner derives,
-and verdicts on pytest's exit code. Under targeting,
-the declared test-dir positional is replaced by the
-resolved test files, the unittest leg's form; an empty
-resolution is the no-tests-affected green."""
+"""The pytest leg kind: builds the declared scratch
+venv, resolves the suite argv against it and the
+derived worker count, and verdicts on pytest's exit
+code; targeting substitutes the resolved test files."""
 from __future__ import annotations
 
 import os
@@ -17,20 +10,14 @@ import subprocess
 from pathlib import Path
 
 from . import venvbuild
+from . import env as env_home
 
 
 def _scratch_env(pkg) -> dict | None:
-    """The pytest child's environment when the caller's
-    TMPDIR leaves scratch on the default tmpfs (unset,
-    or rooted at /tmp): pytest's basetemp follows TMPDIR,
-    and a bare-shell gate fire would plant the suite's
-    whole basetemp mass on the small system tmpfs. The
-    pin routes it to the package's own var scratch —
-    the suite-venv's home — so the prescription lives
-    in the gate, not in the caller's shell. A caller
-    TMPDIR rooted anywhere else is respected as-is
-    (None: inherit)."""
-    tmpdir = os.environ.get("TMPDIR")
+    """The pytest child's environment: an unset or
+    /tmp-rooted caller TMPDIR pins basetemp to the
+    package's var scratch; any other is respected."""
+    tmpdir = env_home.get("TMPDIR")
     if tmpdir:
         resolved = os.path.abspath(tmpdir)
         if resolved != "/tmp" and not resolved.startswith(
@@ -38,19 +25,15 @@ def _scratch_env(pkg) -> dict | None:
             return None
     scratch = pkg.root / "var" / "tmp"
     scratch.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ)
+    env = dict(env_home.mapping())
     env["TMPDIR"] = str(scratch)
     return env
 
 
 def _suite_venv(pkg, suite: dict) -> str | None:
-    """Build (or refresh) the suite's scratch venv
-    through the gate venvbuild and install the
-    declaration's requirement pins into it; returns the
-    venv python, or None when either step fails. The
-    venv lives under the package's var dir (untracked
-    scratch by the package's own ignore rules); the
-    interpreter spec is the repo's runtime (3.12)."""
+    """Build (or refresh) the suite's scratch venv and
+    install the declaration's requirement pins; returns
+    the venv python, or None when either step fails."""
     venv_dir = pkg.root / "var" / "suite-venv"
     try:
         rc = venvbuild.build_venv(venvbuild.VenvConfig(
@@ -76,9 +59,8 @@ def _suite_venv(pkg, suite: dict) -> str | None:
 def run_pytest(pkg, leg: dict, targeted_files,
                repo_root: Path, workers: int, run_argv) -> int:
     """The leg's run: consume the package's `suite`
-    declaration and verdict on pytest's exit code. The
-    runner supplies the derived worker count and its
-    argv runner, so both stay single-homed there."""
+    declaration and verdict on pytest's exit code; the
+    runner supplies the worker count and argv runner."""
     suite = pkg.decl.get("suite")
     if not isinstance(suite, dict) or not suite.get("argv"):
         print("pytest leg declared without a suite "

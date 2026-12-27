@@ -39,6 +39,10 @@ import sys
 import time
 
 import importlib.util as _importlib_util
+_env_spec = _importlib_util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _importlib_util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _paths_spec = _importlib_util.spec_from_file_location(
@@ -72,16 +76,16 @@ local_test_watch = load_snapshot.local_test_watch
 
 REPO = paths.REPO_ROOT
 WORKSPACE = paths.WORKSPACE_ROOT
-STATE = os.environ.get(
+STATE = env.get(
     "LOAD_VENUE_WATCH_STATE",
     os.path.join(paths.STATE_DIR, "load-venue-watch.json"))
-SNAPSHOT = os.environ.get(
+SNAPSHOT = env.get(
     "LOAD_MONITOR_SNAPSHOT", load_snapshot.STORE_PATH)
-JOBS_DIR = os.environ.get("LOAD_VENUE_WATCH_JOBS", paths.JOBS_DIR)
-PROC_ROOT = os.environ.get("LOAD_VENUE_WATCH_PROC", "/proc")
+JOBS_DIR = env.get("LOAD_VENUE_WATCH_JOBS", paths.JOBS_DIR)
+PROC_ROOT = env.get("LOAD_VENUE_WATCH_PROC", "/proc")
 ROUTES = local_test_watch.ROUTES
 
-LOAD_FACTOR = float(os.environ.get("LOAD_MONITOR_FACTOR", "2.0"))
+LOAD_FACTOR = float(env.get("LOAD_MONITOR_FACTOR", "2.0"))
 RESPEAK_SECONDS = 15 * 60
 SAMPLE_INTERVAL_S = 3.0
 LOCAL_HOST = "127.0.0.1"

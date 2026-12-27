@@ -53,6 +53,11 @@ import os
 import subprocess
 import sys
 from datetime import datetime, timezone
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env_home = _env_importlib.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 FIRE_TIMEOUT_S = 600
 
@@ -85,7 +90,7 @@ def _claimed_run_id(stdout: str) -> "str | None":
 def _fire_shard(job_name, index, count, parent_id, flags, seams):
     """One shard's solo fire. Returns (run_id, None) on a
     confirmed detached launch, (None, error) otherwise."""
-    env = dict(os.environ)
+    env = dict(env_home.mapping())
     env["VENUE_SHARD_PARENT"] = parent_id
     env["VENUE_SHARD_INDEX"] = str(index)
     env["VENUE_SHARD_COUNT"] = str(count)

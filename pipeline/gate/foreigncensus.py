@@ -1,30 +1,8 @@
 #!/usr/bin/env python3
-"""Foreign-content census component: the leak class
-cannot stand in the surfaces the tree scanners do
-not read — commit messages and untracked state.
-
-The portability leg scans tracked file text against
-the provisioned denylist. This component scans the
-two surfaces that leg does not read:
-
-- commit messages over the history (every commit
-  reachable from the scanned refs), and
-- in cadence mode, untracked, non-ignored files in
-  the principal tree: their path names and their
-  text, outside the machinery's declared state homes.
-
-Both surfaces match with the gate's own denylist
-matcher over the provisioned lists, under the
-portability leg's required semantics: no provisioned
-denylist is an error, never a skip. A finding names
-its surface and location; the literal itself is
-never reported.
-
-Usage (module form, from the pipeline root):
-python3 -m gate.foreigncensus [--root DIR]
-    [--untracked] [--all-refs]
-Exit: 0 = no findings; 1 = findings, or an
-unprovisioned denylist; 2 = usage error.
+"""Foreign-content census component: the denylist over
+the surfaces the tree scanners do not read — commit
+messages, and in cadence mode untracked state. A
+missing denylist is an error, never a skip.
 """
 import os
 import subprocess
@@ -33,8 +11,7 @@ import sys
 from . import denylist_match, portability
 
 # The machinery's own state homes: untracked state
-# there is the machinery's working surface, named in
-# the gate's writer-uniqueness coverage, and is not
+# there is the machinery's working surface, not
 # foreign cargo.
 STATE_HOMES = (
     "pipeline/attention/var/",
@@ -50,13 +27,9 @@ STATE_HOMES = (
 
 MAX_TEXT_BYTES = 5 * 1024 * 1024
 
-# The venue jobs roots: a job folder accumulates its
-# own run state untracked (session checkouts, run
-# outputs) — tens of thousands of files that are the
-# runner's working surface, not census text. Entries
-# under a jobs root are censused by path name only;
-# a foreign job still shows, as an unrecorded folder
-# name at the root.
+# The venue jobs roots: entries there are censused by
+# path name only — a job's own run state is the runner's
+# working surface, not census text.
 JOBS_ROOTS = (
     "pipeline/venue/adapters/colab/jobs/",
     "pipeline/venue/adapters/local/jobs/",

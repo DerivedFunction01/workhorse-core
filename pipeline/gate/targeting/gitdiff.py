@@ -1,11 +1,7 @@
 """Git status parser and per-package change classifier.
-
-Ported from the source reference (foundation/checks/
-git_diff.py): the porcelain snapshot is unchanged; the
-classifiers, which the source house hardcodes to its own
-tree, are parameterized here by a PackageLayout — the
-package's repo-relative root, its test directories, and
-the paths whose change forces the package's full suite.
+The classifiers are parameterized by a PackageLayout —
+the package's root, its test directories, and the paths
+whose change forces the package's full suite.
 """
 from __future__ import annotations
 

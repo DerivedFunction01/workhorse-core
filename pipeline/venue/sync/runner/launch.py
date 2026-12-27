@@ -34,6 +34,7 @@ from .upload_window import (
     degraded_gate,
     upload_budget_s,
 )
+from ... import env
 
 # Pre-launch uploads above this size move through the chunked
 # transfer (which verifies the whole-file hash) instead of the
@@ -552,7 +553,7 @@ def build_seed_ctx(extra_args, rec) -> "tuple[str | None, dict | None]":
         seed_dest = repo_registry.variant_dest(seed_entry, _extra("--variant"))
     except ValueError as exc:
         return f"bundle seed: {exc}", None
-    bundle_env = dict(os.environ)
+    bundle_env = dict(env.mapping())
     bundle_env["VENUE_REPO_SRC"] = str(Path(os.path.expanduser(seed_entry["local_path"])))
     bundle = subprocess.run(["bash", str(REPO / "sync" / "make_snapshot_bundle.sh")], capture_output=True, text=True, env=bundle_env)
     if bundle.returncode != 0:

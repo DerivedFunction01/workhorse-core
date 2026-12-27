@@ -37,6 +37,7 @@ from pathlib import Path
 from . import pull, reader
 from .adapter_contract import AdapterCapabilities, ProbeResult, RunReading
 from .foundation import REPO, colab, lease, transfer
+from ... import env as env_home
 
 # The reader exec's own poll budget, the sweep's standing
 # default (VENUE_RUN_POLL_TIMEOUT_S's fallback in sweep.py).
@@ -179,7 +180,7 @@ class ColabAdapter:
         (bin/venue-liveness's gate_state_path, mirrored: the
         VENUE_LIVENESS_GATE_STATE env override, else the hooks
         state file)."""
-        env = os.environ.get("VENUE_LIVENESS_GATE_STATE")
+        env = env_home.get("VENUE_LIVENESS_GATE_STATE")
         path = Path(env) if env else Path.home() / "hooks" / "state" / "colab-lease-approval.json"
         try:
             data = json.loads(path.read_text())

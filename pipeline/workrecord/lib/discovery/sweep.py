@@ -61,6 +61,7 @@ from pathlib import Path
 
 from .. import util as util_mod
 from .manifest import Manifest, ManifestError, load_manifest
+from ... import env
 
 
 def _is_scratch(here: Path, root: Path) -> bool:
@@ -87,7 +88,7 @@ def _is_scratch(here: Path, root: Path) -> bool:
         and root in t.parents
         for t in util_mod.temp_roots())
 
-_GIT_ENV = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
+_GIT_ENV = {**env.mapping(), "GIT_OPTIONAL_LOCKS": "0"}
 
 # "agents" rides with the rest: the runtime's per-agent
 # state forest under the workspace root (one UUID directory

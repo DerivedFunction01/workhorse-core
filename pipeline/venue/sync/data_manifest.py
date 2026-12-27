@@ -37,6 +37,10 @@ import json
 import os
 import sys
 from pathlib import Path
+_env_spec = _ilu.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = _ilu.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
@@ -76,7 +80,7 @@ def load_class_overrides() -> dict:
     {name: [generator, driver, network requests, return
     mode]}. Absent config is the generic table alone; a
     malformed one is a refusal, never a silent half-merge."""
-    path = os.environ.get("DATA_MANIFEST_CLASSES_CONFIG")
+    path = env.get("DATA_MANIFEST_CLASSES_CONFIG")
     if path is None:
         candidate = _paths.DATA_MANIFEST_CLASSES
         if not candidate.is_file():

@@ -26,8 +26,9 @@ from pathlib import Path
 
 from ..plans import parser as plan_parser
 from ..util import parse_iso
+from ... import env
 
-_GIT_ENV = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
+_GIT_ENV = {**env.mapping(), "GIT_OPTIONAL_LOCKS": "0"}
 
 
 class WorktreeError(Exception):

@@ -1,8 +1,7 @@
-"""Resolve one package's targeted test set from a change
-set — the check.py flow, per package: snapshot,
-prose-only exclusion, trigger check, then AST lineage.
-Returns "full" (run the whole suite), "none" (the changes
-select no test in this package), or a SelectionResult.
+"""Resolve one package's targeted test set from a
+change set: snapshot, prose-only exclusion, trigger
+check, then AST lineage. Returns "full", "none", or
+a SelectionResult.
 """
 from __future__ import annotations
 

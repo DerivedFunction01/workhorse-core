@@ -22,6 +22,7 @@ from .pull import finalize_run, normalize_manifest_outputs, pull_outputs, result
 from .reader import _absence_grace_s, _launch_age_s, read_reader, register_poll_failure, write_reader
 from .records import TERMINAL_STATES, claim_first_save, collector_stale, is_shard_parent, load_run_record, mark_terminal, newest_record_for_job, save_collector_evidence, save_record, shard_set_state, stamp_collector, stamp_consumption, stamp_evidence
 from .sweep import finalize_local_record, orphan_sweep
+from ... import env
 
 
 def plant_git_identity(session: str, repo_ref: str, tree: str, caller: "str | None") -> int:
@@ -120,7 +121,7 @@ def _settle_parent(rec: dict, derived: dict) -> dict:
         "mark_terminal": mark_terminal,
         "now": now,
         "stamp_consumption": stamp_consumption,
-        "caller": os.environ.get("VENUE_CALLER"),
+        "caller": env.get("VENUE_CALLER"),
     })
 
 
@@ -154,7 +155,7 @@ def _local_attach_seams() -> dict:
         "stamp_consumption": stamp_consumption,
         "stamp_evidence": stamp_evidence,
         "save_record": save_record,
-        "caller": os.environ.get("VENUE_CALLER"),
+        "caller": env.get("VENUE_CALLER"),
         "poll_shard": lambda shard: poll_run(shard["run_id"]),
     }
     seams["record_target"] = lambda rec: local_attach.record_target(rec, seams)
@@ -234,7 +235,7 @@ def poll_run(run_id: str) -> int:
 
         return local_attach.attach(
             {"poll": True, "wait": False, "max": None}, run_id, _local_attach_seams())
-    if not TOKEN.exists() and not os.environ.get("COLAB_BIN"):
+    if not TOKEN.exists() and not env.get("COLAB_BIN"):
         print("venue-run: STAGED — no colab login yet. Run ops/bootstrap_local.sh, then the one-time login (see README).", file=sys.stderr)
         return 2
     manifest_path = JOBS / str(rec.get("job")) / "job.json"
@@ -268,9 +269,9 @@ def poll_run(run_id: str) -> int:
         stamp_consumption(
             rec,
             f"closed by venue-runner: terminal {rec['state']} verdict delivered to the "
-            f"--poll caller ({os.environ.get('VENUE_CALLER') or 'unnamed'}) — the poll "
+            f"--poll caller ({env.get('VENUE_CALLER') or 'unnamed'}) — the poll "
             "read the settled record and returned its state",
-            collector=os.environ.get("VENUE_CALLER"))
+            collector=env.get("VENUE_CALLER"))
         print(json.dumps({"run_id": run_id, "state": rec["state"]}, indent=2))
         return 0 if rec["state"] == "complete" else 1
     if rec.get("state") == "held":
@@ -301,18 +302,18 @@ def poll_run(run_id: str) -> int:
         print(json.dumps({"run_id": run_id, "state": rec.get("state"), "error": "record predates launch (no session/remote_out); --resume relaunches it"}, indent=2))
         return 1
     reader = write_reader(run_id, remote_out, job.get("outputs", []))
-    poll_timeout = int(os.environ.get("VENUE_RUN_POLL_TIMEOUT_S", "300"))
+    poll_timeout = int(env.get("VENUE_RUN_POLL_TIMEOUT_S", "300"))
     state, poll_error = read_reader(session, reader, poll_timeout)
     if state is None:
-        if register_poll_failure(rec, session, poll_error, collector=os.environ.get("VENUE_CALLER")) == "failed":
+        if register_poll_failure(rec, session, poll_error, collector=env.get("VENUE_CALLER")) == "failed":
             # The poll-failure bound terminalized the record
             # and this poll returns the verdict to its caller:
             # the delivery is the consumption.
             stamp_consumption(
                 rec,
                 f"closed by venue-runner: failed verdict (poll-failure bound reached) "
-                f"delivered to the --poll caller ({os.environ.get('VENUE_CALLER') or 'unnamed'})",
-                collector=os.environ.get("VENUE_CALLER"))
+                f"delivered to the --poll caller ({env.get('VENUE_CALLER') or 'unnamed'})",
+                collector=env.get("VENUE_CALLER"))
             close_out_lease(rec)
             print(json.dumps({"run_id": run_id, "state": "failed", "error": rec["error"]}, indent=2))
             return 1
@@ -322,10 +323,10 @@ def poll_run(run_id: str) -> int:
     done_units = (state.get("checkpoint") or {}).get("completed_units", 0)
     rec["last_checkpoint_units"] = done_units
     rec["last_evidence_at"] = now()
-    save_collector_evidence(rec, os.environ.get("VENUE_CALLER"))
+    save_collector_evidence(rec, env.get("VENUE_CALLER"))
     if job.get("outputs") and results_route(rec) != "branch":
         pull_outputs(rec, job, session, remote_out, state)
-        save_collector_evidence(rec, os.environ.get("VENUE_CALLER"))
+        save_collector_evidence(rec, env.get("VENUE_CALLER"))
     log = state.get("heartbeat_tail") or []
     # The checkpoint's exit_code is a terminal leg of its own:
     # finalize treats it as the authoritative outcome, and a
@@ -346,9 +347,9 @@ def poll_run(run_id: str) -> int:
         stamp_consumption(
             rec,
             f"closed by venue-runner: launch-lost failure delivered to the --poll caller "
-            f"({os.environ.get('VENUE_CALLER') or 'unnamed'}) — no job footprint on "
+            f"({env.get('VENUE_CALLER') or 'unnamed'}) — no job footprint on "
             f"{session} past the absence grace; the launch never landed",
-            collector=os.environ.get("VENUE_CALLER"))
+            collector=env.get("VENUE_CALLER"))
         close_out_lease(rec)
         print(json.dumps({"run_id": run_id, "state": "failed", "error": rec["error"]}, indent=2))
         return 1
@@ -360,9 +361,9 @@ def poll_run(run_id: str) -> int:
         stamp_consumption(
             rec,
             f"closed by venue-runner: exited-early failure delivered to the --poll caller "
-            f"({os.environ.get('VENUE_CALLER') or 'unnamed'}) — the launched process is "
+            f"({env.get('VENUE_CALLER') or 'unnamed'}) — the launched process is "
             "gone with no completion signal; the remote log tail is on the record",
-            collector=os.environ.get("VENUE_CALLER"))
+            collector=env.get("VENUE_CALLER"))
         close_out_lease(rec)
         print(json.dumps({"run_id": run_id, "state": "failed", "error": rec["error"]}, indent=2))
         return 1
@@ -372,7 +373,7 @@ def poll_run(run_id: str) -> int:
     except (KeyError, ValueError):
         past_deadline = False
     if complete or past_deadline:
-        stamp_collector(rec, os.environ.get("VENUE_CALLER"))
+        stamp_collector(rec, env.get("VENUE_CALLER"))
         rc, result = finalize_run(rec, job, session, remote_out, state, rec.get("usage_before"))
         if result.get("state") == "collecting":
             # Not a close: outputs probed present remotely
@@ -392,8 +393,8 @@ def poll_run(run_id: str) -> int:
             rec,
             f"closed by venue-runner: {result.get('state') or rec.get('state')} verdict "
             f"from finalize delivered to the --poll caller "
-            f"({os.environ.get('VENUE_CALLER') or 'unnamed'})",
-            collector=os.environ.get("VENUE_CALLER"))
+            f"({env.get('VENUE_CALLER') or 'unnamed'})",
+            collector=env.get("VENUE_CALLER"))
         close_out_lease(rec)
         print(json.dumps(result, indent=2))
         return rc
@@ -485,7 +486,7 @@ def stop_run(run_id: str, reason: str | None = None) -> int:
         "mark_terminal": mark_terminal,
         "stamp_consumption": stamp_consumption,
         "now": now,
-        "caller": os.environ.get("VENUE_CALLER"),
+        "caller": env.get("VENUE_CALLER"),
         "close_out": close_out_lease,
     })
     print(json.dumps({"run_id": run_id, **settled, "form": verdict.get("form")}, indent=2))

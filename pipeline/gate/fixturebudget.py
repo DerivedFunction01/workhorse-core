@@ -1,37 +1,8 @@
 #!/usr/bin/env python3
-"""Fixture-budget component: the fixture / seed /
-specimen / payload population cannot silently grow.
-
-The population's recorded face lives in one manifest
-(pipeline/gate/fixture-manifest.json): its roots, its
-file set with each file's line and byte counts, its
-totals, and a stated reason for the recorded face.
-This leg recomputes the population from the manifest's
-roots over the tracked tree and errors when the live
-population has grown past the recorded face:
-
-- a file inside a population root that the manifest
-  does not record (new fixture), or
-- a recorded file whose line or byte count now exceeds
-  its recorded count (grown fixture), or
-- a manifest whose stated reason is empty.
-
-Growth is legitimate only by deliberately updating the
-manifest in the same change, with the reason restated
-there — the update is the approval surface, and this
-leg's failure is what forces it. Shrinkage and
-same-size content changes (a sanitization that keeps
-the shape) never fail here; the next deliberate
-manifest update records the new face.
-
-The mechanism is generic: it reads the population and
-the manifest only — no fixture name is hardcoded here.
-
-Usage (module form, from the pipeline root):
-python3 -m gate.fixturebudget [--root DIR]
-Exit: 0 = population within the recorded face;
-1 = growth past it or an unreasoned manifest;
-2 = usage error.
+"""Fixture-budget component: the fixture population
+cannot silently grow past the face recorded in
+fixture-manifest.json; fails on an unrecorded file,
+a grown file, or a manifest with no stated reason.
 """
 import fnmatch
 import json

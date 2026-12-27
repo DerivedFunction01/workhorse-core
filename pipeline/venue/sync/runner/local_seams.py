@@ -12,6 +12,11 @@ own names (_attach_seams, _birth_seams, and the rest).
 import os
 import time
 from pathlib import Path
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 
 def attach_seams(g) -> dict:
@@ -35,7 +40,7 @@ def attach_seams(g) -> dict:
         "stamp_consumption": g["stamp_consumption"],
         "stamp_evidence": g["stamp_evidence"],
         "save_record": g["save_record"],
-        "caller": os.environ.get("VENUE_CALLER"),
+        "caller": env.get("VENUE_CALLER"),
         "now": g["now"],
         "stop_run_tree": lambda rec, target: g["local_venue"].stop_run_tree(g["REPO"], rec, target=target),
         "finalize_pull": g["local_pull"].finalize_pull,
@@ -51,14 +56,14 @@ def birth_seams(g) -> dict:
         "manifest_shape": g["manifest_shape"],
         "venue_actuate": g["venue_actuate"],
         "held": g["held"], "placement": g["placement"],
-        "var_dir": Path(os.environ.get("VENUE_RUNNER_VAR", g["REPO"] / "var")),
+        "var_dir": Path(env.get("VENUE_RUNNER_VAR", g["REPO"] / "var")),
         "runs_dir": g["RUNS"],
         "save_record": g["save_record"],
         "claim_first_save": g["claim_first_save"],
         "mark_terminal": g["mark_terminal"],
         "stamp_consumption": g["stamp_consumption"],
         "now": g["now"],
-        "environ": os.environ,
+        "environ": env.mapping(),
         "epoch": time.time,
     }
 
@@ -82,7 +87,7 @@ def resume_seams(g) -> dict:
         "repo": g["REPO"],
         "claims": g["claims"],
         "held": g["held"],
-        "var_dir": Path(os.environ.get("VENUE_RUNNER_VAR", g["REPO"] / "var")),
+        "var_dir": Path(env.get("VENUE_RUNNER_VAR", g["REPO"] / "var")),
         "local_venue": g["local_venue"],
         "adapter": g["local_adapter"].LocalAdapter,
         "ssh": g["_ssh"],
@@ -91,5 +96,5 @@ def resume_seams(g) -> dict:
         "finalize_local_record": g["finalize_local_record"],
         "record_target": g["_record_target"],
         "now": g["now"],
-        "environ": os.environ, "epoch": time.time,
+        "environ": env.mapping(), "epoch": time.time,
     }

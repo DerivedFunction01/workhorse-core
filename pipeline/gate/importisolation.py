@@ -1,111 +1,8 @@
 #!/usr/bin/env python3
-"""Import-isolation component: a package imports nothing
-from sibling surfaces (AC-14 invariant (a), re-expressed
-as a registry gate leg).
-
-NOT gate.isolation — that component is the test-isolation
-state hash (a suite runs wrapped in a snapshot of its real
-state files, and any difference fails the leg). This
-component guards a different invariant, the import graph
-between surfaces; the names stay visibly distinct because
-the invariants are distinct.
-
-The scan is AST-level: every tracked Python source in the
-package is parsed, and every import statement (import x,
-from x import ...) whose top-level root names a sibling
-package is a finding. The forbidden roots are the composed
-package list minus the package itself. The pipeline
-packages import by their directory names — pipeline/ is
-the import root the targeting declarations name
-(import_roots ".." against the package root) — so the
-package names ARE the import roots: attention, dispatch,
-evaluation, gate, platform, registry, scheduling, venue,
-workrecord (plus the frontend declarations, whose names
-are not import roots any package uses).
-
-Never findings:
-
-- relative imports (from . import ..., from ..x import
-  ...) — they resolve inside the package by construction;
-- imports of the package's own root;
-- stdlib and third-party roots — anything outside the
-  composed package list.
-
-Findings name file + imported root, never content.
-
-Exceptions — a ruling that one specific sibling import
-is by design (the bootstrap form: a package's own
-provisioning script importing the gate package's venv
-builder — the gate package is the harness's foundation
-layer, and the venv builder is by design one home).
-Declared in the package's own gate.json, on the
-importisolation leg itself:
-
-    "exceptions": [
-      {"path": "init_venv.py", "root": "gate",
-       "kind": "bootstrap"}
-    ]
-
-- path: the importing file, package-relative — the
-  paths-discipline form: exact path, no globs;
-- root: the sibling root the declaration covers; a
-  declaration covers only imports of that root in that
-  file;
-- kind: the ruling's name, carried into the output.
-
-Semantics, the registry discipline both ways (the
-portability / writer-uniqueness form): a finding whose
-file and imported root match a declaration is reported
-as a note (exceptioned, with its kind), never a
-failure. A declaration whose file is scanned but
-carries no import of the declared root is itself a
-failure (stale-exception, reported at line 0). A
-declaration naming a file the scan does not cover is
-not judged by that run. Undeclared findings behave
-exactly as without the mechanism, and a package with
-no gate.json, no importisolation leg, or no exceptions
-key behaves exactly as before it. The declarations are
-read by the component from the package root it is
-invoked with; the runner's dispatch passes only the
-roots, so the leg's declarations travel with the
-package, not the runner.
-
-Known limits, stated plainly:
-
-- dynamic imports (importlib.import_module with a literal
-  or computed name, __import__) are not import statements;
-  they are visible to review, not to this leg — a flow
-  pass's business, not this leg's (the paths-discipline
-  component's limit form).
-- one sibling name, platform, is also a stdlib module
-  name. The pipeline platform package carries no
-  __init__.py at its root, so a bare import of the name
-  resolves to the stdlib module even with pipeline/ on
-  sys.path; this leg flags the root by name regardless,
-  and a package that means the stdlib module while
-  declaring this leg says so in review. No package
-  declaring the leg today imports the name at all.
-- a file that does not parse yields no findings here; it
-  fails the legs that compile it.
-
-Repo form (the runner's repoimportisolation leg): the
-invariant is per-package by nature, so the repo leg runs
-this component for every composed package automatically
-— the population derives from the tree's package set,
-never from a per-package declaration. The recorded
-exceptions live once, in the gate package's repo leg
-declaration (repo-relative paths, rebased per package by
-the runner); the per-package leg declarations are
-retired.
-
-Usage (module form, from the pipeline root):
-python3 -m gate.importisolation [--root DIR]
-Exit: 0 = no undeclared findings; 1 = undeclared
-findings or stale exceptions; 2 = usage error.
-Standalone, the package and its siblings derive from the
-gate.json declarations beside the root (the composed list
-the runner loads); under the runner, the list is passed in.
-"""
+"""Import-isolation component: a package imports
+nothing from sibling surfaces; the forbidden roots
+are the composed package list minus the package
+itself. Undeclared sibling imports fail the leg."""
 import ast
 import json
 import os
@@ -116,8 +13,7 @@ from .linecap import enumerate_files, expand_equals
 
 def scan_source(text, siblings):
     """[(lineno, root)] — the sibling imports in one
-    file's source. Import and ImportFrom nodes anywhere in
-    the tree (module level, function level, conditional)
+    file's source. Import nodes anywhere in the tree
     count; relative imports never do."""
     try:
         tree = ast.parse(text)
@@ -152,11 +48,7 @@ def evaluate(files, siblings):
 def leg_exceptions(root):
     """The importisolation leg's exception declarations
     from the package's own gate.json: [{"path", "root",
-    "kind"}] (the module docstring's schema). [] when
-    the file, the leg, or the key is absent, and an
-    entry missing a field is not a declaration — a
-    package that declares no exceptions behaves exactly
-    as one with no gate.json."""
+    "kind"}]; [] when the file, leg, or key is absent."""
     decl_path = os.path.join(str(root), "gate.json")
     try:
         with open(decl_path, encoding="utf-8") as fh:
@@ -175,18 +67,9 @@ def leg_exceptions(root):
 
 
 def classify(files, siblings, exceptions):
-    """(notes, failures, stale) over {package-relative
-    path: source text}, under the leg's declarations:
-
-    - notes: (relpath, lineno, root, kind) — findings a
-      declaration covers (same file, same imported root);
-    - failures: (relpath, lineno, root) — findings no
-      declaration covers, in evaluate()'s form;
-    - stale: (path, root, kind) — declarations whose
-      file was scanned but carries no import of the
-      declared root. A declaration naming a file outside
-      the scan is not judged (the registry discipline's
-      form)."""
+    """(notes, failures, stale) over {package-relative path: source
+    text}: notes are declaration-covered findings; stale are
+    declarations whose scanned file imports no declared root."""
     raw = evaluate(files, siblings)
     covered = {(relpath, root) for relpath, _lineno, root in raw}
     notes = []
@@ -215,14 +98,8 @@ def classify(files, siblings, exceptions):
 
 class Findings(list):
     """The leg's failing rows: (repo-relative path,
-    lineno, imported root) — the shape the runner's
-    dispatch reads, whose truthiness is the leg's code.
-    A stale exception is a failing row at lineno 0.
-    Exceptioned imports are not failures and never enter
-    the list; they ride on the .notes attribute
-    ((path, lineno, root, kind) rows) and the stale
-    declarations' kinds on .stale_kinds, both for the
-    render."""
+    lineno, imported root), whose truthiness is the
+    leg's code. A stale exception is a row at lineno 0."""
 
     notes = ()
     stale_kinds = {}
@@ -246,17 +123,8 @@ def _is_python_source(rel, full):
 
 def scan(root, repo_root, siblings, exceptions=None):
     """(findings, scanned) over the tracked Python sources
-    under root (a package dir). The package's own gate.json
-    supplies the leg's exception declarations, read here
-    when exceptions is None — the runner's per-package
-    dispatch passes only the roots. The repo leg passes
-    exceptions explicitly (package-relative paths): the
-    recorded exceptions live once, in the gate package's
-    repo leg declaration. Findings are the failures
-    (undeclared imports, plus stale exceptions at
-    lineno 0) as a Findings list carrying the exceptioned
-    notes; paths are repo-relative; scanned is the number
-    of Python sources read."""
+    under root. Declarations are read from the package's
+    gate.json when exceptions is None, else passed in."""
     files = {}
     scanned = 0
     for rel in enumerate_files(str(root)):
@@ -291,10 +159,9 @@ def scan(root, repo_root, siblings, exceptions=None):
 
 
 def render(findings, scanned=None):
-    """The leg's output block, the paths-discipline form:
-    exceptioned imports as notes with their kind,
-    undeclared imports and stale exceptions as failures,
-    then the verdict line."""
+    """The leg's output block: exceptioned imports as
+    notes with their kind, undeclared imports and stale
+    exceptions as failures, then the verdict line."""
     notes = getattr(findings, "notes", ())
     stale_kinds = getattr(findings, "stale_kinds", {})
     rows = [(path, lineno, imported, kind)
@@ -332,10 +199,9 @@ def render(findings, scanned=None):
 
 
 def composed_siblings(root):
-    """(package, siblings) for a standalone run: root's own
+    """(package, siblings) for a standalone run: root's
     gate.json names the package; every sibling directory
-    carrying a gate.json names a composed package (the
-    runner's load_packages glob, in local form)."""
+    carrying a gate.json names a composed package."""
     with open(os.path.join(root, "gate.json"),
               encoding="utf-8") as fh:
         package = json.load(fh)["package"]

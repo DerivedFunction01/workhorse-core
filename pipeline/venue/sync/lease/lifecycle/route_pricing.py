@@ -46,6 +46,7 @@ import socket
 import ssl
 import urllib.parse
 from pathlib import Path
+from .... import env
 
 # The public control destination: a public host the proxy's
 # general route serves, priced when every tailnet verdict is
@@ -106,7 +107,7 @@ def _priced_credential(local_venue, target, env):
     target's route, else the standing pin's value. The
     general-route value is the same credential in its
     unrewritten form, the form the public control prices."""
-    offered = (os.environ if env is None else env).get("HTTPS_PROXY", "")
+    offered = (env.mapping() if env is None else env).get("HTTPS_PROXY", "")
     dest = local_venue._fwd_dest(target)
     if offered and dest is not None:
         candidate = local_venue._route_candidate(

@@ -1,49 +1,8 @@
 #!/usr/bin/env python3
-"""Register-required component: a tracked surface's set
-matches its tracked register exactly, and every write
-surface carries ignore coverage.
-
-Two checks, both over the tracked tree:
-
-- Register match. The scheduler's tracked jobs surface
-  (pipeline/scheduling/jobs) carries a tracked register
-  (pipeline/scheduling/jobs-register.json) naming every
-  tracked file there with its class. The tracked set and
-  the register must agree exactly: a tracked file with no
-  register entry fails, and a register entry with no
-  tracked file fails the other way. This is the load-time
-  admission rule's shape extended to the tracked tree —
-  an instance entry re-entering the tracked set becomes
-  a gate failure at the next gate, not a census finding
-  months later. The register carries ids and classes in
-  generic form only; instance entries live in the
-  deployment's untracked overlay and never stand in it.
-
-- Closed-set bound. Agreement alone would let any entry
-  ratify itself: add the file, add its register entry,
-  and the match passes. The tracked set is closed — it
-  carries the generic system set only, and it does not
-  grow by job creation (a new job is a declaration in
-  the untracked overlay, never a tracked-tree change).
-  The bound reads each tracked job's own declared
-  `owner`: a system job is unowned (`owner: none`) or
-  owned by one of the system's own machinery goals,
-  named in SYSTEM_OWNERS below. A tracked job owned by
-  anything else — another program's goal, a client, a
-  personal workflow — fails here even with a matching
-  register entry: amending the register is never the
-  act that makes an instance job pass. Admitting a new
-  system owner is a gate-code change, reviewed as one.
-
-- Ignore coverage. Every directory the machinery writes
-  run logs, run records, or generated instance files
-  into carries ignore rules covering those writes. The
-  probe set below names the known write surfaces; each
-  probe is a representative written path checked with
-  git check-ignore. An uncovered write surface is a
-  finding in itself: auto-commit machinery and ordinary
-  adds are how ignored-in-intent files become tracked
-  in fact.
+"""Register-required component: a tracked surface's
+set matches its tracked register exactly, every
+tracked job's owner stands in the closed system set,
+and every write surface carries ignore coverage.
 """
 
 from __future__ import annotations
@@ -57,10 +16,7 @@ SURFACE_PREFIX = "pipeline/scheduling/jobs/"
 
 # The closed set's owners: `none` for unowned machinery,
 # plus the goal ids of the system's own machinery
-# programs (the platform build itself, the venue
-# runner, the workbench viewer, the gap-closure sweep).
-# Any other declared owner marks an instance job, whose
-# declaration belongs in the untracked overlay.
+# programs. Any other owner marks an instance job.
 SYSTEM_OWNERS = frozenset({
     "none",
     "goal:workhorse-superapp-build",
@@ -103,14 +59,9 @@ def compare(tracked_files, register_files):
 
 
 def owner_bound(owners):
-    """(rows, failures): the closed-set bound over the
-    tracked jobs' declared owners. owners maps each
-    tracked .yaml file name to its declared owner value,
-    or None when the declaration carries no owner line.
-    A job inside the system set is a row; an owner
-    outside SYSTEM_OWNERS, or no owner at all, is a
-    failure — the declaration itself is judged, so a
-    register entry cannot cure it."""
+    """(rows, failures): the closed-set bound over the tracked
+    jobs' declared owners; an owner outside SYSTEM_OWNERS, or
+    no owner at all, is a failure a register entry cannot cure."""
     rows = []
     failures = []
     for name in sorted(owners):

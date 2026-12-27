@@ -51,6 +51,7 @@ leg does not touch.
 import os
 import time
 from datetime import datetime
+from ... import env
 
 # The contract's grace, priced as one supervision
 # interval: the reap fires when now stands past
@@ -122,7 +123,7 @@ def _attach_seams() -> dict:
         "stamp_consumption": stamp_consumption,
         "stamp_evidence": stamp_evidence,
         "save_record": save_record,
-        "caller": os.environ.get("VENUE_CALLER"),
+        "caller": env.get("VENUE_CALLER"),
         "finalize_pull": finalize_pull,
     }
     seams["record_target"] = lambda rec: local_attach.record_target(rec, seams)

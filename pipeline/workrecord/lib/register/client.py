@@ -15,6 +15,11 @@ import json
 import os
 import urllib.error
 import urllib.request
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_workrecord_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 DEFAULT_URL = "http://127.0.0.1:8902"
 OPENER = urllib.request.build_opener()
@@ -30,12 +35,12 @@ class ClientError(Exception):
 
 
 def base_url() -> str:
-    return os.environ.get("REGISTER_URL", DEFAULT_URL).rstrip("/")
+    return env.get("REGISTER_URL", DEFAULT_URL).rstrip("/")
 
 
 def caller_name(explicit: str | None = None) -> str:
     name = (explicit or "").strip() or \
-        os.environ.get("REGISTER_CALLER", "").strip()
+        env.get("REGISTER_CALLER", "").strip()
     if not name:
         raise ClientError(0, {"error":
                               "unattributed call refused: pass a caller "

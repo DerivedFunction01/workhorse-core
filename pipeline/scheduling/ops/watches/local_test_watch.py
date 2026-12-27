@@ -98,6 +98,10 @@ import sys
 import time
 
 import importlib.util as _importlib_util
+_env_spec = _importlib_util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _importlib_util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _paths_spec = _importlib_util.spec_from_file_location(
@@ -136,19 +140,19 @@ _episodes_spec.loader.exec_module(episodes_mod)
 
 REPO = paths.REPO_ROOT
 WORKSPACE = paths.WORKSPACE_ROOT
-STATE = os.environ.get(
+STATE = env.get(
     "LOCAL_TEST_WATCH_STATE",
     os.path.join(paths.STATE_DIR, "local-test-watch.json"))
-ROUTES = os.environ.get(
+ROUTES = env.get(
     "LOCAL_TEST_WATCH_ROUTES",
     os.path.join(paths.STATE_DIR, "local-test-watch-routes.json"))
-DISPOSITIONS = os.environ.get(
+DISPOSITIONS = env.get(
     "LOCAL_TEST_WATCH_DISPOSITIONS",
     os.path.join(paths.STATE_DIR,
                  "local-test-watch-dispositions.json"))
-JOBS_DIR = os.environ.get(
+JOBS_DIR = env.get(
     "LOCAL_TEST_WATCH_JOBS", paths.JOBS_DIR)
-PROC_ROOT = os.environ.get("LOCAL_TEST_WATCH_PROC", "/proc")
+PROC_ROOT = env.get("LOCAL_TEST_WATCH_PROC", "/proc")
 
 RUNNER_BASENAMES = {
     "vitest": "vitest", "vitest.mjs": "vitest",

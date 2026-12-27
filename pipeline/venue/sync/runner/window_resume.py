@@ -55,6 +55,7 @@ import subprocess
 
 from .foundation import REPO, colab, json_object_from_output, now
 from .run_dir import run_upload_dir
+from ... import env
 
 
 def read_window_evidence(session: str, run_id: str, heartbeat=None) -> "dict | None":
@@ -94,7 +95,7 @@ def read_window_evidence(session: str, run_id: str, heartbeat=None) -> "dict | N
     )
     if heartbeat is not None:
         heartbeat()
-    timeout = int(os.environ.get("VENUE_RUN_PROBE_TIMEOUT_S", "300"))
+    timeout = int(env.get("VENUE_RUN_PROBE_TIMEOUT_S", "300"))
     try:
         r = colab("exec", "-s", session, "--timeout", "120", "-f", str(script), timeout=timeout)
     except subprocess.TimeoutExpired:

@@ -61,6 +61,7 @@ from .derived import worktrees as wt_mod
 from .discovery.sweep import _main_checkout_root
 from .plans import bundles as bundle_parser
 from .writes import bundles as bundle_writer
+from .. import env as env_home
 
 # `done` is the parser's only terminal status (blocked
 # is resumable work, not an ending).
@@ -261,7 +262,7 @@ def archive_trees(main_dir, *, now_epoch: int,
     main_dir = Path(main_dir)
     slug = main_dir.name
     cap_var = "WT_TRIM_CAP_" + slug.upper().replace("-", "_")
-    env = dict(os.environ)
+    env = dict(env_home.mapping())
     env["SCHEDULER_WORKSPACE"] = str(main_dir.parent)
     env["WORKTREE_TRIM_NOW"] = str(int(now_epoch))
     # The drain act's seam in the trim worker: this pass

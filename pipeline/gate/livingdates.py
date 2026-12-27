@@ -1,35 +1,8 @@
 #!/usr/bin/env python3
 """Living-dates component: living documents and code
-comments carry no dates.
-
-Living documents state the present truth and carry no
-dates; code comments and docstrings carry no dates
-either. Dates as data — string literals, fixtures,
-specimens, served values — are not documents or comments
-and pass. Code inside a document — fenced blocks and
-inline code spans — is data in the same way: it is the
-doc form of a string literal, never a finding. Comments
-in config files are comments: the hash comment family
-(a .gitignore file, TOML, YAML, CFG, INI) is in the
-population, its values never a surface. Archives are
-records: finished plans and run-log or dated-log
-directories are excluded by directory convention only,
-never by a register of exempt files.
-
-Repo-scoped: the population is the whole tracked tree
-from the repo root (git ls-files), which is why the leg
-is declared once in the gate package's declaration and
-executed over the repo root, never per package — a
-per-package declaration would rescan the whole tree for
-every package. Findings name rule, path, and line, never
-matched content.
-
-Usage (module form, from the pipeline root):
-python3 -m gate.livingdates [--root DIR]
-Exit: 0 = no findings; 1 = findings; 2 = usage error.
-Standalone, the root defaults to the current directory;
-under the runner, the repo root is passed in.
-"""
+comments carry no dates; dates held as data pass.
+Findings name rule, path, and line, never matched
+content."""
 from __future__ import annotations
 
 import ast
@@ -51,10 +24,8 @@ CONFIG_NAMES = frozenset({".gitignore"})
 ALL_SUFFIXES = SCAN_SUFFIXES + CONFIG_SUFFIXES
 
 # Archive directory conventions: a path under a
-# finished-plan directory, a run-log directory, or a
-# dated-log directory is a record, not a living
-# document. A directory named by a date is a dated log
-# by its name alone.
+# finished-plan, run-log, or dated-log directory is a
+# record, not a living document.
 ARCHIVE_DIR_NAMES = frozenset(
     {"run-log", "run-logs", "run_log", "run_logs",
      "dated-logs", "dated_logs"}
@@ -106,9 +77,8 @@ def _in_population(relpath: str) -> bool:
 
 def population(root) -> list[str]:
     """Repo-relative tracked living docs and code files,
-    archives excluded. The tracked enumeration is the
-    line cap's (git ls-files --cached, with its walk
-    fallback in a git-less tree)."""
+    archives excluded; the tracked enumeration is the
+    line cap's, with its walk fallback."""
     files: list[str] = []
     for relpath in enumerate_tracked_files(str(root)):
         if not _in_population(relpath) or _is_archive(relpath):
@@ -155,13 +125,9 @@ def _find_span_close(line: str, start: int, run: int) -> int | None:
 
 
 def _mask_code_spans(line: str) -> str:
-    """The line with inline code spans blanked to spaces.
-
-    A span opens with a run of backticks and closes with
-    a run of the same length; an unmatched run is literal
-    text and stays. Length is preserved, so columns and
-    line numbers hold.
-    """
+    """The line with inline code spans blanked to spaces;
+    an unmatched backtick run is literal text and stays.
+    Length is preserved, so line numbers hold."""
     chars = list(line)
     index = 0
     length = len(line)
@@ -184,14 +150,8 @@ def _mask_code_spans(line: str) -> str:
 
 def _mask_doc_lines(text: str) -> list[str]:
     """Doc lines with fenced blocks and code spans
-    blanked.
-
-    Code inside a document is data — the doc form of a
-    string literal — so fenced blocks (backtick or
-    tilde) and inline code spans are blanked in place;
-    prose on the same lines still scans, and line
-    numbers hold.
-    """
+    blanked in place; prose on the same lines still
+    scans, and line numbers hold."""
     masked: list[str] = []
     fence_char = ""
     for line in text.splitlines():
@@ -253,14 +213,8 @@ def _python_surfaces(text: str) -> list[tuple[int, str]]:
 
 def _script_surfaces(text: str) -> list[tuple[int, str]]:
     """(line, text) pairs for TS/JS comments, lexed by
-    hand.
-
-    Strings and template literals are skipped so a date
-    held as data never reads as a comment. Regex
-    literals are not distinguished from division; a date
-    inside a regex reads as comment text — the
-    conservative direction.
-    """
+    hand; strings are skipped, and regex literals are
+    not distinguished from division (conservative)."""
     surfaces: list[tuple[int, str]] = []
     index = 0
     lineno = 1
@@ -317,14 +271,8 @@ def _scan_code(relpath: str, text: str):
 
 def _hash_comment_surfaces(text: str) -> list[tuple[int, str]]:
     """(line, comment) pairs for hash-comment config
-    files.
-
-    A comment runs from an unquoted ``#`` to the end of
-    the line. Quoted strings are data — a ``#`` inside
-    one starts no comment — so the scan skips them with
-    the same quote discipline as the script lexer;
-    values are never a surface.
-    """
+    files: a comment runs from an unquoted ``#`` to the
+    end of the line; quoted strings are data."""
     surfaces: list[tuple[int, str]] = []
     for lineno, line in enumerate(text.splitlines(), start=1):
         quote = ""
@@ -373,10 +321,8 @@ def _scan_config(relpath: str, text: str):
 
 def scan(root):
     """(rows, failures, scanned) over the whole tracked
-    tree at root (the repo root). There is no declaration
-    mechanism: every finding is a failure, so rows and
-    failures are the same list of (rule, relpath, lineno);
-    scanned is the population's file count."""
+    tree at root; there is no declaration mechanism, so
+    rows and failures are the same list."""
     root = Path(root)
     files = population(root)
     findings = []

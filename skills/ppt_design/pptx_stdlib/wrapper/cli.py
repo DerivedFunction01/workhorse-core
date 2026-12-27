@@ -10,14 +10,15 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from ... import env
 
 
 def _skill_dir(args):
     cands = []
     if getattr(args, "skill_dir", None):
         cands.append(Path(args.skill_dir))
-    if os.environ.get("PPTX_STDLIB_SKILL_DIR"):
-        cands.append(Path(os.environ["PPTX_STDLIB_SKILL_DIR"]))
+    if env.get("PPTX_STDLIB_SKILL_DIR"):
+        cands.append(Path(env.require("PPTX_STDLIB_SKILL_DIR")))
     here = Path(__file__).resolve()
     cands.append(
         next((p for p in here.parents if (p / "validate_pptx.py").exists()),

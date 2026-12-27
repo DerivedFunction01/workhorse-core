@@ -26,6 +26,7 @@ from pathlib import Path
 from .. import paths as _paths
 from .. import registry as reg
 from ..util import now_iso, sha256_bytes
+from ... import env
 
 SECRET_PATTERNS = [".env*", "*secret*", "*credential*", "*.pem",
                    "*.key", "id_rsa*", "id_ed25519*", "*.keystore",
@@ -349,7 +350,7 @@ def save_file(db_path, entry: dict, rel_raw: str, content,
 # the entry scope refuses secret saves outright.
 # ----------------------------------------------------------------
 
-_GIT_ENV = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
+_GIT_ENV = {**env.mapping(), "GIT_OPTIONAL_LOCKS": "0"}
 
 
 def resolve_in_repo(root, rel_raw: str):

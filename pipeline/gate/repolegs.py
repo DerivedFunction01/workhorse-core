@@ -1,9 +1,7 @@
-"""Repo-scoped gate legs: the line cap, writer
-uniqueness, import isolation, and scanner runners in
-their repo forms, plus the folder census — each runs
-over the whole tracked tree by default, from the gate
-package's recorded declarations. runner re-exports
-these names; check.py calls them through runner.
+"""Repo-scoped gate legs: the line cap, writer uniqueness,
+import isolation, and scanner runners in their repo forms,
+plus the folder census — each runs over the whole tracked
+tree by default, from the gate package's declarations.
 """
 
 from __future__ import annotations
@@ -18,8 +16,7 @@ from .runner import LegOutcome, Package, census_config, load_families
 def linecap_config(packages: list[Package]) -> tuple[int, int]:
     """(cap, band) from the composed gate's repolinecap
     leg declaration; the component defaults otherwise.
-    The declaration carries values only — coverage is the
-    whole tracked tree by default and is never declared."""
+    Coverage is the whole tracked tree, never declared."""
     for pkg in packages:
         for leg in pkg.decl.get("legs", []):
             if leg.get("leg") == "repolinecap":
@@ -30,10 +27,9 @@ def linecap_config(packages: list[Package]) -> tuple[int, int]:
 
 def run_repo_linecap(repo_root: Path,
                      packages: list[Package]) -> LegOutcome:
-    """The repo-scoped line-cap leg: every tracked code
-    file in the tree counts by default; fails on a file
-    over the cap or a band file grown past its committed
-    count."""
+    """The repo-scoped line-cap leg: fails on a tracked
+    code file over the cap, or a band file grown past
+    its committed count."""
     cap, band = linecap_config(packages)
     result = linecap.scan_repo(repo_root, cap, band)
     print(f"== repo line cap (tracked code files; cap {cap}, "
@@ -46,9 +42,9 @@ def run_repo_linecap(repo_root: Path,
 
 
 def repo_leg_config(packages: list[Package], kind: str) -> dict:
-    """The gate package's repo leg declaration of the given
-    kind, or {} — a repo leg's recorded exceptions and
-    values live there as data; coverage is never declared."""
+    """The gate package's repo leg declaration of the
+    given kind, or {} — exceptions and values live
+    there as data; coverage is never declared."""
     for pkg in packages:
         for leg in pkg.decl.get("legs", []):
             if leg.get("leg") == kind:
@@ -58,10 +54,9 @@ def repo_leg_config(packages: list[Package], kind: str) -> dict:
 
 def run_repo_writeruniqueness(repo_root: Path,
                               packages: list[Package]) -> LegOutcome:
-    """The repo-scoped writer-uniqueness leg: the shared
-    component over every tracked Python source in the
-    tree, by default; fails on an undeclared bypass of the
-    unified writer or a stale recorded exception."""
+    """The repo-scoped writer-uniqueness leg over every
+    tracked Python source; fails on an undeclared bypass
+    of the unified writer or a stale recorded exception."""
     exceptions = repo_leg_config(
         packages, "repowriteruniqueness").get("exceptions", [])
     rows, failures, scanned = writeruniqueness.scan(
@@ -75,11 +70,9 @@ def run_repo_writeruniqueness(repo_root: Path,
 
 def run_repo_fixturehome(repo_root: Path,
                          packages: list[Package]) -> LegOutcome:
-    """The repo-scoped fixture-home leg: the shared
-    component over every tracked test source in the
-    tree, by default; fails on a fixture created outside
-    the unified home (pipeline/testsupport.py) or on a
-    stale recorded exception."""
+    """The repo-scoped fixture-home leg over every tracked test
+    source; fails on a fixture created outside the unified home
+    (pipeline/testsupport.py) or a stale recorded exception."""
     exceptions = repo_leg_config(
         packages, "repofixturehome").get("exceptions", [])
     rows, failures, scanned = fixturehome.scan(
@@ -93,14 +86,9 @@ def run_repo_fixturehome(repo_root: Path,
 
 def run_repo_fixturebudget(repo_root: Path,
                            packages: list[Package]) -> LegOutcome:
-    """The repo-scoped fixture-budget leg: the fixture /
-    seed / specimen / payload population against its
-    recorded manifest face (pipeline/gate/
-    fixture-manifest.json); fails on growth past the
-    recorded face — a new fixture file, a grown fixture
-    file, or a manifest with no stated reason. Growth
-    lands only by updating the manifest in the same
-    change with its reason restated."""
+    """The repo-scoped fixture-budget leg: the fixture population
+    against its recorded manifest face; fails on growth past it —
+    a new or grown fixture file, or a reasonless manifest."""
     rows, failures, scanned = fixturebudget.scan(
         repo_root, repo_root)
     for line in fixturebudget.render(rows, failures, scanned):
@@ -113,13 +101,8 @@ def run_repo_fixturebudget(repo_root: Path,
 def run_repo_jobregistry(repo_root: Path,
                          packages: list[Package]) -> LegOutcome:
     """The repo-scoped job-registry leg: the venue job
-    population (the adapters' jobs trees) against its
-    recorded registry (pipeline/gate/
-    job-manifest.json); fails on a job folder the
-    registry does not record, or a registry with no
-    stated reason. A new job lands only by updating
-    the registry in the same change with its reason
-    restated."""
+    population against its recorded registry; fails on
+    an unrecorded job folder or a reasonless registry."""
     rows, failures, scanned = jobregistry.scan(
         repo_root, repo_root)
     for line in jobregistry.render(rows, failures, scanned):
@@ -131,13 +114,9 @@ def run_repo_jobregistry(repo_root: Path,
 
 def run_repo_foreigncensus(repo_root: Path,
                            packages: list[Package]) -> LegOutcome:
-    """The repo-scoped foreign-census leg: the
-    provisioned denylist over the surfaces the tree
-    scanners do not read — here, commit messages over
-    HEAD's history (the cadence pass in the scheduler
-    also covers every local branch and untracked
-    state); fails on a literal standing in a message,
-    and errors when no denylist is provisioned."""
+    """The repo-scoped foreign-census leg: the denylist over
+    commit messages over HEAD's history; fails on a literal in
+    a message, and errors when no denylist is provisioned."""
     rows, failures, scanned = foreigncensus.scan(
         repo_root, repo_root)
     for line in foreigncensus.render(
@@ -152,8 +131,7 @@ def run_repo_venueparitydiff(repo_root: Path,
                              packages: list[Package]) -> LegOutcome:
     """The repo-scoped venue-parity diff leg: a change
     touching a registered venue-kind surface file must
-    carry the parity register in the same change (see
-    gate/venueparity.py)."""
+    carry the parity register in the same change."""
     rows, failures, scanned = venueparity.scan(
         repo_root, repo_root, [])
     for line in venueparity.render(rows, failures, scanned):
@@ -165,12 +143,9 @@ def run_repo_venueparitydiff(repo_root: Path,
 
 def run_repo_argvidioms(repo_root: Path,
                         packages: list[Package]) -> LegOutcome:
-    """The repo-scoped argv-idioms leg: the shared
-    component over every tracked source in the tree, by
-    default; fails on a hand-rolled argument-parsing
-    idiom outside the unified argv implementations, the
-    census's unmigrated entries, and the recorded
-    exceptions, or on a stale recorded exception."""
+    """The repo-scoped argv-idioms leg over every tracked source;
+    fails on a hand-rolled argument-parsing idiom outside the
+    unified argv implementations, or a stale recorded exception."""
     exceptions = repo_leg_config(
         packages, "repoargvidioms").get("exceptions", [])
     rows, failures, scanned = argvidioms.scan(
@@ -184,10 +159,9 @@ def run_repo_argvidioms(repo_root: Path,
 
 def run_repo_importisolation(repo_root: Path,
                              packages: list[Package]) -> LegOutcome:
-    """The repo-scoped import-isolation leg: the shared
-    component run for every composed pipeline package
-    automatically; fails on an undeclared sibling import
-    or a stale recorded exception."""
+    """The repo-scoped import-isolation leg, run for every composed
+    pipeline package automatically; fails on an undeclared sibling
+    import or a stale recorded exception."""
     composed = [pkg for pkg in packages
                 if pkg.source.name == "gate.json"]
     names = [pkg.name for pkg in composed]
@@ -220,11 +194,9 @@ def run_repo_importisolation(repo_root: Path,
 
 def run_repo_scanners(repo_root: Path,
                       packages: list[Package]) -> LegOutcome:
-    """The repo-scoped scanner-runner leg: every pipeline
-    package carrying a scanners.py module at its root is
-    run automatically (the staticlegs.scanners contract);
-    the population is printed either way, so an empty
-    population is a stated fact, not a silent skip."""
+    """The repo-scoped scanner-runner leg: every pipeline package
+    carrying a scanners.py module is run; the population is printed
+    either way, so an empty one is a stated fact, not a silent skip."""
     discovered = [
         pkg for pkg in packages
         if pkg.source.name == "gate.json"
@@ -248,11 +220,9 @@ def run_repo_scanners(repo_root: Path,
 
 def run_repo_registerrequired(repo_root: Path,
                               packages: list[Package]) -> LegOutcome:
-    """The repo-scoped register-required leg: the tracked
-    jobs surface matches its tracked register exactly,
-    both directions; every tracked job's declared owner
-    stands inside the closed system set; and every known
-    write surface carries ignore coverage."""
+    """The repo-scoped register-required leg: the tracked jobs
+    surface matches its register exactly, every owner stands in
+    the closed system set; write surfaces carry ignore coverage."""
     rows, failures, scanned = registerrequired.scan(repo_root)
     print("== repo register-required (tracked register "
           "match + write-surface ignore coverage)")

@@ -21,6 +21,7 @@ import time
 
 from .foundation import REPO, colab, json_object_from_output
 from .upload_window import run_dir_attempt_timeout_s, run_dir_phase_budget_s
+from ... import env
 
 # One create attempt's subprocess bound, the backstop:
 # the kernel --timeout 120 rides inside it, and the
@@ -171,8 +172,8 @@ def _ensure_remote_dirs(session: str, run_id: str, rels: list[str], tag: str, he
         )
         + "print(json.dumps({'ok': True}))\n"
     )
-    attempts = max(1, int(os.environ.get("VENUE_RUN_DIR_ATTEMPTS", "3")))
-    backoff = float(os.environ.get("VENUE_RUN_DIR_BACKOFF_S", "10"))
+    attempts = max(1, int(env.get("VENUE_RUN_DIR_ATTEMPTS", "3")))
+    backoff = float(env.get("VENUE_RUN_DIR_BACKOFF_S", "10"))
     budget_s = run_dir_phase_budget_s()
     phase_started = time.monotonic()
     error = None

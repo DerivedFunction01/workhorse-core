@@ -68,6 +68,10 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 _API_BASE = "https://api.tailscale.com/api/v2"
 _STATE_PATH = Path(__file__).resolve().parents[2] / "var" / "funnel-grant-last.json"
@@ -113,7 +117,7 @@ def _pin_values():
     """KEY=value lines from the configured pin file (the
     environment's TAILSCALE_API_PIN, else the default pin
     beside the caller's home). Absent file: no values."""
-    pin = Path(os.environ.get("TAILSCALE_API_PIN") or _DEFAULT_PIN)
+    pin = Path(env.get("TAILSCALE_API_PIN") or _DEFAULT_PIN)
     values = {}
     try:
         lines = pin.read_text().splitlines()
@@ -132,8 +136,8 @@ def _config():
     the pin: the environment is the caller's offered
     value, the pin the standing plant."""
     pin = _pin_values()
-    key = os.environ.get("TAILSCALE_API_KEY") or pin.get("TAILSCALE_API_KEY", "")
-    nodes_raw = os.environ.get("FUNNEL_GRANT_NODES") or pin.get("FUNNEL_GRANT_NODES", "")
+    key = env.get("TAILSCALE_API_KEY") or pin.get("TAILSCALE_API_KEY", "")
+    nodes_raw = env.get("FUNNEL_GRANT_NODES") or pin.get("FUNNEL_GRANT_NODES", "")
     nodes = [n.strip() for n in nodes_raw.split(",") if n.strip()]
     return key, nodes
 

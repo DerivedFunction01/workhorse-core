@@ -51,6 +51,10 @@ import sys
 import time
 
 import importlib.util as _importlib_util
+_env_spec = _importlib_util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _importlib_util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _paths_spec = _importlib_util.spec_from_file_location(
@@ -70,13 +74,13 @@ timestamps = _importlib_util.module_from_spec(_timestamps_spec)
 _timestamps_spec.loader.exec_module(timestamps)
 
 REPO = paths.REPO_ROOT
-MANIFEST = os.environ.get(
+MANIFEST = env.get(
     "FILE_REGISTRY_MANIFEST",
     paths.FILE_REGISTRY_MANIFEST)
-STATE = os.environ.get(
+STATE = env.get(
     "FILE_REGISTRY_STATE",
     os.path.join(paths.STATE_DIR, "file-registry-state.json"))
-BOOT_ID_FILE = os.environ.get(
+BOOT_ID_FILE = env.get(
     "FILE_REGISTRY_BOOT_ID_FILE",
     "/proc/sys/kernel/random/boot_id")
 

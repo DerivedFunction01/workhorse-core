@@ -60,6 +60,10 @@ import sys
 from datetime import datetime, timezone
 
 import importlib.util as _importlib_util
+_env_spec = _importlib_util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _importlib_util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _paths_spec = _importlib_util.spec_from_file_location(
@@ -94,16 +98,16 @@ DECLARATION = {
     "verdict_codes": {"sweep-failed": 3},
 }
 
-WINDOW_SECS = int(os.environ.get("CLONE_SWEEP_WINDOW_SECS", "3600"))
-PROC_ROOT = os.environ.get("CLONE_SWEEP_PROC", "/proc")
-RESULTS_DIR = os.environ.get(
+WINDOW_SECS = int(env.get("CLONE_SWEEP_WINDOW_SECS", "3600"))
+PROC_ROOT = env.get("CLONE_SWEEP_PROC", "/proc")
+RESULTS_DIR = env.get(
     "CLONE_SWEEP_RESULTS",
     os.path.join(os.path.dirname(paths.REPO_ROOT), "venue", "results"))
 _ROOT_NAMES = ("tmp-gate", "tmp-gate2", ".tmp-parent-gate", "tmp-s7")
 
 
 def default_roots():
-    raw = os.environ.get("CLONE_SWEEP_ROOTS", "")
+    raw = env.get("CLONE_SWEEP_ROOTS", "")
     if raw:
         return [p for p in raw.split(os.pathsep) if p]
     return [os.path.join(paths.WORKSPACE_ROOT, name)

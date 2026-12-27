@@ -13,6 +13,7 @@ from lib.discovery.manifest import load_manifest  # noqa: E402
 from lib.discovery.sweep import sweep  # noqa: E402
 
 from . import paths as _paths
+from .. import env
 
 REPO_ROOT = _paths.REPO_ROOT
 
@@ -37,7 +38,7 @@ def _sweep_roots(args):
     else the workspace root."""
     if getattr(args, "root", None):
         return [Path(r) for r in args.root]
-    env_roots = os.environ.get("WB_VIEWER_SWEEP_ROOTS")
+    env_roots = env.get("WB_VIEWER_SWEEP_ROOTS")
     if env_roots:
         return [Path(r) for r in
                 env_roots.split(os.pathsep) if r]
@@ -69,7 +70,7 @@ class Ctx:
                 manifest = load_manifest(
                     project_root / "workbench.yaml")
         if manifest is None:
-            env_roots = os.environ.get("WB_VIEWER_SWEEP_ROOTS")
+            env_roots = env.get("WB_VIEWER_SWEEP_ROOTS")
             roots = [Path(r) for r in
                      env_roots.split(os.pathsep) if r] \
                 if env_roots else [WORKSPACE_ROOT]
@@ -139,7 +140,7 @@ class PlansCtx:
                 manifest = load_manifest(
                     project_root / "workbench.yaml")
         if manifest is None:
-            env_roots = os.environ.get("WB_VIEWER_SWEEP_ROOTS")
+            env_roots = env.get("WB_VIEWER_SWEEP_ROOTS")
             roots = [Path(r) for r in
                      env_roots.split(os.pathsep) if r] \
                 if env_roots else [WORKSPACE_ROOT]

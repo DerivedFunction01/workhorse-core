@@ -29,6 +29,7 @@ from . import registry as reg
 from . import validators as val_mod
 from .registry.constants import check_slug
 from .util import sha256_file, write_text
+from .. import env
 
 SPEC_TYPES = ("toggle", "single", "multi", "slider",
               "input-text", "input-number")
@@ -420,7 +421,7 @@ def with_default_back(spec) -> dict:
     none: the page renders no back control."""
     if spec.get("back"):
         return spec
-    href = os.environ.get(BACK_HREF_ENV) or DEFAULT_BACK_HREF
+    href = env.get(BACK_HREF_ENV) or DEFAULT_BACK_HREF
     if not href:
         return spec
     return {**spec, "back": {"label": DEFAULT_BACK_LABEL,

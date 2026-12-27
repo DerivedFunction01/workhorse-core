@@ -38,6 +38,10 @@ import sys
 import tarfile
 import tempfile
 from datetime import datetime, timezone
+_env_spec = importlib.util.spec_from_file_location(
+    "apps_scheduler_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(
@@ -46,7 +50,7 @@ CAPTURE_JOBS = os.path.join(
     REPO, "docs", "overlay", "holding", "scheduler", "jobs")
 CAPTURE_BODIES = os.path.join(
     REPO, "docs", "overlay", "holding", "scheduler", "bodies")
-PINNED_REPO = os.environ.get("DUMP_SERVED_PINNED_REPO", "")
+PINNED_REPO = env.get("DUMP_SERVED_PINNED_REPO", "")
 PIN = "cf910ce6a2b1c696bb7bcdbc5c9fe49460cea779"
 
 # One fixed home path for both runs: registry entries expand

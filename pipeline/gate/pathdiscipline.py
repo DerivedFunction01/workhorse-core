@@ -1,50 +1,7 @@
-"""Paths-discipline component: one paths spine owns path
-derivation (the one-spine form: a foundation resolver
-plus per-area resolvers, every consumer importing from
-them — which is why a packaging change touches only the
-resolvers).
-
-This leg guards the discipline mechanically. In a scanned
-package's tracked Python sources it fails on:
-
-- root climbs — a derivation that walks UP from a module's
-  own location to a package/repo root: nested dirname
-  chains over the file dunder, the pathlib parents[N]
-  form (N >= 1), parent-chain forms, and ".." join
-  segments in a file-dunder expression;
-- cwd roots — the cwd accessors used as a root;
-- hardcoded roots — string literals anchored at a home
-  directory path.
-
-What it does NOT flag (the discipline's own forms):
-
-- the paths modules themselves — any file named paths.py
-  or paths.sh IS the derivation home; its arithmetic is
-  the one sanctioned derivation;
-- the bootstrap — an expression that loads a paths module
-  by path (it references paths.py / paths.sh) is how a
-  consumer reaches the spine before the spine is
-  importable; it derives nothing of its own;
-- module-relative resource reads (census class (c)) — a
-  single-level derivation from a module's own directory
-  (dirname(abspath(__file__)), Path(__file__).parent) to
-  its own sibling assets never leaves the module's dir;
-- declared exceptions — per-file or subtree declarations
-  in the leg's config, as data beside the leg
-  ({"path": <repo-relative>, "kind": <why>}), the folder
-  census's family form: a structural fact reviewed like
-  code. Declared findings are still reported, marked with
-  their kind; they never fail the leg. Test trees are the
-  standing declaration (census class (d), fixture
-  location), as are whole subtrees a parallel lane owns
-  (named in the leg's "exclude", skipped entirely).
-
-Known limit, stated plainly: the scan is text-level (the
-gate's scanner form). A derivation mediated through a
-variable assigned in one statement and climbed in another
-is the census's flow pass, not this leg; this leg guards
-the direct forms, which are the forms every consumer in
-the consolidated trees used.
+"""Paths-discipline component: one paths spine owns
+path derivation. Fails on root climbs, cwd roots, and
+hardcoded home-anchored roots in a package's tracked
+Python sources, outside the discipline's own forms.
 """
 import os
 import re
@@ -66,10 +23,9 @@ def _references_paths_module(text):
 
 
 def scan_text(text):
-    """Findings in one file's source: [(lineno, kind)] with
-    kind 'root-climb', 'cwd-root', or 'hardcoded-root'. A
-    two-line window covers the standing multi-line join
-    idiom (the __file__ line and its continuation)."""
+    """Findings in one file's source: [(lineno, kind)], kind
+    'root-climb', 'cwd-root', or 'hardcoded-root'. A two-line
+    window covers the standing multi-line join idiom."""
     findings = []
     lines = text.splitlines()
     for i, line in enumerate(lines):
@@ -108,12 +64,9 @@ def declared_kind(relpath, exceptions):
 
 
 def evaluate(files, exceptions):
-    """(rows, failures) over {repo-relative path: source
-    text}. Rows are every finding: (relpath, lineno, kind,
-    declared) with declared the exception's kind or None.
-    Failures are the undeclared findings. Paths modules
-    (any paths.py / paths.sh) are the derivation home and
-    are never scanned."""
+    """(rows, failures) over {repo-relative path: source text}:
+    rows are (relpath, lineno, kind, declared); failures are
+    the undeclared findings. Paths modules are never scanned."""
     rows = []
     failures = []
     for relpath in sorted(files):
@@ -144,9 +97,8 @@ def _is_python_source(rel, full):
 
 def scan(root, repo_root, exceptions=(), exclude=()):
     """(rows, failures) over the tracked Python sources
-    under root (a package dir). exclude names repo-relative
-    subtree prefixes skipped entirely (a parallel lane's
-    tree, a wave not yet landed)."""
+    under root (a package dir); exclude names subtree
+    prefixes skipped entirely."""
     files = {}
     for rel in enumerate_files(str(root)):
         repo_rel = os.path.relpath(

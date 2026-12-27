@@ -27,6 +27,7 @@ import time
 from .foundation import REPO, colab, lease, now
 from .reader import read_reader, write_reader
 from .records import mark_terminal, save_collector_evidence, stamp_collector, stamp_consumption, stamp_evidence
+from ... import env
 
 
 def _footprint_of(state) -> bool:
@@ -52,7 +53,7 @@ def drive_launch(rec, job, session, run_id, remote_out, launcher, beat, log_line
     # timeout's discipline (a test that shrinks poll timeouts
     # shrinks this one too), capped at 120 s so a wedged
     # channel cannot hold the launcher for a full poll bound.
-    confirm_timeout = int(os.environ.get("VENUE_RUN_CONFIRM_TIMEOUT_S") or min(int(os.environ.get("VENUE_RUN_POLL_TIMEOUT_S", "300")), 120))
+    confirm_timeout = int(env.get("VENUE_RUN_CONFIRM_TIMEOUT_S") or min(int(env.get("VENUE_RUN_POLL_TIMEOUT_S", "300")), 120))
 
 
     # A launch-exec TIMEOUT is not a failed launch: the
@@ -74,8 +75,8 @@ def drive_launch(rec, job, session, run_id, remote_out, launcher, beat, log_line
     # whole sequence: two execs at their 300 s bound plus
     # two confirmation reads at their 120 s cap.
     launch_error = None
-    launch_timeout = int(os.environ.get("VENUE_RUN_LAUNCH_TIMEOUT_S", "300"))
-    launch_budget_s = float(os.environ.get("VENUE_RUN_LAUNCH_BUDGET_S", "900"))
+    launch_timeout = int(env.get("VENUE_RUN_LAUNCH_TIMEOUT_S", "300"))
+    launch_budget_s = float(env.get("VENUE_RUN_LAUNCH_BUDGET_S", "900"))
     launch_started = time.monotonic()
     lr = None
     cstate = None

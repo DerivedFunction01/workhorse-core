@@ -1,117 +1,8 @@
 #!/usr/bin/env python3
-"""Writer-uniqueness component: one unified writer owns
-state mutation (contract 15 / plan §4.15, AC-14 invariant
-(b), static half), re-expressed as a registry gate leg.
-
-NOT gate.isolation (the test-isolation state hash) and
-not gate.importisolation (the import graph between
-surfaces): this component guards the write graph — where
-state bytes are allowed to be produced.
-
-The invariant: every state mutation rides
-pipeline/platform/writer.py's protocol — stage to a fresh
-sibling, flush + fsync, read back and compare, rename
-over, directory fsync — because a denial or failure at
-any stage must leave the target byte-identical. A second
-implementation of that protocol, or a direct write that
-bypasses it, re-opens exactly the torn-write failure the
-contract exists to close. The writer module itself is
-the one home and is never scanned.
-
-Two checks over a package's tracked Python sources, both
-AST-level:
-
-- truncate-write — a write-mode open(...) or a
-  write_text / write_bytes call whose target is a
-  state-shaped path, outside the writer and outside a
-  declared seam. State-shaped is derived from the tree's
-  own state homes: a path segment named var or state in
-  any literal of the target expression (the packages'
-  runtime state homes — the platform declaration names
-  var/ and state/ its real state homes, and every paths
-  spine derives its STATE_DIR the same way); a literal
-  ending in .jsonl (the append-only store logs — the
-  release record's releases.jsonl, the ledger stores);
-  or a reference to a state constant (STATE, STATE_DIR,
-  STATE_FILE, STORE_FILE, LEDGER_FILE, or any STATE_*
-  name — the spines' and stores' standing names for
-  their state paths). A target that is a bare name
-  resolves one level through a simple assignment in the
-  same scope. A write whose target is renamed over
-  another path in the same scope is staging, not a
-  truncate-write — the staged-write check judges it; a
-  target visibly derived as a temp (a tempfile origin,
-  or a .tmp / tmp- / .staging- / sched-tmp marker in its
-  literals) is likewise staging-shaped, never a
-  truncate-write.
-
-- duplicate-staged-write — a scope (one function, or a
-  module body) that both writes a target and renames
-  that same target over another path (os.replace /
-  os.rename, or the pathlib .replace / .rename form):
-  the stage + rename protocol re-implemented outside
-  the writer. When the scope also fsyncs, the copy is
-  the full protocol (duplicate-staged-write); without
-  an fsync it is a partial copy — stage + rename with
-  no durability step — and is reported as
-  partial-staged-write, the weaker and worse form.
-
-Declared seams: the EXCEPTIONS table below, in the
-paths-discipline declaration form ({"path": repo-relative
-path, "kind": reason}) — the portability registry's
-discipline in the paths leg's shape. A declared file's
-findings are reported as notes with their reason and
-never fail the leg. The registry discipline cuts both
-ways: reliance without declaration is an ordinary
-finding, and a declaration whose file — when its
-package's leg scans it — carries no matching pattern is
-itself a finding (stale-exception). The table's standing
-entries are the stores' documented standalone fallbacks:
-seams that delegate to the platform writer where the
-pipeline tree exists and perform the same protocol
-inline where a package runs outside it (the venue
-foundation states the form: the protocol, not the
-module, is the invariant there). An entry for a file
-outside the scanned package is not judged by that run.
-
-Findings name file + kind, never content.
-
-Known limits, stated plainly:
-
-- the scan is AST-level over direct forms. A write
-  mediated through a variable assigned in one scope and
-  written in another, a mode held in a variable, or a
-  staging split across functions (one writes the temp,
-  another renames it) is a flow pass's business, not
-  this leg's — the paths-discipline component's limit
-  form. The leg guards the direct forms, which are the
-  forms the consolidated trees use.
-- state-shapedness is judged from the target
-  expression's own literals and names; a state path
-  computed opaquely (a caller-supplied argument, a
-  config value) is not visible to the leg. The stores'
-  seams are pinned separately, by the platform suite's
-  writer census (the invariant's live-store half).
-- a file that does not parse yields no findings here;
-  it fails the legs that compile it.
-
-Repo form (the runner's repowriteruniqueness leg): the
-component evaluates over every tracked Python source in
-the tree by default — coverage is never declared. The
-exceptions are recorded once, in the gate package's repo
-leg declaration (repo-relative paths); the per-package
-leg declarations this component once read are retired.
-Opt-out exists only as those recorded exceptions, under
-the registry discipline both ways.
-
-Usage (module form, from the pipeline root):
-python3 -m gate.writeruniqueness [--root DIR]
-Exit: 0 = no undeclared findings; 1 = findings;
-2 = usage error. Standalone, the scanned package's
-writeruniqueness leg declaration (if any) adds its
-exceptions to the component table; under the runner,
-the leg's exceptions are passed in.
-"""
+"""Writer-uniqueness component: every state mutation
+rides the unified writer's staged protocol; a direct
+write to a state-shaped path, or the protocol
+re-implemented outside the writer, fails the leg."""
 import ast
 import json
 import os
@@ -125,11 +16,9 @@ from .linecap import (enumerate_files, enumerate_tracked_files,
 # platform package root for a standalone run there).
 WRITER_HOME = "pipeline/platform/writer.py"
 
-# The declared seams, in the paths-discipline form.
-# Add a path here only together with the seam it names:
-# a store whose writer delegates to the platform writer
-# in-tree and performs the same protocol inline only
-# where its package runs standalone, outside the tree.
+# Declared seams, in the paths-discipline form: add a path only
+# with the seam it names — a store delegating to the platform
+# writer in-tree, performing the protocol inline standalone.
 EXCEPTIONS = (
     {"path": "pipeline/venue/sync/lease/core/foundation.py",
      "kind": "standalone fallback seam — the venue lease "
@@ -270,8 +159,7 @@ def _scope_nodes(scope):
 def _assignments(nodes, base):
     """Simple name assignments over a scope's nodes,
     overlaid on the enclosing (module) map: one name, one
-    expression — the one-level resolution the shape tests
-    perform."""
+    expression — the one-level resolution the tests use."""
     found = dict(base)
     for node in nodes:
         if isinstance(node, ast.Assign) \
@@ -416,13 +304,8 @@ def _declared_files(relpath, exceptions):
 
 def evaluate(files, exceptions):
     """(rows, failures) over {repo-relative path: source
-    text}. Rows are every finding: (relpath, lineno, kind,
-    declared) with declared the exception's kind or None;
-    a stale-exception row carries lineno 0 and the
-    declaration's kind. Failures are the undeclared
-    findings plus the stale declarations, in the same
-    row shape. The writer module itself is the home and
-    is never scanned."""
+    text}; failures are the undeclared findings plus the
+    stale declarations. The writer home is never scanned."""
     exceptions = list(EXCEPTIONS) + list(exceptions)
     rows = []
     failures = []
@@ -470,12 +353,9 @@ def _is_python_source(rel, full):
 
 def scan(root, repo_root, exceptions=(), exclude=(),
          tracked=False):
-    """(rows, failures, scanned) over the Python sources
-    under root (a package dir, or the repo root for the
-    repo-scoped leg). exclude names repo-relative subtree
-    prefixes skipped entirely. tracked=True restricts the
-    population to tracked files (the repo leg's form: an
-    untracked staging file is not yet the tree's code)."""
+    """(rows, failures, scanned) over the Python sources under
+    root (exclude: skipped prefixes). tracked=True: tracked
+    files only — an untracked file is not yet the tree's code."""
     files = {}
     scanned = 0
     enumerate = enumerate_tracked_files if tracked \

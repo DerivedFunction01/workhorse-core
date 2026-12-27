@@ -1,27 +1,8 @@
 #!/usr/bin/env python3
-"""Venv bootstrap: one find_uv and one builder (plan §4.16).
-
-The per-repo init_venv.py files duplicated this logic and
-had already diverged (one hard-fails without uv, the other
-falls back to python3 -m venv). The builder is one
-implementation parameterized by per-package config:
-
-- root: the package root the venv belongs to.
-- venv_dir: where the venv lives (the config's location —
-  for workrecord, .venv under the package root, unchanged).
-- python_spec: the interpreter spec uv resolves — the
-  fleet's one pinned interpreter, 3.12, in every init.
-- requirements: the file installed into the venv, or None.
-- fallback: when uv is absent, build with python3 -m venv
-  and pip instead of failing (the attention form). The
-  default keeps the workbench form: a missing uv is a
-  launch-path error, reported, never repaired in place.
-
-uv is resolved by path, never a bare name in automation:
-PATH first (uv is absent from PATH in non-login shells on
-some machines), then the known per-user install locations
-— the astral installer location and the cargo location —
-so no single machine's uv location is hardcoded.
+"""Venv bootstrap: one find_uv and one builder,
+parameterized by per-package config. A missing uv is
+a launch-path error unless the config declares the
+venv fallback.
 """
 import shutil
 import subprocess

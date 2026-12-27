@@ -40,6 +40,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import importlib.util as _ilu
+_env_spec = _ilu.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env_home = _ilu.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
@@ -77,14 +81,14 @@ def _durable_colab_bin() -> Path:
     with the uv tool layout mirrored under it.
     COLAB_PLANT_HOME re-points the home (the test seam, and
     the form a relocated workspace takes)."""
-    root = os.environ.get("COLAB_PLANT_HOME")
+    root = env_home.get("COLAB_PLANT_HOME")
     home = (Path(root) if root else
             Path.home() / "workspace" / ".keys" / "colab-cli-plant")
     return home / "tools" / "google-colab-cli" / "bin" / "colab"
 
 
 def colab_bin() -> str:
-    env_bin = os.environ.get("COLAB_BIN")
+    env_bin = env_home.get("COLAB_BIN")
     if env_bin:
         return env_bin
     durable_bin = _durable_colab_bin()
@@ -106,7 +110,7 @@ def colab_bin() -> str:
 
 
 def colab_env() -> dict:
-    env = dict(os.environ)
+    env = dict(env_home.mapping())
     for key in ("NO_PROXY", "no_proxy"):
         suffix = "google.com,googleapis.com,googleusercontent.com,colab.dev"
         env[key] = f"{env[key]},{suffix}" if env.get(key) else suffix
@@ -118,14 +122,14 @@ def ssh_bin() -> str:
     The venue's target and identity resolve from the venue's
     instance config at call time (step 6's adapter), never from
     this funnel."""
-    return os.environ.get("LOCAL_VENUE_SSH_BIN") or shutil.which("ssh") or "ssh"
+    return env_home.get("LOCAL_VENUE_SSH_BIN") or shutil.which("ssh") or "ssh"
 
 
 def local_env() -> dict:
     """The local venue's call environment: the caller's own
     environment, unmodified — no egress-proxy suffixes (those
     are the Colab venue's measured requirement, not a default)."""
-    return dict(os.environ)
+    return dict(env_home.mapping())
 
 
 # --- Venue dispatch (S5, plan §7 V2) -------------------------------------------
@@ -197,7 +201,7 @@ def _var_dir() -> Path:
     # VENUE_RUNNER_VAR override, else this repo's var/. Mirrored
     # here so the funnel carries no lease import; the auth-required
     # marker is the only var/ state the guard touches.
-    return Path(os.environ.get("VENUE_RUNNER_VAR", REPO / "var"))
+    return Path(env_home.get("VENUE_RUNNER_VAR", REPO / "var"))
 
 
 def _token_bytes() -> bytes | None:
@@ -538,7 +542,7 @@ def colab(*args: str, timeout: int = 18000) -> subprocess.CompletedProcess:
       down, and every healthy ending refreshes that copy.
     Inert under COLAB_BIN: the test fakes are not credential flows."""
     cmd = [colab_bin(), "--auth", "oauth2", *args]
-    if os.environ.get("COLAB_BIN"):
+    if env_home.get("COLAB_BIN"):
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=colab_env())
     snapshot = _token_bytes()
     if not _token_valid(snapshot):

@@ -20,6 +20,11 @@ from wbcli.context import REPO_ROOT  # noqa: E402
 from wbcli.context import _doctor_mod  # noqa: E402
 from wbcli.context import _print  # noqa: E402
 from wbcli.context import _sweep_roots  # noqa: E402
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_workrecord_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 # Portability exception (gate component directive):
 # portability-exception: .plans/active.yaml — the harness's standing active-plan declaration file, the data contract of the activate verb documented below, not a reference to a specific plan
@@ -84,10 +89,10 @@ def cmd_doctor(args):
         print("wb doctor: clean")
     if args.post:
         own = load_manifest(REPO_ROOT / "workbench.yaml")
-        state_path = Path(os.environ.get(
+        state_path = Path(env.get(
             "WB_DOCTOR_STATE_PATH",
             REPO_ROOT / "state" / "doctor-findings.json"))
-        messages_db = Path(os.environ.get(
+        messages_db = Path(env.get(
             "WB_MESSAGES_DB_PATH",
             REPO_ROOT / "state" / "messages.db"))
         summary = doctor_mod.run_post(

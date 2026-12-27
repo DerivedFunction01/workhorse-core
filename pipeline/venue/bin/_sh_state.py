@@ -17,6 +17,10 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+_env_spec = _ilu.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = _ilu.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
@@ -29,7 +33,7 @@ REPO = _paths.REPO_RESOLVED
 
 
 def _var_dir() -> Path:
-    return Path(os.environ.get("VENUE_RUNNER_VAR", REPO / "var"))
+    return Path(env.get("VENUE_RUNNER_VAR", REPO / "var"))
 
 
 def _lease_module():
@@ -49,8 +53,8 @@ def resolve_session(flag: str | None) -> str | None:
     session."""
     if flag:
         return flag
-    if os.environ.get("COLAB_SH_SESSION"):
-        return os.environ["COLAB_SH_SESSION"]
+    if env.get("COLAB_SH_SESSION"):
+        return env.require("COLAB_SH_SESSION")
     try:
         rec = _lease_module().load_record(REPO)
     except Exception:  # noqa: BLE001

@@ -72,6 +72,7 @@ import os
 import time
 
 from .foundation import transfer
+from ... import env
 
 # The per-file wall budget's default: a healthy file
 # crosses in well under a minute even with slow execs
@@ -85,7 +86,7 @@ UPLOAD_BUDGET_S = 600
 
 
 def upload_budget_s() -> float:
-    return float(os.environ.get("VENUE_RUN_UPLOAD_BUDGET_S", str(UPLOAD_BUDGET_S)))
+    return float(env.get("VENUE_RUN_UPLOAD_BUDGET_S", str(UPLOAD_BUDGET_S)))
 
 
 # The verify probe's phase sub-budget, inside the file's
@@ -100,7 +101,7 @@ PROBE_PHASE_BUDGET_S = 120
 
 
 def probe_phase_budget_s() -> float:
-    return float(os.environ.get("VENUE_RUN_PROBE_BUDGET_S", str(PROBE_PHASE_BUDGET_S)))
+    return float(env.get("VENUE_RUN_PROBE_BUDGET_S", str(PROBE_PHASE_BUDGET_S)))
 
 
 def upload_attempt_timeout_s(window_elapsed_s: float, base_timeout_s: float) -> float:
@@ -141,7 +142,7 @@ RUN_DIR_PHASE_BUDGET_S = 120
 
 
 def run_dir_phase_budget_s() -> float:
-    return float(os.environ.get("VENUE_RUN_DIR_BUDGET_S", str(RUN_DIR_PHASE_BUDGET_S)))
+    return float(env.get("VENUE_RUN_DIR_BUDGET_S", str(RUN_DIR_PHASE_BUDGET_S)))
 
 
 def run_dir_attempt_timeout_s(phase_elapsed_s: float, base_timeout_s: float) -> float:
@@ -196,7 +197,7 @@ def degraded_gate(session: str, dest_name: str) -> "str | None":
         return None
     if not detail.get("degraded"):
         return None
-    wait = float(os.environ.get("VENUE_RUN_DEGRADED_WAIT_S", "30"))
+    wait = float(env.get("VENUE_RUN_DEGRADED_WAIT_S", "30"))
     if wait > 0:
         time.sleep(wait)
     try:

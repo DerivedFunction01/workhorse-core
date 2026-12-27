@@ -83,6 +83,7 @@ import os
 import time
 
 from .foundation import now
+from ... import env
 
 # The /ops client's two transport faces, as its
 # perform() publishes them in the WriterError detail.
@@ -157,8 +158,8 @@ class LaunchBeat:
         beat_failure face and the daemon log — never
         raised. A non-transient failure raises
         unchanged, and a success clears the face."""
-        attempts = _attempts(os.environ)
-        retry_s = _retry_s(os.environ)
+        attempts = _attempts(env.mapping())
+        retry_s = _retry_s(env.mapping())
         for attempt in range(attempts):
             try:
                 self._save(self._rec)

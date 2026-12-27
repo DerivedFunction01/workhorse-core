@@ -25,8 +25,9 @@ from pathlib import Path
 from lib.util import fan_out, now_iso, parse_iso
 
 from .diffs.git_plumbing import _label
+from .. import env
 
-_GIT_ENV = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
+_GIT_ENV = {**env.mapping(), "GIT_OPTIONAL_LOCKS": "0"}
 
 # Directories the census never descends into, matched as
 # fnmatch patterns against each path segment (".venv*"

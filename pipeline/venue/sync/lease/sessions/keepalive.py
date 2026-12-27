@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from ..core import foundation
 from . import sessions, health
+from .... import env
 
 # The heartbeat read is deliberately short-bounded: the file
 # channel can stall indefinitely, so a stall degrades the age to
@@ -71,8 +72,8 @@ def ensure_keepalive(colab, repo: Path, session: str) -> dict:
         return {"keepalive": "launch-failed", "stage": "upload"}
     launcher = foundation.var_dir(repo) / "launch-keepalive.py"
     launcher.parent.mkdir(parents=True, exist_ok=True)
-    max_cycles = os.environ.get("KEEPALIVE_MAX_CYCLES", "0")
-    interval = os.environ.get("KEEPALIVE_INTERVAL_SECONDS", str(cfg.get("interval_seconds", 60)))
+    max_cycles = env.get("KEEPALIVE_MAX_CYCLES", "0")
+    interval = env.get("KEEPALIVE_INTERVAL_SECONDS", str(cfg.get("interval_seconds", 60)))
     foundation.staged_write(launcher, (
         "import os, subprocess\n"
         "env = dict(os.environ)\n"

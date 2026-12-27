@@ -594,6 +594,39 @@
    "name": "repo living dates"
   },
   {
+   "leg": "proselength",
+   "name": "repo prose length (docstring and comment caps against the shrink-only register at pipeline/gate/prose-baseline.json; a registered face moves only by restating the register in the change that moves it)",
+   "register": "pipeline/gate/prose-baseline.json"
+  },
+  {
+   "exceptions": [
+    {
+     "kind": "remote-executed payload: snippet code runs on the venue under its own conventions, shipped without the repo tree; the env home cannot ride it",
+     "path": "pipeline/venue/adapters/colab/snippets/**"
+    },
+    {
+     "kind": "remote-executed payload: job payload code runs on the venue under its own conventions, shipped without the repo tree; the env home cannot ride it",
+     "path": "pipeline/venue/adapters/colab/jobs/**"
+    }
+   ],
+   "homes": [
+    "env.py",
+    "apps/scheduler/env.py",
+    "apps/workbench/env.py",
+    "pipeline/env.py",
+    "pipeline/attention/settings.py",
+    "pipeline/dispatch/env.py",
+    "pipeline/gate/env.py",
+    "pipeline/platform/env.py",
+    "pipeline/scheduling/env.py",
+    "pipeline/venue/env.py",
+    "pipeline/workrecord/env.py",
+    "skills/ppt_design/env.py"
+   ],
+   "leg": "envseam",
+   "name": "repo env seam (environment access in production Python only inside the declared env homes)"
+  },
+  {
    "fail_on_denylist": "required",
    "leg": "rootportability",
    "name": "root portability coverage"

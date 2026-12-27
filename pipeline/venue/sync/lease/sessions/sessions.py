@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 from ..core import foundation, callers, records
+from .... import env as env_home
 
 # --- Generated session names ----------------------------------------------------
 # Local why: names are never reused, so a claims-journal attribution
@@ -250,7 +251,7 @@ def _run_unassign_replay(endpoint: str) -> bool:
     server-side read before reporting the stop."""
     try:
         venv_py = Path.home() / ".local" / "share" / "uv" / "tools" / "google-colab-cli" / "bin" / "python"
-        env = dict(os.environ)
+        env = dict(env_home.mapping())
         env["UNASSIGN_ENDPOINT"] = endpoint
         for key in ("NO_PROXY", "no_proxy"):
             suffix = "google.com,googleapis.com,googleusercontent.com,colab.dev"
@@ -490,7 +491,7 @@ def _run_cli_script(script: str, extra_env: dict, timeout: int = 120) -> subproc
     interpreter call itself failed; the caller reads the
     result, never an exception."""
     venv_py = Path.home() / ".local" / "share" / "uv" / "tools" / "google-colab-cli" / "bin" / "python"
-    env = dict(os.environ)
+    env = dict(env_home.mapping())
     env.update(extra_env)
     for key in ("NO_PROXY", "no_proxy"):
         suffix = "google.com,googleapis.com,googleusercontent.com,colab.dev"

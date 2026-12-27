@@ -14,6 +14,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from . import paths as _paths
+from .. import env
 
 
 def now_iso(timespec=None) -> str:
@@ -89,7 +90,7 @@ def platform_temp_roots() -> set:
     answer would then change with whatever last wrote
     the variable)."""
     roots = set()
-    for candidate in (os.environ.get("TMPDIR"),
+    for candidate in (env.get("TMPDIR"),
                       tempfile.gettempdir(),
                       "/tmp", "/var/tmp", "/usr/tmp"):
         if candidate:
@@ -106,7 +107,7 @@ def temp_roots() -> set:
     itself sits under a platform temp root is skipped:
     it is a run's own scratch dir, not a root."""
     roots = platform_temp_roots()
-    for item in os.environ.get(
+    for item in env.get(
             "WB_TMP_ROOT", "").split(os.pathsep):
         if not item:
             continue

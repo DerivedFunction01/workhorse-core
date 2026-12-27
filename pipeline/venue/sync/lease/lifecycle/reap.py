@@ -11,6 +11,7 @@ from ..access import access, grants
 from ..sessions import sessions, keepalive, renewal, identity
 from ..state import listeners, orphans
 from . import lifecycle, local_venue
+from .... import env
 
 # --- Cycle budget ---------------------------------------------------------------
 # Local why: the hook bounds a reap pass at 420 s and kills the
@@ -35,7 +36,7 @@ _REAP_BUDGET_DEFAULT_S = 300.0
 
 
 def _budget_s() -> float:
-    raw = os.environ.get("VENUE_LEASE_REAP_BUDGET_S")
+    raw = env.get("VENUE_LEASE_REAP_BUDGET_S")
     try:
         return float(raw) if raw else _REAP_BUDGET_DEFAULT_S
     except ValueError:

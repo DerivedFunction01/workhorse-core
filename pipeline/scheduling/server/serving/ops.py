@@ -62,6 +62,7 @@ import threading
 
 from .. import paths as _paths
 from ..firing.executor import TailBuffer, _pump
+from ... import env as env_home
 
 DEFAULT_TIMEOUT_SECS = 120
 MAX_TIMEOUT_SECS = 600
@@ -209,7 +210,7 @@ def _exec_env(values):
     nothing. Strict checking stays on; no trust-on-first-use.
     Callers pass nothing: the machine assumption lives here,
     in the untracked live config, never in tracked code."""
-    env = dict(os.environ)
+    env = dict(env_home.mapping())
     identity = values.get("git_ssh_identity_file")
     known_hosts = values.get("git_ssh_known_hosts_file")
     if identity and known_hosts:

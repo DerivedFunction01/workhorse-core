@@ -26,6 +26,7 @@ from .upload_window import (
     probe_phase_budget_s,
     upload_attempt_timeout_s,
 )
+from ... import env
 
 # The plain upload's timeout, size-scaled (improvement
 # commissioned from a fleet datum: in a dead
@@ -48,7 +49,7 @@ def _upload_timeout_s(size_bytes: int) -> int:
     # The floor is env-tunable for the reason the probe's
     # timeout is (VENUE_RUN_PROBE_TIMEOUT_S precedent): tests
     # shrink it to watch a dead channel confess quickly.
-    floor = int(os.environ.get("VENUE_RUN_UPLOAD_FLOOR_S", str(UPLOAD_TIMEOUT_FLOOR_S)))
+    floor = int(env.get("VENUE_RUN_UPLOAD_FLOOR_S", str(UPLOAD_TIMEOUT_FLOOR_S)))
     scaled = size_bytes // UPLOAD_ASSUMED_MIN_BPS
     return max(floor, min(UPLOAD_TIMEOUT_CAP_S, scaled))
 
@@ -88,9 +89,9 @@ def probe_slot(session, probe, dest_name, expected_size, expected_sha, window_st
     # The timeout is env-tunable for the reason the poll
     # loop's is: tests shrink it (VENUE_RUN_POLL_TIMEOUT_S
     # precedent).
-    probe_timeout = int(os.environ.get("VENUE_RUN_PROBE_TIMEOUT_S", "300"))
-    probe_attempts = int(os.environ.get("VENUE_RUN_PROBE_ATTEMPTS", "3"))
-    probe_backoff = float(os.environ.get("VENUE_RUN_PROBE_BACKOFF_S", "10"))
+    probe_timeout = int(env.get("VENUE_RUN_PROBE_TIMEOUT_S", "300"))
+    probe_attempts = int(env.get("VENUE_RUN_PROBE_ATTEMPTS", "3"))
+    probe_backoff = float(env.get("VENUE_RUN_PROBE_BACKOFF_S", "10"))
     phase_budget_s = probe_phase_budget_s()
     probe_started = time.monotonic()
     stall_error = f"upload verify timed out for {dest_name}"
@@ -154,8 +155,8 @@ def upload_with_retries(session, src, slot, dest_name, size_bytes, window_starte
     (phase: upload); (None, "") when an attempt lands.
     Journals nothing — the caller records the outcome
     once."""
-    upload_attempts = int(os.environ.get("VENUE_RUN_UPLOAD_ATTEMPTS", "3"))
-    upload_backoff = float(os.environ.get("VENUE_RUN_UPLOAD_BACKOFF_S", "5"))
+    upload_attempts = int(env.get("VENUE_RUN_UPLOAD_ATTEMPTS", "3"))
+    upload_backoff = float(env.get("VENUE_RUN_UPLOAD_BACKOFF_S", "5"))
     error: str | None = None
     detail = dest_name
     for attempt in range(1, max(1, upload_attempts) + 1):

@@ -18,6 +18,10 @@ falls back to the original one-level-up derivations, which is
 what a standalone copy's script always resolved.
 """
 import os
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 OPS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -55,7 +59,7 @@ if _MEGA_ROOT is not None:
 else:
     WORKSPACE_ROOT = os.path.dirname(REPO_ROOT)
 # The server's exported workspace anchor wins when present.
-WORKSPACE_ROOT = os.environ.get("SCHEDULER_WORKSPACE", WORKSPACE_ROOT)
+WORKSPACE_ROOT = env.get("SCHEDULER_WORKSPACE", WORKSPACE_ROOT)
 USER_HOME_DIR = os.path.dirname(WORKSPACE_ROOT)
 
 STATE_DIR = os.path.join(REPO_ROOT, "state")

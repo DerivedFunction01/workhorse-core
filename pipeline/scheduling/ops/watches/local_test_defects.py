@@ -61,6 +61,10 @@ import json
 import os
 import sys
 from datetime import datetime, timezone
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 ITEM_HANDLE = "main"
 ITEM_SOURCE_PREFIX = "local-test-watch-"
@@ -222,7 +226,7 @@ def attention_store_path(scheduling_root):
     attention.db). The env seam's name predates the
     fold; what it names is the store file, in whichever
     form stands there."""
-    env = os.environ.get(ATTENTION_STATE_ENV)
+    env = env_home.get(ATTENTION_STATE_ENV)
     if env:
         return env
     pipeline_root = os.path.dirname(scheduling_root)

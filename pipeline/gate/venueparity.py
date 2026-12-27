@@ -1,33 +1,8 @@
 #!/usr/bin/env python3
-"""Venue-parity diff component: a change that touches a
+"""Venue-parity diff component: a change touching a
 registered venue-kind surface file must carry its
-parity accounting in the same change — the register
-(pipeline/venue/tests/guards/venue_parity_register.json)
-is itself in the change set.
-
-Why: the parity guard (the venue package's own
-scanner) verifies a frozen census — its probes pass on
-the tree as it stands, but a feature landing on one
-venue kind after the census has no row and nothing
-watches for it, so work drifts onto one kind exactly
-as the owner's parity ruling foresaw. This leg is the
-diff-facing half: it does not judge what the
-accounting says (the register's rows and the guard's
-probes do that); it requires that the accounting
-EXISTS in the same change as the surface change it
-accounts for. A landing that classifies its change
-in the register — both, intrinsic-exception, or a
-named known-gap — passes; a silent one-sided landing
-fails here, naming the surface files it touched.
-
-The change set is the change the gate is judging:
-the tree's diff against HEAD plus untracked files;
-when that is empty (a clean tree — the gate-job clone
-form, where the tree IS the landed candidate), the
-set is HEAD's own commit diff. The register declares
-the surface set (surface_files, venue-relative); the
-venue guard pins that set against the tree, so the
-two scanners cannot drift apart.
+parity register in the same change. Fails on a silent
+one-sided landing, naming the surface files touched.
 """
 
 from __future__ import annotations
@@ -41,12 +16,9 @@ VENUE_PREFIX = "pipeline/venue/"
 
 
 def evaluate(changed, surface_files, register_rel=REGISTER_REL):
-    """The pure verdict: (rows, failures) over a change
-    set. `changed` and the register path are
-    repo-relative; `surface_files` are the register's
-    venue-relative entries. A failure names every
-    surface file the change touched without the
-    register riding in the same change."""
+    """The pure verdict: (rows, failures) over a change set;
+    a failure names every surface file the change touched
+    without the register riding in the same change."""
     surface = {VENUE_PREFIX + entry for entry in surface_files}
     touched = sorted(path for path in changed if path in surface)
     rows = [(path, "surface" if path in surface else "other")
@@ -89,13 +61,9 @@ def change_set(root):
 
 
 def scan(root, start, exceptions, tracked=False):
-    """The leg's scan over the repo at `root`: reads the
-    register's declared surface set and judges the
-    change set against it. A tree with no register (the
-    leg runs only where the venue package lives) is out
-    of the population. `start`/`exceptions`/`tracked`
-    ride the shared leg signature; the rule admits no
-    exceptions."""
+    """The leg's scan over the repo at `root`; a tree with no
+    register is out of the population. `start`, `exceptions`,
+    and `tracked` ride the shared leg signature; no exceptions."""
     register_path = Path(root) / REGISTER_REL
     if not register_path.is_file():
         return [], [], 0

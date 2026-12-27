@@ -1,0 +1,4884 @@
+{
+ "apps/runner/frontend/scripts/check-truncation.mjs": {
+  "script-block": 41,
+  "script-run": 7
+ },
+ "apps/runner/frontend/scripts/smoke-adapter.mjs": {
+  "script-head": 8,
+  "script-run": 5
+ },
+ "apps/runner/frontend/scripts/smoke-api-base.mjs": {
+  "script-head": 23,
+  "script-run": 5
+ },
+ "apps/runner/frontend/scripts/smoke-live.mjs": {
+  "script-head": 18,
+  "script-run": 5
+ },
+ "apps/runner/frontend/scripts/smoke-relay.mjs": {
+  "script-head": 27,
+  "script-run": 11
+ },
+ "apps/runner/frontend/scripts/validate-mocks.mjs": {
+  "script-head": 17,
+  "script-run": 13
+ },
+ "apps/runner/frontend/src/App.tsx": {
+  "script-block": 5,
+  "script-run": 6
+ },
+ "apps/runner/frontend/src/components/ui.tsx": {
+  "script-block": 9,
+  "script-head": 11
+ },
+ "apps/runner/frontend/src/integration.tsx": {
+  "script-head": 15
+ },
+ "apps/runner/frontend/src/venue/adapter.ts": {
+  "script-head": 21
+ },
+ "apps/runner/frontend/src/venue/adapter/card.ts": {
+  "script-block": 9,
+  "script-head": 12
+ },
+ "apps/runner/frontend/src/venue/adapter/catalog.ts": {
+  "script-block": 5,
+  "script-head": 5
+ },
+ "apps/runner/frontend/src/venue/adapter/interface.ts": {
+  "script-block": 4
+ },
+ "apps/runner/frontend/src/venue/adapter/mock-projections.ts": {
+  "script-block": 12,
+  "script-head": 7,
+  "script-run": 5
+ },
+ "apps/runner/frontend/src/venue/adapter/mock-seed.ts": {
+  "script-block": 7,
+  "script-run": 6
+ },
+ "apps/runner/frontend/src/venue/adapter/mock.ts": {
+  "script-block": 8,
+  "script-head": 6,
+  "script-run": 5
+ },
+ "apps/runner/frontend/src/venue/index.ts": {
+  "script-block": 7,
+  "script-run": 25
+ },
+ "apps/runner/frontend/src/venue/live-adapter.ts": {
+  "script-head": 6
+ },
+ "apps/runner/frontend/src/venue/live-adapter/adapter.ts": {
+  "script-block": 9,
+  "script-head": 26,
+  "script-run": 4
+ },
+ "apps/runner/frontend/src/venue/live-adapter/events.ts": {
+  "script-block": 4
+ },
+ "apps/runner/frontend/src/venue/live-adapter/helpers.ts": {
+  "script-block": 4
+ },
+ "apps/runner/frontend/src/venue/live-adapter/projections.ts": {
+  "script-block": 8,
+  "script-head": 6,
+  "script-run": 5
+ },
+ "apps/runner/frontend/src/venue/live-adapter/served.ts": {
+  "script-block": 7,
+  "script-head": 5
+ },
+ "apps/runner/frontend/src/venue/relay-adapter.ts": {
+  "script-block": 8,
+  "script-head": 27,
+  "script-run": 4
+ },
+ "apps/runner/frontend/src/venue/types.ts": {
+  "script-block": 10,
+  "script-head": 5
+ },
+ "apps/runner/frontend/src/views/AccessView.tsx": {
+  "script-block": 9
+ },
+ "apps/runner/frontend/src/views/BudgetView.tsx": {
+  "script-block": 7
+ },
+ "apps/runner/frontend/src/views/EventsView.tsx": {
+  "script-block": 11,
+  "script-run": 4
+ },
+ "apps/runner/frontend/src/views/GrantCard.tsx": {
+  "script-block": 8
+ },
+ "apps/runner/frontend/src/views/LeaseDetailView.tsx": {
+  "script-block": 6
+ },
+ "apps/runner/frontend/src/views/LeasesView.tsx": {
+  "script-block": 8
+ },
+ "apps/runner/frontend/src/views/NewLeaseView.tsx": {
+  "script-block": 9,
+  "script-run": 5
+ },
+ "apps/runner/frontend/src/views/OrphansView.tsx": {
+  "script-block": 19
+ },
+ "apps/runner/frontend/vite.config.ts": {
+  "script-run": 9
+ },
+ "apps/runner/frontend/vite.integration.config.ts": {
+  "script-run": 6
+ },
+ "apps/scheduler/frontend/scripts/smoke-api-base.mjs": {
+  "script-head": 22,
+  "script-run": 5
+ },
+ "apps/scheduler/frontend/src/App.tsx": {
+  "script-block": 5,
+  "script-run": 8
+ },
+ "apps/scheduler/frontend/src/Preview.tsx": {
+  "script-block": 6,
+  "script-head": 5,
+  "script-run": 4
+ },
+ "apps/scheduler/frontend/src/api.ts": {
+  "script-block": 13,
+  "script-head": 27
+ },
+ "apps/scheduler/frontend/src/components/ConfigGroup.tsx": {
+  "script-head": 10,
+  "script-run": 11
+ },
+ "apps/scheduler/frontend/src/components/ui.tsx": {
+  "script-block": 7,
+  "script-head": 10,
+  "script-run": 11
+ },
+ "apps/scheduler/frontend/src/contract-data.ts": {
+  "script-head": 28,
+  "script-run": 7
+ },
+ "apps/scheduler/frontend/src/format.ts": {
+  "script-block": 6
+ },
+ "apps/scheduler/frontend/src/integration.tsx": {
+  "script-head": 37,
+  "script-run": 9
+ },
+ "apps/scheduler/frontend/src/live/live-adapter.ts": {
+  "script-block": 14,
+  "script-head": 38,
+  "script-run": 6
+ },
+ "apps/scheduler/frontend/src/live/relay.ts": {
+  "script-block": 4,
+  "script-head": 26
+ },
+ "apps/scheduler/frontend/src/mock/mock-adapter.ts": {
+  "script-head": 12,
+  "script-run": 6
+ },
+ "apps/scheduler/frontend/src/mock/mock-config.ts": {
+  "script-head": 9,
+  "script-run": 4
+ },
+ "apps/scheduler/frontend/src/mock/mock-views.ts": {
+  "script-block": 5,
+  "script-head": 5,
+  "script-run": 6
+ },
+ "apps/scheduler/frontend/src/mock/seeds.ts": {
+  "script-head": 10,
+  "script-run": 11
+ },
+ "apps/scheduler/frontend/src/types.ts": {
+  "script-block": 10,
+  "script-head": 10,
+  "script-run": 7
+ },
+ "apps/scheduler/frontend/src/views/BuiltInDetail.tsx": {
+  "script-head": 14,
+  "script-run": 6
+ },
+ "apps/scheduler/frontend/src/views/JobDetail.tsx": {
+  "script-block": 7,
+  "script-run": 4
+ },
+ "apps/scheduler/frontend/src/views/Jobs.tsx": {
+  "script-head": 15
+ },
+ "apps/scheduler/frontend/src/views/Ledger.tsx": {
+  "script-run": 6
+ },
+ "apps/scheduler/frontend/src/views/Overview.tsx": {
+  "script-run": 6
+ },
+ "apps/scheduler/frontend/src/views/Pings.tsx": {
+  "script-run": 5
+ },
+ "apps/scheduler/frontend/tools/check-live.ts": {
+  "script-run": 24
+ },
+ "apps/scheduler/frontend/tools/check-schemas.ts": {
+  "script-run": 18
+ },
+ "apps/scheduler/frontend/tools/check-truncation.mjs": {
+  "script-block": 41,
+  "script-run": 7
+ },
+ "apps/scheduler/frontend/tools/exercise-harness.ts": {
+  "script-head": 7
+ },
+ "apps/scheduler/frontend/tools/exercise-phone.ts": {
+  "script-head": 11,
+  "script-run": 11
+ },
+ "apps/scheduler/frontend/tools/exercise-ui.tsx": {
+  "script-run": 8
+ },
+ "apps/scheduler/frontend/tools/gen-seeds.py": {
+  "comment": 5,
+  "def": 4,
+  "module": 23
+ },
+ "apps/scheduler/frontend/tools/live/diff_served.py": {
+  "comment": 4,
+  "module": 27
+ },
+ "apps/scheduler/frontend/tools/live/dump_served.py": {
+  "comment": 5,
+  "module": 23
+ },
+ "apps/scheduler/frontend/vite.config.ts": {
+  "script-run": 7
+ },
+ "apps/scheduler/frontend/vite.integration.config.ts": {
+  "script-run": 5
+ },
+ "apps/workbench/frontend/scripts/check-truncation.mjs": {
+  "script-block": 41,
+  "script-run": 7
+ },
+ "apps/workbench/frontend/scripts/fixture_feeds.py": {
+  "module": 6
+ },
+ "apps/workbench/frontend/scripts/phone-stub.ts": {
+  "script-head": 5
+ },
+ "apps/workbench/frontend/scripts/render-harness-phone.tsx": {
+  "script-head": 17
+ },
+ "apps/workbench/frontend/scripts/render-math-harness.tsx": {
+  "script-head": 7
+ },
+ "apps/workbench/frontend/scripts/render-math-proof.mjs": {
+  "script-head": 9
+ },
+ "apps/workbench/frontend/scripts/render-smoke.mjs": {
+  "script-head": 9,
+  "script-run": 4
+ },
+ "apps/workbench/frontend/scripts/validate-live.mjs": {
+  "script-head": 33,
+  "script-run": 12
+ },
+ "apps/workbench/frontend/scripts/validate-mocks.mjs": {
+  "script-head": 24,
+  "script-run": 5
+ },
+ "apps/workbench/frontend/scripts/validate-relay.mjs": {
+  "script-head": 31,
+  "script-run": 5
+ },
+ "apps/workbench/frontend/src/App.tsx": {
+  "script-run": 6
+ },
+ "apps/workbench/frontend/src/components/PlanReader.tsx": {
+  "script-run": 12
+ },
+ "apps/workbench/frontend/src/components/Shell.tsx": {
+  "script-run": 25
+ },
+ "apps/workbench/frontend/src/components/StatusPost.tsx": {
+  "script-block": 6,
+  "script-run": 7
+ },
+ "apps/workbench/frontend/src/components/ui.tsx": {
+  "script-block": 6,
+  "script-run": 5
+ },
+ "apps/workbench/frontend/src/embedded.tsx": {
+  "script-head": 20
+ },
+ "apps/workbench/frontend/src/integration.tsx": {
+  "script-head": 38,
+  "script-run": 5
+ },
+ "apps/workbench/frontend/src/lib/arming.ts": {
+  "script-block": 6,
+  "script-head": 8
+ },
+ "apps/workbench/frontend/src/lib/datasetSql.ts": {
+  "script-head": 14
+ },
+ "apps/workbench/frontend/src/lib/diffModel.ts": {
+  "script-block": 6,
+  "script-head": 6
+ },
+ "apps/workbench/frontend/src/lib/feeds.ts": {
+  "script-block": 6,
+  "script-head": 18,
+  "script-run": 5
+ },
+ "apps/workbench/frontend/src/lib/lineDiff.ts": {
+  "script-head": 6
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter.ts": {
+  "script-block": 11,
+  "script-head": 55,
+  "script-run": 6
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/datasets.ts": {
+  "script-run": 8
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/documents.ts": {
+  "script-block": 8
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/entryMutations.ts": {
+  "script-run": 6
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/goals.ts": {
+  "script-run": 6
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/host.ts": {
+  "script-head": 5
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/messageProjection.ts": {
+  "script-run": 4
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/panels.ts": {
+  "script-run": 10
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/plans.ts": {
+  "script-run": 15
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/repoFiles.ts": {
+  "script-block": 6,
+  "script-run": 7
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/state.ts": {
+  "script-run": 10
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/taskManager.ts": {
+  "script-head": 8
+ },
+ "apps/workbench/frontend/src/lib/liveAdapter/todoMutations.ts": {
+  "script-run": 5
+ },
+ "apps/workbench/frontend/src/lib/mockAdapter.ts": {
+  "script-head": 16
+ },
+ "apps/workbench/frontend/src/lib/mockAdapter/datasets.ts": {
+  "script-head": 5
+ },
+ "apps/workbench/frontend/src/lib/mockAdapter/goals.ts": {
+  "script-run": 5
+ },
+ "apps/workbench/frontend/src/lib/mockAdapter/helpers.ts": {
+  "script-block": 7
+ },
+ "apps/workbench/frontend/src/lib/mockAdapter/host.ts": {
+  "script-head": 5
+ },
+ "apps/workbench/frontend/src/lib/mockAdapter/reads.ts": {
+  "script-block": 8
+ },
+ "apps/workbench/frontend/src/lib/mockAdapter/todoMutations.ts": {
+  "script-run": 4
+ },
+ "apps/workbench/frontend/src/lib/seam.ts": {
+  "script-block": 10,
+  "script-head": 11
+ },
+ "apps/workbench/frontend/src/lib/seed.ts": {
+  "script-block": 6,
+  "script-head": 12
+ },
+ "apps/workbench/frontend/src/lib/seed/goals.ts": {
+  "script-run": 5
+ },
+ "apps/workbench/frontend/src/lib/segmentFixture.ts": {
+  "script-block": 5,
+  "script-head": 10
+ },
+ "apps/workbench/frontend/src/lib/store.tsx": {
+  "script-run": 22
+ },
+ "apps/workbench/frontend/src/lib/transport.ts": {
+  "script-block": 5,
+  "script-head": 36,
+  "script-run": 12
+ },
+ "apps/workbench/frontend/src/lib/types.ts": {
+  "script-block": 8,
+  "script-head": 8
+ },
+ "apps/workbench/frontend/src/sections/Board.tsx": {
+  "script-run": 6
+ },
+ "apps/workbench/frontend/src/sections/DatasetView.tsx": {
+  "script-run": 7
+ },
+ "apps/workbench/frontend/src/sections/Editor.tsx": {
+  "script-run": 7
+ },
+ "apps/workbench/frontend/src/sections/Entries.tsx": {
+  "script-block": 7,
+  "script-run": 4
+ },
+ "apps/workbench/frontend/src/sections/Explorer.tsx": {
+  "script-block": 5,
+  "script-run": 6
+ },
+ "apps/workbench/frontend/src/sections/Goals.tsx": {
+  "script-block": 4,
+  "script-run": 7
+ },
+ "apps/workbench/frontend/src/sections/Inbox.tsx": {
+  "script-block": 6,
+  "script-run": 5
+ },
+ "apps/workbench/frontend/src/sections/MessageThreads.tsx": {
+  "script-run": 8
+ },
+ "apps/workbench/frontend/src/sections/Mockups.tsx": {
+  "script-block": 12,
+  "script-run": 7
+ },
+ "apps/workbench/frontend/src/sections/Overview.tsx": {
+  "script-run": 9
+ },
+ "apps/workbench/frontend/src/sections/Plans.tsx": {
+  "script-block": 8,
+  "script-run": 5
+ },
+ "apps/workbench/frontend/src/sections/Repos.tsx": {
+  "script-run": 6
+ },
+ "apps/workbench/frontend/src/sections/SegmentBlocks.tsx": {
+  "script-run": 7
+ },
+ "apps/workbench/frontend/src/sections/Settings.tsx": {
+  "script-run": 8
+ },
+ "apps/workbench/frontend/src/sections/TaskManager.tsx": {
+  "script-run": 8
+ },
+ "apps/workbench/frontend/src/sections/Todos.tsx": {
+  "script-run": 6
+ },
+ "apps/workbench/frontend/vite.config.ts": {
+  "script-run": 5
+ },
+ "apps/workbench/frontend/vite.integration.config.ts": {
+  "script-run": 9
+ },
+ "artifact/client/build.mjs": {
+  "script-head": 41,
+  "script-run": 10
+ },
+ "artifact/client/fake/fake-server.mjs": {
+  "script-head": 18
+ },
+ "artifact/client/fake/proof.mjs": {
+  "script-head": 19
+ },
+ "artifact/client/parity-check.mjs": {
+  "script-block": 11,
+  "script-head": 47,
+  "script-run": 7
+ },
+ "artifact/client/src/App.tsx": {
+  "script-block": 13,
+  "script-head": 37,
+  "script-run": 13
+ },
+ "artifact/client/src/lib/actions.ts": {
+  "script-head": 19,
+  "script-run": 6
+ },
+ "artifact/client/src/lib/appearance.ts": {
+  "script-block": 10,
+  "script-head": 21
+ },
+ "artifact/client/src/lib/router.tsx": {
+  "script-block": 8,
+  "script-head": 30
+ },
+ "artifact/client/src/lib/view-contract.ts": {
+  "script-block": 11,
+  "script-head": 7
+ },
+ "artifact/client/src/main.tsx": {
+  "script-head": 11,
+  "script-run": 5
+ },
+ "artifact/client/src/shell/Launcher.tsx": {
+  "script-block": 5,
+  "script-head": 19
+ },
+ "artifact/client/src/shell/PresenceControl.tsx": {
+  "script-head": 16
+ },
+ "artifact/client/src/shell/Settings.tsx": {
+  "script-block": 5,
+  "script-head": 16
+ },
+ "artifact/client/src/shell/apps.tsx": {
+  "script-head": 8
+ },
+ "artifact/client/src/views/attention/digest.tsx": {
+  "script-head": 5,
+  "script-run": 6
+ },
+ "artifact/client/src/views/attention/handlers.tsx": {
+  "script-block": 10,
+  "script-head": 15
+ },
+ "artifact/client/src/views/attention/index.tsx": {
+  "script-head": 26,
+  "script-run": 6
+ },
+ "artifact/client/src/views/attention/item-card.tsx": {
+  "script-block": 7,
+  "script-head": 18
+ },
+ "artifact/client/src/views/attention/meta.ts": {
+  "script-head": 16
+ },
+ "artifact/client/src/views/attention/model.ts": {
+  "script-block": 4,
+  "script-head": 9
+ },
+ "artifact/client/src/views/attention/presence.ts": {
+  "script-block": 11,
+  "script-head": 8,
+  "script-run": 8
+ },
+ "artifact/client/src/views/attention/registries.tsx": {
+  "script-block": 8,
+  "script-head": 8
+ },
+ "artifact/client/src/views/attention/rule-drawer.tsx": {
+  "script-head": 8
+ },
+ "artifact/client/src/views/attention/rules.tsx": {
+  "script-block": 7
+ },
+ "artifact/client/src/views/attention/settings-sections.tsx": {
+  "script-block": 9,
+  "script-head": 26,
+  "script-run": 17
+ },
+ "artifact/client/src/views/attention/today.tsx": {
+  "script-head": 16,
+  "script-run": 8
+ },
+ "artifact/client/src/views/attention/transport.ts": {
+  "script-block": 5,
+  "script-head": 17
+ },
+ "artifact/client/src/views/attention/ui.tsx": {
+  "script-block": 5,
+  "script-head": 6
+ },
+ "artifact/client/src/views/runner/access.tsx": {
+  "script-head": 8
+ },
+ "artifact/client/src/views/runner/budget.tsx": {
+  "script-block": 6,
+  "script-head": 17
+ },
+ "artifact/client/src/views/runner/events.tsx": {
+  "script-head": 10
+ },
+ "artifact/client/src/views/runner/index.tsx": {
+  "script-block": 4,
+  "script-head": 35,
+  "script-run": 6
+ },
+ "artifact/client/src/views/runner/leases.tsx": {
+  "script-head": 8,
+  "script-run": 9
+ },
+ "artifact/client/src/views/runner/meta.ts": {
+  "script-head": 11
+ },
+ "artifact/client/src/views/runner/model.ts": {
+  "script-block": 6,
+  "script-head": 11
+ },
+ "artifact/client/src/views/runner/new.tsx": {
+  "script-head": 8
+ },
+ "artifact/client/src/views/runner/orphans.tsx": {
+  "script-head": 9
+ },
+ "artifact/client/src/views/runner/pickers.tsx": {
+  "script-block": 5,
+  "script-head": 6
+ },
+ "artifact/client/src/views/runner/state.tsx": {
+  "script-block": 5,
+  "script-head": 17
+ },
+ "artifact/client/src/views/scheduler/JobDetail.tsx": {
+  "script-block": 9,
+  "script-head": 14
+ },
+ "artifact/client/src/views/scheduler/Jobs.tsx": {
+  "script-block": 4,
+  "script-head": 44
+ },
+ "artifact/client/src/views/scheduler/Ledger.tsx": {
+  "script-head": 11
+ },
+ "artifact/client/src/views/scheduler/Overview.tsx": {
+  "script-head": 12
+ },
+ "artifact/client/src/views/scheduler/Pings.tsx": {
+  "script-head": 14
+ },
+ "artifact/client/src/views/scheduler/hooks.ts": {
+  "script-block": 9,
+  "script-head": 19
+ },
+ "artifact/client/src/views/scheduler/index.tsx": {
+  "script-block": 6,
+  "script-head": 30,
+  "script-run": 6
+ },
+ "artifact/client/src/views/scheduler/meta.ts": {
+  "script-head": 12,
+  "script-run": 6
+ },
+ "artifact/client/src/views/scheduler/model.ts": {
+  "script-block": 14,
+  "script-head": 21
+ },
+ "artifact/client/src/views/workbench/SectionNav.tsx": {
+  "script-head": 9
+ },
+ "artifact/client/src/views/workbench/index.tsx": {
+  "script-head": 39,
+  "script-run": 13
+ },
+ "artifact/client/src/views/workbench/lib/api-types-code.ts": {
+  "script-block": 5,
+  "script-head": 6,
+  "script-run": 8
+ },
+ "artifact/client/src/views/workbench/lib/api-types.ts": {
+  "script-block": 7,
+  "script-head": 6,
+  "script-run": 5
+ },
+ "artifact/client/src/views/workbench/lib/api.ts": {
+  "script-head": 12
+ },
+ "artifact/client/src/views/workbench/lib/grouping.ts": {
+  "script-head": 17
+ },
+ "artifact/client/src/views/workbench/lib/highlight.ts": {
+  "script-block": 7,
+  "script-head": 12
+ },
+ "artifact/client/src/views/workbench/lib/keys.ts": {
+  "script-head": 12
+ },
+ "artifact/client/src/views/workbench/lib/labels.ts": {
+  "script-head": 5
+ },
+ "artifact/client/src/views/workbench/lib/preferences.ts": {
+  "script-head": 19
+ },
+ "artifact/client/src/views/workbench/lib/projectsIndex.ts": {
+  "script-head": 7
+ },
+ "artifact/client/src/views/workbench/lib/responsive.ts": {
+  "script-head": 5
+ },
+ "artifact/client/src/views/workbench/lib/routing.ts": {
+  "script-block": 6,
+  "script-head": 51
+ },
+ "artifact/client/src/views/workbench/lib/scroll.ts": {
+  "script-head": 14,
+  "script-run": 6
+ },
+ "artifact/client/src/views/workbench/meta.ts": {
+  "script-head": 11
+ },
+ "artifact/client/src/views/workbench/routes.tsx": {
+  "script-head": 7,
+  "script-run": 6
+ },
+ "artifact/client/src/views/workbench/sections/RefreshButton.tsx": {
+  "script-head": 7
+ },
+ "artifact/client/src/views/workbench/sections/UpdatedAgo.tsx": {
+  "script-head": 7
+ },
+ "artifact/client/src/views/workbench/sections/board/Board.tsx": {
+  "script-head": 12,
+  "script-run": 12
+ },
+ "artifact/client/src/views/workbench/sections/board/worktreeViews.tsx": {
+  "script-block": 7,
+  "script-head": 15,
+  "script-run": 5
+ },
+ "artifact/client/src/views/workbench/sections/code/Code.tsx": {
+  "script-block": 5,
+  "script-head": 8
+ },
+ "artifact/client/src/views/workbench/sections/code/DatasetConsole.tsx": {
+  "script-head": 10,
+  "script-run": 4
+ },
+ "artifact/client/src/views/workbench/sections/code/DatasetTable.tsx": {
+  "script-head": 12,
+  "script-run": 4
+ },
+ "artifact/client/src/views/workbench/sections/code/FileTree.tsx": {
+  "script-block": 6,
+  "script-head": 21
+ },
+ "artifact/client/src/views/workbench/sections/code/FilesTab.tsx": {
+  "script-head": 6
+ },
+ "artifact/client/src/views/workbench/sections/code/HistoryTab.tsx": {
+  "script-head": 6
+ },
+ "artifact/client/src/views/workbench/sections/code/PeekPane.tsx": {
+  "script-block": 8,
+  "script-head": 15,
+  "script-run": 4
+ },
+ "artifact/client/src/views/workbench/sections/code/RepoEditor.tsx": {
+  "script-head": 14,
+  "script-run": 6
+ },
+ "artifact/client/src/views/workbench/sections/code/StatusTab.tsx": {
+  "script-head": 6
+ },
+ "artifact/client/src/views/workbench/sections/code/checkoutContext.ts": {
+  "script-head": 8
+ },
+ "artifact/client/src/views/workbench/sections/code/marks.tsx": {
+  "script-head": 8
+ },
+ "artifact/client/src/views/workbench/sections/entries/Annotations.tsx": {
+  "script-block": 8,
+  "script-head": 14
+ },
+ "artifact/client/src/views/workbench/sections/entries/Disposition.tsx": {
+  "script-head": 12
+ },
+ "artifact/client/src/views/workbench/sections/entries/Entries.tsx": {
+  "script-block": 5,
+  "script-head": 13
+ },
+ "artifact/client/src/views/workbench/sections/entries/EntryDetail.tsx": {
+  "script-block": 12,
+  "script-head": 27,
+  "script-run": 7
+ },
+ "artifact/client/src/views/workbench/sections/entries/EntryPage.tsx": {
+  "script-block": 6,
+  "script-head": 34
+ },
+ "artifact/client/src/views/workbench/sections/entries/FilePanel.tsx": {
+  "script-block": 6,
+  "script-head": 6
+ },
+ "artifact/client/src/views/workbench/sections/entries/LifecycleCard.tsx": {
+  "script-block": 6
+ },
+ "artifact/client/src/views/workbench/sections/entries/helpers.tsx": {
+  "script-block": 6,
+  "script-head": 7,
+  "script-run": 4
+ },
+ "artifact/client/src/views/workbench/sections/entries/types.ts": {
+  "script-head": 6,
+  "script-run": 4
+ },
+ "artifact/client/src/views/workbench/sections/entries/useEntryDetail.ts": {
+  "script-head": 5,
+  "script-run": 5
+ },
+ "artifact/client/src/views/workbench/sections/homepage/Home.tsx": {
+  "script-block": 5,
+  "script-head": 10,
+  "script-run": 7
+ },
+ "artifact/client/src/views/workbench/sections/inbox/AnchoredComment.tsx": {
+  "script-head": 6
+ },
+ "artifact/client/src/views/workbench/sections/inbox/MessageComposer.tsx": {
+  "script-head": 8
+ },
+ "artifact/client/src/views/workbench/sections/overview/Overview.tsx": {
+  "script-block": 6,
+  "script-head": 15
+ },
+ "artifact/client/src/views/workbench/sections/plans/ChangesPanel.tsx": {
+  "script-block": 8,
+  "script-head": 13,
+  "script-run": 6
+ },
+ "artifact/client/src/views/workbench/sections/plans/PlanBody.tsx": {
+  "script-block": 13,
+  "script-head": 14
+ },
+ "artifact/client/src/views/workbench/sections/plans/PlanReader.tsx": {
+  "script-block": 7,
+  "script-head": 11,
+  "script-run": 8
+ },
+ "artifact/client/src/views/workbench/sections/plans/Plans.tsx": {
+  "script-block": 5,
+  "script-head": 13,
+  "script-run": 7
+ },
+ "artifact/client/src/views/workbench/sections/plans/QuestionsPanel.tsx": {
+  "script-head": 37,
+  "script-run": 17
+ },
+ "artifact/client/src/views/workbench/sections/plans/anchors.ts": {
+  "script-head": 6
+ },
+ "artifact/client/src/views/workbench/sections/plans/codefences.ts": {
+  "script-block": 6,
+  "script-head": 11
+ },
+ "artifact/client/src/views/workbench/sections/plans/grouping.ts": {
+  "script-head": 18,
+  "script-run": 4
+ },
+ "artifact/client/src/views/workbench/sections/plans/math.ts": {
+  "script-block": 5,
+  "script-head": 12
+ },
+ "artifact/client/src/views/workbench/sections/plans/questions.ts": {
+  "script-block": 9,
+  "script-head": 6
+ },
+ "artifact/client/src/views/workbench/sections/plans/relocation.ts": {
+  "script-block": 7,
+  "script-head": 15
+ },
+ "artifact/client/src/views/workbench/sections/settings/ProjectsTrackingPanel.tsx": {
+  "script-block": 5,
+  "script-head": 21
+ },
+ "artifact/client/src/views/workbench/sections/settings/Settings.tsx": {
+  "script-head": 13
+ },
+ "artifact/client/src/views/workbench/sections/settings/SettingsPanels.tsx": {
+  "script-head": 6
+ },
+ "artifact/client/src/views/workbench/sections/shared.tsx": {
+  "script-block": 11,
+  "script-head": 6
+ },
+ "artifact/client/src/views/workbench/sections/todos/Todos.tsx": {
+  "script-head": 11,
+  "script-run": 8
+ },
+ "artifact/client/src/views/workbench/status.ts": {
+  "script-head": 13
+ },
+ "artifact/server/.generated/privileged.contract.ts": {
+  "script-run": 8
+ },
+ "artifact/server/src/actions.ts": {
+  "script-head": 12
+ },
+ "artifact/server/src/attention/actions.ts": {
+  "script-head": 16
+ },
+ "artifact/server/src/attention/bridge.ts": {
+  "script-head": 5
+ },
+ "artifact/server/src/attention/config.ts": {
+  "script-head": 7,
+  "script-run": 4
+ },
+ "artifact/server/src/bridge-core.ts": {
+  "script-head": 18,
+  "script-run": 7
+ },
+ "artifact/server/src/env.ts": {
+  "script-head": 10
+ },
+ "artifact/server/src/privileged.ts": {
+  "script-head": 17,
+  "script-run": 8
+ },
+ "artifact/server/src/runner/actions.ts": {
+  "script-head": 16
+ },
+ "artifact/server/src/runner/bridge.ts": {
+  "script-head": 5
+ },
+ "artifact/server/src/runner/config.ts": {
+  "script-head": 8
+ },
+ "artifact/server/src/scheduler/actions.ts": {
+  "script-head": 12,
+  "script-run": 5
+ },
+ "artifact/server/src/scheduler/bridge.ts": {
+  "script-head": 6
+ },
+ "artifact/server/src/scheduler/config.ts": {
+  "script-head": 13
+ },
+ "artifact/server/src/workbench/actions-code.ts": {
+  "script-head": 6,
+  "script-run": 8
+ },
+ "artifact/server/src/workbench/actions-core.ts": {
+  "script-head": 6,
+  "script-run": 4
+ },
+ "artifact/server/src/workbench/actions-entries.ts": {
+  "script-head": 6,
+  "script-run": 4
+ },
+ "artifact/server/src/workbench/actions-messages.ts": {
+  "script-head": 6
+ },
+ "artifact/server/src/workbench/actions.ts": {
+  "script-head": 24
+ },
+ "artifact/server/src/workbench/bridge.ts": {
+  "script-head": 5
+ },
+ "artifact/server/src/workbench/config.ts": {
+  "script-head": 11
+ },
+ "artifact/server/src/workbench/page.ts": {
+  "script-head": 13,
+  "script-run": 6
+ },
+ "artifact/server/src/workbench/schemas.ts": {
+  "script-head": 5,
+  "script-run": 5
+ },
+ "check.py": {
+  "comment": 4
+ },
+ "init_venv.py": {
+  "module": 15
+ },
+ "kit/components/controls/Button.tsx": {
+  "script-head": 6
+ },
+ "kit/components/controls/Checkbox.tsx": {
+  "script-block": 9,
+  "script-head": 31
+ },
+ "kit/components/controls/Chip.tsx": {
+  "script-run": 8
+ },
+ "kit/components/controls/Fields.tsx": {
+  "script-block": 10,
+  "script-head": 17
+ },
+ "kit/components/controls/PaletteSelect.tsx": {
+  "script-head": 6
+ },
+ "kit/components/controls/SegmentedControl.tsx": {
+  "script-head": 7,
+  "script-run": 26
+ },
+ "kit/components/controls/StateControls.tsx": {
+  "script-block": 11,
+  "script-head": 17,
+  "script-run": 5
+ },
+ "kit/components/controls/Toggle.tsx": {
+  "script-run": 12
+ },
+ "kit/components/display/AnnotationBadge.tsx": {
+  "script-head": 18
+ },
+ "kit/components/display/Badge.tsx": {
+  "script-head": 5
+ },
+ "kit/components/display/DataTable.tsx": {
+  "script-head": 6
+ },
+ "kit/components/display/GroupedList.tsx": {
+  "script-block": 5,
+  "script-head": 25
+ },
+ "kit/components/display/LogRow.tsx": {
+  "script-block": 8,
+  "script-head": 46,
+  "script-run": 6
+ },
+ "kit/components/display/StatusChip.tsx": {
+  "script-head": 17
+ },
+ "kit/components/display/Tooltip.tsx": {
+  "script-head": 5
+ },
+ "kit/components/display/TriageRow.tsx": {
+  "script-head": 5,
+  "script-run": 8
+ },
+ "kit/components/shell/AppShell.tsx": {
+  "script-block": 4,
+  "script-head": 16,
+  "script-run": 4
+ },
+ "kit/components/shell/ArmConfirm.tsx": {
+  "script-head": 20,
+  "script-run": 5
+ },
+ "kit/components/shell/Frame.tsx": {
+  "script-block": 5
+ },
+ "kit/components/shell/Math.tsx": {
+  "script-block": 4,
+  "script-head": 46
+ },
+ "kit/components/shell/SectionBoundary.tsx": {
+  "script-head": 13
+ },
+ "kit/components/shell/Sheet.tsx": {
+  "script-head": 15
+ },
+ "kit/components/shell/Specimen.tsx": {
+  "script-head": 6
+ },
+ "kit/lib/log-payload.ts": {
+  "script-head": 17
+ },
+ "kit/lib/responsive.ts": {
+  "script-block": 4,
+  "script-head": 17
+ },
+ "kit/tools/contrast/census6.mjs": {
+  "script-run": 10
+ },
+ "kit/tools/contrast/core.mjs": {
+  "script-head": 7,
+  "script-run": 5
+ },
+ "kit/tools/contrast/part6-pairs.mjs": {
+  "script-run": 6
+ },
+ "kit/tools/gen-tokens.mjs": {
+  "script-run": 22
+ },
+ "kit/tools/verify-contrast.mjs": {
+  "script-run": 221
+ },
+ "kit/tools/verify-log-payload.mjs": {
+  "script-head": 12,
+  "script-run": 5
+ },
+ "pipeline/attention/__init__.py": {
+  "module": 30
+ },
+ "pipeline/attention/capacity.py": {
+  "comment": 6,
+  "def": 9,
+  "module": 8
+ },
+ "pipeline/attention/cli.py": {
+  "def": 6
+ },
+ "pipeline/attention/client.py": {
+  "def": 7
+ },
+ "pipeline/attention/domain/attention.py": {
+  "module": 10
+ },
+ "pipeline/attention/domain/catalogs.py": {
+  "comment": 20,
+  "def": 10
+ },
+ "pipeline/attention/domain/logic.py": {
+  "def": 4
+ },
+ "pipeline/attention/domain/presence.py": {
+  "def": 7,
+  "module": 32
+ },
+ "pipeline/attention/domain/stop_verdict.py": {
+  "comment": 5,
+  "def": 7,
+  "module": 36
+ },
+ "pipeline/attention/infra/attstore.py": {
+  "comment": 6,
+  "def": 18,
+  "module": 26
+ },
+ "pipeline/attention/infra/scheduler_client.py": {
+  "def": 4,
+  "module": 5
+ },
+ "pipeline/attention/infra/store.py": {
+  "module": 12
+ },
+ "pipeline/attention/infra/wb_client.py": {
+  "module": 10
+ },
+ "pipeline/attention/init_venv.py": {
+  "module": 15
+ },
+ "pipeline/attention/paths.py": {
+  "comment": 5,
+  "module": 10
+ },
+ "pipeline/attention/register_caller.py": {
+  "comment": 6
+ },
+ "pipeline/attention/server.py": {
+  "comment": 8,
+  "def": 12,
+  "module": 60
+ },
+ "pipeline/attention/services/__init__.py": {
+  "module": 18
+ },
+ "pipeline/attention/services/dispatch/dispatch.py": {
+  "module": 8
+ },
+ "pipeline/attention/services/measure/continuation.py": {
+  "def": 5,
+  "module": 12
+ },
+ "pipeline/attention/services/measure/continuation_actuation.py": {
+  "comment": 25,
+  "def": 14
+ },
+ "pipeline/attention/services/measure/continuation_drain.py": {
+  "comment": 22,
+  "def": 4
+ },
+ "pipeline/attention/services/measure/continuation_triggers.py": {
+  "def": 4,
+  "module": 5
+ },
+ "pipeline/attention/services/measure/landings.py": {
+  "module": 10
+ },
+ "pipeline/attention/services/measure/lanes.py": {
+  "comment": 6,
+  "def": 12,
+  "module": 40
+ },
+ "pipeline/attention/services/measure/plans.py": {
+  "def": 7,
+  "module": 49
+ },
+ "pipeline/attention/services/measure/records.py": {
+  "comment": 7,
+  "def": 11,
+  "module": 8
+ },
+ "pipeline/attention/services/measure/registry.py": {
+  "comment": 10,
+  "def": 7,
+  "module": 30
+ },
+ "pipeline/attention/services/measure/staffing.py": {
+  "def": 9
+ },
+ "pipeline/attention/services/measure/staffing_blocked.py": {
+  "def": 5
+ },
+ "pipeline/attention/services/measure/staffing_common.py": {
+  "module": 5
+ },
+ "pipeline/attention/services/measure/staffing_plans.py": {
+  "def": 17
+ },
+ "pipeline/attention/services/measure/staffing_rows.py": {
+  "module": 12
+ },
+ "pipeline/attention/services/measure/staffing_venue.py": {
+  "comment": 7,
+  "def": 18
+ },
+ "pipeline/attention/services/measure/staffing_waits.py": {
+  "def": 5
+ },
+ "pipeline/attention/services/measure/stamps.py": {
+  "def": 8,
+  "module": 8
+ },
+ "pipeline/attention/services/measure/venue.py": {
+  "comment": 7,
+  "def": 23,
+  "module": 36
+ },
+ "pipeline/attention/services/programmes.py": {
+  "def": 5
+ },
+ "pipeline/attention/services/reads/derive.py": {
+  "def": 8
+ },
+ "pipeline/attention/services/reads/digest.py": {
+  "def": 10
+ },
+ "pipeline/attention/services/reads/labels.py": {
+  "def": 9
+ },
+ "pipeline/attention/services/reads/model.py": {
+  "module": 10
+ },
+ "pipeline/attention/services/reads/sections.py": {
+  "def": 10
+ },
+ "pipeline/attention/services/reads/verbs.py": {
+  "def": 9
+ },
+ "pipeline/attention/services/waits/actions.py": {
+  "comment": 8,
+  "def": 4
+ },
+ "pipeline/attention/services/waits/basis.py": {
+  "def": 5,
+  "module": 28
+ },
+ "pipeline/attention/services/waits/engine.py": {
+  "comment": 10,
+  "def": 19,
+  "module": 8
+ },
+ "pipeline/attention/services/waits/facts.py": {
+  "comment": 4,
+  "def": 8
+ },
+ "pipeline/attention/services/waits/fulfillment.py": {
+  "comment": 5,
+  "def": 5
+ },
+ "pipeline/attention/services/writes/freshness.py": {
+  "def": 4,
+  "module": 9
+ },
+ "pipeline/attention/services/writes/ingest.py": {
+  "def": 14
+ },
+ "pipeline/attention/services/writes/writes.py": {
+  "def": 13
+ },
+ "pipeline/attention/settings.py": {
+  "comment": 5,
+  "def": 6
+ },
+ "pipeline/attention/tests/__init__.py": {
+  "module": 8
+ },
+ "pipeline/attention/tests/test_actions.py": {
+  "module": 11
+ },
+ "pipeline/attention/tests/test_attention_fold.py": {
+  "comment": 5,
+  "module": 20
+ },
+ "pipeline/attention/tests/test_attstore.py": {
+  "comment": 3,
+  "def": 3,
+  "module": 18
+ },
+ "pipeline/attention/tests/test_basis.py": {
+  "module": 7
+ },
+ "pipeline/attention/tests/test_client.py": {
+  "def": 4,
+  "module": 5
+ },
+ "pipeline/attention/tests/test_digest_assembly.py": {
+  "comment": 4,
+  "def": 9,
+  "module": 14
+ },
+ "pipeline/attention/tests/test_digest_windows.py": {
+  "module": 10
+ },
+ "pipeline/attention/tests/test_drain.py": {
+  "comment": 5,
+  "module": 10
+ },
+ "pipeline/attention/tests/test_expiry.py": {
+  "comment": 4,
+  "def": 3,
+  "module": 16
+ },
+ "pipeline/attention/tests/test_ingest.py": {
+  "comment": 6,
+  "module": 10
+ },
+ "pipeline/attention/tests/test_lane_records.py": {
+  "comment": 6,
+  "def": 6,
+  "module": 17
+ },
+ "pipeline/attention/tests/test_measure_landings.py": {
+  "module": 5
+ },
+ "pipeline/attention/tests/test_options_v2.py": {
+  "module": 17
+ },
+ "pipeline/attention/tests/test_plan_overdue.py": {
+  "def": 4,
+  "module": 11
+ },
+ "pipeline/attention/tests/test_presence_lapse.py": {
+  "comment": 6,
+  "module": 8
+ },
+ "pipeline/attention/tests/test_presence_schedule.py": {
+  "comment": 3,
+  "module": 12
+ },
+ "pipeline/attention/tests/test_registry.py": {
+  "comment": 13,
+  "def": 3,
+  "module": 13
+ },
+ "pipeline/attention/tests/test_retire_status_codes.py": {
+  "comment": 3,
+  "module": 7
+ },
+ "pipeline/attention/tests/test_settings_bridge_url.py": {
+  "module": 11
+ },
+ "pipeline/attention/tests/test_shadow_parity.py": {
+  "comment": 15,
+  "def": 10,
+  "module": 32
+ },
+ "pipeline/attention/tests/test_shell.py": {
+  "comment": 4,
+  "def": 9,
+  "module": 10
+ },
+ "pipeline/attention/tests/test_staffing_actuation.py": {
+  "comment": 19,
+  "def": 8,
+  "module": 13
+ },
+ "pipeline/attention/tests/test_staleness.py": {
+  "module": 9
+ },
+ "pipeline/attention/tests/test_stop_verdict.py": {
+  "comment": 4,
+  "module": 14
+ },
+ "pipeline/attention/tests/test_unlanded_measure.py": {
+  "comment": 4,
+  "def": 6,
+  "module": 8
+ },
+ "pipeline/attention/tests/test_venue_measure.py": {
+  "comment": 12,
+  "def": 7,
+  "module": 16
+ },
+ "pipeline/dispatch/__init__.py": {
+  "module": 32
+ },
+ "pipeline/dispatch/bridge.py": {
+  "def": 12,
+  "module": 23
+ },
+ "pipeline/dispatch/ledger.py": {
+  "def": 6,
+  "module": 8
+ },
+ "pipeline/dispatch/messages/__init__.py": {
+  "module": 50
+ },
+ "pipeline/dispatch/messages/cleanup.py": {
+  "def": 24,
+  "module": 6
+ },
+ "pipeline/dispatch/messages/constants.py": {
+  "comment": 6,
+  "module": 6
+ },
+ "pipeline/dispatch/messages/lifecycle.py": {
+  "def": 6,
+  "module": 9
+ },
+ "pipeline/dispatch/messages/selection.py": {
+  "def": 16,
+  "module": 5
+ },
+ "pipeline/dispatch/messages/store.py": {
+  "def": 7,
+  "module": 6
+ },
+ "pipeline/dispatch/notify.py": {
+  "def": 6,
+  "module": 16
+ },
+ "pipeline/dispatch/outbox.py": {
+  "comment": 10,
+  "module": 32
+ },
+ "pipeline/dispatch/paths.py": {
+  "module": 10
+ },
+ "pipeline/dispatch/stateio.py": {
+  "comment": 5,
+  "def": 4,
+  "module": 12
+ },
+ "pipeline/dispatch/tests/__init__.py": {
+  "module": 5
+ },
+ "pipeline/dispatch/tests/test_bridge.py": {
+  "module": 6
+ },
+ "pipeline/dispatch/tests/test_ledger_indexes.py": {
+  "comment": 3,
+  "module": 10
+ },
+ "pipeline/dispatch/tests/test_messages.py": {
+  "def": 4,
+  "module": 7
+ },
+ "pipeline/dispatch/tests/test_messages_cleanup.py": {
+  "module": 7
+ },
+ "pipeline/dispatch/tests/test_messages_outbox.py": {
+  "def": 3,
+  "module": 9
+ },
+ "pipeline/dispatch/tests/test_messages_selection.py": {
+  "def": 3,
+  "module": 7
+ },
+ "pipeline/dispatch/tests/test_outbox_parity.py": {
+  "module": 5
+ },
+ "pipeline/dispatch/tests/test_outbox_race.py": {
+  "comment": 3,
+  "module": 6
+ },
+ "pipeline/dispatch/tests/test_outbox_reload.py": {
+  "module": 6
+ },
+ "pipeline/dispatch/wake.py": {
+  "def": 12,
+  "module": 65
+ },
+ "pipeline/evaluation/__init__.py": {
+  "module": 13
+ },
+ "pipeline/evaluation/datasets/__init__.py": {
+  "comment": 4,
+  "module": 9
+ },
+ "pipeline/evaluation/datasets/console.py": {
+  "comment": 4,
+  "def": 5,
+  "module": 37
+ },
+ "pipeline/evaluation/datasets/derivations.py": {
+  "def": 5,
+  "module": 47
+ },
+ "pipeline/evaluation/diffs/__init__.py": {
+  "module": 56
+ },
+ "pipeline/evaluation/diffs/anchors.py": {
+  "def": 5,
+  "module": 5
+ },
+ "pipeline/evaluation/diffs/builders.py": {
+  "comment": 5,
+  "def": 15,
+  "module": 6
+ },
+ "pipeline/evaluation/diffs/git_plumbing.py": {
+  "comment": 10,
+  "def": 14,
+  "module": 6
+ },
+ "pipeline/evaluation/doctor.py": {
+  "comment": 7,
+  "def": 20,
+  "module": 94
+ },
+ "pipeline/evaluation/doctor_estimates.py": {
+  "comment": 10,
+  "def": 6,
+  "module": 10
+ },
+ "pipeline/evaluation/paths.py": {
+  "module": 10
+ },
+ "pipeline/evaluation/repo_state.py": {
+  "comment": 11,
+  "def": 10,
+  "module": 15
+ },
+ "pipeline/evaluation/repos.py": {
+  "comment": 12,
+  "def": 26,
+  "module": 13
+ },
+ "pipeline/evaluation/tests/test_dataset_console.py": {
+  "module": 8
+ },
+ "pipeline/evaluation/tests/test_datasets.py": {
+  "def": 3,
+  "module": 8
+ },
+ "pipeline/evaluation/tests/test_diffs.py": {
+  "def": 4,
+  "module": 7
+ },
+ "pipeline/evaluation/tests/test_diffs_groups.py": {
+  "comment": 3,
+  "module": 8
+ },
+ "pipeline/evaluation/tests/test_diffs_vanished.py": {
+  "comment": 3,
+  "def": 3,
+  "module": 8
+ },
+ "pipeline/evaluation/tests/test_repo_state.py": {
+  "comment": 3,
+  "def": 4,
+  "module": 7
+ },
+ "pipeline/evaluation/tests/test_repos.py": {
+  "comment": 6,
+  "def": 9,
+  "module": 5
+ },
+ "pipeline/gate/envseam.py": {
+  "def": 4
+ },
+ "pipeline/gate/proselength.py": {
+  "def": 7
+ },
+ "pipeline/gate/tests/test_argvidioms.py": {
+  "comment": 3,
+  "module": 17
+ },
+ "pipeline/gate/tests/test_components.py": {
+  "comment": 3,
+  "module": 4
+ },
+ "pipeline/gate/tests/test_dateuniqueness.py": {
+  "def": 3,
+  "module": 15
+ },
+ "pipeline/gate/tests/test_fixturebudget.py": {
+  "module": 4
+ },
+ "pipeline/gate/tests/test_fixturehome.py": {
+  "module": 4
+ },
+ "pipeline/gate/tests/test_foreigncensus.py": {
+  "module": 4
+ },
+ "pipeline/gate/tests/test_importisolation.py": {
+  "comment": 3,
+  "def": 3,
+  "module": 18
+ },
+ "pipeline/gate/tests/test_jobregistry.py": {
+  "module": 4
+ },
+ "pipeline/gate/tests/test_legverdicts.py": {
+  "comment": 6,
+  "def": 3,
+  "module": 23
+ },
+ "pipeline/gate/tests/test_linecap.py": {
+  "module": 5
+ },
+ "pipeline/gate/tests/test_livingdates.py": {
+  "comment": 3,
+  "def": 3,
+  "module": 15
+ },
+ "pipeline/gate/tests/test_parallel.py": {
+  "comment": 3,
+  "module": 5
+ },
+ "pipeline/gate/tests/test_pathdiscipline.py": {
+  "module": 5
+ },
+ "pipeline/gate/tests/test_persona_coverage.py": {
+  "module": 16
+ },
+ "pipeline/gate/tests/test_portability_denylist.py": {
+  "comment": 3,
+  "def": 6,
+  "module": 13
+ },
+ "pipeline/gate/tests/test_pytestleg.py": {
+  "module": 5
+ },
+ "pipeline/gate/tests/test_registerrequired.py": {
+  "comment": 4,
+  "module": 4
+ },
+ "pipeline/gate/tests/test_repolegs.py": {
+  "comment": 4,
+  "module": 17
+ },
+ "pipeline/gate/tests/test_rootcoverage.py": {
+  "comment": 4,
+  "def": 4,
+  "module": 18
+ },
+ "pipeline/gate/tests/test_testsupport.py": {
+  "def": 3,
+  "module": 4
+ },
+ "pipeline/gate/tests/test_venueparity.py": {
+  "module": 4
+ },
+ "pipeline/gate/tests/test_writeruniqueness.py": {
+  "comment": 3,
+  "def": 3,
+  "module": 12
+ },
+ "pipeline/platform/argv.py": {
+  "def": 6,
+  "module": 71
+ },
+ "pipeline/platform/backup.py": {
+  "def": 6,
+  "module": 36
+ },
+ "pipeline/platform/ops/backends.py": {
+  "module": 16
+ },
+ "pipeline/platform/ops/bootstrap.py": {
+  "comment": 7,
+  "def": 7,
+  "module": 33
+ },
+ "pipeline/platform/ops/cutover/durable_write.py": {
+  "def": 6,
+  "module": 29
+ },
+ "pipeline/platform/ops/cutover/render_units.py": {
+  "comment": 5,
+  "module": 18
+ },
+ "pipeline/platform/ops/healthcheck.py": {
+  "comment": 7,
+  "def": 4,
+  "module": 37
+ },
+ "pipeline/platform/ops/keeper_manifest.py": {
+  "module": 12
+ },
+ "pipeline/platform/ops/keeper_setup.py": {
+  "comment": 5,
+  "def": 5,
+  "module": 15
+ },
+ "pipeline/platform/ops/kit_drift.py": {
+  "comment": 5,
+  "def": 4,
+  "module": 20
+ },
+ "pipeline/platform/ops/publish_prep.py": {
+  "comment": 22,
+  "def": 26,
+  "module": 76
+ },
+ "pipeline/platform/ops/publish_proof.py": {
+  "comment": 7,
+  "def": 4,
+  "module": 95
+ },
+ "pipeline/platform/ops/publish_sync.py": {
+  "comment": 5,
+  "module": 55
+ },
+ "pipeline/platform/ops/status_sweep.py": {
+  "comment": 5,
+  "def": 5,
+  "module": 27
+ },
+ "pipeline/platform/ops/unitreg.py": {
+  "module": 14
+ },
+ "pipeline/platform/ops_client.py": {
+  "comment": 8,
+  "def": 16,
+  "module": 54
+ },
+ "pipeline/platform/paths.py": {
+  "comment": 6,
+  "module": 12
+ },
+ "pipeline/platform/releases.py": {
+  "def": 13,
+  "module": 42
+ },
+ "pipeline/platform/serving.py": {
+  "def": 22,
+  "module": 39
+ },
+ "pipeline/platform/tests/__init__.py": {
+  "module": 5
+ },
+ "pipeline/platform/tests/test_actuator_process.py": {
+  "comment": 3,
+  "module": 9
+ },
+ "pipeline/platform/tests/test_argv_contract.py": {
+  "comment": 3,
+  "def": 4,
+  "module": 15
+ },
+ "pipeline/platform/tests/test_backends.py": {
+  "def": 5,
+  "module": 12
+ },
+ "pipeline/platform/tests/test_backup.py": {
+  "comment": 5,
+  "def": 3,
+  "module": 12
+ },
+ "pipeline/platform/tests/test_bootstrap.py": {
+  "comment": 3,
+  "module": 9
+ },
+ "pipeline/platform/tests/test_durable_write.py": {
+  "module": 7
+ },
+ "pipeline/platform/tests/test_healthcheck_registry.py": {
+  "module": 7
+ },
+ "pipeline/platform/tests/test_healthcheck_units.py": {
+  "comment": 5,
+  "def": 5,
+  "module": 11
+ },
+ "pipeline/platform/tests/test_keeper_setup.py": {
+  "comment": 4,
+  "module": 8
+ },
+ "pipeline/platform/tests/test_ops_client.py": {
+  "comment": 5,
+  "def": 5,
+  "module": 14
+ },
+ "pipeline/platform/tests/test_ops_client_retry.py": {
+  "def": 3,
+  "module": 15
+ },
+ "pipeline/platform/tests/test_releases.py": {
+  "module": 7
+ },
+ "pipeline/platform/tests/test_releases_home.py": {
+  "module": 19
+ },
+ "pipeline/platform/tests/test_serve_split.py": {
+  "module": 13
+ },
+ "pipeline/platform/tests/test_serving.py": {
+  "module": 4
+ },
+ "pipeline/platform/tests/test_unitreg.py": {
+  "module": 11
+ },
+ "pipeline/platform/tests/test_units_spec.py": {
+  "comment": 5,
+  "module": 20
+ },
+ "pipeline/platform/tests/test_wake_poller.py": {
+  "module": 9
+ },
+ "pipeline/platform/tests/test_watchdog_ladder.py": {
+  "comment": 15,
+  "def": 5,
+  "module": 84
+ },
+ "pipeline/platform/tests/test_watchdog_process.py": {
+  "comment": 4,
+  "module": 10
+ },
+ "pipeline/platform/tests/test_watchdog_setwide.py": {
+  "comment": 6,
+  "def": 5,
+  "module": 37
+ },
+ "pipeline/platform/tests/test_writer.py": {
+  "comment": 4,
+  "def": 8,
+  "module": 11
+ },
+ "pipeline/platform/tests/test_writer_uniqueness.py": {
+  "comment": 12,
+  "def": 4,
+  "module": 47
+ },
+ "pipeline/platform/writer.py": {
+  "comment": 5,
+  "def": 9,
+  "module": 39
+ },
+ "pipeline/registry/__init__.py": {
+  "module": 64
+ },
+ "pipeline/registry/attention/directory.py": {
+  "def": 5,
+  "module": 17
+ },
+ "pipeline/registry/bindings.py": {
+  "comment": 4,
+  "def": 6,
+  "module": 27
+ },
+ "pipeline/registry/callers/callers.py": {
+  "def": 8,
+  "module": 9
+ },
+ "pipeline/registry/callers/routing.py": {
+  "def": 5,
+  "module": 17
+ },
+ "pipeline/registry/callers/tokens.py": {
+  "def": 4,
+  "module": 12
+ },
+ "pipeline/registry/cards/cardsource.py": {
+  "def": 7,
+  "module": 41
+ },
+ "pipeline/registry/cards/cardwatch.py": {
+  "comment": 4,
+  "def": 19,
+  "module": 53
+ },
+ "pipeline/registry/cards/cardwatch_fakes.py": {
+  "comment": 4,
+  "def": 9,
+  "module": 15
+ },
+ "pipeline/registry/config.py": {
+  "def": 6,
+  "module": 11
+ },
+ "pipeline/registry/paths.py": {
+  "comment": 4,
+  "module": 11
+ },
+ "pipeline/registry/seed.py": {
+  "comment": 6,
+  "def": 4,
+  "module": 31
+ },
+ "pipeline/registry/store.py": {
+  "def": 4,
+  "module": 30
+ },
+ "pipeline/registry/tests/__init__.py": {
+  "module": 7
+ },
+ "pipeline/registry/tests/test_callers.py": {
+  "module": 5
+ },
+ "pipeline/registry/tests/test_cardsource.py": {
+  "comment": 3,
+  "module": 8
+ },
+ "pipeline/registry/tests/test_cardwatch.py": {
+  "comment": 7,
+  "def": 7,
+  "module": 43
+ },
+ "pipeline/registry/tests/test_census.py": {
+  "comment": 10,
+  "def": 20,
+  "module": 17
+ },
+ "pipeline/registry/tests/test_routing.py": {
+  "module": 4
+ },
+ "pipeline/registry/tests/test_tokens.py": {
+  "module": 4
+ },
+ "pipeline/scheduling/bin/gap_attendant.py": {
+  "def": 8,
+  "module": 43
+ },
+ "pipeline/scheduling/bin/gap_goals.py": {
+  "def": 10,
+  "module": 46
+ },
+ "pipeline/scheduling/bin/gap_held.py": {
+  "comment": 5,
+  "def": 8,
+  "module": 39
+ },
+ "pipeline/scheduling/bin/gap_husk.py": {
+  "comment": 9,
+  "def": 9,
+  "module": 65
+ },
+ "pipeline/scheduling/bin/gap_presence.py": {
+  "def": 11,
+  "module": 12
+ },
+ "pipeline/scheduling/bin/gap_replace.py": {
+  "comment": 5,
+  "def": 22,
+  "module": 83
+ },
+ "pipeline/scheduling/bin/gap_waiting.py": {
+  "module": 31
+ },
+ "pipeline/scheduling/cli/adopt.py": {
+  "comment": 7
+ },
+ "pipeline/scheduling/cli/common.py": {
+  "def": 4
+ },
+ "pipeline/scheduling/cli/config_init.py": {
+  "module": 6
+ },
+ "pipeline/scheduling/cli/connector_token.py": {
+  "comment": 4,
+  "def": 7,
+  "module": 26
+ },
+ "pipeline/scheduling/cli/ops_client.py": {
+  "def": 8,
+  "module": 25
+ },
+ "pipeline/scheduling/cli/ops_cmds.py": {
+  "module": 7
+ },
+ "pipeline/scheduling/cli/paths.py": {
+  "module": 8
+ },
+ "pipeline/scheduling/cli/registry_cmds.py": {
+  "def": 11
+ },
+ "pipeline/scheduling/cli/state_cmds.py": {
+  "module": 5
+ },
+ "pipeline/scheduling/ops/bridge/bridge_wake.py": {
+  "def": 11,
+  "module": 18
+ },
+ "pipeline/scheduling/ops/bridge/connector_client.py": {
+  "def": 9,
+  "module": 24
+ },
+ "pipeline/scheduling/ops/cross_registry_index.py": {
+  "module": 30
+ },
+ "pipeline/scheduling/ops/flap/flap_canary.py": {
+  "module": 7
+ },
+ "pipeline/scheduling/ops/flap/flap_probe.py": {
+  "module": 44
+ },
+ "pipeline/scheduling/ops/flap/flap_series.py": {
+  "module": 17
+ },
+ "pipeline/scheduling/ops/flap/flap_watch.py": {
+  "def": 10,
+  "module": 29
+ },
+ "pipeline/scheduling/ops/paths.py": {
+  "comment": 7,
+  "def": 8,
+  "module": 16
+ },
+ "pipeline/scheduling/ops/proof/proof_run.py": {
+  "def": 8,
+  "module": 8
+ },
+ "pipeline/scheduling/ops/serve_resync.py": {
+  "comment": 5,
+  "module": 33
+ },
+ "pipeline/scheduling/ops/server-care/restart_reconcile.py": {
+  "comment": 8,
+  "def": 22,
+  "module": 78
+ },
+ "pipeline/scheduling/ops/timestamps.py": {
+  "module": 8
+ },
+ "pipeline/scheduling/ops/watches/card_watch.py": {
+  "comment": 4,
+  "def": 14,
+  "module": 51
+ },
+ "pipeline/scheduling/ops/watches/clone_sweep.py": {
+  "comment": 5,
+  "def": 6,
+  "module": 45
+ },
+ "pipeline/scheduling/ops/watches/file_registry.py": {
+  "comment": 7,
+  "def": 7,
+  "module": 38
+ },
+ "pipeline/scheduling/ops/watches/foreign_census.py": {
+  "module": 18
+ },
+ "pipeline/scheduling/ops/watches/load_snapshot.py": {
+  "def": 4,
+  "module": 20
+ },
+ "pipeline/scheduling/ops/watches/load_venue_watch.py": {
+  "comment": 4,
+  "def": 5,
+  "module": 28
+ },
+ "pipeline/scheduling/ops/watches/local_test_defects.py": {
+  "def": 8,
+  "module": 53
+ },
+ "pipeline/scheduling/ops/watches/local_test_episodes.py": {
+  "comment": 5,
+  "module": 18
+ },
+ "pipeline/scheduling/ops/watches/local_test_ledger.py": {
+  "comment": 10,
+  "def": 7,
+  "module": 43
+ },
+ "pipeline/scheduling/ops/watches/local_test_watch.py": {
+  "comment": 8,
+  "def": 14,
+  "module": 86
+ },
+ "pipeline/scheduling/ops/watches/mockup_census.py": {
+  "def": 4,
+  "module": 56
+ },
+ "pipeline/scheduling/ops/watches/proc_sample.py": {
+  "def": 6,
+  "module": 10
+ },
+ "pipeline/scheduling/ops/watches/storage_watch.py": {
+  "def": 10,
+  "module": 71
+ },
+ "pipeline/scheduling/paths.py": {
+  "comment": 5,
+  "module": 17
+ },
+ "pipeline/scheduling/server/__init__.py": {
+  "module": 7
+ },
+ "pipeline/scheduling/server/bootrecord.py": {
+  "def": 5,
+  "module": 38
+ },
+ "pipeline/scheduling/server/config.py": {
+  "comment": 6,
+  "def": 8
+ },
+ "pipeline/scheduling/server/entries/catalog.py": {
+  "comment": 6,
+  "def": 12,
+  "module": 43
+ },
+ "pipeline/scheduling/server/entries/configblocks.py": {
+  "comment": 4,
+  "def": 4,
+  "module": 24
+ },
+ "pipeline/scheduling/server/firing/engine.py": {
+  "comment": 9,
+  "def": 10,
+  "module": 18
+ },
+ "pipeline/scheduling/server/firing/executor.py": {
+  "comment": 8,
+  "module": 16
+ },
+ "pipeline/scheduling/server/firing/schedule.py": {
+  "def": 5,
+  "module": 12
+ },
+ "pipeline/scheduling/server/firing/stackdump.py": {
+  "module": 24
+ },
+ "pipeline/scheduling/server/main.py": {
+  "comment": 6
+ },
+ "pipeline/scheduling/server/paths.py": {
+  "module": 7
+ },
+ "pipeline/scheduling/server/registry.py": {
+  "comment": 11,
+  "def": 12,
+  "module": 5
+ },
+ "pipeline/scheduling/server/serving/api.py": {
+  "comment": 8,
+  "def": 10,
+  "module": 7
+ },
+ "pipeline/scheduling/server/serving/classification.py": {
+  "comment": 11,
+  "module": 14
+ },
+ "pipeline/scheduling/server/serving/connector.py": {
+  "comment": 5,
+  "def": 4,
+  "module": 41
+ },
+ "pipeline/scheduling/server/serving/http.py": {
+  "module": 15
+ },
+ "pipeline/scheduling/server/serving/ops.py": {
+  "def": 8,
+  "module": 49
+ },
+ "pipeline/scheduling/server/yaml_subset.py": {
+  "def": 7,
+  "module": 11
+ },
+ "pipeline/scheduling/tests/__init__.py": {
+  "module": 6
+ },
+ "pipeline/scheduling/tests/gap_overview_fixtures.py": {
+  "def": 6
+ },
+ "pipeline/scheduling/tests/helpers.py": {
+  "comment": 6,
+  "def": 5
+ },
+ "pipeline/scheduling/tests/test_agent_admission.py": {
+  "def": 11,
+  "module": 12
+ },
+ "pipeline/scheduling/tests/test_api.py": {
+  "comment": 4,
+  "def": 3
+ },
+ "pipeline/scheduling/tests/test_bootrecord.py": {
+  "def": 4,
+  "module": 10
+ },
+ "pipeline/scheduling/tests/test_bridge_wake.py": {
+  "comment": 7
+ },
+ "pipeline/scheduling/tests/test_cardwatch_entry.py": {
+  "comment": 3,
+  "def": 5,
+  "module": 9
+ },
+ "pipeline/scheduling/tests/test_catalog.py": {
+  "comment": 3,
+  "module": 6
+ },
+ "pipeline/scheduling/tests/test_clone_sweep.py": {
+  "comment": 4,
+  "module": 5
+ },
+ "pipeline/scheduling/tests/test_config.py": {
+  "comment": 4
+ },
+ "pipeline/scheduling/tests/test_connector.py": {
+  "comment": 7,
+  "def": 7
+ },
+ "pipeline/scheduling/tests/test_cure_delivery.py": {
+  "comment": 3,
+  "module": 11
+ },
+ "pipeline/scheduling/tests/test_decision_actuate.py": {
+  "comment": 3,
+  "module": 9
+ },
+ "pipeline/scheduling/tests/test_decision_contracts.py": {
+  "comment": 3,
+  "module": 10
+ },
+ "pipeline/scheduling/tests/test_specimen_watcher.py": {
+  "comment": 4,
+  "def": 9,
+  "module": 6
+ },
+ "pipeline/scheduling/tests/test_engine.py": {
+  "comment": 7
+ },
+ "pipeline/scheduling/tests/test_file_registry.py": {
+  "def": 6
+ },
+ "pipeline/scheduling/tests/test_firetime_seam.py": {
+  "comment": 8,
+  "def": 6,
+  "module": 19
+ },
+ "pipeline/scheduling/tests/test_flap_probe.py": {
+  "module": 6
+ },
+ "pipeline/scheduling/tests/test_gap_actuate.py": {
+  "comment": 7,
+  "def": 9,
+  "module": 11
+ },
+ "pipeline/scheduling/tests/test_gap_actuate_candidacy.py": {
+  "comment": 6,
+  "module": 16
+ },
+ "pipeline/scheduling/tests/test_gap_actuate_held_live.py": {
+  "module": 13
+ },
+ "pipeline/scheduling/tests/test_gap_consolidation_lane_e.py": {
+  "comment": 6,
+  "module": 17
+ },
+ "pipeline/scheduling/tests/test_gap_overview.py": {
+  "comment": 7,
+  "module": 4
+ },
+ "pipeline/scheduling/tests/test_gap_overview_attendant.py": {
+  "comment": 3,
+  "module": 15
+ },
+ "pipeline/scheduling/tests/test_gap_overview_decisions.py": {
+  "def": 6,
+  "module": 4
+ },
+ "pipeline/scheduling/tests/test_gap_overview_goals.py": {
+  "module": 18
+ },
+ "pipeline/scheduling/tests/test_gap_overview_held.py": {
+  "comment": 3,
+  "def": 9
+ },
+ "pipeline/scheduling/tests/test_gap_overview_predicates.py": {
+  "comment": 10,
+  "def": 13
+ },
+ "pipeline/scheduling/tests/test_gap_overview_presence.py": {
+  "module": 11
+ },
+ "pipeline/scheduling/tests/test_gap_overview_waiting.py": {
+  "def": 4,
+  "module": 11
+ },
+ "pipeline/scheduling/tests/test_jobs_overlay.py": {
+  "module": 5
+ },
+ "pipeline/scheduling/tests/test_keeper_poller.py": {
+  "module": 13
+ },
+ "pipeline/scheduling/tests/test_local_test_ledger.py": {
+  "comment": 6,
+  "def": 3
+ },
+ "pipeline/scheduling/tests/test_local_test_watch.py": {
+  "comment": 12,
+  "def": 9
+ },
+ "pipeline/scheduling/tests/test_local_test_watch_standalone.py": {
+  "comment": 8
+ },
+ "pipeline/scheduling/tests/test_ops.py": {
+  "comment": 4,
+  "def": 9,
+  "module": 4
+ },
+ "pipeline/scheduling/tests/test_ops_client.py": {
+  "module": 10
+ },
+ "pipeline/scheduling/tests/test_ops_token.py": {
+  "comment": 3,
+  "def": 5,
+  "module": 13
+ },
+ "pipeline/scheduling/tests/test_outbox.py": {
+  "comment": 4
+ },
+ "pipeline/scheduling/tests/test_overlay_absent.py": {
+  "comment": 3,
+  "module": 9
+ },
+ "pipeline/scheduling/tests/test_portability_scan.py": {
+  "comment": 3
+ },
+ "pipeline/scheduling/tests/test_proof_run.py": {
+  "module": 7
+ },
+ "pipeline/scheduling/tests/test_register_rollup.py": {
+  "module": 6
+ },
+ "pipeline/scheduling/tests/test_registry.py": {
+  "comment": 3,
+  "def": 3
+ },
+ "pipeline/scheduling/tests/test_restart_reconcile.py": {
+  "comment": 5,
+  "def": 7
+ },
+ "pipeline/scheduling/tests/test_sched_exec_argv.py": {
+  "module": 10
+ },
+ "pipeline/scheduling/tests/test_schedule.py": {
+  "comment": 3
+ },
+ "pipeline/scheduling/tests/test_scheduler_port_resolution.py": {
+  "module": 12
+ },
+ "pipeline/scheduling/tests/test_serve_resync.py": {
+  "comment": 4,
+  "module": 7
+ },
+ "pipeline/scheduling/tests/test_serving_s8.py": {
+  "comment": 7,
+  "def": 10,
+  "module": 4
+ },
+ "pipeline/scheduling/tests/test_stackdump.py": {
+  "comment": 12,
+  "def": 11,
+  "module": 10
+ },
+ "pipeline/scheduling/tests/test_storage_watch.py": {
+  "def": 3,
+  "module": 6
+ },
+ "pipeline/scheduling/tests/test_venue_cli_guard.py": {
+  "comment": 7,
+  "def": 5,
+  "module": 12
+ },
+ "pipeline/scheduling/tests/test_venue_trim_dispatch.py": {
+  "def": 6,
+  "module": 10
+ },
+ "pipeline/scheduling/tests/test_vm_boot_check.py": {
+  "module": 13
+ },
+ "pipeline/scheduling/tests/test_watchdog.py": {
+  "comment": 5,
+  "def": 6,
+  "module": 12
+ },
+ "pipeline/scheduling/tests/test_worktree_trim.py": {
+  "comment": 14,
+  "def": 5,
+  "module": 24
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_cap_concurrency.py": {
+  "comment": 18,
+  "def": 11,
+  "module": 25
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_discovery.py": {
+  "comment": 14,
+  "module": 9
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_discovery_archive.py": {
+  "comment": 16,
+  "module": 4
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_disposition.py": {
+  "comment": 12,
+  "module": 20
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_drain.py": {
+  "comment": 10,
+  "def": 15,
+  "module": 7
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_held.py": {
+  "comment": 9,
+  "def": 7,
+  "module": 6
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_principal.py": {
+  "comment": 14,
+  "def": 18,
+  "module": 12
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_singleton.py": {
+  "comment": 5,
+  "def": 3,
+  "module": 13
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_sweep.py": {
+  "comment": 18,
+  "def": 18,
+  "module": 28
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_transport.py": {
+  "comment": 13,
+  "def": 5,
+  "module": 19
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_venue.py": {
+  "comment": 7,
+  "def": 3,
+  "module": 13
+ },
+ "pipeline/scheduling/tests/test_worktree_trim_verify.py": {
+  "comment": 22,
+  "def": 10,
+  "module": 4
+ },
+ "pipeline/scheduling/tooling/ops_http_roundtrip.py": {
+  "module": 18
+ },
+ "pipeline/scheduling/tools/portability_scan.py": {
+  "comment": 11,
+  "module": 13
+ },
+ "pipeline/testsupport.py": {
+  "def": 5,
+  "module": 30
+ },
+ "pipeline/venue/adapters/colab/jobs/harness-bootstrap/bootstrap.py": {
+  "module": 15
+ },
+ "pipeline/venue/adapters/colab/probes/_driver.py": {
+  "comment": 13,
+  "def": 5
+ },
+ "pipeline/venue/adapters/colab/snippets/channels/fs_ops.py": {
+  "comment": 4,
+  "def": 6,
+  "module": 37
+ },
+ "pipeline/venue/adapters/colab/snippets/channels/shell_job.py": {
+  "comment": 13,
+  "def": 6,
+  "module": 15
+ },
+ "pipeline/venue/adapters/colab/snippets/jobs/generic_battery_job.py": {
+  "module": 7
+ },
+ "pipeline/venue/adapters/colab/snippets/jobs/generic_gathering_job.py": {
+  "def": 4,
+  "module": 18
+ },
+ "pipeline/venue/adapters/colab/snippets/jobs/job_harness.py": {
+  "def": 4,
+  "module": 21
+ },
+ "pipeline/venue/adapters/colab/snippets/lease/_remote_guard.py": {
+  "module": 5
+ },
+ "pipeline/venue/adapters/colab/snippets/lease/bridge_agent.py": {
+  "comment": 7,
+  "def": 5,
+  "module": 31
+ },
+ "pipeline/venue/adapters/colab/snippets/lease/keepalive.py": {
+  "module": 9
+ },
+ "pipeline/venue/adapters/colab/snippets/lease/listener_census.py": {
+  "module": 11
+ },
+ "pipeline/venue/adapters/colab/snippets/lease/renewal.py": {
+  "comment": 4,
+  "def": 4,
+  "module": 26
+ },
+ "pipeline/venue/adapters/colab/snippets/lease/session_provision.py": {
+  "comment": 4,
+  "def": 11,
+  "module": 28
+ },
+ "pipeline/venue/adapters/colab/snippets/lease/unassign_orphans.py": {
+  "def": 6,
+  "module": 9
+ },
+ "pipeline/venue/adapters/colab/snippets/limits/kill_matrix_kit.py": {
+  "module": 16
+ },
+ "pipeline/venue/adapters/colab/snippets/probes/bootstrap_remote.py": {
+  "module": 10
+ },
+ "pipeline/venue/adapters/colab/snippets/probes/bridge_probe.py": {
+  "module": 18
+ },
+ "pipeline/venue/adapters/colab/snippets/probes/broker_probe.py": {
+  "module": 18
+ },
+ "pipeline/venue/adapters/local/funnel_grant.py": {
+  "comment": 5,
+  "def": 6,
+  "module": 53
+ },
+ "pipeline/venue/adapters/local/local_compute_fwd.py": {
+  "comment": 6,
+  "def": 7,
+  "module": 45
+ },
+ "pipeline/venue/bin/_load.py": {
+  "def": 5,
+  "module": 14
+ },
+ "pipeline/venue/bin/_sh_refusal.py": {
+  "module": 7
+ },
+ "pipeline/venue/bin/_sh_state.py": {
+  "comment": 9,
+  "def": 6,
+  "module": 8
+ },
+ "pipeline/venue/ops/mirror_transient.py": {
+  "comment": 11,
+  "def": 4,
+  "module": 10
+ },
+ "pipeline/venue/ops/stall_report.py": {
+  "comment": 4,
+  "def": 4,
+  "module": 64
+ },
+ "pipeline/venue/ops/store_prune.py": {
+  "comment": 13,
+  "def": 12,
+  "module": 86
+ },
+ "pipeline/venue/ops/transport_report.py": {
+  "comment": 4,
+  "def": 6,
+  "module": 44
+ },
+ "pipeline/venue/paths.py": {
+  "comment": 9,
+  "module": 18
+ },
+ "pipeline/venue/sync/apply_bundle_remote.py": {
+  "comment": 6,
+  "module": 24
+ },
+ "pipeline/venue/sync/bundle_fetch.py": {
+  "def": 9,
+  "module": 20
+ },
+ "pipeline/venue/sync/cli.py": {
+  "comment": 11,
+  "def": 32,
+  "module": 24
+ },
+ "pipeline/venue/sync/data_manifest.py": {
+  "comment": 4,
+  "def": 4,
+  "module": 25
+ },
+ "pipeline/venue/sync/extend_guard.py": {
+  "comment": 5,
+  "def": 4,
+  "module": 26
+ },
+ "pipeline/venue/sync/git_identity.py": {
+  "def": 6,
+  "module": 12
+ },
+ "pipeline/venue/sync/harness.py": {
+  "comment": 8,
+  "def": 10,
+  "module": 35
+ },
+ "pipeline/venue/sync/lease/__init__.py": {
+  "module": 27
+ },
+ "pipeline/venue/sync/lease/access/access.py": {
+  "comment": 4,
+  "def": 13
+ },
+ "pipeline/venue/sync/lease/access/gate.py": {
+  "def": 17
+ },
+ "pipeline/venue/sync/lease/access/grants.py": {
+  "def": 6
+ },
+ "pipeline/venue/sync/lease/core/accounts.py": {
+  "comment": 4,
+  "def": 7,
+  "module": 30
+ },
+ "pipeline/venue/sync/lease/core/callers.py": {
+  "comment": 5,
+  "def": 8
+ },
+ "pipeline/venue/sync/lease/core/catalog.py": {
+  "comment": 5,
+  "def": 9
+ },
+ "pipeline/venue/sync/lease/core/foundation.py": {
+  "comment": 20,
+  "def": 10
+ },
+ "pipeline/venue/sync/lease/core/records.py": {
+  "comment": 23,
+  "def": 19
+ },
+ "pipeline/venue/sync/lease/core/spend.py": {
+  "comment": 4,
+  "def": 45
+ },
+ "pipeline/venue/sync/lease/lifecycle/adoption.py": {
+  "def": 15,
+  "module": 15
+ },
+ "pipeline/venue/sync/lease/lifecycle/auto.py": {
+  "comment": 7,
+  "def": 16
+ },
+ "pipeline/venue/sync/lease/lifecycle/bindprobe.py": {
+  "def": 8,
+  "module": 18
+ },
+ "pipeline/venue/sync/lease/lifecycle/endings.py": {
+  "comment": 5,
+  "def": 4,
+  "module": 7
+ },
+ "pipeline/venue/sync/lease/lifecycle/lifecycle.py": {
+  "comment": 17,
+  "def": 88
+ },
+ "pipeline/venue/sync/lease/lifecycle/local_acquire.py": {
+  "comment": 11,
+  "def": 31,
+  "module": 7
+ },
+ "pipeline/venue/sync/lease/lifecycle/local_identity.py": {
+  "comment": 22,
+  "def": 13,
+  "module": 26
+ },
+ "pipeline/venue/sync/lease/lifecycle/local_targets.py": {
+  "def": 5,
+  "module": 5
+ },
+ "pipeline/venue/sync/lease/lifecycle/local_venue.py": {
+  "comment": 9,
+  "def": 33,
+  "module": 63
+ },
+ "pipeline/venue/sync/lease/lifecycle/reap.py": {
+  "comment": 36,
+  "def": 29
+ },
+ "pipeline/venue/sync/lease/lifecycle/reap_rebind.py": {
+  "comment": 10,
+  "def": 16,
+  "module": 87
+ },
+ "pipeline/venue/sync/lease/lifecycle/route_pricing.py": {
+  "comment": 7,
+  "def": 9,
+  "module": 36
+ },
+ "pipeline/venue/sync/lease/lifecycle/run_state.py": {
+  "def": 19,
+  "module": 10
+ },
+ "pipeline/venue/sync/lease/lifecycle/standing.py": {
+  "comment": 4,
+  "def": 10
+ },
+ "pipeline/venue/sync/lease/lifecycle/transport_revival.py": {
+  "def": 11,
+  "module": 32
+ },
+ "pipeline/venue/sync/lease/lifecycle/venue_state.py": {
+  "comment": 6,
+  "def": 14,
+  "module": 83
+ },
+ "pipeline/venue/sync/lease/sessions/health.py": {
+  "def": 7,
+  "module": 16
+ },
+ "pipeline/venue/sync/lease/sessions/identity.py": {
+  "comment": 5,
+  "def": 16,
+  "module": 26
+ },
+ "pipeline/venue/sync/lease/sessions/keepalive.py": {
+  "comment": 16,
+  "def": 17
+ },
+ "pipeline/venue/sync/lease/sessions/load.py": {
+  "def": 4,
+  "module": 23
+ },
+ "pipeline/venue/sync/lease/sessions/provisioning.py": {
+  "def": 10,
+  "module": 24
+ },
+ "pipeline/venue/sync/lease/sessions/renewal.py": {
+  "comment": 7,
+  "def": 14
+ },
+ "pipeline/venue/sync/lease/sessions/sessions.py": {
+  "comment": 12,
+  "def": 15
+ },
+ "pipeline/venue/sync/lease/state/card.py": {
+  "def": 8,
+  "module": 32
+ },
+ "pipeline/venue/sync/lease/state/listeners.py": {
+  "comment": 7,
+  "def": 6,
+  "module": 16
+ },
+ "pipeline/venue/sync/lease/state/orphans.py": {
+  "comment": 10,
+  "def": 20
+ },
+ "pipeline/venue/sync/lease/state/reconcile.py": {
+  "comment": 4,
+  "def": 9,
+  "module": 20
+ },
+ "pipeline/venue/sync/lease/state/state.py": {
+  "comment": 15,
+  "def": 20
+ },
+ "pipeline/venue/sync/lease/sync/bridge.py": {
+  "comment": 6,
+  "def": 8
+ },
+ "pipeline/venue/sync/lease/sync/syncclaims.py": {
+  "comment": 12,
+  "def": 21
+ },
+ "pipeline/venue/sync/liveness_entry.py": {
+  "comment": 4,
+  "def": 6,
+  "module": 40
+ },
+ "pipeline/venue/sync/naming.py": {
+  "def": 6,
+  "module": 12
+ },
+ "pipeline/venue/sync/pull_results.py": {
+  "comment": 5,
+  "module": 9
+ },
+ "pipeline/venue/sync/reap_vocabulary.py": {
+  "comment": 5,
+  "def": 6,
+  "module": 27
+ },
+ "pipeline/venue/sync/repo_registry.py": {
+  "module": 15
+ },
+ "pipeline/venue/sync/runner/__init__.py": {
+  "module": 34
+ },
+ "pipeline/venue/sync/runner/adapter_contract.py": {
+  "comment": 8,
+  "def": 13,
+  "module": 52
+ },
+ "pipeline/venue/sync/runner/beat.py": {
+  "comment": 6,
+  "def": 9,
+  "module": 74
+ },
+ "pipeline/venue/sync/runner/birth.py": {
+  "comment": 6,
+  "def": 15,
+  "module": 97
+ },
+ "pipeline/venue/sync/runner/claims.py": {
+  "comment": 15,
+  "def": 30,
+  "module": 21
+ },
+ "pipeline/venue/sync/runner/claims_expire.py": {
+  "def": 13,
+  "module": 10
+ },
+ "pipeline/venue/sync/runner/colab_actuate.py": {
+  "comment": 9,
+  "def": 18,
+  "module": 82
+ },
+ "pipeline/venue/sync/runner/colab_adapter.py": {
+  "def": 16,
+  "module": 24
+ },
+ "pipeline/venue/sync/runner/colab_envelope.py": {
+  "comment": 7,
+  "def": 17,
+  "module": 23
+ },
+ "pipeline/venue/sync/runner/colab_sample.py": {
+  "comment": 8,
+  "def": 13,
+  "module": 66
+ },
+ "pipeline/venue/sync/runner/content_reclaim.py": {
+  "comment": 6,
+  "def": 11,
+  "module": 58
+ },
+ "pipeline/venue/sync/runner/dispatch.py": {
+  "comment": 15,
+  "module": 10
+ },
+ "pipeline/venue/sync/runner/driver_face.py": {
+  "comment": 7,
+  "def": 21,
+  "module": 77
+ },
+ "pipeline/venue/sync/runner/entry_dispatch.py": {
+  "comment": 9,
+  "def": 18,
+  "module": 70
+ },
+ "pipeline/venue/sync/runner/envelope.py": {
+  "comment": 11,
+  "def": 23,
+  "module": 66
+ },
+ "pipeline/venue/sync/runner/envelope_dispatch.py": {
+  "comment": 10,
+  "def": 13,
+  "module": 35
+ },
+ "pipeline/venue/sync/runner/envelope_errors.py": {
+  "def": 6
+ },
+ "pipeline/venue/sync/runner/execute.py": {
+  "comment": 13,
+  "def": 18,
+  "module": 14
+ },
+ "pipeline/venue/sync/runner/execute_launch.py": {
+  "comment": 18,
+  "module": 18
+ },
+ "pipeline/venue/sync/runner/execute_poll.py": {
+  "comment": 10,
+  "module": 10
+ },
+ "pipeline/venue/sync/runner/foundation.py": {
+  "comment": 10,
+  "def": 7,
+  "module": 7
+ },
+ "pipeline/venue/sync/runner/gate_verdicts.py": {
+  "def": 5,
+  "module": 32
+ },
+ "pipeline/venue/sync/runner/held.py": {
+  "def": 32,
+  "module": 67
+ },
+ "pipeline/venue/sync/runner/launch.py": {
+  "comment": 14,
+  "def": 49
+ },
+ "pipeline/venue/sync/runner/local_adapter.py": {
+  "comment": 19,
+  "def": 38,
+  "module": 28
+ },
+ "pipeline/venue/sync/runner/local_attach.py": {
+  "comment": 15,
+  "def": 24,
+  "module": 12
+ },
+ "pipeline/venue/sync/runner/local_birth.py": {
+  "comment": 9,
+  "def": 20,
+  "module": 48
+ },
+ "pipeline/venue/sync/runner/local_launch.py": {
+  "comment": 13,
+  "def": 9,
+  "module": 6
+ },
+ "pipeline/venue/sync/runner/local_modes.py": {
+  "comment": 8,
+  "def": 4,
+  "module": 14
+ },
+ "pipeline/venue/sync/runner/local_prelaunch.py": {
+  "def": 8,
+  "module": 16
+ },
+ "pipeline/venue/sync/runner/local_pull.py": {
+  "def": 13,
+  "module": 42
+ },
+ "pipeline/venue/sync/runner/local_resume.py": {
+  "comment": 6,
+  "def": 4,
+  "module": 83
+ },
+ "pipeline/venue/sync/runner/local_seal.py": {
+  "def": 11,
+  "module": 62
+ },
+ "pipeline/venue/sync/runner/local_seams.py": {
+  "module": 8
+ },
+ "pipeline/venue/sync/runner/local_seed.py": {
+  "comment": 4,
+  "def": 13,
+  "module": 16
+ },
+ "pipeline/venue/sync/runner/local_settle.py": {
+  "comment": 4,
+  "def": 15,
+  "module": 12
+ },
+ "pipeline/venue/sync/runner/local_stop.py": {
+  "def": 4,
+  "module": 8
+ },
+ "pipeline/venue/sync/runner/local_surrogate.py": {
+  "def": 11,
+  "module": 18
+ },
+ "pipeline/venue/sync/runner/local_timeout.py": {
+  "comment": 5,
+  "def": 20,
+  "module": 43
+ },
+ "pipeline/venue/sync/runner/local_transport.py": {
+  "comment": 4,
+  "def": 12,
+  "module": 20
+ },
+ "pipeline/venue/sync/runner/local_union.py": {
+  "def": 10,
+  "module": 12
+ },
+ "pipeline/venue/sync/runner/local_upload.py": {
+  "def": 14,
+  "module": 48
+ },
+ "pipeline/venue/sync/runner/local_venue_legs.py": {
+  "comment": 11,
+  "def": 6,
+  "module": 19
+ },
+ "pipeline/venue/sync/runner/main.py": {
+  "comment": 4,
+  "def": 6,
+  "module": 13
+ },
+ "pipeline/venue/sync/runner/manifest_form.py": {
+  "def": 13,
+  "module": 13
+ },
+ "pipeline/venue/sync/runner/manifest_shape.py": {
+  "comment": 17,
+  "def": 24,
+  "module": 37
+ },
+ "pipeline/venue/sync/runner/outcome.py": {
+  "comment": 4,
+  "module": 73
+ },
+ "pipeline/venue/sync/runner/output_names.py": {
+  "def": 9,
+  "module": 8
+ },
+ "pipeline/venue/sync/runner/payload_clone.py": {
+  "comment": 11,
+  "def": 20,
+  "module": 66
+ },
+ "pipeline/venue/sync/runner/payloadcheck.py": {
+  "comment": 5,
+  "module": 38
+ },
+ "pipeline/venue/sync/runner/placement.py": {
+  "def": 20,
+  "module": 44
+ },
+ "pipeline/venue/sync/runner/placement_preclaim.py": {
+  "comment": 6,
+  "def": 27,
+  "module": 38
+ },
+ "pipeline/venue/sync/runner/pull.py": {
+  "comment": 21,
+  "def": 33
+ },
+ "pipeline/venue/sync/runner/reader.py": {
+  "comment": 10,
+  "def": 17
+ },
+ "pipeline/venue/sync/runner/reap.py": {
+  "comment": 24,
+  "def": 15,
+  "module": 15
+ },
+ "pipeline/venue/sync/runner/reap_payload.py": {
+  "comment": 6,
+  "def": 16,
+  "module": 24
+ },
+ "pipeline/venue/sync/runner/records.py": {
+  "comment": 33,
+  "def": 28,
+  "module": 5
+ },
+ "pipeline/venue/sync/runner/records_face.py": {
+  "comment": 6,
+  "def": 20,
+  "module": 10
+ },
+ "pipeline/venue/sync/runner/records_history.py": {
+  "comment": 12,
+  "def": 10,
+  "module": 9
+ },
+ "pipeline/venue/sync/runner/records_shards.py": {
+  "comment": 7,
+  "def": 10,
+  "module": 5
+ },
+ "pipeline/venue/sync/runner/repeatcheck.py": {
+  "comment": 4,
+  "def": 10,
+  "module": 69
+ },
+ "pipeline/venue/sync/runner/repeatcheck_cli.py": {
+  "comment": 9,
+  "module": 5
+ },
+ "pipeline/venue/sync/runner/repeatcheck_store.py": {
+  "comment": 11,
+  "def": 9,
+  "module": 15
+ },
+ "pipeline/venue/sync/runner/replace.py": {
+  "comment": 8,
+  "def": 17,
+  "module": 56
+ },
+ "pipeline/venue/sync/runner/results_form.py": {
+  "comment": 33,
+  "def": 22,
+  "module": 97
+ },
+ "pipeline/venue/sync/runner/results_lifecycle.py": {
+  "comment": 18,
+  "def": 13,
+  "module": 21
+ },
+ "pipeline/venue/sync/runner/results_preclaim.py": {
+  "comment": 9,
+  "def": 8,
+  "module": 10
+ },
+ "pipeline/venue/sync/runner/results_verify.py": {
+  "comment": 22,
+  "def": 16,
+  "module": 37
+ },
+ "pipeline/venue/sync/runner/routecheck.py": {
+  "comment": 8,
+  "def": 20,
+  "module": 55
+ },
+ "pipeline/venue/sync/runner/run_dir.py": {
+  "comment": 7,
+  "def": 43,
+  "module": 13
+ },
+ "pipeline/venue/sync/runner/shard_dispatch.py": {
+  "comment": 17,
+  "def": 7,
+  "module": 44
+ },
+ "pipeline/venue/sync/runner/starting_settle.py": {
+  "comment": 8,
+  "def": 28,
+  "module": 8
+ },
+ "pipeline/venue/sync/runner/surrogate_bridge.py": {
+  "comment": 13,
+  "def": 27,
+  "module": 63
+ },
+ "pipeline/venue/sync/runner/sweep.py": {
+  "comment": 15,
+  "def": 35,
+  "module": 22
+ },
+ "pipeline/venue/sync/runner/union_form.py": {
+  "def": 12,
+  "module": 6
+ },
+ "pipeline/venue/sync/runner/unknown_settle.py": {
+  "def": 16,
+  "module": 27
+ },
+ "pipeline/venue/sync/runner/upload_batch.py": {
+  "comment": 6,
+  "def": 17,
+  "module": 58
+ },
+ "pipeline/venue/sync/runner/upload_plain.py": {
+  "comment": 12,
+  "def": 30,
+  "module": 13
+ },
+ "pipeline/venue/sync/runner/upload_window.py": {
+  "comment": 8,
+  "def": 19,
+  "module": 65
+ },
+ "pipeline/venue/sync/runner/venue_actuate.py": {
+  "comment": 6,
+  "def": 66,
+  "module": 100
+ },
+ "pipeline/venue/sync/runner/venue_classify.py": {
+  "comment": 6,
+  "def": 13,
+  "module": 167
+ },
+ "pipeline/venue/sync/runner/venue_sample.py": {
+  "comment": 16,
+  "def": 17,
+  "module": 21
+ },
+ "pipeline/venue/sync/runner/verbs.py": {
+  "comment": 13,
+  "def": 18,
+  "module": 7
+ },
+ "pipeline/venue/sync/runner/warnings.py": {
+  "comment": 9,
+  "module": 5
+ },
+ "pipeline/venue/sync/runner/window_resume.py": {
+  "def": 14,
+  "module": 44
+ },
+ "pipeline/venue/sync/sealed.py": {
+  "def": 13,
+  "module": 62
+ },
+ "pipeline/venue/sync/transfer.py": {
+  "comment": 13,
+  "def": 51,
+  "module": 19
+ },
+ "pipeline/venue/sync/venue_events.py": {
+  "def": 6,
+  "module": 22
+ },
+ "pipeline/venue/sync/writer_route.py": {
+  "comment": 6,
+  "def": 10,
+  "module": 45
+ },
+ "pipeline/venue/tests/bridge/test_bridge_agent.py": {
+  "module": 4
+ },
+ "pipeline/venue/tests/bridge/test_bridge_core.py": {
+  "comment": 4,
+  "module": 6
+ },
+ "pipeline/venue/tests/bridge/test_harness_unit.py": {
+  "comment": 7,
+  "def": 5,
+  "module": 11
+ },
+ "pipeline/venue/tests/conftest.py": {
+  "comment": 5,
+  "def": 10,
+  "module": 32
+ },
+ "pipeline/venue/tests/env/test_env_build_unit.py": {
+  "module": 5
+ },
+ "pipeline/venue/tests/env/test_env_registry_unit.py": {
+  "module": 7
+ },
+ "pipeline/venue/tests/env/test_venue_fixtures_unit.py": {
+  "def": 3,
+  "module": 14
+ },
+ "pipeline/venue/tests/fixtures/env_fixtures.py": {
+  "comment": 11,
+  "def": 3,
+  "module": 8
+ },
+ "pipeline/venue/tests/fixtures/fake_colab.py": {
+  "comment": 6,
+  "module": 6
+ },
+ "pipeline/venue/tests/fixtures/module_loader.py": {
+  "def": 6,
+  "module": 12
+ },
+ "pipeline/venue/tests/fixtures/probe_hold_fixture.py": {
+  "def": 3,
+  "module": 15
+ },
+ "pipeline/venue/tests/fixtures/repo_fixture.py": {
+  "comment": 7,
+  "def": 8,
+  "module": 18
+ },
+ "pipeline/venue/tests/fixtures/stub_lease_bin.py": {
+  "module": 17
+ },
+ "pipeline/venue/tests/fixtures/venue_preflight_fixture.py": {
+  "comment": 3,
+  "def": 6,
+  "module": 15
+ },
+ "pipeline/venue/tests/guards/test_file_cap.py": {
+  "comment": 3,
+  "module": 25
+ },
+ "pipeline/venue/tests/guards/test_repo_portability.py": {
+  "comment": 7,
+  "def": 18,
+  "module": 28
+ },
+ "pipeline/venue/tests/guards/test_venue_parity.py": {
+  "comment": 9,
+  "def": 13,
+  "module": 47
+ },
+ "pipeline/venue/tests/lease/test_auto_fake.py": {
+  "comment": 5,
+  "def": 4,
+  "module": 6
+ },
+ "pipeline/venue/tests/lease/test_binding_read.py": {
+  "module": 10
+ },
+ "pipeline/venue/tests/lease/test_caller_unit.py": {
+  "module": 4
+ },
+ "pipeline/venue/tests/lease/test_extend_guard.py": {
+  "comment": 3,
+  "def": 5,
+  "module": 10
+ },
+ "pipeline/venue/tests/lease/test_identity_unit.py": {
+  "module": 10
+ },
+ "pipeline/venue/tests/lease/test_liveness.py": {
+  "comment": 3,
+  "def": 9,
+  "module": 9
+ },
+ "pipeline/venue/tests/lease/test_reconcile_unit.py": {
+  "module": 10
+ },
+ "pipeline/venue/tests/lease/test_two_tier_fake.py": {
+  "comment": 5,
+  "def": 5,
+  "module": 4
+ },
+ "pipeline/venue/tests/lease/test_two_tier_unit.py": {
+  "def": 3,
+  "module": 9
+ },
+ "pipeline/venue/tests/provisioning/test_provisioning_unit.py": {
+  "module": 7
+ },
+ "pipeline/venue/tests/provisioning/test_session_provision_unit.py": {
+  "comment": 3,
+  "def": 4,
+  "module": 9
+ },
+ "pipeline/venue/tests/runner/results_branch_support.py": {
+  "comment": 7,
+  "def": 8,
+  "module": 5
+ },
+ "pipeline/venue/tests/runner/test_adapter_contract.py": {
+  "module": 11
+ },
+ "pipeline/venue/tests/runner/test_auth_guard.py": {
+  "def": 5,
+  "module": 12
+ },
+ "pipeline/venue/tests/runner/test_binding_replace.py": {
+  "def": 7,
+  "module": 26
+ },
+ "pipeline/venue/tests/runner/test_birth_distinguisher.py": {
+  "def": 18,
+  "module": 28
+ },
+ "pipeline/venue/tests/runner/test_branch_transport.py": {
+  "comment": 7,
+  "def": 6,
+  "module": 26
+ },
+ "pipeline/venue/tests/runner/test_broker_keeper.py": {
+  "def": 5,
+  "module": 10
+ },
+ "pipeline/venue/tests/runner/test_chunked_progress.py": {
+  "def": 5,
+  "module": 18
+ },
+ "pipeline/venue/tests/runner/test_claims.py": {
+  "comment": 6,
+  "def": 6,
+  "module": 7
+ },
+ "pipeline/venue/tests/runner/test_colab_actuate.py": {
+  "comment": 8,
+  "module": 16
+ },
+ "pipeline/venue/tests/runner/test_colab_adapter.py": {
+  "def": 3,
+  "module": 26
+ },
+ "pipeline/venue/tests/runner/test_colab_batch_d.py": {
+  "comment": 7,
+  "def": 9,
+  "module": 37
+ },
+ "pipeline/venue/tests/runner/test_colab_batch_d_daemonize.py": {
+  "comment": 16,
+  "def": 6,
+  "module": 6
+ },
+ "pipeline/venue/tests/runner/test_colab_dispatch_parity.py": {
+  "comment": 7,
+  "def": 10,
+  "module": 41
+ },
+ "pipeline/venue/tests/runner/test_colab_sample.py": {
+  "comment": 3,
+  "module": 15
+ },
+ "pipeline/venue/tests/runner/test_colab_starting_settle.py": {
+  "def": 6,
+  "module": 21
+ },
+ "pipeline/venue/tests/runner/test_colab_wedged_cure.py": {
+  "comment": 5,
+  "def": 3,
+  "module": 30
+ },
+ "pipeline/venue/tests/runner/test_collection_reoffer.py": {
+  "module": 18
+ },
+ "pipeline/venue/tests/runner/test_collector_consumption.py": {
+  "comment": 11,
+  "def": 10,
+  "module": 24
+ },
+ "pipeline/venue/tests/runner/test_collector_consumption_dispatch.py": {
+  "comment": 21,
+  "def": 6,
+  "module": 8
+ },
+ "pipeline/venue/tests/runner/test_consolidation_pin_channel.py": {
+  "def": 7,
+  "module": 12
+ },
+ "pipeline/venue/tests/runner/test_content_reclaim.py": {
+  "comment": 3,
+  "def": 4,
+  "module": 27
+ },
+ "pipeline/venue/tests/runner/test_daemon_boot_stamp.py": {
+  "def": 5,
+  "module": 24
+ },
+ "pipeline/venue/tests/runner/test_daemon_orphans.py": {
+  "comment": 8,
+  "def": 4,
+  "module": 12
+ },
+ "pipeline/venue/tests/runner/test_daemonize_resolution.py": {
+  "comment": 7,
+  "def": 5,
+  "module": 22
+ },
+ "pipeline/venue/tests/runner/test_driver_face_corroboration.py": {
+  "def": 8,
+  "module": 24
+ },
+ "pipeline/venue/tests/runner/test_entry_dispatch_routing.py": {
+  "def": 6,
+  "module": 11
+ },
+ "pipeline/venue/tests/runner/test_envelope_budget.py": {
+  "comment": 5,
+  "module": 5
+ },
+ "pipeline/venue/tests/runner/test_finalize_no_checkpoint.py": {
+  "comment": 6,
+  "def": 6,
+  "module": 31
+ },
+ "pipeline/venue/tests/runner/test_funnel_grant.py": {
+  "module": 11
+ },
+ "pipeline/venue/tests/runner/test_gate_template.py": {
+  "module": 18
+ },
+ "pipeline/venue/tests/runner/test_gate_verdicts.py": {
+  "module": 13
+ },
+ "pipeline/venue/tests/runner/test_heartbeat_guard.py": {
+  "comment": 8,
+  "module": 25
+ },
+ "pipeline/venue/tests/runner/test_held_directives.py": {
+  "comment": 3,
+  "def": 4,
+  "module": 13
+ },
+ "pipeline/venue/tests/runner/test_held_poll.py": {
+  "comment": 4,
+  "def": 5,
+  "module": 19
+ },
+ "pipeline/venue/tests/runner/test_land_record.py": {
+  "module": 6
+ },
+ "pipeline/venue/tests/runner/test_launch_beat_guard.py": {
+  "comment": 4,
+  "def": 8,
+  "module": 21
+ },
+ "pipeline/venue/tests/runner/test_launch_placement_pin.py": {
+  "def": 7,
+  "module": 19
+ },
+ "pipeline/venue/tests/runner/test_local_adapter.py": {
+  "comment": 5,
+  "def": 11,
+  "module": 11
+ },
+ "pipeline/venue/tests/runner/test_local_compute_fwd.py": {
+  "comment": 6,
+  "def": 4,
+  "module": 13
+ },
+ "pipeline/venue/tests/runner/test_local_daemon_adopt.py": {
+  "comment": 7,
+  "def": 4,
+  "module": 33
+ },
+ "pipeline/venue/tests/runner/test_local_envelope_dispatch.py": {
+  "comment": 9,
+  "def": 6,
+  "module": 9
+ },
+ "pipeline/venue/tests/runner/test_local_execution_parity.py": {
+  "def": 7,
+  "module": 32
+ },
+ "pipeline/venue/tests/runner/test_local_fwd_beacon.py": {
+  "module": 11
+ },
+ "pipeline/venue/tests/runner/test_local_held_entry.py": {
+  "comment": 3,
+  "module": 57
+ },
+ "pipeline/venue/tests/runner/test_local_large_read.py": {
+  "def": 7,
+  "module": 24
+ },
+ "pipeline/venue/tests/runner/test_local_launch_root_pid.py": {
+  "def": 6,
+  "module": 16
+ },
+ "pipeline/venue/tests/runner/test_local_launch_tmpdir.py": {
+  "def": 4,
+  "module": 19
+ },
+ "pipeline/venue/tests/runner/test_local_launch_uploads.py": {
+  "def": 12,
+  "module": 19
+ },
+ "pipeline/venue/tests/runner/test_local_launch_warmup.py": {
+  "def": 5,
+  "module": 16
+ },
+ "pipeline/venue/tests/runner/test_local_parity_settles.py": {
+  "def": 10,
+  "module": 28
+ },
+ "pipeline/venue/tests/runner/test_local_poll_pass.py": {
+  "def": 8,
+  "module": 25
+ },
+ "pipeline/venue/tests/runner/test_local_record_target.py": {
+  "def": 3,
+  "module": 11
+ },
+ "pipeline/venue/tests/runner/test_local_record_truth.py": {
+  "comment": 3,
+  "def": 10,
+  "module": 30
+ },
+ "pipeline/venue/tests/runner/test_local_resume_dispatch.py": {
+  "comment": 7,
+  "module": 39
+ },
+ "pipeline/venue/tests/runner/test_local_starting_settle.py": {
+  "def": 9,
+  "module": 29
+ },
+ "pipeline/venue/tests/runner/test_local_timeout_reap.py": {
+  "def": 6,
+  "module": 39
+ },
+ "pipeline/venue/tests/runner/test_local_union_dispatch.py": {
+  "module": 8
+ },
+ "pipeline/venue/tests/runner/test_manifest_load.py": {
+  "comment": 9,
+  "def": 3,
+  "module": 14
+ },
+ "pipeline/venue/tests/runner/test_manifest_preflight.py": {
+  "module": 15
+ },
+ "pipeline/venue/tests/runner/test_manifest_unify.py": {
+  "comment": 7,
+  "def": 4,
+  "module": 9
+ },
+ "pipeline/venue/tests/runner/test_outcome_class.py": {
+  "comment": 5,
+  "module": 14
+ },
+ "pipeline/venue/tests/runner/test_payload_clone.py": {
+  "def": 9,
+  "module": 41
+ },
+ "pipeline/venue/tests/runner/test_payloadcheck.py": {
+  "module": 10
+ },
+ "pipeline/venue/tests/runner/test_per_run_dirs.py": {
+  "comment": 10,
+  "def": 8,
+  "module": 24
+ },
+ "pipeline/venue/tests/runner/test_placement_face.py": {
+  "comment": 4,
+  "module": 23
+ },
+ "pipeline/venue/tests/runner/test_poll_unresolved_bound.py": {
+  "def": 6,
+  "module": 31
+ },
+ "pipeline/venue/tests/runner/test_preclaim_placement.py": {
+  "comment": 9,
+  "def": 9,
+  "module": 40
+ },
+ "pipeline/venue/tests/runner/test_preflight.py": {
+  "comment": 5,
+  "module": 13
+ },
+ "pipeline/venue/tests/runner/test_reap_select.py": {
+  "def": 4,
+  "module": 14
+ },
+ "pipeline/venue/tests/runner/test_records_evidence_monotonicity.py": {
+  "module": 12
+ },
+ "pipeline/venue/tests/runner/test_records_terminal_correction.py": {
+  "module": 20
+ },
+ "pipeline/venue/tests/runner/test_records_terminal_monotonicity.py": {
+  "module": 25
+ },
+ "pipeline/venue/tests/runner/test_registration_session_naming.py": {
+  "comment": 4,
+  "def": 7,
+  "module": 28
+ },
+ "pipeline/venue/tests/runner/test_repeatcheck.py": {
+  "comment": 3,
+  "module": 15
+ },
+ "pipeline/venue/tests/runner/test_results_branch.py": {
+  "comment": 6,
+  "def": 16,
+  "module": 75
+ },
+ "pipeline/venue/tests/runner/test_results_branch_home.py": {
+  "def": 9,
+  "module": 20
+ },
+ "pipeline/venue/tests/runner/test_results_branch_insteadof.py": {
+  "def": 8,
+  "module": 18
+ },
+ "pipeline/venue/tests/runner/test_results_branch_plant.py": {
+  "def": 7,
+  "module": 24
+ },
+ "pipeline/venue/tests/runner/test_results_branch_pushpath.py": {
+  "def": 10,
+  "module": 36
+ },
+ "pipeline/venue/tests/runner/test_results_branch_transport_cure.py": {
+  "def": 12,
+  "module": 24
+ },
+ "pipeline/venue/tests/runner/test_routecheck.py": {
+  "comment": 5,
+  "def": 3,
+  "module": 14
+ },
+ "pipeline/venue/tests/runner/test_run_id_claim.py": {
+  "comment": 4,
+  "def": 6,
+  "module": 10
+ },
+ "pipeline/venue/tests/runner/test_seal_entry_atomicity.py": {
+  "def": 9,
+  "module": 44
+ },
+ "pipeline/venue/tests/runner/test_seal_key_race.py": {
+  "comment": 4,
+  "def": 11,
+  "module": 37
+ },
+ "pipeline/venue/tests/runner/test_seal_population_guard.py": {
+  "def": 5,
+  "module": 26
+ },
+ "pipeline/venue/tests/runner/test_seal_register_race.py": {
+  "def": 14,
+  "module": 24
+ },
+ "pipeline/venue/tests/runner/test_sealed_jobs.py": {
+  "module": 27
+ },
+ "pipeline/venue/tests/runner/test_settlement_evidenced.py": {
+  "comment": 3,
+  "module": 18
+ },
+ "pipeline/venue/tests/runner/test_shard_dispatch.py": {
+  "comment": 4,
+  "module": 20
+ },
+ "pipeline/venue/tests/runner/test_shard_stamps.py": {
+  "def": 4,
+  "module": 15
+ },
+ "pipeline/venue/tests/runner/test_staged_uploads.py": {
+  "comment": 3,
+  "def": 8,
+  "module": 15
+ },
+ "pipeline/venue/tests/runner/test_stale_running_rescue.py": {
+  "def": 5,
+  "module": 16
+ },
+ "pipeline/venue/tests/runner/test_stop_verb.py": {
+  "comment": 4,
+  "def": 4,
+  "module": 31
+ },
+ "pipeline/venue/tests/runner/test_surrogate_bridge.py": {
+  "comment": 5,
+  "def": 6,
+  "module": 12
+ },
+ "pipeline/venue/tests/runner/test_tracked_job_divergence.py": {
+  "def": 5,
+  "module": 20
+ },
+ "pipeline/venue/tests/runner/test_unknown_settle.py": {
+  "module": 11
+ },
+ "pipeline/venue/tests/runner/test_upload_batch_verify.py": {
+  "comment": 5,
+  "def": 9,
+  "module": 38
+ },
+ "pipeline/venue/tests/runner/test_upload_plain_disciplines.py": {
+  "def": 5,
+  "module": 32
+ },
+ "pipeline/venue/tests/runner/test_upload_probe_phase_budget.py": {
+  "def": 7,
+  "module": 39
+ },
+ "pipeline/venue/tests/runner/test_upload_probe_retry.py": {
+  "def": 9,
+  "module": 22
+ },
+ "pipeline/venue/tests/runner/test_upload_window_cure.py": {
+  "comment": 4,
+  "def": 9,
+  "module": 50
+ },
+ "pipeline/venue/tests/runner/test_venue_actuate.py": {
+  "comment": 7,
+  "module": 15
+ },
+ "pipeline/venue/tests/runner/test_venue_classify.py": {
+  "comment": 7,
+  "def": 3,
+  "module": 34
+ },
+ "pipeline/venue/tests/runner/test_venue_reset.py": {
+  "module": 7
+ },
+ "pipeline/venue/tests/runner/test_venue_sample.py": {
+  "comment": 5,
+  "def": 3,
+  "module": 7
+ },
+ "pipeline/venue/tests/runner/test_wedged_corroboration.py": {
+  "comment": 9,
+  "module": 28
+ },
+ "pipeline/venue/tests/runner/test_window_resume.py": {
+  "comment": 3,
+  "def": 9,
+  "module": 21
+ },
+ "pipeline/venue/tests/shell/test_runs_guard_unit.py": {
+  "comment": 4,
+  "module": 28
+ },
+ "pipeline/venue/tests/shell/test_shell_job_unit.py": {
+  "comment": 9,
+  "module": 7
+ },
+ "pipeline/venue/tests/shell/test_shell_unit.py": {
+  "comment": 7,
+  "def": 10,
+  "module": 7
+ },
+ "pipeline/venue/tests/sync/test_binding_guard.py": {
+  "module": 12
+ },
+ "pipeline/venue/tests/sync/test_cli_output_parse.py": {
+  "module": 4
+ },
+ "pipeline/venue/tests/sync/test_cli_plant_resolution.py": {
+  "module": 8
+ },
+ "pipeline/venue/tests/sync/test_driver_gate_unit.py": {
+  "module": 7
+ },
+ "pipeline/venue/tests/sync/test_git_identity.py": {
+  "comment": 3,
+  "def": 5,
+  "module": 7
+ },
+ "pipeline/venue/tests/sync/test_mirror.py": {
+  "def": 6
+ },
+ "pipeline/venue/tests/sync/test_snapshot_bundle_unit.py": {
+  "comment": 3,
+  "module": 6
+ },
+ "pipeline/venue/tests/sync/test_sync.py": {
+  "comment": 3
+ },
+ "pipeline/venue/tests/sync/test_sync_claims_unit.py": {
+  "comment": 3,
+  "def": 6,
+  "module": 8
+ },
+ "pipeline/venue/tests/sync/test_venue_s5_unit.py": {
+  "def": 3,
+  "module": 6
+ },
+ "pipeline/venue/tests/sync/test_writer_route.py": {
+  "def": 3,
+  "module": 18
+ },
+ "pipeline/venue/tests/test_conftest_ops_double.py": {
+  "def": 6,
+  "module": 16
+ },
+ "pipeline/venue/tests/test_lease_fake/fake_harness.py": {
+  "comment": 3,
+  "module": 11
+ },
+ "pipeline/venue/tests/test_lease_fake/test_adopt_cli.py": {
+  "comment": 6,
+  "module": 4
+ },
+ "pipeline/venue/tests/test_lease_fake/test_callers.py": {
+  "comment": 4,
+  "def": 4,
+  "module": 4
+ },
+ "pipeline/venue/tests/test_lease_fake/test_concurrent.py": {
+  "comment": 5,
+  "def": 8,
+  "module": 4
+ },
+ "pipeline/venue/tests/test_lease_fake/test_gate.py": {
+  "comment": 5,
+  "def": 5,
+  "module": 4
+ },
+ "pipeline/venue/tests/test_lease_fake/test_lifecycle.py": {
+  "comment": 4,
+  "module": 4
+ },
+ "pipeline/venue/tests/test_lease_fake/test_provisioning_adopt_cli.py": {
+  "module": 15
+ },
+ "pipeline/venue/tests/test_lease_fake/test_reap_gate_cli.py": {
+  "module": 5
+ },
+ "pipeline/venue/tests/test_lease_unit/test_acquire.py": {
+  "comment": 9,
+  "def": 6
+ },
+ "pipeline/venue/tests/test_lease_unit/test_acquire_load.py": {
+  "def": 4,
+  "module": 6
+ },
+ "pipeline/venue/tests/test_lease_unit/test_adopt_nameless.py": {
+  "def": 6,
+  "module": 6
+ },
+ "pipeline/venue/tests/test_lease_unit/test_authority.py": {
+  "comment": 7
+ },
+ "pipeline/venue/tests/test_lease_unit/test_auto.py": {
+  "def": 5
+ },
+ "pipeline/venue/tests/test_lease_unit/test_auto_additional.py": {
+  "def": 6,
+  "module": 5
+ },
+ "pipeline/venue/tests/test_lease_unit/test_bind_liveness.py": {
+  "comment": 6,
+  "def": 11,
+  "module": 11
+ },
+ "pipeline/venue/tests/test_lease_unit/test_budget.py": {
+  "comment": 5,
+  "def": 5
+ },
+ "pipeline/venue/tests/test_lease_unit/test_budget_accounts.py": {
+  "comment": 4,
+  "module": 9
+ },
+ "pipeline/venue/tests/test_lease_unit/test_budget_venues.py": {
+  "comment": 5,
+  "def": 7,
+  "module": 8
+ },
+ "pipeline/venue/tests/test_lease_unit/test_catalog.py": {
+  "comment": 3
+ },
+ "pipeline/venue/tests/test_lease_unit/test_extend.py": {
+  "comment": 4,
+  "def": 4
+ },
+ "pipeline/venue/tests/test_lease_unit/test_host.py": {
+  "def": 6
+ },
+ "pipeline/venue/tests/test_lease_unit/test_listeners.py": {
+  "def": 4,
+  "module": 7
+ },
+ "pipeline/venue/tests/test_lease_unit/test_local_acquire_parity.py": {
+  "def": 6,
+  "module": 15
+ },
+ "pipeline/venue/tests/test_lease_unit/test_local_identity_reconcile.py": {
+  "def": 4,
+  "module": 12
+ },
+ "pipeline/venue/tests/test_lease_unit/test_local_run_state.py": {
+  "comment": 4,
+  "def": 11,
+  "module": 14
+ },
+ "pipeline/venue/tests/test_lease_unit/test_local_transport.py": {
+  "comment": 6,
+  "def": 7,
+  "module": 19
+ },
+ "pipeline/venue/tests/test_lease_unit/test_orphans.py": {
+  "comment": 7,
+  "def": 8
+ },
+ "pipeline/venue/tests/test_lease_unit/test_pin_health.py": {
+  "comment": 6
+ },
+ "pipeline/venue/tests/test_lease_unit/test_provisioning_adopt.py": {
+  "module": 12
+ },
+ "pipeline/venue/tests/test_lease_unit/test_pulse_stamp_merge.py": {
+  "module": 10
+ },
+ "pipeline/venue/tests/test_lease_unit/test_reap.py": {
+  "comment": 3,
+  "def": 11,
+  "module": 6
+ },
+ "pipeline/venue/tests/test_lease_unit/test_reap_cycle.py": {
+  "def": 9,
+  "module": 8
+ },
+ "pipeline/venue/tests/test_lease_unit/test_reap_gate.py": {
+  "def": 5,
+  "module": 11
+ },
+ "pipeline/venue/tests/test_lease_unit/test_reap_gate_probe_phase.py": {
+  "comment": 3,
+  "def": 7,
+  "module": 19
+ },
+ "pipeline/venue/tests/test_lease_unit/test_reap_parity_budget.py": {
+  "comment": 3,
+  "def": 6,
+  "module": 15
+ },
+ "pipeline/venue/tests/test_lease_unit/test_reap_pulse_phase.py": {
+  "comment": 3,
+  "def": 6,
+  "module": 17
+ },
+ "pipeline/venue/tests/test_lease_unit/test_reap_rebind.py": {
+  "comment": 8,
+  "def": 3,
+  "module": 10
+ },
+ "pipeline/venue/tests/test_lease_unit/test_reap_suspension_reproof.py": {
+  "comment": 4,
+  "def": 5,
+  "module": 39
+ },
+ "pipeline/venue/tests/test_lease_unit/test_reap_vocabulary.py": {
+  "module": 10
+ },
+ "pipeline/venue/tests/test_lease_unit/test_registration_merge.py": {
+  "module": 13
+ },
+ "pipeline/venue/tests/test_lease_unit/test_release_endpoint.py": {
+  "module": 6
+ },
+ "pipeline/venue/tests/test_lease_unit/test_renewal.py": {
+  "def": 7
+ },
+ "pipeline/venue/tests/test_lease_unit/test_session_state.py": {
+  "def": 4
+ },
+ "pipeline/venue/tests/test_lease_unit/test_shared_writer.py": {
+  "def": 11,
+  "module": 17
+ },
+ "pipeline/venue/tests/test_lease_unit/test_shorten.py": {
+  "comment": 7
+ },
+ "pipeline/venue/tests/test_lease_unit/test_state.py": {
+  "comment": 10,
+  "def": 7
+ },
+ "pipeline/venue/tests/test_lease_unit/test_state_card.py": {
+  "comment": 4,
+  "def": 9,
+  "module": 6
+ },
+ "pipeline/venue/tests/test_lease_unit/test_stop.py": {
+  "def": 3
+ },
+ "pipeline/venue/tests/test_lease_unit/test_venue_state_parity.py": {
+  "comment": 5,
+  "module": 16
+ },
+ "pipeline/venue/tests/test_lease_unit/test_venue_state_process_read.py": {
+  "comment": 5,
+  "def": 3,
+  "module": 24
+ },
+ "pipeline/venue/tests/test_lease_unit/test_writer_route.py": {
+  "def": 3,
+  "module": 14
+ },
+ "pipeline/venue/tests/test_lease_unit/unit_harness.py": {
+  "comment": 3,
+  "def": 5,
+  "module": 7
+ },
+ "pipeline/venue/tests/test_ops/test_store_prune.py": {
+  "comment": 6,
+  "module": 4
+ },
+ "pipeline/venue/tests/test_ops/test_transport_report.py": {
+  "comment": 4,
+  "def": 4,
+  "module": 10
+ },
+ "pipeline/venue/tests/test_runner_fake/runner_harness.py": {
+  "comment": 18,
+  "def": 12,
+  "module": 9
+ },
+ "pipeline/venue/tests/test_runner_fake/test_bind_liveness.py": {
+  "def": 3,
+  "module": 9
+ },
+ "pipeline/venue/tests/test_runner_fake/test_binding_replace.py": {
+  "comment": 3,
+  "def": 3,
+  "module": 12
+ },
+ "pipeline/venue/tests/test_runner_fake/test_checkpoint_terminal.py": {
+  "def": 3,
+  "module": 11
+ },
+ "pipeline/venue/tests/test_runner_fake/test_collect_pass.py": {
+  "def": 5,
+  "module": 7
+ },
+ "pipeline/venue/tests/test_runner_fake/test_collection_hold.py": {
+  "comment": 7,
+  "module": 7
+ },
+ "pipeline/venue/tests/test_runner_fake/test_detach_poll.py": {
+  "def": 17,
+  "module": 6
+ },
+ "pipeline/venue/tests/test_runner_fake/test_evidence_claim_settle.py": {
+  "module": 22
+ },
+ "pipeline/venue/tests/test_runner_fake/test_finalize.py": {
+  "comment": 4,
+  "def": 11,
+  "module": 6
+ },
+ "pipeline/venue/tests/test_runner_fake/test_funnel.py": {
+  "comment": 5,
+  "def": 17,
+  "module": 4
+ },
+ "pipeline/venue/tests/test_runner_fake/test_jobs_upload.py": {
+  "def": 15,
+  "module": 6
+ },
+ "pipeline/venue/tests/test_runner_fake/test_manifest_shapes.py": {
+  "def": 6,
+  "module": 9
+ },
+ "pipeline/venue/tests/test_runner_fake/test_option_like_ids.py": {
+  "def": 6,
+  "module": 8
+ },
+ "pipeline/venue/tests/test_runner_fake/test_per_run_uploads.py": {
+  "def": 22,
+  "module": 20
+ },
+ "pipeline/venue/tests/test_runner_fake/test_plant_identity.py": {
+  "module": 5
+ },
+ "pipeline/venue/tests/test_runner_fake/test_record_truth.py": {
+  "comment": 15,
+  "def": 7,
+  "module": 5
+ },
+ "pipeline/venue/tests/test_runner_fake/test_resume_pull.py": {
+  "comment": 3,
+  "def": 23,
+  "module": 5
+ },
+ "pipeline/venue/tests/test_runner_fake/test_run_id_collision.py": {
+  "module": 12
+ },
+ "pipeline/venue/tests/test_runner_fake/test_smoke_sweep.py": {
+  "comment": 3,
+  "def": 19,
+  "module": 5
+ },
+ "pipeline/venue/tests/test_runner_fake/test_total_collection.py": {
+  "def": 7,
+  "module": 16
+ },
+ "pipeline/venue/tests/test_stall_report.py": {
+  "comment": 6,
+  "def": 7,
+  "module": 11
+ },
+ "pipeline/venue/tests/transfer/test_colab_fs_fake.py": {
+  "comment": 5,
+  "def": 6,
+  "module": 16
+ },
+ "pipeline/venue/tests/transfer/test_fs_ops_unit.py": {
+  "module": 6
+ },
+ "pipeline/venue/tests/transfer/test_transfer_unit.py": {
+  "comment": 8,
+  "def": 7,
+  "module": 13
+ },
+ "pipeline/venue/tests/ui/test_shape_persistence.py": {
+  "comment": 3,
+  "module": 16
+ },
+ "pipeline/venue/tests/ui/test_ui_outbox_reads.py": {
+  "def": 3,
+  "module": 23
+ },
+ "pipeline/venue/tests/ui/test_ui_refusals.py": {
+  "module": 8
+ },
+ "pipeline/venue/tests/ui/test_ui_server.py": {
+  "comment": 3,
+  "def": 6,
+  "module": 6
+ },
+ "pipeline/venue/tests/ui/test_ui_stackdump.py": {
+  "module": 8
+ },
+ "pipeline/venue/tests/ui/test_ui_state_reads.py": {
+  "comment": 7,
+  "def": 5,
+  "module": 16
+ },
+ "pipeline/venue/tests/ui/ui_harness.py": {
+  "comment": 4,
+  "module": 9
+ },
+ "pipeline/venue/ui/bounded_server.py": {
+  "comment": 6,
+  "def": 10,
+  "module": 19
+ },
+ "pipeline/venue/ui/route_surface.py": {
+  "comment": 7,
+  "def": 13,
+  "module": 14
+ },
+ "pipeline/venue/ui/server.py": {
+  "comment": 7,
+  "def": 36,
+  "module": 36
+ },
+ "pipeline/venue/ui/shape_store.py": {
+  "def": 4,
+  "module": 25
+ },
+ "pipeline/venue/ui/state_reads.py": {
+  "def": 12,
+  "module": 35
+ },
+ "pipeline/venue/ui/state_surface.py": {
+  "def": 10,
+  "module": 18
+ },
+ "pipeline/venue/ui/static/app.js": {
+  "script-block": 11,
+  "script-run": 5
+ },
+ "pipeline/venue/ui/static/controls.js": {
+  "script-block": 4
+ },
+ "pipeline/venue/ui/static/logs.js": {
+  "script-block": 7
+ },
+ "pipeline/venue/ui/static/orphans.js": {
+  "script-block": 11
+ },
+ "pipeline/venue/ui/static/poll.js": {
+  "script-block": 9,
+  "script-run": 4
+ },
+ "pipeline/venue/ui/static/theme.js": {
+  "script-block": 6
+ },
+ "pipeline/venue/ui/static/venue.js": {
+  "script-block": 9
+ },
+ "pipeline/workrecord/init_venv.py": {
+  "module": 15
+ },
+ "pipeline/workrecord/lib/attention/__init__.py": {
+  "module": 10
+ },
+ "pipeline/workrecord/lib/attention/catalogs.py": {
+  "module": 14
+ },
+ "pipeline/workrecord/lib/attention/constants.py": {
+  "module": 6
+ },
+ "pipeline/workrecord/lib/attention/handlers.py": {
+  "module": 6
+ },
+ "pipeline/workrecord/lib/attention/items.py": {
+  "module": 7
+ },
+ "pipeline/workrecord/lib/attention/migrate.py": {
+  "module": 15
+ },
+ "pipeline/workrecord/lib/attention/posting.py": {
+  "def": 4,
+  "module": 17
+ },
+ "pipeline/workrecord/lib/attention/shapes.py": {
+  "module": 8
+ },
+ "pipeline/workrecord/lib/attention/store.py": {
+  "module": 6
+ },
+ "pipeline/workrecord/lib/derived/active.py": {
+  "comment": 6,
+  "def": 5,
+  "module": 24
+ },
+ "pipeline/workrecord/lib/derived/annotations.py": {
+  "comment": 6,
+  "def": 7,
+  "module": 30
+ },
+ "pipeline/workrecord/lib/derived/fingerprint.py": {
+  "module": 13
+ },
+ "pipeline/workrecord/lib/derived/home.py": {
+  "def": 6,
+  "module": 23
+ },
+ "pipeline/workrecord/lib/derived/projects.py": {
+  "def": 9,
+  "module": 26
+ },
+ "pipeline/workrecord/lib/derived/segments.py": {
+  "def": 7,
+  "module": 24
+ },
+ "pipeline/workrecord/lib/derived/staleness.py": {
+  "comment": 14,
+  "def": 11,
+  "module": 14
+ },
+ "pipeline/workrecord/lib/derived/worktrees.py": {
+  "comment": 4,
+  "def": 12,
+  "module": 16
+ },
+ "pipeline/workrecord/lib/discovery/manifest.py": {
+  "comment": 17,
+  "def": 5,
+  "module": 15
+ },
+ "pipeline/workrecord/lib/discovery/sweep.py": {
+  "comment": 12,
+  "def": 23,
+  "module": 49
+ },
+ "pipeline/workrecord/lib/drain.py": {
+  "comment": 6,
+  "def": 8,
+  "module": 43
+ },
+ "pipeline/workrecord/lib/kit.py": {
+  "comment": 10,
+  "def": 10,
+  "module": 17
+ },
+ "pipeline/workrecord/lib/paths.py": {
+  "module": 7
+ },
+ "pipeline/workrecord/lib/plans/bundles.py": {
+  "comment": 14,
+  "def": 18,
+  "module": 30
+ },
+ "pipeline/workrecord/lib/plans/commissions.py": {
+  "comment": 4,
+  "def": 9,
+  "module": 23
+ },
+ "pipeline/workrecord/lib/plans/parser/__init__.py": {
+  "module": 39
+ },
+ "pipeline/workrecord/lib/plans/parser/document.py": {
+  "def": 21,
+  "module": 7
+ },
+ "pipeline/workrecord/lib/plans/parser/grammar.py": {
+  "comment": 11,
+  "def": 9,
+  "module": 6
+ },
+ "pipeline/workrecord/lib/plans/parser/plans.py": {
+  "comment": 5,
+  "def": 9,
+  "module": 7
+ },
+ "pipeline/workrecord/lib/plans/parser/questions.py": {
+  "def": 19,
+  "module": 8
+ },
+ "pipeline/workrecord/lib/plans/plan_check.py": {
+  "comment": 6,
+  "def": 12,
+  "module": 100
+ },
+ "pipeline/workrecord/lib/plans/timing.py": {
+  "comment": 9,
+  "def": 7,
+  "module": 98
+ },
+ "pipeline/workrecord/lib/progress/__init__.py": {
+  "module": 11
+ },
+ "pipeline/workrecord/lib/progress/attention.py": {
+  "comment": 5,
+  "def": 5,
+  "module": 47
+ },
+ "pipeline/workrecord/lib/progress/report.py": {
+  "comment": 4,
+  "def": 14,
+  "module": 51
+ },
+ "pipeline/workrecord/lib/progress/schedule.py": {
+  "comment": 6,
+  "def": 19,
+  "module": 69
+ },
+ "pipeline/workrecord/lib/register/__init__.py": {
+  "module": 12
+ },
+ "pipeline/workrecord/lib/register/client.py": {
+  "module": 11
+ },
+ "pipeline/workrecord/lib/register/items.py": {
+  "def": 5,
+  "module": 24
+ },
+ "pipeline/workrecord/lib/register/store.py": {
+  "def": 4,
+  "module": 9
+ },
+ "pipeline/workrecord/lib/registry/__init__.py": {
+  "module": 21
+ },
+ "pipeline/workrecord/lib/registry/constants.py": {
+  "module": 5
+ },
+ "pipeline/workrecord/lib/registry/entries.py": {
+  "comment": 5,
+  "def": 8,
+  "module": 6
+ },
+ "pipeline/workrecord/lib/registry/export.py": {
+  "module": 13
+ },
+ "pipeline/workrecord/lib/registry/store.py": {
+  "def": 9,
+  "module": 5
+ },
+ "pipeline/workrecord/lib/registry/todos.py": {
+  "comment": 4,
+  "module": 5
+ },
+ "pipeline/workrecord/lib/util.py": {
+  "def": 12
+ },
+ "pipeline/workrecord/lib/validators.py": {
+  "def": 9,
+  "module": 7
+ },
+ "pipeline/workrecord/lib/writes/bundle_core.py": {
+  "comment": 14,
+  "def": 5
+ },
+ "pipeline/workrecord/lib/writes/bundle_create.py": {
+  "comment": 6,
+  "def": 8
+ },
+ "pipeline/workrecord/lib/writes/bundles.py": {
+  "def": 11,
+  "module": 11
+ },
+ "pipeline/workrecord/lib/writes/files.py": {
+  "comment": 15,
+  "def": 13,
+  "module": 12
+ },
+ "pipeline/workrecord/lib/writes/goals.py": {
+  "comment": 6,
+  "def": 6,
+  "module": 69
+ },
+ "pipeline/workrecord/lib/writes/todo_create.py": {
+  "comment": 9,
+  "def": 36
+ },
+ "pipeline/workrecord/lib/writes/todo_edit.py": {
+  "comment": 10,
+  "def": 31
+ },
+ "pipeline/workrecord/lib/writes/todo_rename.py": {
+  "comment": 7,
+  "def": 9,
+  "module": 40
+ },
+ "pipeline/workrecord/lib/writes/transitions.py": {
+  "def": 5,
+  "module": 44
+ },
+ "pipeline/workrecord/paths.py": {
+  "def": 7,
+  "module": 18
+ },
+ "pipeline/workrecord/run.py": {
+  "module": 8
+ },
+ "pipeline/workrecord/server/__init__.py": {
+  "module": 55
+ },
+ "pipeline/workrecord/server/actions.py": {
+  "def": 11,
+  "module": 12
+ },
+ "pipeline/workrecord/server/armed.py": {
+  "module": 9
+ },
+ "pipeline/workrecord/server/assemble/__init__.py": {
+  "comment": 12,
+  "def": 6,
+  "module": 145
+ },
+ "pipeline/workrecord/server/assemble/compute.py": {
+  "comment": 8,
+  "def": 12,
+  "module": 5
+ },
+ "pipeline/workrecord/server/assemble/documents.py": {
+  "def": 6
+ },
+ "pipeline/workrecord/server/assemble/persist.py": {
+  "comment": 4,
+  "def": 32,
+  "module": 7
+ },
+ "pipeline/workrecord/server/assemble/store.py": {
+  "def": 30
+ },
+ "pipeline/workrecord/server/attention_api.py": {
+  "comment": 11,
+  "def": 15,
+  "module": 54
+ },
+ "pipeline/workrecord/server/attention_workers.py": {
+  "comment": 10,
+  "def": 10,
+  "module": 62
+ },
+ "pipeline/workrecord/server/common.py": {
+  "comment": 5,
+  "def": 16,
+  "module": 13
+ },
+ "pipeline/workrecord/server/config.py": {
+  "comment": 20,
+  "module": 18
+ },
+ "pipeline/workrecord/server/feedcache.py": {
+  "def": 8,
+  "module": 21
+ },
+ "pipeline/workrecord/server/feeds.py": {
+  "comment": 22,
+  "def": 13,
+  "module": 12
+ },
+ "pipeline/workrecord/server/goals.py": {
+  "def": 7,
+  "module": 12
+ },
+ "pipeline/workrecord/server/messages_api.py": {
+  "comment": 8,
+  "def": 7,
+  "module": 17
+ },
+ "pipeline/workrecord/server/paths.py": {
+  "module": 9
+ },
+ "pipeline/workrecord/server/projects_feed.py": {
+  "def": 10,
+  "module": 13
+ },
+ "pipeline/workrecord/server/register_api.py": {
+  "def": 5,
+  "module": 24
+ },
+ "pipeline/workrecord/server/repos_feed.py": {
+  "comment": 46,
+  "def": 16,
+  "module": 10
+ },
+ "pipeline/workrecord/server/serving.py": {
+  "comment": 23,
+  "def": 12,
+  "module": 22
+ },
+ "pipeline/workrecord/server/shapestore.py": {
+  "comment": 4,
+  "def": 7,
+  "module": 24
+ },
+ "pipeline/workrecord/server/stackdump.py": {
+  "comment": 6,
+  "def": 8,
+  "module": 24
+ },
+ "pipeline/workrecord/server/task_manager.py": {
+  "def": 13,
+  "module": 14
+ },
+ "pipeline/workrecord/tests/__init__.py": {
+  "module": 5
+ },
+ "pipeline/workrecord/tests/harness/test_attention_rows.py": {
+  "comment": 4,
+  "def": 3,
+  "module": 10
+ },
+ "pipeline/workrecord/tests/harness/test_bootstrap_staging.py": {
+  "comment": 8,
+  "module": 6
+ },
+ "pipeline/workrecord/tests/harness/test_bundle_cli.py": {
+  "def": 9,
+  "module": 5
+ },
+ "pipeline/workrecord/tests/harness/test_bundles.py": {
+  "comment": 3,
+  "module": 7
+ },
+ "pipeline/workrecord/tests/harness/test_cli.py": {
+  "module": 4
+ },
+ "pipeline/workrecord/tests/harness/test_commissions.py": {
+  "comment": 6,
+  "module": 15
+ },
+ "pipeline/workrecord/tests/harness/test_doctor.py": {
+  "comment": 6,
+  "def": 3,
+  "module": 5
+ },
+ "pipeline/workrecord/tests/harness/test_doctor_estimates.py": {
+  "comment": 7,
+  "module": 7
+ },
+ "pipeline/workrecord/tests/harness/test_drain.py": {
+  "comment": 5,
+  "def": 4,
+  "module": 11
+ },
+ "pipeline/workrecord/tests/harness/test_external_references.py": {
+  "comment": 3,
+  "def": 9,
+  "module": 34
+ },
+ "pipeline/workrecord/tests/harness/test_goal_contract.py": {
+  "comment": 4,
+  "def": 3,
+  "module": 9
+ },
+ "pipeline/workrecord/tests/harness/test_length.py": {
+  "module": 5
+ },
+ "pipeline/workrecord/tests/harness/test_plan_check.py": {
+  "comment": 7,
+  "def": 8,
+  "module": 19
+ },
+ "pipeline/workrecord/tests/harness/test_progress.py": {
+  "comment": 8,
+  "def": 8,
+  "module": 6
+ },
+ "pipeline/workrecord/tests/harness/test_progress_schedule.py": {
+  "comment": 15,
+  "def": 8,
+  "module": 10
+ },
+ "pipeline/workrecord/tests/harness/test_timing_mint.py": {
+  "comment": 3,
+  "module": 17
+ },
+ "pipeline/workrecord/tests/harness/test_timing_replay.py": {
+  "comment": 6,
+  "def": 4,
+  "module": 103
+ },
+ "pipeline/workrecord/tests/harness/test_timing_report.py": {
+  "def": 4,
+  "module": 55
+ },
+ "pipeline/workrecord/tests/harness/test_timing_transitions.py": {
+  "def": 4,
+  "module": 12
+ },
+ "pipeline/workrecord/tests/harness/test_todo_naming.py": {
+  "comment": 3,
+  "module": 8
+ },
+ "pipeline/workrecord/tests/harness/test_todo_rename.py": {
+  "comment": 4,
+  "module": 9
+ },
+ "pipeline/workrecord/tests/harness/timing_replay_fixture.py": {
+  "comment": 8,
+  "def": 5,
+  "module": 12
+ },
+ "pipeline/workrecord/tests/lib/test_active.py": {
+  "module": 6
+ },
+ "pipeline/workrecord/tests/lib/test_annotations.py": {
+  "module": 4
+ },
+ "pipeline/workrecord/tests/lib/test_attention_store.py": {
+  "comment": 3,
+  "module": 4
+ },
+ "pipeline/workrecord/tests/lib/test_attribution.py": {
+  "comment": 7,
+  "def": 3,
+  "module": 6
+ },
+ "pipeline/workrecord/tests/lib/test_board_portions.py": {
+  "comment": 3,
+  "module": 17
+ },
+ "pipeline/workrecord/tests/lib/test_files_bytes.py": {
+  "module": 5
+ },
+ "pipeline/workrecord/tests/lib/test_fingerprint.py": {
+  "module": 6
+ },
+ "pipeline/workrecord/tests/lib/test_goals.py": {
+  "comment": 3,
+  "module": 8
+ },
+ "pipeline/workrecord/tests/lib/test_home.py": {
+  "comment": 4,
+  "module": 8
+ },
+ "pipeline/workrecord/tests/lib/test_home_todos.py": {
+  "comment": 7,
+  "module": 5
+ },
+ "pipeline/workrecord/tests/lib/test_kit.py": {
+  "comment": 7,
+  "module": 5
+ },
+ "pipeline/workrecord/tests/lib/test_manifest_sweep.py": {
+  "comment": 9,
+  "def": 7
+ },
+ "pipeline/workrecord/tests/lib/test_plan_closeout.py": {
+  "comment": 6,
+  "module": 15
+ },
+ "pipeline/workrecord/tests/lib/test_plan_grouping.py": {
+  "comment": 3,
+  "module": 7
+ },
+ "pipeline/workrecord/tests/lib/test_plan_questions.py": {
+  "def": 5,
+  "module": 4
+ },
+ "pipeline/workrecord/tests/lib/test_plans.py": {
+  "comment": 6,
+  "def": 5,
+  "module": 17
+ },
+ "pipeline/workrecord/tests/lib/test_projects_index.py": {
+  "comment": 4,
+  "module": 13
+ },
+ "pipeline/workrecord/tests/lib/test_register_store.py": {
+  "module": 8
+ },
+ "pipeline/workrecord/tests/lib/test_registry.py": {
+  "comment": 3,
+  "def": 4,
+  "module": 8
+ },
+ "pipeline/workrecord/tests/lib/test_repo_files.py": {
+  "def": 5,
+  "module": 6
+ },
+ "pipeline/workrecord/tests/lib/test_staleness.py": {
+  "def": 4
+ },
+ "pipeline/workrecord/tests/lib/test_validators.py": {
+  "def": 3
+ },
+ "pipeline/workrecord/tests/lib/test_worktrees.py": {
+  "comment": 5,
+  "def": 7,
+  "module": 7
+ },
+ "pipeline/workrecord/tests/server/board_driver.py": {
+  "module": 6
+ },
+ "pipeline/workrecord/tests/server/fixture_ws.py": {
+  "comment": 4,
+  "def": 5,
+  "module": 27
+ },
+ "pipeline/workrecord/tests/server/test_attention_api.py": {
+  "module": 23
+ },
+ "pipeline/workrecord/tests/server/test_attention_api_mount.py": {
+  "module": 30
+ },
+ "pipeline/workrecord/tests/server/test_attention_serve_wiring.py": {
+  "module": 23
+ },
+ "pipeline/workrecord/tests/server/test_attention_snapshot_decode.py": {
+  "module": 27
+ },
+ "pipeline/workrecord/tests/server/test_attention_workers.py": {
+  "module": 27
+ },
+ "pipeline/workrecord/tests/server/test_feeds_document_cache.py": {
+  "module": 23
+ },
+ "pipeline/workrecord/tests/server/test_feeds_document_freshness.py": {
+  "module": 25
+ },
+ "pipeline/workrecord/tests/server/test_feeds_document_payload.py": {
+  "module": 27
+ },
+ "pipeline/workrecord/tests/server/test_feeds_document_persistence.py": {
+  "module": 32
+ },
+ "pipeline/workrecord/tests/server/test_feeds_document_prime_guard.py": {
+  "module": 23
+ },
+ "pipeline/workrecord/tests/server/test_goals_feed.py": {
+  "module": 16
+ },
+ "pipeline/workrecord/tests/server/test_register_api.py": {
+  "module": 11
+ },
+ "pipeline/workrecord/tests/server/test_register_cli.py": {
+  "comment": 3,
+  "module": 12
+ },
+ "pipeline/workrecord/tests/server/test_segments.py": {
+  "def": 7,
+  "module": 16
+ },
+ "pipeline/workrecord/tests/server/test_server_feeds.py": {
+  "comment": 6,
+  "module": 7
+ },
+ "pipeline/workrecord/tests/server/test_server_health.py": {
+  "comment": 3,
+  "module": 22
+ },
+ "pipeline/workrecord/tests/server/test_shape_persistence.py": {
+  "module": 16
+ },
+ "pipeline/workrecord/tests/server/test_status_cache.py": {
+  "module": 22
+ },
+ "pipeline/workrecord/tests/server/test_task_manager_feed.py": {
+  "module": 14
+ },
+ "pipeline/workrecord/tools/length.py": {
+  "module": 15
+ },
+ "pipeline/workrecord/wbcli/bundles.py": {
+  "def": 5
+ },
+ "pipeline/workrecord/wbcli/context.py": {
+  "def": 4
+ },
+ "pipeline/workrecord/wbcli/drivers.py": {
+  "def": 21
+ },
+ "pipeline/workrecord/wbcli/parser.py": {
+  "def": 9
+ },
+ "pipeline/workrecord/wbcli/paths.py": {
+  "module": 10
+ },
+ "playwright.config.ts": {
+  "script-head": 17
+ },
+ "run.py": {
+  "comment": 6,
+  "def": 19,
+  "module": 69
+ },
+ "tests/e2e/jobs-overflow2.spec.ts": {
+  "script-head": 19
+ },
+ "tests/e2e/qa-dead-click.spec.ts": {
+  "script-head": 18
+ },
+ "tests/e2e/qa-fixtures.ts": {
+  "script-block": 10,
+  "script-head": 5
+ },
+ "tests/e2e/qa-sweep.ts": {
+  "script-block": 14,
+  "script-head": 48,
+  "script-run": 6
+ },
+ "tests/e2e/serve.mjs": {
+  "script-block": 46,
+  "script-run": 6
+ },
+ "tests/e2e/surface-routes.ts": {
+  "script-block": 9,
+  "script-head": 70,
+  "script-run": 33
+ },
+ "tools/argv.mjs": {
+  "script-run": 21
+ },
+ "tools/e2e-shard.mjs": {
+  "script-block": 66,
+  "script-run": 7
+ }
+}

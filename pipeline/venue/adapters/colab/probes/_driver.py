@@ -6,10 +6,15 @@ these probes burn compute units and must never trigger a login themselves.
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "env.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
@@ -101,7 +106,7 @@ def _sync_gate(args) -> None:
         sys.path.insert(0, str(REPO))
     from sync import lease
 
-    env = os.environ.get(lease.CALLER_ENV)
+    env = env_home.get(lease.CALLER_ENV)
     err = lease.caller_claim_error(REPO, env=env)
     if err:
         print(f"probes: {err}", file=sys.stderr)

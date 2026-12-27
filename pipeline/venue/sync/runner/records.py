@@ -32,6 +32,7 @@ from .records_shards import (
     shard_stamp_from_env,
     stamp_parent,
 )
+from ... import env
 
 
 def _prepare(rec: dict) -> None:
@@ -590,7 +591,7 @@ def stamp_terminal_consumption_evidence(collector: str, deadline: "float | None"
 def outbox_path() -> Path:
     # The UI outbox lives in the runner var dir (the panel's own
     # var_dir() convention: $VENUE_RUNNER_VAR, else the repo's var).
-    return Path(os.environ.get("VENUE_RUNNER_VAR", REPO / "var")) / "ui-outbox.jsonl"
+    return Path(env.get("VENUE_RUNNER_VAR", REPO / "var")) / "ui-outbox.jsonl"
 
 
 def emit_terminal_event(rec: dict) -> bool:

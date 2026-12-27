@@ -79,6 +79,7 @@ import sys
 
 from . import claims, placement, records, routecheck, venue_actuate
 from .foundation import REPO, RUNS
+from ... import env
 
 _READING_KEYS = (
     "verdict", "venue", "pids_current", "pids_capacity",
@@ -460,7 +461,7 @@ def spawn_held_daemon(job_name, args, run_id):
     if rec.get("state") != "held":
         raise ValueError(f"--daemonize --resume {run_id}: the record stands {rec.get('state')!r}, not held — the combination fires held records only")
     log_path = RUNS.parent / f"{run_id}.daemon.log"
-    child_env = dict(os.environ)
+    child_env = dict(env.mapping())
     child_env["VENUE_RUN_ID"] = run_id
     child_env["VENUE_RUN_DAEMON_CHILD"] = "1"
     child_args = [a for a in args if a != "--daemonize"]

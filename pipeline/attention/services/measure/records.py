@@ -20,6 +20,11 @@ from attention.infra import wb_client
 from attention.paths import WORKRECORD_GOALS
 from attention.services import programmes
 from attention.settings import Settings
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_attention_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "settings.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 CHECKPOINT = re.compile(r"progress-checkpoint:\s*(\S+)")
 # A run id as the runner mints it: a job stem and a
@@ -359,7 +364,7 @@ def collect_unlanded(state: dict, settings: Settings, now: datetime) -> bool:
 
 
 def _goals_file() -> Path:
-    override = os.environ.get("WB_GOALS_FILE")
+    override = env.get("WB_GOALS_FILE")
     if override:
         return Path(override)
     return WORKRECORD_GOALS

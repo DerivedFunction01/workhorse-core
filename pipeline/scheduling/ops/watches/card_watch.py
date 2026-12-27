@@ -61,6 +61,10 @@ import importlib.util as _importlib_util
 import os
 import sys
 from datetime import datetime, timezone
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _paths_spec = _importlib_util.spec_from_file_location(
@@ -135,7 +139,7 @@ def caller_provisioning():
 
 
 def token_file_path(env=None):
-    env = os.environ if env is None else env
+    env = env_home.mapping() if env is None else env
     explicit = env.get(TOKEN_FILE_ENV)
     if explicit:
         return explicit
@@ -192,7 +196,7 @@ def default_store():
     pipeline/workrecord/state/attention.db."""
     from registry.cards.cardwatch import WorkbenchStore
 
-    path = os.environ.get(STATE_FILE_ENV) or os.path.join(
+    path = env_home.get(STATE_FILE_ENV) or os.path.join(
         PIPELINE_ROOT, "workrecord", "state", "attention.db")
     return WorkbenchStore(path)
 

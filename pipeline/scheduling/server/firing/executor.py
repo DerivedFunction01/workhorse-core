@@ -22,6 +22,7 @@ import subprocess
 import threading
 
 from .. import registry as registry_mod
+from ... import env as env_home
 
 
 class TailBuffer:
@@ -89,10 +90,10 @@ class RunResult:
 
 
 def _build_env(entry):
-    env = dict(os.environ)
+    env = dict(env_home.mapping())
     for name in entry.get("run", {}).get("env_names") or []:
-        if name in os.environ:
-            env[name] = os.environ[name]
+        if env_home.has(name):
+            env[name] = env_home.require(name)
     # The fire-time config seam (contract 09): the entry
     # record is re-read on every tick's rescan, so the block
     # as it stands at fire time is what resolves here — a

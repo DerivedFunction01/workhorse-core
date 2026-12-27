@@ -87,6 +87,10 @@ import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
+_env_spec = _importlib_util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _importlib_util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _paths_spec = _importlib_util.spec_from_file_location(
@@ -120,7 +124,7 @@ def home_tier_bytes(env_name: str, default: int) -> int:
     """One home tier: the environment's GB figure when the
     variable is present and parseable, else the compiled
     constant — an absent variable changes nothing."""
-    raw = os.environ.get(env_name)
+    raw = env.get(env_name)
     if raw is None or raw.strip() == "":
         return default
     try:
@@ -138,7 +142,7 @@ def free_bytes(path: str) -> int:
     parseable, else the real disk_usage reading — an absent
     variable changes nothing, and a failed real reading
     raises exactly as disk_usage does."""
-    raw = os.environ.get(FREE_BYTES_ENV)
+    raw = env.get(FREE_BYTES_ENV)
     if raw is not None and raw.strip() != "":
         try:
             nbytes = int(raw)
@@ -393,7 +397,7 @@ def _registered_watch_target(target_id: str, repo_root: str):
     unregistered id resolves to None."""
     try:
         pipeline_root = os.path.dirname(repo_root)
-        store_path = os.environ.get("PIPELINE_REGISTRY_STORE")
+        store_path = env.get("PIPELINE_REGISTRY_STORE")
         if store_path:
             if not os.path.isabs(store_path):
                 store_path = os.path.join(
@@ -422,7 +426,7 @@ def _registered_trash_dir(repo_root: str) -> str | None:
     id, an absent registry, or a target with no trash_subdir
     resolves to None — the trash leg skips cleanly on that
     host; tracked code carries no default trash subdir."""
-    target_id = os.environ.get("WATCH_TARGET_ID") or ""
+    target_id = env.get("WATCH_TARGET_ID") or ""
     if not target_id:
         return None
     row = _registered_watch_target(target_id, repo_root)
@@ -437,13 +441,13 @@ def _registered_trash_dir(repo_root: str) -> str | None:
 
 def main() -> int:
     repo_root = paths.REPO_ROOT
-    state_dir = os.environ.get(
+    state_dir = env.get(
         "STORAGE_WATCH_STATE_DIR",
         os.path.join(repo_root, "state", "storage-watch"),
     )
     state_file = os.path.join(state_dir, "levels.json")
-    home_path = os.environ.get("STORAGE_WATCH_HOME_PATH", os.path.expanduser("~"))
-    tmp_path = os.environ.get("STORAGE_WATCH_TMP_PATH", "/tmp")
+    home_path = env.get("STORAGE_WATCH_HOME_PATH", os.path.expanduser("~"))
+    tmp_path = env.get("STORAGE_WATCH_TMP_PATH", "/tmp")
 
     home_low = home_tier_bytes(HOME_LOW_ENV, HOME_LOW)
     home_crit = home_tier_bytes(HOME_CRIT_ENV, HOME_CRIT)
@@ -474,11 +478,11 @@ def main() -> int:
     paths.staged_write(
         state_file, (json.dumps(current) + "\n").encode("utf-8"))
 
-    du_timeout = int(os.environ.get("STORAGE_WATCH_DU_TIMEOUT_SECS", "90"))
+    du_timeout = int(env.get("STORAGE_WATCH_DU_TIMEOUT_SECS", "90"))
     for line in register_pass(state_dir, repo_root, du_timeout):
         print(line)
     if current["home"] >= 1:
-        trash_dir = os.environ.get(TRASH_DIR_ENV) \
+        trash_dir = env.get(TRASH_DIR_ENV) \
             or _registered_trash_dir(repo_root)
         if trash_dir is not None:
             purged, reclaimed = trash_purge(
@@ -501,7 +505,7 @@ def main() -> int:
     if not crossed:
         return 0
 
-    stores_env = os.environ.get("STORAGE_WATCH_STORES")
+    stores_env = env.get("STORAGE_WATCH_STORES")
     if stores_env is not None:
         stores = [s for s in stores_env.split(os.pathsep) if s]
     else:
