@@ -52,6 +52,8 @@ class _ClientCase(unittest.TestCase):
         dest = os.path.join(self.root, *self.CLIENT_REL)
         os.makedirs(os.path.dirname(dest))
         shutil.copy(os.path.join(REPO, *self.CLIENT_REL), dest)
+        shutil.copy(os.path.join(REPO, "env.py"),
+                    os.path.join(self.root, "env.py"))
         self.client_path = dest
 
     def _restore_env(self):
