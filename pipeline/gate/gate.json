@@ -629,7 +629,7 @@
     "pipeline/scheduling/env.py",
     "pipeline/venue/env.py",
     "pipeline/workrecord/env.py",
-    "skills/ppt_design/env.py"
+    "skills/design/ppt_design/env.py"
    ],
    "leg": "envseam",
    "name": "repo env seam (environment access in production Python only inside the declared env homes)"
