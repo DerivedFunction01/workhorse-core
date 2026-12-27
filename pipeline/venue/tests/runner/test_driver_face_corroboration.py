@@ -55,6 +55,7 @@ def load_all(runs: Path, var: Path):
     foundation.epoch = lambda v: datetime.fromisoformat(str(v)).timestamp() if v else None
     foundation.VENUE = "test-venue"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
+    foundation.env = types.SimpleNamespace(mapping=lambda: {})
     sys.modules[f"{PKG}.foundation"] = foundation
     load_module(f"{PKG}.records", REPO / "sync" / "runner" / "records.py", register=True)
     claims = load_module(f"{PKG}.claims", REPO / "sync" / "runner" / "claims.py", register=True)
@@ -133,6 +134,35 @@ def test_dead_pid_with_stale_faces_settles_as_today(tmp_path):
     assert rec["launch_lost"] is True
     assert "daemon driver" in rec["error"]
     assert "driver_face" not in rec
+
+
+def test_stillborn_claim_with_an_untouched_empty_daemon_log_settles(tmp_path):
+    """The tracker specimen: a daemonize pre-claim whose
+    child died before writing anything — the claim
+    deadline passed, the child pid provably dead, and
+    the daemon log standing EMPTY at its spawn mtime.
+    The empty log is the parent's spawn artifact, not
+    the driver's writing: it corroborates nothing, the
+    face reads dead on the pid leg, and the orphan
+    settle lands on the claim's own clock instead of
+    withholding for the stale-starting window."""
+    runs = tmp_path / "runs"
+    claims, _birth = load_all(runs, tmp_path / "var")
+    rid = "job-20261227T223828Z"
+    born = datetime.now(timezone.utc).timestamp() - 1800
+    born_iso = datetime.fromtimestamp(born, tz=timezone.utc).isoformat()
+    deadline_iso = datetime.fromtimestamp(born + 180, tz=timezone.utc).isoformat()
+    _plant(runs, {"run_id": rid, "job": "job", "state": "claiming",
+                  "started_at": born_iso, "birth_form": "daemonize",
+                  "claim_by": "daemonize-parent", "claim_deadline": deadline_iso,
+                  "daemon_child_pid": _dead_pid()})
+    log = tmp_path / f"{rid}.daemon.log"
+    log.write_bytes(b"")
+    os.utime(log, (born, born))
+    findings = claims.settle_daemon_orphans()
+    assert [f["run_id"] for f in findings] == [rid]
+    rec = _read(runs, rid)
+    assert rec["state"] == "failed" and rec["launch_lost"] is True
 
 
 def test_malformed_pid_stamp_reads_unread_and_never_settles(tmp_path):

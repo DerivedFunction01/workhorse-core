@@ -251,6 +251,57 @@ def record_target(rec: dict, seams: dict) -> dict | None:
     return _adapter().resolve_target(seams["repo"], rec, venue=seams["venue"])
 
 
+def _claimant_pid(rec: dict):
+    pid = rec.get("daemon_child_pid")
+    if pid is None:
+        pid = rec.get("birth_pid")
+    return pid
+
+
+def _pid_alive(pid) -> bool:
+    import os
+
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def claim_face(rec: dict) -> dict:
+    """The attach face of a pre-composition record: a
+    claim stands (a daemonize parent's pre-claim, or an
+    adopted claim whose birth composition has not landed
+    its target yet) and nothing venue-side exists — no
+    container, no tree, nothing a target resolution could
+    name. The face is the record's own evidence: the
+    claim's state and birth form, its claimant pid and
+    that pid's liveness, and the two deadlines the claim
+    stands under (its claim deadline and its launch-
+    confirmation deadline)."""
+    pid = _claimant_pid(rec)
+    return {
+        "state": rec.get("state"),
+        "phase": "pre-composition",
+        "birth_form": rec.get("birth_form"),
+        "claimant_pid": pid,
+        "claimant_alive": _pid_alive(pid),
+        "claim_deadline": rec.get("claim_deadline"),
+        "advance_deadline": rec.get("advance_deadline"),
+    }
+
+
+def pre_composition(rec: dict, target) -> bool:
+    """A record is pre-composition when no target
+    resolves for it and it stands in a pre-launch state:
+    the claim is the whole run, and the attach verbs
+    answer from the record (claim_face) instead of
+    refusing for want of a venue."""
+    return target is None and rec.get("state") in ("claiming", "starting")
+
+
 def newest_record_for_job(job_name: str, seams: dict) -> dict | None:
     """The newest local run record for a job name — the
     attach target when a --poll/--wait names the job rather
@@ -512,6 +563,24 @@ def stop_run_single(rec: dict, reason, seams: dict, provenance=None) -> tuple:
     operator path names none and stamps nothing here."""
     target = seams["record_target"](rec)
     if target is None:
+        if pre_composition(rec, None):
+            # A pre-composition claim has nothing venue-
+            # side to stop: the claimant process IS the
+            # run. Terminate it if it lives, then the one
+            # stop settle closes the record — the firing
+            # seat's early exit from a claim it no longer
+            # wants, instead of a hand kill of the child.
+            import os
+            import signal
+
+            pid = _claimant_pid(rec)
+            if _pid_alive(pid):
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    pass
+            out = settle_stopped(rec, "claim-term", reason, seams, provenance=provenance)
+            return (0 if out.get("state") == "complete" else 1), {"run_id": rec["run_id"], **out}
         return seams["fail"]("no local venue target resolves for this run (config/lease.json venue_targets.local)"), None
     seams["venue"].ensure_transport(target)
     stopper = seams.get("stop_run_tree")
@@ -650,6 +719,39 @@ def attach(flags: dict, target_token, seams: dict) -> int:
         print(json.dumps({"run_id": rec["run_id"], "state": rec["state"]}, indent=2))
         return 0 if rec["state"] == "complete" else 1
     target = seams["record_target"](rec)
+    if pre_composition(rec, target):
+        # The claim is the whole run so far: serve its
+        # face from the record. A wait rides the claim —
+        # reloading the record on the poll cycle until the
+        # birth composes (the target resolves and the
+        # ordinary path below takes over), the record
+        # terminalizes, or the wait's bound expires.
+        if mode == "--poll":
+            print(json.dumps({"run_id": rec["run_id"], **claim_face(rec)}, indent=2))
+            return 3
+        max_s = WAIT_DEFAULT_MAX_S
+        if flags.get("max") is not None:
+            try:
+                max_s = int(flags["max"])
+            except ValueError:
+                return fail("--max must be an integer number of seconds")
+        waited = 0
+        while waited < max_s:
+            time.sleep(POLL_S)
+            waited += POLL_S
+            fresh = seams["load_run_record"](rec["run_id"])
+            if fresh is None:
+                return fail(f"run {rec['run_id']} vanished from the record store during the wait")
+            rec = fresh
+            if rec.get("state") in seams["terminal_states"]:
+                print(json.dumps({"run_id": rec["run_id"], "state": rec["state"]}, indent=2))
+                return 0 if rec["state"] == "complete" else 1
+            target = seams["record_target"](rec)
+            if not pre_composition(rec, target):
+                break
+        else:
+            print(json.dumps({"run_id": rec["run_id"], **claim_face(rec)}, indent=2))
+            return 3
     if target is None:
         return fail("no local venue target resolves for this run (config/lease.json venue_targets.local)")
     venue.ensure_transport(target)

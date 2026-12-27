@@ -126,16 +126,24 @@ def _heartbeat_leg(rec: dict, now_epoch: float):
     than the window, None when no driver-written face
     stands to read. The window is the stale-starting
     bound (starting_settle.STALE_STARTING_S), the one
-    home for the pre-launch hold's price."""
+    home for the pre-launch hold's price. The daemon
+    log counts only when it carries bytes: the file is
+    the daemonize parent's artifact, created empty at
+    spawn before the child ran, so an empty log's spawn
+    mtime is the parent's write, not the driver's —
+    counting it read a stillborn claim's spawn instant
+    as two hours of life and withheld the claim's own
+    lost-test settle behind the starting window."""
     from .foundation import RUNS
     from .starting_settle import STALE_STARTING_S, _freshest_launcher_stamp
 
     freshest = _freshest_launcher_stamp(rec, ("claim_adopted_at", "launch_at"))
     try:
-        log_mtime = (RUNS.parent / f"{rec.get('run_id')}.daemon.log").stat().st_mtime
+        log_stat = (RUNS.parent / f"{rec.get('run_id')}.daemon.log").stat()
     except OSError:
-        log_mtime = None
-    if log_mtime is not None:
+        log_stat = None
+    if log_stat is not None and log_stat.st_size > 0:
+        log_mtime = log_stat.st_mtime
         freshest = log_mtime if freshest is None else max(freshest, log_mtime)
     if freshest is None:
         return None
