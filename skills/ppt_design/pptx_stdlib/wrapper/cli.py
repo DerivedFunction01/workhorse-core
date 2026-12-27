@@ -10,17 +10,14 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-import importlib.util
-_env_spec = importlib.util.spec_from_file_location(
-    "ppt_design_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
-env = importlib.util.module_from_spec(_env_spec)
-_env_spec.loader.exec_module(env)
+
+
 def _skill_dir(args):
     cands = []
     if getattr(args, "skill_dir", None):
         cands.append(Path(args.skill_dir))
-    if env.get("PPTX_STDLIB_SKILL_DIR"):
-        cands.append(Path(env.require("PPTX_STDLIB_SKILL_DIR")))
+    if os.environ.get("PPTX_STDLIB_SKILL_DIR"):
+        cands.append(Path(os.environ["PPTX_STDLIB_SKILL_DIR"]))
     here = Path(__file__).resolve()
     cands.append(
         next((p for p in here.parents if (p / "validate_pptx.py").exists()),
