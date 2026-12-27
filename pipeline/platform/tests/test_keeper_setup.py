@@ -59,7 +59,7 @@ class KeeperSetupTests(unittest.TestCase):
         for name in ("unitreg.py", "keeper_manifest.py",
                      "keeper_setup.py", "units-spec.json"):
             shutil.copy2(OPS_DIR / name, ops / name)
-        for name in ("paths.py", "argv.py"):
+        for name in ("paths.py", "argv.py", "env.py"):
             shutil.copy2(OPS_DIR.parent / name,
                          ops.parent / name)
         shutil.copytree(OPS_DIR / "registry.d",

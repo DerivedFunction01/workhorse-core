@@ -53,7 +53,7 @@ class WatchdogProcessTests(unittest.TestCase):
             OPS_DIR, cls.ops,
             ignore=shutil.ignore_patterns("__pycache__"))
         for name in ("paths.py", "writer.py", "argv.sh",
-                     "argv.py"):
+                     "argv.py", "env.py"):
             shutil.copy2(OPS_DIR.parent / name,
                          cls.ops.parent / name)
         (cls.root / "run.py").write_text(FAKE_RUN,

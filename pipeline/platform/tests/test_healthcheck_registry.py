@@ -36,7 +36,7 @@ class RegistryPickupTests(unittest.TestCase):
             shutil.copy2(OPS_DIR / name, self.ops / name)
         shutil.copytree(OPS_DIR / "registry.d",
                         self.ops / "registry.d")
-        for name in ("paths.py", "argv.py"):
+        for name in ("paths.py", "argv.py", "env.py"):
             shutil.copy2(OPS_DIR.parent / name,
                          self.tmp / name)
 

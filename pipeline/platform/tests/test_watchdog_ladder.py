@@ -222,7 +222,7 @@ class WatchdogLadderTests(unittest.TestCase):
         # tree carries them all at their production
         # relative locations
         for name in ("paths.py", "writer.py", "argv.sh",
-                     "argv.py"):
+                     "argv.py", "env.py"):
             shutil.copy2(OPS_DIR.parent / name,
                          cls.ops.parent / name)
         cls.units_dir = cls.tmp / "units"
