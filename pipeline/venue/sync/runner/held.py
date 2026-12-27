@@ -79,8 +79,11 @@ import sys
 
 from . import claims, placement, records, routecheck, venue_actuate
 from .foundation import REPO, RUNS
-from ... import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 _READING_KEYS = (
     "verdict", "venue", "pids_current", "pids_capacity",
     "sampled_at", "memory_current_bytes", "memory_max_bytes",

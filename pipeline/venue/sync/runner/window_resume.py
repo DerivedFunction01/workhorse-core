@@ -55,9 +55,11 @@ import subprocess
 
 from .foundation import REPO, colab, json_object_from_output, now
 from .run_dir import run_upload_dir
-from ... import env
-
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 def read_window_evidence(session: str, run_id: str, heartbeat=None) -> "dict | None":
     """Read the run's window evidence from the session:
     every file standing in the run's upload directory,

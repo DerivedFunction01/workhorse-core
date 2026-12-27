@@ -6,8 +6,11 @@ from ..core import foundation, catalog, records, spend
 from ..access import gate
 from ..sessions import sessions
 from . import lifecycle
-from .... import env as env_home
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "env.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 def request_path(repo: Path) -> Path:
     return foundation.var_dir(repo) / "lease-request.json"
 

@@ -13,8 +13,11 @@ from pathlib import Path
 
 from .foundation import REPO, colab, json_object_from_output, lease, now
 from .records import mark_terminal, save_collector_evidence, save_record, stamp_collector
-from ... import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 # E11: consecutive poll failures before the poller classifies the
 # session. The classification itself uses the reap pass's reduced
 # read budget (2 attempts x 45 s), so one classification costs a

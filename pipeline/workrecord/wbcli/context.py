@@ -13,8 +13,11 @@ from lib.discovery.manifest import load_manifest  # noqa: E402
 from lib.discovery.sweep import sweep  # noqa: E402
 
 from . import paths as _paths
-from .. import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_workrecord_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 REPO_ROOT = _paths.REPO_ROOT
 
 

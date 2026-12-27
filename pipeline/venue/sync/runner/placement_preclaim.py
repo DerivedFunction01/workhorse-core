@@ -44,9 +44,11 @@ the mint.
 import os
 import time
 from pathlib import Path
-from ... import env
-
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 def _flag_in_parse(args, flag):
     """The value a bare value flag carries in dispatch's
     parse of the invocation: the token after its bare

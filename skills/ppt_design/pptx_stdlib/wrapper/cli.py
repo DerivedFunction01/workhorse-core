@@ -10,9 +10,11 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from ... import env
-
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "ppt_design_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 def _skill_dir(args):
     cands = []
     if getattr(args, "skill_dir", None):

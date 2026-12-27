@@ -109,8 +109,11 @@ import os
 import re
 import subprocess
 from pathlib import Path
-from ... import env as env_home
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 # The branch discipline's head cap on a results home repo's
 # origin: a fire that would stand a NEW branch past the cap
 # refuses, named. A branch already standing is the grouped

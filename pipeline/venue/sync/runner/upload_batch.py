@@ -71,9 +71,11 @@ from pathlib import Path
 from .foundation import REPO, colab, json_object_from_output, lease
 from .run_dir import run_upload_dir
 from .upload_plain import probe_slot
-from ... import env
-
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 def read_slots(session, tag, phase, slots, heartbeat=None):
     """One probe exec reading every named slot's size
     and SHA-256 — the verify probe's model pointed at

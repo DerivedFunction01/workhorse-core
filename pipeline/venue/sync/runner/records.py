@@ -32,9 +32,11 @@ from .records_shards import (
     shard_stamp_from_env,
     stamp_parent,
 )
-from ... import env
-
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 def _prepare(rec: dict) -> None:
     # Shape uniformity: last_evidence_at exists
     # on every record from its first save — initialized to

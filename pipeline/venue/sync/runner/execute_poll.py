@@ -19,9 +19,11 @@ from .manifest_shape import timeout_s_of
 from .pull import finalize_run, pull_outputs, results_route
 from .reader import _absence_grace_s, _launch_age_s, read_reader, register_poll_failure
 from .records import mark_terminal, save_collector_evidence, stamp_collector, stamp_consumption
-from ... import env
-
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_before):
     """Poll the launched job to its verdict and finalize
     it; see the module docstring."""

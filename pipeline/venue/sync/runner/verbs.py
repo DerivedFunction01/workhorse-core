@@ -22,9 +22,11 @@ from .pull import finalize_run, normalize_manifest_outputs, pull_outputs, result
 from .reader import _absence_grace_s, _launch_age_s, read_reader, register_poll_failure, write_reader
 from .records import TERMINAL_STATES, claim_first_save, collector_stale, is_shard_parent, load_run_record, mark_terminal, newest_record_for_job, save_collector_evidence, save_record, shard_set_state, stamp_collector, stamp_consumption, stamp_evidence
 from .sweep import finalize_local_record, orphan_sweep
-from ... import env
-
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 def plant_git_identity(session: str, repo_ref: str, tree: str, caller: "str | None") -> int:
     """The plant verb, beside the key plant: set the source
     repo's configured git identity repo-locally in a session

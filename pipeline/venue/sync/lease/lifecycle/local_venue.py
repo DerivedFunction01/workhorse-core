@@ -85,8 +85,11 @@ from pathlib import Path
 from ..core import foundation, records
 from . import local_identity, route_pricing, run_state, transport_revival
 from .run_state import read_run_state  # noqa: F401 — re-exported for standing callers
-from .... import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form, as
 # the lease core binds it.

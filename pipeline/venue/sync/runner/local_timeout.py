@@ -51,8 +51,11 @@ leg does not touch.
 import os
 import time
 from datetime import datetime
-from ... import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 # The contract's grace, priced as one supervision
 # interval: the reap fires when now stands past
 # started_at + timeout_s + TIMEOUT_GRACE_S with no

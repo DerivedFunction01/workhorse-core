@@ -40,8 +40,11 @@ from .placement_preclaim import preclaim_refusal
 from .records import claim_first_save, load_run_record, mark_terminal, save_record, venue_write_off_s
 from .results_preclaim import results_preclaim_error
 from .union_form import union_form as _union_form
-from ... import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 CLAIM_DEADLINE_S = 180
 
 # The manifest read: a job manifest is written by tooling

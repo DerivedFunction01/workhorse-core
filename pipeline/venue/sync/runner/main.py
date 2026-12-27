@@ -30,8 +30,11 @@ from .records import TERMINAL_STATES, claim_first_save, is_shard_parent, load_ru
 from .shard_dispatch import dispatch as shard_set_dispatch
 from .sweep import collect_stale_detached, orphan_sweep
 from .verbs import plant_git_identity, poll_run, stop_run, wait_run
-from ... import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 # The unified argv contract home, loaded by location under
 # a private name (the stdlib owns the bare name `platform`),
 # through the venue paths spine — the form foundation.py

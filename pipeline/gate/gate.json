@@ -103,7 +103,15 @@
     },
     {
      "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/envseam.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
      "path": "pipeline/gate/livingdates.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/proselength.py"
     },
     {
      "kind": "isolation probe source template: the cwd call is text executed in the probed tree, not a derivation in this file",

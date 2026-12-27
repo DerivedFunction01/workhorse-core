@@ -34,8 +34,11 @@ from .upload_window import (
     degraded_gate,
     upload_budget_s,
 )
-from ... import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 # Pre-launch uploads above this size move through the chunked
 # transfer (which verifies the whole-file hash) instead of the
 # plain upload: the single-file ceiling the fs tools enforce.

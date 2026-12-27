@@ -22,9 +22,11 @@ import subprocess
 import threading
 
 from .. import registry as registry_mod
-from ... import env as env_home
-
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 class TailBuffer:
     def __init__(self, cap):
         self.cap = cap

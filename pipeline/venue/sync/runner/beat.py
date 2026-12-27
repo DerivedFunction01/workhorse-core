@@ -83,8 +83,11 @@ import os
 import time
 
 from .foundation import now
-from ... import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 # The /ops client's two transport faces, as its
 # perform() publishes them in the WriterError detail.
 # Stated here, not imported — the client's constants

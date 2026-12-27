@@ -59,8 +59,11 @@ from .. import util as util_mod
 from ..plans import bundles as bundle_parser
 from ..util import write_text
 from . import schedule as schedule_mod
-from ... import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_workrecord_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 REPO_ROOT = schedule_mod.REPO_ROOT
 
 ROW_PREFIX = "wb-armed-"

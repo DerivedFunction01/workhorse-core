@@ -28,7 +28,7 @@ PLATFORM_DIR = OPS_DIR.parent
 
 def _build_fixture_tree(port):
     """A fixture platform tree: the real paths spine,
-    argv module, health probe, and backends module, with
+    argv module, env home, health probe, backends, with
     a fixture scheduling config carrying `port` (or no
     config file at all when port is None). Returns the
     tree root."""
@@ -38,6 +38,7 @@ def _build_fixture_tree(port):
     for src, dst in (
         (PLATFORM_DIR / "paths.py", root / "platform" / "paths.py"),
         (PLATFORM_DIR / "argv.py", root / "platform" / "argv.py"),
+        (PLATFORM_DIR / "env.py", root / "platform" / "env.py"),
         (OPS_DIR / "healthcheck.py",
          root / "platform" / "ops" / "healthcheck.py"),
         (OPS_DIR / "backends.py",

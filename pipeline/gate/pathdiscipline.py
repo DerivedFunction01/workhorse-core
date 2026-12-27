@@ -19,17 +19,18 @@ PATHS_MODULE_NAMES = ("paths.py", "paths.sh")
 
 
 def _references_paths_module(text):
-    return "paths.py" in text or "paths.sh" in text
+    return ("paths.py" in text or "paths.sh" in text
+            or "env.py" in text or "settings.py" in text)
 
 
 def scan_text(text):
     """Findings in one file's source: [(lineno, kind)], kind
-    'root-climb', 'cwd-root', or 'hardcoded-root'. A two-line
+    'root-climb', 'cwd-root', or 'hardcoded-root'. A three-line
     window covers the standing multi-line join idiom."""
     findings = []
     lines = text.splitlines()
     for i, line in enumerate(lines):
-        ctx = lines[i - 1] + "\n" + line if i else line
+        ctx = "\n".join(lines[max(0, i - 1):i + 2])
         lineno = i + 1
         if _references_paths_module(ctx):
             pass  # bootstrap: reaching the spine, not deriving

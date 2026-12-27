@@ -21,8 +21,11 @@ import time
 
 from .foundation import REPO, colab, json_object_from_output
 from .upload_window import run_dir_attempt_timeout_s, run_dir_phase_budget_s
-from ... import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 # One create attempt's subprocess bound, the backstop:
 # the kernel --timeout 120 rides inside it, and the
 # phase wall budget caps the bound each attempt

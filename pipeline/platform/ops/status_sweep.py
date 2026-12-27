@@ -37,6 +37,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_platform_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
 env = importlib.util.module_from_spec(_env_spec)

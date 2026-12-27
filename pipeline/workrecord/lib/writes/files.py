@@ -26,8 +26,11 @@ from pathlib import Path
 from .. import paths as _paths
 from .. import registry as reg
 from ..util import now_iso, sha256_bytes
-from ... import env
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_workrecord_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env)
 SECRET_PATTERNS = [".env*", "*secret*", "*credential*", "*.pem",
                    "*.key", "id_rsa*", "id_ed25519*", "*.keystore",
                    "*.p12", "*.pfx"]

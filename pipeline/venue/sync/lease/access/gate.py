@@ -3,8 +3,11 @@ import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from ..core import foundation, catalog
-from .... import env as env_home
-
+import importlib.util
+_env_spec = importlib.util.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "env.py"))
+env_home = importlib.util.module_from_spec(_env_spec)
+_env_spec.loader.exec_module(env_home)
 def shape_class(shape: dict) -> str:
     """A catalog entry's shape class: "gpu" / "tpu" for accelerator
     shapes (an accelerator is its own class even with high_mem),
