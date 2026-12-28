@@ -155,47 +155,6 @@ colab_main = main
 
 argv_mod = _load.platform_argv()
 
-# The operator surface, declared once for the unified
-# argument parser (pipeline/platform/argv.py): help is
-# generated from this declaration, and anything outside it
-# — an unknown flag, a surplus positional, a value flag
-# with no value — is a usage refusal at exit 2, never
-# silently ignored or forwarded (BT5). The five modes are
-# one mutually exclusive mode group; --detach and --caller
-# ride the dispatch mode, --max bounds the --wait mode,
-# and --union/--check-path ride it as repeatable value
-# flags whose occurrences the parse collects in order for
-# the union validator. Declared verdict code: 3 is the
-# still-running exit the two run twins share (a --poll, or
-# a bounded --wait, that finds the run still running).
-DECL = {
-    "name": "venue-run",
-    "summary": "The local form of the unified venue-run entry: job dispatch to the local venue, over SSH. A bare job name dispatches; --poll/--wait/--stop attach to an existing run and never dispatch.",
-    "flags": {
-        "poll": {"help": "attach: one poll of an existing run (run id, or a job name's newest run)"},
-        "wait": {"help": "attach: wait for an existing run to settle"},
-        "stop": {"help": "attach: stop an existing run's venue-side execution and settle its record (run id, or a job name's newest run)"},
-        "seal": {"help": "seal a job's script files in place"},
-        "verify-sealed": {"help": "verify a sealed job's blobs against the register"},
-        "detach": {"help": "dispatch and return at once (dispatch is detached on the venue either way)"},
-        "caller": {"takes_value": True, "help": "caller tag"},
-        "seed": {"help": "dispatch with a bundle seed: the job's target repo reaches the venue as a snapshot bundle built from the local registry checkout, applied in the run dir before launch (the seed's --repo/--variant ride after --)"},
-        "resume": {"takes_value": True, "help": "re-drive an existing run of this job under its run id: attach to a live execution, take over a decidable-lost claim, relaunch the rest into the same run dir"},
-        "target": {"takes_value": True, "help": "pin the launch to the named local target (config/lease.json venue_targets.local): an unknown or unanswering pin refuses before any record birth, never a silent substitution"},
-        "union": {"takes_value": True, "repeatable": True, "help": "union dispatch constituent as BRANCH=SHA (repeatable; at least two, with at least one --check-path)"},
-        "envelope": {"takes_value": True, "help": "grouped envelope dispatch: the envelope declaration's name under adapters/local/jobs"},
-        "shards": {"takes_value": True, "help": "shard-set dispatch: submit this job as a set of N solo runs under one parent record — admitted on the venue's fragility class or on a fragile failure history for the job's family; a persistent venue with no such history refuses by name and fires whole"},
-        "refire": {"takes_value": True, "help": "shard-set re-fire: re-fire only the named parent record's incomplete shards (missing, failed, or orphaned); complete and running shards are untouched"},
-        "failure-history": {"help": "serve the failure-history reading for the named job's family on this venue: the record store's drops, failures, and orphanings in the recent window, with the derived history class the granularity price stands on"},
-        "check-path": {"takes_value": True, "repeatable": True, "help": "scoped check path for a union dispatch (repeatable)"},
-        "max": {"takes_value": True, "help": "--wait bound in seconds (default 3600)"},
-        "reason": {"takes_value": True, "help": "--stop: the operator reason stamped on the stopped record"},
-        "evidence": {"takes_value": True, "help": "the flag class and count that class a job for --seal (function only)"},
-    },
-    "positionals": [{"name": "target"}],
-    "mode_groups": [{"name": "mode", "flags": ["poll", "wait", "seal", "verify-sealed", "stop"]}],
-    "verdict_codes": {"3": "still running (--poll, or --wait at its bound); stop unconfirmed (--stop)"},
-}
 
 _spec_l = importlib.util.spec_from_file_location("lease", REPO / "sync" / "lease" / "__init__.py", submodule_search_locations=[str(REPO / "sync" / "lease")])
 lease = importlib.util.module_from_spec(_spec_l)
@@ -220,6 +179,9 @@ def _load_runner_leaf(name):
     spec.loader.exec_module(module)
     return module
 
+
+local_decl = _load_runner_leaf("local_decl")
+DECL = local_decl.DECL
 
 manifest_shape = _load_runner_leaf("manifest_shape")
 results_form = _load_runner_leaf("results_form")
@@ -350,15 +312,7 @@ def _clone_src() -> str:
 
 
 def _seal_seams() -> dict:
-    """The seams the seal leaf (sync/runner/local_seal.py)
-    consumes, bound at call time."""
-    return {
-        "fail": _fail,
-        "jobs_dir": JOBS,
-        "repo": REPO,
-        "sealed": sealed,
-        "now": now,
-    }
+    return local_seams.seal_seams(globals())
 
 
 def _seal_job(job_name: str, evidence: str | None) -> int:
@@ -370,57 +324,11 @@ def _verify_sealed(job_name: str) -> int:
 
 
 def _envelope_seams() -> dict:
-    """The seams the envelope dispatch composition consumes,
-    bound from this entry's own machinery at call time."""
-    return {
-        "fail": _fail,
-        "envelope": envelope,
-        "jobs_dir": JOBS,
-        "repo": REPO,
-        "load_manifest": load_manifest,
-        "manifest_unreadable": ManifestUnreadable,
-        "preflight_error": preflight_error,
-        "results_error": results_form.results_error,
-        "staged_uploads": manifest_shape.staged_uploads,
-        "heartbeat_of": manifest_shape.heartbeat_of, "heartbeat_max_age_of": manifest_shape.heartbeat_max_age_of,
-        "lease": lease,
-        "sealed": sealed,
-        "save_record": save_record,
-        "claim_first_save": claim_first_save,
-        "mark_terminal": mark_terminal,
-        "now": now,
-        "record_target": _record_target,
-        "ensure_transport": local_venue.ensure_transport,
-        "ssh": _ssh,
-        "launch_step": _launch_step,
-        "wait": _wait,
-        "caller_env": os.environ.get("VENUE_CALLER"),
-    }
+    return local_seams.envelope_seams(globals())
 
 
 def _shard_seams() -> dict:
-    """The local entry's shard seams: built by the leaf
-    (sync/runner/shard_dispatch.py, build_local_seams)
-    from this entry's primitives."""
-    return shard_dispatch.build_local_seams({
-        "fail": _fail,
-        "jobs_dir": JOBS,
-        "repo": REPO,
-        "bin_path": Path(__file__).resolve(),
-        "load_manifest": load_manifest,
-        "manifest_unreadable": ManifestUnreadable,
-        "save_record": save_record,
-        "claim_first_save": claim_first_save,
-        "mark_terminal": mark_terminal,
-        "load_run_record": load_run_record,
-        "stamp_parent": stamp_parent,
-        "is_shard_parent": is_shard_parent,
-        "terminal_states": TERMINAL_STATES,
-        "venue_fragility": venue_fragility,
-        "failure_history": lambda job, venue: store_failure_history(job=job, venue=venue),
-        "now": now,
-        "caller_env": os.environ.get("VENUE_CALLER"),
-    })
+    return local_seams.shard_seams(globals())
 
 
 def _db_iter_records():
@@ -435,16 +343,7 @@ def _db_iter_records():
 
 
 def _dispatch_seams() -> dict:
-    """The classifier's seams, bound from this module's
-    globals at call time: a monkeypatched global is the
-    binding classify reads."""
-    return {
-        "local_jobs": JOBS,
-        "colab_jobs": COLAB_JOBS,
-        "runs": RUNS,
-        "load_run_record": load_run_record,
-        "iter_records": _db_iter_records(),
-    }
+    return local_seams.dispatch_seams(globals(), _db_iter_records())
 
 
 def main() -> int:

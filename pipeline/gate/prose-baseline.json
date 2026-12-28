@@ -2818,7 +2818,7 @@
   "module": 97
  },
  "pipeline/venue/sync/runner/claims.py": {
-  "comment": 15,
+  "comment": 12,
   "def": 30,
   "module": 21
  },

@@ -114,3 +114,73 @@ def resume_seams(g) -> dict:
         "now": g["now"],
         "environ": env.mapping(), "epoch": time.time,
     }
+
+
+def seal_seams(g) -> dict:
+    return {
+        "fail": g["_fail"],
+        "jobs_dir": g["JOBS"],
+        "repo": g["REPO"],
+        "sealed": g["sealed"],
+        "now": g["now"],
+    }
+
+
+def envelope_seams(g) -> dict:
+    return {
+        "fail": g["_fail"],
+        "envelope": g["envelope"],
+        "jobs_dir": g["JOBS"],
+        "repo": g["REPO"],
+        "load_manifest": g["load_manifest"],
+        "manifest_unreadable": g["ManifestUnreadable"],
+        "preflight_error": g["preflight_error"],
+        "results_error": g["results_form"].results_error,
+        "staged_uploads": g["manifest_shape"].staged_uploads,
+        "heartbeat_of": g["manifest_shape"].heartbeat_of,
+        "heartbeat_max_age_of": g["manifest_shape"].heartbeat_max_age_of,
+        "lease": g["lease"],
+        "sealed": g["sealed"],
+        "save_record": g["save_record"],
+        "claim_first_save": g["claim_first_save"],
+        "mark_terminal": g["mark_terminal"],
+        "now": g["now"],
+        "record_target": g["_record_target"],
+        "ensure_transport": g["local_venue"].ensure_transport,
+        "ssh": g["_ssh"],
+        "launch_step": g["_launch_step"],
+        "wait": g["_wait"],
+        "caller_env": os.environ.get("VENUE_CALLER"),
+    }
+
+
+def shard_seams(g) -> dict:
+    return g["shard_dispatch"].build_local_seams({
+        "fail": g["_fail"],
+        "jobs_dir": g["JOBS"],
+        "repo": g["REPO"],
+        "bin_path": Path(g["__file__"]).resolve(),
+        "load_manifest": g["load_manifest"],
+        "manifest_unreadable": g["ManifestUnreadable"],
+        "save_record": g["save_record"],
+        "claim_first_save": g["claim_first_save"],
+        "mark_terminal": g["mark_terminal"],
+        "load_run_record": g["load_run_record"],
+        "stamp_parent": g["stamp_parent"],
+        "is_shard_parent": g["is_shard_parent"],
+        "terminal_states": g["TERMINAL_STATES"],
+        "venue_fragility": g["venue_fragility"],
+        "failure_history": lambda job, venue: g["store_failure_history"](job=job, venue=venue),
+        "now": g["now"],
+        "caller_env": os.environ.get("VENUE_CALLER"),
+    })
+
+
+def dispatch_seams(g, db_iter) -> dict:
+    return {
+        "local_jobs": g["JOBS"],
+        "colab_jobs": g["COLAB_JOBS"],
+        "runs": g["RUNS"],
+        "load_run_record": g["load_run_record"],
+        "iter_records": db_iter,
+    }
