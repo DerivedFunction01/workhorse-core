@@ -53,7 +53,14 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 PKG = "runner_local_timeout_unit"
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 START = datetime(2026, 12, 24, 1, 0, tzinfo=timezone.utc)
 TARGET = {"host": "fixture.invalid", "user": "agent"}
 STOPPED = {"stopped": True, "pids": [4242], "reading": "dead",
@@ -171,6 +178,7 @@ def load_package(tmp_path, readings, stop_verdict):
     foundation = types.ModuleType(f"{PKG}.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = runs
+    foundation.RUNS_DB = tmp_path / "runs.db"
     foundation.VENUE = "test-venue"
     foundation.now = _now_factory()
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
@@ -197,9 +205,9 @@ def load_package(tmp_path, readings, stop_verdict):
 
 
 def plant(tmp_path, rec):
-    path = tmp_path / "runs" / f"{rec['run_id']}.json"
-    path.write_text(json.dumps(rec))
-    return path
+    store = sys.modules[f"{PKG}.records_store"].Store(tmp_path / "runs.db")
+    store.append_with_outbox(rec)
+    return rec["run_id"]
 
 
 def local_record(run_id, **over):

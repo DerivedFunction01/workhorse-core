@@ -40,6 +40,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
+
+import pytest  # noqa: E402
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
@@ -103,6 +110,7 @@ def load_sweep(runs: Path, var: Path, live, readings):
     foundation = types.ModuleType("runner_local_truth_unit.foundation")
     foundation.REPO = REPO
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs.parent / "runs.db"
     foundation.VENUE = "test-venue"
     foundation.now = lambda: NOW
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
@@ -117,15 +125,19 @@ def load_sweep(runs: Path, var: Path, live, readings):
     return load_module("runner_local_truth_unit.sweep", REPO / "sync" / "runner" / "sweep.py", register=True)
 
 
-def _plant(runs: Path, rec: dict) -> Path:
+def _store(runs: Path):
+    return sys.modules["runner_local_truth_unit.records_store"].Store(
+        runs.parent / "runs.db")
+
+
+def _plant(runs: Path, rec: dict):
     runs.mkdir(parents=True, exist_ok=True)
-    p = runs / f"{rec['run_id']}.json"
-    p.write_text(json.dumps(rec))
-    return p
+    _store(runs).append_with_outbox(rec)
+    return rec["run_id"]
 
 
 def _read(runs: Path, run_id: str) -> dict:
-    return json.loads((runs / f"{run_id}.json").read_text())
+    return _store(runs).read(run_id)
 
 
 def _local_rec(run_id: str, job: str, started_at: str, **over) -> dict:
