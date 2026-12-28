@@ -618,7 +618,16 @@ rm -rf "$tmpdir"
 if [ "$DRY_RUN" -eq 0 ]; then
   bundle_grace="${WORKTREE_TRIM_BUNDLE_GRACE_SECS:-86400}"
   bundle_roots="${WORKTREE_TRIM_BUNDLE_ROOTS:-$WS_ROOT/.wv-scratch:$WS_ROOT}"
-  bundle_census_timeout="${WORKTREE_TRIM_BUNDLE_CENSUS_TIMEOUT_SECS:-300}"
+  # The bound is priced from the measured estate walk
+  # (2026-12-28, from the serve tree): the workspace
+  # depth-3 census covers ~126k entries and completes
+  # in ~3s warm and ~29s at load average ~20; the old
+  # 300s price was still exceeded by a live pass under
+  # heavier contention (its census skipped whole and
+  # the pass closed with no hard item anywhere). 600s
+  # is the discovery walk's priced cap for the same
+  # estate; the seam overrides it.
+  bundle_census_timeout="${WORKTREE_TRIM_BUNDLE_CENSUS_TIMEOUT_SECS:-600}"
   old_ifs="$IFS"; IFS=':'; read -ra broots <<< "$bundle_roots"; IFS="$old_ifs"
   # The census carries its own scratch dir: the
   # worker tmpdir above is already removed by the
@@ -631,6 +640,10 @@ if [ "$DRY_RUN" -eq 0 ]; then
   # as on the disposition path.
   bundle_tmpdir="$(mktemp -d "$scratch_root/census.XXXXXX")"
   blist="$bundle_tmpdir/bundle-census.txt"
+  bundle_census_skip() {
+    echo "act=bundle-census-skip root=$broot reason=$1 epoch=$NOW" >>"$STATE_DIR/ledger.jsonl"
+    any_partial=3
+  }
   for broot in "${broots[@]}"; do
     [ -d "$broot" ] || continue
     bdepth=8; [ "$broot" = "$WS_ROOT" ] && bdepth=3
@@ -644,20 +657,38 @@ if [ "$DRY_RUN" -eq 0 ]; then
     # the report stream; the next pass retries it.
     # A skip names its actual failure: the list
     # file unwritable, the walk over its bound, or
-    # the walk failing outright.
+    # the walk failing outright. A skip is also a
+    # hard item in the pass's own accounting (the
+    # silent-skip cure): the root's population went
+    # unmeasured, so the pass records the skip in
+    # the ledger and closes partial — a pass whose
+    # census skipped never reads as a clean pass.
+    # The walk prunes the archive root where it
+    # stands under the root: disposition excludes
+    # it wholesale (its packages carry their own
+    # expiry), so enumerating it was pure cost on
+    # the one subtree that grows with every pass.
     if ! : >"$blist" 2>/dev/null; then
       echo "BUNDLE-CENSUS-SKIP root=$broot reason=output-unavailable bound=${bundle_census_timeout}s"
+      bundle_census_skip output-unavailable
       continue
     fi
     walk_prune_args
-    timeout "$bundle_census_timeout" find "$broot" -maxdepth "$bdepth" -path '*/.git' -prune -o "${WALK_PRUNE_ARGS[@]}" -o -name '*.bundle' -type f -print >"$blist" 2>/dev/null
+    bprune_archive=()
+    case "$ARCHIVE_ROOT" in
+      "$broot"|"$broot"/*)
+        bprune_archive=( -path "$ARCHIVE_ROOT" -prune -o -path "$ARCHIVE_ROOT/*" -prune -o ) ;;
+    esac
+    timeout "$bundle_census_timeout" find "$broot" -maxdepth "$bdepth" -path '*/.git' -prune -o "${bprune_archive[@]}" "${WALK_PRUNE_ARGS[@]}" -o -name '*.bundle' -type f -print >"$blist" 2>/dev/null
     brc=$?
     if [ "$brc" -eq 124 ]; then
       echo "BUNDLE-CENSUS-SKIP root=$broot reason=walk-timeout bound=${bundle_census_timeout}s"
+      bundle_census_skip walk-timeout
       continue
     fi
     if [ "$brc" -ne 0 ]; then
       echo "BUNDLE-CENSUS-SKIP root=$broot reason=walk-failed rc=$brc bound=${bundle_census_timeout}s"
+      bundle_census_skip walk-failed
       continue
     fi
     while IFS= read -r bf; do

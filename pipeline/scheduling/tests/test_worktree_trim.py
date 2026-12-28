@@ -825,6 +825,44 @@ class TestTrimSecondRepo(Fixture):
         self.assertTrue(young.exists())
         self.assertNotIn(f"BUNDLE-CUT path={young}", out.stdout)
 
+    def test_bundle_census_walk_timeout_is_a_hard_item(self):
+        # A skipped census root is a hard item, never a
+        # silent close (the 2026-12-28 live specimen: a
+        # walk-timeout skip on the workspace root while
+        # every repo verdict read ok, and nothing in the
+        # pass's accounting carried it). The seam prices
+        # the walk bound at a fraction of a second over a
+        # root too wide to enumerate inside it; the root
+        # is skipped whole — its stale bundle stands,
+        # undispositioned from a partial list — the skip
+        # lands in the ledger by root and reason, and
+        # the pass closes partial.
+        scratch = self.ws / "scratch"
+        scratch.mkdir()
+        old = scratch / "lane-old.bundle"
+        old.write_bytes(b"bundle\n")
+        os.utime(old, (NOW - 90000, NOW - 90000))
+        for i in range(120000):
+            (scratch / f"f{i:06d}.txt").touch()
+        out = self.run_trim(
+            "--tier", "soft",
+            extra_env={
+                "WORKTREE_TRIM_BUNDLE_ROOTS": str(scratch),
+                "WORKTREE_TRIM_BUNDLE_CENSUS_TIMEOUT_SECS": "0.05"})
+        self.assertIn(
+            f"BUNDLE-CENSUS-SKIP root={scratch} "
+            "reason=walk-timeout", out.stdout)
+        self.assertTrue(old.exists())
+        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
+        ledger = (self.ws / "state" / "ledger.jsonl").read_text()
+        self.assertIn(
+            f"act=bundle-census-skip root={scratch} "
+            "reason=walk-timeout", ledger)
+        self.assertIn("act=pass-complete", ledger)
+        complete = [ln for ln in ledger.splitlines()
+                    if "act=pass-complete" in ln][-1]
+        self.assertIn("partial=3", complete)
+
 
 if __name__ == "__main__":
     unittest.main()

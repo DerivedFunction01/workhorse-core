@@ -61,8 +61,11 @@
 #
 # Exit codes: 0 = pass complete, every population at
 # cap; 3 = a cut failed after in-pass retries (the raw
-# act failure, named per tree); 2 = refused (bad
-# arguments, no venue home).
+# act failure, named per tree), or a census walk hit
+# its bound and its leg was skipped whole, named on
+# the report stream — the population stands unmeasured
+# for that pass and the pass never reads clean;
+# 2 = refused (bad arguments, no venue home).
 #
 # Overrides (tests, fixtures): WORKTREE_TRIM_VENUE_HOME,
 # WT_TRIM_VENUE_RUN_CAP (default 150),
@@ -70,6 +73,7 @@
 # WT_TRIM_VENUE_RUN_BYTES_JOBS (measure parallelism;
 # default nproc), WT_TRIM_VENUE_CLONE_CAP (default 40),
 # WT_TRIM_VENUE_CACHE_BYTES (default 8589934592),
+# WT_TRIM_VENUE_CENSUS_TIMEOUT_SECS (default 600),
 # WORKTREE_TRIM_NOW (epoch seconds, the fake-clock seam).
 set -uo pipefail
 
@@ -87,6 +91,15 @@ RUN_BYTES="${WT_TRIM_VENUE_RUN_BYTES:-77309411328}"
 RUN_BYTES_JOBS="${WT_TRIM_VENUE_RUN_BYTES_JOBS:-}"
 CLONE_CAP="${WT_TRIM_VENUE_CLONE_CAP:-40}"
 CACHE_BYTES="${WT_TRIM_VENUE_CACHE_BYTES:-8589934592}"
+# The whole-home census walks (clones, bundles) run
+# under this bound. The unbounded form let one wedged
+# walk consume the run's entire window — the
+# 2026-12-28 21:50Z run died at its 1800s limit with
+# no output at all. 600s is the controller trim's
+# priced cap for a whole-estate walk (measured there
+# at ~29s under load average ~20 over ~126k entries);
+# the seam overrides it.
+CENSUS_TIMEOUT="${WT_TRIM_VENUE_CENSUS_TIMEOUT_SECS:-600}"
 
 case "$VENUE_HOME" in
   ""|/) echo "REFUSED venue home: '$VENUE_HOME'"; exit 2 ;;
@@ -94,6 +107,9 @@ esac
 [ -d "$VENUE_HOME" ] || { echo "REFUSED venue home missing: $VENUE_HOME"; exit 2; }
 case "$RUN_CAP$CLONE_CAP$RUN_BYTES$CACHE_BYTES" in
   *[!0-9]*) echo "REFUSED non-numeric cap"; exit 2 ;;
+esac
+case "$CENSUS_TIMEOUT" in
+  ""|*[!0-9.]*) echo "REFUSED non-numeric census timeout"; exit 2 ;;
 esac
 
 partial=0
@@ -406,25 +422,66 @@ if [ -d "$runs_dir" ]; then
 fi
 
 # --- clones -----------------------------------------------------
+# clone_census <file>: the population's .git markers,
+# written to the file under the census bound; returns
+# the walk's exit code. The file form is what makes
+# the bound enforceable — a walk streamed through a
+# process substitution cannot report its own timeout
+# to the caller at all.
 clone_census() {
-  find "$VENUE_HOME" \( -path "$runs_dir" -o -path "$VENUE_HOME/.cache" \) -prune -o \( -name .git -type d -o -name .git -type f \) -print 2>/dev/null
+  timeout "$CENSUS_TIMEOUT" find "$VENUE_HOME" \( -path "$runs_dir" -o -path "$VENUE_HOME/.cache" \) -prune -o \( -name .git -type d -o -name .git -type f \) -print >"$1" 2>/dev/null
+}
+# clone_census_dirs <file>: the census's repo dirs,
+# the standing exclusions applied, one marker/dir
+# pair per line.
+clone_census_dirs() {
+  local gitmark repo_dir
+  while IFS= read -r gitmark; do
+    repo_dir="$(dirname "$gitmark")"
+    case "$repo_dir" in
+      "$runs_dir"|"$runs_dir"/*) continue ;;
+      "$VENUE_HOME/.cache"|"$VENUE_HOME/.cache"/*) continue ;;
+      "$VENUE_HOME") continue ;;
+    esac
+    printf '%s\t%s\n' "$gitmark" "$repo_dir"
+  done <"$1"
+}
+# census_skip <surface> <rc>: name a skipped census
+# leg and close the pass partial on it.
+census_skip() {
+  if [ "$2" -eq 124 ]; then
+    echo "$1-CENSUS-SKIP root=$VENUE_HOME reason=walk-timeout bound=${CENSUS_TIMEOUT}s"
+  else
+    echo "$1-CENSUS-SKIP root=$VENUE_HOME reason=walk-failed rc=$2 bound=${CENSUS_TIMEOUT}s"
+  fi
+  partial=3
 }
 declare -a clone_rows=()
-while IFS= read -r gitmark; do
-  repo_dir="$(dirname "$gitmark")"
-  case "$repo_dir" in
-    "$runs_dir"|"$runs_dir"/*) continue ;;
-    "$VENUE_HOME/.cache"|"$VENUE_HOME/.cache"/*) continue ;;
-    "$VENUE_HOME") continue ;;
-  esac
-  act="$(mtime_of "$repo_dir")"
-  for probe in "$gitmark/index" "$gitmark/FETCH_HEAD"; do
-    pm="$(mtime_of "$probe")"; [ "$pm" -gt "$act" ] && act="$pm"
-  done
-  clone_rows+=("$act"$'\t'"$repo_dir")
-done < <(clone_census)
+clone_list="$(mktemp)"
+clone_census "$clone_list"; clone_rc=$?
+clone_census_failed=0
+if [ "$clone_rc" -ne 0 ]; then
+  # Skipped whole: no ranked cuts from a partial
+  # census — the population stands unmeasured and
+  # the next pass retries it.
+  census_skip CLONE "$clone_rc"
+  clone_census_failed=1
+else
+  while IFS=$'\t' read -r gitmark repo_dir; do
+    act="$(mtime_of "$repo_dir")"
+    for probe in "$gitmark/index" "$gitmark/FETCH_HEAD"; do
+      pm="$(mtime_of "$probe")"; [ "$pm" -gt "$act" ] && act="$pm"
+    done
+    clone_rows+=("$act"$'\t'"$repo_dir")
+  done < <(clone_census_dirs "$clone_list")
+fi
+rm -f "$clone_list"
 
-clone_before=${#clone_rows[@]}
+if [ "$clone_census_failed" -eq 1 ]; then
+  clone_before=unmeasured
+else
+  clone_before=${#clone_rows[@]}
+fi
 declare -a clone_ranked=()
 for row in "${clone_rows[@]:-}"; do
   [ -n "$row" ] || continue
@@ -470,29 +527,41 @@ if [ "${#clone_ranked[@]}" -gt "$CLONE_CAP" ]; then
     fi
   done
 fi
-clone_after=0
-while IFS= read -r gitmark; do
-  repo_dir="$(dirname "$gitmark")"
-  case "$repo_dir" in
-    "$runs_dir"|"$runs_dir"/*) continue ;;
-    "$VENUE_HOME/.cache"|"$VENUE_HOME/.cache"/*) continue ;;
-    "$VENUE_HOME") continue ;;
-  esac
-  clone_after=$((clone_after + 1))
-done < <(clone_census)
+clone_after=unmeasured
+if [ "$clone_census_failed" -eq 0 ]; then
+  clone_list_after="$(mktemp)"
+  clone_census "$clone_list_after"; clone_rc_after=$?
+  if [ "$clone_rc_after" -eq 0 ]; then
+    clone_after=$(( $(clone_census_dirs "$clone_list_after" | wc -l) ))
+  else
+    census_skip CLONE "$clone_rc_after"
+  fi
+  rm -f "$clone_list_after"
+fi
 echo "CLONES before=$clone_before after=$clone_after cap=$CLONE_CAP"
 
 # --- bundles ----------------------------------------------------
-while IFS= read -r bf; do
-  case "$bf" in "$runs_dir"/*) continue ;; esac
-  bmt="$(mtime_of "$bf")"
-  if cut_tree "$bf"; then
-    echo "BUNDLE-CUT path=$bf age_h=$(( (NOW - bmt) / 3600 ))"
-  else
-    echo "BUNDLE-CUT-FAILED path=$bf"
-    partial=3
-  fi
-done < <(find "$VENUE_HOME" -path '*/.git' -prune -o -name '*.bundle' -type f -print 2>/dev/null)
+# The bundle census walk carries the same bound and
+# the same skip form as the clone census: a timed-out
+# walk cuts nothing from its partial list.
+bundle_list="$(mktemp)"
+timeout "$CENSUS_TIMEOUT" find "$VENUE_HOME" -path '*/.git' -prune -o -name '*.bundle' -type f -print >"$bundle_list" 2>/dev/null
+bundle_rc=$?
+if [ "$bundle_rc" -eq 0 ]; then
+  while IFS= read -r bf; do
+    case "$bf" in "$runs_dir"/*) continue ;; esac
+    bmt="$(mtime_of "$bf")"
+    if cut_tree "$bf"; then
+      echo "BUNDLE-CUT path=$bf age_h=$(( (NOW - bmt) / 3600 ))"
+    else
+      echo "BUNDLE-CUT-FAILED path=$bf"
+      partial=3
+    fi
+  done <"$bundle_list"
+else
+  census_skip BUNDLE "$bundle_rc"
+fi
+rm -f "$bundle_list"
 
 # --- caches -----------------------------------------------------
 # Every sub-store of $HOME/.cache, plus $HOME/.npm/_cacache

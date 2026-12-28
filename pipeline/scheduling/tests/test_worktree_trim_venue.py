@@ -296,6 +296,34 @@ class TestVenueTrim(VenueFixture):
         self.assertFalse(old.exists())
         self.assertFalse(young.exists())
 
+    def test_census_walk_timeout_skips_legs_and_partials(self):
+        # The whole-home census walks are bounded
+        # (the unbounded form let one wedged walk
+        # consume a run's entire window: the
+        # 2026-12-28 21:50Z run died at its limit
+        # with no output). The seam prices the bound
+        # at a fraction of a second over a home too
+        # wide to enumerate inside it: each census
+        # leg is skipped whole — no cuts from a
+        # partial census — the skip is named, and
+        # the pass closes partial.
+        clone = self.make_clone("clone-a", NOW - 9000)
+        bundle = self.home / "transport.bundle"
+        bundle.write_bytes(b"bundle\n")
+        for i in range(120000):
+            (self.home / f"f{i:06d}.txt").touch()
+        out = self.run_venue(
+            {"WT_TRIM_VENUE_CENSUS_TIMEOUT_SECS": "0.05"})
+        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
+        self.assertIn("CLONE-CENSUS-SKIP", out.stdout)
+        self.assertIn("reason=walk-timeout", out.stdout)
+        self.assertIn("BUNDLE-CENSUS-SKIP", out.stdout)
+        self.assertIn("CLONES before=unmeasured", out.stdout)
+        self.assertTrue(clone.exists())
+        self.assertTrue(bundle.exists())
+        self.assertNotIn("CLONE-CUT", out.stdout)
+        self.assertNotIn("BUNDLE-CUT", out.stdout)
+
 
 class TestVenueTrimBytesAndCaches(VenueFixture):
 
