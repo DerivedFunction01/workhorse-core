@@ -132,7 +132,13 @@ def failure_history(records, *, job=None, venue=None, session=None,
 def store_failure_history(runs_dir, **scope) -> dict:
     """failure_history over a run-record store itself:
     every record the store carries, read for the reading
-    (an unreadable record is skipped, never fatal)."""
+    (an unreadable record is skipped, never fatal). Under
+    the database backend the read rides the store's own
+    iteration; runs_dir names the file store's form."""
+    if __package__:
+        from . import records_store
+        if records_store.backend() == "db":
+            return records_store.store_failure_history(**scope)
     records = []
     if runs_dir.exists():
         for path in runs_dir.glob("*.json"):

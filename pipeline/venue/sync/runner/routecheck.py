@@ -97,22 +97,66 @@ def _liveness(var_dir, name):
     return _load_json(path), os.path.getmtime(path)
 
 
-def _live_runs(runs_dir, now):
-    """Non-terminal run records with fresh evidence, by session."""
-    by_session = {}
+def _record_age_s(rec, now):
+    """A record's evidence age in the database form: its
+    observed_at stamp (the write-time stamp every save
+    lays, the file form's mtime priced from the record
+    itself), falling back to its evidence and birth
+    stamps; None when no stamp parses."""
+    for key in ("observed_at", "last_evidence_at", "started_at"):
+        raw = rec.get(key)
+        if not raw:
+            continue
+        try:
+            return now - datetime.fromisoformat(str(raw)).timestamp()
+        except ValueError:
+            continue
+    return None
+
+
+def _records_store():
+    """The store wrapper, when this leaf rides the
+    runner package; None when loaded standalone (no
+    package store to read — the file form stands)."""
+    if not __package__:
+        return None
+    from . import records_store
+    return records_store
+
+
+def _store_records(runs_dir, now):
+    """(record, evidence age) pairs over the run-record
+    store, from the active backend: the wrapper's
+    iteration under the database (age from the record's
+    own stamps), else the directory's files (age from
+    mtime, unreadable files skipped)."""
+    records_store = _records_store()
+    if records_store is not None and records_store.backend() == "db":
+        for rec in records_store.iter_records():
+            age = _record_age_s(rec, now)
+            if age is not None:
+                yield rec, age
+        return
     for path in glob.glob(os.path.join(runs_dir, "*.json")):
         try:
-            if now - os.path.getmtime(path) > FRESH_S:
-                continue
+            age = now - os.path.getmtime(path)
         except OSError:
             continue
         rec = _load_json(path)
-        if not isinstance(rec, dict):
+        if isinstance(rec, dict):
+            yield rec, age
+
+
+def _live_runs(runs_dir, now):
+    """Non-terminal run records with fresh evidence, by session."""
+    by_session = {}
+    for rec, age in _store_records(runs_dir, now):
+        if age > FRESH_S:
             continue
         if str(rec.get("state") or "").lower() not in LIVE_STATES:
             continue
         session = rec.get("session") or rec.get("target") or ""
-        by_session.setdefault(session, []).append(os.path.basename(path))
+        by_session.setdefault(session, []).append(f"{rec.get('run_id')}.json")
     return by_session
 
 
@@ -121,7 +165,11 @@ def _run_terminal(runs_dir, run_id):
     failed / orphaned), read from the records store; a
     missing or unreadable record is not terminal — no
     positive evidence, no pass."""
-    rec = _load_json(os.path.join(runs_dir, f"{run_id}.json"))
+    records_store = _records_store()
+    if records_store is not None and records_store.backend() == "db":
+        rec = records_store.load_run_record(run_id)
+    else:
+        rec = _load_json(os.path.join(runs_dir, f"{run_id}.json"))
     return isinstance(rec, dict) and rec.get("state") in (
         "complete", "failed", "orphaned")
 
@@ -295,15 +343,8 @@ def _freshest_run_age_s(runs_dir, name, now):
     run records (the _live_runs filter, priced as an age);
     None when no live record stands."""
     best = None
-    for path in glob.glob(os.path.join(runs_dir, "*.json")):
-        try:
-            age = now - os.path.getmtime(path)
-        except OSError:
-            continue
+    for rec, age in _store_records(runs_dir, now):
         if age > FRESH_S:
-            continue
-        rec = _load_json(path)
-        if not isinstance(rec, dict):
             continue
         if str(rec.get("state") or "").lower() not in LIVE_STATES:
             continue
@@ -433,14 +474,8 @@ def _live_run_records(runs_dir, now):
     """Fresh non-terminal run records entire, by session:
     (session, record) pairs — the load face's raw read."""
     out = []
-    for path in glob.glob(os.path.join(runs_dir, "*.json")):
-        try:
-            if now - os.path.getmtime(path) > FRESH_S:
-                continue
-        except OSError:
-            continue
-        rec = _load_json(path)
-        if not isinstance(rec, dict):
+    for rec, age in _store_records(runs_dir, now):
+        if age > FRESH_S:
             continue
         if str(rec.get("state") or "").lower() not in LIVE_STATES:
             continue

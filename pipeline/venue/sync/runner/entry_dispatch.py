@@ -356,16 +356,25 @@ def _attach_kind(target, seams):
         return kind
     # The core store's own resolution, mirrored: scan the
     # store's stems through the record reader for a record
-    # whose run id or job the target names.
-    runs = seams["runs"]
-    try:
-        stems = sorted(p.stem for p in Path(runs).glob("*.json"))
-    except OSError:
-        stems = []
-    for stem in stems:
-        rec = seams["load_run_record"](stem)
-        if rec is None:
-            continue
+    # whose run id or job the target names. Under the
+    # database backend the seams carry iter_records (the
+    # wrapper's iteration) and the scan reads it instead.
+    iter_records = seams.get("iter_records")
+    if iter_records is not None:
+        candidates = [rec for rec in iter_records()
+                      if isinstance(rec, dict)]
+    else:
+        runs = seams["runs"]
+        try:
+            stems = sorted(p.stem for p in Path(runs).glob("*.json"))
+        except OSError:
+            stems = []
+        candidates = []
+        for stem in stems:
+            rec = seams["load_run_record"](stem)
+            if rec is not None:
+                candidates.append(rec)
+    for rec in candidates:
         if rec.get("run_id") == target or rec.get("job") == target:
             kind = _record_kind(rec)
             if kind is None:

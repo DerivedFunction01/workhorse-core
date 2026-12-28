@@ -516,7 +516,7 @@ class Store:
             ids = conn.execute(
                 f"SELECT run_id FROM runs {where} "
                 "ORDER BY COALESCE(started_at, ''), run_id",
-                params).fetchall()
+                params)
             for (run_id,) in ids:
                 yield self._fetch(conn, run_id)
         finally:

@@ -41,7 +41,26 @@ import json
 from datetime import datetime, timezone
 
 from .foundation import RUNS, env
-from .records import TERMINAL_STATES
+from .records import TERMINAL_STATES, load_run_record
+
+
+def _store_records():
+    """Every record the pass reads, from the active
+    backend: the wrapper's iteration under the database,
+    else the store's files in name order, unreadable skipped."""
+    from . import records_store
+    if records_store.backend() == "db":
+        yield from records_store.iter_records()
+        return
+    if not RUNS.exists():
+        return
+    for f in sorted(RUNS.glob("*.json")):
+        try:
+            rec = json.loads(f.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(rec, dict):
+            yield rec
 
 
 def _hold_bound_s() -> int:
@@ -70,13 +89,7 @@ def settle_stale_collection_holds(max_records: int | None = None) -> list[dict]:
     cap = COLLECT_PASS_MAX if max_records is None else max_records
     bound = _hold_bound_s()
     candidates = []
-    if not RUNS.exists():
-        return []
-    for f in sorted(RUNS.glob("*.json")):
-        try:
-            rec = json.loads(f.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
+    for rec in _store_records():
         if rec.get("state") in TERMINAL_STATES:
             continue
         if rec.get("venue") == "local":
@@ -104,9 +117,8 @@ def settle_stale_collection_holds(max_records: int | None = None) -> list[dict]:
                     poll_run(run_id, decline_hold=True)
             except Exception:  # noqa: BLE001 — per-record isolation
                 continue
-            try:
-                after = json.loads((RUNS / f"{run_id}.json").read_text())
-            except (OSError, json.JSONDecodeError):
+            after = load_run_record(run_id)
+            if after is None:
                 continue
             if after.get("state") in TERMINAL_STATES:
                 findings.append({

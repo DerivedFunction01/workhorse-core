@@ -21,12 +21,24 @@ sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 
+def _job_records():
+    """The attach leaf's database-form enumeration: the
+    wrapper's for-job query, bound only under the
+    database backend (the glob form stands otherwise)."""
+    import importlib
+    store = importlib.import_module("runner.records_store")
+    if store.backend() != "db":
+        return None
+    return lambda job: store.default_store().for_jobs_newest_first([job])
+
+
 def attach_seams(g) -> dict:
     return {
         "fail": g["_fail"],
         "repo": g["REPO"],
         "venue": g["local_venue"],
         "runs": g["RUNS"],
+        "job_records": _job_records(),
         "terminal_states": g["TERMINAL_STATES"],
         "load_run_record": g["load_run_record"],
         "finalize_local_record": g["finalize_local_record"],

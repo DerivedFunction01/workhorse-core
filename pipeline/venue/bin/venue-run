@@ -423,6 +423,17 @@ def _shard_seams() -> dict:
     })
 
 
+def _db_iter_records():
+    """The classifier's database-form store scan: the
+    wrapper's iteration, bound only when the records
+    backend is the database (the stem scan stands under
+    the file backend)."""
+    store = importlib.import_module("runner.records_store")
+    if store.backend() != "db":
+        return None
+    return store.iter_records
+
+
 def _dispatch_seams() -> dict:
     """The classifier's seams, bound from this module's
     globals at call time: a monkeypatched global is the
@@ -432,6 +443,7 @@ def _dispatch_seams() -> dict:
         "colab_jobs": COLAB_JOBS,
         "runs": RUNS,
         "load_run_record": load_run_record,
+        "iter_records": _db_iter_records(),
     }
 
 

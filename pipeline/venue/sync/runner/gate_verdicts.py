@@ -172,7 +172,12 @@ def list_verdicts(records) -> list:
 def _store_records() -> list:
     """Every record the run-record store carries, read
     for the reading (an unreadable record is skipped,
-    never fatal — the store_failure_history precedent)."""
+    never fatal — the store_failure_history precedent).
+    Under the database backend the read rides the
+    wrapper's iteration over the store."""
+    from . import records_store
+    if records_store.backend() == "db":
+        return list(records_store.iter_records())
     records = []
     if RUNS.exists():
         for path in RUNS.glob("*.json"):
