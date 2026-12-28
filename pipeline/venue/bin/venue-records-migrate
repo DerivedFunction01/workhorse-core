@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Import a venue file-store runs directory into the
+SQLite run-record store, verify an import, or export
+the store back to files.
+
+Usage: venue-records-migrate import [--runs-dir DIR] [--db PATH]
+              [--outbox FILE] [--resume]
+       venue-records-migrate verify [--runs-dir DIR] [--db PATH]
+              [--sample-size N] [--seed N]
+       venue-records-migrate export --out-dir DIR [--db PATH]
+
+import censuses the source directory, imports it
+through the store's assembly path (records_migrate),
+and checks the imported population's counts by venue
+and state against the census; it refuses a database
+that already carries records unless --resume is
+given. verify draws the ruled stratified sample
+(venue x state x shape) of imported records and
+checks each one field-for-field against its source
+file. export writes every record the store carries
+back to files in the file store's own form, with the
+refusals tree beside it — the rollback form for a
+cutover.
+
+Defaults: --runs-dir is the runner's runs directory
+and --db the runs.db beside it (the foundation's
+derivations); --outbox is the runner's UI outbox,
+imported when it stands. Reports print as JSON on
+stdout. Exit codes: 0 when the verb's checks pass, 1
+when a check convicts (a counts mismatch or a sample
+discrepancy), 2 on a refusal or a usage error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _load  # noqa: E402
+
+_load.sync("runner")
+foundation = importlib.import_module("runner.foundation")
+records_store = importlib.import_module("runner.records_store")
+records_migrate = importlib.import_module("runner.records_migrate")
+
+
+def _store(args) -> records_store.Store:
+    """The store the verb addresses."""
+    db = Path(args.db) if args.db else foundation.RUNS_DB
+    return records_store.Store(db)
+
+
+def _runs_dir(args) -> Path:
+    """The file-store directory the verb addresses."""
+    return Path(args.runs_dir) if args.runs_dir \
+        else foundation.RUNS
+
+
+def _print(payload) -> None:
+    """One verb's report, as JSON on stdout."""
+    print(json.dumps(payload, indent=2, sort_keys=True,
+                     default=str))
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="venue-records-migrate")
+    sub = parser.add_subparsers(dest="verb", required=True)
+    p_import = sub.add_parser(
+        "import", help="census, import, and count-check")
+    p_import.add_argument("--runs-dir")
+    p_import.add_argument("--db")
+    p_import.add_argument("--outbox")
+    p_import.add_argument("--resume", action="store_true")
+    p_verify = sub.add_parser(
+        "verify", help="stratified sample field check")
+    p_verify.add_argument("--runs-dir")
+    p_verify.add_argument("--db")
+    p_verify.add_argument("--sample-size", type=int,
+                            default=records_migrate.SAMPLE_SIZE)
+    p_verify.add_argument("--seed", type=int, default=0)
+    p_export = sub.add_parser(
+        "export", help="write the store back to files")
+    p_export.add_argument("--out-dir", required=True)
+    p_export.add_argument("--db")
+    args = parser.parse_args(argv)
+    store = _store(args)
+    if args.verb == "import":
+        runs_dir = _runs_dir(args)
+        census = records_migrate.census_dir(runs_dir)
+        outbox = Path(args.outbox) if args.outbox \
+            else records_store.outbox_path()
+        try:
+            report = records_migrate.import_dir(
+                store, runs_dir, outbox, resume=args.resume)
+        except records_migrate.ImportRefused as exc:
+            print(f"import refused: {exc}", file=sys.stderr)
+            return 2
+        verdict = records_migrate.counts_match(report, census)
+        _print({"census": census, "import": report,
+                "counts": verdict})
+        return 0 if verdict["match"] else 1
+    if args.verb == "verify":
+        report = records_migrate.sample_check(
+            store, _runs_dir(args), size=args.sample_size,
+            seed=args.seed)
+        _print(report)
+        return 0 if report["ok"] else 1
+    report = records_migrate.export_dir(
+        store, Path(args.out_dir))
+    _print(report)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
