@@ -23,12 +23,19 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 T0 = 1_800_000_000.0
 CLOCK = [T0]
 
 TREE_A = "a" * 40
 TREE_B = "b" * 40
 FORM = ["pkg/mod_a", "tests/test_a.py"]
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 def _iso(at_epoch):
@@ -42,6 +49,7 @@ def _load(tmp_path):
     foundation = types.ModuleType("runner_gv_unit.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = tmp_path / "runs"
+    foundation.RUNS_DB = tmp_path / "runs.db"
     foundation.VENUE = "local"
     foundation.now = lambda: _iso(CLOCK[0])
     foundation.epoch = lambda value: (

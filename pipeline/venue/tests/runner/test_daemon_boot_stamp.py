@@ -37,11 +37,24 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 RID = "job-20261123T110000Z"
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 STARTED = "2026-11-23T11:00:00+00:00"
 BORN_BOOT = "11111111-2222-3333-4444-555555555555"
 LIVE_BOOT = "99999999-8888-7777-6666-555555555555"
 ABSENT = object()
+
+
+def _read(tmp_path):
+    store = sys.modules["runner_boot_unit.records_store"].Store(
+        tmp_path / "runs.db")
+    return store.read(RID)
 
 
 def load_claims(runs: Path, boot=ABSENT):
@@ -51,6 +64,7 @@ def load_claims(runs: Path, boot=ABSENT):
     foundation = types.ModuleType("runner_boot_unit.foundation")
     foundation.REPO = REPO
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs / "runs.db"
     foundation.now = lambda: STARTED
 
     def _epoch(value):
@@ -107,7 +121,7 @@ def test_mismatched_boot_settles_as_environment_kill(tmp_path):
     assert "machine instance" in finding["action"]
     assert "fresh daemonize fire" in finding["action"]
     assert "--resume" not in finding["action"]
-    on_disk = json.loads((tmp_path / f"{RID}.json").read_text())
+    on_disk = _read(tmp_path)
     assert on_disk["error"] == error
 
 

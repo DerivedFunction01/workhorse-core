@@ -25,10 +25,17 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 outcome = load_module("outcome_unit", REPO / "sync" / "runner" / "outcome.py")
 classify = outcome.classify_outcome
 
 STARTED = "2026-11-24T05:48:15+00:00"
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 
 
 def test_complete_is_ran_green():
@@ -147,6 +154,7 @@ def load_records(runs: Path):
     foundation = types.ModuleType("runner_outcome_unit.foundation")
     foundation.REPO = REPO
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs / "runs.db"
     foundation.VENUE = "test-venue"
     foundation.now = lambda: STARTED
     foundation.epoch = _epoch
@@ -160,12 +168,12 @@ def test_writer_stamps_terminal_records_only(tmp_path):
     records = load_records(tmp_path)
     rec = {"run_id": "job-20261124T054815Z", "job": "job", "state": "failed", "exit_code": 7, "started_at": STARTED}
     records.save_record(rec)
-    on_disk = json.loads((tmp_path / "job-20261124T054815Z.json").read_text())
+    on_disk = records.load_run_record("job-20261124T054815Z")
     assert on_disk["outcome_class"] == "ran-red"
 
     live = {"run_id": "job-20261124T054816Z", "job": "job", "state": "running", "started_at": STARTED}
     records.save_record(live)
-    on_disk = json.loads((tmp_path / "job-20261124T054816Z.json").read_text())
+    on_disk = records.load_run_record("job-20261124T054816Z")
     assert "outcome_class" not in on_disk
 
     # A resume sheds the prior attempt's class with its state.
@@ -175,5 +183,5 @@ def test_writer_stamps_terminal_records_only(tmp_path):
     # refuses any other form over a standing terminal record.
     rec = {"run_id": rec["run_id"], "job": "job", "state": "starting", "started_at": STARTED, "resumed": True}
     records.save_record(rec)
-    on_disk = json.loads((tmp_path / "job-20261124T054815Z.json").read_text())
+    on_disk = records.load_run_record("job-20261124T054815Z")
     assert "outcome_class" not in on_disk

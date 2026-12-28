@@ -42,11 +42,18 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import evict_package, load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 SHA = "0123456789abcdef0123456789abcdef01234567"
 OTHER = "fedcba9876543210fedcba9876543210fedcba98"
 BRANCH = {"kind": "branch", "repo": "specimen-repo", "branch": "cure/x-20261123", "sha": SHA}
 PLANT_OK = json.dumps({"failed": [], "greeting": "Hi ExampleUser! You've successfully authenticated, but GitHub does not provide shell access."}) + "\n"
 PLANT_SPLIT = json.dumps({"failed": ["hosts", "greeting"], "greeting": "Host key verification failed."}) + "\n"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 def _epoch(value):
@@ -115,6 +122,7 @@ def load_launch(tmp_path, colab):
     foundation = types.ModuleType("runner_branch_unit.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = tmp_path / "runs"
+    foundation.RUNS_DB = tmp_path / "runs.db"
     foundation.VENUE = "test-venue"
     foundation.now = lambda: "2026-11-23T00:00:00+00:00"
     foundation.epoch = _epoch
