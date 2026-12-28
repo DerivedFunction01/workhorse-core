@@ -59,8 +59,16 @@ discover_groups() {
   local p find_rc
   # The walk runs under a timeout (F-06): a timed-out
   # walk is a logged skip, and the partial population
-  # it read still groups.
-  timeout 120 find "$WS_ROOT" -maxdepth 4 \
+  # it read still groups. Two forms make that true in
+  # the live estate, both learned from the 2026-12-28
+  # discovery failures: the output streams line-buffered
+  # (stdbuf), because find block-buffers when stdout is
+  # a file and a kill then discards everything it read;
+  # and the cap is priced for the whole estate's walk
+  # (the seam overrides it), because a cap the healthy
+  # walk cannot meet converts the skip into an empty
+  # population and the pass fails vacuous.
+  timeout "${WORKTREE_TRIM_DISCOVERY_FIND_SECS:-600}" stdbuf -oL find "$WS_ROOT" -maxdepth 4 \
     \( -name node_modules -o -name 'pytest-of-*' -o -name '.tmp-*' \) -prune -o \
     \( -path "$ARCHIVE_ROOT" -o -path "$ARCHIVE_ROOT/*" \
        -o -path "$STATE_DIR" -o -path "$STATE_DIR/*" \) -prune -o \

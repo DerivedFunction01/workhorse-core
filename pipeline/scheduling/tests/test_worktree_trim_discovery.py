@@ -19,6 +19,7 @@ from pathlib import Path
 from tests.test_worktree_trim import (
     Fixture, NOW, _env, _git, _touch_tree)
 
+OPS = Path(__file__).resolve().parent.parent / "ops"
 RESTORE = Path(__file__).resolve().parent.parent / "ops" / "worktree_restore.sh"
 CLEAN = Path(__file__).resolve().parent.parent / "ops" / "worktree_archive_clean.sh"
 
@@ -475,3 +476,57 @@ class TestFsEscalation(DiscoveryFixture):
                  env=self.env).stdout.strip(), tip)
 
 
+
+
+class TestDiscoveryWalkTimeout(DiscoveryFixture):
+    """A timed-out discovery walk still groups what it read.
+
+    Regression pin for the 2026-12-28 live failures: the
+    step-3 timeout form capped the walk at a price the
+    healthy estate cannot meet and let find block-buffer
+    its output to the file, so the kill discarded the
+    whole population and the pass failed vacuous
+    (pass-failed reason=discovery, twice). The cured form
+    streams line-buffered under a priced cap: the skip is
+    logged and the partial population groups.
+    """
+
+    def run_discover(self, extra_env=None):
+        harness = (
+            'OPS_DIR="$1"; shift\n'
+            '. "$OPS_DIR/paths.sh"\n'
+            'export PATH="$SCHED_PATH"\n'
+            'WS_ROOT="$SCHED_WS_ROOT"\n'
+            'ARCHIVE_ROOT="${WORKTREE_ARCHIVE_ROOT:-$WS_ROOT/worktree-archive}"\n'
+            'STATE_DIR="${WORKTREE_TRIM_STATE_DIR:-$SCHED_STATE_DIR/worktree-trim}"\n'
+            'NOW="${WORKTREE_TRIM_NOW:-0}"\n'
+            '. "$OPS_DIR/trim/trim_common.sh"\n'
+            '. "$OPS_DIR/trim/trim_discovery.sh"\n'
+            'discover_groups "$1"\n'
+        )
+        script = self.ws / "discover_harness.sh"
+        script.write_text(harness)
+        out_file = self.ws / "groups_out.tsv"
+        env = _env(self.ws, {"WORKTREE_TRIM_REPOS": None,
+                             **(extra_env or {})})
+        proc = subprocess.run(
+            ["bash", str(script), str(OPS), str(out_file)],
+            capture_output=True, text=True, env=env)
+        groups = out_file.read_text() if out_file.exists() else ""
+        return proc, groups
+
+    def test_timed_out_walk_groups_the_partial_population(self):
+        self.add_clone("clone-a", "feat/a",
+                       [("a.txt", "a\n")], NOW - 9000)
+        bulky = self.ws / "zzz-bulky"
+        bulky.mkdir()
+        for i in range(60000):
+            (bulky / f"f{i:05d}.txt").touch()
+        proc, groups = self.run_discover(
+            {"WORKTREE_TRIM_DISCOVERY_FIND_SECS": "0.2"})
+        self.assertIn("DISCOVERY-SKIP reason=find-timeout",
+                      proc.stdout, proc.stdout + proc.stderr)
+        self.assertIn("clone-a", groups)
+        proc2, groups2 = self.run_discover()
+        self.assertNotIn("DISCOVERY-SKIP", proc2.stdout)
+        self.assertIn("clone-a", groups2)
