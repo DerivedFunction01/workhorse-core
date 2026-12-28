@@ -51,11 +51,18 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import evict_package, load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 STARTED = "2026-12-01T07:18:21+00:00"
 SESSION = "bd-session"
 JOB = "bd-job"
 SHA_A = "a" * 40
 SHA_B = "b" * 40
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 def _epoch(value):
@@ -109,6 +116,7 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     foundation = types.ModuleType("runner_bd_unit.foundation")
     foundation.REPO = repo_root
     foundation.RUNS = repo_root / "results" / "runs"
+    foundation.RUNS_DB = repo_root / "results" / "runs.db"
     foundation.JOBS = repo_root / "adapters" / "colab" / "jobs"
     foundation.LOCAL_JOBS = repo_root / "adapters" / "local" / "jobs"
     foundation.TOKEN = repo_root / "token"
@@ -220,10 +228,9 @@ def _plant_job(repo_root: Path, name: str = JOB, manifest_over: dict | None = No
 
 
 def _records(repo_root: Path) -> list:
-    runs = repo_root / "results" / "runs"
-    if not runs.is_dir():
-        return []
-    return [json.loads(p.read_text()) for p in sorted(runs.glob("*.json"))]
+    store = sys.modules["runner_bd_unit.records_store"].Store(
+        repo_root / "results" / "runs.db")
+    return sorted(store.iter_all(), key=lambda rec: rec["run_id"])
 
 
 def _only_record(repo_root: Path) -> dict:

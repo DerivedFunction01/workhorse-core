@@ -40,7 +40,14 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 PKG = "runner_large_read_unit"
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 
 # 20 MiB: three chunks at the adapter's 8 MiB chunk.
 _LARGE = bytes(range(256)) * 81920
@@ -106,6 +113,11 @@ class _VenueFileSSH:
         return subprocess.CompletedProcess(["ssh"], 0, report.encode(), b"")
 
 
+def _store(tmp_path):
+    return sys.modules[f"{PKG}.records_store"].Store(
+        tmp_path / "results" / "runs.db")
+
+
 def _load(tmp_path):
     """The pull path's leaves under a stub package:
     foundation rooted at the tmp repo, the real records /
@@ -116,6 +128,7 @@ def _load(tmp_path):
     foundation = types.ModuleType(f"{PKG}.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = tmp_path / "results" / "runs"
+    foundation.RUNS_DB = tmp_path / "results" / "runs.db"
     foundation.JOBS = tmp_path / "adapters" / "colab" / "jobs"
     foundation.LOCAL_JOBS = tmp_path / "adapters" / "local" / "jobs"
     foundation.VENUE = "colab"
@@ -179,7 +192,7 @@ def test_finalize_pulls_a_large_output_sha_identical_through_the_real_adapter(tm
     assert "last_pull_error" not in rec
     # One probe pass, then one pass per 8 MiB chunk.
     assert fake.calls == [("probe", None), ("chunk", 0), ("chunk", 1), ("chunk", 2)]
-    saved = json.loads((tmp_path / "results" / "runs" / f"{rec['run_id']}.json").read_text())
+    saved = _store(tmp_path).read(rec["run_id"])
     assert saved["pulled"] == rec["pulled"]
 
 
@@ -201,7 +214,7 @@ def test_finalize_stamps_a_mid_read_channel_failure_on_the_face(tmp_path, monkey
     assert "did not answer" in rec["pull_failures"]["hits.jsonl"]
     assert not (tmp_path / "results" / rec["run_id"] / "hits.jsonl").exists()
     assert rec["state"] == "complete"
-    saved = json.loads((tmp_path / "results" / "runs" / f"{rec['run_id']}.json").read_text())
+    saved = _store(tmp_path).read(rec["run_id"])
     assert saved["missing_outputs"] == ["hits.jsonl"]
     assert "chunk 1" in saved["pull_failures"]["hits.jsonl"]
     # The failed chunk spent all its attempts; the read

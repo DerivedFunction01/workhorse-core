@@ -42,6 +42,8 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_lease, load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 lease_pkg = load_lease("lease", register=True)
 lease_records = importlib.import_module("lease.core.records")
 lease_endings = importlib.import_module("lease.lifecycle.endings")
@@ -51,6 +53,11 @@ ADOPTED = "velvet-ridge-54-r1000000054"
 RECENT = "sable-dune-23-r1000000023"
 JOB = "reg-job"
 ENVELOPE = "reg-envelope"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 def _epoch(value):
@@ -106,6 +113,7 @@ def _load(repo_root: Path, execute_calls: list, session: str):
     foundation = types.ModuleType("runner_reg_unit.foundation")
     foundation.REPO = repo_root
     foundation.RUNS = repo_root / "results" / "runs"
+    foundation.RUNS_DB = repo_root / "results" / "runs.db"
     foundation.JOBS = repo_root / "adapters" / "colab" / "jobs"
     foundation.LOCAL_JOBS = repo_root / "adapters" / "local" / "jobs"
     foundation.TOKEN = repo_root / "token"
@@ -198,9 +206,11 @@ def _saved_jobs(repo_root: Path, session: str):
 
 
 def _only_run_id(repo_root: Path) -> str:
-    files = list((repo_root / "results" / "runs").glob("*.json"))
-    assert len(files) == 1, files
-    return json.loads(files[0].read_text())["run_id"]
+    store = sys.modules["runner_reg_unit.records_store"].Store(
+        repo_root / "results" / "runs.db")
+    records = list(store.iter_all())
+    assert len(records) == 1, records
+    return records[0]["run_id"]
 
 
 def _setup(tmp_path, monkeypatch, execute_calls):

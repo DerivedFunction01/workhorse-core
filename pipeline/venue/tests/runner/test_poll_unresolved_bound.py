@@ -44,9 +44,16 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 NOW = "2026-12-09T12:00:00+00:00"
 LATER = "2026-12-09T12:20:00+00:00"
 PKG = "runner_poll_unit"
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 ERR = f"checkpoint poll timed out at {NOW}"
 
 
@@ -90,6 +97,7 @@ def load_reader(tmp: Path, verdict: str):
     foundation = types.ModuleType(f"{PKG}.foundation")
     foundation.REPO = tmp
     foundation.RUNS = tmp / "runs"
+    foundation.RUNS_DB = tmp / "runs.db"
     foundation.RUNS.mkdir(parents=True, exist_ok=True)
     foundation.JOBS = tmp / "jobs"
     foundation.VENUE = "test-venue"
@@ -147,7 +155,8 @@ def test_unresolved_classifications_close_at_the_bound(tmp_path):
     assert rec["state"] == "failed"
     assert "collection failure, not a payload verdict" in rec["error"]
     assert "bound 3" in rec["error"] and "--resume" in rec["error"]
-    on_disk = json.loads((tmp_path / "runs" / "job-20261209T120000Z.json").read_text())
+    store = sys.modules[f"{PKG}.records_store"].Store(tmp_path / "runs.db")
+    on_disk = store.read("job-20261209T120000Z")
     assert on_disk["state"] == "failed"
 
 

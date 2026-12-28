@@ -41,6 +41,11 @@ from module_loader import load_module  # noqa: E402
 
 # The real env home, loaded by path: the production
 # foundation binds env the same way.
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
+
 def _real_env():
     spec = importlib.util.spec_from_file_location(
         "pipeline_venue_env", REPO / "env.py")
@@ -94,6 +99,7 @@ def load_dispatch(repo_root: Path):
     foundation.REPO = repo_root
     foundation.env = _real_env()
     foundation.RUNS = repo_root / "results" / "runs"
+    foundation.RUNS_DB = repo_root / "results" / "runs.db"
     foundation.JOBS = repo_root / "adapters" / "colab" / "jobs"
     foundation.LOCAL_JOBS = repo_root / "adapters" / "local" / "jobs"
     foundation.TOKEN = repo_root / "token"
@@ -193,9 +199,17 @@ def _daemonize(dispatch, claims, monkeypatch, job_name):
     return rc, calls
 
 
+def _read(repo_root: Path, run_id: str) -> dict:
+    store = sys.modules["runner_daemonize_unit.records_store"].Store(
+        repo_root / "results" / "runs.db")
+    return store.read(run_id)
+
+
 def _claimed_record(repo_root: Path, printed: str) -> dict:
     run_id = json.loads(printed)["run_id"]
-    return json.loads((repo_root / "results" / "runs" / f"{run_id}.json").read_text())
+    store = sys.modules["runner_daemonize_unit.records_store"].Store(
+        repo_root / "results" / "runs.db")
+    return store.read(run_id)
 
 
 def test_local_only_job_daemonizes_against_its_local_manifest(tmp_path, capsys, monkeypatch):
@@ -269,8 +283,9 @@ def test_neither_tree_refuses_truthfully_and_writes_no_record(tmp_path, capsys, 
     assert "no job manifest" in err
     assert name in err
     assert "neither adapter tree" in err
-    runs = repo_root / "results" / "runs"
-    assert not runs.exists() or list(runs.glob("*.json")) == []
+    store = sys.modules["runner_daemonize_unit.records_store"].Store(
+        repo_root / "results" / "runs.db")
+    assert list(store.iter_all()) == []
     assert calls == []
 
 
@@ -284,7 +299,7 @@ def test_pre_claim_stamps_the_passed_venue_over_the_record_default(tmp_path):
     _dispatch, claims = load_dispatch(repo_root)
     stamped = claims.pre_claim("job", "job-20261201T071821Z", None, None, venue="local")
     assert stamped["venue"] == "local"
-    on_disk = json.loads((repo_root / "results" / "runs" / "job-20261201T071821Z.json").read_text())
+    on_disk = _read(repo_root, "job-20261201T071821Z")
     assert on_disk["venue"] == "local"
     unstamped = claims.pre_claim("job", "job-20261201T071822Z", None, None)
     assert unstamped["venue"] == "test-venue"

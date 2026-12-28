@@ -47,10 +47,17 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 STARTED = "2026-12-09T12:00:00+00:00"
 BRANCH = "results/results-program"
 RUN_ID = "job-20261209T120000Z"
 FILES = {"counts.json": b'{"a": 1}'}
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 def _epoch(value):
@@ -80,6 +87,7 @@ def load_pkg(tmp: Path):
     foundation = types.ModuleType("runner_finalize_unit.foundation")
     foundation.REPO = tmp
     foundation.RUNS = tmp / "runs"
+    foundation.RUNS_DB = tmp / "runs.db"
     foundation.RUNS.mkdir(parents=True, exist_ok=True)
     foundation.JOBS = tmp / "jobs"
     foundation.VENUE = "test-venue"
@@ -169,7 +177,9 @@ def test_none_reader_state_finalizes_on_the_branch_face(tmp_path):
     assert rec["results"]["checkpoint"] == "absent"
     assert rec["results"]["commit"] == tip
     assert result["pulled"] == [{"path": "counts.json", "bytes": 8, "sha256": hashlib.sha256(b'{"a": 1}').hexdigest(), "route": "branch"}]
-    on_disk = json.loads((tmp_path / "runs" / f"{RUN_ID}.json").read_text())
+    store = sys.modules["runner_finalize_unit.records_store"].Store(
+        tmp_path / "runs.db")
+    on_disk = store.read(RUN_ID)
     assert on_disk["state"] == "complete" and on_disk["results"]["checkpoint"] == "absent"
 
 
