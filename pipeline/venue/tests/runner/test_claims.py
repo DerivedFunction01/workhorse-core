@@ -20,6 +20,25 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
+_PKG = "runner_claims_unit"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
+
+def _plant(tmp_path: Path, rec: dict) -> None:
+    store = sys.modules[f"{_PKG}.records_store"].Store(tmp_path / "runs.db")
+    store.append_with_outbox(rec)
+
+
+def _read(tmp_path: Path, run_id: str) -> dict:
+    store = sys.modules[f"{_PKG}.records_store"].Store(tmp_path / "runs.db")
+    return store.read(run_id)
+
 # The real env home, loaded by path: the production
 # foundation binds env the same way.
 def _real_env():
@@ -41,6 +60,7 @@ def load_claims(runs: Path):
     foundation = types.ModuleType("runner_claims_unit.foundation")
     foundation.REPO = REPO
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs / "runs.db"
     foundation.env = _real_env()
     foundation.now = lambda: STARTED
 
@@ -94,7 +114,7 @@ def test_pre_claim_writes_a_claiming_record(tmp_path):
     claims = load_claims(tmp_path)
     rec = claims.pre_claim("job", BASE, None, "workhorse")
     assert rec["run_id"] == BASE
-    on_disk = json.loads((tmp_path / f"{BASE}.json").read_text())
+    on_disk = _read(tmp_path, BASE)
     assert on_disk["state"] == "claiming"
     assert on_disk["claim_by"] == "daemonize-parent"
     assert on_disk["caller"] == "workhorse"
@@ -104,10 +124,10 @@ def test_pre_claim_writes_a_claiming_record(tmp_path):
 
 def test_pre_claim_suffixes_past_an_existing_record(tmp_path):
     claims = load_claims(tmp_path)
-    (tmp_path / f"{BASE}.json").write_text(json.dumps({"run_id": BASE, "marker": "occupied"}))
+    _plant(tmp_path, {"run_id": BASE, "marker": "occupied"})
     rec = claims.pre_claim("job", BASE, None, None)
     assert rec["run_id"] == f"{BASE}-2"
-    assert json.loads((tmp_path / f"{BASE}.json").read_text())["marker"] == "occupied"
+    assert _read(tmp_path, BASE)["marker"] == "occupied"
 
 
 def test_claim_lost_needs_deadline_and_dead_pid(tmp_path):
@@ -132,13 +152,13 @@ def test_attach_verdict_keys_on_state(tmp_path):
 
 def test_adopt_moves_only_a_parents_claim(tmp_path):
     claims = load_claims(tmp_path)
-    (tmp_path / f"{BASE}.json").write_text(json.dumps(claiming_rec()))
+    _plant(tmp_path, claiming_rec())
     rec = claims.adopt(BASE, "cpu-highram")
     assert rec["state"] == "starting"
     assert rec["claim_adopted_at"] == STARTED
     assert rec["shape"] == "cpu-highram"
     foreign = claiming_rec(claim_by="someone-else")
-    (tmp_path / f"{BASE}.json").write_text(json.dumps(foreign))
+    _plant(tmp_path, foreign)
     assert claims.adopt(BASE, "cpu-highram") is None
 
 
@@ -168,11 +188,11 @@ def test_adopt_held_returns_only_a_held_record(tmp_path):
     claims = load_claims(tmp_path)
     held = {"run_id": BASE, "job": "job", "state": "held",
             "started_at": STARTED, "hold": {"target": None, "exit": None}}
-    (tmp_path / f"{BASE}.json").write_text(json.dumps(held))
+    _plant(tmp_path, held)
     rec = claims.adopt_held(BASE)
     assert rec["state"] == "held"
     assert rec["hold"]["exit"] is None
-    (tmp_path / f"{BASE}.json").write_text(json.dumps(claiming_rec()))
+    _plant(tmp_path, claiming_rec())
     assert claims.adopt_held(BASE) is None
     assert claims.adopt_held("job-20260101T000000Z") is None
 
@@ -188,6 +208,6 @@ def test_pre_claim_declares_the_daemonize_birth_form(tmp_path):
     rec = claims.pre_claim("job", BASE, None, "workhorse")
     assert rec["birth_form"] == "daemonize"
     assert rec["birth_pid"] == os.getpid()
-    on_disk = json.loads((tmp_path / f"{BASE}.json").read_text())
+    on_disk = _read(tmp_path, BASE)
     assert on_disk["birth_form"] == "daemonize"
     assert on_disk["birth_pid"] == os.getpid()

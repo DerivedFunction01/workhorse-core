@@ -45,6 +45,8 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 # The real env home, loaded by path: the production
 # foundation binds env the same way.
 def _real_env():
@@ -56,6 +58,13 @@ def _real_env():
 
 
 PKG = "runner_stop_verb_unit"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
+
 START = datetime(2026, 12, 24, 1, 0, tzinfo=timezone.utc)
 STOP_AT = "2026-12-24T05:00:00+00:00"
 TARGET = {"host": "fixture.invalid", "user": "agent"}
@@ -96,6 +105,7 @@ def load_package(tmp_path):
     foundation = types.ModuleType(f"{PKG}.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = runs
+    foundation.RUNS_DB = tmp_path / "runs.db"
     foundation.env = _real_env()
     foundation.VENUE = "test-venue"
     foundation.now = _now_factory()
@@ -117,10 +127,17 @@ def load_package(tmp_path):
     return mods
 
 
+def _store(tmp_path):
+    return sys.modules[f"{PKG}.records_store"].Store(tmp_path / "runs.db")
+
+
+def _read(tmp_path, run_id):
+    return _store(tmp_path).read(run_id)
+
+
 def plant(tmp_path, rec):
-    path = tmp_path / "runs" / f"{rec['run_id']}.json"
-    path.write_text(json.dumps(rec))
-    return path
+    _store(tmp_path).append_with_outbox(rec)
+    return rec["run_id"]
 
 
 def local_record(run_id, **over):
@@ -201,8 +218,8 @@ def test_local_stop_unconfirmed_returns_3_and_touches_nothing(tmp_path, monkeypa
     mods = load_package(tmp_path)
     verbs = mods["verbs"]
     rid = "stop-local-lost-20261224T000000Z"
-    path = plant(tmp_path, local_record(rid))
-    before = path.read_bytes()
+    plant(tmp_path, local_record(rid))
+    before = _read(tmp_path, rid)
     seams, calls = fake_local_seams(
         mods,
         {"stopped": False, "pids": [], "reading": "unknown",
@@ -210,7 +227,7 @@ def test_local_stop_unconfirmed_returns_3_and_touches_nothing(tmp_path, monkeypa
         lambda rec, target: {"state": "running"})
     monkeypatch.setattr(verbs, "_local_attach_seams", lambda: seams)
     assert verbs.stop_run(rid) == 3
-    assert path.read_bytes() == before
+    assert _read(tmp_path, rid) == before
     assert calls == {"pulled": [], "closed": []}
 
 
@@ -233,14 +250,14 @@ def test_local_stop_held_record_refuses_at_2(tmp_path, monkeypatch):
     mods = load_package(tmp_path)
     verbs = mods["verbs"]
     rid = "stop-local-held-20261224T000000Z"
-    path = plant(tmp_path, local_record(rid, state="held", hold={"verdict": "saturated"}))
-    before = path.read_bytes()
+    plant(tmp_path, local_record(rid, state="held", hold={"verdict": "saturated"}))
+    before = _read(tmp_path, rid)
     seams, _calls = fake_local_seams(
         mods, {"stopped": True, "pids": [], "reading": "exit", "detail": ""},
         lambda rec, target: {"state": "running"})
     monkeypatch.setattr(verbs, "_local_attach_seams", lambda: seams)
     assert verbs.stop_run(rid) == 2
-    assert path.read_bytes() == before
+    assert _read(tmp_path, rid) == before
 
 
 def test_local_stop_poll_settling_complete_returns_0(tmp_path, monkeypatch):
@@ -318,15 +335,15 @@ def test_colab_stop_unconfirmed_returns_3_and_touches_nothing(tmp_path, monkeypa
     mods = load_package(tmp_path)
     verbs = mods["verbs"]
     rid = "stop-colab-lost-20261224T000000Z"
-    path = plant(tmp_path, colab_record(rid))
-    before = path.read_bytes()
+    plant(tmp_path, colab_record(rid))
+    before = _read(tmp_path, rid)
     adapter = _FakeColabAdapter(
         {"stopped": False, "form": "session-stop", "session": "violet-meadow-12",
          "detail": "session violet-meadow-12: stop-failed"})
     monkeypatch.setattr(verbs, "_colab_stop_adapter", lambda: adapter)
     monkeypatch.setattr(verbs, "poll_run", lambda run_id: 3)
     assert verbs.stop_run(rid) == 3
-    assert path.read_bytes() == before
+    assert _read(tmp_path, rid) == before
 
 
 def test_stop_of_no_such_run_returns_2(tmp_path, monkeypatch):

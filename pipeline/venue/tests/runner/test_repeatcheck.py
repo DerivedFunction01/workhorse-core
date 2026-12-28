@@ -18,9 +18,12 @@ script, and run name in this file is fictional.
 
 import json
 import sys
+import tempfile
 import types
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
@@ -48,6 +51,7 @@ def _load_rc():
     foundation = types.ModuleType("runner_rc_unit.foundation")
     foundation.REPO = REPO
     foundation.RUNS = REPO / "results" / "runs"
+    foundation.RUNS_DB = Path(tempfile.mkdtemp(prefix="runner-rc-unit-")) / "runs.db"
     foundation.VENUE = "colab"
     foundation.PLATFORM_ARGV = REPO.parent / "platform" / "argv.py"
     foundation.now = lambda: datetime.now(timezone.utc).isoformat()
@@ -82,6 +86,19 @@ def _load_rc():
 
 
 rc = _load_rc()
+
+
+@pytest.fixture(autouse=True)
+def _db_store(tmp_path, monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+    foundation = sys.modules["runner_rc_unit.foundation"]
+    monkeypatch.setattr(foundation, "RUNS_DB", tmp_path / "runs.db")
+    records = sys.modules["runner_rc_unit.records"]
+    monkeypatch.setattr(records, "RUNS", tmp_path / "runs")
+
+
+def _store_handle(tmp_path):
+    return sys.modules["runner_rc_unit.records_store"].Store(tmp_path / "runs.db")
 
 JOB = "widget-gate"
 SHA_A = "a" * 40
@@ -129,11 +146,10 @@ def _rec(
 
 
 def _store(tmp_path, records):
-    runs = tmp_path / "runs"
-    runs.mkdir(parents=True, exist_ok=True)
+    store = _store_handle(tmp_path)
     for rec in records:
-        (runs / f"{rec['run_id']}.json").write_text(json.dumps(rec))
-    return runs
+        store.append_with_outbox(rec)
+    return tmp_path / "runs"
 
 
 def _candidate(**over):
@@ -419,9 +435,9 @@ def test_dispatch_gate_refuses_and_admits_under_override(tmp_path):
     # one override record stands there, born consumed, and no
     # separate journal file exists anywhere.
     override_records = [
-        json.loads(path.read_text())
-        for path in runs.glob("*.json")
-        if json.loads(path.read_text()).get("kind") == "repeat-override"
+        rec
+        for rec in _store_handle(tmp_path).iter_all()
+        if rec.get("kind") == "repeat-override"
     ]
     assert len(override_records) == 1
     assert override_records[0]["state"] == "consumed"
