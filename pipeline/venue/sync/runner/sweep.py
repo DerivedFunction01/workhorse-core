@@ -25,7 +25,6 @@ the collection-hold pass (settle_stale_collection_holds).
 import contextlib
 import sys
 import io
-import json
 import os
 import time
 from datetime import datetime, timezone
@@ -36,11 +35,11 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
-from .foundation import REPO, RUNS, colab, lease, now
+from .foundation import REPO, colab, lease, now
 from .birth import settle_launch_losts
 from .collection_settle import settle_stale_collection_holds
 from .claims import daemon_orphan, settle_daemon_orphan, settle_daemon_orphans
-from .records import TERMINAL_STATES, collector_stale, emit_terminal_event, finalize_local_record, mark_terminal, progress_units, save_record, save_collector_evidence, stamp_collector, stamp_terminal_consumption_evidence
+from .records import TERMINAL_STATES, _pass_records, collector_stale, emit_terminal_event, finalize_local_record, load_run_record, mark_terminal, progress_units, save_record, save_collector_evidence, stamp_collector, stamp_terminal_consumption_evidence
 from .unknown_settle import settle_unknown
 from .reader import POLL_FAILURE_BOUND, launch_reading, read_reader, write_reader
 from .starting_settle import STALE_STARTING_S, _colab_starting_launch_test, _freshest_launcher_stamp
@@ -452,13 +451,7 @@ def terminal_stale_never_evidenced() -> list[dict]:
     land). Per-record non-raising: one bad record never
     stops the pass."""
     findings = []
-    if not RUNS.exists():
-        return findings
-    for f in sorted(RUNS.glob("*.json")):
-        try:
-            rec = json.loads(f.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
+    for rec in _pass_records():
         if rec.get("state") not in ("running", "polling"):
             continue
         try:
@@ -497,16 +490,10 @@ def orphan_sweep() -> tuple[list[dict], bool]:
     reconcile cadences (--poll, --sweep), never on the launch
     path. Returns (findings, live_list_readable)."""
     findings = []
-    if not RUNS.exists():
-        return findings, True
     live = lease.live_sessions(colab, REPO)
     live_names = {entry["session"] for entry in live} if live is not None else set()
     confirmed_absent: set[str] = set()
-    for f in sorted(RUNS.glob("*.json")):
-        try:
-            rec = json.loads(f.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
+    for rec in _pass_records():
         if rec.get("venue") == "local" and rec.get("state") not in TERMINAL_STATES:
             finding = _local_reconcile(rec)
             if finding:
@@ -679,8 +666,6 @@ def collect_stale_detached(budget_s: int = COLLECT_PASS_BUDGET_S, max_records: i
     from .verbs import poll_run  # lazy: verbs imports this module
 
     summary: dict = {"checked": 0, "attended": [], "finalized": [], "errors": [], "capped": False, "terminaled_never_evidenced": [], "terminaled_daemon_orphaned": [], "terminaled_birth_lost": [], "terminaled_collection_holds": [], "terminal_stamped_consumed": []}
-    if not RUNS.exists():
-        return summary
     # The pass clock starts here, at the pass's head: the
     # budget is the child's whole allowance (the reap
     # grants it as its remaining command budget), and
@@ -717,11 +702,7 @@ def collect_stale_detached(budget_s: int = COLLECT_PASS_BUDGET_S, max_records: i
     except Exception:  # noqa: BLE001 — never break the hosting reap
         summary["errors"].append({"run_id": None, "error": "collection_hold_pass_failed"})
     candidates = []
-    for f in sorted(RUNS.glob("*.json")):
-        try:
-            rec = json.loads(f.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
+    for rec in _pass_records():
         if rec.get("state") in TERMINAL_STATES:
             continue
         if rec.get("detached_launch") is not True:
@@ -754,9 +735,8 @@ def collect_stale_detached(budget_s: int = COLLECT_PASS_BUDGET_S, max_records: i
             except Exception as exc:  # noqa: BLE001 — isolation per record
                 summary["errors"].append({"run_id": run_id, "error": type(exc).__name__})
                 continue
-            try:
-                after = json.loads((RUNS / f"{run_id}.json").read_text())
-            except (OSError, json.JSONDecodeError):
+            after = load_run_record(run_id)
+            if after is None:
                 continue
             if after.get("state") in TERMINAL_STATES:
                 summary["finalized"].append(run_id)

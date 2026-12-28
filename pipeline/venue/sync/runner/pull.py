@@ -10,8 +10,8 @@ import subprocess
 import time
 from datetime import datetime, timezone
 
-from .foundation import JOBS, REPO, RUNS, colab, epoch, now, transfer
-from .records import TERMINAL_STATES, mark_terminal, register_terminal_hook, save_collector_evidence, save_record
+from .foundation import JOBS, REPO, colab, epoch, now, transfer
+from .records import TERMINAL_STATES, _pass_records, mark_terminal, register_terminal_hook, save_collector_evidence, save_record
 from .results_form import results_route
 
 
@@ -225,19 +225,11 @@ def _session_records(session: str, exclude_run_id: str) -> list:
     """Every other run record on the session (any state), read
     best-effort: a corrupt or vanishing neighbour record is
     skipped, never fatal to this run's accounting."""
-    others = []
-    try:
-        paths = sorted(RUNS.glob("*.json"))
-    except OSError:
-        return others
-    for path in paths:
-        try:
-            other = json.loads(path.read_text())
-        except Exception:  # noqa: BLE001
-            continue
-        if isinstance(other, dict) and other.get("run_id") != exclude_run_id and other.get("session") == session:
-            others.append(other)
-    return others
+    return [
+        other for other in _pass_records()
+        if other.get("run_id") != exclude_run_id
+        and other.get("session") == session
+    ]
 
 
 def output_name_overlaps(session: str, run_id: str, outputs: list) -> list:

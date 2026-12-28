@@ -330,11 +330,6 @@
     },
     {
      "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
-     "path": "pipeline/venue/sync/runner/pull.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
      "path": "pipeline/venue/sync/runner/records.py",
      "shape": "json-glob-parse"
     },
@@ -361,11 +356,6 @@
     {
      "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
      "path": "pipeline/venue/sync/runner/results_lifecycle.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
-     "path": "pipeline/venue/sync/runner/sweep.py",
      "shape": "json-glob-parse"
     },
     {
