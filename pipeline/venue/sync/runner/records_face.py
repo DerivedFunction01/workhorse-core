@@ -7,15 +7,16 @@ the freshness bound and the venue-side terminal face.
 Leafed out of records.py along the records_history.py
 seam; records re-exports every name here, so existing
 importers of records.<name> are unchanged. The write
-side of the face (the stamps _prepare lays on every
-save) stays in records.py; this leaf is the read side
-plus the stamp a named leg lays (stamp_evidence).
+side of the face lives here too: _prepare, the stamps
+every save lays, beside the merge and the named-leg
+stamp (stamp_evidence) it pairs with on the read side.
 """
 
 import time
 from datetime import datetime
 
-from .foundation import epoch, now
+from .foundation import VENUE, epoch, now
+from .outcome import classify_outcome
 
 # The write-off clock by venue type (AGENTS.md): one
 # cadence (15 min) on an ephemeral session venue, two
@@ -99,6 +100,72 @@ def merge_standing_evidence(rec: dict, standing) -> None:
                 "source_event_at"):
         if standing.get(key) is not None:
             rec[key] = standing[key]
+
+
+def _prepare(rec: dict) -> None:
+    # Shape uniformity: last_evidence_at exists
+    # on every record from its first save — initialized to
+    # the record's birth, so a never-collected record's
+    # evidence age reads as its whole life (the orphan
+    # signal the restart-reconciliation sweep keys on)
+    # instead of the field being absent and indistinguishable
+    # from a reader's bug. Successful session reads are its
+    # only later writers; a failed read never freshens it.
+    if not rec.get("last_evidence_at") and rec.get("started_at"):
+        rec["last_evidence_at"] = rec["started_at"]
+    # Progress counter and freshness stamps (stall-cure
+    # step 4): progress_units mirrors the checkpoint-units
+    # stamp the poll legs already write
+    # (last_checkpoint_units) as a monotonic counter — a
+    # stale reader never rewinds it — and progress_at is
+    # the evidence time that counter reading rests on.
+    # observed_at is this write's own time; source_event_at
+    # is the time of the evidence the write rests on (the
+    # freshest evidence stamp the record carries, else its
+    # birth), so a reader prices evidence age from the pair
+    # (observed minus source) instead of guessing which of
+    # the record's stamps is fresh. Legacy records gain
+    # all three on their next save; nothing is backfilled.
+    legacy_units = rec.get("last_checkpoint_units")
+    if isinstance(legacy_units, int) and not isinstance(legacy_units, bool):
+        standing = rec.get("progress_units")
+        if not isinstance(standing, int) or isinstance(standing, bool):
+            standing = None
+        if standing is None or legacy_units > standing:
+            rec["progress_units"] = legacy_units
+            rec["progress_at"] = rec.get("last_evidence_at") or rec.get("started_at")
+    rec["observed_at"] = now()
+    rec["source_event_at"] = (
+        rec.get("last_evidence_at") or rec.get("started_at") or rec["observed_at"]
+    )
+    # The evidence face (consolidation C1): every save
+    # stamps WHEN this record's evidence was sampled and
+    # WHICH leg sampled it, beside the source stamp the
+    # evidence rests on — so a settle path prices a
+    # reading's age from the face itself (evidence_face
+    # below) instead of treating the record as current.
+    # A writer that knows its leg stamps evidence_leg
+    # before saving (stamp_evidence); an unstamped write
+    # reads as the generic record-write leg.
+    rec["evidence_sampled_at"] = rec["observed_at"]
+    rec["evidence_source_at"] = rec["source_event_at"]
+    if not rec.get("evidence_leg"):
+        rec["evidence_leg"] = "record-write"
+    # Venue key (S5, plan §7 V1): stamped at write time, like
+    # the lease records'; no reader defaults it (§10.3).
+    rec.setdefault("venue", VENUE)
+    # Outcome class (wall-clock plan, step 2): derived on
+    # every save from the record's own evidence through the
+    # one classifier (outcome.classify_outcome), so a
+    # terminal record from either venue's writer carries the
+    # same separation of never-ran causes from ran verdicts.
+    # A non-terminal record carries no class — a resumed run
+    # sheds its prior attempt's class with its state.
+    outcome = classify_outcome(rec)
+    if outcome is not None:
+        rec["outcome_class"] = outcome
+    else:
+        rec.pop("outcome_class", None)
 
 
 def evidence_face(rec: dict, *, at_epoch: "float | None" = None) -> dict:

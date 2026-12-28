@@ -14,10 +14,12 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .foundation import REPO, RUNS, VENUE, now, staged_write
-from .outcome import classify_outcome
+from .foundation import REPO, RUNS, now, staged_write
+from . import records_store
+from .records_store import TerminalWriteRefused
 from .records_face import (
     WRITE_OFF_CLOCK_S,
+    _prepare,
     checkpoint_terminal_face,
     evidence_face,
     merge_standing_evidence,
@@ -40,75 +42,13 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
-def _prepare(rec: dict) -> None:
-    # Shape uniformity: last_evidence_at exists
-    # on every record from its first save — initialized to
-    # the record's birth, so a never-collected record's
-    # evidence age reads as its whole life (the orphan
-    # signal the restart-reconciliation sweep keys on)
-    # instead of the field being absent and indistinguishable
-    # from a reader's bug. Successful session reads are its
-    # only later writers; a failed read never freshens it.
-    if not rec.get("last_evidence_at") and rec.get("started_at"):
-        rec["last_evidence_at"] = rec["started_at"]
-    # Progress counter and freshness stamps (stall-cure
-    # step 4): progress_units mirrors the checkpoint-units
-    # stamp the poll legs already write
-    # (last_checkpoint_units) as a monotonic counter — a
-    # stale reader never rewinds it — and progress_at is
-    # the evidence time that counter reading rests on.
-    # observed_at is this write's own time; source_event_at
-    # is the time of the evidence the write rests on (the
-    # freshest evidence stamp the record carries, else its
-    # birth), so a reader prices evidence age from the pair
-    # (observed minus source) instead of guessing which of
-    # the record's stamps is fresh. Legacy records gain
-    # all three on their next save; nothing is backfilled.
-    legacy_units = rec.get("last_checkpoint_units")
-    if isinstance(legacy_units, int) and not isinstance(legacy_units, bool):
-        standing = rec.get("progress_units")
-        if not isinstance(standing, int) or isinstance(standing, bool):
-            standing = None
-        if standing is None or legacy_units > standing:
-            rec["progress_units"] = legacy_units
-            rec["progress_at"] = rec.get("last_evidence_at") or rec.get("started_at")
-    rec["observed_at"] = now()
-    rec["source_event_at"] = (
-        rec.get("last_evidence_at") or rec.get("started_at") or rec["observed_at"]
-    )
-    # The evidence face (consolidation C1): every save
-    # stamps WHEN this record's evidence was sampled and
-    # WHICH leg sampled it, beside the source stamp the
-    # evidence rests on — so a settle path prices a
-    # reading's age from the face itself (evidence_face
-    # below) instead of treating the record as current.
-    # A writer that knows its leg stamps evidence_leg
-    # before saving (stamp_evidence); an unstamped write
-    # reads as the generic record-write leg.
-    rec["evidence_sampled_at"] = rec["observed_at"]
-    rec["evidence_source_at"] = rec["source_event_at"]
-    if not rec.get("evidence_leg"):
-        rec["evidence_leg"] = "record-write"
-    # Venue key (S5, plan §7 V1): stamped at write time, like
-    # the lease records'; no reader defaults it (§10.3).
-    rec.setdefault("venue", VENUE)
-    # Outcome class (wall-clock plan, step 2): derived on
-    # every save from the record's own evidence through the
-    # one classifier (outcome.classify_outcome), so a
-    # terminal record from either venue's writer carries the
-    # same separation of never-ran causes from ran verdicts.
-    # A non-terminal record carries no class — a resumed run
-    # sheds its prior attempt's class with its state.
-    outcome = classify_outcome(rec)
-    if outcome is not None:
-        rec["outcome_class"] = outcome
-    else:
-        rec.pop("outcome_class", None)
 
 
-class TerminalWriteRefused(Exception):
-    """A write that would displace a standing terminal
-    record's terminal pair is refused at the write layer."""
+def _db_backend() -> bool:
+    """True when the backend flag selects the database
+    store (records_store.backend): the records layer's
+    storage verbs then delegate to the wrapper."""
+    return records_store.backend() == "db"
 
 
 # The terminal pair: the fields a terminal transition
@@ -163,6 +103,9 @@ def _terminal_guard(rec: dict, target: Path) -> None:
 def write_record(rec: dict, runs_dir) -> None:
     """Write one record into a named record store: the
     _prepare stamps plus the unified writer."""
+    if _db_backend() and Path(runs_dir) == RUNS:
+        records_store.save_record(rec)
+        return
     store = Path(runs_dir)
     store.mkdir(parents=True, exist_ok=True)
     target = store / f"{rec['run_id']}.json"
@@ -252,6 +195,8 @@ def claim_first_save(rec: dict) -> str:
     rec["advance_deadline"] = datetime.fromtimestamp(
         born_epoch + rec["advance_deadline_s"], tz=timezone.utc).isoformat()
     _prepare(rec)
+    if _db_backend():
+        return records_store.claim_first_save(rec)
     RUNS.mkdir(parents=True, exist_ok=True)
     base = rec["run_id"]
     for n in range(1, CLAIM_ATTEMPTS + 1):
@@ -442,6 +387,8 @@ def collector_stale(rec: dict, at: "float | None" = None) -> bool:
 
 
 def load_run_record(run_id: str) -> dict | None:
+    if _db_backend():
+        return records_store.load_run_record(run_id)
     try:
         rec = json.loads((RUNS / f"{run_id}.json").read_text())
     except (OSError, json.JSONDecodeError):
@@ -457,6 +404,8 @@ def newest_record_for_job(job_name: str) -> dict | None:
     names the job's latest run wherever it ran; the
     venue-specific leaves keep their own scoped forms for
     their own guards. None when the job has no record."""
+    if _db_backend():
+        return records_store.newest_record_for_job(job_name)
     if not RUNS.exists():
         return None
     best = None
@@ -517,8 +466,29 @@ def store_failure_history(**scope) -> dict:
     """failure_history over the run-record store itself
     (the records_history leaf's read, over this module's
     RUNS)."""
+    if _db_backend():
+        return records_store.store_failure_history(**scope)
     return _store_failure_history(RUNS, **scope)
 
+
+
+def _pass_records():
+    """Yield every record a store-wide pass reads, from
+    the active backend: the database's assembled
+    records under the flag, else the store's files in
+    name order, unreadable ones skipped."""
+    if _db_backend():
+        yield from records_store.iter_records()
+        return
+    if not RUNS.exists():
+        return
+    for path in sorted(RUNS.glob("*.json")):
+        try:
+            rec = json.loads(path.read_text())
+        except (ValueError, OSError):
+            continue
+        if isinstance(rec, dict):
+            yield rec
 
 
 def stamp_terminal_consumption_evidence(collector: str, deadline: "float | None" = None) -> list:
@@ -552,17 +522,9 @@ def stamp_terminal_consumption_evidence(collector: str, deadline: "float | None"
     reap's command budget before their candidate loop
     ran — the rd3 / beacon7b evidence freeze)."""
     stamped = []
-    if not RUNS.exists():
-        return stamped
-    for path in sorted(RUNS.glob("*.json")):
+    for rec in _pass_records():
         if deadline is not None and time.monotonic() >= deadline:
             break
-        try:
-            rec = json.loads(path.read_text())
-        except (ValueError, OSError):
-            continue
-        if not isinstance(rec, dict):
-            continue
         if rec.get("state") not in TERMINAL_STATES:
             continue
         if rec.get("collected_at"):
@@ -596,7 +558,7 @@ def stamp_terminal_consumption_evidence(collector: str, deadline: "float | None"
 def outbox_path() -> Path:
     # The UI outbox lives in the runner var dir (the panel's own
     # var_dir() convention: $VENUE_RUNNER_VAR, else the repo's var).
-    return Path(env.get("VENUE_RUNNER_VAR", REPO / "var")) / "ui-outbox.jsonl"
+    return records_store.outbox_path()
 
 
 def emit_terminal_event(rec: dict) -> bool:
@@ -615,6 +577,8 @@ def emit_terminal_event(rec: dict) -> bool:
     when it appended."""
     if rec.get("terminal_event_state") == rec.get("state"):
         return False
+    if _db_backend():
+        return records_store.emit_terminal_event(rec)
     path = outbox_path()
     seq = 0
     try:

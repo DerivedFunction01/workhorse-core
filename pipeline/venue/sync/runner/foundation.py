@@ -42,6 +42,9 @@ _env_spec.loader.exec_module(env)
 REPO = _paths.REPO
 PLATFORM_ARGV = _paths.PLATFORM_ARGV
 RUNS = _paths.RUNS_DIR
+# The run-record store's database form (records_store):
+# one SQLite file beside the file store it replaces.
+RUNS_DB = RUNS.parent / "runs.db"
 # The venue adapter's job manifests (plan §7 V3): adapter
 # material under adapters/<venue>/jobs, never core tree.
 JOBS = _paths.ADAPTER_JOBS_DIR
