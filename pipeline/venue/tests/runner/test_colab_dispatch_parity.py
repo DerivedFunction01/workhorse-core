@@ -44,7 +44,9 @@ launch / reader / pull leaves and a fake colab that
 captures the launcher file it is handed.
 """
 
+import importlib.util
 import json
+import os
 import subprocess
 import sys
 import types
@@ -137,6 +139,10 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     foundation.VENUE = "colab"
     foundation.now = lambda: STARTED
     foundation.epoch = _epoch
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", REPO / "env.py")
+    foundation.env = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(foundation.env)
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.colab = lambda *a, **k: subprocess.CompletedProcess(a, 0, "usage", "")
     foundation.colab_bin = lambda: Path("/bin/true")

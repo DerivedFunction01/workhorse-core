@@ -477,6 +477,7 @@ def launch(args: list[str]) -> int:
     daemon_id = env.get("VENUE_RUN_ID") if env.get("VENUE_RUN_DAEMON_CHILD") else None
     run_id = resume or daemon_id or f"{job_name}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     rec = None
+    held_admission = False
     if resume:
         # A resume continues the run on disk: its launch facts
         # (started_at above all) are the run's history, never
@@ -552,7 +553,7 @@ def launch(args: list[str]) -> int:
                 # (claims.stamp_takeover, same for the claim path).
                 if rec.get("daemon_child_pid") is not None:
                     rec["daemon_child_pid"] = os.getpid()
-    preclaimed = held_admission = False
+    preclaimed = False
     if rec is None and daemon_id:
         # A daemonized child adopts its parent's pre-claim
         # (claims.py) instead of claiming for itself.
