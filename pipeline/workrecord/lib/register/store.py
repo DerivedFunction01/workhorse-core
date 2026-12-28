@@ -16,7 +16,7 @@ from pathlib import Path
 
 from ..util import now_iso
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA_V1 = """
 CREATE TABLE programmes (
@@ -50,6 +50,15 @@ CREATE TABLE events (
     detail TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX idx_events_item ON events (item_id, id);
+"""
+
+SCHEMA_V2 = """
+CREATE TABLE item_prereqs (
+    item_id TEXT NOT NULL,
+    prereq_id TEXT NOT NULL,
+    PRIMARY KEY (item_id, prereq_id)
+);
+CREATE INDEX idx_item_prereqs_prereq ON item_prereqs (prereq_id, item_id);
 """
 
 
@@ -90,10 +99,26 @@ def connect_readonly(db_path, *, busy_timeout_ms: int = 250):
     return conn
 
 
+def _backfill_prereqs(conn):
+    """The v2 backfill: one dependent-index row per
+    (item, prereq) pair a standing item's prereq_ids
+    names, derived from the JSON the writer maintains."""
+    for row in conn.execute("SELECT id, prereq_ids FROM items"):
+        for pid in json.loads(row["prereq_ids"]):
+            conn.execute(
+                "INSERT OR IGNORE INTO item_prereqs"
+                " (item_id, prereq_id) VALUES (?, ?)",
+                (row["id"], pid))
+
+
 def _migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
     if version == 0:
         conn.executescript(SCHEMA_V1)
+        version = 1
+    if version == 1:
+        conn.executescript(SCHEMA_V2)
+        _backfill_prereqs(conn)
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     elif version != SCHEMA_VERSION:
         raise RegisterError(
