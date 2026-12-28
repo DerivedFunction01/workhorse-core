@@ -72,6 +72,7 @@ route, never the host.
 import base64
 import importlib.util as _ilu
 import ipaddress
+import json
 import os
 import re
 import socket
@@ -83,7 +84,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..core import foundation, records
-from . import local_identity, route_pricing, run_state, transport_revival
+from . import local_identity, mesh_state, route_pricing, run_state, transport_revival
 from .run_state import read_run_state  # noqa: F401 — re-exported for standing callers
 import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
@@ -545,8 +546,83 @@ def probe(repo: Path, now_dt: datetime | None = None, target_id: str | None = No
     ok = _ssh_probe(repo, target)
     if not ok and ensure_transport(target):
         ok = _ssh_probe(repo, target)
+    if not ok:
+        try:
+            host_mesh(repo, tid, now)
+        except Exception:
+            pass
     foundation.dial_cache_write(repo, cache, ok, now)
     return ok
+
+
+_MESH_FACE_TTL_S = 300
+
+
+def _mesh_api_key() -> str:
+    """The control-plane key for the mesh separation read:
+    the environment's value first, then the pin files in
+    funnel_grant's resolution order, then this
+    deployment's planted key file. Absent everywhere the
+    read degrades to unknown."""
+    key = env_home.get("TAILSCALE_API_KEY")
+    if key:
+        return key
+    pins = []
+    pin_env = env_home.get("TAILSCALE_API_PIN")
+    if pin_env:
+        pins.append(Path(pin_env))
+    pins.append(Path.home() / ".tailscale-api.env")
+    pins.append(Path.home() / "workspace" / ".keys" / "tailscale-api.env")
+    for pin in pins:
+        try:
+            for line in pin.read_text().splitlines():
+                if line.startswith("TAILSCALE_API_KEY="):
+                    return line.split("=", 1)[1].strip().strip('"').strip("'")
+        except OSError:
+            continue
+    return ""
+
+
+def host_mesh(repo: Path, target_id: str | None = None, now_dt: datetime | None = None) -> dict:
+    """The host-mesh separation face for one local target,
+    cached in var/ on its own TTL: when the container
+    does not answer, whether its host stands on the
+    tailnet (on-mesh / off-mesh / unknown, with the
+    control plane's last-seen stamp beside it)."""
+    tid, target = resolve_target(repo, None, target_id)
+    if target is None:
+        return {"state": "unknown", "last_seen": None}
+    now = now_dt or datetime.now(timezone.utc)
+    safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in (tid or "local"))
+    face_path = foundation.var_dir(repo) / f"local-mesh-{safe}.json"
+    face = foundation.load_json(face_path, None)
+    if isinstance(face, dict) and face.get("fetched_at"):
+        try:
+            fetched = foundation.parse_dt(face["fetched_at"])
+            if fetched.tzinfo is None:
+                fetched = fetched.replace(tzinfo=timezone.utc)
+            if 0 <= (now - fetched).total_seconds() <= _MESH_FACE_TTL_S:
+                return {"state": face.get("state", "unknown"),
+                        "last_seen": face.get("last_seen")}
+        except (TypeError, ValueError):
+            pass
+    dest = target.get("fwd_dest") or []
+    tailnet_ip = dest[0] if dest else None
+    if not tailnet_ip:
+        host = target.get("host")
+        try:
+            if host and ipaddress.ip_address(host) in ipaddress.ip_network("100.64.0.0/10"):
+                tailnet_ip = host
+        except ValueError:
+            tailnet_ip = None
+    result = mesh_state.host_mesh(tailnet_ip, now, api_key=_mesh_api_key())
+    try:
+        foundation.staged_write(
+            face_path,
+            json.dumps({"fetched_at": now.isoformat(), **result}).encode())
+    except Exception:
+        pass
+    return result
 
 
 def probe_identity(repo: Path, target: dict, now_dt: datetime | None = None) -> dict:
