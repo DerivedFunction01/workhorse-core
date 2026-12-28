@@ -299,11 +299,6 @@
      "shape": "ls-remote-per-branch"
     },
     {
-     "kind": "F-02 \u2014 per-worker full-ledger awk scans, claimed by step 2",
-     "path": "pipeline/scheduling/ops/trim/trim_verify.sh",
-     "shape": "ledger-awk-scan"
-    },
-    {
      "kind": "F-12 \u2014 per-tree find and sort, claimed by step 3",
      "path": "pipeline/scheduling/ops/worktree_trim_venue.sh",
      "shape": "find-printf-sort-max"

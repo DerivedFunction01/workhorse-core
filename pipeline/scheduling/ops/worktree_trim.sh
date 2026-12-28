@@ -408,10 +408,8 @@ fi
 mkdir -p "$STATE_DIR"
 # Singleton (header note): the lock fd stays open for the
 # pass's whole life and closes with the process, so the
-# lock releases exactly when the pass ends; workers forked
-# below inherit the fd, so a killed parent's orphans keep
-# it held until they exit — containment bounded by the
-# worker timeout's kill-after grace.
+# lock releases exactly when the pass ends; the worker
+# invocation closes the fd, so no orphan holds it either.
 if [ "$DRY_RUN" -eq 0 ]; then
   exec {PASS_LOCK_FD}>"$STATE_DIR/trim-pass.lock"
   if ! flock -n "$PASS_LOCK_FD"; then
@@ -434,23 +432,47 @@ fi
 # repair.
 if [ "$DRY_RUN" -eq 0 ]; then
   # A predecessor that died without its terminal
-  # line (killed whole: the job timeout, the host)
-  # is terminalized by its successor before this
-  # pass starts, so every started pass ends with a
-  # completion record on the ledger — written by
-  # the dead pass where it could, by its successor
-  # where it could not.
+  # line is terminalized by its successor before
+  # this pass starts, so every started pass ends
+  # with a completion record on the ledger.
   ledger="$STATE_DIR/ledger.jsonl"
-  if [ -f "$ledger" ]; then
+  active_pass="$STATE_DIR/active-pass.json"
+  # The dead pass's epoch stands in the state
+  # file, read in O(1); the ledger tail read is
+  # the fallback for a pass that predates it.
+  dead_epoch=""
+  if [ -f "$active_pass" ]; then
+    dead_epoch="$(sed -n 's/.*"epoch": *\([0-9][0-9]*\).*/\1/p' "$active_pass" | head -n 1)"
+  fi
+  if [ -z "$dead_epoch" ] && [ -f "$ledger" ]; then
     dead_epoch="$(tail -n 2000 "$ledger" | awk '
       /^act=pass-start / { for (i=1;i<=NF;i++) if ($i ~ /^epoch=/) { split($i,a,"="); last=a[2]; term=0 } }
       /^act=pass-(complete|failed) / { term=1 }
       END { if (last != "" && term == 0) print last }')"
-    if [ -n "$dead_epoch" ]; then
-      echo "act=pass-failed epoch=$dead_epoch reason=no-completion-record" >>"$ledger"
-    fi
   fi
-  echo "act=pass-start epoch=$NOW tier=$TIER" >>"$STATE_DIR/ledger.jsonl"
+  if [ -n "$dead_epoch" ] && [ "$dead_epoch" != "$NOW" ]; then
+    echo "act=pass-failed epoch=$dead_epoch reason=no-completion-record" >>"$ledger"
+  fi
+  # Rotation (F-02): an oversized ledger is
+  # renamed into a compressed archive and
+  # recreated at the same path, before this pass.
+  rotate_bytes="${WORKTREE_TRIM_LEDGER_ROTATE_BYTES:-52428800}"
+  if [ -f "$ledger" ] \
+      && [ "$(stat -c %s "$ledger" 2>/dev/null || echo 0)" -gt "$rotate_bytes" ] \
+      && mv "$ledger" "$STATE_DIR/ledger-$NOW.jsonl"; then
+    if gzip -f "$STATE_DIR/ledger-$NOW.jsonl" 2>/dev/null; then
+      rotated_to="$STATE_DIR/ledger-$NOW.jsonl.gz"
+    else
+      rotated_to="$STATE_DIR/ledger-$NOW.jsonl"
+    fi
+    : >>"$ledger"
+    echo "act=ledger-rotated archive=$rotated_to epoch=$NOW" >>"$ledger"
+  fi
+  # This pass's identity, written atomically; the
+  # completion write at the pass's end removes it.
+  printf '{"epoch": %s, "tier": "%s"}\n' "$NOW" "$TIER" >"$active_pass.tmp.$$"
+  mv "$active_pass.tmp.$$" "$active_pass"
+  echo "act=pass-start epoch=$NOW tier=$TIER" >>"$ledger"
 fi
 export WORKTREE_TRIM_WALK_EXCLUDES="$(walk_exclude_names | paste -sd' ' -)"
 if [ "$DRY_RUN" -eq 0 ]; then
@@ -502,6 +524,7 @@ else
     # for a pass that trimmed nothing.
     echo "DISCOVERY-FAILED rc=$discovery_rc groups=${#unit_slugs[@]}"
     echo "act=pass-failed epoch=$NOW reason=discovery rc=$discovery_rc" >>"$STATE_DIR/ledger.jsonl"
+    rm -f "$STATE_DIR/active-pass.json"
     rm -rf "$tmpdir"
     exit 3
   fi
@@ -527,10 +550,19 @@ for slug in "${unit_slugs[@]:-}"; do
   # regardless of completion order.
   ledger_target="$tmpdir/$slug.ledger"
   [ "$DRY_RUN" -eq 0 ] && ledger_target="$STATE_DIR/ledger.jsonl"
-  timeout -k 30 "$REPO_TIMEOUT" bash "${BASH_SOURCE[0]}" --worker "$slug" --tier "$TIER" \
-    --principal "${unit_principal[$slug]}" --members "${unit_members[$slug]}" \
-    $dry_arg \
-    --result-file "$tmpdir/$slug.out" --ledger-file "$ledger_target" &
+  # A live pass's worker invocation closes the
+  # pass lock fd: an orphaned worker must not hold
+  # the singleton past its parent's death (F-10).
+  if [ "$DRY_RUN" -eq 0 ]; then
+    timeout -k 30 "$REPO_TIMEOUT" bash "${BASH_SOURCE[0]}" --worker "$slug" --tier "$TIER" \
+      --principal "${unit_principal[$slug]}" --members "${unit_members[$slug]}" \
+      --result-file "$tmpdir/$slug.out" --ledger-file "$ledger_target" {PASS_LOCK_FD}>&- &
+  else
+    timeout -k 30 "$REPO_TIMEOUT" bash "${BASH_SOURCE[0]}" --worker "$slug" --tier "$TIER" \
+      --principal "${unit_principal[$slug]}" --members "${unit_members[$slug]}" \
+      $dry_arg \
+      --result-file "$tmpdir/$slug.out" --ledger-file "$ledger_target" &
+  fi
   wpids["$slug"]=$!
 done
 
@@ -647,6 +679,7 @@ fi
 
 if [ "$DRY_RUN" -eq 0 ]; then
   echo "act=pass-complete epoch=$NOW groups=${#unit_slugs[@]} partial=$any_partial" >>"$STATE_DIR/ledger.jsonl"
+  rm -f "$STATE_DIR/active-pass.json"
 fi
 
 if [ "$any_partial" -ne 0 ]; then exit 3; fi

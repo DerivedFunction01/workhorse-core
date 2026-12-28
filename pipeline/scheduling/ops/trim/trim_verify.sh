@@ -257,8 +257,9 @@ account_regrown_overages() {
 # the counts read at cap. The record also
 # carries the pass's pruned sets for the group —
 # the branch and tree names this pass removed,
-# read back from the pass's own ledger acts
-# (act=branch-trim, act=trim at this pass's epoch)
+# read back from the worker's own result record
+# (its BRANCH-TRIMMED and ARCHIVED lines — the
+# per-worker summary the worker itself writes)
 # — so the consuming measure reads what was pruned
 # from the verdict record itself, not from count
 # deltas between passes.
@@ -283,12 +284,12 @@ verify_and_repair_group() {
     verdict="over-cap"
   fi
   local pruned_b pruned_w
-  pruned_b="$(awk -v r="repo=$slug" -v e="epoch=$NOW" \
-    '$1=="act=branch-trim" && $2==r && $NF==e { for (i=1; i<=NF; i++) if ($i ~ /^branch=/) { sub(/^branch=/, "", $i); print $i } }' \
-    "$LEDGER_FILE" 2>/dev/null | sort -u | paste -sd, -)"
-  pruned_w="$(awk -v r="repo=$slug" -v e="epoch=$NOW" \
-    '$1=="act=trim" && $2==r && $NF==e { for (i=1; i<=NF; i++) if ($i ~ /^tree=/) { sub(/^tree=/, "", $i); print $i } }' \
-    "$LEDGER_FILE" 2>/dev/null | sort -u | paste -sd, -)"
+  pruned_b="$(awk -v r="repo=$slug" \
+    '$1=="BRANCH-TRIMMED" && $2==r { for (i=1; i<=NF; i++) if ($i ~ /^branch=/) { sub(/^branch=/, "", $i); print $i } }' \
+    "$RESULT_FILE" 2>/dev/null | sort -u | paste -sd, -)"
+  pruned_w="$(awk -v r="repo=$slug" \
+    '$1=="ARCHIVED" && $2==r { for (i=1; i<=NF; i++) if ($i ~ /^tree=/) { sub(/^tree=/, "", $i); print $i } }' \
+    "$RESULT_FILE" 2>/dev/null | sort -u | paste -sd, -)"
   [ -n "$pruned_b" ] || pruned_b="-"
   [ -n "$pruned_w" ] || pruned_w="-"
   local vline="repo=$slug verdict=$verdict ns=$V_NS manifest_bad=$V_MAN_BAD branches_local=$V_POP_L/$V_BCAP branches_origin=$V_POP_O/$V_BCAP unbuildable=$V_UNBUILDABLE pruned_branches=$pruned_b pruned_worktrees=$pruned_w"
