@@ -7,6 +7,7 @@ and the exactly-one run-terminal event a terminal transition
 appends to the UI outbox.
 """
 
+import fcntl
 import json
 import sys
 import os
@@ -58,7 +59,7 @@ def _db_backend() -> bool:
 TERMINAL_PAIR = ("state", "error", "exit_code", "finished_at", "terminal_event_state", "terminal_event_at", "outcome_class")
 
 
-def _terminal_guard(rec: dict, target: Path) -> None:
+def _terminal_guard(rec: dict, standing) -> None:
     """Terminal monotonicity at the one write layer: a
     standing terminal record's terminal pair is never
     rewound by a later save. A same-state terminal write
@@ -78,10 +79,6 @@ def _terminal_guard(rec: dict, target: Path) -> None:
     displaced record read polling again, and a later
     re-terminalization would have emitted a second
     terminal event."""
-    try:
-        standing = json.loads(target.read_text())
-    except (OSError, ValueError):
-        return
     if not isinstance(standing, dict) or standing.get("state") not in TERMINAL_STATES:
         return
     if rec.get("state") == standing.get("state"):
@@ -114,7 +111,7 @@ def write_record(rec: dict, runs_dir) -> None:
     except (OSError, ValueError): standing = None
     merge_standing_evidence(rec, standing)
     _prepare(rec)
-    _terminal_guard(rec, target)
+    _terminal_guard(rec, standing)
     staged_write(target, json.dumps(rec, indent=2).encode())
 
 
@@ -579,34 +576,73 @@ def emit_terminal_event(rec: dict) -> bool:
         return False
     if _db_backend():
         return records_store.emit_terminal_event(rec)
-    path = outbox_path()
-    seq = 0
-    try:
-        lines = path.read_text().splitlines()
-        for line in reversed(lines):
-            if line.strip():
-                try:
-                    seq = int(json.loads(line).get("seq", 0))
-                except (ValueError, json.JSONDecodeError):
-                    seq = len(lines)
-                break
-    except OSError:
-        seq = 0
-    event = {
-        "seq": seq + 1,
-        "ts": now(),
-        "kind": "run-terminal",
-        "detail": {"run_id": rec["run_id"], "job": rec.get("job"), "caller": rec.get("caller"), "state": rec["state"], "session": rec.get("session"), "venue": rec.get("venue")},
-    }
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a") as fh:
-            fh.write(json.dumps(event) + "\n")
-    except OSError:
+    event = _emit_file_event(rec, outbox_path())
+    if event is None:
         return False
     rec["terminal_event_state"] = rec["state"]
     rec["terminal_event_at"] = event["ts"]
     return True
+
+
+def _journal_last_seq(path: Path):
+    """(seq, line_count) at the journal's tail, streamed
+    in one pass: the last non-blank line's seq, or the
+    line count when it carries no readable seq."""
+    count, last = 0, b""
+    try:
+        with path.open("rb") as fh:
+            for raw in fh:
+                count += 1
+                if raw.strip():
+                    last = raw
+    except OSError:
+        return 0, 0
+    if not last:
+        return 0, count
+    try:
+        return int(json.loads(last).get("seq", 0)), count
+    except (ValueError, AttributeError, TypeError):
+        return count, count
+
+
+def _emit_file_event(rec: dict, path: Path):
+    """The file backend's outbox append: the sequence
+    is claimed under an flock from the lock-protected
+    counter, raised to the journal's tail seq."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lock_fh = path.with_name(path.name + ".lock").open("a+")
+    except OSError:
+        return None
+    with lock_fh:
+        fcntl.flock(lock_fh, fcntl.LOCK_EX)
+        counter = path.with_name(path.name + ".seq")
+        try:
+            with counter.open("r", encoding="utf-8") as fh:
+                held = int(fh.read().strip())
+        except (OSError, ValueError):
+            held = 0
+        tail_seq, _count = _journal_last_seq(path)
+        seq = max(held, tail_seq, 0) + 1
+        # The claim lands in the counter before the
+        # append: a failed append gaps, never reuses.
+        try:
+            with counter.open("w", encoding="utf-8") as fh:
+                fh.write(f"{seq}\n")
+        except OSError:
+            return None
+        event = {
+            "seq": seq,
+            "ts": now(),
+            "kind": "run-terminal",
+            "detail": {"run_id": rec["run_id"], "job": rec.get("job"), "caller": rec.get("caller"), "state": rec["state"], "session": rec.get("session"), "venue": rec.get("venue")},
+        }
+        try:
+            with path.open("a") as fh:
+                fh.write(json.dumps(event) + "\n")
+        except OSError:
+            return None
+    return event
 
 
 # Post-terminal hooks: work a terminal transition itself

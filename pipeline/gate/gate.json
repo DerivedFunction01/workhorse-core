@@ -274,11 +274,6 @@
      "shape": "json-glob-parse"
     },
     {
-     "kind": "F-03 \u2014 census-surfaced journal reader outside step 6's file list; fold owed",
-     "path": "pipeline/registry/callers/callers.py",
-     "shape": "jsonl-full-read"
-    },
-    {
      "kind": "F-04 \u2014 tree_newest_touch scratch sort, claimed by step 3",
      "path": "pipeline/scheduling/ops/trim/trim_census.sh",
      "shape": "find-printf-sort-max"
@@ -319,26 +314,6 @@
      "shape": "json-glob-parse"
     },
     {
-     "kind": "F-03 \u2014 census-surfaced journal reader outside step 6's file list; fold owed",
-     "path": "pipeline/venue/sync/lease/core/spend.py",
-     "shape": "jsonl-full-read"
-    },
-    {
-     "kind": "F-03 \u2014 census-surfaced journal reader outside step 6's file list; fold owed",
-     "path": "pipeline/venue/sync/lease/sessions/sessions.py",
-     "shape": "jsonl-full-read"
-    },
-    {
-     "kind": "F-03 \u2014 orphan journal loads, claimed by step 6",
-     "path": "pipeline/venue/sync/lease/state/orphans.py",
-     "shape": "jsonl-full-read"
-    },
-    {
-     "kind": "F-03 \u2014 census-surfaced journal reader outside step 6's file list; fold owed",
-     "path": "pipeline/venue/sync/lease/sync/bridge.py",
-     "shape": "jsonl-full-read"
-    },
-    {
      "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
      "path": "pipeline/venue/sync/runner/birth.py",
      "shape": "json-glob-parse"
@@ -374,11 +349,6 @@
      "shape": "json-glob-parse"
     },
     {
-     "kind": "F-03 \u2014 terminal-event emission read, claimed by step 6",
-     "path": "pipeline/venue/sync/runner/records.py",
-     "shape": "jsonl-full-read"
-    },
-    {
      "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
      "path": "pipeline/venue/sync/runner/records_history.py",
      "shape": "json-glob-parse"
@@ -407,11 +377,6 @@
      "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
      "path": "pipeline/venue/sync/runner/sweep.py",
      "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-17 \u2014 Outbox full rebuild on append, claimed by step 6",
-     "path": "pipeline/venue/ui/server.py",
-     "shape": "jsonl-full-read"
     }
    ],
    "leg": "repoperfshapes",

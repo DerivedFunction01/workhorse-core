@@ -42,18 +42,19 @@ def append_spend_segment(repo: Path, rec: dict, end_dt: datetime) -> bool:
 def _journal_segments(repo: Path) -> list[dict]:
     out = []
     try:
-        lines = foundation.spend_journal_path(repo).read_text().splitlines()
+        fh = foundation.spend_journal_path(repo).open("r", encoding="utf-8")
     except OSError:
         return out
-    for line in lines:
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            seg = json.loads(line)
-            out.append({"session": seg.get("session"), "caller": seg.get("caller"), "shape": seg.get("shape"), "venue": seg.get("venue"), "account": seg.get("account"), "start": foundation.parse_dt(seg["start"]), "end": foundation.parse_dt(seg["end"]), "rate": seg.get("rate")})
-        except (json.JSONDecodeError, KeyError, ValueError):
-            continue
+    with fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                seg = json.loads(line)
+                out.append({"session": seg.get("session"), "caller": seg.get("caller"), "shape": seg.get("shape"), "venue": seg.get("venue"), "account": seg.get("account"), "start": foundation.parse_dt(seg["start"]), "end": foundation.parse_dt(seg["end"]), "rate": seg.get("rate")})
+            except (json.JSONDecodeError, KeyError, ValueError):
+                continue
     return out
 
 

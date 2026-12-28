@@ -13,26 +13,25 @@ from ..sessions import identity, sessions
 # Mechanics: docs/lease-workflow.md.
 
 
-def _jsonl_events(path: Path) -> list[dict]:
-    """Every JSON object in a .jsonl journal, in file order. A
-    missing file reads as no events; a torn line is skipped —
-    journals are evidence, never a reason to fail a read."""
-    events: list[dict] = []
+def _jsonl_events(path: Path):
+    """Every JSON object in a .jsonl journal, in file order,
+    streamed line by line — never loaded whole. A missing
+    file reads as no events; a torn line is skipped."""
     try:
-        lines = path.read_text().splitlines()
+        fh = path.open("r", encoding="utf-8")
     except OSError:
-        return events
-    for line in lines:
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(event, dict):
-            events.append(event)
-    return events
+        return
+    with fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(event, dict):
+                yield event
 
 
 def _orphan_contribution(source: str, **fields) -> dict:

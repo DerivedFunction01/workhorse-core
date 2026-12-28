@@ -139,23 +139,25 @@ def load_claims(journal_path) -> dict:
     attach evidence only and do not attribute."""
     out: dict = {}
     try:
-        lines = journal_path.read_text(encoding="utf-8").splitlines()
-    except (OSError, AttributeError):
+        fh = journal_path.open("r", encoding="utf-8")
+    except AttributeError:
         try:
-            with open(journal_path, "r", encoding="utf-8") as fh:
-                lines = fh.read().splitlines()
+            fh = open(journal_path, "r", encoding="utf-8")
         except OSError:
             return out
-    for line in lines:
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            claim = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(claim, dict) and claim.get("session") \
-                and claim.get("caller"):
-            out[claim["session"]] = {"caller": claim["caller"],
-                                     "ts": claim.get("ts")}
+    except OSError:
+        return out
+    with fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                claim = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(claim, dict) and claim.get("session") \
+                    and claim.get("caller"):
+                out[claim["session"]] = {"caller": claim["caller"],
+                                         "ts": claim.get("ts")}
     return out

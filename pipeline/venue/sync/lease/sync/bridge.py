@@ -224,9 +224,13 @@ def _bridge_ferry(colab, repo: Path, session: str, status: dict, now_dt: datetim
             break
         if r.returncode != 0 or not dest.exists():
             break
-        data = dest.read_bytes()
         start = int(fstate.get("offset", 0)) if name == fstate.get("segment") else 0
-        chunk = data[start:]
+        try:
+            with dest.open("rb") as fh:
+                fh.seek(start)
+                chunk = fh.read()
+        except OSError:
+            break
         cut = chunk.rfind(b"\n")
         if cut >= 0:
             complete = chunk[: cut + 1].decode(errors="replace")

@@ -24,16 +24,16 @@ def _taken_session_names(repo: Path, colab=None) -> set:
         taken.add(rec["session"])
     taken |= set(callers.load_caller_claims(repo).keys())
     try:
-        lines = foundation.spend_journal_path(repo).read_text().splitlines()
+        with foundation.spend_journal_path(repo).open("r", encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    seg = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(seg, dict) and seg.get("session"):
+                    taken.add(seg["session"])
     except OSError:
-        lines = []
-    for line in lines:
-        try:
-            seg = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(seg, dict) and seg.get("session"):
-            taken.add(seg["session"])
+        pass
     if colab is not None:
         live = live_sessions(colab, repo)
         if live:

@@ -9,7 +9,7 @@ The cure keeps the parsed events as the shape reads
 serve, in the state parts' discipline: append() extends
 the shape with the event it wrote; the runner core's
 run-terminal appends write the file directly, so a read
-stats the file first and rebuilds the shape whenever
+stats the file first and refreshes the shape whenever
 the file changed. These pins hold the three properties
 the cure stands on:
 
@@ -154,13 +154,17 @@ def test_unchanged_file_is_parsed_once(tmp_path):
     assert outbox.reads == 1
     outbox.after(0)
     assert outbox.reads == 1
-    # An external append forces exactly one rebuild, on
-    # the first read that follows it.
-    external_append(path, "run-terminal", {"run_id": "r"})
+    # An external append is parsed from the cursor on the
+    # first read that follows it — no full re-parse — and
+    # the cursor advances by exactly the appended bytes.
+    offset_before = outbox._offset
+    event = external_append(path, "run-terminal", {"run_id": "r"})
     outbox.after(0)
-    assert outbox.reads == 2
+    assert outbox.reads == 1
+    appended = len((json.dumps(event) + "\n").encode())
+    assert outbox._offset == offset_before + appended
     outbox.after(0)
-    assert outbox.reads == 2
+    assert outbox.reads == 1
 
 
 def test_external_append_is_visible_on_the_next_read(tmp_path):

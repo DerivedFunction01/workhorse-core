@@ -45,6 +45,7 @@ Env overrides (used by the tests):
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -137,13 +138,14 @@ def parse_core_json(stdout: str):
     except json.JSONDecodeError:
         pass
     decoder = json.JSONDecoder()
-    for idx in range(len(text) - 1, -1, -1):
-        if text[idx] == "{":
-            try:
-                obj, _ = decoder.raw_decode(text[idx:])
-                return obj
-            except json.JSONDecodeError:
-                continue
+    starts = [m.start(1) for m in
+              re.finditer(r"(?m)^[ \t]*(\{)", text)]
+    for idx in reversed(starts):
+        try:
+            obj, _ = decoder.raw_decode(text[idx:])
+            return obj
+        except json.JSONDecodeError:
+            continue
     return None
 
 
@@ -189,18 +191,19 @@ class Outbox:
     from the file if it changed, then extends it with the
     event it just wrote, re-parsed from the written line
     so the stored dicts are exactly what a file read
-    yields. The
-    runner core's run-terminal appends write the file
-    directly and cannot touch this memory, so after()
-    stats the file first (one stat, never a payload
-    recompute): any change since the shape was built —
-    an external append, a replacement, a shrink —
-    rebuilds the shape from the file before serving.
-    The recorded signature is the stat taken BEFORE the
-    build's read, so a write landing mid-build leaves the
-    signature older than the file and the next read
-    rebuilds again: a read never serves a shape older
-    than the file state its signature check saw.
+    yields. The runner core's run-terminal appends write
+    the file directly and cannot touch this memory, so
+    after() stats the file first (one stat, never a
+    payload recompute) and the refresh follows an (inode,
+    byte_offset) cursor over the file: an append since
+    the shape was built parses only the bytes past the
+    offset; only a truncation, a replacement, or an inode
+    change rebuilds the shape from byte 0. The recorded
+    signature is the stat taken BEFORE the build's read,
+    so a write landing mid-build leaves the signature
+    older than the file and the next read refreshes
+    again: a read never serves a shape older than the
+    file state its signature check saw.
 
     The shape also persists across this process's
     restarts (shape_store): at every point
@@ -219,10 +222,19 @@ class Outbox:
         self._shape_store = store
         self.lock = threading.Lock()
         self.seq = 0
+        self._inode = None
+        self._offset = 0
         self._signature = self._stat_signature()
         primed = self._prime_shape()
         self._events = primed if primed is not None \
             else self._read_all()
+        if primed is not None:
+            try:
+                st = self.path.stat()
+                self._inode, self._offset = \
+                    st.st_ino, st.st_size
+            except OSError:
+                pass
         for event in self._events:
             self.seq = max(self.seq, int(event.get("seq", 0)))
         if primed is None:
@@ -290,29 +302,81 @@ class Outbox:
             return None
         return (st.st_size, st.st_mtime_ns)
 
-    def _read_all(self) -> list[dict]:
-        events = []
-        try:
-            lines = self.path.read_text().splitlines()
-        except OSError:
-            return events
-        for line in lines:
-            line = line.strip()
+    def _parse_chunk(self, data: bytes, events: list) -> int:
+        """Fold data's complete lines into events; returns
+        the bytes consumed — through the last newline, plus
+        a trailing newline-less segment that decodes whole."""
+        consumed = 0
+        start = 0
+        while True:
+            nl = data.find(b"\n", start)
+            if nl < 0:
+                break
+            line = data[start:nl].strip()
+            start = nl + 1
+            consumed = start
             if not line:
                 continue
             try:
                 events.append(json.loads(line))
-            except json.JSONDecodeError:
+            except ValueError:
                 continue
+        tail = data[start:]
+        if tail.strip():
+            try:
+                events.append(json.loads(tail))
+                consumed = len(data)
+            except ValueError:
+                pass
+        return consumed
+
+    def _read_all(self) -> list[dict]:
+        events = []
+        self._inode = None
+        self._offset = 0
+        try:
+            st = self.path.stat()
+            with self.path.open("rb") as fh:
+                data = fh.read()
+        except OSError:
+            return events
+        self._inode = st.st_ino
+        self._offset = self._parse_chunk(data, events)
         return events
 
+    def _extend_locked(self, signature) -> bool:
+        """Parse only the bytes past the cursor into the
+        shape; False when the change is not an append over
+        the same inode (the caller rebuilds instead)."""
+        if signature is None or self._inode is None:
+            return False
+        try:
+            st = self.path.stat()
+        except OSError:
+            return False
+        if st.st_ino != self._inode \
+                or st.st_size <= self._offset:
+            return False
+        try:
+            with self.path.open("rb") as fh:
+                fh.seek(self._offset)
+                data = fh.read()
+        except OSError:
+            return False
+        before = len(self._events)
+        self._offset += self._parse_chunk(data, self._events)
+        for event in self._events[before:]:
+            self.seq = max(self.seq, int(event.get("seq", 0)))
+        return True
+
     def _refresh_locked(self) -> None:
-        """Rebuild the stored shape when the file changed
-        since it was built. The caller holds the lock."""
+        """Bring the stored shape current when the file
+        changed since it was built. Caller holds the lock."""
         signature = self._stat_signature()
         if signature == self._signature:
             return
-        self._events = self._read_all()
+        if not self._extend_locked(signature):
+            self._events = self._read_all()
         self._signature = signature
         self._persist_shape()
 
@@ -338,17 +402,20 @@ class Outbox:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open("a") as fh:
                 fh.write(line)
-            self._events.append(json.loads(line))
-            # Adopt the post-write signature only when the
-            # file grew by exactly this line: any other
-            # delta means another writer raced this append,
-            # and the next read must rebuild rather than
-            # trust the shape.
             after = self._stat_signature()
-            grown = None if before is None else \
-                before[0] + len(line.encode())
-            self._signature = after if after is not None \
-                and after[0] == grown else None
+            # Adopt the write into the shape only when the
+            # file stood at the cursor and grew by exactly
+            # this line; a raced write defers to refresh.
+            clean = before is not None \
+                and before[0] == self._offset \
+                and after is not None \
+                and after[0] == before[0] + len(line.encode())
+            if clean:
+                self._events.append(json.loads(line))
+                self._offset = after[0]
+                self._signature = after
+            else:
+                self._signature = None
             self._persist_shape()
             return event
 
