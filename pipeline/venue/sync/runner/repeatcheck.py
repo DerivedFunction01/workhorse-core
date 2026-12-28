@@ -226,8 +226,17 @@ def is_executed_failure(rec: dict) -> bool:
     """True when the record is a terminal run that
     executed and failed: ran-red only. Never-ran
     classes and record states that never launched
-    never convict."""
+    never convict. A stop act's terminalization is
+    the channel's own kill, not the job's executed
+    failure: a record carrying the operator_stop
+    stamp never convicts, whatever exit the settle
+    stamped (143 under its SIGTERM) and whatever
+    outcome class the record carries — the kill is
+    the machinery's act, and a refusal built on it
+    would bar re-fires on a false history."""
     if rec.get("state") not in TERMINAL_STATES:
+        return False
+    if rec.get("operator_stop"):
         return False
     return outcome_class_of(rec) == "ran-red"
 

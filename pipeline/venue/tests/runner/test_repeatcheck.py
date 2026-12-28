@@ -58,6 +58,7 @@ def _load_rc():
     sys.modules["runner_rc_unit.foundation"] = foundation
     outcome = types.ModuleType("runner_rc_unit.outcome")
     outcome.classify_outcome = lambda rec: None
+    outcome.TERMINAL_STATES = ("complete", "failed", "orphaned")
     sys.modules["runner_rc_unit.outcome"] = outcome
     load_module(
         "runner_rc_unit.records", REPO / "sync" / "runner" / "records.py", register=True
@@ -277,6 +278,39 @@ def test_unclassed_record_that_never_launched_never_convicts(tmp_path):
         records.append(rec)
     runs = _store(tmp_path, records)
     assert _verdict(runs)["verdict"] == "CLEAR"
+
+
+def test_stop_kill_terminalizations_never_convict(tmp_path):
+    """The w22 shape: records terminalized by a stop
+    act carry the operator_stop stamp and the settle's
+    143, under a stamped ran-red class — the channel's
+    own kills, never the job's executed failures.
+    Three of them at one signature would convict at
+    the total threshold if they counted."""
+    records = []
+    for i in range(3):
+        rec = _rec(
+            f"s{i}",
+            start=BASE + timedelta(minutes=10 * i),
+            error="run tree terminated by the stop settle",
+            exit_code=143,
+        )
+        rec["operator_stop"] = {
+            "by": "fictional-operator",
+            "reason": "operator stop",
+            "at": _iso(BASE + timedelta(minutes=10 * i, seconds=30)),
+            "form": "tree-term",
+        }
+        rec.pop("launch_confirmed_at", None)
+        records.append(rec)
+    runs = _store(tmp_path, records)
+    assert _verdict(runs)["verdict"] == "CLEAR"
+    # The control: the same records without the stop
+    # stamp are executed failures and do convict.
+    for rec in records:
+        rec.pop("operator_stop")
+    runs = _store(tmp_path, records)
+    assert _verdict(runs)["verdict"] == "CONVICTED"
 
 
 def test_green_resets_the_conviction_window(tmp_path):
