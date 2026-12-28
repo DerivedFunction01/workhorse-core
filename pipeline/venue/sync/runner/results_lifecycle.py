@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .foundation import RUNS, epoch
+from . import records_store
 from .records import TERMINAL_STATES
 import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
@@ -112,6 +113,10 @@ def retirement_due(records, *, now_epoch: "float | None" = None, grace_s: "int |
 
 
 def _all_records() -> list:
+    if records_store.backend() == "db":
+        return sorted(
+            records_store.iter_records(),
+            key=lambda rec: str(rec.get("run_id") or ""))
     records = []
     try:
         paths = sorted(RUNS.glob("*.json"))
