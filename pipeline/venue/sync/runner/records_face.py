@@ -16,7 +16,7 @@ import time
 from datetime import datetime
 
 from .foundation import VENUE, epoch, now
-from .outcome import classify_outcome
+from .outcome import TERMINAL_STATES, classify_outcome
 
 # The write-off clock by venue type (AGENTS.md): one
 # cadence (15 min) on an ephemeral session venue, two
@@ -230,3 +230,28 @@ def checkpoint_terminal_face(state, *, leg: str = "checkpoint",
         "leg": leg,
         "sampled_at": sampled_at or now(),
     }
+
+
+def binding_where(target=None, session=None,
+                  exclude_run_id=None, qual=""):
+    """(where, params) for the live set on one venue binding:
+    non-terminal, non-held records, a target-carrying
+    record matched on its target, else on its session."""
+    clauses = [f"{qual}state NOT IN (?, ?, ?)",
+               f"{qual}state != 'held'"]
+    params = list(TERMINAL_STATES)
+    if target is not None and session is not None:
+        clauses.append(
+            f"(({qual}target IS NOT NULL AND {qual}target = ?)"
+            f" OR ({qual}target IS NULL AND {qual}session = ?))")
+        params += [target, session]
+    elif target is not None:
+        clauses.append(f"{qual}target = ?")
+        params.append(target)
+    elif session is not None:
+        clauses.append(f"{qual}session = ?")
+        params.append(session)
+    if exclude_run_id is not None:
+        clauses.append(f"{qual}run_id != ?")
+        params.append(exclude_run_id)
+    return "WHERE " + " AND ".join(clauses), tuple(params)

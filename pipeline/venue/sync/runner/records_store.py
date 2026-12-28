@@ -13,7 +13,8 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from .records_face import _prepare, merge_standing_evidence
+from .records_face import _prepare, binding_where, \
+    merge_standing_evidence
 from .records_history import failure_history
 from .records_shards import TERMINAL_STATES
 
@@ -468,10 +469,9 @@ class Store:
             conn.close()
 
     def _query(self, conn, where="", params=(), order=""):
-        rows = conn.execute(
-            f"SELECT run_id FROM runs {where} {order}", params
-        ).fetchall()
-        return [self._fetch(conn, row[0]) for row in rows]
+        ids = conn.execute(
+            f"SELECT run_id FROM runs {where} {order}", params)
+        return [self._fetch(conn, run_id) for (run_id,) in ids]
 
     def newest_for_job(self, job):
         """The job's newest record: greatest started_at,
@@ -622,36 +622,51 @@ class Store:
     def share_census(self, target=None, session=None,
                      exclude_run_id=None):
         """The co-tenancy census over the database, on
-        live_share_census's binding rules (a record
-        carrying a target matches on it, else on its
-        session); unreadable reads zero by construction
-        — no record file stands to fail a read."""
+        live_share_census's binding rules: two indexed
+        reads of the live set inside one snapshot."""
         census = {"workers": 0, "stamped": 0, "unstamped": 0,
                   "unreadable": 0, "tenants": 0, "claiming": 0}
-        for rec in self.iter_all():
-            if rec.get("state") in TERMINAL_STATES \
-                    or rec.get("state") == "held":
-                continue
-            if exclude_run_id is not None \
-                    and rec.get("run_id") == exclude_run_id:
-                continue
-            if target is not None and rec.get("target") is not None:
-                if rec.get("target") != target:
+        conn = self._ro()
+        if conn is None:
+            return census
+        where, params = binding_where(target, session,
+                                      exclude_run_id)
+        try:
+            conn.execute("BEGIN")
+            row = conn.execute(
+                "SELECT COALESCE(SUM(CASE WHEN share_workers > 0"
+                " AND NOT EXISTS (SELECT 1 FROM run_residue s"
+                " WHERE s.run_id = runs.run_id AND s.key = 'share')"
+                " THEN CAST(share_workers AS INTEGER) END), 0),"
+                " COALESCE(SUM(CASE WHEN share_workers > 0"
+                " AND NOT EXISTS (SELECT 1 FROM run_residue s"
+                " WHERE s.run_id = runs.run_id AND s.key = 'share')"
+                " THEN 1 END), 0),"
+                " COUNT(*),"
+                " COALESCE(SUM(state = 'claiming'), 0)"
+                f" FROM runs {where}", params).fetchone()
+            (census["workers"], census["stamped"],
+             census["tenants"], census["claiming"]) = row
+            census["unstamped"] = census["tenants"] \
+                - census["stamped"]
+            rwhere, rparams = binding_where(
+                target, session, exclude_run_id, "r.")
+            for _run_id, raw in conn.execute(
+                    "SELECT r.run_id, s.value FROM runs r"
+                    " JOIN run_residue s ON s.run_id = r.run_id"
+                    " AND s.key = 'share' " + rwhere, rparams):
+                share = json.loads(raw)
+                if not isinstance(share, dict):
                     continue
-            elif session is not None:
-                if rec.get("session") != session:
-                    continue
-            elif target is not None:
-                continue
-            workers = (rec.get("share") or {}).get("workers")
-            if isinstance(workers, (int, float)) and workers > 0:
-                census["workers"] += int(workers)
-                census["stamped"] += 1
-            else:
-                census["unstamped"] += 1
-            census["tenants"] += 1
-            if rec.get("state") == "claiming":
-                census["claiming"] += 1
+                workers = share.get("workers")
+                if isinstance(workers, (int, float)) \
+                        and workers > 0:
+                    census["workers"] += int(workers)
+                    census["stamped"] += 1
+                    census["unstamped"] -= 1
+            conn.execute("COMMIT")
+        finally:
+            conn.close()
         return census
 
     def outbox_after(self, seq):
@@ -663,7 +678,7 @@ class Store:
         try:
             rows = conn.execute(
                 "SELECT seq, ts, kind, detail FROM outbox "
-                "WHERE seq > ? ORDER BY seq", (seq,)).fetchall()
+                "WHERE seq > ? ORDER BY seq", (seq,))
             return [{"seq": s, "ts": ts, "kind": kind,
                      "detail": json.loads(detail)}
                     for s, ts, kind, detail in rows]

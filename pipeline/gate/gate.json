@@ -357,11 +357,6 @@
      "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
      "path": "pipeline/venue/sync/runner/results_lifecycle.py",
      "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-18 \u2014 run-record store reads materialize whole (the _query helper, the iter_all id list, the share-census in-memory filter, runs_on), claimed by the sibling SQLite plan (steps 3 to 5)",
-     "path": "pipeline/venue/sync/runner/records_store.py",
-     "shape": "db-full-materialize"
     }
    ],
    "leg": "repoperfshapes",
