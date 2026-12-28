@@ -24,6 +24,13 @@ shared by import (the suite's own cross-test form).
 from results_branch_support import _bare_origin, _git, _push, _stamped_rec
 from test_results_branch import BRANCH, REGISTRY, _env, load_pkg
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 
 def test_branch_only_resolution_against_home(tmp_path):
     """A branch-only declaration resolves its repo from

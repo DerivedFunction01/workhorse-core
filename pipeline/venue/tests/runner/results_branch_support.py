@@ -51,6 +51,7 @@ def load_pkg(tmp: Path, *, colab=None):
     foundation.REPO = tmp
     foundation.RUNS = tmp / "runs"
     foundation.RUNS.mkdir(parents=True, exist_ok=True)
+    foundation.RUNS_DB = tmp / "runs.db"
     foundation.JOBS = tmp / "jobs"
     foundation.VENUE = "test-venue"
     foundation.now = lambda: STARTED
@@ -66,6 +67,19 @@ def load_pkg(tmp: Path, *, colab=None):
     for name in ("records", "results_form", "reap", "output_names", "pull", "results_verify", "results_lifecycle", "manifest_shape", "results_preclaim"):
         mods[name] = load_module(f"runner_results_unit.{name}", REPO / "sync" / "runner" / f"{name}.py", register=True)
     return mods
+
+
+def store_for(tmp: Path):
+    """The record store over tmp's runs database."""
+    return sys.modules["runner_results_unit.records_store"].Store(tmp / "runs.db")
+
+
+def plant_rec(tmp: Path, rec: dict) -> None:
+    store_for(tmp).append_with_outbox(rec)
+
+
+def read_rec(tmp: Path, run_id: str):
+    return store_for(tmp).read(run_id)
 
 
 def _git(cwd, *args):

@@ -45,6 +45,13 @@ from pathlib import Path
 from test_results_branch import BRANCH, _bare_origin, _branch_files, _heads, load_pkg
 from test_results_branch_plant import _push_homes
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 
 def _push_bare(mods, origin: Path, work: Path, run_id: str, files: dict, *, home: Path, monkeypatch) -> dict:
     """Run the push source in the wrapper's own

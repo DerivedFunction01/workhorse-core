@@ -30,6 +30,13 @@ from pathlib import Path
 
 from test_results_branch import BRANCH, _bare_origin, _branch_files, _heads, load_pkg
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 
 def _push_homes(mods, origin: Path, work: Path, run_id: str, files: dict, *, ambient: Path, passwd_homes: list, monkeypatch) -> dict:
     """Run the push source with the candidate homes under

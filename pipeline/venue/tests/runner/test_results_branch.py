@@ -87,7 +87,15 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 
-from results_branch_support import _bare_origin, _branch_files, _git, _heads, _push, _stamped_rec, load_pkg  # noqa: E402
+from results_branch_support import _bare_origin, _branch_files, _git, _heads, _push, _stamped_rec, load_pkg, plant_rec, read_rec  # noqa: E402
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 
 STARTED = "2026-12-08T11:00:00+00:00"
 BRANCH = "results/results-program"
@@ -470,7 +478,7 @@ def test_pre_ruling_record_collects_by_pull(tmp_path):
     assert result["state"] == "complete"
     assert rec["state"] == "complete"
     assert result["pulled"] == [{"path": "counts.json", "bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(), "route": "single"}]
-    on_disk = json.loads((runs / "job-20261208T110000Z.json").read_text())
+    on_disk = read_rec(tmp_path, "job-20261208T110000Z")
     assert on_disk["state"] == "complete"
 
 
@@ -697,7 +705,7 @@ def test_retirement_act_names_missing_wiring(tmp_path):
         "state": "complete",
         "results": {"route": "branch", "repo": "results-repo", "branch": BRANCH, "clone_url": SSH_URL, "verified_at": "2026-12-01T00:00:00+00:00"},
     }
-    (tmp_path / "runs" / "r1.json").write_text(json.dumps(rec))
+    plant_rec(tmp_path, rec)
     home = _key_home(tmp_path, key=False, hosts=False)
     with _env("VENUE_GIT_KEY_HOME", str(home)), _env("VENUE_RESULTS_RETIRE_GRACE_S", "0"):
         findings = lifecycle.retire_due_branches()

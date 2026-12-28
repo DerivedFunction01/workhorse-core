@@ -30,7 +30,14 @@ import os
 from contextlib import contextmanager
 from pathlib import Path
 
-from results_branch_support import BRANCH, _bare_origin, _branch_files, _heads, _push, _stamped_rec, load_pkg
+from results_branch_support import BRANCH, _bare_origin, _branch_files, _heads, _push, _stamped_rec, load_pkg, plant_rec
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 @contextmanager
@@ -245,7 +252,7 @@ def test_payload_failed_settle_stamps_push_failed_on_the_stamp(tmp_path):
 
 
 def _write_record(tmp_path: Path, rec: dict) -> None:
-    (tmp_path / "runs" / f"{rec['run_id']}.json").write_text(json.dumps(rec))
+    plant_rec(tmp_path, rec)
 
 
 def _settle_rec(origin: Path, run_id: str, *, consumed: bool = True, branch: str = BRANCH) -> dict:

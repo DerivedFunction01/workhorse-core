@@ -23,6 +23,14 @@ import types
 
 from test_results_branch import BRANCH, _env, _key_home, load_pkg
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
+
 HTTPS_URL = "https://github.com/example/results-repo.git"
 
 
