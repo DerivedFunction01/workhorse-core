@@ -39,6 +39,11 @@ STARTED = "2026-12-02T14:30:00+00:00"
 IDENT = ["-c", "user.name=T", "-c", "user.email=t@t"]
 
 
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
+
 def load_claims(runs: Path):
     package = types.ModuleType("runner_divergence_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
@@ -46,6 +51,7 @@ def load_claims(runs: Path):
     foundation = types.ModuleType("runner_divergence_unit.foundation")
     foundation.REPO = REPO
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs.parent / "runs.db"
     foundation.now = lambda: STARTED
     foundation.epoch = lambda value: None
     foundation.VENUE = "test-venue"

@@ -48,6 +48,11 @@ IDENT = ["-c", "user.name=T", "-c", "user.email=t@t"]
 _counter = itertools.count()
 
 
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
+
 def load_claims(repo_root: Path, runs: Path):
     tag = f"sealguard_{next(_counter)}"
     package = types.ModuleType(tag)
@@ -56,6 +61,7 @@ def load_claims(repo_root: Path, runs: Path):
     foundation = types.ModuleType(f"{tag}.foundation")
     foundation.REPO = repo_root
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs.parent / "runs.db"
     foundation.now = lambda: STARTED
     foundation.epoch = lambda value: None
     foundation.VENUE = "test-venue"

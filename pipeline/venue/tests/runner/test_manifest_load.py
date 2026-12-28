@@ -25,8 +25,15 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 STARTED = "2026-11-24T05:48:15+00:00"
 VALID = {"name": "job", "uploads": []}
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 def load_claims(runs: Path):
@@ -36,6 +43,7 @@ def load_claims(runs: Path):
     foundation = types.ModuleType("runner_manifest_unit.foundation")
     foundation.REPO = REPO
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs.parent / "runs.db"
     foundation.now = lambda: STARTED
     foundation.epoch = lambda value: None
     foundation.VENUE = "test-venue"
@@ -143,7 +151,9 @@ def test_spawn_daemon_refuses_a_shape_invalid_manifest_before_claiming(tmp_path)
     # As with the unreadable case: no claim, no record — the
     # refusal precedes the claim, so nothing stands to read
     # as a launched-then-lost run.
-    assert not runs.exists() or list(runs.glob("*.json")) == []
+    store = sys.modules["runner_manifest_unit.records_store"].Store(
+        runs.parent / "runs.db")
+    assert list(store.iter_all()) == []
 
 
 def test_spawn_daemon_refuses_a_form_invalid_manifest_before_claiming(tmp_path):
@@ -175,7 +185,9 @@ def test_spawn_daemon_refuses_a_form_invalid_manifest_before_claiming(tmp_path):
     # As with the shape case: no claim, no record — the
     # refusal precedes the claim, so nothing stands to read
     # as a launched-then-lost run.
-    assert not runs.exists() or list(runs.glob("*.json")) == []
+    store = sys.modules["runner_manifest_unit.records_store"].Store(
+        runs.parent / "runs.db")
+    assert list(store.iter_all()) == []
 
 
 def test_spawn_daemon_admits_once_form_defaults_are_injected(tmp_path):
@@ -215,9 +227,11 @@ def test_spawn_daemon_admits_once_form_defaults_are_injected(tmp_path):
     with mock.patch.object(claims.subprocess, "Popen", fake_popen):
         claimed, _log_path = claims.spawn_daemon("job", ["job"], path)
     assert len(spawned) == 1
-    records = list(runs.glob("*.json"))
+    store = sys.modules["runner_manifest_unit.records_store"].Store(
+        runs.parent / "runs.db")
+    records = list(store.iter_all())
     assert len(records) == 1
-    assert json.loads(records[0].read_text())["run_id"] == claimed
+    assert records[0]["run_id"] == claimed
 
 
 def test_spawn_daemon_refuses_an_unreadable_manifest_before_claiming(tmp_path):
@@ -236,4 +250,6 @@ def test_spawn_daemon_refuses_an_unreadable_manifest_before_claiming(tmp_path):
     # No claim was written and no child was spawned: the
     # refusal precedes the claim, so no record exists to
     # read as launch-lost.
-    assert not runs.exists() or list(runs.glob("*.json")) == []
+    store = sys.modules["runner_manifest_unit.records_store"].Store(
+        runs.parent / "runs.db")
+    assert list(store.iter_all()) == []

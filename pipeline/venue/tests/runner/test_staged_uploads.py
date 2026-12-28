@@ -25,7 +25,14 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 STARTED = "2026-11-29T17:40:00+00:00"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 def load_shape():
@@ -46,6 +53,7 @@ def load_claims(root: Path, runs: Path):
     foundation = types.ModuleType("runner_staged_unit.foundation")
     foundation.REPO = root
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs.parent / "runs.db"
     foundation.now = lambda: STARTED
     foundation.epoch = lambda value: None
     foundation.VENUE = "test-venue"

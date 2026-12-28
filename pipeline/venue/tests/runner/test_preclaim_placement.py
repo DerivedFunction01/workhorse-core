@@ -52,6 +52,8 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 STARTED = "2026-12-09T04:05:00+00:00"
 MANIFEST = {
     "name": "job",
@@ -69,6 +71,17 @@ BUSY_TARGET = "fable-fern-13"
 UNKNOWN_TARGET = "fable-fern-14"
 
 
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
+
+def _store(runs):
+    return sys.modules[
+        "runner_preclaim_placement_unit.records_store"].Store(
+        runs.parent / "runs.db")
+
+
 def load_claims(runs: Path):
     package = types.ModuleType("runner_preclaim_placement_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
@@ -76,6 +89,7 @@ def load_claims(runs: Path):
     foundation = types.ModuleType("runner_preclaim_placement_unit.foundation")
     foundation.REPO = REPO
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs.parent / "runs.db"
     foundation.now = lambda: STARTED
     foundation.epoch = lambda value: None
     foundation.VENUE = "test-venue"
@@ -226,15 +240,17 @@ def test_spawn_daemon_proceeds_on_a_busy_target(tmp_path, monkeypatch):
     # The busy target's live tree: a non-terminal record
     # naming the session, fresh on disk.
     runs.mkdir(parents=True)
-    (runs / "job-20260101T000000Z.json").write_text(json.dumps(
+    _store(runs).append_with_outbox(
         {"run_id": "job-20260101T000000Z", "job": "job",
-         "state": "polling", "session": BUSY_TARGET}))
+         "state": "polling", "session": BUSY_TARGET,
+         "started_at": "2026-01-01T00:00:00+00:00",
+         "last_evidence_at": "2026-01-01T00:00:00+00:00"})
     patcher, spawned = fake_child(claims)
     with patcher:
         claimed, _log_path = claims.spawn_daemon(
             "job", ["job", "--session", BUSY_TARGET], manifest(tmp_path))
     assert len(spawned) == 1
-    rec = json.loads((runs / f"{claimed}.json").read_text())
+    rec = _store(runs).read(claimed)
     assert rec["state"] == "claiming"
     assert not (runs / "refusals").exists()
     # The face the leg composes for a busy target, read
@@ -258,7 +274,7 @@ def test_spawn_daemon_proceeds_unnamed_untouched(tmp_path, monkeypatch):
     with patcher:
         claimed, _log_path = claims.spawn_daemon("job", ["job"], manifest(tmp_path))
     assert len(spawned) == 1
-    rec = json.loads((runs / f"{claimed}.json").read_text())
+    rec = _store(runs).read(claimed)
     # The standing birth entire: the unnamed form runs
     # no leg, so the parent's composition leaves the
     # claim exactly as it stood before the cure.
@@ -308,7 +324,7 @@ def test_spawn_daemon_repeat_override_reaches_the_parent_gate(tmp_path, monkeypa
             "job", ["job", "--repeat-override", "row_segments cure landed"], manifest(tmp_path))
     assert calls == [None, "row_segments cure landed"]
     assert len(spawned) == 1
-    rec = json.loads((runs / f"{claimed}.json").read_text())
+    rec = _store(runs).read(claimed)
     assert rec["state"] == "claiming"
 
 
@@ -425,7 +441,7 @@ def test_spawn_daemon_proceeds_on_a_machinery_chosen_admitting_session(tmp_path,
     assert len(calls) == 1
     assert calls[0]["tree"] == "job"
     assert len(spawned) == 1
-    rec = json.loads((runs / f"{claimed}.json").read_text())
+    rec = _store(runs).read(claimed)
     assert rec["state"] == "claiming"
     # The parent stamps no placement block on this form
     # either: the composition is a birth gate, and the
@@ -453,7 +469,7 @@ def test_spawn_daemon_proceeds_when_the_choice_cannot_be_composed(tmp_path, monk
     # proceeds to the child untouched — its own
     # composition is the standing read.
     assert len(spawned) == 1
-    rec = json.loads((runs / f"{claimed}.json").read_text())
+    rec = _store(runs).read(claimed)
     assert rec["state"] == "claiming"
     assert not (runs / "refusals").exists()
 
@@ -481,7 +497,7 @@ def test_spawn_daemon_proceeds_when_no_session_is_eligible(tmp_path, monkeypatch
     # standing form — no refusal is composed and no
     # store face is written.
     assert len(spawned) == 1
-    rec = json.loads((runs / f"{claimed}.json").read_text())
+    rec = _store(runs).read(claimed)
     assert rec["state"] == "claiming"
     assert not (runs / "refusals").exists()
 
@@ -502,7 +518,7 @@ def test_spawn_daemon_composes_no_choice_off_the_colab_kind(tmp_path, monkeypatc
         claimed, _log_path = claims.spawn_daemon(
             "job", ["job"], manifest(tmp_path), venue="local")
     assert len(spawned) == 1
-    rec = json.loads((runs / f"{claimed}.json").read_text())
+    rec = _store(runs).read(claimed)
     assert rec["state"] == "claiming"
     assert calls == []
     assert not (runs / "refusals").exists()
@@ -522,6 +538,6 @@ def test_spawn_daemon_reads_no_pin_past_the_job_args_break(tmp_path, monkeypatch
         claimed, _log_path = claims.spawn_daemon(
             "job", ["job", "--", "--session", STALE_TARGET], manifest(tmp_path))
     assert len(spawned) == 1
-    rec = json.loads((runs / f"{claimed}.json").read_text())
+    rec = _store(runs).read(claimed)
     assert rec["state"] == "claiming"
     assert not (runs / "refusals").exists()
