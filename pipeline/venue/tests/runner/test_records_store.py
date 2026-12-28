@@ -375,7 +375,16 @@ def test_records_wrapper_parity(tmp_path):
         "runner_parity_current", tmp_path / "current",
         RUNNER / "records.py")
     assert _drive(pristine) == _drive(current)
-    assert _tree(tmp_path / "pristine") == _tree(tmp_path / "current")
+    current_tree = _tree(tmp_path / "current")
+    # The cured emit claims its seq under flock from
+    # a counter file: two sidecars the pristine lacks.
+    sidecars = {
+        name: current_tree.pop(name)
+        for name in ("var/ui-outbox.jsonl.lock",
+                     "var/ui-outbox.jsonl.seq")}
+    assert sidecars == {"var/ui-outbox.jsonl.lock": b"",
+                        "var/ui-outbox.jsonl.seq": b"3\n"}
+    assert _tree(tmp_path / "pristine") == current_tree
 
 
 def test_stamped_run_ids_binding_matrix(tmp_path):
