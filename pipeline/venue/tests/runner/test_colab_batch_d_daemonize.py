@@ -106,6 +106,26 @@ def test_colab_union_daemonize_passes_the_pre_claim(tmp_path, monkeypatch, capsy
     assert execute_calls == []
 
 
+def test_daemonize_claim_carries_the_firing_caller(tmp_path, monkeypatch, capsys):
+    """The claim is born attributed: the parent resolves
+    the invocation's caller claim and stamps it on the
+    pre-claim, so the firing seat is identifiable from
+    the record while the claim stands. Before the cure
+    the pre-claim hardcoded caller None and every
+    daemonize claim stood anonymous — the window the
+    bare re-fire hid in."""
+    execute_calls = []
+    dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
+    _plant_job(repo_root, "plain-job",
+               manifest_over={"script": "adapters/colab/jobs/plain-job/run.py"})
+    rc, calls = _daemonize(dispatch, monkeypatch, ["plain-job", "--caller", "named-caller"])
+    assert rc == 0
+    rec = _only_record(repo_root)
+    assert rec["state"] == "claiming"
+    assert rec["caller"] == "named-caller"
+    assert len(calls) == 1
+
+
 def test_plain_colab_daemonize_pre_claim_unchanged(tmp_path, monkeypatch, capsys):
     """The plain half, passing: a production-form Colab
     manifest (its script named venue-root-relative, the

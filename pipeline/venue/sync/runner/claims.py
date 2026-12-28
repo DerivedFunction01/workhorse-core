@@ -717,7 +717,26 @@ def spawn_daemon(job_name: str, args: list, manifest_path, venue=None) -> tuple[
     if refusal is not None:
         raise ValueError(refusal)
     minted = f"{job_name}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
-    rec = pre_claim(job_name, minted, None, None, venue=venue)
+    # The claim carries the firing caller's identity:
+    # resolved here, from the invocation's own claim
+    # (the --caller flag, else $VENUE_CALLER), in the
+    # same resolution the child will re-run at its
+    # entry. A claim born caller-null is anonymous —
+    # the firing seat is unidentifiable from the
+    # record while the claim stands, which is exactly
+    # the window a bare re-fire hides in. An absent or
+    # invalid claim resolves to None and the claim
+    # stands unattributed, as the lease seam's own
+    # discipline provides; a presented valid claim is
+    # never dropped.
+    _caller_raw = None
+    for _i, _a in enumerate(args):
+        if _a == "--":
+            break
+        if _a == "--caller" and _i + 1 < len(args):
+            _caller_raw = args[_i + 1]
+    _caller = _lease.resolve_caller(REPO, flag=_caller_raw, env=env.get("VENUE_CALLER"))
+    rec = pre_claim(job_name, minted, None, _caller, venue=venue)
     claimed = rec["run_id"]
     log_path = RUNS.parent / f"{claimed}.daemon.log"
     child_env = dict(env.mapping())

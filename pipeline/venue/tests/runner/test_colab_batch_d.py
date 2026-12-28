@@ -120,6 +120,16 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     foundation.colab_bin = lambda: "/stub/bin/colab"
     foundation.boot_id = lambda: "bd-boot"
     foundation.lease = StubLease()
+    # The real env home (the venue root's env.py, loaded
+    # the way the runner's own leaves load it): claims
+    # imports env from the foundation, and a stub
+    # without it rots every leaf that reads the
+    # environment through the foundation.
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", REPO / "env.py")
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     foundation.mirror = lambda op: None
     # The real foundation binds the real registry module
     # (foundation.repo_registry = _load.sync("repo_registry"));
