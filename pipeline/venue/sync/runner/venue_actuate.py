@@ -105,7 +105,7 @@ the walk is spelled out there and pinned here by fixtures.
 
 import json
 
-from .foundation import epoch
+from .foundation import env, epoch
 from .venue_classify import death_evidence, face_reading
 from .reap_payload import (
     HEARTBEAT_DEFAULT_MAX_AGE_S,
@@ -166,21 +166,18 @@ def saturation_refusal(state, *, now_epoch, max_age_s=STATE_FRESH_S):
 
 SHARE_CHUNKS = (2, 4, 6, 8)
 
-# The contention floor (owner direction, 2026-12-28): the
-# minimum parallel width a contended birth is granted
-# when the counted concurrent demand can carry it — the
-# co-tenancy division's floor of one made a contended
-# job serial for its whole life while cores stood free.
-# The runner's config surface is its environment, as with
+# The contention floor: the minimum parallel width a
+# contended birth is granted when the counted demand
+# can carry it (the division's floor of one made a
+# contended job serial while cores stood free). The
+# runner's config surface is its environment, as with
 # its other bounds: VENUE_SHARE_MIN_FLOOR overrides.
 MIN_SHARE_FLOOR = 4
 
 
 def _min_share_floor() -> int:
-    import os
-
     try:
-        return max(1, int(os.environ.get("VENUE_SHARE_MIN_FLOOR", "")))
+        return max(1, int(env.get("VENUE_SHARE_MIN_FLOOR", "")))
     except ValueError:
         return MIN_SHARE_FLOOR
 
@@ -301,17 +298,11 @@ def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=Fa
             divided = True
     floored = False
     if divided and venue_cores and demand:
-        # The contention floor: a divided birth floors at
-        # a working parallel width instead of the cap's
-        # floor of one, when the counted concurrent demand
-        # (live tenants plus claiming births plus this
-        # one, the caller's count) can carry it — the
-        # grant times the demand stays within the venue's
-        # cores, else the division governs. The floor
-        # never exceeds the job's declared cores. Missing
-        # evidence (no venue core count, no demand count)
-        # earns no floor: the gate-class floor on missing
-        # evidence is a separate protection and stands.
+        # The contention floor (see MIN_SHARE_FLOOR):
+        # the grant times the counted demand stays
+        # within the venue's cores, else the division
+        # governs; the floor never exceeds the declared
+        # cores, and missing evidence earns no floor.
         floor = _min_share_floor() if min_floor is None else int(min_floor)
         grant = min(floor, cores, int(venue_cores) // max(1, int(demand)))
         if grant > result["workers"] and grant * int(demand) <= int(venue_cores):

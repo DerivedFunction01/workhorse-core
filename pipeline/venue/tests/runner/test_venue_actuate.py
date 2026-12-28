@@ -16,6 +16,7 @@ its run and root, and its output parses back into the
 verdict the settle consumes.
 """
 
+import os
 import sys
 import types
 from datetime import datetime
@@ -40,6 +41,7 @@ def _load_actuate():
             return None
 
     foundation.epoch = _epoch
+    foundation.env = types.SimpleNamespace(get=os.environ.get)
     foundation.staged_write = lambda path, text: Path(path).write_text(text)
     sys.modules["runner_va_unit.foundation"] = foundation
     return load_module(
@@ -719,15 +721,12 @@ def test_share_quantizes_to_the_chunk_ladder_unless_the_set_is_known_exactly():
 
 
 def test_share_floors_a_divided_birth_at_a_working_width_under_contention():
-    # Owner direction, 2026-12-28: the division's floor of
-    # one made a contended job serial for its whole life
-    # while cores stood free. With the venue's core count
-    # and the counted concurrent demand (live tenants plus
-    # claiming births plus this one) given, a divided birth
-    # floors at min(MIN_SHARE_FLOOR, declared, venue cores
-    # // demand) whenever the grant times the demand stays
+    # The contention floor: with the venue's core count
+    # and the counted demand given, a divided birth floors
+    # at min(MIN_SHARE_FLOOR, declared, venue cores //
+    # demand) when the grant times the demand stays
     # within the venue's cores.
-    # The owner's specimen: 8 declared, 7 live workers on a
+    # The specimen: 8 declared, 7 live workers on a
     # 16-core host — the cap read 1; the floor grants 4.
     share = va.share_for(_share_state(0), 8, now_epoch=NOW, live_workers=7,
                          venue_cores=16, demand=2)

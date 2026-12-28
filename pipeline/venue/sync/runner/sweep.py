@@ -14,18 +14,12 @@ all: a record whose evidence never advanced past its own
 timeout is terminal on its own clocks
 (terminal_stale_never_evidenced), and that pass closes
 every sweep and rides the standing collector's reap cycle
-— as does the daemon-orphan pass (claims.settle_daemon_
-orphans), the settle for claiming and starting records
-whose daemon driver is decidable as dead, which the local
-reconcile also takes record-by-record — and the birth-lost
-pass (birth.settle_launch_losts), the settle for starting
-records whose claiming launcher is provably dead on the
-record's birth face, before any launch stamp landed. The
-collection-hold pass (settle_stale_collection_holds)
-closes the remaining frozen face: a record in a collection
-hold whose poller died mid-hold, decidable from the hold's
-own stamps past the foreground hold bound, settled by one
-decline-hold poll on the same heartbeat.
+— as do the daemon-orphan pass (claims.settle_daemon_
+orphans, for claiming and starting records whose daemon
+driver is decidable as dead), the birth-lost pass (birth.
+settle_launch_losts, for starting records whose claiming
+launcher is provably dead before any launch stamp), and
+the collection-hold pass (settle_stale_collection_holds).
 """
 
 import contextlib

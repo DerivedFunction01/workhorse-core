@@ -516,8 +516,7 @@ def parse_sample(text: str, venue: str, at) -> dict:
     """Probe output -> the sample dict.
 
     {venue, at, pids_current, pids_max, cores,
-    memory_current_bytes,
-    memory_max_bytes, jobs: [{run_id, root_pid, tree_alive,
+    memory_current_bytes, memory_max_bytes, jobs: [{run_id, root_pid, tree_alive,
     cpu_ticks, rss_bytes}], errors: [...]}.
     pids_max is None when the venue reports "max" (unlimited)
     or the value is unreadable; ERR lines collect into errors;
