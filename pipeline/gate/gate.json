@@ -384,16 +384,6 @@
      "shape": "db-full-materialize"
     },
     {
-     "kind": "F-18 \u2014 cleanup passes materialize each class's candidate set whole before acting, claimed by step 11",
-     "path": "pipeline/dispatch/messages/cleanup.py",
-     "shape": "db-full-materialize"
-    },
-    {
-     "kind": "F-18 \u2014 message lifecycle reads materialize the matching set whole, claimed by step 11",
-     "path": "pipeline/dispatch/messages/lifecycle.py",
-     "shape": "db-full-materialize"
-    },
-    {
      "kind": "F-18 \u2014 register reads materialize the filtered set whole (the succession ready-scan and the register list read); the programmes whole-list read in the same file is verified bounded by the registry's size and covered by this entry, claimed by step 11",
      "path": "pipeline/workrecord/lib/register/items.py",
      "shape": "db-full-materialize"

@@ -20,6 +20,26 @@ from .constants import (ANCHOR_TYPES, STATES, TRANSITIONS,
 from .selection import _validate_selection
 from .store import _row, _tx, connect, message_dict, now_iso
 
+_PAGE_SIZE = 200
+
+
+def _paged(conn, table, where, params=(), columns="*"):
+    """Yield a table's rows in keyset pages by id:
+    each page is one bounded query (LIMIT), and rows
+    mutated behind the cursor cannot shift later rows."""
+    last = 0
+    clause = f"({where}) AND " if where else ""
+    while True:
+        rows = conn.execute(
+            f"SELECT {columns} FROM {table} WHERE {clause}"
+            "id > ? ORDER BY id LIMIT ?",
+            (*params, last, _PAGE_SIZE)).fetchall()
+        if not rows:
+            return
+        yield from rows
+        last = rows[-1]["id"]
+
+
 def _check_transition(row, target, verb):
     if target not in TRANSITIONS[row["state"]]:
         raise MessageError(
@@ -175,17 +195,14 @@ def fetch_unacked(db_path, project_slug=None) -> list:
     try:
         with _tx(conn):
             if project_slug is None:
-                rows = conn.execute(
-                    "SELECT * FROM messages WHERE state ="
-                    " 'sent' ORDER BY id").fetchall()
+                where, params = "state = 'sent'", ()
             else:
-                rows = conn.execute(
-                    "SELECT * FROM messages WHERE state ="
-                    " 'sent' AND (project_slug = ? OR"
-                    " project_slug IS NULL) ORDER BY id",
-                    (project_slug,)).fetchall()
+                where = ("state = 'sent' AND (project_slug"
+                         " = ? OR project_slug IS NULL)")
+                params = (project_slug,)
             out = []
-            for row in rows:
+            for row in _paged(conn, "messages", where,
+                              params):
                 _move(conn, row, "acknowledged",
                       event="acknowledged", stamp="acked_at",
                       detail="pickup fetch")
@@ -296,16 +313,12 @@ def list_messages(db_path, *, project_slug=None, state=None,
     if anchor_ref is not None:
         clauses.append("anchor_ref = ?")
         params.append(anchor_ref)
-    where = (" WHERE " + " AND ".join(clauses)) if clauses \
-        else ""
     conn = connect(db_path)
     try:
-        rows = conn.execute(
-            f"SELECT * FROM messages{where} ORDER BY id",
-            params).fetchall()
+        out = [message_dict(r) for r in _paged(
+            conn, "messages", " AND ".join(clauses), params)]
     finally:
         conn.close()
-    out = [message_dict(r) for r in rows]
     if badge_days is not None:
         now = now or datetime.now(timezone.utc)
         cutoff = now - timedelta(days=badge_days)

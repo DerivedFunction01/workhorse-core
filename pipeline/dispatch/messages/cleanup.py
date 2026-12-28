@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 from ..ledger import parse_iso
 from .constants import DEFAULT_POLICY
-from .lifecycle import (_archive_tree, _purge_row,
+from .lifecycle import (_archive_tree, _paged, _purge_row,
                         counts_by_state)
 from .store import _get_meta, _set_meta, _tx, connect
 
@@ -100,25 +100,23 @@ def cleanup(db_path, *, known_slugs=None, policy=None,
     conn = connect(db_path)
     try:
         with _tx(conn):
-            for row in conn.execute(
-                    "SELECT * FROM messages WHERE state ="
-                    " 'draft'").fetchall():
+            for row in _paged(conn, "messages",
+                              "state = 'draft'"):
                 if _older(row["updated_at"], now,
                           policy["draft_ttl_days"]):
                     _purge_row(conn, row,
                                detail="cleanup: draft ttl")
                     counts["drafts_purged"] += 1
-            for row in conn.execute(
-                    "SELECT * FROM messages WHERE state ="
-                    " 'done' AND parent_id IS NULL").fetchall():
+            for row in _paged(
+                    conn, "messages",
+                    "state = 'done' AND parent_id IS NULL"):
                 if _older(row["done_at"], now,
                           policy["done_archive_days"]):
                     _archive_tree(conn, row,
                                   detail="cleanup: done age")
                     counts["done_archived"] += 1
-            for row in conn.execute(
-                    "SELECT * FROM messages WHERE state ="
-                    " 'archived'").fetchall():
+            for row in _paged(conn, "messages",
+                              "state = 'archived'"):
                 if _older(row["archived_at"], now,
                           policy["archive_ttl_days"]):
                     _purge_row(conn, row,
@@ -126,41 +124,49 @@ def cleanup(db_path, *, known_slugs=None, policy=None,
                     counts["archived_purged"] += 1
             if known_slugs:
                 known = set(known_slugs)
-                for row in conn.execute(
-                        "SELECT * FROM messages WHERE"
-                        " project_slug IS NOT NULL AND state"
-                        " != 'archived' AND parent_id IS NULL"
-                        ).fetchall():
+                for row in _paged(
+                        conn, "messages",
+                        "project_slug IS NOT NULL AND state"
+                        " != 'archived' AND parent_id IS NULL"):
                     if row["project_slug"] not in known:
                         _archive_tree(
                             conn, row,
                             detail="cleanup: orphan project")
                         counts["orphans_archived"] += 1
             cap = policy["per_project_cap"]
-            roots = conn.execute(
-                "SELECT * FROM messages WHERE parent_id IS"
-                " NULL AND state != 'archived' ORDER BY id"
+            projects = conn.execute(
+                "SELECT project_slug, COUNT(*) AS n FROM"
+                " messages WHERE parent_id IS NULL AND"
+                " state != 'archived' GROUP BY project_slug"
             ).fetchall()
-            by_project = {}
-            for row in roots:
-                by_project.setdefault(
-                    row["project_slug"], []).append(row)
-            for slug, rows in by_project.items():
-                excess = len(rows) - cap
+            for prow in projects:
+                excess = prow["n"] - cap
                 if excess <= 0:
                     continue
-                done_roots = sorted(
-                    (r for r in rows if r["state"] == "done"),
-                    key=lambda r: r["done_at"] or "")
-                for row in done_roots[:excess]:
+                slug = prow["project_slug"]
+                if slug is None:
+                    done_roots = conn.execute(
+                        "SELECT * FROM messages WHERE"
+                        " parent_id IS NULL AND state ="
+                        " 'done' AND project_slug IS NULL"
+                        " ORDER BY COALESCE(done_at, ''),"
+                        " id LIMIT ?", (excess,)).fetchall()
+                else:
+                    done_roots = conn.execute(
+                        "SELECT * FROM messages WHERE"
+                        " parent_id IS NULL AND state ="
+                        " 'done' AND project_slug = ?"
+                        " ORDER BY COALESCE(done_at, ''),"
+                        " id LIMIT ?",
+                        (slug, excess)).fetchall()
+                for row in done_roots:
                     _archive_tree(conn, row,
                                   detail="cleanup: cap")
                     counts["cap_archived"] += 1
             horizon = now - timedelta(
                 days=policy["archive_ttl_days"])
-            stale_outbox = conn.execute(
-                "SELECT id, at FROM outbox").fetchall()
-            for orow in stale_outbox:
+            for orow in _paged(conn, "outbox", "",
+                               columns="id, at"):
                 if parse_iso(orow["at"]) < horizon:
                     conn.execute(
                         "DELETE FROM outbox WHERE id = ?",
