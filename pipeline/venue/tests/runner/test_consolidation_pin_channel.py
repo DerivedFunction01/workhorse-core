@@ -32,6 +32,11 @@ entry_dispatch = load_module(
 rc = load_module("routecheck_consol", REPO / "sync" / "runner" / "routecheck.py")
 
 
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
+
 def _staged_write(path, payload):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(payload)
@@ -57,6 +62,9 @@ def _roots(tmp_path):
     runs = tmp_path / "runs"
     var.mkdir()
     runs.mkdir()
+    foundation = sys.modules.get("runner_consol_placement_unit.foundation")
+    if foundation is not None:
+        foundation.RUNS_DB = tmp_path / "runs.db"
     return var, runs
 
 

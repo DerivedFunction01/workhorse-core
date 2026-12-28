@@ -35,7 +35,16 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
+from datetime import datetime, timezone  # noqa: E402
+
 NOW = 1_800_000_000.0
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 def _staged_write(path, payload):
@@ -61,6 +70,12 @@ def _roots(tmp_path):
     runs = tmp_path / "runs"
     var.mkdir()
     runs.mkdir()
+    foundation = sys.modules.get("runner_placement_unit.foundation")
+    if foundation is not None:
+        foundation.RUNS_DB = tmp_path / "runs.db"
+    store_mod = sys.modules.get("runner_placement_unit.records_store")
+    if store_mod is not None and not hasattr(store_mod, "backend"):
+        sys.modules.pop("runner_placement_unit.records_store", None)
     return var, runs
 
 
@@ -164,10 +179,18 @@ def test_record_without_a_placement_block_reads_entire():
 
 
 def _run_rec(runs, run_id, session, job="job-x"):
-    p = runs / f"{run_id}.json"
-    p.write_text(json.dumps({"run_id": run_id, "session": session,
-                             "state": "running", "job": job}))
-    os.utime(p, (NOW, NOW))
+    stamp = datetime.fromtimestamp(NOW, timezone.utc).isoformat()
+    store_mod = sys.modules.get("runner_placement_unit.records_store")
+    if store_mod is None or not hasattr(store_mod, "Store"):
+        sys.modules.pop("runner_placement_unit.records_store", None)
+        store_mod = load_module(
+            "runner_placement_unit.records_store",
+            REPO / "sync" / "runner" / "records_store.py", register=True)
+    store = store_mod.Store(runs.parent / "runs.db")
+    store.append_with_outbox({"run_id": run_id, "session": session,
+                              "state": "running", "job": job,
+                              "started_at": stamp,
+                              "last_evidence_at": stamp})
 
 
 def test_choose_face_places_on_the_less_loaded_session(tmp_path):
