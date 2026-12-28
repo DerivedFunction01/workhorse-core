@@ -31,6 +31,7 @@ on a HELD line and in the summary's held count. The marker's
 existence is the whole signal; its first line is provenance.
 """
 
+import fcntl
 import os
 import shutil
 import subprocess
@@ -351,3 +352,92 @@ def test_knob_zero_is_inert(tmp_path):
     assert (archive / "old-b").is_dir()
     assert "BUDGET" not in log
     assert "budget=" not in sweep_line(log)
+
+
+def test_budget_ties_break_by_entry_name(tmp_path):
+    home = tmp_path / "agent"
+    runs, archive = home / "runs", home / "runs-archive"
+    make_tree(runs, "live-run", 1, content_age_h=0, dir_age_h=0)
+    make_tree(archive, "e-old", 4, content_age_h=10, dir_age_h=2000)
+    make_tree(archive, "tie-a", 4, content_age_h=10, dir_age_h=1000)
+    make_tree(archive, "tie-b", 4, content_age_h=10, dir_age_h=1000)
+    make_tree(archive, "e-new", 4, content_age_h=10, dir_age_h=10)
+    # make_tree stamps each dir as it goes; the tied pair
+    # needs one identical stamp, set explicitly.
+    tie_t = time.time() - 1000 * HOUR
+    for name in ("tie-a", "tie-b"):
+        os.utime(archive / name, (tie_t, tie_t))
+    log = run_guard(
+        home,
+        RUNS_ARCHIVE_AFTER_HOURS=6, RUNS_ARCHIVE_KEEP_HOURS=72,
+        RUNS_WORKSPACE_BUDGET_GB="8M",
+    )
+    pruned = [ln.split("BUDGET-PRUNED ")[1].split(" ")[0]
+              for ln in log.splitlines() if "BUDGET-PRUNED" in ln]
+    assert pruned == ["e-old", "tie-a", "tie-b"]
+    assert (archive / "e-new").is_dir()
+
+
+def test_second_invocation_exits_on_the_lock(tmp_path):
+    home = tmp_path / "agent"
+    runs, archive = home / "runs", home / "runs-archive"
+    settled = make_tree(runs, "settled-run", 1,
+                        content_age_h=10, dir_age_h=10)
+    (settled / "checkpoint.json").write_text('{"exit_code": 0}\n')
+    lock = home / "runs-guard.lock"
+    fd = os.open(lock, os.O_CREAT | os.O_RDWR)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    try:
+        log = run_guard(home)
+    finally:
+        os.close(fd)
+    assert log == ""
+    assert (runs / "settled-run").is_dir()
+    log = run_guard(home)
+    assert not (runs / "settled-run").exists()
+    assert "ARCHIVED settled-run" in log
+
+
+def test_find_timeout_bounds_a_wide_tree(tmp_path):
+    home = tmp_path / "agent"
+    runs, archive = home / "runs", home / "runs-archive"
+    wide = runs / "wide"
+    for i in range(60):
+        d = wide / f"d{i}"
+        d.mkdir(parents=True)
+        for j in range(100):
+            (d / f"f{j}").touch()
+    old = time.time() - 10 * HOUR
+    for p in wide.rglob("*"):
+        os.utime(p, (old, old))
+    os.utime(wide, (old, old))
+    started = time.monotonic()
+    log = run_guard(home, RUNS_GUARD_FIND_TIMEOUT="0.05")
+    assert time.monotonic() - started < 60
+    assert not wide.exists()
+    assert "ARCHIVED wide" in log
+
+
+def test_deep_tree_with_fresh_content_is_kept(tmp_path):
+    home = tmp_path / "agent"
+    runs = home / "runs"
+    p = runs / "deep"
+    for i in range(120):
+        p = p / f"l{i}"
+    p.mkdir(parents=True)
+    (p / "fresh.txt").touch()
+    old = time.time() - 10 * HOUR
+    os.utime(runs / "deep", (old, old))
+    log = run_guard(home)
+    assert (runs / "deep").is_dir()
+    assert "ARCHIVED deep" not in log
+
+
+def test_log_rotates_at_the_cap(tmp_path):
+    home = tmp_path / "agent"
+    (home / "runs").mkdir(parents=True)
+    prior = "x" * 10240 + "\n"
+    (home / "runs-guard.log").write_text(prior)
+    log = run_guard(home, RUNS_GUARD_LOG_MAX_KB=4)
+    assert (home / "runs-guard.log.1").read_text() == prior
+    assert " SWEEP " in log and len(log) < 1024

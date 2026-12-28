@@ -115,15 +115,36 @@ AFTER_HOURS="${RUNS_ARCHIVE_AFTER_HOURS:-6}"
 KEEP_HOURS="${RUNS_ARCHIVE_KEEP_HOURS:-2}"
 BUDGET_GB="${RUNS_WORKSPACE_BUDGET_GB:-}"
 LOG="${RUNS_GUARD_LOG:-$HOME/runs-guard.log}"
+LOCK="${RUNS_GUARD_LOCK:-$HOME/runs-guard.lock}"
+LOG_MAX_KB="${RUNS_GUARD_LOG_MAX_KB:-1024}"
+FIND_TIMEOUT="${RUNS_GUARD_FIND_TIMEOUT:-20}"
 stamp=$(date -Is)
 
 [ -d "$RUNS_DIR" ] || exit 0
 mkdir -p "$ARCHIVE_DIR"
 
+# Singleton: a sweep that finds the lock held exits
+# without acting, so overlapping cron invocations
+# never race the moves, removals, and log appends.
+exec 9>"$LOCK"
+flock -n 9 || exit 0
+
+# Log rotation: one generation, rolled at the size
+# cap before this sweep appends, so the log's growth
+# is bounded however long the instance stands.
+if [ -f "$LOG" ]; then
+  log_kb=$(du -sk "$LOG" 2>/dev/null | cut -f1); log_kb=${log_kb:-0}
+  if [ "$log_kb" -gt "$LOG_MAX_KB" ]; then
+    mv "$LOG" "$LOG.1" 2>/dev/null || true
+  fi
+fi
+
 # fresh <dir> <hours>: succeeds when any file inside the
-# dir was written within the window.
+# dir was written within the window. The walk is bounded
+# by the find timeout: a tree too deep or stalled to
+# answer inside it reads as carrying no fresh file.
 fresh() {
-  [ -n "$(find "$1" -type f -newermt "-$2 hours" -print -quit 2>/dev/null)" ]
+  [ -n "$(timeout "$FIND_TIMEOUT" find "$1" -type f -newermt "-$2 hours" -print -quit 2>/dev/null)" ]
 }
 
 # settled <dir>: succeeds when the run's terminal face
@@ -148,31 +169,29 @@ held() {
 # held_note <dir>: the marker's first line, or the
 # standing placeholder when it carries none.
 held_note() {
-  note=$(head -n 1 "$1/$HOLD_MARKER" 2>/dev/null)
+  note=""
+  IFS= read -r note < "$1/$HOLD_MARKER" 2>/dev/null
   [ -n "$note" ] || note="no provenance"
   printf '%s' "$note"
 }
 
-# Hold census: one HELD line per held tree or entry
-# across both estates, counted for the summary. The
-# legs below re-test held() at their own act, so the
-# census is accounting, never the skip mechanism.
+# Hold accounting rides the two estate legs below:
+# each held tree or entry is counted and logged on a
+# HELD line at the leg that would otherwise act on
+# it, and skipped there — one pass per estate, no
+# separate census walk.
 held_count=0
-for d in "$RUNS_DIR"/* "$ARCHIVE_DIR"/*; do
-  [ -d "$d" ] || continue
-  if held "$d"; then
-    held_count=$((held_count + 1))
-    echo "$stamp HELD ${d##*/} ($(held_note "$d"))" >> "$LOG"
-  fi
-done
 held_face=""
-[ "$held_count" -gt 0 ] && held_face=" held=$held_count"
 
 removed=0
 archived=0
 for d in "$RUNS_DIR"/*; do
   [ -d "$d" ] || continue
-  held "$d" && continue
+  if held "$d"; then
+    held_count=$((held_count + 1))
+    echo "$stamp HELD ${d##*/} ($(held_note "$d"))" >> "$LOG"
+    continue
+  fi
   if settled "$d"; then
     if mv "$d" "$ARCHIVE_DIR/" 2>/dev/null; then
       archived=$((archived + 1))
@@ -193,7 +212,11 @@ done
 pruned=0
 for d in "$ARCHIVE_DIR"/*; do
   [ -d "$d" ] || continue
-  held "$d" && continue
+  if held "$d"; then
+    held_count=$((held_count + 1))
+    echo "$stamp HELD ${d##*/} ($(held_note "$d"))" >> "$LOG"
+    continue
+  fi
   if ! fresh "$d" "$KEEP_HOURS"; then
     if rm -rf "$d" 2>/dev/null; then
       pruned=$((pruned + 1))
@@ -204,6 +227,7 @@ for d in "$ARCHIVE_DIR"/*; do
     fi
   fi
 done
+[ "$held_count" -gt 0 ] && held_face=" held=$held_count"
 [ "$archived" -gt 0 ] && removed=1
 
 # Staging roots: every non-hidden top-level directory
@@ -274,6 +298,30 @@ if [ -n "$BUDGET_GB" ]; then
           before_kb=$((b_runs + b_arch))
           mass_kb=$before_kb
           if [ "$mass_kb" -gt "$budget_kb" ]; then
+            # Entries are taken oldest-first: the find
+            # stream is ordered in one pass by the awk
+            # below, on the entry mtime with the whole
+            # line as tie-break — the order this loop
+            # has always consumed.
+            budget_order=$(find "$ARCHIVE_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/null | awk '
+              function keyless(k1, l1, k2, l2,   p1, p2, i1, i2, f1, f2) {
+                p1 = index(k1, "."); p2 = index(k2, ".")
+                i1 = (p1 > 0) ? substr(k1, 1, p1 - 1) : k1
+                i2 = (p2 > 0) ? substr(k2, 1, p2 - 1) : k2
+                if (length(i1) != length(i2)) return length(i1) < length(i2)
+                if (i1 != i2) return i1 < i2
+                f1 = (p1 > 0) ? substr(k1, p1 + 1) : ""
+                f2 = (p2 > 0) ? substr(k2, p2 + 1) : ""
+                if (f1 != f2) return f1 < f2
+                return l1 < l2
+              }
+              { n++; i = n
+                while (i > 1 && keyless($1, $0, keys[i-1], lines[i-1])) {
+                  keys[i] = keys[i-1]; lines[i] = lines[i-1]; i--
+                }
+                keys[i] = $1; lines[i] = $0 }
+              END { for (i = 1; i <= n; i++) print lines[i] }
+            ')
             while IFS= read -r entry; do
               [ -n "$entry" ] || continue
               [ "$mass_kb" -gt "$budget_kb" ] || break
@@ -290,7 +338,7 @@ if [ -n "$BUDGET_GB" ]; then
                 echo "$stamp BUDGET-PRUNE-FAILED ${d##*/} (workspace over the $budget_label budget)" >> "$LOG"
               fi
             done <<EOF
-$(find "$ARCHIVE_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/null | sort -n)
+$budget_order
 EOF
           fi
           budget_face=" budget=$budget_label workspace=$((before_kb / 1024))M->$((mass_kb / 1024))M budget-pruned=$budget_pruned"

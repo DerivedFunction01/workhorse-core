@@ -314,11 +314,6 @@
      "shape": "no-timeout-git-find"
     },
     {
-     "kind": "F-16 \u2014 runs-guard per-tree find and sort, claimed by step 10",
-     "path": "pipeline/venue/adapters/local/template/runs-guard.sh",
-     "shape": "find-printf-sort-max"
-    },
-    {
      "kind": "F-01 \u2014 census-surfaced run-store reader outside the sibling plan's inventory; fold owed",
      "path": "pipeline/venue/ops/stall_report.py",
      "shape": "json-glob-parse"
