@@ -262,6 +262,329 @@
    ]
   },
   {
+   "exceptions": [
+    {
+     "kind": "F-01 \u2014 census-surfaced run-store reader outside the sibling plan's inventory; fold owed",
+     "path": "pipeline/attention/services/measure/landings.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 census-surfaced run-store reader outside the sibling plan's inventory; fold owed",
+     "path": "pipeline/attention/services/measure/venue.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-07 \u2014 dispatch ledger query forms, claimed by step 4",
+     "path": "pipeline/dispatch/ledger.py",
+     "shape": "unbounded-order-by"
+    },
+    {
+     "kind": "F-03 \u2014 census-surfaced journal reader outside step 6's file list; fold owed",
+     "path": "pipeline/registry/callers/callers.py",
+     "shape": "jsonl-full-read"
+    },
+    {
+     "kind": "F-04 \u2014 tree_newest_touch scratch sort, claimed by step 3",
+     "path": "pipeline/scheduling/ops/trim/trim_census.sh",
+     "shape": "find-printf-sort-max"
+    },
+    {
+     "kind": "F-06 \u2014 git and find calls without timeouts, claimed by step 3",
+     "path": "pipeline/scheduling/ops/trim/trim_census.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "F-06 \u2014 git and find calls without timeouts, claimed by step 3",
+     "path": "pipeline/scheduling/ops/trim/trim_discovery.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "F-05 \u2014 per-branch ls-remote in drain_queue, claimed by step 3",
+     "path": "pipeline/scheduling/ops/trim/trim_transport.sh",
+     "shape": "ls-remote-per-branch"
+    },
+    {
+     "kind": "F-02 \u2014 per-worker full-ledger awk scans, claimed by step 2",
+     "path": "pipeline/scheduling/ops/trim/trim_verify.sh",
+     "shape": "ledger-awk-scan"
+    },
+    {
+     "kind": "F-12 \u2014 per-tree find and sort, claimed by step 3",
+     "path": "pipeline/scheduling/ops/worktree_trim_venue.sh",
+     "shape": "find-printf-sort-max"
+    },
+    {
+     "kind": "F-06 \u2014 git and find calls without timeouts, claimed by step 3",
+     "path": "pipeline/scheduling/ops/worktree_trim_venue.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "F-16 \u2014 runs-guard per-tree find and sort, claimed by step 10",
+     "path": "pipeline/venue/adapters/local/template/runs-guard.sh",
+     "shape": "find-printf-sort-max"
+    },
+    {
+     "kind": "F-01 \u2014 census-surfaced run-store reader outside the sibling plan's inventory; fold owed",
+     "path": "pipeline/venue/ops/stall_report.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-15 \u2014 store-prune record reads, claimed by step 7 entire",
+     "path": "pipeline/venue/ops/store_prune.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/ops/transport_report.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-03 \u2014 census-surfaced journal reader outside step 6's file list; fold owed",
+     "path": "pipeline/venue/sync/lease/core/spend.py",
+     "shape": "jsonl-full-read"
+    },
+    {
+     "kind": "F-03 \u2014 census-surfaced journal reader outside step 6's file list; fold owed",
+     "path": "pipeline/venue/sync/lease/sessions/sessions.py",
+     "shape": "jsonl-full-read"
+    },
+    {
+     "kind": "F-03 \u2014 orphan journal loads, claimed by step 6",
+     "path": "pipeline/venue/sync/lease/state/orphans.py",
+     "shape": "jsonl-full-read"
+    },
+    {
+     "kind": "F-03 \u2014 census-surfaced journal reader outside step 6's file list; fold owed",
+     "path": "pipeline/venue/sync/lease/sync/bridge.py",
+     "shape": "jsonl-full-read"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/birth.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/claims_expire.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/collection_settle.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/driver_face.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/gate_verdicts.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/pull.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/records.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-03 \u2014 terminal-event emission read, claimed by step 6",
+     "path": "pipeline/venue/sync/runner/records.py",
+     "shape": "jsonl-full-read"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/records_history.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/records_share.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/repeatcheck.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/repeatcheck_store.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/results_lifecycle.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
+     "path": "pipeline/venue/sync/runner/sweep.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-17 \u2014 Outbox full rebuild on append, claimed by step 6",
+     "path": "pipeline/venue/ui/server.py",
+     "shape": "jsonl-full-read"
+    }
+   ],
+   "leg": "repoperfshapes",
+   "name": "repo perf shapes (the convicted performance shapes of the 2026-12-28 review: full-directory json glob-and-parse, full-file jsonl reads, trim-ledger awk scans, find -printf sorted maxima, per-branch ls-remote, unbounded ORDER BY over events, timeout-less git/find in trim ops)",
+   "priced_exceptions": [
+    {
+     "kind": "the attention store's own record directory; bounded by the attention record set, not the venue run store",
+     "path": "pipeline/attention/infra/run_records.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "programme definition files; a bounded authored set read at invocation",
+     "path": "pipeline/attention/services/programmes.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "unit registry files; a bounded authored set read at operator invocation",
+     "path": "pipeline/platform/ops/unitreg.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "goal store read at operator invocation; bounded by the goal set",
+     "path": "pipeline/scheduling/bin/gap_goals.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "registry index build at operator invocation; bounded by the registry set",
+     "path": "pipeline/scheduling/ops/cross_registry_index.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "operator tool over the scheduler events table at restart reconcile; invocation-bounded, not a hot path",
+     "path": "pipeline/scheduling/ops/server-care/restart_reconcile.py",
+     "shape": "unbounded-order-by"
+    },
+    {
+     "kind": "invocations ride inside the trim pass's per-repo timeout bound; F-06 names census and discovery, whose discovery phase carries no bound above it",
+     "path": "pipeline/scheduling/ops/trim/trim_archive.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "invocations ride inside the trim pass's per-repo timeout bound; F-06 names census and discovery, whose discovery phase carries no bound above it",
+     "path": "pipeline/scheduling/ops/trim/trim_branchcap.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "invocations ride inside the trim pass's per-repo timeout bound; F-06 names census and discovery, whose discovery phase carries no bound above it",
+     "path": "pipeline/scheduling/ops/trim/trim_branchcap_exec.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "invocations ride inside the trim pass's per-repo timeout bound; F-06 names census and discovery, whose discovery phase carries no bound above it",
+     "path": "pipeline/scheduling/ops/trim/trim_branchesc.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "invocations ride inside the trim pass's per-repo timeout bound; F-06 names census and discovery, whose discovery phase carries no bound above it",
+     "path": "pipeline/scheduling/ops/trim/trim_transport.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "invocations ride inside the trim pass's per-repo timeout bound; F-06 names census and discovery, whose discovery phase carries no bound above it",
+     "path": "pipeline/scheduling/ops/trim/trim_verify.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "watch tooling over its own ledger store; not the dispatch events store F-07 names",
+     "path": "pipeline/scheduling/ops/watches/local_test_ledger.py",
+     "shape": "unbounded-order-by"
+    },
+    {
+     "kind": "invocations ride inside the trim pass's per-repo timeout bound; F-06 names census and discovery, whose discovery phase carries no bound above it",
+     "path": "pipeline/scheduling/ops/worktree_archive_clean.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "invocations ride inside the trim pass's per-repo timeout bound; F-06 names census and discovery, whose discovery phase carries no bound above it",
+     "path": "pipeline/scheduling/ops/worktree_restore.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "invocations ride inside the trim pass's per-repo timeout bound; F-06 names census and discovery, whose discovery phase carries no bound above it",
+     "path": "pipeline/scheduling/ops/worktree_trim.sh",
+     "shape": "no-timeout-git-find"
+    },
+    {
+     "kind": "remote-executed payload: snippet code runs on the venue under its own conventions; not an operator entry point",
+     "path": "pipeline/venue/adapters/colab/snippets/**",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "path": "pipeline/venue/sync/extend_guard.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "path": "pipeline/venue/sync/lease/core/records.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "path": "pipeline/venue/sync/lease/lifecycle/reap_rebind.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "path": "pipeline/venue/sync/lease/sessions/identity.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "path": "pipeline/venue/sync/lease/sessions/load.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "path": "pipeline/venue/sync/lease/sessions/sessions.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "path": "pipeline/venue/sync/lease/state/orphans.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "path": "pipeline/venue/sync/lease/sync/bridge.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "path": "pipeline/venue/sync/lease/sync/syncclaims.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "path": "pipeline/venue/sync/liveness_entry.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "launch-health journal read whole for a windowed count; a bounded health log, not the outbox or claims journals F-03 names",
+     "path": "pipeline/venue/sync/transfer.py",
+     "shape": "jsonl-full-read"
+    },
+    {
+     "kind": "register list view over the workrecord store; not the dispatch events store F-07 names",
+     "path": "pipeline/workrecord/lib/register/items.py",
+     "shape": "unbounded-order-by"
+    }
+   ]
+  },
+  {
    "exceptions": [],
    "leg": "repofixturehome",
    "name": "repo fixture home"

@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import argvidioms, fixturebudget, fixturehome, foldercensus, foreigncensus, importisolation, jobregistry, venueparity
-from . import linecap, registerrequired, staticlegs, writeruniqueness
+from . import linecap, perfshapes, registerrequired, staticlegs, writeruniqueness
 from .runner import LegOutcome, Package, census_config, load_families
 
 
@@ -65,6 +65,24 @@ def run_repo_writeruniqueness(repo_root: Path,
         print(line)
     return LegOutcome(
         name="repo writer uniqueness", ok=not failures,
+        code=0 if not failures else 1)
+
+
+def run_repo_perfshapes(repo_root: Path,
+                        packages: list[Package]) -> LegOutcome:
+    """The repo-scoped perf-shapes leg over every tracked
+    source; fails on a convicted shape outside its
+    recorded exceptions, or a stale declaration."""
+    config = repo_leg_config(packages, "repoperfshapes")
+    exceptions = config.get("exceptions", [])
+    priced = config.get("priced_exceptions", [])
+    rows, failures, scanned = perfshapes.scan(
+        repo_root, repo_root, exceptions, priced, tracked=True)
+    for line in perfshapes.render(
+            rows, failures, scanned, exceptions, priced):
+        print(line)
+    return LegOutcome(
+        name="repo perf shapes", ok=not failures,
         code=0 if not failures else 1)
 
 

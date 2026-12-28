@@ -568,6 +568,22 @@
    "bytes": 322,
    "lines": 7
   },
+  "pipeline/gate/tests/fixtures/perfshapes/clean.py": {
+   "bytes": 328,
+   "lines": 17
+  },
+  "pipeline/gate/tests/fixtures/perfshapes/clean.sh": {
+   "bytes": 312,
+   "lines": 6
+  },
+  "pipeline/gate/tests/fixtures/perfshapes/convicted.py": {
+   "bytes": 521,
+   "lines": 21
+  },
+  "pipeline/gate/tests/fixtures/perfshapes/convicted.sh": {
+   "bytes": 401,
+   "lines": 9
+  },
   "pipeline/venue/tests/fixtures/env_fixtures.py": {
    "bytes": 6783,
    "lines": 151
@@ -678,7 +694,7 @@
   }
  },
  "kind": "fixture-population-budget",
- "reason": "Venue suite harness cure (8c9b9124b7): the two venue fixture modules record their grown faces \u2014 env_fixtures.py plants the dummy venue ssh wiring pair and the VENUE_CALLER claim the dispatch harness now requires, and repo_fixture.py plants the repos registry with per-caller results defaults (write_results_registry, its bare origin now born through testsupport's home verb); this manifest update records that deliberate growth.",
+ "reason": "Venue suite harness cure (8c9b9124b7): the two venue fixture modules record their grown faces \u2014 env_fixtures.py plants the dummy venue ssh wiring pair and the VENUE_CALLER claim the dispatch harness now requires, and repo_fixture.py plants the repos registry with per-caller results defaults (write_results_registry, its bare origin now born through testsupport's home verb); this manifest update records that deliberate growth. Perf-shapes scanner fixtures (this change): four specimen files under pipeline/gate/tests/fixtures/perfshapes/ \u2014 one convicted and one clean specimen per language form for the repoperfshapes leg's tests; their recorded faces are their authored sizes.",
  "roots": [
   "contracts/persona/persona.json",
   "contracts/fixtures",

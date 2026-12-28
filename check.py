@@ -354,6 +354,11 @@ def main() -> int:
         outcome = runner.run_repo_argvidioms(REPO_ROOT, packages)
         verdicts["repo-argvidioms"] = outcome.ok
 
+    if not args.legs or "repoperfshapes" in args.legs.split(","):
+        print("\n##### repo (perf shapes)")
+        outcome = runner.run_repo_perfshapes(REPO_ROOT, packages)
+        verdicts["repo-perfshapes"] = outcome.ok
+
     if not args.legs or "repofixturehome" in args.legs.split(","):
         print("\n##### repo (fixture home)")
         outcome = runner.run_repo_fixturehome(REPO_ROOT, packages)
