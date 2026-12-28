@@ -45,14 +45,22 @@ def canonical_line(rec):
     return json.dumps(rec, sort_keys=True)
 
 
-def _ensure_incremental(con):
-    """Switch the store to incremental auto-vacuum (the
-    mode persists in the file), so prune() reclaims in
-    bounded chunks; converting a store takes one VACUUM."""
-    if con.execute("PRAGMA auto_vacuum").fetchone()[0] == 2:
-        return
-    con.execute("PRAGMA auto_vacuum=INCREMENTAL")
-    con.execute("VACUUM")
+def convert_to_incremental(path):
+    """Maintenance verb: switch a store to incremental
+    auto-vacuum (the mode persists in the file), so
+    prune() reclaims in bounded chunks. Converting takes
+    one full VACUUM under an exclusive lock, so this runs
+    only when an operator or a maintenance job calls it —
+    never on a construction or serving path."""
+    con = sqlite3.connect(path, timeout=10)
+    try:
+        if con.execute("PRAGMA auto_vacuum").fetchone()[0] == 2:
+            return False
+        con.execute("PRAGMA auto_vacuum=INCREMENTAL")
+        con.execute("VACUUM")
+        return True
+    finally:
+        con.close()
 
 
 class Ledger:
@@ -66,12 +74,29 @@ class Ledger:
         self._read_cons = {}
         self._gen = 0
         os.makedirs(state_dir, exist_ok=True)
+        self._born_incremental()
         con = self._connect()
         try:
-            _ensure_incremental(con)
             con.executescript(SCHEMA)
         finally:
             con.close()
+
+    def _born_incremental(self):
+        """Set INCREMENTAL auto-vacuum on an empty store,
+        where the mode costs nothing: it must be set
+        before journal_mode initializes the file, after
+        which only a VACUUM could apply it. A populated
+        store is never converted here (see the verb)."""
+        raw = sqlite3.connect(self.path)
+        try:
+            tables = raw.execute(
+                "SELECT count(*) FROM sqlite_master"
+                " WHERE type='table'").fetchone()[0]
+            if not tables:
+                raw.execute("PRAGMA auto_vacuum=INCREMENTAL")
+                raw.commit()
+        finally:
+            raw.close()
 
     def _connect(self, shared=False):
         con = sqlite3.connect(self.path, timeout=10,

@@ -6,6 +6,7 @@ without holding the write lock. Fixed timestamps,
 fictional jobs, scratch stores only."""
 import os
 import sqlite3
+import tempfile
 import sys
 import threading
 import unittest
@@ -13,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
+from dispatch import ledger as ledger_mod  # noqa: E402
 from dispatch.ledger import Ledger  # noqa: E402
 import testsupport  # noqa: E402
 
@@ -161,6 +163,48 @@ class LedgerCureTests(unittest.TestCase):
         finally:
             con.close()
         self.assertEqual(mode, 2)  # INCREMENTAL is standing now
+
+
+class ConstructorConversionTests(unittest.TestCase):
+    """Construction never converts: a serving path must
+    not pay a full VACUUM under an exclusive lock."""
+
+    def test_construction_leaves_auto_vacuum_untouched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "scheduler.db")
+            con = sqlite3.connect(path)
+            con.execute("CREATE TABLE standing (x INTEGER)")
+            con.execute("INSERT INTO standing VALUES (1)")
+            con.commit()
+            self.assertEqual(
+                con.execute("PRAGMA auto_vacuum").fetchone()[0], 0)
+            con.close()
+            store = Ledger(tmp)
+            store.record("run", status="ok")
+            self.assertEqual(len(store.read_all()), 1)
+            store.close()
+            con = sqlite3.connect(path)
+            self.assertEqual(
+                con.execute("PRAGMA auto_vacuum").fetchone()[0], 0)
+            con.close()
+
+    def test_convert_verb_flips_the_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "scheduler.db")
+            con = sqlite3.connect(path)
+            con.execute("CREATE TABLE standing (x INTEGER)")
+            con.execute("INSERT INTO standing VALUES (1)")
+            con.commit()
+            con.close()
+            self.assertTrue(ledger_mod.convert_to_incremental(path))
+            self.assertFalse(ledger_mod.convert_to_incremental(path))
+            con = sqlite3.connect(path)
+            self.assertEqual(
+                con.execute("PRAGMA auto_vacuum").fetchone()[0], 2)
+            self.assertEqual(
+                con.execute("SELECT x FROM standing").fetchall(),
+                [(1,)])
+            con.close()
 
 
 if __name__ == "__main__":
