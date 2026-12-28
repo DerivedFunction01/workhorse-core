@@ -542,6 +542,7 @@ for slug in "${unit_slugs[@]:-}"; do
   wait "${wpids[$slug]}" || rc=$?
   if [ ! -f "$tmpdir/$slug.out" ]; then
     echo "WORKER-TIMEOUT repo=$slug reason=no-result-file"
+    [ "$DRY_RUN" -eq 0 ] && echo "act=worker-timeout repo=$slug reason=no-result-file epoch=$NOW" >>"$STATE_DIR/ledger.jsonl"
     any_partial=3
     continue
   fi
@@ -551,6 +552,14 @@ for slug in "${unit_slugs[@]:-}"; do
     3) any_ok=1; any_partial=3 ;;
     *) any_partial=3 ;;
   esac
+  # The pass outcome's cause stands in the ledger, not
+  # only on the report stream: a worker's nonzero exit
+  # is a named line in the trim's own store, so a later
+  # reader can attribute a partial pass to its group
+  # without the run's stdout.
+  if [ "$rc" -ne 0 ] && [ "$DRY_RUN" -eq 0 ]; then
+    echo "act=worker-exit repo=$slug rc=$rc epoch=$NOW" >>"$STATE_DIR/ledger.jsonl"
+  fi
   # No ledger merge: a live pass's workers wrote
   # direct to the standing ledger (see the spawn
   # loop), and a dry run's per-group files are
@@ -627,6 +636,7 @@ if [ "$DRY_RUN" -eq 0 ]; then
           echo "BUNDLE-CUT path=$bf age_h=$(( (NOW - bmt) / 3600 ))"
         else
           echo "BUNDLE-CUT-FAILED path=$bf"
+          [ "$DRY_RUN" -eq 0 ] && echo "act=bundle-cut-failed path=$bf epoch=$NOW" >>"$STATE_DIR/ledger.jsonl"
           any_partial=3
         fi
       fi
