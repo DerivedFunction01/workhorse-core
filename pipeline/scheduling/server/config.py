@@ -47,7 +47,7 @@ KEYS = {
     "tick_secs": (20, "SCHEDULER_TICK_SECS", int),
     "default_timezone": ("UTC", "SCHEDULER_DEFAULT_TIMEZONE", str),
     "outbox_ack_timeout_secs": (3600, "SCHEDULER_OUTBOX_ACK_TIMEOUT_SECS", int),
-    "ledger_retention_days": (90, "SCHEDULER_LEDGER_RETENTION_DAYS", int),
+    "ledger_retention_days": (14, "SCHEDULER_LEDGER_RETENTION_DAYS", int),
     "capture_cap_bytes": (65536, "SCHEDULER_CAPTURE_CAP_BYTES", int),
     "git_ssh_identity_file": (None, "SCHEDULER_GIT_SSH_IDENTITY_FILE", str),
     "git_ssh_known_hosts_file": (None, "SCHEDULER_GIT_SSH_KNOWN_HOSTS_FILE", str),

@@ -30,7 +30,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(values["tick_secs"], 20)
         self.assertEqual(values["default_timezone"], "UTC")
         self.assertEqual(values["outbox_ack_timeout_secs"], 3600)
-        self.assertEqual(values["ledger_retention_days"], 90)
+        self.assertEqual(values["ledger_retention_days"], 14)
         self.assertEqual(values["capture_cap_bytes"], 65536)
         self.assertEqual(values["home"], str(self.tmp))
         self.assertTrue(all(s == "default" for s in sources.values()))
