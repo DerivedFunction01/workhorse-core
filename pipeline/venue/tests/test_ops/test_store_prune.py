@@ -386,6 +386,110 @@ def test_declared_staging_follows_the_latest_run_not_any_run(tmp_path):
     assert "var/finished-gates/finished-tree.tar.gz" in chosen
 
 
+def _load_module(root: Path):
+    import importlib.util
+
+    os.environ["VENUE_RUNNER_HOME"] = str(root)
+    try:
+        spec = importlib.util.spec_from_file_location("store_prune_under_test", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        os.environ.pop("VENUE_RUNNER_HOME", None)
+
+
+def test_one_record_enumeration_serves_every_consumer(tmp_path, monkeypatch):
+    # The F-15 specimen: the three record passes the
+    # prune used to make (protected names, the payload
+    # census, the per-job maps) are one enumeration —
+    # every run record parses exactly once per plan,
+    # and each consumer's verdict still lands.
+    root = _sandbox(tmp_path)
+    _record(root, "runs", "run-live.json", {
+        "state": "running", "bundle_seed": {"bundle": "seed.bundle"}})
+    _write(root / "var" / "seed.bundle", age_s=3 * 3600)   # old, but a live run's seed: kept
+    _write(root / "var" / "old.bundle", age_s=3 * 3600)    # unprotected control: prunable
+    _record(root, "xfers", "up-1.json", {
+        "state": "complete", "remote_name": "done.bundle",
+        "started_at": "2026-11-12T00:00:00+00:00", "finished_at": "2026-11-12T00:01:00+00:00",
+    })
+    _write(root / "var" / "done.bundle.part-000")          # complete transfer's part: prunable
+    _record(root, "runs", "run-cold.json", {"state": "complete", "session": "s1"})
+    cold_rec = root / "results" / "runs" / "run-cold.json"
+    old = time.time() - 25 * 3600
+    os.utime(cold_rec, (old, old))                         # terminal and cold
+    _write(root / "results" / "run-cold" / "out.bin")      # its payload dir: prunable
+    _job_record(root, "done-job-20260101T000000Z", "done-job", "complete", age_s=49 * 3600)
+    _write(root / "adapters" / "colab" / "jobs" / "done-job" / "data.bin", age_s=49 * 3600)
+    module = _load_module(root)
+    counts: dict = {}
+    real_loads = json.loads
+
+    def counting(text, *args, **kwargs):
+        counts[text] = counts.get(text, 0) + 1
+        return real_loads(text, *args, **kwargs)
+
+    monkeypatch.setattr(module.json, "loads", counting)
+    chosen, _report = module.plan(1e15)
+    paths = {str(p.relative_to(root)) for _o, p, _s, _c in chosen}
+    assert "var/seed.bundle" not in paths
+    assert "var/old.bundle" in paths
+    assert "var/done.bundle.part-000" in paths
+    assert "results/run-cold" in paths
+    assert "adapters/colab/jobs/done-job/data.bin" in paths
+    for name in ("run-live.json", "run-cold.json", "done-job-20260101T000000Z.json"):
+        text = (root / "results" / "runs" / name).read_text()
+        assert counts.get(text, 0) == 1, f"{name} parsed {counts.get(text, 0)} times in one plan"
+
+
+def test_no_payload_tree_is_sized_when_the_target_is_already_met(tmp_path, monkeypatch):
+    # The F-15 sizing specimen: directory sizes resolve
+    # at selection, so a pass whose free-space target is
+    # already met never walks a payload tree — and the
+    # same tree is a live candidate, sized exactly, once
+    # the target bites.
+    root = _sandbox(tmp_path)
+    _record(root, "runs", "run-cold.json", {"state": "complete", "session": "s1"})
+    cold_rec = root / "results" / "runs" / "run-cold.json"
+    old = time.time() - 25 * 3600
+    os.utime(cold_rec, (old, old))
+    _write(root / "results" / "run-cold" / "out.bin", data=b"y" * 128)
+    module = _load_module(root)
+    sized: list = []
+    monkeypatch.setattr(module, "_dir_size", lambda p: sized.append(p) or 0)
+    chosen, _report = module.plan(0)
+    assert chosen == []
+    assert sized == []
+    monkeypatch.undo()
+    chosen, _report = module.plan(1e15)
+    sizes = {str(p.relative_to(root)): s for _o, p, s, _c in chosen}
+    assert sizes.get("results/run-cold") == 128
+
+
+def test_prune_log_rotates_by_size(tmp_path, monkeypatch):
+    # The F-15 log specimen: past its cap the standing
+    # prune log renames to a gzipped archive beside it
+    # and the live path starts fresh; below the cap the
+    # append is the standing single open.
+    import gzip
+
+    root = _sandbox(tmp_path)
+    module = _load_module(root)
+    log = root / "var" / "prune-log.jsonl"
+    log.write_text('{"old": 1}\n{"old": 2}\n')
+    monkeypatch.setattr(module, "PRUNE_LOG_MAX_BYTES", 16)
+    module._append_prune_log({"probe": 1})
+    archives = list((root / "var").glob("prune-log-*.jsonl.gz"))
+    assert len(archives) == 1
+    with gzip.open(archives[0], "rt") as fh:
+        assert fh.read() == '{"old": 1}\n{"old": 2}\n'
+    assert log.read_text() == '{"probe": 1}\n'
+    module._append_prune_log({"probe": 2})
+    assert log.read_text() == '{"probe": 1}\n{"probe": 2}\n'
+    assert len(list((root / "var").glob("prune-log-*.jsonl.gz"))) == 1
+
+
 def test_undeclared_staging_keeps_the_existing_grace_rules(tmp_path):
     # A declaration elsewhere in the store changes
     # nothing for staging no live job declares: past

@@ -324,11 +324,6 @@
      "shape": "json-glob-parse"
     },
     {
-     "kind": "F-15 \u2014 store-prune record reads, claimed by step 7 entire",
-     "path": "pipeline/venue/ops/store_prune.py",
-     "shape": "json-glob-parse"
-    },
-    {
      "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
      "path": "pipeline/venue/ops/transport_report.py",
      "shape": "json-glob-parse"

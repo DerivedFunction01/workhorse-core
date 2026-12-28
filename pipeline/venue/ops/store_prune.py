@@ -82,7 +82,7 @@ staging of a live job, anything younger than the class
 floors, and anything outside the classes above. The prune
 stops as soon as the free-space target is met. --dry-run
 reports the plan without deleting. Every execution appends
-its report to var/prune-log.jsonl.
+its report to the size-rotated var/prune-log.jsonl.
 
 The argument surface parses through the unified argv
 contract (pipeline/platform/argv.py): --dry-run is a
@@ -94,6 +94,8 @@ token is a usage refusal, never a live prune.
 
 from __future__ import annotations
 
+import fnmatch
+import gzip
 import importlib.util as _ilu
 import json
 import os
@@ -184,6 +186,12 @@ TERMINAL_JOB_EVIDENCE_GRACE_S = 6 * 3600
 # code carries none of them.
 EXCLUDED_DIRS_REL = ("var", "store-prune-excluded-dirs.json")
 
+# The prune log's rotation cap: past it the standing
+# file renames to a timestamped gzipped archive beside
+# it and the live path starts fresh, so the append-only
+# log stops growing monotonically.
+PRUNE_LOG_MAX_BYTES = 8 * 1024 * 1024
+
 
 def _terminal_job_excluded_dirs() -> frozenset | None:
     """The excluded job dirs from the untracked config,
@@ -216,25 +224,63 @@ def _epoch(iso) -> float:
     return parsed if parsed is not None else 0.0
 
 
-def _load_records() -> tuple[set, list]:
-    """Protected file names from in-flight work, and the
-    transfer records indexed by the names their parts carry."""
+LIVE_STATES = ("starting", "running", "polling")
+
+
+def _record_paths(kind: str) -> list:
+    """The one enumeration of a record directory: every
+    *.json path under results/<kind>, sorted so the
+    pass is deterministic."""
+    return sorted((RESULTS / kind).glob("*.json"))
+
+
+def _parse_record(path: Path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _record_snapshot() -> dict:
+    """One parse of the record store, extracting every
+    consumer's fields in a single pass: the protected
+    names and transfer records, the record stems, the
+    per-job activity / liveness / latest maps, and the
+    terminal-cold set. The sibling store migration
+    carries this one enumeration onto its queries."""
     protected: set = set()
+    xfers: list = []
+    stems: set = set()
+    job_activity: dict = {}
+    job_live: set = set()
+    latest_by_job: dict = {}
+    terminal_cold: set = set()
     now = time.time()
-    for path in (RESULTS / "runs").glob("*.json"):
-        try:
-            rec = json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError):
+    for path in _record_paths("runs"):
+        stems.add(path.stem)
+        rec = _parse_record(path)
+        if rec is None:
             continue
-        if rec.get("state") in ("starting", "running", "polling"):
+        state = rec.get("state")
+        if state in LIVE_STATES:
             seed = rec.get("bundle_seed") or {}
             if seed.get("bundle"):
                 protected.add(Path(seed["bundle"]).name)
-    xfers = []
-    for path in (RESULTS / "xfers").glob("*.json"):
-        try:
-            rec = json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError):
+        activity = path.stat().st_mtime
+        for key in ("collector_at", "last_evidence_at", "finished_at"):
+            activity = max(activity, _epoch(rec.get(key)))
+        job = rec.get("job")
+        if isinstance(job, str) and job:
+            job_activity[job] = max(job_activity.get(job, 0.0), activity)
+            if job not in latest_by_job or activity > latest_by_job[job][0]:
+                latest_by_job[job] = (activity, state)
+            if state not in TERMINAL_STATES:
+                job_live.add(job)
+        if state in TERMINAL_STATES and now - activity > OUTPUT_GRACE_S:
+            terminal_cold.add(path.stem)
+    for path in _record_paths("xfers"):
+        rec = _parse_record(path)
+        if rec is None:
             continue
         rec["_stamp"] = max(_epoch(rec.get("finished_at")), _epoch(rec.get("started_at")), path.stat().st_mtime)
         xfers.append(rec)
@@ -242,7 +288,36 @@ def _load_records() -> tuple[set, list]:
             for key in ("remote_name", "local_path"):
                 if rec.get(key):
                     protected.add(Path(rec[key]).name)
-    return protected, xfers
+    return {
+        "protected": protected,
+        "xfers": xfers,
+        "stems": stems,
+        "job_activity": job_activity,
+        "job_live": job_live,
+        "latest_by_job": latest_by_job,
+        "terminal_cold": terminal_cold,
+    }
+
+
+def _dir_size(path: Path) -> int:
+    """A directory's recursive size, walked with
+    scandir. Selection calls this only for a class it
+    actually reaches, so an unselected payload tree is
+    never walked."""
+    total = 0
+    try:
+        entries = list(os.scandir(path))
+    except OSError:
+        return 0
+    for entry in entries:
+        try:
+            if entry.is_dir():
+                total += _dir_size(Path(entry.path))
+            else:
+                total += entry.stat().st_size
+        except OSError:
+            continue
+    return total
 
 
 def _part_base(name: str) -> str:
@@ -356,7 +431,9 @@ def _protected_staging_dirs(latest_by_job: dict) -> set:
 
 def plan(target_free_gb: float) -> tuple[list, dict]:
     now = time.time()
-    protected, xfers = _load_records()
+    snapshot = _record_snapshot()
+    protected = snapshot["protected"]
+    xfers = snapshot["xfers"]
     by_base: dict = {}
     for rec in xfers:
         for key in ("remote_name", "local_path"):
@@ -384,23 +461,47 @@ def plan(target_free_gb: float) -> tuple[list, dict]:
             return (2, "unrecorded transfer staging past the age floor")
         return None
 
-    candidates: list = []  # (order, path, bytes, class)
+    candidates: list = []  # (order, path, bytes|None, class)
     skipped_classes: list = []
 
     def add(order: int, path: Path, cls: str):
-        try:
-            size = path.stat().st_size if path.is_file() else sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
-        except OSError:
-            return
-        candidates.append((order, path, size, cls))
+        # A file sizes at collection (one stat); a
+        # directory's size stays None — selection
+        # resolves it only for a class it reaches.
+        if path.is_file():
+            try:
+                size = path.stat().st_size
+            except OSError:
+                return
+            candidates.append((order, path, size, cls))
+        else:
+            candidates.append((order, path, None, cls))
 
-    for part in list(VAR.glob("*.part-*")) + list((VAR / "chunks").glob("*")):
+    # One enumeration of the var tree: the top-level
+    # entries and every subdir's entries, walked once;
+    # each class below reads its view of the walk.
+    var_top: list = []
+    var_sub: list = []
+    if VAR.exists():
+        for entry in VAR.iterdir():
+            var_top.append(entry)
+            if entry.is_dir():
+                try:
+                    var_sub.extend(entry.iterdir())
+                except OSError:
+                    continue
+    chunks_dir = VAR / "chunks"
+    parts = [p for p in var_top if fnmatch.fnmatchcase(p.name, "*.part-*")]
+    parts += [p for p in var_sub if p.parent == chunks_dir]
+    for part in parts:
         if not part.is_file():
             continue
         verdict = part_class(part)
         if verdict:
             add(verdict[0], part, verdict[1])
-    for bundle in VAR.glob("*.bundle"):
+    for bundle in var_top:
+        if not fnmatch.fnmatchcase(bundle.name, "*.bundle"):
+            continue
         if bundle.name in protected:
             continue
         if now - bundle.stat().st_mtime > BUNDLE_AGE_FLOOR_S:
@@ -408,30 +509,11 @@ def plan(target_free_gb: float) -> tuple[list, dict]:
             manifest = Path(str(bundle) + ".manifest.json")
             if manifest.exists():
                 add(2, manifest, "snapshot bundles past the age floor")
-    terminal_cold = set()
-    job_activity: dict = {}
-    job_live: set = set()
-    latest_by_job: dict = {}
-    all_record_stems = {p.stem for p in (RESULTS / "runs").glob("*.json")}
-    for path in (RESULTS / "runs").glob("*.json"):
-        try:
-            rec = json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
-        activity = path.stat().st_mtime
-        for key in ("collector_at", "last_evidence_at", "finished_at"):
-            activity = max(activity, _epoch(rec.get(key)))
-        job = rec.get("job")
-        if isinstance(job, str) and job:
-            job_activity[job] = max(job_activity.get(job, 0.0), activity)
-            if job not in latest_by_job or activity > latest_by_job[job][0]:
-                latest_by_job[job] = (activity, rec.get("state"))
-            if rec.get("state") not in ("complete", "failed", "orphaned"):
-                job_live.add(job)
-        if rec.get("state") not in ("complete", "failed", "orphaned"):
-            continue
-        if now - activity > OUTPUT_GRACE_S:
-            terminal_cold.add(path.stem)
+    terminal_cold = snapshot["terminal_cold"]
+    job_activity = snapshot["job_activity"]
+    job_live = snapshot["job_live"]
+    latest_by_job = snapshot["latest_by_job"]
+    all_record_stems = snapshot["stems"]
     for entry in RESULTS.iterdir():
         if entry.is_dir() and entry.name not in ("runs", "xfers"):
             if entry.name in terminal_cold or (entry.name not in all_record_stems and now - entry.stat().st_mtime > RESUME_WINDOW_S):
@@ -449,20 +531,19 @@ def plan(target_free_gb: float) -> tuple[list, dict]:
                 add(6, archive, "job payload archives past the 48h floor")
     if VAR.exists():
         protected_staging = _protected_staging_dirs(latest_by_job)
-        for staging in VAR.glob("*/*-tree*.tar.gz"):
+        for staging in var_sub:
+            if fnmatch.fnmatchcase(staging.name, "*-tree*.tar.gz"):
+                cls = "launch-staging tree tarballs past the 48h floor"
+            elif fnmatch.fnmatchcase(staging.name, "*.bundle"):
+                cls = "staging-subdir snapshot bundles past the 48h floor"
+            else:
+                continue
             if staging.name in protected:
                 continue
             if any(parent in protected_staging for parent in staging.parents):
                 continue
             if now - staging.stat().st_mtime > ARCHIVE_AGE_FLOOR_S:
-                add(7, staging, "launch-staging tree tarballs past the 48h floor")
-        for staging_bundle in VAR.glob("*/*.bundle"):
-            if staging_bundle.name in protected:
-                continue
-            if any(parent in protected_staging for parent in staging_bundle.parents):
-                continue
-            if now - staging_bundle.stat().st_mtime > ARCHIVE_AGE_FLOOR_S:
-                add(7, staging_bundle, "staging-subdir snapshot bundles past the 48h floor")
+                add(7, staging, cls)
     excluded_dirs = _terminal_job_excluded_dirs() if jobs_root.exists() else None
     if jobs_root.exists() and excluded_dirs is None:
         skipped_classes.append(
@@ -490,14 +571,30 @@ def plan(target_free_gb: float) -> tuple[list, dict]:
                     continue
                 add(8, entry, "job payload files of terminal jobs")
 
-    candidates.sort(key=lambda c: (c[0], -c[2]))
+    # Selection walks classes in order; a class's
+    # deferred directory sizes resolve only when the
+    # walk reaches that class still short of the
+    # target, so a met target sizes nothing.
+    candidates.sort(key=lambda c: c[0])
     free_now = shutil.disk_usage(REPO).free
     chosen, projected = [], free_now
-    for order, path, size, cls in candidates:
-        if projected >= target_free_gb * GB:
-            break
-        chosen.append((order, path, size, cls))
-        projected += size
+    target_bytes = target_free_gb * GB
+    index = 0
+    while index < len(candidates) and projected < target_bytes:
+        order = candidates[index][0]
+        group = []
+        while index < len(candidates) and candidates[index][0] == order:
+            _o, path, size, cls = candidates[index]
+            if size is None:
+                size = _dir_size(path)
+            group.append((order, path, size, cls))
+            index += 1
+        group.sort(key=lambda c: -c[2])
+        for item in group:
+            if projected >= target_bytes:
+                break
+            chosen.append(item)
+            projected += item[2]
     summary: dict = {}
     for _o, _p, size, cls in chosen:
         summary[cls] = summary.get(cls, {"files": 0, "bytes": 0})
@@ -519,6 +616,28 @@ def plan(target_free_gb: float) -> tuple[list, dict]:
         "payload_dirs": payload_dirs[:100],
         "payload_dirs_total": len(payload_dirs),
     }
+
+
+def _append_prune_log(report: dict) -> None:
+    """Append the report to the prune log in one
+    append-mode open, rotating first when the log
+    stands past its cap."""
+    log = VAR / "prune-log.jsonl"
+    try:
+        oversized = log.stat().st_size > PRUNE_LOG_MAX_BYTES
+    except OSError:
+        oversized = False
+    if oversized:
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        try:
+            with open(log, "rb") as src, gzip.open(
+                    VAR / f"prune-log-{stamp}.jsonl.gz", "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            log.unlink()
+        except OSError:
+            pass
+    with log.open("a") as fh:
+        fh.write(json.dumps(report) + "\n")
 
 
 def main() -> int:
@@ -574,8 +693,7 @@ def main() -> int:
     )
     print(json.dumps(report, indent=2))
     if not dry_run and chosen:
-        with (VAR / "prune-log.jsonl").open("a") as fh:
-            fh.write(json.dumps(report) + "\n")
+        _append_prune_log(report)
     return 0
 
 
