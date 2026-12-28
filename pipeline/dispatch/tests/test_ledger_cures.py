@@ -260,5 +260,118 @@ class NoLimitQueryTests(unittest.TestCase):
         self.assertEqual(result["rows"], len(self.seeded))
 
 
+class LockContentionTests(unittest.TestCase):
+    """Cross-process write contention: a holder keeping
+    the write lock past the busy window must not fail a
+    caller's insert — the write retries on a bounded
+    backoff and lands exactly once; a holder that never
+    releases still surfaces the error at the bound. The
+    choreography is deterministic: the patched retry
+    sleep is the release trigger, never a timed race.
+    Specimens for the gap-actuate lock failures (pings
+    aa1bf0254fe1, dddf7aa15739)."""
+
+    def setUp(self):
+        self.tmp = testsupport.scratch_dir('lock-contention-')
+        self.addCleanup(testsupport.release, self.tmp)
+        self.saved = {}
+        for name in ("BUSY_TIMEOUT_MS", "WRITE_RETRY_ATTEMPTS",
+                     "WRITE_RETRY_BASE_SECS", "WRITE_RETRY_MAX_SECS",
+                     "_sleep"):
+            self.saved[name] = getattr(ledger_mod, name, None)
+            self.addCleanup(self._restore, name)
+        ledger_mod.WRITE_RETRY_ATTEMPTS = 4
+        ledger_mod.WRITE_RETRY_BASE_SECS = 0.01
+        ledger_mod.WRITE_RETRY_MAX_SECS = 0.02
+
+    def _restore(self, name):
+        if self.saved[name] is None:
+            ledger_mod.__dict__.pop(name, None)
+        else:
+            setattr(ledger_mod, name, self.saved[name])
+
+    def _holder(self, ledger):
+        """A second connection holding the WAL write lock
+        with one uncommitted row — the cross-process form,
+        in-process."""
+        holder = sqlite3.connect(ledger.path, timeout=10)
+        holder.execute("PRAGMA journal_mode=WAL")
+        holder.execute("BEGIN IMMEDIATE")
+        holder.execute(
+            "INSERT INTO events (ts, ts_epoch, kind, job_id, status, record)"
+            " VALUES ('2026-01-01T00:00:00+00:00', 0, 'hold', 'h',"
+            " NULL, '{\"kind\": \"hold\"}')")
+        self.addCleanup(holder.close)
+        return holder
+
+    def _victim(self):
+        ledger = Ledger(self.tmp)
+        self.addCleanup(ledger.close)
+        ledger.record("run", job_id="seed", status="ok")
+        # Shorten the standing busy window on the one write
+        # connection, so the holder outlasts it at once.
+        with ledger._lock:
+            ledger._write_connect().execute(
+                "PRAGMA busy_timeout=150")
+        return ledger
+
+    def test_insert_retries_past_a_lock_window_and_lands_once(self):
+        ledger = self._victim()
+        holder = self._holder(ledger)
+        sleeps = []
+
+        def release_on_first_sleep(secs):
+            sleeps.append(secs)
+            if len(sleeps) == 1:
+                holder.commit()
+
+        ledger_mod._sleep = release_on_first_sleep
+        rec = ledger.record("ping_created", job_id="job-x")
+        self.assertEqual(rec["kind"], "ping_created")
+        # Exactly one retry: the first attempt met the held
+        # lock, the sleep released it, the second landed.
+        self.assertEqual(sleeps, [ledger_mod.WRITE_RETRY_BASE_SECS])
+        rows = [r for r in ledger.read_all()
+                if r.get("kind") == "ping_created"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["job_id"], "job-x")
+
+    def test_insert_surfaces_the_error_at_the_retry_bound(self):
+        ledger = self._victim()
+        self._holder(ledger)  # never releases
+        sleeps = []
+        ledger_mod._sleep = sleeps.append
+        with self.assertRaises(sqlite3.OperationalError):
+            ledger.record("ping_created", job_id="job-x")
+        # Bounded: attempts - 1 backoffs, then the raise —
+        # never an unbounded swallow.
+        self.assertEqual(
+            len(sleeps), ledger_mod.WRITE_RETRY_ATTEMPTS - 1)
+        self.assertEqual(
+            [r for r in ledger.read_all()
+             if r.get("kind") == "ping_created"], [])
+
+    def test_prune_deletes_in_batches(self):
+        ledger = Ledger(self.tmp)
+        self.addCleanup(ledger.close)
+        old = (datetime.now(UTC) - timedelta(days=200)).isoformat()
+        for i in range(5):
+            ledger._insert({"ts": old, "kind": "run",
+                            "job_id": "job-a", "status": "ok",
+                            "seq": i})
+        ledger._insert({"ts": datetime.now(UTC).isoformat(),
+                        "kind": "run", "job_id": "job-a",
+                        "status": "ok"})
+        standing_batch = ledger_mod.PRUNE_BATCH_ROWS
+        ledger_mod.PRUNE_BATCH_ROWS = 2
+        self.addCleanup(setattr, ledger_mod, "PRUNE_BATCH_ROWS",
+                        standing_batch)
+        dropped = ledger.prune(90)
+        self.assertEqual(dropped, 5)
+        remaining = ledger.read_all()
+        self.assertEqual(len(remaining), 1)
+        self.assertEqual(remaining[0]["kind"], "run")
+
+
 if __name__ == "__main__":
     unittest.main()

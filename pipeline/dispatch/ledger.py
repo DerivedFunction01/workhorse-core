@@ -11,9 +11,44 @@ import json
 import os
 import sqlite3
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 UTC = timezone.utc
+
+# Cross-process write contention: this store is written by
+# the scheduler server and by short-lived caller processes
+# (bin/sched, gap-actuate) at once. A caller whose insert
+# lands inside another writer's lock window used to fail
+# outright once the busy window passed — gap-actuate's
+# coalesce bursts hit exactly that, twice inside an hour
+# of ordinary keeper traffic (pings aa1bf0254fe1 and
+# dddf7aa15739). Writes therefore retry lock errors on a
+# bounded backoff: after the bound the error surfaces, so
+# a genuinely wedged store still fails loud. The numbers
+# are module constants so specimens can shorten them.
+BUSY_TIMEOUT_MS = 10000
+WRITE_RETRY_ATTEMPTS = 5
+WRITE_RETRY_BASE_SECS = 0.05
+WRITE_RETRY_MAX_SECS = 1.0
+# prune() deletes in bounded batches, one committed
+# transaction per batch, so its write-lock hold is one
+# batch's duration instead of the whole expired
+# population's — the standing long-hold path on this
+# store (a retention prune over a large expired set).
+PRUNE_BATCH_ROWS = 10000
+
+_sleep = time.sleep
+
+
+def _is_lock_error(exc):
+    """True for SQLITE_BUSY / SQLITE_LOCKED, including
+    extended forms (BUSY_SNAPSHOT & kin share the low
+    byte) — the only write errors a retry can cure."""
+    code = getattr(exc, "sqlite_errorcode", None)
+    if code is not None:
+        return (code & 0xFF) in (5, 6)
+    return "locked" in str(exc).lower()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
@@ -99,10 +134,11 @@ class Ledger:
             raw.close()
 
     def _connect(self, shared=False):
-        con = sqlite3.connect(self.path, timeout=10,
+        con = sqlite3.connect(self.path,
+                              timeout=BUSY_TIMEOUT_MS / 1000,
                               check_same_thread=not shared)
         con.execute("PRAGMA journal_mode=WAL")
-        con.execute("PRAGMA busy_timeout=10000")
+        con.execute("PRAGMA busy_timeout=%d" % BUSY_TIMEOUT_MS)
         return con
 
     def _read_connect(self):
@@ -191,20 +227,51 @@ class Ledger:
         self._insert(rec)
         return rec
 
+    def _write_with_retry(self, unit):
+        """Run one write unit (a complete transaction on
+        the write connection) with bounded retries on lock
+        contention. A failed unit is rolled back before
+        each retry and before a surfaced failure: a commit
+        that lost the lock race leaves its transaction open
+        on the shared write connection, and without the
+        rollback the next write would inherit the row (a
+        duplicate on retry, a late commit on a later
+        insert). The caller holds _lock; non-lock errors
+        are never retried."""
+        delay = WRITE_RETRY_BASE_SECS
+        for attempt in range(WRITE_RETRY_ATTEMPTS):
+            try:
+                return unit()
+            except sqlite3.OperationalError as exc:
+                try:
+                    self._write_connect().rollback()
+                except sqlite3.Error:
+                    pass
+                if not _is_lock_error(exc) \
+                        or attempt + 1 >= WRITE_RETRY_ATTEMPTS:
+                    raise
+                _sleep(delay)
+                delay = min(delay * 2, WRITE_RETRY_MAX_SECS)
+
     def _insert(self, rec):
         try:
             epoch = parse_iso(rec["ts"]).timestamp()
         except Exception:
             epoch = None
+        params = (rec["ts"], epoch, rec["kind"], rec.get("job_id"),
+                  rec.get("status"), canonical_line(rec))
         with self._lock:
             con = self._write_connect()
-            con.execute(
-                "INSERT INTO events (ts, ts_epoch, kind, job_id, status, record)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                (rec["ts"], epoch, rec["kind"], rec.get("job_id"),
-                 rec.get("status"), canonical_line(rec)),
-            )
-            con.commit()
+
+            def unit():
+                con.execute(
+                    "INSERT INTO events (ts, ts_epoch, kind, job_id, status, record)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    params,
+                )
+                con.commit()
+
+            self._write_with_retry(unit)
 
     # ---------------------------------------------------------- read
 
@@ -349,20 +416,41 @@ class Ledger:
         """Drop records older than the retention window;
         returns the number dropped. A record with an
         unparseable ts is kept — pruning never guesses.
-        Freed space is reclaimed after the lock is
-        released (see _reclaim_space), never under it."""
+        The delete runs in bounded batches, each its own
+        committed transaction with the lock released
+        between batches: one transaction over the whole
+        expired population was the store's long-hold path,
+        holding the write lock past other writers' busy
+        windows. Freed space is reclaimed after the lock
+        is released (see _reclaim_space), never under it."""
         now = now or datetime.now(UTC)
         cutoff = (now - timedelta(days=retention_days)).timestamp()
-        with self._lock:
-            con = self._write_connect()
-            cur = con.execute(
-                "DELETE FROM events WHERE ts_epoch IS NOT NULL AND ts_epoch < ?",
-                (cutoff,))
-            dropped = cur.rowcount
-            con.commit()
+        dropped = 0
+        while True:
+            batch = self._prune_batch(cutoff)
+            dropped += batch
+            if batch < PRUNE_BATCH_ROWS:
+                break
         if dropped:
             self._reclaim_space()
         return dropped
+
+    def _prune_batch(self, cutoff):
+        with self._lock:
+            con = self._write_connect()
+
+            def unit():
+                cur = con.execute(
+                    "DELETE FROM events WHERE id IN"
+                    " (SELECT id FROM events"
+                    " WHERE ts_epoch IS NOT NULL AND ts_epoch < ?"
+                    " LIMIT ?)",
+                    (cutoff, PRUNE_BATCH_ROWS))
+                rowcount = cur.rowcount
+                con.commit()
+                return rowcount
+
+            return self._write_with_retry(unit)
 
     def _reclaim_space(self):
         """Reclaim the pages prune() freed, on a dedicated
