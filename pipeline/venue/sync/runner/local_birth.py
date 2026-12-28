@@ -111,12 +111,14 @@ def _price_share(seams, ctx, gate_class, exclude_run_id):
             seams["runs_dir"], target=ctx.get("target_id"),
             session=ctx.get("session"), exclude_run_id=exclude_run_id)
 
+    venue_cores = (ctx.get("venue_state") or {}).get("cores")
     first = census()
     known = (ctx.get("target_id") is not None
              and first["unstamped"] == 0 and first["unreadable"] == 0)
     share = share_for(
         ctx["venue_state"], cores, now_epoch=seams["epoch"](),
-        gate_class=gate_class, live_workers=first["workers"], known_exact=known)
+        gate_class=gate_class, live_workers=first["workers"], known_exact=known,
+        venue_cores=venue_cores, demand=first.get("tenants", first["stamped"] + first["unstamped"]) + 1)
     if known:
         second = census()
         if second != first:
@@ -126,7 +128,8 @@ def _price_share(seams, ctx, gate_class, exclude_run_id):
             # prices the chunked fallback.
             share = share_for(
                 ctx["venue_state"], cores, now_epoch=seams["epoch"](),
-                gate_class=gate_class, live_workers=second["workers"], known_exact=False)
+                gate_class=gate_class, live_workers=second["workers"], known_exact=False,
+                venue_cores=venue_cores, demand=second.get("tenants", second["stamped"] + second["unstamped"]) + 1)
     return share
 
 

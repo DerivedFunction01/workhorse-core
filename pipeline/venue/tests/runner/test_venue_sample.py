@@ -143,6 +143,17 @@ def test_parse_empty_output_is_an_empty_sample():
     assert sample["errors"] == []
 
 
+def test_parse_cores_line_lands_the_venues_core_count():
+    # The contention floor prices against the venue's own
+    # core count: the probe's CORES line (nproc) lands as
+    # the sample's cores, and no line reads as honest
+    # absence, never a default.
+    sample = vs.parse_sample("CORES 16\nPIDS 3 4096\n", "host-a", AT)
+    assert sample["cores"] == 16
+    sample = vs.parse_sample("PIDS 3 4096\n", "host-a", AT)
+    assert sample["cores"] is None
+
+
 def test_parse_disk_lines_land_as_used_kb():
     sample = vs.parse_sample(FIXTURE_DISK, "host-a", AT)
     assert sample["disk_root_used_kb"] == 52428800

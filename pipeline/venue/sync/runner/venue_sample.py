@@ -111,6 +111,8 @@ def main():
         current if current is not None else "?",
         limit if limit is not None else "?"))
 
+    print("CORES {}".format(os.cpu_count() or "?"))
+
     mem_current = read_first(
         ["/sys/fs/cgroup/memory.current",
          "/sys/fs/cgroup/memory/memory.usage_in_bytes"])
@@ -513,7 +515,8 @@ def _int_or_none(token):
 def parse_sample(text: str, venue: str, at) -> dict:
     """Probe output -> the sample dict.
 
-    {venue, at, pids_current, pids_max, memory_current_bytes,
+    {venue, at, pids_current, pids_max, cores,
+    memory_current_bytes,
     memory_max_bytes, jobs: [{run_id, root_pid, tree_alive,
     cpu_ticks, rss_bytes}], errors: [...]}.
     pids_max is None when the venue reports "max" (unlimited)
@@ -535,6 +538,7 @@ def parse_sample(text: str, venue: str, at) -> dict:
         "at": at,
         "pids_current": None,
         "pids_max": None,
+        "cores": None,
         "memory_current_bytes": None,
         "memory_max_bytes": None,
         "disk_root_used_kb": None,
@@ -551,6 +555,8 @@ def parse_sample(text: str, venue: str, at) -> dict:
             sample["pids_current"] = _int_or_none(parts[1])
             if parts[2] != "max":
                 sample["pids_max"] = _int_or_none(parts[2])
+        elif kind == "CORES" and len(parts) == 2:
+            sample["cores"] = _int_or_none(parts[1])
         elif kind == "MEM" and len(parts) == 3:
             sample["memory_current_bytes"] = _int_or_none(parts[1])
             if parts[2] != "max":

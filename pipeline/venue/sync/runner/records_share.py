@@ -19,7 +19,8 @@ from .outcome import TERMINAL_STATES
 
 def live_share_census(runs_dir, *, target=None, session=None, exclude_run_id=None) -> dict:
     """The co-tenancy census on one venue binding:
-    {workers, stamped, unstamped, unreadable} over the
+    {workers, stamped, unstamped, unreadable, tenants,
+    claiming} over the
     store's non-terminal, non-held records on the binding
     (a target names a local host; a session names a Colab
     assignment — a record carrying a target is matched on
@@ -33,7 +34,8 @@ def live_share_census(runs_dir, *, target=None, session=None, exclude_run_id=Non
     instead of folding it into a silent zero, and the
     birth falls back to the conservative chunked share
     while any stands (venue_actuate.share_for)."""
-    census = {"workers": 0, "stamped": 0, "unstamped": 0, "unreadable": 0}
+    census = {"workers": 0, "stamped": 0, "unstamped": 0, "unreadable": 0,
+              "tenants": 0, "claiming": 0}
     runs_dir = Path(runs_dir)
     if not runs_dir.exists():
         return census
@@ -64,6 +66,9 @@ def live_share_census(runs_dir, *, target=None, session=None, exclude_run_id=Non
             census["stamped"] += 1
         else:
             census["unstamped"] += 1
+        census["tenants"] += 1
+        if rec.get("state") == "claiming":
+            census["claiming"] += 1
     return census
 
 

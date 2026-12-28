@@ -390,6 +390,7 @@ def test_write_state_schema_and_name(tmp_path):
         "sampled_at",
         "pids_current",
         "pids_capacity",
+        "cores",
         "memory_current_bytes",
         "memory_max_bytes",
         "jobs",

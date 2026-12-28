@@ -718,6 +718,54 @@ def test_share_quantizes_to_the_chunk_ladder_unless_the_set_is_known_exactly():
     assert share["workers"] == 2 and share["basis"] == "state"
 
 
+def test_share_floors_a_divided_birth_at_a_working_width_under_contention():
+    # Owner direction, 2026-12-28: the division's floor of
+    # one made a contended job serial for its whole life
+    # while cores stood free. With the venue's core count
+    # and the counted concurrent demand (live tenants plus
+    # claiming births plus this one) given, a divided birth
+    # floors at min(MIN_SHARE_FLOOR, declared, venue cores
+    # // demand) whenever the grant times the demand stays
+    # within the venue's cores.
+    # The owner's specimen: 8 declared, 7 live workers on a
+    # 16-core host — the cap read 1; the floor grants 4.
+    share = va.share_for(_share_state(0), 8, now_epoch=NOW, live_workers=7,
+                         venue_cores=16, demand=2)
+    assert share["workers"] == 4 and share["basis"] == "state-divided-floored"
+    # The floor never exceeds the declared cores.
+    share = va.share_for(_share_state(0), 2, now_epoch=NOW, live_workers=1,
+                         venue_cores=16, demand=2)
+    assert share["workers"] == 2 and share["basis"] == "state-divided-floored"
+    # The guard: a demand whose equal share is one leaves
+    # the division governing — the floor may not
+    # oversubscribe the host.
+    share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=15,
+                         venue_cores=16, demand=9)
+    assert share["workers"] == 1 and share["basis"] == "state-divided"
+    # An equal share of three floors at three, and the
+    # floored grant is not chunked below the floor.
+    share = va.share_for(_share_state(0), 8, now_epoch=NOW, live_workers=7,
+                         venue_cores=16, demand=5)
+    assert share["workers"] == 3 and share["basis"] == "state-divided-floored"
+    # Missing evidence earns no floor: no venue core count
+    # or no demand count, the division stands as priced.
+    share = va.share_for(_share_state(0), 8, now_epoch=NOW, live_workers=7)
+    assert share["workers"] == 1 and share["basis"] == "state-divided"
+    share = va.share_for(_share_state(0), 8, now_epoch=NOW, live_workers=7,
+                         venue_cores=16)
+    assert share["workers"] == 1 and share["basis"] == "state-divided"
+    # The gate-class floor on missing evidence is a
+    # separate protection: the contention floor never
+    # lifts it.
+    share = va.share_for(None, 16, now_epoch=NOW, gate_class=True, live_workers=16,
+                         venue_cores=16, demand=2)
+    assert share["workers"] == 1 and share["basis"] == "no-state-gate-floor"
+    # An undivided sizing is never floored.
+    share = va.share_for(_share_state(512), 16, now_epoch=NOW, live_workers=4,
+                         venue_cores=16, demand=3)
+    assert share["workers"] == 8 and share["basis"] == "state"
+
+
 def test_timeout_killed_fields_carry_the_reaper_verdict_and_progress():
     # Stall-cure step 5: a timeout settle's verdict is the
     # reaper's — TIMEOUT_KILLED — with the run's last

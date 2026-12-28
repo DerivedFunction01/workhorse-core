@@ -166,6 +166,24 @@ def saturation_refusal(state, *, now_epoch, max_age_s=STATE_FRESH_S):
 
 SHARE_CHUNKS = (2, 4, 6, 8)
 
+# The contention floor (owner direction, 2026-12-28): the
+# minimum parallel width a contended birth is granted
+# when the counted concurrent demand can carry it — the
+# co-tenancy division's floor of one made a contended
+# job serial for its whole life while cores stood free.
+# The runner's config surface is its environment, as with
+# its other bounds: VENUE_SHARE_MIN_FLOOR overrides.
+MIN_SHARE_FLOOR = 4
+
+
+def _min_share_floor() -> int:
+    import os
+
+    try:
+        return max(1, int(os.environ.get("VENUE_SHARE_MIN_FLOOR", "")))
+    except ValueError:
+        return MIN_SHARE_FLOOR
+
 
 def _chunk_for(workers: int) -> int:
     """The conservative chunk a not-exactly-known share
@@ -179,7 +197,7 @@ def _chunk_for(workers: int) -> int:
     return workers
 
 
-def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=False, live_workers=0, known_exact=False):
+def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=False, live_workers=0, known_exact=False, venue_cores=None, demand=None, min_floor=None):
     """The parallelism share a dispatch stamps for one job.
 
     With a fresh state file carrying the table's occupancy,
@@ -233,6 +251,19 @@ def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=Fa
     the host's cores at over half of local births — an
     uncertain set is worth a chunk, never a near-full
     share. A known-exact set keeps the exact division.
+    The contention floor (venue_cores + demand given):
+    when the division binds, the grant floors at
+    min(MIN_SHARE_FLOOR, declared cores, venue cores //
+    demand) whenever that grant times the demand stays
+    within the venue's cores — a contended job keeps a
+    working parallel width instead of running serial at
+    the cap's floor of one while cores stand free. The
+    floored grant is not chunked below the floor. With
+    no venue core count or no demand count the floor
+    cannot be certified and the division governs, and
+    the gate-class floor on missing evidence is
+    untouched: it prices a different absence.
+
     Returns {"workers", "free_fraction", "basis"}; workers
     is None when no core count is declared (nothing to
     stamp — the job form's own default stands).
@@ -262,11 +293,31 @@ def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=Fa
             free = max(0.0, min(1.0, 1.0 - current / capacity))
             workers = max(1, int(cores * free)) if free > 0 else 1
             result = {"workers": workers, "free_fraction": round(free, 4), "basis": "state"}
+    divided = False
     if live_workers and result["workers"] is not None:
         cap = max(1, cores - int(live_workers))
         if result["workers"] > cap:
             result = {**result, "workers": cap, "basis": result["basis"] + "-divided"}
-    if not known_exact and result["workers"] is not None and result["workers"] > 1:
+            divided = True
+    floored = False
+    if divided and venue_cores and demand:
+        # The contention floor: a divided birth floors at
+        # a working parallel width instead of the cap's
+        # floor of one, when the counted concurrent demand
+        # (live tenants plus claiming births plus this
+        # one, the caller's count) can carry it — the
+        # grant times the demand stays within the venue's
+        # cores, else the division governs. The floor
+        # never exceeds the job's declared cores. Missing
+        # evidence (no venue core count, no demand count)
+        # earns no floor: the gate-class floor on missing
+        # evidence is a separate protection and stands.
+        floor = _min_share_floor() if min_floor is None else int(min_floor)
+        grant = min(floor, cores, int(venue_cores) // max(1, int(demand)))
+        if grant > result["workers"] and grant * int(demand) <= int(venue_cores):
+            result = {**result, "workers": grant, "basis": result["basis"] + "-floored"}
+            floored = True
+    if not floored and not known_exact and result["workers"] is not None and result["workers"] > 1:
         chunk = _chunk_for(result["workers"])
         if chunk != result["workers"]:
             result = {**result, "workers": chunk, "basis": result["basis"] + "-chunked"}
@@ -288,10 +339,11 @@ def divided_share(state, cores, *, now_epoch, gate_class=False, runs_dir, sessio
     and the birth race lives. The gate class is the
     caller's to name, exactly as share_for's is: this
     leaf guesses neither."""
-    from .records_share import live_share_workers
+    from .records_share import live_share_census
 
-    live = live_share_workers(runs_dir, session=session, exclude_run_id=exclude_run_id) if session else 0
-    return share_for(state, cores, now_epoch=now_epoch, gate_class=gate_class, live_workers=live, known_exact=True)
+    census = live_share_census(runs_dir, session=session, exclude_run_id=exclude_run_id) if session else {"workers": 0, "tenants": 0}
+    return share_for(state, cores, now_epoch=now_epoch, gate_class=gate_class, live_workers=census["workers"], known_exact=True,
+                     venue_cores=cores, demand=census.get("tenants", census.get("stamped", 0) + census.get("unstamped", 0)) + 1)
 
 
 # --- the process-table match (mirrored in the reap payload) ---

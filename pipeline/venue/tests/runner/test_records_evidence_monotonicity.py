@@ -137,4 +137,12 @@ def test_live_share_census_names_the_tenancy_the_sum_cannot_see(tmp_path):
     (runs / "bare-b.json").write_text(json.dumps(bare))
     (runs / "torn-c.json").write_text("{not json")
     census = records.live_share_census(runs, target="aux-host")
-    assert census == {"workers": 16, "stamped": 1, "unstamped": 1, "unreadable": 1}
+    assert census == {"workers": 16, "stamped": 1, "unstamped": 1, "unreadable": 1,
+                      "tenants": 2, "claiming": 0}
+    # The demand counts (the contention floor's input):
+    # every live tenant record counts as a tenant, and a
+    # claiming record — a birth in flight, width not yet
+    # committed — counts in both.
+    _plant_share(runs, "claim-d", "claiming", 4, target="aux-host", session="host-a")
+    census = records.live_share_census(runs, target="aux-host")
+    assert census["tenants"] == 3 and census["claiming"] == 1
