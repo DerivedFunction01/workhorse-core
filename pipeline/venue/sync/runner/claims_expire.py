@@ -16,7 +16,7 @@ import json
 import time
 
 from .foundation import RUNS, epoch
-from .records import mark_terminal, venue_write_off_s
+from .records import _pass_records, mark_terminal, venue_write_off_s
 
 
 def claim_advance_expired(rec: dict, *, at_epoch: "float | None" = None) -> bool:
@@ -101,13 +101,7 @@ def settle_expired_claims() -> list:
     and the pass does not re-report it forever.
     Per-record non-raising, like every closing pass."""
     findings = []
-    if not RUNS.exists():
-        return findings
-    for f in sorted(RUNS.glob("*.json")):
-        try:
-            rec = json.loads(f.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
+    for rec in _pass_records():
         if rec.get("state") not in ("claiming", "starting"):
             continue
         try:
@@ -116,6 +110,8 @@ def settle_expired_claims() -> list:
                 findings.append(finding)
         except Exception:  # noqa: BLE001 — per-record isolation
             continue
+    if not RUNS.exists():
+        return findings
     for f in sorted(RUNS.glob(".*.json.claim-*")):
         try:
             rec = json.loads(f.read_text())

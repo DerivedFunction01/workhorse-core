@@ -83,7 +83,6 @@ likewise — corroboration is the settles' discipline,
 not the predicates'.
 """
 
-import json
 import time
 
 # Every package handle below resolves at call time, never
@@ -249,16 +248,10 @@ def settle_daemon_orphans() -> list[dict]:
     Per-record non-raising: one bad record never stops
     the pass."""
     from .claims import daemon_orphan
-    from .foundation import RUNS
+    from .records import _pass_records
 
     findings = []
-    if not RUNS.exists():
-        return findings
-    for f in sorted(RUNS.glob("*.json")):
-        try:
-            rec = json.loads(f.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
+    for rec in _pass_records():
         if rec.get("state") not in ("claiming", "starting"):
             continue
         try:

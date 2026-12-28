@@ -105,12 +105,9 @@ pre-claim and is excluded with its form; a local resume
 carries resumed_at and is excluded with every resume.
 """
 
-import json
-
 from .claims import pid_alive
 from .driver_face import driver_face, settle_licensed, withhold_settle
-from .foundation import RUNS
-from .records import checkpoint_terminal_face, is_shard_parent, mark_terminal, settle_from_terminal_face
+from .records import _pass_records, checkpoint_terminal_face, is_shard_parent, mark_terminal, settle_from_terminal_face
 
 
 def launch_lost(rec: dict) -> bool:
@@ -191,13 +188,7 @@ def settle_launch_losts() -> list[dict]:
     this list names terminaled records only. Per-record
     non-raising: one bad record never stops the pass."""
     findings = []
-    if not RUNS.exists():
-        return findings
-    for f in sorted(RUNS.glob("*.json")):
-        try:
-            rec = json.loads(f.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
+    for rec in _pass_records():
         if rec.get("state") != "starting":
             continue
         try:
