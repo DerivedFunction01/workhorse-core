@@ -369,29 +369,29 @@ def matching_pids(procs, root_pid, run_dir, *, pgid=None, exclude=frozenset()):
     """
     excluded = set(exclude) | {0, 1}
     matched = set()
-    if root_pid is not None and root_pid in procs:
-        children = {}
-        for pid, proc in procs.items():
-            children.setdefault(proc.get("ppid"), []).append(pid)
+    # One pass over the table collects all three legs:
+    # the children map (walked below, over the map), the
+    # group members, and the name matches.
+    root_stands = root_pid is not None and root_pid in procs
+    group = pgid if pgid is not None else (
+        procs[root_pid].get("pgid") if root_stands else None)
+    children = {}
+    for pid, proc in procs.items():
+        children.setdefault(proc.get("ppid"), []).append(pid)
+        if group is not None and proc.get("pgid") == group:
+            matched.add(pid)
+        if _names_run_dir(proc, run_dir):
+            matched.add(pid)
+    if root_stands:
+        walked = set()
         stack = [root_pid]
         while stack:
             pid = stack.pop()
-            if pid in matched:
+            if pid in walked:
                 continue
+            walked.add(pid)
             matched.add(pid)
             stack.extend(children.get(pid, []))
-        group = procs[root_pid].get("pgid") if pgid is None else pgid
-        if group is not None:
-            for pid, proc in procs.items():
-                if proc.get("pgid") == group:
-                    matched.add(pid)
-    elif pgid is not None:
-        for pid, proc in procs.items():
-            if proc.get("pgid") == pgid:
-                matched.add(pid)
-    for pid, proc in procs.items():
-        if _names_run_dir(proc, run_dir):
-            matched.add(pid)
     return sorted(matched - excluded)
 
 

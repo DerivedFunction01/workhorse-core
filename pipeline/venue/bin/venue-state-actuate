@@ -86,6 +86,7 @@ the rebind itself runs on the full pass only, like the
 results-branch retirement below.
 """
 
+import concurrent.futures
 import importlib
 import json
 import os
@@ -149,6 +150,11 @@ ACTUATE_FRESH_S = 600
 # record.
 PASS_BUDGET_S = int(os.environ.get("VENUE_ACTUATE_BUDGET_S", "480"))
 
+# Concurrent target probes inside one pass: one wave of
+# dark targets costs one reap-timeout window of the
+# budget, not one window per target.
+TARGET_PROBE_WORKERS = 5
+
 
 def _emit(obj) -> None:
     print(json.dumps(obj), flush=True)
@@ -171,7 +177,17 @@ def _load_runner_modules():
     }
 
 
-def _execute_reap(mods, local_venue, repo, target, decision, rec=None):
+def _exec_timeout(deadline):
+    """One exec's timeout against the pass deadline: the
+    reap bound, or what is left of the budget when that
+    is less — an exec never burns past the pass's end."""
+    if deadline is None:
+        return REAP_TIMEOUT_S
+    return max(0.0, min(REAP_TIMEOUT_S, deadline - time.time()))
+
+
+def _execute_reap(mods, local_venue, repo, target, decision, rec=None,
+                  timeout_s=REAP_TIMEOUT_S):
     """Run one reap payload and return its parsed verdict,
     or None when the exec never produced one (transport
     down, timeout, unparseable output). The record's
@@ -197,7 +213,7 @@ def _execute_reap(mods, local_venue, repo, target, decision, rec=None):
             args,
             capture_output=True,
             text=True,
-            timeout=REAP_TIMEOUT_S,
+            timeout=timeout_s,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -266,7 +282,8 @@ def _hold_heartbeat(mods, decision, parsed):
     return True
 
 
-def _fresh_faces(mods, local_venue, repo, target, state, records_by_run_id):
+def _fresh_faces(mods, local_venue, repo, target, state, records_by_run_id,
+                 timeout_s=REAP_TIMEOUT_S):
     """The corroboration faces for one target's wedged
     candidates: one fresh probe of the venue — the
     sampler's own payload, over the target's transport —
@@ -300,7 +317,7 @@ def _fresh_faces(mods, local_venue, repo, target, state, records_by_run_id):
     args.append(mods["sample"].build_probe_command())
     try:
         proc = subprocess.run(
-            args, capture_output=True, text=True, timeout=REAP_TIMEOUT_S
+            args, capture_output=True, text=True, timeout=timeout_s
         )
     except (OSError, subprocess.TimeoutExpired):
         return {}
@@ -323,9 +340,11 @@ def _fresh_faces(mods, local_venue, repo, target, state, records_by_run_id):
     return faces
 
 
-def _pass_target(target_id, target, repo, var_dir, mods, local_venue) -> dict:
-    """Act on one target's state file. Returns the pass's
-    report line. Raises on this tool's own defects."""
+def _pass_target(target_id, target, repo, var_dir, mods, local_venue,
+                 deadline=None) -> dict:
+    """Act on one target's state file; returns the pass's
+    report line, raises on this tool's own defects, and
+    clamps each exec's timeout to the deadline remainder."""
     actuate = mods["actuate"]
     state = actuate.load_state(var_dir, target_id)
     if state is None:
@@ -339,7 +358,8 @@ def _pass_target(target_id, target, repo, var_dir, mods, local_venue) -> dict:
         if run_id is not None:
             records_by_run_id[run_id] = mods["records"].load_run_record(run_id) or {}
     corroboration = _fresh_faces(
-        mods, local_venue, repo, target, state, records_by_run_id
+        mods, local_venue, repo, target, state, records_by_run_id,
+        timeout_s=_exec_timeout(deadline),
     )
     decisions, suspended, uncorroborated = actuate.reap_decisions(
         state, records_by_run_id, now_epoch=time.time(), corroboration=corroboration
@@ -366,7 +386,10 @@ def _pass_target(target_id, target, repo, var_dir, mods, local_venue) -> dict:
         )
     for decision in decisions:
         rec = records_by_run_id.get(decision["run_id"]) or {}
-        parsed = _execute_reap(mods, local_venue, repo, target, decision, rec)
+        parsed = _execute_reap(
+            mods, local_venue, repo, target, decision, rec,
+            timeout_s=_exec_timeout(deadline),
+        )
         if parsed and parsed.get("held_heartbeat"):
             held = _hold_heartbeat(mods, decision, parsed)
             results.append(
@@ -545,26 +568,46 @@ def main(argv: list[str]) -> int:
         except Exception as exc:
             defect = True
             _emit({"target": "sweep", "action": "error", "error": str(exc)})
-    for target_id in targets:
-        if over_budget():
-            budget_skip("targets", remaining=targets[targets.index(target_id):])
-            break
-        try:
-            if target_id not in targets_by_id and target_id in disarmed:
-                report = {"target": target_id, "action": "reap-disarmed-rebind"}
-            elif target_id in targets_by_id:
-                report = _pass_target(
-                    target_id, targets_by_id[target_id], repo, var_dir, mods, local_venue
-                )
-            else:
-                report = mods["colab_actuate"].pass_session(
-                    target_id, var_dir, now_epoch=time.time()
-                )
-        except Exception as exc:
-            defect = True
-            _emit({"target": target_id, "action": "error", "error": str(exc)})
-            continue
-        _emit(report)
+    pass_deadline = pass_started + PASS_BUDGET_S
+
+    def run_target(target_id):
+        if target_id not in targets_by_id and target_id in disarmed:
+            return {"target": target_id, "action": "reap-disarmed-rebind"}
+        if target_id in targets_by_id:
+            return _pass_target(
+                target_id, targets_by_id[target_id], repo, var_dir, mods,
+                local_venue, deadline=pass_deadline)
+        return mods["colab_actuate"].pass_session(
+            target_id, var_dir, now_epoch=time.time())
+
+    # Independent targets probe concurrently in a bounded
+    # pool; reports emit in target order, and a target
+    # starts only while the budget stands.
+    outstanding = []
+    next_index = 0
+    with concurrent.futures.ThreadPoolExecutor(
+            max_workers=TARGET_PROBE_WORKERS) as pool:
+        while next_index < len(targets) or outstanding:
+            while (next_index < len(targets)
+                   and len(outstanding) < TARGET_PROBE_WORKERS
+                   and not over_budget()):
+                outstanding.append(
+                    (targets[next_index],
+                     pool.submit(run_target, targets[next_index])))
+                next_index += 1
+            if not outstanding:
+                break
+            target_id, future = outstanding.pop(0)
+            try:
+                report = future.result()
+            except Exception as exc:
+                defect = True
+                _emit({"target": target_id, "action": "error",
+                       "error": str(exc)})
+                continue
+            _emit(report)
+    if next_index < len(targets):
+        budget_skip("targets", remaining=targets[next_index:])
     # The results-branch retirement pass (results_lifecycle):
     # a results branch whose work is done — every naming
     # record terminal with its results face settled, past
