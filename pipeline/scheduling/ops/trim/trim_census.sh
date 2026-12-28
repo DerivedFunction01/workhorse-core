@@ -54,6 +54,20 @@ trim_census() {
   fi
 }
 
+# census_git <secs> <args...>: one git call under
+# a timeout (F-06); a timeout logs a CENSUS-SKIP
+# line and fails, so standing fallbacks apply.
+census_git() {
+  local secs="$1"; shift
+  local out rc
+  out="$(timeout "$secs" $GIT "$@" 2>/dev/null)"; rc=$?
+  if [ "$rc" -eq 124 ]; then
+    echo "CENSUS-SKIP repo=$slug reason=git-timeout" >>"$RESULT_FILE"
+  fi
+  printf '%s' "$out"
+  return "$rc"
+}
+
 # tree_newest_touch <path>: the tree's newest file
 # mtime (epoch seconds), read in shallow batches
 # (owner ruling, 2026-12-25): the tree's top-level
@@ -61,17 +75,16 @@ trim_census() {
 # directory, each batch a walk-exclusion-pruned
 # find under its own bound
 # (WORKTREE_TRIM_TOUCH_BATCH_SECS, default 20)
-# writing to a scratch file — a batch that hits
+# streaming into an awk max — a batch that hits
 # its bound or fails contributes what it read and
 # never aborts the census, so the deep traversal
 # of a very large tree is priced per batch rather
 # than standing between the pass and its window.
 tree_newest_touch() {
-  local root="$1" best=0 entry t scratch
-  scratch="$(mktemp)"
+  local root="$1" best=0 entry t
+  local max_awk='NR==1 || $1 > m { m = $1 } END { if (NR) printf "%d\n", m }'
   walk_prune_args
-  timeout "${WORKTREE_TRIM_TOUCH_BATCH_SECS:-20}" find "$root" -maxdepth 1 -type f ! -name .git -printf '%T@\n' >"$scratch" 2>/dev/null
-  t="$(sort -rn "$scratch" 2>/dev/null | head -1 | cut -d. -f1)"
+  t="$(timeout "${WORKTREE_TRIM_TOUCH_BATCH_SECS:-20}" find "$root" -maxdepth 1 -type f ! -name .git -printf '%T@\n' 2>/dev/null | awk "$max_awk")"
   [ -n "$t" ] && best="$t"
   local -a excl_names=()
   while IFS= read -r n; do excl_names+=( "$n" ); done < <(walk_exclude_names)
@@ -81,11 +94,9 @@ tree_newest_touch() {
     # is never a batch: the set prunes by name at
     # every depth, the batch root included.
     is_in "$(basename "$entry")" "${excl_names[@]:-}" && continue
-    timeout "${WORKTREE_TRIM_TOUCH_BATCH_SECS:-20}" find "$entry" -path '*/.git' -prune -o "${WALK_PRUNE_ARGS[@]}" -o -type f -printf '%T@\n' >"$scratch" 2>/dev/null
-    t="$(sort -rn "$scratch" 2>/dev/null | head -1 | cut -d. -f1)"
+    t="$(timeout "${WORKTREE_TRIM_TOUCH_BATCH_SECS:-20}" find "$entry" -path '*/.git' -prune -o "${WALK_PRUNE_ARGS[@]}" -o -type f -printf '%T@\n' 2>/dev/null | awk "$max_awk")"
     [ -n "$t" ] && [ "$t" -gt "$best" ] && best="$t"
-  done < <(find "$root" -mindepth 1 -maxdepth 1 ! -name .git 2>/dev/null)
-  rm -f "$scratch"
+  done < <(timeout "${WORKTREE_TRIM_TOUCH_BATCH_SECS:-20}" find "$root" -mindepth 1 -maxdepth 1 ! -name .git 2>/dev/null)
   echo "$best"
 }
 
@@ -94,8 +105,8 @@ census_store() {
   # $rows_file and its paths to census_paths.
   local store_dir="$1"
   local store_base="$base_branch"
-  if ! $GIT -C "$store_dir" show-ref --verify --quiet "refs/heads/$store_base" 2>/dev/null; then
-    store_base="$($GIT -C "$store_dir" branch --show-current 2>/dev/null)"
+  if ! census_git 15 -C "$store_dir" show-ref --verify --quiet "refs/heads/$store_base" >/dev/null; then
+    store_base="$(census_git 15 -C "$store_dir" branch --show-current)"
   fi
   local line
   local cur_path="" cur_branch="DETACHED" cur_head=""
@@ -109,16 +120,16 @@ census_store() {
     census_paths+=("$cur_path")
     local last_commit=0 newest_touch=0 activity ahead=-1 merged=0 dirty=0
     if [ -d "$cur_path" ]; then
-      last_commit="$($GIT -C "$cur_path" log -1 --format=%ct HEAD 2>/dev/null || echo 0)"
+      last_commit="$(census_git 15 -C "$cur_path" log -1 --format=%ct HEAD || echo 0)"
       [ -z "$last_commit" ] && last_commit=0
       newest_touch="$(tree_newest_touch "$cur_path")"
       [ -z "$newest_touch" ] && newest_touch=0
       activity=$(( last_commit > newest_touch ? last_commit : newest_touch ))
       if [ "$cur_head" != "" ] && [ -n "$store_base" ]; then
-        ahead="$($GIT -C "$cur_path" rev-list --count "$store_base..HEAD" 2>/dev/null || echo -1)"
-        if $GIT -C "$cur_path" merge-base --is-ancestor HEAD "$store_base" 2>/dev/null; then merged=1; fi
+        ahead="$(census_git 15 -C "$cur_path" rev-list --count "$store_base..HEAD" || echo -1)"
+        if census_git 15 -C "$cur_path" merge-base --is-ancestor HEAD "$store_base" >/dev/null; then merged=1; fi
       fi
-      [ -n "$($GIT -C "$cur_path" status --porcelain 2>/dev/null)" ] && dirty=1
+      [ -n "$(census_git 15 -C "$cur_path" status --porcelain)" ] && dirty=1
     else
       activity=0
     fi
@@ -131,7 +142,7 @@ census_store() {
       "branch refs/heads/"*) cur_branch="${line#branch refs/heads/}" ;;
     esac
   done <<EOF
-$($GIT -C "$store_dir" worktree list --porcelain 2>/dev/null)
+$(census_git 30 -C "$store_dir" worktree list --porcelain)
 EOF
   flush_row
 }

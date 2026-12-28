@@ -56,23 +56,34 @@ discover_groups() {
   : >"$out"
   local tmp; tmp="$(mktemp -d)"
   local -a checkouts=()
-  local p
-  while IFS= read -r p; do
-    checkouts+=("${p%/.git}")
-  done < <(find "$WS_ROOT" -maxdepth 4 \
+  local p find_rc
+  # The walk runs under a timeout (F-06): a timed-out
+  # walk is a logged skip, and the partial population
+  # it read still groups.
+  timeout 120 find "$WS_ROOT" -maxdepth 4 \
     \( -name node_modules -o -name 'pytest-of-*' -o -name '.tmp-*' \) -prune -o \
     \( -path "$ARCHIVE_ROOT" -o -path "$ARCHIVE_ROOT/*" \
        -o -path "$STATE_DIR" -o -path "$STATE_DIR/*" \) -prune -o \
-    -name .git -print 2>/dev/null | sort)
+    -name .git -print 2>/dev/null >"$tmp/find.out"
+  find_rc=$?
+  [ "$find_rc" -eq 124 ] && echo "DISCOVERY-SKIP reason=find-timeout"
+  while IFS= read -r p; do
+    checkouts+=("${p%/.git}")
+  done < <(sort "$tmp/find.out")
   # Resolve each checkout: common dir + store root.
   local -A store_of=()      # checkout -> store root dir
   local -A group_of_store=() # store root -> group key
   local -a stores=()
-  local co common store key
+  local co common store key crc urc
   for co in "${checkouts[@]:-}"; do
     [ -n "$co" ] || continue
     case "$co" in *" "*) echo "DISCOVERY-SKIP path=$co reason=space-in-path"; continue ;; esac
-    common="$($GIT -C "$co" rev-parse --git-common-dir 2>/dev/null)" || continue
+    common="$(timeout 15 $GIT -C "$co" rev-parse --git-common-dir 2>/dev/null)"; crc=$?
+    if [ "$crc" -eq 124 ]; then
+      echo "DISCOVERY-SKIP path=$co reason=git-timeout"
+      continue
+    fi
+    [ "$crc" -eq 0 ] || continue
     [ -n "$common" ] || continue
     case "$common" in
       /*) : ;;
@@ -84,7 +95,8 @@ discover_groups() {
     if [ -z "${group_of_store[$store]:-}" ]; then
       stores+=("$store")
       local url norm
-      url="$($GIT -C "$store" remote get-url origin 2>/dev/null)"
+      url="$(timeout 15 $GIT -C "$store" remote get-url origin 2>/dev/null)"; urc=$?
+      [ "$urc" -eq 124 ] && echo "DISCOVERY-SKIP path=$store reason=git-timeout"
       if [ -n "$url" ]; then
         norm="$(printf '%s' "$url" | sed -e 's#^[a-zA-Z][a-zA-Z0-9+.-]*://##' \
           -e 's#^[^@/]*@##' -e 's#:#/#' -e 's#\.git$##' -e 's#/*$##' | tr 'A-Z' 'a-z')"

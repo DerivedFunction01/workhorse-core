@@ -129,7 +129,7 @@ cut_tree() {
 # fresh files — at a bounded census cost.
 run_activity_of() {
   local newest
-  newest="$(find "$1" -maxdepth 2 -printf '%T@\n' 2>/dev/null | sort -rn | head -1 | cut -d. -f1)"
+  newest="$(find "$1" -maxdepth 2 -printf '%T@\n' 2>/dev/null | awk 'NR==1 || $1 > m { m = $1 } END { if (NR) printf "%d\n", m }')"
   case "$newest" in ""|*[!0-9-]*) newest="$(mtime_of "$1")" ;; esac
   printf '%s\n' "$newest"
 }
@@ -191,11 +191,11 @@ measure_run_tree() {
 # pass is preserved by the same commit as the rest.
 auto_commit_clone() {
   local path="$1" branch head newname admin
-  branch="$($GIT -C "$path" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+  branch="$(timeout 60 $GIT -C "$path" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
   if [ -z "$branch" ]; then
     newname="trim/autocommit-$(basename "$path")"
     if $GIT -C "$path" show-ref --verify --quiet "refs/heads/$newname"; then
-      if [ "$($GIT -C "$path" rev-parse "$newname")" = "$($GIT -C "$path" rev-parse HEAD)" ]; then
+      if [ "$(timeout 60 $GIT -C "$path" rev-parse "$newname")" = "$(timeout 60 $GIT -C "$path" rev-parse HEAD)" ]; then
         branch="$newname"
       else
         admin="$(printf %s "$path" | md5sum | cut -c1-8)"
@@ -217,8 +217,8 @@ auto_commit_clone() {
     echo "step=add reason=add-failed"; return 1
   fi
   local cerr
-  if ! cerr="$($GIT -C "$path" commit -m "worktree-trim: auto-commit of uncommitted work in $(basename "$path") (venue pass)" 2>&1 >/dev/null)"; then
-    if [ -n "$($GIT -C "$path" status --porcelain 2>/dev/null)" ]; then
+  if ! cerr="$(timeout 120 $GIT -C "$path" commit -m "worktree-trim: auto-commit of uncommitted work in $(basename "$path") (venue pass)" 2>&1 >/dev/null)"; then
+    if [ -n "$(timeout 60 $GIT -C "$path" status --porcelain 2>/dev/null)" ]; then
       case "$cerr" in
         *"unable to auto-detect"*|*"empty ident"*|*"no name was provided"*)
           echo "step=commit reason=no-identity" ;;
@@ -227,7 +227,7 @@ auto_commit_clone() {
       return 1
     fi
   fi
-  head="$($GIT -C "$path" rev-parse HEAD 2>/dev/null || echo unknown)"
+  head="$(timeout 60 $GIT -C "$path" rev-parse HEAD 2>/dev/null || echo unknown)"
   printf '%s\t%s\n' "$branch" "$head"
 }
 
@@ -429,7 +429,7 @@ declare -a clone_ranked=()
 for row in "${clone_rows[@]:-}"; do
   [ -n "$row" ] || continue
   cdir="${row#*$'\t'}"
-  if [ -n "$($GIT -C "$cdir" status --porcelain 2>/dev/null)" ]; then
+  if [ -n "$(timeout 60 $GIT -C "$cdir" status --porcelain 2>/dev/null)" ]; then
     if ac_out="$(auto_commit_clone "$cdir")"; then
       ac_branch="${ac_out%%$'\t'*}"
       echo "AUTOCOMMIT clone=$cdir branch=$ac_branch"
@@ -527,8 +527,7 @@ if [ "${#cache_paths[@]}" -gt 0 ]; then
   cache_before=0
   for p in "${cache_paths[@]}"; do
     if pbytes="$(measure_bytes "$p")"; then
-      newest="$(timeout 60 find "$p" -printf '%T@\n' 2>/dev/null | sort -g | tail -1)"
-      newest="${newest%.*}"
+      newest="$(timeout 60 find "$p" -printf '%T@\n' 2>/dev/null | awk 'NR==1 || $1 > m { m = $1 } END { if (NR) printf "%d\n", m }')"
       case "$newest" in ""|*[!0-9-]*) newest="$(mtime_of "$p")" ;; esac
       cache_rows+=("$newest"$'\t'"$p"$'\t'"$pbytes")
       cache_before=$((cache_before + pbytes))

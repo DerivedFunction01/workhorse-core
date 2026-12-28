@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 OPS = Path(__file__).resolve().parent.parent / "ops"
@@ -248,6 +249,35 @@ class TestTrim(Fixture):
         self.assertIn("tree=repo-a-b-wt", census[0])  # newest first
         self.assertTrue((self.ws / "repo-a-a-wt").exists())
         self.assertEqual(self.archives(), [])
+
+    def test_census_streams_a_convicted_size_batch(self):
+        # F-04 specimen: the register's convicted form
+        # priced a tree of 100k files across 20 dirs —
+        # this fixture plants 20000 files in ONE
+        # top-level directory (one census batch) and
+        # pins the batch budget at 10s: the streaming
+        # census must still read the batch's true
+        # newest mtime, inside that one budget.
+        path = self.add_tree("repo-a-big-wt", "feat/big",
+                             [("seed.txt", "seed\n")], NOW - 100000)
+        bulk = path / "bulk"
+        bulk.mkdir()
+        for i in range(20000):
+            (bulk / f"f{i:05d}.txt").write_text("x")
+        for p in bulk.iterdir():
+            os.utime(p, (NOW - 5000, NOW - 5000))
+        os.utime(bulk / "f19999.txt", (NOW - 1000, NOW - 1000))
+        out = self.run_trim(
+            "--dry-run", "--tier", "soft",
+            extra_env={"WORKTREE_TRIM_TOUCH_BATCH_SECS": "10"})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        rows = [ln for ln in out.stdout.splitlines()
+                if ln.startswith("CENSUS")
+                and "tree=repo-a-big-wt" in ln]
+        self.assertEqual(len(rows), 1)
+        expected = datetime.fromtimestamp(
+            NOW - 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.assertIn(f"activity={expected}", rows[0])
 
     def test_cut_trims_oldest_to_cap(self):
         paths = []

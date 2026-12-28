@@ -172,6 +172,54 @@
 # --- branch-trim queue helpers -------------------------------
 queue_file() { echo "$STATE_DIR/remote-pending-$slug.txt"; }
 
+# The queue's in-process form (F-05): charges
+# accumulate in memory and the file is written
+# once, under flock, when the drain consumes it.
+declare -A queue_charges=()
+declare -a queue_order=()
+queue_loaded_for=""
+queue_dirty=0
+
+# The load keeps the file's standing semantics:
+# the first line for a branch governs; a fresh
+# enqueue replaces it at the tail position.
+queue_load() {
+  local qf; qf="$(queue_file)"
+  [ "$queue_loaded_for" = "$qf" ] && return 0
+  queue_charges=(); queue_order=(); queue_dirty=0
+  queue_loaded_for="$qf"
+  [ -f "$qf" ] || return 0
+  local ql qb
+  while IFS= read -r ql; do
+    [ -z "$ql" ] && continue
+    qb="${ql%%$'\t'*}"
+    [ -n "${queue_charges[$qb]:-}" ] && continue
+    queue_charges["$qb"]="$ql"
+    queue_order+=("$qb")
+  done <"$qf"
+}
+
+queue_flush() {
+  [ "$queue_dirty" -eq 1 ] || return 0
+  [ "$queue_loaded_for" = "$(queue_file)" ] || return 0
+  local qf; qf="$(queue_file)"
+  mkdir -p "$STATE_DIR"
+  touch "$qf"
+  local tmp; tmp="$(mktemp)"
+  local b
+  for b in "${queue_order[@]:-}"; do
+    [ -n "$b" ] && [ -n "${queue_charges[$b]:-}" ] || continue
+    printf '%s\n' "${queue_charges[$b]}" >>"$tmp"
+  done
+  ( flock -x 9; mv "$tmp" "$qf" ) 9>"$qf.lock"
+  queue_dirty=0
+}
+
+queue_invalidate() {
+  queue_charges=(); queue_order=(); queue_dirty=0
+  queue_loaded_for=""
+}
+
 enqueue_branch() {
   # $1 = branch, $2 = evaluated tip (optional), $3 =
   # charge class (sweep|seed|cap, default sweep). With
@@ -182,18 +230,29 @@ enqueue_branch() {
   # drain_queue). One outstanding charge per
   # branch: any older line for the same branch (a bare
   # purge line included) is replaced — the freshest
-  # evaluation governs.
-  local qf; qf="$(queue_file)"
-  mkdir -p "$STATE_DIR"
-  touch "$qf"
-  local tmp; tmp="$(mktemp)"
-  awk -F'\t' -v b="$1" '$1 != b' "$qf" >"$tmp"
+  # evaluation governs. The charge lands in the
+  # in-process queue; queue_flush writes it out.
+  queue_load
+  local line
   if [ -n "${2:-}" ]; then
-    printf '%s\t%s\t%s\n' "$1" "$2" "${3:-sweep}" >>"$tmp"
+    printf -v line '%s\t%s\t%s' "$1" "$2" "${3:-sweep}"
   else
-    echo "$1" >>"$tmp"
+    line="$1"
   fi
-  mv "$tmp" "$qf"
+  if [ -n "${queue_charges[$1]:-}" ]; then
+    local -a kept=()
+    local ob
+    for ob in "${queue_order[@]:-}"; do
+      [ -n "$ob" ] && [ "$ob" != "$1" ] && kept+=("$ob")
+    done
+    queue_order=()
+    for ob in "${kept[@]:-}"; do
+      [ -n "$ob" ] && queue_order+=("$ob")
+    done
+  fi
+  queue_charges["$1"]="$line"
+  queue_order+=("$1")
+  queue_dirty=1
 }
 
 # The push target for origin deletions: the origin URL with
@@ -296,10 +355,11 @@ trim_local_branch() {
 }
 
 drain_queue() {
+  queue_flush
   local qf; qf="$(queue_file)"
   [ -f "$qf" ] && [ -s "$qf" ] || return 0
   local url; url="$(push_url)"
-  if [ -z "$url" ]; then : >"$qf"; return 0; fi
+  if [ -z "$url" ]; then : >"$qf"; queue_invalidate; return 0; fi
   local keep; keep="$(mktemp)"
   # One charge per branch: the first standing line for
   # a branch governs; later lines for the same branch
@@ -317,7 +377,13 @@ drain_queue() {
     q_seen["$qb"]=1
     q_lines+=("$ql")
   done <"$qf"
-  local line b sha class rest live out rc out2 vb vbase contained
+  local line b sha class rest live vb vbase contained
+  # One remote census for the whole drain (F-05):
+  # a single ls-remote --heads fills the tip map,
+  # loaded lazily at the first guarded charge.
+  local -A remote_tips=()
+  local remote_state=""
+  local remote_out remote_rc rsha rref
   for line in "${q_lines[@]:-}"; do
     [ -z "$line" ] && continue
     b="${line%%$'\t'*}"; rest="${line#*$'\t'}"
@@ -356,22 +422,34 @@ drain_queue() {
       continue
     fi
 
-    out="$(timeout 60 $GIT -C "$main_dir" ls-remote --heads "$url" "refs/heads/$b" 2>/dev/null)"; rc=$?
-    if [ "$rc" -ne 0 ]; then
+    if [ -z "$remote_state" ]; then
+      remote_out="$(timeout 60 $GIT -C "$main_dir" ls-remote --heads "$url" 2>/dev/null)"; remote_rc=$?
+      if [ "$remote_rc" -ne 0 ]; then
+        remote_state=failed
+      else
+        remote_state=ok
+        while IFS=$'\t' read -r rsha rref; do
+          case "$rref" in
+            refs/heads/*) remote_tips["${rref#refs/heads/}"]="$rsha" ;;
+          esac
+        done <<<"$remote_out"
+      fi
+    fi
+    if [ "$remote_state" = "failed" ]; then
       echo "$line" >>"$keep"
       echo "BRANCH-REMOTE-FAIL repo=$slug branch=$b reason=origin-unreachable" >>"$RESULT_FILE"
       echo "act=branch-remote-fail repo=$slug branch=$b reason=origin-unreachable epoch=$NOW" >>"$LEDGER_FILE"
       partial=3
       continue
     fi
-    if [ -z "$out" ]; then
+    live="${remote_tips[$b]:-}"
+    if [ -z "$live" ]; then
       # already gone on origin: the local tracking ref
       # is stale by the same proof — drop it, so the
       # pass's own recounts read the remote's truth
       $GIT -C "$main_dir" update-ref -d "refs/remotes/origin/$b" 2>/dev/null
       continue
     fi
-    live="${out%%[[:space:]]*}"
     # Every guarded charge, whatever its class,
     # re-verifies on tip movement (extended to cap
     # charges by the guarded-charge cure, 2026-12-06:
@@ -385,12 +463,9 @@ drain_queue() {
           # delete on a stale verdict (2026-11-23).
           vb="refs/trim-drain/$b"; vbase="refs/trim-drain/$base_branch"
           if ! timeout 120 $GIT -C "$main_dir" fetch --quiet "$url" "+refs/heads/$b:$vb" "+refs/heads/$base_branch:$vbase" >/dev/null 2>&1; then
-            # a ref that vanished mid-drain is simply
-            # gone; anything else is an unreachable
-            # origin at re-verification: keep the
-            # charge, mark the pass partial
-            out2="$(timeout 60 $GIT -C "$main_dir" ls-remote --heads "$url" "refs/heads/$b" 2>/dev/null)"
-            [ -z "$out2" ] && continue
+            # The branch stood in this drain's census,
+            # so it is not gone: keep the charge and
+            # mark the pass partial.
             echo "$line" >>"$keep"
             echo "BRANCH-REMOTE-FAIL repo=$slug branch=$b reason=origin-unreachable" >>"$RESULT_FILE"
             echo "act=branch-remote-fail repo=$slug branch=$b reason=origin-unreachable epoch=$NOW" >>"$LEDGER_FILE"
@@ -427,6 +502,7 @@ drain_queue() {
     fi
   done
   mv "$keep" "$qf"
+  queue_invalidate
 }
 
 # Branch sweep (header points 6 and 7): census every
@@ -655,7 +731,7 @@ branch_sweep_store() {
 # census path set, so it executes after the census
 # below; declared here with the helpers.
 seed_branch_queue() {
-  local mf b mp mh adir src
+  local mf b mp mh adir src mk mval
   for mf in "$ARCHIVE_ROOT"/*/"${slug}__"*/manifest.txt "$ARCHIVE_ROOT"/*/"${slug}__"*.manifest.txt; do
     [ -f "$mf" ] || continue
     case "$mf" in
@@ -663,9 +739,18 @@ seed_branch_queue() {
       *) adir="$(dirname "$mf")" ;;
     esac
     [ -d "$adir" ] && continue  # archive stands: rescue window open
-    b="$(sed -n 's/^branch=//p' "$mf" | head -1)"
-    mp="$(sed -n 's/^path=//p' "$mf" | head -1)"
-    mh="$(sed -n 's/^head=//p' "$mf" | head -1)"
+    # The manifest's three keys in one builtin
+    # pass (F-05): the first standing line for
+    # each key governs.
+    b=""; mp=""; mh=""
+    local seen_b=0 seen_p=0 seen_h=0
+    while IFS='=' read -r mk mval || [ -n "$mk" ]; do
+      case "$mk" in
+        branch) [ "$seen_b" -eq 0 ] && { b="$mval"; seen_b=1; } ;;
+        path) [ "$seen_p" -eq 0 ] && { mp="$mval"; seen_p=1; } ;;
+        head) [ "$seen_h" -eq 0 ] && { mh="$mval"; seen_h=1; } ;;
+      esac
+    done <"$mf"
     case "$b" in ""|DETACHED) continue ;; esac
     # a principal branch is never charged (2026-11-23
     # cure) — the principal union set (is_principal:
