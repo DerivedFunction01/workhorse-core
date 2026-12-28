@@ -49,6 +49,11 @@ sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
 PKG = "runner_batchc_unit"
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 SHA = "a" * 40
 
 
@@ -96,6 +101,11 @@ class FakeAdapter:
         return {"bytes": len(data)}
 
 
+def _store(tmp_path):
+    return sys.modules[f"{PKG}.records_store"].Store(
+        tmp_path / "results" / "runs.db")
+
+
 def _load(tmp_path, branch_ctx=None, seed_ctx=None):
     """The Batch C leaves under a stub package: foundation
     rooted at the tmp repo, a stub launch leaf carrying
@@ -108,6 +118,7 @@ def _load(tmp_path, branch_ctx=None, seed_ctx=None):
     foundation = types.ModuleType(f"{PKG}.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = tmp_path / "results" / "runs"
+    foundation.RUNS_DB = tmp_path / "results" / "runs.db"
     foundation.JOBS = tmp_path / "adapters" / "colab" / "jobs"
     foundation.LOCAL_JOBS = tmp_path / "adapters" / "local" / "jobs"
     foundation.VENUE = "colab"
@@ -222,7 +233,7 @@ def test_finalize_pulls_declared_outputs_in_the_colab_shapes(tmp_path, monkeypat
     # it rides is untouched.
     assert rec["missing_outputs"] == ["table.csv"]
     assert rec["state"] == "complete"
-    saved = json.loads((tmp_path / "results" / "runs" / f"{rec['run_id']}.json").read_text())
+    saved = _store(tmp_path).read(rec["run_id"])
     assert saved["missing_outputs"] == ["table.csv"]
 
 
@@ -375,7 +386,7 @@ def test_finalize_lands_a_binary_output_sha_identical(tmp_path, monkeypatch):
     }]
     assert "missing_outputs" not in rec
     assert "last_pull_error" not in rec
-    saved = json.loads((tmp_path / "results" / "runs" / f"{rec['run_id']}.json").read_text())
+    saved = _store(tmp_path).read(rec["run_id"])
     assert saved["pulled"] == rec["pulled"]
 
 
@@ -428,7 +439,7 @@ def test_finalize_stamps_a_failed_landing_on_the_record_face(tmp_path, monkeypat
     assert "no space left on device" in rec["pull_failures"]["bad.bin"]
     assert "bad.bin" in rec["last_pull_error"]
     assert rec["state"] == "complete"
-    saved = json.loads((tmp_path / "results" / "runs" / f"{rec['run_id']}.json").read_text())
+    saved = _store(tmp_path).read(rec["run_id"])
     assert saved["missing_outputs"] == ["bad.bin"]
     assert "no space left on device" in saved["pull_failures"]["bad.bin"]
 
@@ -452,7 +463,7 @@ def test_finalize_stamps_a_leg_failure_and_still_accounts(tmp_path, monkeypatch)
     assert "adapter exploded" in rec["last_pull_error"]
     assert rec["missing_outputs"] == ["result.json"]
     assert "pulled" not in rec
-    saved = json.loads((tmp_path / "results" / "runs" / f"{rec['run_id']}.json").read_text())
+    saved = _store(tmp_path).read(rec["run_id"])
     assert "adapter exploded" in saved["last_pull_error"]
     assert saved["missing_outputs"] == ["result.json"]
 
@@ -490,7 +501,7 @@ def test_checkpoint_pull_stamps_a_failed_landing_on_the_record(tmp_path, monkeyp
     assert leaves["local_pull"].checkpoint_pull(rec, {"host": "m"}, seams) is True
     assert "pulled" not in rec
     assert "channel write refused" in rec["pull_failures"]["partial.tar.gz"]
-    saved = json.loads((tmp_path / "results" / "runs" / f"{rec['run_id']}.json").read_text())
+    saved = _store(tmp_path).read(rec["run_id"])
     assert "channel write refused" in saved["pull_failures"]["partial.tar.gz"]
     assert "pulled" not in saved
 

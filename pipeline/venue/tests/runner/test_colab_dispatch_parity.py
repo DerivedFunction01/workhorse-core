@@ -57,9 +57,16 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import evict_package, load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 STARTED = "2026-12-01T07:18:21+00:00"
 SESSION = "b2-session"
 JOB = "b2-job"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 def _epoch(value):
@@ -133,6 +140,7 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     foundation = types.ModuleType("runner_b2_unit.foundation")
     foundation.REPO = repo_root
     foundation.RUNS = repo_root / "results" / "runs"
+    foundation.RUNS_DB = repo_root / "results" / "runs.db"
     foundation.JOBS = repo_root / "adapters" / "colab" / "jobs"
     foundation.LOCAL_JOBS = repo_root / "adapters" / "local" / "jobs"
     foundation.TOKEN = repo_root / "token"
@@ -224,10 +232,15 @@ def _fresh() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _store(repo_root: Path):
+    return sys.modules["runner_b2_unit.records_store"].Store(
+        repo_root / "results" / "runs.db")
+
+
 def _only_record(repo_root: Path) -> dict:
-    files = list((repo_root / "results" / "runs").glob("*.json"))
-    assert len(files) == 1, files
-    return json.loads(files[0].read_text())
+    records = list(_store(repo_root).iter_all())
+    assert len(records) == 1, records
+    return records[0]
 
 
 def _launch(tmp_path, monkeypatch, execute_calls):
@@ -459,7 +472,7 @@ def _plant_held_record(repo_root: Path, run_id: str, *, target=SESSION, state_ke
            "state": "held", "started_at": STARTED, "resumed": False,
            "venue": "colab", "caller": "test-caller", "session": None,
            "hold": hold}
-    (runs / f"{run_id}.json").write_text(json.dumps(rec))
+    _store(runs.parents[1]).append_with_outbox(rec)
     return rec
 
 
@@ -577,10 +590,10 @@ def test_nonheld_record_under_the_daemon_child_form_follows_the_resume_path(tmp_
     run_id = f"{JOB}-20261201T071821Z"
     runs = repo_root / "results" / "runs"
     runs.mkdir(parents=True, exist_ok=True)
-    (runs / f"{run_id}.json").write_text(json.dumps(
+    _store(repo_root).append_with_outbox(
         {"run_id": run_id, "job": JOB, "shape": "cpu-highram",
          "state": "starting", "started_at": STARTED, "resumed": False,
-         "venue": "colab", "caller": "test-caller"}))
+         "venue": "colab", "caller": "test-caller"})
     monkeypatch.setenv("VENUE_RUN_DAEMON_CHILD", "1")
     monkeypatch.setenv("VENUE_RUN_ID", run_id)
     rc = dispatch.launch([JOB, "--resume", run_id])
@@ -600,9 +613,9 @@ def test_daemonize_resume_parent_refuses_a_record_that_does_not_stand_held(tmp_p
     run_id = f"{JOB}-20261201T071821Z"
     runs = repo_root / "results" / "runs"
     runs.mkdir(parents=True, exist_ok=True)
-    (runs / f"{run_id}.json").write_text(json.dumps(
+    _store(repo_root).append_with_outbox(
         {"run_id": run_id, "job": JOB, "state": "starting",
-         "started_at": STARTED}))
+         "started_at": STARTED})
     rc = dispatch.launch([JOB, "--resume", run_id, "--daemonize"])
     assert rc == 2
     assert "not held" in capsys.readouterr().err
