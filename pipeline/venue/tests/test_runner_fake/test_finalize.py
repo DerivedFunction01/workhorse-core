@@ -268,7 +268,7 @@ def test_finalize_names_an_output_that_sits_at_the_cwd_root(tmp_path):
     consumer runs lost or hand-recovered verdicts to the
     named-never-pulled shape before the collection landed."""
     env = runner_env(tmp_path)
-    install_stray_job(env, "stray")
+    install_stray_job(env, "stray", results_route="pull")
     r = subprocess.run([sys.executable, str(run_bin(env)), "stray"], capture_output=True, text=True, env=env, timeout=300)
     assert r.returncode == 0, r.stdout + r.stderr
     out = json.loads(r.stdout)
@@ -289,12 +289,15 @@ def test_finalize_names_an_output_that_sits_at_the_cwd_root(tmp_path):
     assert (results / "stray.txt").read_text() == "stray\n"
 
 
-def install_stale_stray_job(env, name):
+def install_stale_stray_job(env, name, results_route=None):
     """A bare job whose payload back-dates its cwd-root output
     by an hour — the shape of an earlier run's leftover sitting
     at the root when a later run declares the same name."""
     root = Path(env["TEST_REPO_ROOT"])
-    job_dir = root / "adapters" / "colab" / "jobs" / name
+    jobs_dir = root / "adapters" / "colab" / "jobs"
+    if jobs_dir.is_symlink():
+        jobs_dir.unlink()
+    job_dir = jobs_dir / name
     job_dir.mkdir(parents=True, exist_ok=True)
     (job_dir / "payload.py").write_text(
         "import argparse, os, sys, time\n"
@@ -312,6 +315,8 @@ def install_stale_stray_job(env, name):
         "sys.exit(0)\n"
     )
     manifest = {"name": name, "script": f"adapters/colab/jobs/{name}/payload.py", "args": [], "outputs": ["present.txt", "stray.txt"], "shape": "cpu-highram", "checkpoint_pull_seconds": 1, "timeout": 180, "footprint": {"workers": 1}}
+    if results_route:
+        manifest["results"] = {"route": results_route}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     return job_dir
 
@@ -324,7 +329,7 @@ def test_finalize_names_but_never_collects_a_stale_root_output(tmp_path):
     output. An unguarded collect would certify a prior run's
     artifact as this run's result."""
     env = runner_env(tmp_path)
-    install_stale_stray_job(env, "stalestray")
+    install_stale_stray_job(env, "stalestray", results_route="pull")
     r = subprocess.run([sys.executable, str(run_bin(env)), "stalestray"], capture_output=True, text=True, env=env, timeout=300)
     assert r.returncode == 0, r.stdout + r.stderr
     out = json.loads(r.stdout)
@@ -380,7 +385,7 @@ def test_finalize_flags_a_root_output_contended_by_a_live_co_tenant(tmp_path):
     output-name warning naming the first run."""
     env = runner_env(tmp_path)
     install_sleepy_stray_job(env, "lanea")
-    install_stray_job(env, "laneb")
+    install_stray_job(env, "laneb", results_route="pull")
     ra = subprocess.run([sys.executable, str(run_bin(env)), "lanea", "--detach"], capture_output=True, text=True, env=env, timeout=300)
     assert ra.returncode == 0, ra.stdout + ra.stderr
     lanea_run = json.loads(ra.stdout)["run_id"]
@@ -418,7 +423,7 @@ def test_finalize_collects_despite_a_dead_co_tenant_with_no_finished_stamp(tmp_p
     from datetime import datetime, timezone
 
     env = runner_env(tmp_path)
-    install_stray_job(env, "retrylane")
+    install_stray_job(env, "retrylane", results_route="pull")
     r1 = subprocess.run([sys.executable, str(run_bin(env)), "retrylane"], capture_output=True, text=True, env=env, timeout=300)
     assert r1.returncode == 0, r1.stdout + r1.stderr
     first_run = json.loads(r1.stdout)["run_id"]
@@ -484,7 +489,7 @@ def test_launch_overlap_check_tolerates_mapped_manifest_outputs(tmp_path):
     still flags the root file contended."""
     env = runner_env(tmp_path)
     install_sleepy_mapped_job(env, "lanem")
-    install_stray_job(env, "laneb")
+    install_stray_job(env, "laneb", results_route="pull")
     ra = subprocess.run([sys.executable, str(run_bin(env)), "lanem", "--detach"], capture_output=True, text=True, env=env, timeout=300)
     assert ra.returncode == 0, ra.stdout + ra.stderr
     lanem_run = json.loads(ra.stdout)["run_id"]

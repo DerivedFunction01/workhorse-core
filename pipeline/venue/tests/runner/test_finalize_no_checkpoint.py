@@ -245,3 +245,50 @@ def test_checkpoint_present_path_unchanged(tmp_path):
     assert rec["results"]["commit"] == tip
     assert rec["results"]["push"]["ok"] is True
     assert "checkpoint" not in rec["results"]
+
+
+def test_completion_without_a_push_verdict_holds_for_the_push(tmp_path):
+    """The race (defect 1): the payload's completion
+    stands (checkpoint exit_code 0) but the wrapper's
+    push has not landed and no verdict stands — the
+    finalize holds in the collection form instead of
+    convicting the push; once the push lands and its
+    verdict stands, the next finalize closes complete."""
+    mods = load_pkg(tmp_path)
+    origin = _bare_origin(tmp_path)
+    rec = _stamped_rec(origin, RUN_ID)
+    state = {"checkpoint": {"exit_code": 0}, "exit_stamp": None, "results_push": None}
+    rc, result = mods["results_verify"].finalize_results_branch(rec, {"outputs": ["counts.json"]}, "sess", "job-out-x", state, "")
+    assert rc == 3
+    assert result["state"] == "collecting"
+    assert rec["state"] == "polling"
+    assert rec["collection_pending"] == ["counts.json"]
+    assert "push_pending" in rec["results"]
+    tip = _push_run(tmp_path, origin, RUN_ID, FILES)
+    state2 = {"checkpoint": {"exit_code": 0}, "exit_stamp": 0, "results_push": {"ok": True, "branch": BRANCH}}
+    rc, result = mods["results_verify"].finalize_results_branch(rec, {"outputs": ["counts.json"]}, "sess", "job-out-x", state2, "")
+    assert rc == 0
+    assert result["state"] == "complete"
+    assert rec["results"]["commit"] == tip
+    assert "push_pending" not in rec["results"]
+    assert "collection_pending" not in rec
+
+
+def test_declared_output_the_payload_never_wrote_is_missing_not_push_failed(tmp_path):
+    """The shortfall partition: the push landed and
+    its verdict reads ok, carrying one of two declared
+    outputs — the unwritten one is the payload's
+    shortfall, named in missing_outputs on a complete
+    close (the pull form's accounting), never a
+    results-push-failed conviction."""
+    mods = load_pkg(tmp_path)
+    origin = _bare_origin(tmp_path)
+    _push_run(tmp_path, origin, RUN_ID, FILES)
+    rec = _stamped_rec(origin, RUN_ID)
+    state = {"checkpoint": {"exit_code": 0}, "exit_stamp": 0, "results_push": {"ok": True, "branch": BRANCH}}
+    rc, result = mods["results_verify"].finalize_results_branch(rec, {"outputs": ["counts.json", "absent.txt"]}, "sess", "job-out-x", state, "")
+    assert rc == 0
+    assert result["state"] == "complete"
+    assert result["missing_outputs"] == ["absent.txt"]
+    assert rec["missing_outputs"] == ["absent.txt"]
+    assert [e["path"] for e in result["pulled"]] == ["counts.json"]

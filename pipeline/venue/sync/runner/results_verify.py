@@ -242,14 +242,16 @@ def verify_results(rec, declared) -> dict:
             if landed.stat().st_size != entry.get("bytes") or _sha256(landed) != entry.get("sha256"):
                 return {"outcome": "push-failed", "error": f"output {entry['path']} on the branch fails its manifest verification (size or SHA-256)"}
             by_path[entry["path"]] = {"path": entry["path"], "bytes": entry["bytes"], "sha256": entry["sha256"], "route": "branch"}
+        # A declared output absent from the manifest is
+        # the payload's shortfall, not the push's (the
+        # publisher skips unwritten names, reports ok).
         missing = [name for name in declared if name not in by_path]
-        if missing:
-            return {"outcome": "push-failed", "error": f"declared outputs missing from the branch results: {', '.join(missing)}"}
+        present = [name for name in declared if name in by_path]
         if _denylist_leg_binds(stamp):
-            deny_err = payload_denylist_error([(name, (scratch / run_id / name).read_bytes()) for name in declared], REPO)
+            deny_err = payload_denylist_error([(name, (scratch / run_id / name).read_bytes()) for name in present], REPO)
             if deny_err is not None:
                 return {"outcome": "push-failed", "error": deny_err}
-        return {"outcome": "verified", "commit": tip, "files": [by_path[name] for name in declared]}
+        return {"outcome": "verified", "commit": tip, "files": [by_path[name] for name in present], "missing": missing}
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
 
@@ -348,6 +350,15 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
         mark_terminal(rec, "failed", finished_at=now(), error=f"results-push-failed: {cause}", pulled=[], usage_before=usage_before, usage_after=usage_after)
         return 1, {"run_id": rec["run_id"], "state": "failed", "error": rec["error"], "pulled": [], "results_push": verdict}
     outcome = verify_results(rec, declared)
+    if outcome["outcome"] == "push-failed" and not isinstance(verdict, dict) and exit_code is not None and hold:
+        # The payload's completion stands (its exit
+        # code) but no push verdict does: the push is
+        # still in flight, so the hold bounds it.
+        rec["collection_pending"] = declared
+        rec.setdefault("collection_since", now())
+        stamp["push_pending"] = outcome["error"]
+        save_collector_evidence(rec, rec.get("caller"))
+        return 3, {"run_id": rec["run_id"], "state": "collecting", "collection_pending": declared, "pulled": []}
     if outcome["outcome"] == "push-failed":
         mark_terminal(rec, "failed", finished_at=now(), error=f"results-push-failed: {outcome['error']}", pulled=[], usage_before=usage_before, usage_after=usage_after)
         return 1, {"run_id": rec["run_id"], "state": "failed", "error": rec["error"], "pulled": []}
@@ -363,10 +374,17 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
         mark_terminal(rec, "complete", finished_at=now(), pulled=[], usage_before=usage_before, usage_after=usage_after)
         return 0, {"run_id": rec["run_id"], "state": "complete", "pulled": [], "collection_failed": declared}
     stamp.update(commit=outcome["commit"], verified_at=now(), path=rec["run_id"])
+    stamp.pop("push_pending", None)
     if not isinstance(verdict, dict):
         stamp["push"] = {"ok": True, "source": "origin-verification"}
     rec.pop("collection_pending", None)
     rec.pop("collection_since", None)
     pulled = outcome["files"]
+    missing = outcome.get("missing") or []
+    if missing:
+        rec["missing_outputs"] = missing
     mark_terminal(rec, "complete", finished_at=now(), pulled=pulled, usage_before=usage_before, usage_after=usage_after)
-    return 0, {"run_id": rec["run_id"], "state": "complete", "pulled": pulled, "results": {"branch": stamp.get("branch"), "commit": outcome["commit"], "path": rec["run_id"]}}
+    result = {"run_id": rec["run_id"], "state": "complete", "pulled": pulled, "results": {"branch": stamp.get("branch"), "commit": outcome["commit"], "path": rec["run_id"]}}
+    if missing:
+        result["missing_outputs"] = missing
+    return 0, result
