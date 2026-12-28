@@ -188,13 +188,18 @@ def deliver_script(responses: dict, ferry_out: str = FERRY_OUT_REMOTE, ferry_in:
 
 
 def _exec_script(colab, repo: Path, session: str, script_text: str, tag: str) -> dict:
-    script = repo / "var" / f"harness-relay-{tag}.py"
+    # Per-session, per-PID staging path: two relays serving
+    # different sessions (or processes) never share a file.
+    script = repo / "var" / f"harness-relay-{session}-{os.getpid()}-{tag}.py"
     script.parent.mkdir(parents=True, exist_ok=True)
     script.write_text(script_text)
     r = colab("exec", "-s", session, "--timeout", str(RELAY_TIMEOUT_S), "-f", str(script), timeout=RELAY_TIMEOUT_S + 30)
     if r.returncode != 0:
         raise RuntimeError(f"relay exec ({tag}) failed rc={r.returncode}: {(r.stderr or r.stdout or '')[-200:]}")
-    return json.loads((r.stdout or "").strip().splitlines()[-1])
+    lines = (r.stdout or "").strip().splitlines()
+    if not lines:
+        raise RuntimeError(f"relay exec ({tag}) returned no output: {(r.stderr or '')[-200:]}")
+    return json.loads(lines[-1])
 
 
 def relay_cycle(colab, repo: Path, session: str, service_url=SERVICE_URL, log=None) -> dict:
@@ -263,7 +268,12 @@ def relay_until(colab, repo: Path, session: str, done, service_url=SERVICE_URL, 
     loop runs reconcile-only (the holder serves the ferry) and
     says so in its totals. Returns the totals."""
     totals = {"cycles": 0, "served": 0, "errors": 0}
-    deadline = time.time() + max_s
+    # The poll interval carries a floor: a zero or negative
+    # interval would spin the channel exec (or raise in sleep).
+    interval_s = max(0.5, interval_s)
+    # The deadline rides the monotonic clock, immune to
+    # wall-clock jumps, and is checked before each cycle.
+    deadline = time.monotonic() + max_s
     lock_ctx = relay_lock(repo, session)
     try:
         lock_ctx.__enter__()
@@ -273,6 +283,9 @@ def relay_until(colab, repo: Path, session: str, done, service_url=SERVICE_URL, 
         totals["relay_external"] = True
     try:
         while True:
+            if time.monotonic() >= deadline:
+                totals["timed_out"] = True
+                return totals
             if lock_ctx is not None:
                 try:
                     cycle = relay_cycle(colab, repo, session, service_url, log=log)
@@ -289,10 +302,11 @@ def relay_until(colab, repo: Path, session: str, done, service_url=SERVICE_URL, 
                 reconcile()
             if done():
                 return totals
-            if time.time() > deadline:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 totals["timed_out"] = True
                 return totals
-            time.sleep(interval_s)
+            time.sleep(min(interval_s, remaining))
     finally:
         if lock_ctx is not None:
             lock_ctx.__exit__(None, None, None)

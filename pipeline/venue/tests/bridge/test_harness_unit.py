@@ -324,6 +324,128 @@ def test_relay_until_survives_failed_cycles(stub_service, tmp_path):
     assert totals["served"] == 1
 
 
+class _FakeClock:
+    """A stand-in for harness's time module: monotonic()
+    advances only through recorded sleep() calls, and the
+    wall clock time() reports a fixed unrelated value."""
+
+    def __init__(self):
+        self.now = 1000.0
+        self.sleeps = []
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+    def time(self):
+        return 0.0
+
+
+def _empty_colab(*argv, **_kw):
+    return subprocess.CompletedProcess(
+        argv, 0, json.dumps({"requests": {}}), "")
+
+
+def _done_on(n):
+    checks = {"n": 0}
+
+    def done():
+        checks["n"] += 1
+        return checks["n"] >= n
+
+    return done
+
+
+def test_relay_until_floors_a_zero_interval(tmp_path, monkeypatch):
+    """interval_s=0 must not spin the channel exec: the poll
+    interval floors at 0.5s (F-08)."""
+    clock = _FakeClock()
+    monkeypatch.setattr(harness, "time", clock)
+    totals = harness.relay_until(
+        _empty_colab, tmp_path, "sess-zero", _done_on(3), interval_s=0)
+    assert totals["cycles"] == 3
+    assert clock.sleeps == [0.5, 0.5]
+
+
+def test_relay_until_floors_a_negative_interval(tmp_path, monkeypatch):
+    """A negative interval raises ValueError in time.sleep;
+    the floor turns it into the same 0.5s poll (F-08)."""
+    clock = _FakeClock()
+    monkeypatch.setattr(harness, "time", clock)
+    totals = harness.relay_until(
+        _empty_colab, tmp_path, "sess-neg", _done_on(2), interval_s=-2)
+    assert totals["cycles"] == 2
+    assert clock.sleeps == [0.5]
+
+
+def test_relay_until_deadline_ignores_wall_clock_jumps(tmp_path, monkeypatch):
+    """The deadline rides time.monotonic(): a wall clock
+    reporting the far future must not end the relay early,
+    and the sleep is clamped to the remaining bound (F-08)."""
+    clock = _FakeClock()
+    clock.time = lambda: 10**12
+    monkeypatch.setattr(harness, "time", clock)
+    totals = harness.relay_until(
+        _empty_colab, tmp_path, "sess-jump", lambda: False,
+        interval_s=5, max_s=1.0)
+    assert totals["timed_out"] is True
+    assert clock.sleeps == [1.0]
+
+
+def test_exec_script_guards_empty_stdout(tmp_path):
+    """An exec that answers with no stdout at all is a relay
+    failure in the relay's own shape, never an IndexError
+    from splitlines()[-1] (F-08)."""
+
+    def silent_colab(*argv, **_kw):
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    with pytest.raises(RuntimeError, match="no output"):
+        harness._exec_script(silent_colab, tmp_path, "sess", "print(1)", "read")
+
+
+def test_concurrent_relays_stage_distinct_scripts(tmp_path):
+    """Two relays on different sessions in flight at once
+    stage their exec scripts at distinct per-session,
+    per-PID paths — neither overwrites the other's payload
+    mid-exec (F-08)."""
+    staged = {}
+    barrier = threading.Barrier(2)
+
+    def recording_colab(*argv, **_kw):
+        session = argv[argv.index("-s") + 1]
+        staged.setdefault(session, []).append(Path(argv[-1]).name)
+        barrier.wait(timeout=30)
+        return subprocess.CompletedProcess(
+            argv, 0, json.dumps({"requests": {}}), "")
+
+    failures = {}
+
+    def run(session):
+        try:
+            harness.relay_until(
+                recording_colab, tmp_path, session, lambda: True)
+        except Exception as exc:  # noqa: BLE001 - asserted below
+            failures[session] = exc
+
+    threads = [threading.Thread(target=run, args=(name,))
+               for name in ("sess-a", "sess-b")]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    assert failures == {}
+    assert staged["sess-a"] and staged["sess-b"]
+    assert not set(staged["sess-a"]) & set(staged["sess-b"])
+    for session, names in staged.items():
+        for name in names:
+            assert session in name
+            assert str(os.getpid()) in name
+
+
 def test_bootstrap_launch_survives_pipe_holding_descendants(tmp_path):
     """The runner's detached launch leaves a background poller
     holding the launch's stdout; a captured pipe would keep the
