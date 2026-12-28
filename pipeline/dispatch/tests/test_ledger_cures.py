@@ -207,5 +207,58 @@ class ConstructorConversionTests(unittest.TestCase):
             con.close()
 
 
+class NoLimitQueryTests(unittest.TestCase):
+    """F-18: no-limit query and export_lines results
+    equal the standing whole-history forms."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        cls.ledger = Ledger(cls.tmp)
+        base = datetime(2026, 11, 16, tzinfo=UTC)
+        cls.seeded = []
+        for seq in range(2500):
+            rec = {"ts": (base + timedelta(seconds=seq)).isoformat(),
+                   "kind": "run", "job_id": "job-a", "seq": seq}
+            cls.seeded.append(rec)
+            cls.ledger._insert(rec)
+            if seq % 500 == 0:
+                cls.ledger._insert(
+                    {"ts": (base + timedelta(seconds=seq)).isoformat(),
+                     "kind": "ping", "job_id": "job-b", "seq": seq})
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+        cls.ledger.close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_no_limit_query_pages_past_one_page(self):
+        newest = self.ledger.query(job_id="job-a")
+        self.assertEqual(newest, list(reversed(self.seeded)))
+        oldest = self.ledger.query(job_id="job-a", newest_first=False)
+        self.assertEqual(oldest, self.seeded)
+
+    def test_no_limit_query_with_kinds(self):
+        pings = self.ledger.query(kinds=["ping"], newest_first=False)
+        self.assertEqual([rec["seq"] for rec in pings],
+                         [0, 500, 1000, 1500, 2000])
+
+    def test_limited_query_unchanged(self):
+        self.assertEqual(self.ledger.query(job_id="job-a", limit=3),
+                         list(reversed(self.seeded))[:3])
+
+    def test_export_lines_equal_the_streamed_export(self):
+        lines = self.ledger.export_lines(job_id="job-a")
+        self.assertEqual(lines, [ledger_mod.canonical_line(rec)
+                                 for rec in self.seeded])
+        out = os.path.join(self.tmp, "export.jsonl")
+        result = self.ledger.export_to(out, job_id="job-a")
+        with open(out, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(),
+                             "".join(line + "\n" for line in lines))
+        self.assertEqual(result["rows"], len(self.seeded))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -228,10 +228,41 @@ class Ledger:
                 yield text
             offset += len(rows)
 
+    def _query_texts(self, job_id=None, kinds=None,
+                     newest_first=True, page=1000):
+        """Yield record texts matching the query filters,
+        one bounded page at a time (LIMIT/OFFSET) — the
+        no-limit query form's engine, so an unbounded
+        result set is never one fetchall."""
+        offset = 0
+        while True:
+            sql = "SELECT record FROM events"
+            clauses, params = [], []
+            if job_id is not None:
+                clauses.append("job_id = ?")
+                params.append(job_id)
+            if kinds:
+                clauses.append("kind IN (%s)" % ",".join("?" * len(kinds)))
+                params.extend(kinds)
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY id " + ("DESC" if newest_first else "ASC")
+            sql += " LIMIT ? OFFSET ?"
+            params += [page, offset]
+            rows = self._read_connect().execute(sql, params).fetchall()
+            if not rows:
+                return
+            for (text,) in rows:
+                yield text
+            offset += len(rows)
+
     def read_all(self):
         return [json.loads(text) for text in self._record_texts()]
 
     def query(self, job_id=None, kinds=None, limit=None, newest_first=True):
+        if limit is None:
+            return [json.loads(text) for text in self._query_texts(
+                job_id=job_id, kinds=kinds, newest_first=newest_first)]
         sql = "SELECT record FROM events"
         clauses, params = [], []
         if job_id is not None:
@@ -243,9 +274,8 @@ class Ledger:
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
         sql += " ORDER BY id " + ("DESC" if newest_first else "ASC")
-        if limit:
-            sql += " LIMIT ?"
-            params.append(limit)
+        sql += " LIMIT ?"
+        params.append(limit)
         rows = self._read_connect().execute(sql, params).fetchall()
         return [json.loads(row[0]) for row in rows]
 
@@ -382,9 +412,11 @@ class Ledger:
 
     def export_lines(self, job_id=None):
         """Canonical JSONL lines (the historical ledger format),
-        oldest first — one job, or all when job_id is None."""
-        return [canonical_line(rec)
-                for rec in self.query(job_id=job_id, newest_first=False)]
+        oldest first — one job, or all when job_id is None.
+        Rides the paged text iterator like export_to, so a
+        job's whole history is never one materialized query."""
+        return [canonical_line(json.loads(text))
+                for text in self._record_texts(job_id=job_id)]
 
     def export_to(self, out_path, job_id=None):
         """Stream the export row by row — canonical line,

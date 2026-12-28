@@ -369,11 +369,6 @@
      "shape": "json-glob-parse"
     },
     {
-     "kind": "F-18 \u2014 ledger query without a limit composes no LIMIT and export_lines materializes a job's whole history; the same entry covers the paged read and the per-job census, whose LIMITs are composed dynamically and verified bounded, claimed by step 11",
-     "path": "pipeline/dispatch/ledger.py",
-     "shape": "db-full-materialize"
-    },
-    {
      "kind": "F-18 \u2014 register reads materialize the filtered set whole (the succession ready-scan and the register list read); the programmes whole-list read in the same file is verified bounded by the registry's size and covered by this entry, claimed by step 11",
      "path": "pipeline/workrecord/lib/register/items.py",
      "shape": "db-full-materialize"
@@ -560,6 +555,11 @@
     {
      "kind": "Priced: the importer's outbox seq census runs once per store at cutover; the seq list is the migration's own working set",
      "path": "pipeline/venue/sync/runner/records_migrate.py",
+     "shape": "db-full-materialize"
+    },
+    {
+     "kind": "Priced: every execute in the dispatch ledger is LIMIT-bound or rides a paged iterator (the paged read, the no-limit query's paging engine, the limited execute, the per-job census); the bounds are composed in SQL the detector cannot parse, and the specimens seed past the page bound",
+     "path": "pipeline/dispatch/ledger.py",
      "shape": "db-full-materialize"
     }
    ]
