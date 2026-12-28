@@ -93,6 +93,7 @@ class SweepCase(unittest.TestCase):
     def sweep(self, **kw):
         kw.setdefault("held_paths", set())
         kw.setdefault("record_texts", [])
+        kw.setdefault("cmdlines", [])
         return sweep.run([self.root], NOW, **kw)
 
     def test_old_reaped_young_and_boundary_kept(self):
@@ -169,6 +170,41 @@ class SweepCase(unittest.TestCase):
         self.assertEqual((code, lines), (0, []))
         self.assertTrue(os.path.isdir(held_dir))
 
+    def _aged(self, name, age_secs):
+        path = make_dir(self.root, name)
+        stamp = NOW.timestamp() - age_secs
+        os.utime(path, (stamp, stamp))
+        return path
+
+    def test_basetemp_old_reaped_young_kept(self):
+        old = self._aged("bt-par1", 3 * 3600)
+        young = self._aged("bt-live1", 1800)
+        default_form = self._aged("pytest-of-hatch", 3 * 3600)
+        code, lines = self.sweep()
+        self.assertEqual(code, 0)
+        self.assertFalse(os.path.exists(old))
+        self.assertFalse(os.path.exists(default_form))
+        self.assertTrue(os.path.isdir(young))
+        self.assertEqual(len(lines), 2)
+
+    def test_basetemp_lookalikes_untouched(self):
+        kept = [self._aged(name, 3 * 3600)
+                for name in ("bt", "pytest-x", "button")]
+        code, lines = self.sweep()
+        self.assertEqual((code, lines), (0, []))
+        for path in kept:
+            self.assertTrue(os.path.isdir(path), path)
+
+    def test_basetemp_cmdline_held_then_reaped(self):
+        held_dir = self._aged("bt-held1", 3 * 3600)
+        argv = "python -m pytest --basetemp=%s" % held_dir
+        code, lines = self.sweep(cmdlines=[argv])
+        self.assertEqual((code, lines), (0, []))
+        self.assertTrue(os.path.isdir(held_dir))
+        code, lines = self.sweep(cmdlines=[])
+        self.assertEqual(code, 0)
+        self.assertFalse(os.path.exists(held_dir))
+
     def test_unreadable_root_is_loud(self):
         missing = os.path.join(self.tmp, "no-such-root")
         code, lines = sweep.run([missing], NOW, held_paths=set(),
@@ -226,10 +262,28 @@ class ProbeCase(unittest.TestCase):
         self.assertTrue(any(named in t for t in texts))
         self.assertFalse(any(stale in t for t in texts))
         code, lines = sweep.run([self.root], NOW, held_paths=set(),
-                                results_dir=results)
+                                results_dir=results, cmdlines=[])
         self.assertEqual(code, 0)
         self.assertTrue(os.path.isdir(named))
         self.assertFalse(os.path.exists(stale))
+
+    def test_cmdline_probe_reads_fake_proc(self):
+        held_dir = make_dir(self.root, "bt-probe1")
+        stamp = NOW.timestamp() - 3 * 3600
+        os.utime(held_dir, (stamp, stamp))
+        proc = os.path.join(self.tmp, "proc")
+        pid_dir = os.path.join(proc, "5150")
+        os.makedirs(pid_dir)
+        with open(os.path.join(pid_dir, "cmdline"), "wb") as fh:
+            fh.write(b"python\x00-m\x00pytest\x00--basetemp="
+                     + held_dir.encode() + b"\x00")
+        os.makedirs(os.path.join(proc, "self"))
+        texts = sweep.cmdline_mentions(proc)
+        self.assertTrue(any(held_dir in t for t in texts))
+        code, lines = sweep.run([self.root], NOW, proc_root=proc,
+                                held_paths=set(), record_texts=[])
+        self.assertEqual((code, lines), (0, []))
+        self.assertTrue(os.path.isdir(held_dir))
 
 
 if __name__ == "__main__":

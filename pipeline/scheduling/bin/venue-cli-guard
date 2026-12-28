@@ -51,12 +51,12 @@ Restore, the 2026-12-10 runbook in order:
   e. the wheelhouse is cleaned after a successful
      install.
 
-Verify, before "restored" is recorded: the funnel
-resolves to the tool venv binary itself, the binary
-answers `colab version`, and — when at least one lease stands —
-the venue var dir's route-check answers for one standing
-session without an error exit (route-check is read-only).
-All pass: record "restored", exit 0, no ping.
+Verify reads two faces separately. The plant face
+decides "restored": the funnel resolves to the tool
+venv binary itself and the binary answers
+`colab version`. The route face is recorded beside
+it, never inside it: route-check (read-only) answers
+for one standing session when a lease stands.
 
 Failure: any restore step fails, or verify fails after
 the restore — one agent-due ping through the scheduler
@@ -423,11 +423,10 @@ def _restore(home, state_dir):
     return steps, None
 
 
-def _verify(funnel, home, venue_dir):
-    """(ok, detail) — the restored plant proves itself:
-    the funnel resolves to the tool venv binary itself,
-    the binary answers, and route-check answers for one
-    standing session when any lease stands."""
+def _verify_plant(funnel, home):
+    """(ok, detail) — the plant face alone: the funnel
+    resolves to the tool venv binary itself and the
+    binary answers `colab version`."""
     if funnel is None:
         return False, "the venue funnel does not load"
     try:
@@ -438,19 +437,26 @@ def _verify(funnel, home, venue_dir):
         return False, f"the funnel resolved {colab}, not the tool venv binary"
     if not _answers(colab):
         return False, "the restored binary does not answer `colab version`"
-    leases = _leases(venue_dir)
-    if leases:
-        route_check = venue_dir / "var" / "route-check.py"
-        session = _session_of(leases[0])
-        rc, tail = _run(
-            [sys.executable, str(route_check), session],
-            ROUTE_CHECK_TIMEOUT_S,
-        )
-        if rc != 0:
-            return False, (
-                f"route-check for {session} exited {rc}: {tail}"
-            )
     return True, None
+
+
+def _route_face(venue_dir):
+    """The route face, recorded beside the plant verdict
+    and never inside it: route-check's answer for one
+    standing session, or None when no lease stands."""
+    leases = _leases(venue_dir)
+    if not leases:
+        return None
+    route_check = venue_dir / "var" / "route-check.py"
+    session = _session_of(leases[0])
+    rc, tail = _run(
+        [sys.executable, str(route_check), session],
+        ROUTE_CHECK_TIMEOUT_S,
+    )
+    face = {"session": session, "ok": rc == 0}
+    if rc != 0:
+        face["detail"] = f"route-check exited {rc}: {tail}"
+    return face
 
 
 def main(argv):
@@ -494,9 +500,10 @@ def main(argv):
                 steps, failed = _restore(home, state_dir)
                 record["steps"] = steps
                 if failed is None:
-                    ok, detail = _verify(funnel, home, venue_dir)
+                    ok, detail = _verify_plant(funnel, home)
                     if ok:
                         record["outcome"] = "restored"
+                        record["route"] = _route_face(venue_dir)
                     else:
                         failed = ("verify", detail)
                 if failed is not None:

@@ -140,6 +140,52 @@ def formation_stamp(name):
     return stamp.replace(tzinfo=timezone.utc)
 
 
+# Basetemps are the second candidate class: pytest scratch
+# named bt-* (the seats' explicit --basetemp form) or
+# pytest-of-* (the default TMPDIR form). The name carries
+# no stamp, so a basetemp's age is its last write; a live
+# run names its basetemp on its own command line, which
+# is the class's hold (cmdline_mentions below).
+_BASETEMP_RE = re.compile(r"^(?:bt-.+|pytest-of-.+)$")
+
+
+def _candidate_stamp(name, path):
+    """The candidate's age stamp: the formation name's
+    stamp, else a basetemp's directory mtime, else None
+    (no proven provenance — never a candidate)."""
+    stamp = formation_stamp(name)
+    if stamp is not None:
+        return stamp
+    if not _BASETEMP_RE.match(name):
+        return None
+    try:
+        mtime = os.stat(path).st_mtime
+    except OSError:
+        return None
+    return datetime.fromtimestamp(mtime, tz=timezone.utc)
+
+
+def cmdline_mentions(proc_root):
+    """Every live process's argv text, NULs kept: the
+    basetemp hold's read. Unreadable entries are skipped,
+    as in the fd probe."""
+    texts = []
+    try:
+        pids = os.listdir(proc_root)
+    except OSError:
+        return texts
+    for pid in pids:
+        if not pid.isdigit():
+            continue
+        try:
+            with open(os.path.join(proc_root, pid, "cmdline"),
+                      "rb") as fh:
+                texts.append(fh.read().decode("utf-8", "replace"))
+        except OSError:
+            continue
+    return texts
+
+
 def fd_held_paths(proc_root):
     """Absolute paths held open by any live process: the
     resolved targets of every /proc/<pid>/fd symlink.
@@ -218,13 +264,15 @@ def fmt_age(age_secs):
 
 def run(roots, at, dry_run=False, window_secs=WINDOW_SECS,
         held_paths=None, record_texts=None, proc_root=PROC_ROOT,
-        results_dir=RESULTS_DIR):
+        results_dir=RESULTS_DIR, cmdlines=None):
     """One sweep over the roots: returns (exit_code, lines).
     All inputs injectable — tests pass fixture roots, a
     fixed `at`, and fake probe results, or fake proc/results
     dirs for the probes themselves."""
     if held_paths is None:
         held_paths = fd_held_paths(proc_root)
+    if cmdlines is None:
+        cmdlines = cmdline_mentions(proc_root)
     if record_texts is None:
         record_texts = nonterminal_record_texts(results_dir)
     lines = []
@@ -240,7 +288,7 @@ def run(roots, at, dry_run=False, window_secs=WINDOW_SECS,
             path = os.path.join(root, name)
             if os.path.islink(path) or not os.path.isdir(path):
                 continue
-            stamp = formation_stamp(name)
+            stamp = _candidate_stamp(name, path)
             if stamp is None:
                 continue
             age = (at - stamp).total_seconds()
@@ -250,6 +298,12 @@ def run(roots, at, dry_run=False, window_secs=WINDOW_SECS,
                 if dry_run:
                     lines.append(
                         "CLONE-SWEEP kept (live fd): %s %s"
+                        % (path, fmt_age(age)))
+                continue
+            if any(path in text for text in cmdlines):
+                if dry_run:
+                    lines.append(
+                        "CLONE-SWEEP kept (live cmdline): %s %s"
                         % (path, fmt_age(age)))
                 continue
             if any(path in text for text in record_texts):

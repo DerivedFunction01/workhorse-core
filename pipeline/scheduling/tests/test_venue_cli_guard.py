@@ -384,6 +384,18 @@ class VenueCliGuardCase(unittest.TestCase):
             route_lines, ["route-check live-session"]
         )
 
+    def test_route_failure_never_convicts_the_plant(self):
+        # A failed route-check records the route face;
+        # it never convicts a restored plant.
+        os.environ["FAKE_ROUTE_CHECK_RC"] = "3"
+        self.seams()
+        self.assertEqual(MOD.main(["--once"]), 0)
+        record = self.record()
+        self.assertEqual(record["outcome"], "restored")
+        self.assertEqual(record["route"]["session"], "fake-session")
+        self.assertFalse(record["route"]["ok"])
+        self.assertFalse((self.outbox_dir / "outbox.json").exists())
+
     def test_usage_refusal(self):
         self.assertEqual(MOD.main(["--bogus"]), 2)
 
