@@ -133,6 +133,26 @@ REAP_TIMEOUT_S = 90
 # — and still minutes, never hours.)
 ACTUATE_FRESH_S = 600
 
+# The whole pass's budget, inside the calling job's own
+# timeout (600 s): the pass is a sum of independently
+# bounded legs over a record store whose read cost grows
+# with the store, and under VM I/O contention a leg's
+# local reads stall in page-cache waits (a caught
+# specimen: the pass process itself, childless, blocked
+# in folio_wait_bit_common at 204 s). No leg is
+# unbounded; the SUM was. A leg that cannot start inside
+# the budget is skipped with a budget line naming it —
+# the next cycle retries it fresh — instead of the pass
+# dying at the caller's timeout with its completed legs
+# unreported. Every line is flushed as it is emitted for
+# the same reason: a killed pass leaves its legs in the
+# record.
+PASS_BUDGET_S = int(os.environ.get("VENUE_ACTUATE_BUDGET_S", "480"))
+
+
+def _emit(obj) -> None:
+    print(json.dumps(obj), flush=True)
+
 
 def _load_runner_modules():
     """The runner package and the leaves this entry drives,
@@ -420,6 +440,23 @@ def main(argv: list[str]) -> int:
         )
         return _argv.USAGE_EXIT
     defect = False
+    pass_started = time.time()
+
+    def over_budget() -> bool:
+        return time.time() - pass_started > PASS_BUDGET_S
+
+    def budget_skip(leg: str, **extra) -> None:
+        nonlocal defect
+        defect = True
+        _emit(
+            {
+                "target": leg,
+                "action": "budget-exhausted",
+                "elapsed_s": round(time.time() - pass_started),
+                **extra,
+            }
+        )
+
     # The rebind ride: first-sight rebinds for standing
     # Colab lease identities, on the full pass only (a
     # --target invocation stays scoped to its target, as
@@ -430,7 +467,9 @@ def main(argv: list[str]) -> int:
     # and never breaks the reap pass; the disarm read
     # below stands on every pass, scoped or full.
     reap_rebind = lease.reap_rebind
-    if not parsed["flags"].get("target"):
+    if not parsed["flags"].get("target") and over_budget():
+        budget_skip("rebind")
+    elif not parsed["flags"].get("target"):
         try:
             import importlib.util
             from importlib.machinery import SourceFileLoader
@@ -452,21 +491,19 @@ def main(argv: list[str]) -> int:
                 trigger="venue-state-actuate first sight",
                 seams=rebind_bin.production_seams(repo),
             ):
-                print(
-                    json.dumps(
-                        {
-                            "target": record["session"],
-                            "action": "rebind",
-                            "generation": record["generation"],
-                            "coverage": record["coverage"],
-                            "failed_leg": record["failed_leg"],
-                            "plant": record["legs"]["git_plant"]["standing"],
-                        }
-                    )
+                _emit(
+                    {
+                        "target": record["session"],
+                        "action": "rebind",
+                        "generation": record["generation"],
+                        "coverage": record["coverage"],
+                        "failed_leg": record["failed_leg"],
+                        "plant": record["legs"]["git_plant"]["standing"],
+                    }
                 )
         except Exception as exc:
             defect = True
-            print(json.dumps({"target": "rebind", "action": "error", "error": str(exc)}))
+            _emit({"target": "rebind", "action": "error", "error": str(exc)})
     try:
         disarmed = reap_rebind.disarmed_sessions(repo)
     except Exception:  # noqa: BLE001 — an unread disarm set disarms nothing
@@ -496,21 +533,22 @@ def main(argv: list[str]) -> int:
     # a line, not a defect — the local leg reconciled
     # regardless. A pass that cannot run is an error line
     # of the same shape as a target's.
-    if not parsed["flags"].get("target"):
+    if not parsed["flags"].get("target") and over_budget():
+        budget_skip("sweep")
+    elif not parsed["flags"].get("target"):
         try:
             findings, live_ok = mods["sweep"].orphan_sweep()
             for finding in findings:
-                print(json.dumps({"target": "sweep", **finding}))
+                _emit({"target": "sweep", **finding})
             if not live_ok:
-                print(
-                    json.dumps(
-                        {"target": "sweep", "action": "live-list-unreadable"}
-                    )
-                )
+                _emit({"target": "sweep", "action": "live-list-unreadable"})
         except Exception as exc:
             defect = True
-            print(json.dumps({"target": "sweep", "action": "error", "error": str(exc)}))
+            _emit({"target": "sweep", "action": "error", "error": str(exc)})
     for target_id in targets:
+        if over_budget():
+            budget_skip("targets", remaining=targets[targets.index(target_id):])
+            break
         try:
             if target_id not in targets_by_id and target_id in disarmed:
                 report = {"target": target_id, "action": "reap-disarmed-rebind"}
@@ -524,11 +562,9 @@ def main(argv: list[str]) -> int:
                 )
         except Exception as exc:
             defect = True
-            print(
-                json.dumps({"target": target_id, "action": "error", "error": str(exc)})
-            )
+            _emit({"target": target_id, "action": "error", "error": str(exc)})
             continue
-        print(json.dumps(report))
+        _emit(report)
     # The results-branch retirement pass (results_lifecycle):
     # a results branch whose work is done — every naming
     # record terminal with its results face settled, past
@@ -538,13 +574,15 @@ def main(argv: list[str]) -> int:
     # target. Its findings print as their own lines; a
     # failed deletion is a finding, and a pass that cannot
     # run is an error line of the same shape as a target's.
-    if not parsed["flags"].get("target"):
+    if not parsed["flags"].get("target") and over_budget():
+        budget_skip("origin")
+    elif not parsed["flags"].get("target"):
         try:
             for finding in mods["results_lifecycle"].retire_due_branches():
-                print(json.dumps({"target": "origin", **finding}))
+                _emit({"target": "origin", **finding})
         except Exception as exc:
             defect = True
-            print(json.dumps({"target": "origin", "action": "error", "error": str(exc)}))
+            _emit({"target": "origin", "action": "error", "error": str(exc)})
     return 1 if defect else 0
 
 
