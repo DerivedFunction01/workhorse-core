@@ -84,6 +84,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import records_store
 from .foundation import RUNS, epoch as _epoch
 from .repeatcheck_store import (
     OVERRIDE_KIND,
@@ -257,6 +258,11 @@ def load_history(runs_dir, job_name: str) -> list:
     the record store. An unreadable record is skipped,
     never fatal — the same discipline as every store
     pass in the runner."""
+    if records_store.backend() == "db":
+        records = records_store.default_store().for_jobs_newest_first(
+            [job_name])
+        records.reverse()
+        return records
     records = []
     runs = Path(runs_dir)
     if not runs.exists():
@@ -622,6 +628,8 @@ def convictions_for(runs_dir, *, job_name=None, config=None) -> list:
 
 
 def _all_records(runs_dir) -> list:
+    if records_store.backend() == "db":
+        return list(records_store.iter_records())
     records = []
     runs = Path(runs_dir)
     if not runs.exists():

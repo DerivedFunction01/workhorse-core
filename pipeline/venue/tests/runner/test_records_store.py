@@ -376,3 +376,38 @@ def test_records_wrapper_parity(tmp_path):
         RUNNER / "records.py")
     assert _drive(pristine) == _drive(current)
     assert _tree(tmp_path / "pristine") == _tree(tmp_path / "current")
+
+
+def test_stamped_run_ids_binding_matrix(tmp_path):
+    store, _ = _store(tmp_path)
+    base = {**UNIVERSAL, "state": "running",
+            "started_at": STARTED}
+    rows = [
+        {**base, "run_id": "r-target", "target": "aux-host",
+         "session": "sess-1", "share": {"workers": 2}},
+        {**base, "run_id": "r-session", "session": "sess-1",
+         "share": {"workers": 3}},
+        {**base, "run_id": "r-other", "target": "other-host",
+         "session": "sess-1", "share": {"workers": 5}},
+        {**base, "run_id": "r-held", "state": "held",
+         "target": "aux-host", "share": {"workers": 7}},
+        {**base, "run_id": "r-done", "state": "complete",
+         "target": "aux-host", "share": {"workers": 11}},
+        {**base, "run_id": "r-unstamped", "target": "aux-host"},
+        {**base, "run_id": "r-zero", "target": "aux-host",
+         "share": {"workers": 0}},
+    ]
+    for rec in rows:
+        store.append_with_outbox(rec)
+    live = {"r-target", "r-session", "r-other"}
+    assert store.stamped_run_ids() == live
+    assert store.stamped_run_ids(target="aux-host") == {"r-target"}
+    assert store.stamped_run_ids(session="sess-1") == live
+    assert store.stamped_run_ids(
+        target="aux-host", session="sess-1") == {
+            "r-target", "r-session"}
+    assert store.stamped_run_ids(
+        target="aux-host", session="sess-9") == {"r-target"}
+    assert store.stamped_run_ids(
+        session="sess-1", exclude_run_id="r-session") == {
+            "r-target", "r-other"}

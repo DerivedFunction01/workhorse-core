@@ -24,6 +24,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import records_store
 from .records import write_record
 
 
@@ -46,6 +47,11 @@ _ID_SAFE = re.compile(r"[^A-Za-z0-9_.-]+")
 
 
 def _override_records(runs_dir) -> list:
+    if records_store.backend() == "db":
+        records = [rec for rec in records_store.iter_records()
+                   if rec.get("kind") == OVERRIDE_KIND]
+        records.sort(key=lambda r: (str(r.get("granted_at") or ""), str(r.get("run_id") or "")))
+        return records
     records = []
     runs = Path(runs_dir)
     if not runs.exists():

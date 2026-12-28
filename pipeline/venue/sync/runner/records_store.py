@@ -537,33 +537,32 @@ class Store:
     def stamped_run_ids(self, target=None, session=None,
                         exclude_run_id=None):
         """The live binding's run ids carrying a numeric
-        share stamp, on live_share_census's rules."""
+        share stamp, on live_share_census's rules — the
+        binding and stamp tests run in SQL."""
         conn = self._ro()
         if conn is None:
             return set()
+        where = ("WHERE state NOT IN (?, ?, ?) "
+                 "AND state != 'held' AND share_workers > 0")
+        params = list(TERMINAL_STATES)
+        if target is not None and session is not None:
+            where += (" AND ((target IS NOT NULL AND target = ?)"
+                      " OR (target IS NULL AND session = ?))")
+            params += [target, session]
+        elif target is not None:
+            where += " AND target = ?"
+            params.append(target)
+        elif session is not None:
+            where += " AND session = ?"
+            params.append(session)
+        if exclude_run_id is not None:
+            where += " AND run_id != ?"
+            params.append(exclude_run_id)
         try:
-            rows = conn.execute(
-                "SELECT run_id, target, session, share_workers "
-                "FROM runs WHERE state NOT IN (?, ?, ?) "
-                "AND state != 'held'",
-                TERMINAL_STATES).fetchall()
+            return {row[0] for row in conn.execute(
+                f"SELECT run_id FROM runs {where}", params)}
         finally:
             conn.close()
-        out = set()
-        for run_id, rec_target, rec_session, workers in rows:
-            if exclude_run_id is not None and run_id == exclude_run_id:
-                continue
-            if target is not None and rec_target is not None:
-                if rec_target != target:
-                    continue
-            elif session is not None:
-                if rec_session != session:
-                    continue
-            elif target is not None:
-                continue
-            if isinstance(workers, (int, float)) and workers > 0:
-                out.add(run_id)
-        return out
 
     def runs_on(self, venue=None, session=None, target=None,
                 state=None):
