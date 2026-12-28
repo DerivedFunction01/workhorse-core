@@ -53,6 +53,7 @@ def _load(tmp_path):
     sys.modules["runner_gv_unit.foundation"] = foundation
     outcome = types.ModuleType("runner_gv_unit.outcome")
     outcome.classify_outcome = lambda rec: None
+    outcome.TERMINAL_STATES = ("complete", "failed", "orphaned")
     sys.modules["runner_gv_unit.outcome"] = outcome
     records = load_module(
         "runner_gv_unit.records", REPO / "sync" / "runner" / "records.py", register=True
