@@ -32,6 +32,39 @@ DECLARATION = {
     },
 }
 
+# Tick guards (F-14): a floor under the cadence, recovery
+# with backoff when a tick raises, and sleeps anchored to
+# a monotonic deadline so tick time never drifts the loop.
+MIN_TICK_SECS = 0.5
+MAX_TICK_BACKOFF_SECS = 300
+
+
+def _tick_loop(engine, tick_secs):
+    """Tick on a monotonic cadence until KeyboardInterrupt.
+    A tick that raises is logged and backed off; the loop
+    itself never dies on a tick failure."""
+    failures = 0
+    deadline = time.monotonic()
+    while True:
+        deadline += tick_secs
+        try:
+            engine.tick()
+        except Exception as exc:  # noqa: BLE001 — recovery is the point
+            failures += 1
+            backoff = min(tick_secs * 2 ** failures,
+                          MAX_TICK_BACKOFF_SECS)
+            print(f"scheduler: tick failed failures={failures} "
+                  f"backoff={backoff}s error={exc!r}",
+                  file=sys.stderr, flush=True)
+            deadline = time.monotonic() + backoff
+        else:
+            failures = 0
+        delay = deadline - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+        elif delay < -tick_secs:
+            deadline = time.monotonic()
+
 
 def main(argv=None):
     started_monotonic = time.monotonic()
@@ -53,6 +86,11 @@ def main(argv=None):
         values, sources = config_mod.resolve(config_path)
     except config_mod.ConfigError as exc:
         print(f"scheduler: {exc}", file=sys.stderr)
+        return 2
+    if values["tick_secs"] < MIN_TICK_SECS:
+        print(f"scheduler: tick_secs {values['tick_secs']} is "
+              f"below the {MIN_TICK_SECS}s floor — refusing to start",
+              file=sys.stderr)
         return 2
     engine = Engine(values)
     try:
@@ -89,9 +127,7 @@ def main(argv=None):
     print(f"scheduler: serving on {values['host']}:{values['port']} "
           f"(home {values['home']}, tick {values['tick_secs']}s)", flush=True)
     try:
-        while True:
-            engine.tick()
-            time.sleep(values["tick_secs"])
+        _tick_loop(engine, values["tick_secs"])
     except KeyboardInterrupt:
         pass
     finally:
