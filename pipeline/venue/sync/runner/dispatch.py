@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import envelope as envelope_leaf
+from . import records_store
 from .claims import JobDiverged, JobUnsealed, ManifestUnreadable, adopt, attach_verdict, load_manifest, option_like_refusal, spawn_daemon, stamp_takeover
 from .entry_dispatch import VenueIndeterminate, resolve_job
 from . import routecheck as _routecheck
@@ -482,77 +483,85 @@ def launch(args: list[str]) -> int:
         # A resume continues the run on disk: its launch facts
         # (started_at above all) are the run's history, never
         # re-stamped — the resume adds its own facts alone.
-        prior = RUNS / f"{run_id}.json"
-        if prior.exists():
+        # The standing record's probe is the backend's own
+        # (records_store.backend): under the database no
+        # record file ever stands, so the load attempt itself
+        # is the probe and an absent row is a fresh start;
+        # under the file store the file's existence gates the
+        # load, so an absent file and a present-but-unreadable
+        # one stay distinct (the torn prior below).
+        if records_store.backend() == "db":
+            rec = load_run_record(run_id)
+        elif (RUNS / f"{run_id}.json").exists():
             rec = load_run_record(run_id)
             if rec is None:
                 # A torn prior (a flap-killed fire's 0-byte
                 # record) holds nothing to preserve: the resume
                 # starts the run fresh.
                 print(f"venue-run: prior record for {run_id} is unreadable (torn); starting fresh", file=sys.stderr)
-            else:
-                # Single-flight (claims.py): a resume attaches
-                # to a possibly-live execution and never
-                # relaunches it; only a decidable-lost claim
-                # proceeds, stamped as a takeover.
-                attach = attach_verdict(rec)
-                if attach is not None:
-                    print(json.dumps({"run_id": run_id, **attach}))
+        if rec is not None:
+            # Single-flight (claims.py): a resume attaches
+            # to a possibly-live execution and never
+            # relaunches it; only a decidable-lost claim
+            # proceeds, stamped as a takeover.
+            attach = attach_verdict(rec)
+            if attach is not None:
+                print(json.dumps({"run_id": run_id, **attach}))
+                return 0
+            if rec.get("state") == "claiming":
+                stamp_takeover(rec)
+            if rec.get("state") == "held":
+                # The held exits (held-state plan;
+                # Decision 3): held.resume_outcome composes
+                # them — the fire-time re-read governs, a
+                # saturating reading re-holds, the terminal
+                # bound closes failed, a clearing reading
+                # proceeds exit-stamped; the pin is the
+                # hold's target, a re-placement excepted.
+                _held_child = bool(daemon_id) and daemon_id == run_id
+                _kind, _payload = _held_resume_outcome(
+                    rec, _var_dir, child=_held_child,
+                    directive=env.get("VENUE_RUN_HELD_EXIT"),
+                    now_epoch=time.time(), read_at=now())
+                if _kind == "refuse":
+                    print(f"venue-run: {_payload}", file=sys.stderr)
+                    return 2
+                if _kind == "reheld":
+                    print(json.dumps(_payload))
                     return 0
-                if rec.get("state") == "claiming":
-                    stamp_takeover(rec)
-                if rec.get("state") == "held":
-                    # The held exits (held-state plan;
-                    # Decision 3): held.resume_outcome composes
-                    # them — the fire-time re-read governs, a
-                    # saturating reading re-holds, the terminal
-                    # bound closes failed, a clearing reading
-                    # proceeds exit-stamped; the pin is the
-                    # hold's target, a re-placement excepted.
-                    _held_child = bool(daemon_id) and daemon_id == run_id
-                    _kind, _payload = _held_resume_outcome(
-                        rec, _var_dir, child=_held_child,
-                        directive=env.get("VENUE_RUN_HELD_EXIT"),
-                        now_epoch=time.time(), read_at=now())
-                    if _kind == "refuse":
-                        print(f"venue-run: {_payload}", file=sys.stderr)
-                        return 2
-                    if _kind == "reheld":
-                        print(json.dumps(_payload))
-                        return 0
-                    if _kind == "terminal":
-                        # The close acts on the record as the
-                        # composition left it, not this load.
-                        rec = load_run_record(run_id) or rec
-                        close_launch_failure(rec, _payload, "held terminal bound")
-                        print(json.dumps({"run_id": run_id, "state": "failed", "error": rec["error"]}, indent=2))
-                        return 1
-                    rec = _payload
-                    held_admission = _held_child
-                    _held_exit = (rec.get("hold") or {}).get("exit") or {}
-                    if pin_session is None and _held_exit.get("via") != "re-placement":
-                        pin_session = (rec.get("hold") or {}).get("target")
-                # A resurrected run announces its NEW terminal state
-                # afresh: the sweep's orphan event is history.
-                rec.pop("terminal_event_state", None)
-                rec.pop("terminal_event_at", None)
-                # A run that already launched keeps its launched
-                # state across a resume (re-stamping "starting"
-                # leaves confirmed-launch facts under a pre-launch
-                # state when the resume dies before its own
-                # launch); its own launch re-stamps "running".
-                if rec.get("state") in ("polling", "running"):
-                    rec.update(resumed=True, resumed_at=now())
-                else:
-                    rec.update(state="starting", resumed=True, resumed_at=now())
-                # The driver stamp follows the execution: this
-                # resume is the driver now — the sweep's
-                # daemon-orphan test reads the stamp as the
-                # driver's identity, and the dead daemon's pid
-                # must not condemn a run a live resume is driving
-                # (claims.stamp_takeover, same for the claim path).
-                if rec.get("daemon_child_pid") is not None:
-                    rec["daemon_child_pid"] = os.getpid()
+                if _kind == "terminal":
+                    # The close acts on the record as the
+                    # composition left it, not this load.
+                    rec = load_run_record(run_id) or rec
+                    close_launch_failure(rec, _payload, "held terminal bound")
+                    print(json.dumps({"run_id": run_id, "state": "failed", "error": rec["error"]}, indent=2))
+                    return 1
+                rec = _payload
+                held_admission = _held_child
+                _held_exit = (rec.get("hold") or {}).get("exit") or {}
+                if pin_session is None and _held_exit.get("via") != "re-placement":
+                    pin_session = (rec.get("hold") or {}).get("target")
+            # A resurrected run announces its NEW terminal state
+            # afresh: the sweep's orphan event is history.
+            rec.pop("terminal_event_state", None)
+            rec.pop("terminal_event_at", None)
+            # A run that already launched keeps its launched
+            # state across a resume (re-stamping "starting"
+            # leaves confirmed-launch facts under a pre-launch
+            # state when the resume dies before its own
+            # launch); its own launch re-stamps "running".
+            if rec.get("state") in ("polling", "running"):
+                rec.update(resumed=True, resumed_at=now())
+            else:
+                rec.update(state="starting", resumed=True, resumed_at=now())
+            # The driver stamp follows the execution: this
+            # resume is the driver now — the sweep's
+            # daemon-orphan test reads the stamp as the
+            # driver's identity, and the dead daemon's pid
+            # must not condemn a run a live resume is driving
+            # (claims.stamp_takeover, same for the claim path).
+            if rec.get("daemon_child_pid") is not None:
+                rec["daemon_child_pid"] = os.getpid()
     preclaimed = False
     if rec is None and daemon_id:
         # A daemonized child adopts its parent's pre-claim
