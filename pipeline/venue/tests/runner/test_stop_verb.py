@@ -33,6 +33,7 @@ The pins:
   tree verdict; no target, no stop.
 """
 
+import importlib.util
 import json
 import os
 import sys
@@ -43,6 +44,16 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
+
+# The real env home, loaded by path: the production
+# foundation binds env the same way.
+def _real_env():
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", REPO / "env.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
 
 PKG = "runner_stop_verb_unit"
 START = datetime(2026, 12, 24, 1, 0, tzinfo=timezone.utc)
@@ -85,6 +96,7 @@ def load_package(tmp_path):
     foundation = types.ModuleType(f"{PKG}.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = runs
+    foundation.env = _real_env()
     foundation.VENUE = "test-venue"
     foundation.now = _now_factory()
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)

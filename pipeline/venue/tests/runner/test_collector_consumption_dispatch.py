@@ -8,6 +8,7 @@ and the grouped envelope's branch / acquire legs, each
 closing through execute.close_launch_failure).
 """
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -19,6 +20,16 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
+
+# The real env home, loaded by path: the production
+# foundation binds env the same way.
+def _real_env():
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", REPO / "env.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
 
 START = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
 
@@ -125,6 +136,7 @@ def _load_dispatch_package(tmp_path):
     foundation = types.ModuleType(f"{PKG3}.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = runs
+    foundation.env = _real_env()
     foundation.VENUE = "test-venue"
     foundation.now = _now_factory()
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
@@ -215,6 +227,7 @@ def _load_dispatch_package(tmp_path):
             "load_state": lambda var_dir, key: None,
             "saturation_refusal": lambda state, now_epoch=None: None,
             "share_for": lambda state, cores, now_epoch=None, gate_class=False, live_workers=0, known_exact=False: None,
+            "divided_share": lambda state, cores, now_epoch=None, gate_class=False, runs_dir=None, session=None, exclude_run_id=None: None,
         },
         "envelope": {},
     }

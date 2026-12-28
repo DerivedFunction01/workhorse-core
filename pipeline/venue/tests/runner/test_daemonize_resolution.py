@@ -24,6 +24,7 @@ wrong tree refuses), the claimed record's venue, and
 the neither-tree refusal writing no record.
 """
 
+import importlib.util
 import json
 import subprocess
 import sys
@@ -37,6 +38,16 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
+
+# The real env home, loaded by path: the production
+# foundation binds env the same way.
+def _real_env():
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", REPO / "env.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
 
 STARTED = "2026-12-01T07:18:21+00:00"
 FAKE_PID = 424242
@@ -53,6 +64,23 @@ def _epoch(value):
         return None
 
 
+# The lease seam's caller resolution, absent-claim case:
+# no claim presented resolves to None (unattributed).
+def _resolve_caller(repo, flag=None, env=None):
+    if flag is not None or env is not None:
+        raise AssertionError("a presented claim is outside this harness")
+    return None
+
+
+# The lease core's load_config, mirrored: the repo's
+# config/lease.json, defaulting to disabled.
+def _load_config(repo):
+    try:
+        return json.loads((Path(repo) / "config" / "lease.json").read_text())
+    except (OSError, ValueError):
+        return {"enabled": False}
+
+
 def load_dispatch(repo_root: Path):
     """Load dispatch + its real resolution/claims/records
     leaves under a stub package: the foundation rooted at
@@ -64,6 +92,7 @@ def load_dispatch(repo_root: Path):
     sys.modules["runner_daemonize_unit"] = package
     foundation = types.ModuleType("runner_daemonize_unit.foundation")
     foundation.REPO = repo_root
+    foundation.env = _real_env()
     foundation.RUNS = repo_root / "results" / "runs"
     foundation.JOBS = repo_root / "adapters" / "colab" / "jobs"
     foundation.LOCAL_JOBS = repo_root / "adapters" / "local" / "jobs"
@@ -75,7 +104,8 @@ def load_dispatch(repo_root: Path):
     foundation.colab = None
     foundation.colab_bin = lambda: "/stub/bin/colab"
     foundation.boot_id = lambda: "daemonize-boot"
-    foundation.lease = None
+    foundation.lease = types.SimpleNamespace(
+        resolve_caller=_resolve_caller, load_config=_load_config)
     foundation.mirror = lambda op: None
     # The real foundation binds the real registry module
     # (foundation.repo_registry = _load.sync("repo_registry"));
@@ -106,7 +136,7 @@ def load_dispatch(repo_root: Path):
         ("launch", {"build_seed_ctx": None, "orphan_notes": None, "transport_setup": None}),
         ("pull", {"normalize_manifest_outputs": None}),
         ("replace", {"acquire_session": None, "record_pin": None}),
-        ("venue_actuate", {"load_state": None, "saturation_refusal": None, "share_for": None}),
+        ("venue_actuate", {"load_state": None, "saturation_refusal": None, "share_for": None, "divided_share": None}),
     ):
         stub = types.ModuleType(f"runner_daemonize_unit.{leaf}")
         for name, value in attrs.items():

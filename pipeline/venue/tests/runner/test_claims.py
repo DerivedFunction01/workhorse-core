@@ -8,6 +8,7 @@ the parent's pre-claim, the decidable-lost test, the resume
 attach verdict, and the child's adoption.
 """
 
+import importlib.util
 import json
 import os
 import sys
@@ -18,6 +19,16 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
+
+# The real env home, loaded by path: the production
+# foundation binds env the same way.
+def _real_env():
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", REPO / "env.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
 
 BASE = "job-20261121T200238Z"
 STARTED = "2026-11-21T20:02:38+00:00"
@@ -30,6 +41,7 @@ def load_claims(runs: Path):
     foundation = types.ModuleType("runner_claims_unit.foundation")
     foundation.REPO = REPO
     foundation.RUNS = runs
+    foundation.env = _real_env()
     foundation.now = lambda: STARTED
 
     def _epoch(value):
