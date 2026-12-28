@@ -29,8 +29,8 @@ class PythonShapeTests(unittest.TestCase):
         hits = perfshapes.scan_python_source(_read("convicted.py"))
         self.assertEqual(
             _shapes(hits),
-            ["json-glob-parse", "jsonl-full-read",
-             "unbounded-order-by"])
+            ["db-full-materialize", "json-glob-parse",
+             "jsonl-full-read", "unbounded-order-by"])
 
     def test_clean_python_specimens(self):
         self.assertEqual(
@@ -63,7 +63,7 @@ class EvaluateTests(unittest.TestCase):
 
     def test_undeclared_hits_fail(self):
         rows, failures = perfshapes.evaluate(dict(self.FILES), [])
-        self.assertEqual(len(failures), 3)
+        self.assertEqual(len(failures), 6)
 
     def test_finding_exception_covers_its_shape_only(self):
         ex = [{"kind": "F-01 — specimen", "path":
@@ -72,7 +72,8 @@ class EvaluateTests(unittest.TestCase):
         rows, failures = perfshapes.evaluate(dict(self.FILES), ex)
         self.assertEqual(
             sorted({s for _, _, s in failures}),
-            ["jsonl-full-read", "unbounded-order-by"])
+            ["db-full-materialize", "jsonl-full-read",
+             "unbounded-order-by"])
 
     def test_priced_exception_covers_after_finding(self):
         priced = [{"kind": "bounded specimen", "path":

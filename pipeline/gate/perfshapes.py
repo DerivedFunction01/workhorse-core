@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Perf-shapes component: convicts the seven shapes
-the performance review's findings stand on, so a
-cured shape cannot return unnoticed. Declared
-exceptions carry the findings until their cures land."""
+"""Perf-shapes component: convicts the shapes the
+performance review's findings stand on, so a cured
+shape cannot return unnoticed. Declared exceptions
+carry the findings until their cures land."""
 import ast
 import os
 import re
@@ -21,7 +21,17 @@ SHAPES = {
     "ls-remote-per-branch": "F-05",
     "unbounded-order-by": "F-07",
     "no-timeout-git-find": "F-06",
+    "db-full-materialize": "F-18",
 }
+
+# Attribute names that are a store's own full-read
+# verbs: materializing their result is the convicted
+# form whatever the underlying store is.
+_FULL_READ_VERBS = ("read_all", "load_all", "fetch_all",
+                    "all_records", "iter_all")
+
+_AGGREGATE_RE = re.compile(
+    r"^\s*select\s+(distinct\s+)?(count|sum|avg|min|max)\s*\(")
 
 TRIM_OPS_PREFIX = "pipeline/scheduling/ops/"
 
@@ -176,6 +186,73 @@ def _scan_python_shapes(tree):
                                  or "join events" in sql):
                         findings.append(
                             (call.lineno, "unbounded-order-by"))
+        findings.extend(_db_materialize(body, sql_names))
+    return findings
+
+
+def _unbounded_select(sql):
+    """A SELECT with no LIMIT and no bounding form:
+    aggregates, grouped aggregates, and key-bound
+    reads are bounded; a literal-equality scan is not."""
+    sql = sql.strip().lower()
+    if not sql.startswith("select"):
+        return False
+    if "limit" in sql:
+        return False
+    if "= ?" in sql or "=?" in sql:
+        return False
+    if _AGGREGATE_RE.match(sql):
+        return False
+    if "group by" in sql and ("count(" in sql or "sum(" in sql
+                              or "avg(" in sql or "min(" in sql
+                              or "max(" in sql):
+        return False
+    return True
+
+
+def _execute_sql(call, sql_names):
+    """The SQL text of an execute call in this scope."""
+    func = call.func
+    if not (isinstance(func, ast.Attribute)
+            and func.attr in ("execute", "executemany")):
+        return ""
+    for arg in call.args:
+        sql = _sql_text(arg)
+        if not sql and isinstance(arg, ast.Name):
+            sql = sql_names.get(arg.id, "")
+        if sql:
+            return sql
+    return ""
+
+
+def _db_materialize(body, sql_names):
+    """F-18: fetchall over an unbounded SELECT, list()
+    around an execute of one, or list() around a
+    full-read verb. Bounded forms never convict."""
+    findings = []
+    unbounded = False
+    for call in _calls(body, lambda c: True):
+        if _unbounded_select(_execute_sql(call, sql_names)):
+            unbounded = True
+    for node in body:
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Attribute) \
+                and func.attr == "fetchall" and unbounded:
+            findings.append((node.lineno, "db-full-materialize"))
+        if isinstance(func, ast.Name) and func.id == "list" \
+                and len(node.args) == 1:
+            inner = node.args[0]
+            if isinstance(inner, ast.Call):
+                if _unbounded_select(
+                        _execute_sql(inner, sql_names)):
+                    findings.append(
+                        (node.lineno, "db-full-materialize"))
+                elif isinstance(inner.func, ast.Attribute) \
+                        and inner.func.attr in _FULL_READ_VERBS:
+                    findings.append(
+                        (node.lineno, "db-full-materialize"))
     return findings
 
 

@@ -569,16 +569,16 @@
    "lines": 7
   },
   "pipeline/gate/tests/fixtures/perfshapes/clean.py": {
-   "bytes": 328,
-   "lines": 17
+   "bytes": 751,
+   "lines": 36
   },
   "pipeline/gate/tests/fixtures/perfshapes/clean.sh": {
    "bytes": 312,
    "lines": 6
   },
   "pipeline/gate/tests/fixtures/perfshapes/convicted.py": {
-   "bytes": 521,
-   "lines": 21
+   "bytes": 723,
+   "lines": 31
   },
   "pipeline/gate/tests/fixtures/perfshapes/convicted.sh": {
    "bytes": 401,

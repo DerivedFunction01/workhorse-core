@@ -377,10 +377,35 @@
      "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
      "path": "pipeline/venue/sync/runner/sweep.py",
      "shape": "json-glob-parse"
+    },
+    {
+     "kind": "F-18 \u2014 ledger query without a limit composes no LIMIT and export_lines materializes a job's whole history; the same entry covers the paged read and the per-job census, whose LIMITs are composed dynamically and verified bounded, claimed by step 11",
+     "path": "pipeline/dispatch/ledger.py",
+     "shape": "db-full-materialize"
+    },
+    {
+     "kind": "F-18 \u2014 cleanup passes materialize each class's candidate set whole before acting, claimed by step 11",
+     "path": "pipeline/dispatch/messages/cleanup.py",
+     "shape": "db-full-materialize"
+    },
+    {
+     "kind": "F-18 \u2014 message lifecycle reads materialize the matching set whole, claimed by step 11",
+     "path": "pipeline/dispatch/messages/lifecycle.py",
+     "shape": "db-full-materialize"
+    },
+    {
+     "kind": "F-18 \u2014 register reads materialize the filtered set whole (the succession ready-scan and the register list read); the programmes whole-list read in the same file is verified bounded by the registry's size and covered by this entry, claimed by step 11",
+     "path": "pipeline/workrecord/lib/register/items.py",
+     "shape": "db-full-materialize"
+    },
+    {
+     "kind": "F-18 \u2014 run-record store reads materialize whole (the _query helper, the iter_all id list, the share-census in-memory filter, runs_on), claimed by the sibling SQLite plan (steps 3 to 5)",
+     "path": "pipeline/venue/sync/runner/records_store.py",
+     "shape": "db-full-materialize"
     }
    ],
    "leg": "repoperfshapes",
-   "name": "repo perf shapes (the convicted performance shapes of the 2026-12-28 review: full-directory json glob-and-parse, full-file jsonl reads, trim-ledger awk scans, find -printf sorted maxima, per-branch ls-remote, unbounded ORDER BY over events, timeout-less git/find in trim ops)",
+   "name": "repo perf shapes (the convicted performance shapes of the 2026-12-28 review: full-directory json glob-and-parse, full-file jsonl reads, trim-ledger awk scans, find -printf sorted maxima, per-branch ls-remote, unbounded ORDER BY over events, timeout-less git/find in trim ops, database reads materialized whole)",
    "priced_exceptions": [
     {
      "kind": "the attention store's own record directory; bounded by the attention record set, not the venue run store",
@@ -526,6 +551,36 @@
      "kind": "register list view over the workrecord store; not the dispatch events store F-07 names",
      "path": "pipeline/workrecord/lib/register/items.py",
      "shape": "unbounded-order-by"
+    },
+    {
+     "kind": "Priced: watermark-window reads over the ledger (id greater than the pass watermark, or the kind-filtered form of the same window); the file's own comment prices the plan",
+     "path": "pipeline/scheduling/ops/server-care/restart_reconcile.py",
+     "shape": "db-full-materialize"
+    },
+    {
+     "kind": "Priced: time-window read over op events (ts_epoch between two parameters) for the local-test watch",
+     "path": "pipeline/scheduling/ops/watches/local_test_ledger.py",
+     "shape": "db-full-materialize"
+    },
+    {
+     "kind": "Priced: the census's subject is the entries registry whole; bounded by the registry's size class",
+     "path": "pipeline/scheduling/ops/watches/mockup_census.py",
+     "shape": "db-full-materialize"
+    },
+    {
+     "kind": "Priced: load_all_states' caller need is the whole state map; the store holds one payload per shape",
+     "path": "pipeline/venue/ui/shape_store.py",
+     "shape": "db-full-materialize"
+    },
+    {
+     "kind": "Priced: sqlite_master table listing; catalog metadata, not table contents",
+     "path": "pipeline/evaluation/datasets/derivations.py",
+     "shape": "db-full-materialize"
+    },
+    {
+     "kind": "Priced: the importer's outbox seq census runs once per store at cutover; the seq list is the migration's own working set",
+     "path": "pipeline/venue/sync/runner/records_migrate.py",
+     "shape": "db-full-materialize"
     }
    ]
   },
