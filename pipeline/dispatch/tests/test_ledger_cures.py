@@ -1,0 +1,167 @@
+"""Specimens for the F-07 ledger cures: read connections
+tracked and closed (no FD growth across thread churn),
+recent_by_job bounded per job with results equal to the
+standing full-pass form, and prune reclaiming space
+without holding the write lock. Fixed timestamps,
+fictional jobs, scratch stores only."""
+import os
+import sqlite3
+import sys
+import threading
+import unittest
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+
+from dispatch.ledger import Ledger  # noqa: E402
+import testsupport  # noqa: E402
+
+UTC = timezone.utc
+
+
+def standing_recent(records, kinds, per_job, job_ids=None):
+    """The pre-cure recent_by_job algorithm, verbatim in
+    miniature over the seeded records (id order is the
+    insertion order): one newest-first pass, bucketed."""
+    wanted = set(job_ids) if job_ids is not None else None
+    out = {}
+    for rec in reversed(records):
+        if rec["kind"] not in kinds:
+            continue
+        job_id = rec.get("job_id")
+        if job_id is None or (wanted is not None
+                              and job_id not in wanted):
+            continue
+        bucket = out.setdefault(job_id, [])
+        if len(bucket) < per_job:
+            bucket.append(rec)
+        if wanted is not None and all(
+                len(out.get(j, ())) >= per_job for j in wanted):
+            break
+    return out
+
+
+def seed_mix():
+    """Interleaved fixed-ts records: job-a has 6 runs
+    (past any small per-job bound), job-b 3, job-c 2 runs
+    and 2 pings, one null-job run, one job-a ack."""
+    recs = []
+
+    def add(kind, job, seq):
+        recs.append({"ts": "2026-11-16T%02d:00:00+00:00" % seq,
+                     "kind": kind, "job_id": job, "seq": seq})
+
+    add("run", "job-a", 0)
+    add("run", "job-b", 1)
+    add("run", "job-a", 2)
+    add("ping", "job-c", 3)
+    add("run", None, 4)
+    add("run", "job-a", 5)
+    add("run", "job-c", 6)
+    add("run", "job-b", 7)
+    add("ack", "job-a", 8)
+    add("run", "job-a", 9)
+    add("run", "job-a", 10)
+    add("run", "job-b", 11)
+    add("run", "job-c", 12)
+    add("ping", "job-c", 13)
+    add("run", "job-a", 14)
+    return recs
+
+
+class LedgerCureTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = testsupport.scratch_dir('f07-cures-')
+        self.addCleanup(testsupport.release, self.tmp)
+
+    def test_read_connections_flat_across_thread_churn(self):
+        ledger = Ledger(self.tmp)
+        self.addCleanup(ledger.close)
+        ledger.query()
+        self.assertEqual(len(ledger._read_cons), 1)
+
+        def worker():
+            ledger.query()
+            ledger.count_since(0)
+
+        for _ in range(6):
+            t = threading.Thread(target=worker)
+            t.start()
+            t.join()
+        # The next registration sweeps the dead threads'
+        # connections; the registry stays at the live set.
+        t = threading.Thread(target=worker)
+        t.start()
+        t.join()
+        self.assertLessEqual(len(ledger._read_cons), 2)
+
+        ledger.release_read_connection()
+        self.assertNotIn(threading.get_ident(), ledger._read_cons)
+        ledger.close()
+        self.assertEqual(len(ledger._read_cons), 0)
+        self.assertEqual(ledger.query(), [])  # recreates cleanly
+
+    def test_recent_by_job_matches_standing_form(self):
+        ledger = Ledger(self.tmp)
+        self.addCleanup(ledger.close)
+        records = seed_mix()
+        for rec in records:
+            ledger._insert(rec)
+        cases = [
+            (["run"], 3, None),
+            (["run"], 3, ["job-a", "job-c"]),
+            (["run"], 1, None),
+            (["run", "ping"], 2, None),
+            (["run"], 50, ["job-b"]),
+            (["run"], 3, []),
+            (["run"], 0, None),
+            (["ack"], 5, None),
+        ]
+        for kinds, per_job, job_ids in cases:
+            self.assertEqual(
+                ledger.recent_by_job(kinds, per_job, job_ids=job_ids),
+                standing_recent(records, kinds, per_job, job_ids),
+                msg=f"kinds={kinds} per_job={per_job} job_ids={job_ids}")
+
+    def test_prune_reclaims_without_holding_the_write_lock(self):
+        ledger = Ledger(self.tmp)
+        self.addCleanup(ledger.close)
+        old = (datetime.now(UTC) - timedelta(days=200)).isoformat()
+        fresh = datetime.now(UTC).isoformat()
+        payload = "x" * 400
+        for _ in range(120):
+            ledger._insert({"ts": old, "kind": "run",
+                            "job_id": "job-a", "status": "ok",
+                            "payload": payload})
+        ledger._insert({"ts": fresh, "kind": "run",
+                        "job_id": "job-a", "status": "ok"})
+        ledger._insert({"ts": "not-a-date", "kind": "run",
+                        "job_id": "job-a", "status": "ok"})
+
+        lock_free = []
+        real_chunk = Ledger._vacuum_chunk
+
+        def spy(con, pages):
+            acquired = ledger._lock.acquire(blocking=False)
+            lock_free.append(acquired)
+            if acquired:
+                ledger._lock.release()
+            return real_chunk(ledger, con, pages)
+
+        ledger._vacuum_chunk = spy
+        dropped = ledger.prune(90)
+        self.assertEqual(dropped, 120)
+        self.assertTrue(lock_free)        # vacuum chunks ran
+        self.assertTrue(all(lock_free))   # lock free at each one
+        self.assertEqual(len(ledger.read_all()), 2)
+
+        con = sqlite3.connect(ledger.path)
+        try:
+            mode = con.execute("PRAGMA auto_vacuum").fetchone()[0]
+        finally:
+            con.close()
+        self.assertEqual(mode, 2)  # INCREMENTAL is standing now
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -274,11 +274,6 @@
      "shape": "json-glob-parse"
     },
     {
-     "kind": "F-07 \u2014 dispatch ledger query forms, claimed by step 4",
-     "path": "pipeline/dispatch/ledger.py",
-     "shape": "unbounded-order-by"
-    },
-    {
      "kind": "F-03 \u2014 census-surfaced journal reader outside step 6's file list; fold owed",
      "path": "pipeline/registry/callers/callers.py",
      "shape": "jsonl-full-read"

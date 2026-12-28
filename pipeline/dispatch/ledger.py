@@ -45,37 +45,118 @@ def canonical_line(rec):
     return json.dumps(rec, sort_keys=True)
 
 
+def _ensure_incremental(con):
+    """Switch the store to incremental auto-vacuum (the
+    mode persists in the file), so prune() reclaims in
+    bounded chunks; converting a store takes one VACUUM."""
+    if con.execute("PRAGMA auto_vacuum").fetchone()[0] == 2:
+        return
+    con.execute("PRAGMA auto_vacuum=INCREMENTAL")
+    con.execute("VACUUM")
+
+
 class Ledger:
     def __init__(self, state_dir):
         self.state_dir = state_dir
         self.path = os.path.join(state_dir, "scheduler.db")
         self._lock = threading.Lock()
         self._local = threading.local()
+        self._write_con = None
+        self._read_lock = threading.Lock()
+        self._read_cons = {}
+        self._gen = 0
         os.makedirs(state_dir, exist_ok=True)
         con = self._connect()
         try:
+            _ensure_incremental(con)
             con.executescript(SCHEMA)
         finally:
             con.close()
 
-    def _connect(self):
-        con = sqlite3.connect(self.path, timeout=10)
+    def _connect(self, shared=False):
+        con = sqlite3.connect(self.path, timeout=10,
+                              check_same_thread=not shared)
         con.execute("PRAGMA journal_mode=WAL")
         con.execute("PRAGMA busy_timeout=10000")
         return con
 
     def _read_connect(self):
-        """One read connection per thread, kept open. Reads
-        used to pay a fresh connect + WAL pragmas + close on
-        every call (~3x the query cost on this machine, and
-        the list views make hundreds of calls); a cached
-        per-thread connection removes that churn. Writes keep
-        their own short-lived connections under the lock."""
+        """One read connection per thread, kept open (a fresh
+        connect + WAL pragmas per call cost ~3x the query).
+        Every connection is registered so the store can
+        close it: unregistered, ephemeral threads leaked
+        theirs (DB + WAL + SHM — 3 FDs per thread)."""
+        con = getattr(self._local, "con", None)
+        if con is not None and \
+                getattr(self._local, "con_gen", -1) == self._gen:
+            return con
+        con = self._connect(shared=True)
+        ident = threading.get_ident()
+        with self._read_lock:
+            old = self._read_cons.get(ident)
+            if old is not None and old is not con:
+                try:
+                    old.close()
+                except sqlite3.Error:
+                    pass
+            self._read_cons[ident] = con
+            self._sweep_dead_readers()
+        self._local.con = con
+        self._local.con_gen = self._gen
+        return con
+
+    def _sweep_dead_readers(self):
+        """Close registered read connections whose owning
+        thread is gone. Caller holds _read_lock."""
+        live = {t.ident for t in threading.enumerate()}
+        for ident, con in list(self._read_cons.items()):
+            if ident not in live:
+                del self._read_cons[ident]
+                try:
+                    con.close()
+                except sqlite3.Error:
+                    pass
+
+    def release_read_connection(self):
+        """Close the calling thread's read connection, if
+        it has one, and drop it from the registry."""
         con = getattr(self._local, "con", None)
         if con is None:
-            con = self._connect()
-            self._local.con = con
-        return con
+            return
+        self._local.con = None
+        with self._read_lock:
+            self._read_cons.pop(threading.get_ident(), None)
+        con.close()
+
+    def _write_connect(self):
+        """The one write connection, created once and reused
+        under the lock (a fresh connect + pragmas + close
+        per insert was the write path's churn). The caller
+        holds _lock; sharing across threads is safe because
+        the lock serializes every use."""
+        if self._write_con is None:
+            self._write_con = self._connect(shared=True)
+        return self._write_con
+
+    def close(self):
+        """Close every connection the store holds: the write
+        connection and all registered read connections.
+        Threads holding a stale cached connection recreate
+        theirs on next use (the generation has moved)."""
+        self._gen += 1
+        self._local.con = None
+        with self._lock:
+            if self._write_con is not None:
+                self._write_con.close()
+                self._write_con = None
+        with self._read_lock:
+            cons = list(self._read_cons.values())
+            self._read_cons.clear()
+        for con in cons:
+            try:
+                con.close()
+            except sqlite3.Error:
+                pass
 
     # ---------------------------------------------------------- write
 
@@ -91,24 +172,39 @@ class Ledger:
         except Exception:
             epoch = None
         with self._lock:
-            con = self._connect()
-            try:
-                con.execute(
-                    "INSERT INTO events (ts, ts_epoch, kind, job_id, status, record)"
-                    " VALUES (?, ?, ?, ?, ?, ?)",
-                    (rec["ts"], epoch, rec["kind"], rec.get("job_id"),
-                     rec.get("status"), canonical_line(rec)),
-                )
-                con.commit()
-            finally:
-                con.close()
+            con = self._write_connect()
+            con.execute(
+                "INSERT INTO events (ts, ts_epoch, kind, job_id, status, record)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (rec["ts"], epoch, rec["kind"], rec.get("job_id"),
+                 rec.get("status"), canonical_line(rec)),
+            )
+            con.commit()
 
     # ---------------------------------------------------------- read
 
+    def _record_texts(self, job_id=None, page=1000):
+        """Yield stored record texts oldest-first, one
+        bounded page at a time (LIMIT/OFFSET), so no caller
+        runs an unbounded scan over the events table."""
+        offset = 0
+        while True:
+            sql = "SELECT record FROM events"
+            params = []
+            if job_id is not None:
+                sql += " WHERE job_id = ?"
+                params.append(job_id)
+            sql += " ORDER BY id LIMIT ? OFFSET ?"
+            params += [page, offset]
+            rows = self._read_connect().execute(sql, params).fetchall()
+            if not rows:
+                return
+            for (text,) in rows:
+                yield text
+            offset += len(rows)
+
     def read_all(self):
-        rows = self._read_connect().execute(
-            "SELECT record FROM events ORDER BY id").fetchall()
-        return [json.loads(row[0]) for row in rows]
+        return [json.loads(text) for text in self._record_texts()]
 
     def query(self, job_id=None, kinds=None, limit=None, newest_first=True):
         sql = "SELECT record FROM events"
@@ -165,48 +261,79 @@ class Ledger:
                 for job_id, kind, status, n in rows}
 
     def recent_by_job(self, kinds, per_job, job_ids=None):
-        """{job_id: [records newest-first, up to per_job]} for
-        the given kinds — one newest-first pass, bucketed in
-        memory, instead of one query per job. When job_ids is
-        given the pass stops once every listed job's bucket
-        is full."""
-        sql = ("SELECT job_id, record FROM events WHERE kind IN (%s)"
-               " ORDER BY id DESC" % ",".join("?" * len(kinds)))
-        wanted = set(job_ids) if job_ids is not None else None
+        """{job_id: [records newest-first, up to per_job]}
+        for the given kinds — one bounded query per job
+        (indexed LIMIT), never a whole-table pass whose
+        cost grows with every other job's history. With
+        job_ids=None the job set is every job carrying a
+        matching record; results equal the old pass."""
+        con = self._read_connect()
+        marks = ",".join("?" * len(kinds))
+        jobs = [row[0] for row in con.execute(
+            "SELECT DISTINCT job_id FROM events"
+            " WHERE kind IN (%s) AND job_id IS NOT NULL" % marks,
+            list(kinds))]
+        if job_ids is not None:
+            wanted = set(job_ids)
+            jobs = [job for job in jobs if job in wanted]
+        if per_job <= 0:
+            return {job: [] for job in jobs}
         out = {}
-        for job_id, raw in self._read_connect().execute(sql, list(kinds)):
-            if job_id is None or (wanted is not None
-                                  and job_id not in wanted):
-                continue
-            bucket = out.setdefault(job_id, [])
-            if len(bucket) < per_job:
-                bucket.append(json.loads(raw))
-            if wanted is not None and all(
-                    len(out.get(j, ())) >= per_job for j in wanted):
-                break
+        for job in jobs:
+            rows = con.execute(
+                "SELECT record FROM events WHERE kind IN (%s)"
+                " AND job_id = ? ORDER BY id DESC LIMIT ?" % marks,
+                [*kinds, job, per_job]).fetchall()
+            if rows:
+                out[job] = [json.loads(row[0]) for row in rows]
         return out
 
     # ---------------------------------------------------------- lifecycle
 
     def prune(self, retention_days, now=None):
-        """Drop records older than the retention window; returns the
-        number dropped. A record with an unparseable ts is kept —
-        pruning never guesses. VACUUMs when anything was dropped."""
+        """Drop records older than the retention window;
+        returns the number dropped. A record with an
+        unparseable ts is kept — pruning never guesses.
+        Freed space is reclaimed after the lock is
+        released (see _reclaim_space), never under it."""
         now = now or datetime.now(UTC)
         cutoff = (now - timedelta(days=retention_days)).timestamp()
         with self._lock:
-            con = self._connect()
-            try:
-                cur = con.execute(
-                    "DELETE FROM events WHERE ts_epoch IS NOT NULL AND ts_epoch < ?",
-                    (cutoff,))
-                dropped = cur.rowcount
-                con.commit()
-                if dropped:
-                    con.execute("VACUUM")
-            finally:
-                con.close()
+            con = self._write_connect()
+            cur = con.execute(
+                "DELETE FROM events WHERE ts_epoch IS NOT NULL AND ts_epoch < ?",
+                (cutoff,))
+            dropped = cur.rowcount
+            con.commit()
+        if dropped:
+            self._reclaim_space()
         return dropped
+
+    def _reclaim_space(self):
+        """Reclaim the pages prune() freed, on a dedicated
+        connection with the write lock released, in
+        bounded incremental-vacuum chunks — writers are
+        never blocked behind a vacuum again."""
+        con = self._connect()
+        try:
+            if con.execute("PRAGMA auto_vacuum").fetchone()[0] != 2:
+                con.execute("VACUUM")
+                return
+            while True:
+                free = con.execute(
+                    "PRAGMA freelist_count").fetchone()[0]
+                if not free:
+                    return
+                self._vacuum_chunk(con, 512)
+                after = con.execute(
+                    "PRAGMA freelist_count").fetchone()[0]
+                if after >= free:
+                    return
+        finally:
+            con.close()
+
+    def _vacuum_chunk(self, con, pages):
+        con.execute("PRAGMA incremental_vacuum(%d)" % int(pages))
 
     def stats(self):
         con = self._read_connect()
@@ -235,13 +362,23 @@ class Ledger:
                 for rec in self.query(job_id=job_id, newest_first=False)]
 
     def export_to(self, out_path, job_id=None):
-        lines = self.export_lines(job_id=job_id)
-        blob = "".join(line + "\n" for line in lines).encode("utf-8")
+        """Stream the export row by row — canonical line,
+        hash, and count all advance per record, so the
+        whole table never materializes in RAM at once.
+        The bytes (and therefore the hash) are the same
+        ones the joined-blob form produced."""
         os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+        digest = hashlib.sha256()
+        rows = 0
         with open(out_path, "wb") as fh:
-            fh.write(blob)
-        return {"path": out_path, "rows": len(lines),
-                "sha256": hashlib.sha256(blob).hexdigest()}
+            for text in self._record_texts(job_id=job_id):
+                line = (canonical_line(json.loads(text)) + "\n"
+                        ).encode("utf-8")
+                fh.write(line)
+                digest.update(line)
+                rows += 1
+        return {"path": out_path, "rows": rows,
+                "sha256": digest.hexdigest()}
 
     def verify(self):
         con = self._connect()
