@@ -159,6 +159,40 @@ def test_newest_for_job_and_scopes(tmp_path):
     assert store.count(job="job-b") == 1
 
 
+def test_wrapper_round_trip_byte_equal(tmp_path):
+    # The module-level wrapper: save through it, load
+    # back the identical dict.
+    _, store_mod = _store(tmp_path)
+    rec = dict(RESIDUE)
+    store_mod.save_record(rec)
+    assert store_mod.load_run_record("run-c") == rec
+    assert store_mod.newest_record_for_job("job-a")["run_id"] == \
+        "run-c"
+
+
+def test_share_census_and_failure_history_scopes(tmp_path):
+    store, store_mod = _store(tmp_path)
+    base = {**UNIVERSAL, "target": "aux-host"}
+    share = {"workers": 4, "basis": "state", "free_fraction": 1.0}
+    store.append_with_outbox({**base, "run_id": "run-s1",
+                              "share": share})
+    store.append_with_outbox({**base, "run_id": "run-s2"})
+    store.append_with_outbox({**base, "run_id": "run-s3",
+                              "state": "claiming",
+                              "share": {**share, "workers": 2}})
+    store.append_with_outbox({**base, "run_id": "run-s4",
+                              "state": "complete",
+                              "share": {**share, "workers": 9}})
+    store.append_with_outbox({**base, "run_id": "run-s5",
+                              "state": "failed"})
+    census = store.share_census(target="aux-host")
+    assert census == {"workers": 6, "stamped": 2, "unstamped": 1,
+                      "unreadable": 0, "tenants": 3, "claiming": 1}
+    history = store_mod.store_failure_history(days=3650)
+    assert history["runs"] == 5 and history["failed"] == 1
+    assert history["complete"] == 1
+
+
 def test_outbox_append_and_after(tmp_path):
     store, _ = _store(tmp_path)
     event = {"kind": "run-terminal",
