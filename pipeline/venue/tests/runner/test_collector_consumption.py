@@ -40,6 +40,8 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 # The real env home, loaded by path: the production
 # foundation binds env the same way.
 def _real_env():
@@ -51,6 +53,11 @@ def _real_env():
 
 
 PKG = "runner_consumption_unit"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 START = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
 
 
@@ -92,6 +99,7 @@ def load_package(tmp_path):
     foundation = types.ModuleType(f"{PKG}.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = runs
+    foundation.RUNS_DB = tmp_path / "runs.db"
     foundation.env = _real_env()
     foundation.VENUE = "test-venue"
     foundation.now = _now_factory()
@@ -113,13 +121,18 @@ def load_package(tmp_path):
     return mods
 
 
+def _store(runs: Path):
+    mod = sys.modules.get(f"{PKG}.records_store") or \
+        sys.modules[f"{PKG2}.records_store"]
+    return mod.Store(runs.parent / "runs.db")
+
+
 def _plant(runs: Path, rec: dict) -> None:
-    runs.mkdir(parents=True, exist_ok=True)
-    (runs / f"{rec['run_id']}.json").write_text(json.dumps(rec))
+    _store(runs).append_with_outbox(rec)
 
 
 def _read(runs: Path, run_id: str) -> dict:
-    return json.loads((runs / f"{run_id}.json").read_text())
+    return _store(runs).read(run_id)
 
 
 def _rec(run_id, **over):
@@ -497,6 +510,7 @@ def _load_execute_followup(tmp_path, script, colab=None, launch_over=None):
     foundation = types.ModuleType(f"{PKG2}.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = runs
+    foundation.RUNS_DB = tmp_path / "runs.db"
     foundation.env = _real_env()
     foundation.VENUE = "test-venue"
     foundation.now = _now_factory()
@@ -578,8 +592,7 @@ def _assert_prelaunch_close(tmp_path, rec, leg):
     on_disk = _read(tmp_path / "runs", rec["run_id"])
     assert on_disk["collected_at"] == rec["collected_at"]
     assert on_disk["closure_note"] == rec["closure_note"]
-    outbox = (tmp_path / "var" / "ui-outbox.jsonl").read_text().splitlines()
-    events = [json.loads(line) for line in outbox if line.strip()]
+    events = _store(tmp_path / "runs").outbox_after(0)
     assert any(
         e["kind"] == "run-terminal" and e["detail"]["run_id"] == rec["run_id"]
         for e in events), "no run-terminal outbox event for the failed launch"

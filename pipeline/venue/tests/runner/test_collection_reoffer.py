@@ -27,6 +27,8 @@ import types
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
@@ -34,6 +36,11 @@ from module_loader import load_module  # noqa: E402
 PKG = "runner_reoffer_unit"
 SESSION = "sess-1"
 NAME = "drive-result.json"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 def _fake_colab(*args, **kwargs):
@@ -55,6 +62,7 @@ def load_pull(tmp_path):
     foundation = types.ModuleType(f"{PKG}.foundation")
     foundation.REPO = tmp_path / "repo"
     foundation.RUNS = tmp_path / "runs"
+    foundation.RUNS_DB = tmp_path / "runs.db"
     foundation.JOBS = tmp_path / "jobs"
     foundation.VENUE = "colab"
     foundation.now = lambda: "2026-11-29T12:00:00+00:00"
@@ -68,13 +76,16 @@ def load_pull(tmp_path):
     return records, pull
 
 
+def _store(runs: Path):
+    return sys.modules[f"{PKG}.records_store"].Store(runs.parent / "runs.db")
+
+
 def _plant(runs: Path, rec: dict) -> None:
-    runs.mkdir(parents=True, exist_ok=True)
-    (runs / f"{rec['run_id']}.json").write_text(json.dumps(rec))
+    _store(runs).append_with_outbox(rec)
 
 
 def _read(runs: Path, run_id: str) -> dict:
-    return json.loads((runs / f"{run_id}.json").read_text())
+    return _store(runs).read(run_id)
 
 
 def _plant_manifest(jobs: Path) -> None:

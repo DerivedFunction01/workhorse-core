@@ -21,6 +21,8 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 # The real env home, loaded by path: the production
 # foundation binds env the same way.
 def _real_env():
@@ -44,8 +46,12 @@ def _now_factory():
     return _now
 
 
+def _store(runs: Path):
+    return sys.modules[f"{PKG3}.records_store"].Store(runs.parent / "runs.db")
+
+
 def _read(runs: Path, run_id: str) -> dict:
-    return json.loads((runs / f"{run_id}.json").read_text())
+    return _store(runs).read(run_id)
 
 
 # --- the third formation: the dispatch front end's failure legs --------
@@ -71,6 +77,11 @@ def _read(runs: Path, run_id: str) -> dict:
 # stubbed in this file's stub-package shape.
 
 PKG3 = "runner_consumption_dispatch"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 
 
 class _Lease3:
@@ -136,6 +147,7 @@ def _load_dispatch_package(tmp_path):
     foundation = types.ModuleType(f"{PKG3}.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = runs
+    foundation.RUNS_DB = tmp_path / "runs.db"
     foundation.env = _real_env()
     foundation.VENUE = "test-venue"
     foundation.now = _now_factory()
@@ -268,8 +280,7 @@ def _assert_dispatch_close(tmp_path, run_id, leg, error):
     assert f"leg: {leg}" in rec["closure_note"]
     assert "no payload ran" in rec["closure_note"]
     assert "delivered to caller workhorse at dispatch" in rec["closure_note"]
-    outbox = (tmp_path / "var" / "ui-outbox.jsonl").read_text().splitlines()
-    events = [json.loads(line) for line in outbox if line.strip()]
+    events = _store(tmp_path / "runs").outbox_after(0)
     assert any(
         e["kind"] == "run-terminal" and e["detail"]["run_id"] == run_id
         for e in events), "no run-terminal outbox event for the failed dispatch"
