@@ -360,6 +360,7 @@ drain_queue() {
     if [ "$rc" -ne 0 ]; then
       echo "$line" >>"$keep"
       echo "BRANCH-REMOTE-FAIL repo=$slug branch=$b reason=origin-unreachable" >>"$RESULT_FILE"
+      echo "act=branch-remote-fail repo=$slug branch=$b reason=origin-unreachable epoch=$NOW" >>"$LEDGER_FILE"
       partial=3
       continue
     fi
@@ -392,6 +393,7 @@ drain_queue() {
             [ -z "$out2" ] && continue
             echo "$line" >>"$keep"
             echo "BRANCH-REMOTE-FAIL repo=$slug branch=$b reason=origin-unreachable" >>"$RESULT_FILE"
+            echo "act=branch-remote-fail repo=$slug branch=$b reason=origin-unreachable epoch=$NOW" >>"$LEDGER_FILE"
             partial=3
             continue
           fi
@@ -420,6 +422,7 @@ drain_queue() {
     else
       echo "$line" >>"$keep"
       echo "BRANCH-REMOTE-FAIL repo=$slug branch=$b reason=origin-delete-failed" >>"$RESULT_FILE"
+      echo "act=branch-remote-fail repo=$slug branch=$b reason=origin-delete-failed epoch=$NOW" >>"$LEDGER_FILE"
       partial=3
     fi
   done
@@ -500,6 +503,7 @@ branch_sweep() {
       echo "BRANCH-REMOTE-SKIP repo=$slug scope=origin reason=path-origin" >>"$RESULT_FILE"
     elif ! timeout 120 $GIT -C "$main_dir" fetch --prune origin >/dev/null 2>&1; then
       echo "BRANCH-REMOTE-FAIL repo=$slug scope=origin reason=origin-unreachable" >>"$RESULT_FILE"
+      echo "act=branch-remote-fail repo=$slug scope=origin reason=origin-unreachable epoch=$NOW" >>"$LEDGER_FILE"
       partial=3
     else
       origin_ok=1
