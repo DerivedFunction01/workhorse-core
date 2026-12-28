@@ -29,38 +29,17 @@ STANDING_PRODUCTION = {
     "pipeline/venue/sync/runner/routecheck.py":
         "the seam's file-backend branch; retires with the"
         " file backend at step 8",
-    "pipeline/venue/sync/lease/lifecycle/venue_state.py":
-        "lease lifecycle reader of single records; the"
-        " lease readers carry no conversion step",
 }
 FAMILY_DIRS = ("tests/runner/", "tests/test_runner_fake/")
 DECLARED_TEST_RESIDUE = {
-    "tests/lease/test_extend_guard.py":
-        "lease suite: plants records for the lease readers",
-    "tests/lease/test_identity_unit.py":
-        "lease suite: plants records for the lease readers",
     "tests/lease/test_liveness.py":
         "lease suite: plants records for the liveness reader",
-    "tests/sync/test_sync_claims_unit.py":
-        "lease suite: plants records for the claims evidence read",
     "tests/sync/test_venue_s5_unit.py":
-        "lease suite: plants records for the lease readers",
-    "tests/test_lease_fake/test_concurrent.py":
-        "lease suite: plants records for the lease readers",
-    "tests/test_lease_unit/test_acquire_load.py":
-        "lease suite: plants records for the lease readers",
-    "tests/test_lease_unit/test_orphans.py":
-        "lease suite: plants records for the orphan census",
-    "tests/test_lease_unit/test_registration_merge.py":
-        "lease suite: plants records for the lease readers",
-    "tests/test_lease_unit/test_state.py":
-        "lease suite: plants records for the lease readers",
-    "tests/test_lease_unit/test_venue_state_parity.py":
-        "lease suite: plants records for the lease readers",
-    "tests/test_lease_unit/test_venue_state_process_read.py":
-        "lease suite: plants records for the lease readers",
-    "tests/test_lease_unit/unit_harness.py":
-        "lease suite harness: plants records for the lease readers",
+        "lease suite: names an empty runs dir only; no"
+        " records planted or read (census-cleared at step 6.5)",
+    "tests/test_run_store_parity.py":
+        "parity specimens: plants record files and database"
+        " rows for the lease seam (step 6.5)",
     "tests/test_ops/test_store_prune.py":
         "plants records for ops/store_prune; converts with"
         " its production move at step 7",

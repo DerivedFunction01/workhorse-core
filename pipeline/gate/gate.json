@@ -418,48 +418,43 @@
      "shape": "json-glob-parse"
     },
     {
-     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "kind": "lease detached-record reader; the detached store is not the run store and stands",
      "path": "pipeline/venue/sync/extend_guard.py",
      "shape": "json-glob-parse"
     },
     {
-     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "kind": "lease core: detached records and lease var populations; run-store reads ride the lease seam",
      "path": "pipeline/venue/sync/lease/core/records.py",
      "shape": "json-glob-parse"
     },
     {
-     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "kind": "lease var population; no run-store reads",
      "path": "pipeline/venue/sync/lease/lifecycle/reap_rebind.py",
      "shape": "json-glob-parse"
     },
     {
-     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
-     "path": "pipeline/venue/sync/lease/sessions/identity.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
-     "path": "pipeline/venue/sync/lease/sessions/load.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "kind": "lease var population; no run-store reads",
      "path": "pipeline/venue/sync/lease/sessions/sessions.py",
      "shape": "json-glob-parse"
     },
     {
-     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "kind": "lease detached-record reader; the detached store is not the run store and stands",
      "path": "pipeline/venue/sync/lease/state/orphans.py",
      "shape": "json-glob-parse"
     },
     {
-     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "kind": "lease var population; no run-store reads",
      "path": "pipeline/venue/sync/lease/sync/bridge.py",
      "shape": "json-glob-parse"
     },
     {
-     "kind": "lease store reader; the run-record store migration leaves the lease store standing, and its population is the lease set, not the run store",
+     "kind": "run-store reader's file-backend branch plus the detached-record leg; the branch retires with the file backend at store retirement",
      "path": "pipeline/venue/sync/lease/sync/syncclaims.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "the lease run-store seam's file-backend branch; retires at store retirement with the file backend",
+     "path": "pipeline/venue/sync/lease/core/run_store.py",
      "shape": "json-glob-parse"
     },
     {

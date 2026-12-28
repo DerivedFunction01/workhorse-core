@@ -9,6 +9,7 @@ transition, and release. Time is injected (now_dt) throughout —
 no wall clock, no network.
 """
 
+import importlib
 import json
 import os
 import sys
@@ -32,6 +33,7 @@ def iso(dt):
 
 
 def repo(tmp_path, monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
     return repo_fixture.lease_repo(tmp_path, monkeypatch)
 
 
@@ -48,11 +50,13 @@ def save_lease_record(root, caller="alpha", jobs=()):
     return rec
 
 
-def write_run(root, run_id, caller, state="running", session=SESSION):
-    runs = root / "results" / "runs"
-    runs.mkdir(parents=True, exist_ok=True)
-    (runs / f"{run_id}.json").write_text(json.dumps(
-        {"run_id": run_id, "session": session, "caller": caller, "state": state}))
+def write_run(root, run_id, caller, state="running", session=SESSION, evidence_at=None):
+    rec = {"run_id": run_id, "session": session, "caller": caller, "state": state,
+           "started_at": iso(T0)}
+    if evidence_at is not None:
+        rec["last_evidence_at"] = iso(evidence_at)
+    run_store = importlib.import_module("lease_mod.core.run_store")
+    run_store.store(root).append_with_outbox(rec)
 
 
 def write_attach(root, caller, ts, seam="colab-sh"):
@@ -539,11 +543,6 @@ def test_unmarked_caller_syncs_as_before(tmp_path, monkeypatch):
     assert verdict["claim"]["caller"] == "beta"
 
 
-def _set_mtime(path, dt):
-    ts = dt.timestamp()
-    os.utime(path, (ts, ts))
-
-
 def _write_lease_record_raw(root, caller="alpha", jobs=()):
     """The lease record written without save_record's pruning —
     the shape a record that has not been re-saved since its
@@ -571,12 +570,13 @@ def test_stale_run_record_is_not_activity(tmp_path, monkeypatch):
     tended record of the same shape is activity (control)."""
     root = repo(tmp_path, monkeypatch)
     save_lease_record(root)
-    write_run(root, "run-dead", "beta", state="running")
-    path = root / "results" / "runs" / "run-dead.json"
-    _set_mtime(path, T0 - timedelta(hours=2))
+    # The freshness stamp rides the record under the store
+    # backend (the file form read it from the file's mtime):
+    # evidence two hours old is residue, five minutes is live.
+    write_run(root, "run-dead", "beta", state="running", evidence_at=T0 - timedelta(hours=2))
     verdict = lease_mod.sync_rights(root, SESSION, "alpha", now_dt=T0)
     assert verdict["allowed"] is True
-    _set_mtime(path, T0 - timedelta(minutes=5))
+    write_run(root, "run-dead", "beta", state="running", evidence_at=T0 - timedelta(minutes=5))
     verdict = lease_mod.sync_rights(root, SESSION, "alpha", now_dt=T0)
     assert verdict["allowed"] is False and verdict["blocked_by"] == "activity"
 

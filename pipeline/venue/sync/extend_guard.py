@@ -44,6 +44,12 @@ _foundation_spec = _ilu.spec_from_file_location(
 _foundation = _ilu.module_from_spec(_foundation_spec)
 _foundation_spec.loader.exec_module(_foundation)
 
+_run_store_spec = _ilu.spec_from_file_location(
+    "extend_guard_run_store",
+    Path(__file__).resolve().parent / "lease" / "core" / "run_store.py")
+_run_store = _ilu.module_from_spec(_run_store_spec)
+_run_store_spec.loader.exec_module(_run_store)
+
 MODES = ("active-only", "active-or-first", "always", "never")
 POLICY_DEFAULTS = {
     "enabled": True,
@@ -99,15 +105,9 @@ def resolve_mode(policy: dict, shape, caller) -> tuple[str, str]:
 
 def _inflight_sessions(repo: Path) -> set:
     out = set()
-    runs = repo / "results" / "runs"
-    if runs.is_dir():
-        for path in runs.glob("*.json"):
-            try:
-                rec = json.loads(path.read_text())
-            except (OSError, ValueError):
-                continue
-            if rec.get("state") in ("starting", "running", "polling") and rec.get("session"):
-                out.add(rec["session"])
+    for rec in _run_store.records(repo):
+        if rec.get("state") in ("starting", "running", "polling") and rec.get("session"):
+            out.add(rec["session"])
     # Detached shell work (E8) is in-flight work beside the runs:
     # a session busy with a detached launch is not idle, whatever
     # its run records say.

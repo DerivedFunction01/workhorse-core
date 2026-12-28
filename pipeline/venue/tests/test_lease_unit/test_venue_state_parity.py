@@ -22,7 +22,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from unit_harness import lease, repo  # noqa: F401
+from unit_harness import lease, plant_run, repo  # noqa: F401
 
 venue_state = importlib.import_module("lease.lifecycle.venue_state")
 foundation = importlib.import_module("lease.core.foundation")
@@ -36,8 +36,6 @@ def _iso(dt):
 
 
 def _run_record(repo, run_id, *, evidence_at, started_at=None):
-    runs = Path(repo) / "results" / "runs"
-    runs.mkdir(parents=True, exist_ok=True)
     rec = {
         "run_id": run_id,
         "job": "gatejob",
@@ -46,7 +44,7 @@ def _run_record(repo, run_id, *, evidence_at, started_at=None):
         "started_at": _iso(started_at or (BASE - timedelta(hours=1))),
         "last_evidence_at": _iso(evidence_at),
     }
-    (runs / f"{run_id}.json").write_text(json.dumps(rec))
+    plant_run(repo, rec)
     return rec
 
 
@@ -135,8 +133,7 @@ def test_heartbeat_stamp_advances_the_evidence_counter(repo):
     venue_state.pass_colab(repo, [rec], {SESSION: True}, _iso(BASE))
     record = _run_record(repo, run_id, evidence_at=BASE - timedelta(seconds=60))
     record["heartbeat_at"] = _iso(BASE + timedelta(seconds=540))
-    runs = Path(repo) / "results" / "runs"
-    (runs / f"{run_id}.json").write_text(json.dumps(record))
+    plant_run(repo, record)
     venue_state.pass_colab(
         repo, [rec], {SESSION: True}, _iso(BASE + timedelta(seconds=600))
     )

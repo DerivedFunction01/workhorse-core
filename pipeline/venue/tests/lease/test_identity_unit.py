@@ -43,6 +43,7 @@ def repo(tmp_path, monkeypatch):
     root = repo_fixture.scratch_repo(tmp_path)
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path / "var"))
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
     return root
 
 
@@ -74,9 +75,8 @@ def _rec(session="sess-1", jobs=(), caller="panel"):
 
 
 def _plant_run(repo, run_id, session, state="running"):
-    runs = repo / "results" / "runs"
-    runs.mkdir(parents=True, exist_ok=True)
-    (runs / f"{run_id}.json").write_text(json.dumps({"run_id": run_id, "job": "smoke", "session": session, "state": state, "started_at": "2026-11-11T00:00:00+00:00"}))
+    run_store = importlib.import_module("lease.core.run_store")
+    run_store.store(repo).append_with_outbox({"run_id": run_id, "job": "smoke", "session": session, "state": state, "started_at": "2026-11-11T00:00:00+00:00"})
 
 
 def _reaper_events(repo):
@@ -216,9 +216,7 @@ def test_reap_baselines_then_surfaces_a_replacement(repo):
         "deadline": (now + timedelta(hours=2)).isoformat(),
         "last_used_at": now.isoformat(), "jobs": ["run-1"],
     }
-    runs = repo / "results" / "runs"
-    runs.mkdir(parents=True, exist_ok=True)
-    (runs / "run-1.json").write_text(json.dumps({"run_id": "run-1", "job": "smoke", "session": "sess-1", "state": "running", "started_at": now.isoformat()}))
+    _plant_run(repo, "run-1", "sess-1")
     lease.records.save_record(repo, rec)
     stub = ReapColab()
     out = lease.reap(stub, repo, now_dt=now)

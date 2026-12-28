@@ -92,7 +92,7 @@ import importlib.util as _ilu
 import json
 from pathlib import Path
 
-from ..core import foundation, records
+from ..core import foundation, records, run_store
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form, as
@@ -145,11 +145,7 @@ def _leaves():
 def run_record_for(repo: Path, run_id: str):
     """One runner run record by id, read plainly from the
     runs store, or None."""
-    try:
-        data = json.loads((repo / "results" / "runs" / f"{run_id}.json").read_text())
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
+    return run_store.record(repo, run_id)
 
 
 def _stamp_epoch(source, keys):

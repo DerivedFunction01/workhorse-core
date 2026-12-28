@@ -15,10 +15,9 @@ save, so the merge never resurrects a settled job.
 """
 
 import importlib
-import json
 from pathlib import Path
 
-from unit_harness import lease, repo  # noqa: F401
+from unit_harness import lease, plant_run, repo  # noqa: F401
 
 records = importlib.import_module("lease.core.records")
 endings = importlib.import_module("lease.lifecycle.endings")
@@ -27,11 +26,8 @@ SESSION = "sess-merge"
 
 
 def _run_record(repo, run_id, state="polling"):
-    runs = Path(repo) / "results" / "runs"
-    runs.mkdir(parents=True, exist_ok=True)
-    (runs / f"{run_id}.json").write_text(json.dumps(
-        {"run_id": run_id, "state": state,
-         "started_at": "2026-11-26T19:00:00+00:00"}))
+    plant_run(repo, {"run_id": run_id, "state": state,
+                     "started_at": "2026-11-26T19:00:00+00:00"})
 
 
 def _lease_rec(jobs=()):

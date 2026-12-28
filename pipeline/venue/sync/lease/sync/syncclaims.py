@@ -2,7 +2,7 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from ..core import foundation, records, callers
+from ..core import foundation, records, callers, run_store
 
 # --- Synchronous channel claims ----------------------------------------------
 # Local why: a runtime admits exactly one SSH connection, and a
@@ -84,15 +84,31 @@ def sync_claim_policy(repo: Path) -> dict:
 
 
 def _run_records(repo: Path) -> list:
-    """Every runner record on disk (results/runs/*.json) with
-    its file mtime, read tolerantly — the extend guard's
-    activity precedent (sync/extend_guard.py reads the same
-    directory the same way); duplicated here because the guard
-    lives outside the package and the claim check must not
-    depend on its cadence. The mtime rides along because it is
-    the freshness signal active_callers bounds record evidence
-    by: the record file is re-saved on every reconcile outcome,
-    so its mtime is the last moment anything tended the run."""
+    """Every runner record in repo's store with its freshness
+    stamp, read tolerantly — the extend guard's activity
+    precedent (sync/extend_guard.py reads the same store the
+    same way); duplicated here because the guard lives outside
+    the package and the claim check must not depend on its
+    cadence. The stamp rides along because it is the freshness
+    signal active_callers bounds record evidence by: under the
+    file store it is the record file's mtime (the record is
+    re-saved on every reconcile outcome, so its mtime is the
+    last moment anything tended the run); under the database
+    it is the record's observed_at write stamp, falling back
+    through last_evidence_at and started_at — the stamp the
+    wrapper lays on every save, read the routecheck way."""
+    if run_store.backend() == "db":
+        out = []
+        for rec in run_store.records(repo):
+            stamp = None
+            for key in ("observed_at", "last_evidence_at", "started_at"):
+                value = rec.get(key)
+                if isinstance(value, str) and value:
+                    stamp = foundation.epoch(value)
+                    if stamp is not None:
+                        break
+            out.append((rec, stamp if stamp is not None else 0.0))
+        return out
     out = []
     runs = repo / "results" / "runs"
     if runs.is_dir():

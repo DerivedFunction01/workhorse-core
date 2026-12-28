@@ -27,11 +27,10 @@ standing when the field arrived.
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from ..core import foundation
+from ..core import foundation, run_store
 
 LOAD_WINDOW_MINUTES = 120
 NONTERMINAL_STATES = {"starting", "launching", "polling", "running", "active"}
@@ -43,18 +42,9 @@ def session_load(repo: Path, now_dt: datetime | None = None) -> dict[str, int]:
     with no in-flight runs are absent from the map
     (read as zero)."""
     now_dt = now_dt or datetime.now(timezone.utc)
-    runs_dir = Path(repo) / "results" / "runs"
     counts: dict[str, int] = {}
-    if not runs_dir.is_dir():
-        return counts
     horizon = now_dt - timedelta(minutes=LOAD_WINDOW_MINUTES)
-    for path in runs_dir.glob("*.json"):
-        try:
-            record = json.loads(path.read_text())
-        except (OSError, ValueError):
-            continue
-        if not isinstance(record, dict):
-            continue
+    for record in run_store.records(repo):
         if record.get("state") not in NONTERMINAL_STATES:
             continue
         session = record.get("session")

@@ -5,9 +5,7 @@ longest deadline: warm before cold, least in-flight
 load next, and a window floor that skips (never
 clears) a lease too short for the fire."""
 
-import json
-
-from unit_harness import NOW, _auto_stub, gate_permissive, lease, repo  # noqa: F401
+from unit_harness import NOW, _auto_stub, gate_permissive, lease, plant_run, repo  # noqa: F401
 
 
 def _seed(repo, session, deadline, caller="panel", provisioning=None):
@@ -29,11 +27,7 @@ def _seed(repo, session, deadline, caller="panel", provisioning=None):
 
 
 def _seed_run(repo, run_id, session, state="running", started="2026-10-29T17:30:00+00:00"):
-    runs = repo / "results" / "runs"
-    runs.mkdir(parents=True, exist_ok=True)
-    (runs / f"{run_id}.json").write_text(
-        json.dumps({"run_id": run_id, "job": "j", "session": session, "state": state, "started_at": started})
-    )
+    plant_run(repo, {"run_id": run_id, "job": "j", "session": session, "state": state, "started_at": started})
 
 
 def test_unpinned_acquire_spreads_to_the_unloaded_session(repo, tmp_path, monkeypatch):

@@ -7,7 +7,7 @@ import json
 from datetime import timedelta
 from pathlib import Path
 
-from fake_harness import PNOW, FakeColab, lease_mod, scratch_repo  # noqa: F401
+from fake_harness import PNOW, FakeColab, lease_mod, plant_run, scratch_repo  # noqa: F401
 
 # --- Concurrent leases (profile retirement) ------------------------------------
 # The multi-lease lifecycle at the module seam: a stateful
@@ -76,10 +76,8 @@ def test_reap_idle_guard_respects_registered_jobs(tmp_path, monkeypatch):
     # pruned-jobs projection): plant a live record per held
     # run, and a terminal one for the ghost — the ghost's
     # registration must neither hold nor report.
-    runs_dir = repo / "results" / "runs"
-    runs_dir.mkdir(parents=True, exist_ok=True)
     for rid, st in (("run-held-1", "running"), ("run-held-2", "running"), ("run-ghost", "complete")):
-        (runs_dir / f"{rid}.json").write_text(json.dumps({"run_id": rid, "session": a["record"]["session"], "state": st, "started_at": PNOW.isoformat()}))
+        plant_run(repo, {"run_id": rid, "session": a["record"]["session"], "state": st, "started_at": PNOW.isoformat()})
     lease_mod.touch_job(repo, "run-held-1", now_dt=PNOW)
     lease_mod.touch_job(repo, "run-held-2", now_dt=PNOW)
     lease_mod.touch_job(repo, "run-ghost", now_dt=PNOW)

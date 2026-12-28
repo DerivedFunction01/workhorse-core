@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from ..core import foundation, catalog, callers, records
+from ..core import foundation, catalog, callers, records, run_store
 from ..access import access
 from ..sessions import identity, sessions
 
@@ -93,16 +93,13 @@ def orphan_evidence(repo: Path, session: str) -> dict:
     liveness = foundation.load_json(var / f"liveness-{session}.json", None)
     if isinstance(liveness, dict):
         sources.append(_orphan_contribution("liveness", shape=liveness.get("shape"), caller=liveness.get("caller"), at=liveness.get("first_seen")))
-    runs_dir = repo / "results" / "runs"
-    if runs_dir.is_dir():
-        for path in sorted(runs_dir.glob("*.json")):
-            run = foundation.load_json(path, None)
-            if not isinstance(run, dict) or run.get("session") != session:
-                continue
-            contribution = _orphan_contribution("run-record", caller=run.get("caller"), at=run.get("started_at"))
-            contribution["run_id"] = run.get("run_id") or path.stem
-            contribution["state"] = run.get("state")
-            sources.append(contribution)
+    for run, stem in run_store.record_entries(repo):
+        if run.get("session") != session:
+            continue
+        contribution = _orphan_contribution("run-record", caller=run.get("caller"), at=run.get("started_at"))
+        contribution["run_id"] = run.get("run_id") or stem
+        contribution["state"] = run.get("state")
+        sources.append(contribution)
     detached_dir = repo / "results" / "detached"
     if detached_dir.is_dir():
         for path in sorted(detached_dir.glob("*.json")):

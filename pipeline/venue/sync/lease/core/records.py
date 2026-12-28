@@ -3,7 +3,7 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
-from . import foundation, accounts as _accounts
+from . import foundation, run_store, accounts as _accounts
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
@@ -211,6 +211,11 @@ def run_backing(repo: Path, run_id: str) -> tuple[dict | None, bool]:
     is None when the file cannot yield one — missing, or torn
     mid-write; the flag separates the two, because a torn
     record is unknown, never dead."""
+    # Under the database backend the store read either
+    # assembles or the row is absent: no torn form stands.
+    if run_store.backend() == "db":
+        rec = run_store.record(repo, run_id)
+        return rec, rec is not None
     path = repo / "results" / "runs" / f"{run_id}.json"
     rec = foundation.load_json(path, None)
     return (rec if isinstance(rec, dict) else None), path.exists()

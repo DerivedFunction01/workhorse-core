@@ -117,10 +117,8 @@ def _craft(repo, session, *, last_used_h, deadline_m=30, jobs=None, caller="alph
     (repo / "var" / f"lease-{session}.json").write_text(json.dumps(rec))
     # A registration is activity only while backed (the pruned
     # projection): plant a live run record per crafted job.
-    runs = repo / "results" / "runs"
-    runs.mkdir(parents=True, exist_ok=True)
     for rid in jobs or []:
-        (runs / f"{rid}.json").write_text(json.dumps({"run_id": rid, "session": session, "state": "running", "started_at": PNOW.isoformat()}))
+        harness.plant_run(repo, {"run_id": rid, "session": session, "state": "running", "started_at": PNOW.isoformat()})
     return rec
 
 

@@ -8,7 +8,7 @@ import sys
 from datetime import timedelta
 from importlib.machinery import SourceFileLoader
 
-from unit_harness import NOW, REPO, cp, gate_permissive, lease, repo, seed_record  # noqa: F401
+from unit_harness import NOW, REPO, cp, gate_permissive, lease, plant_run, repo, seed_record  # noqa: F401
 
 
 def test_state_surfaces_auth_required_marker(repo, tmp_path, monkeypatch):
@@ -136,25 +136,25 @@ def test_pruned_jobs_projection_and_save_record(repo):
     backing record exists and is non-terminal. save_record
     persists the pruned list, so the store self-heals; the
     state document serves the projection, not the raw list."""
-    runs_dir = repo / "results" / "runs"
-    runs_dir.mkdir(parents=True)
-    (runs_dir / "run-live.json").write_text(json.dumps({"run_id": "run-live", "session": "s-prune", "state": "running", "started_at": NOW.isoformat()}))
-    (runs_dir / "run-done.json").write_text(json.dumps({"run_id": "run-done", "session": "s-prune", "state": "failed", "started_at": NOW.isoformat()}))
-    (runs_dir / "run-torn.json").write_text("{torn")
+    plant_run(repo, {"run_id": "run-live", "session": "s-prune", "state": "running", "started_at": NOW.isoformat()})
+    plant_run(repo, {"run_id": "run-done", "session": "s-prune", "state": "failed", "started_at": NOW.isoformat()})
+    # No run-torn plant: a torn record is the file backend's
+    # form — the store assembles a row or has none, so the
+    # registration prunes like a missing one (the file form's
+    # torn/unknown contract is pinned in the parity specimen).
     det_dir = repo / "results" / "detached"
     det_dir.mkdir(parents=True)
     (det_dir / "det-live.json").write_text(json.dumps({"id": "det-live", "session": "s-prune", "state": "running", "started_at": NOW.isoformat(), "finished_at": None}))
     rec = {"session": "s-prune", "caller": "alpha", "jobs": ["run-live", "run-done", "run-missing", "run-torn", "detached:det-live", "detached:det-gone", "bare-name"]}
     live = lease.live_jobs(repo, rec)
-    assert [e["id"] for e in live] == ["run-live", "run-torn", "detached:det-live"]
-    assert live[0]["kind"] == "run" and live[2]["kind"] == "detached"
-    assert live[1]["state"] == "unknown"  # torn backing: unknown, never dead
+    assert [e["id"] for e in live] == ["run-live", "detached:det-live"]
+    assert live[0]["kind"] == "run" and live[1]["kind"] == "detached"
     lease.save_record(repo, rec)
-    assert rec["jobs"] == ["run-live", "run-torn", "detached:det-live"]
+    assert rec["jobs"] == ["run-live", "detached:det-live"]
     on_disk = json.loads((repo / "var" / "lease-s-prune.json").read_text())
-    assert on_disk["jobs"] == ["run-live", "run-torn", "detached:det-live"]
+    assert on_disk["jobs"] == ["run-live", "detached:det-live"]
     served = lease.status(lambda *a, **k: cp(""), repo, session="s-prune")
-    assert served["record"]["jobs"] == ["run-live", "run-torn", "detached:det-live"]
+    assert served["record"]["jobs"] == ["run-live", "detached:det-live"]
 
 
 def test_projection_prunes_backings_that_name_another_session(repo):
@@ -165,11 +165,9 @@ def test_projection_prunes_backings_that_name_another_session(repo):
     generation died before writing one — the 24 registrations
     carried on teal r1797077631). A backing that names no
     session falls through to the state checks, as before."""
-    runs_dir = repo / "results" / "runs"
-    runs_dir.mkdir(parents=True)
-    (runs_dir / "run-own.json").write_text(json.dumps({"run_id": "run-own", "session": "s-new", "state": "running", "started_at": NOW.isoformat()}))
-    (runs_dir / "run-other.json").write_text(json.dumps({"run_id": "run-other", "session": "s-old", "state": "polling", "started_at": NOW.isoformat()}))
-    (runs_dir / "run-nosession.json").write_text(json.dumps({"run_id": "run-nosession", "state": "running", "started_at": NOW.isoformat()}))
+    plant_run(repo, {"run_id": "run-own", "session": "s-new", "state": "running", "started_at": NOW.isoformat()})
+    plant_run(repo, {"run_id": "run-other", "session": "s-old", "state": "polling", "started_at": NOW.isoformat()})
+    plant_run(repo, {"run_id": "run-nosession", "state": "running", "started_at": NOW.isoformat()})
     det_dir = repo / "results" / "detached"
     det_dir.mkdir(parents=True)
     (det_dir / "det-other.json").write_text(json.dumps({"id": "det-other", "session": "s-old", "state": "running", "started_at": NOW.isoformat(), "finished_at": None}))

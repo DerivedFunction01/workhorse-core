@@ -33,7 +33,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..core import foundation, records
+from ..core import foundation, records, run_store
 from . import sessions
 
 # The probe rides one kernel exec, bounded like the kernel
@@ -156,14 +156,11 @@ def _affected_work(repo: Path, rec: dict) -> tuple[list, list]:
     evidence a silent heal would bury."""
     jobs = [entry["id"] for entry in records.live_jobs(repo, rec)]
     runs = []
-    runs_dir = repo / "results" / "runs"
-    if runs_dir.is_dir():
-        for path in sorted(runs_dir.glob("*.json")):
-            run = foundation.load_json(path, None)
-            if not isinstance(run, dict) or run.get("session") != rec.get("session"):
-                continue
-            if run.get("state") in records.RUN_NONTERMINAL_STATES and run.get("run_id") not in jobs:
-                runs.append(run.get("run_id"))
+    for run in run_store.records(repo):
+        if run.get("session") != rec.get("session"):
+            continue
+        if run.get("state") in records.RUN_NONTERMINAL_STATES and run.get("run_id") not in jobs:
+            runs.append(run.get("run_id"))
     return jobs, runs
 
 

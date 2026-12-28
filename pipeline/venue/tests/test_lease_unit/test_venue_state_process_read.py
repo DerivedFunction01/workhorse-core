@@ -30,7 +30,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from unit_harness import lease, repo  # noqa: F401
+from unit_harness import lease, plant_run, repo  # noqa: F401
 
 venue_state = importlib.import_module("lease.lifecycle.venue_state")
 foundation = importlib.import_module("lease.core.foundation")
@@ -90,8 +90,6 @@ def _run_record(
     remote_out=None,
     launch_confirmed_at=None,
 ):
-    runs = Path(repo) / "results" / "runs"
-    runs.mkdir(parents=True, exist_ok=True)
     rec = {
         "run_id": run_id,
         "job": "gatejob",
@@ -104,7 +102,7 @@ def _run_record(
         rec["remote_out"] = remote_out
     if launch_confirmed_at is not None:
         rec["launch_confirmed_at"] = _iso(launch_confirmed_at)
-    (runs / f"{run_id}.json").write_text(json.dumps(rec))
+    plant_run(repo, rec)
     return rec
 
 

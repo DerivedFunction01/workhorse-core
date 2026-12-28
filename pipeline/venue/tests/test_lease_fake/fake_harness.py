@@ -12,6 +12,7 @@ by path as "lease_fake_harness" and reads lease_mod, FakeColab,
 scratch_repo, and PNOW from it.
 """
 
+import importlib
 import json
 import subprocess
 import sys
@@ -33,8 +34,22 @@ PNOW = datetime(2026, 10, 29, 18, 0, tzinfo=timezone.utc)
 # The repo builders live in tests/fixtures/repo_fixture.py (the
 # consolidation's single home); these names are the harness's
 # surface for them.
-scratch_repo = repo_fixture.fake_scratch_repo
+_fake_scratch_repo = repo_fixture.fake_scratch_repo
 gate_repo = repo_fixture.gate_repo
+
+
+def scratch_repo(tmp_path, monkeypatch, **kwargs):
+    root = _fake_scratch_repo(tmp_path, monkeypatch, **kwargs)
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+    return root
+
+
+def plant_run(repo, rec):
+    """Plant one run record through the run store's wrapper
+    (the conversion form: a seeded scratch database, never a
+    record file)."""
+    run_store = importlib.import_module("lease_mod.core.run_store")
+    run_store.store(Path(repo)).append_with_outbox(rec)
 
 
 def lease_bin(env):

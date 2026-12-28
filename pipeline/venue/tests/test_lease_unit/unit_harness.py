@@ -8,6 +8,7 @@ builders several leaves share. Subject helpers used by a
 single leaf live in that leaf.
 """
 
+import importlib
 import json
 import subprocess
 import sys
@@ -55,7 +56,16 @@ def repo(tmp_path, monkeypatch):
     """A scratch repo carrying the authored fixture config (see
     tests/fixtures/repo_fixture.py): the suite must pass in a
     bare clone, where the checkout has no operator config."""
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
     return repo_fixture.lease_repo(tmp_path, monkeypatch)
+
+
+def plant_run(repo, rec):
+    """Plant one run record through the run store's wrapper
+    (the conversion form: a seeded scratch database, never a
+    record file)."""
+    run_store = importlib.import_module("lease.core.run_store")
+    run_store.store(Path(repo)).append_with_outbox(rec)
 
 
 @pytest.fixture(autouse=True)
@@ -104,9 +114,7 @@ def seed_window_record(repo, **over):
     # run-1's registration holds through its backing record
     # (the pruned projection): plant it live BEFORE the save,
     # or the save's own pruning drops the registration.
-    runs = repo / "results" / "runs"
-    runs.mkdir(parents=True, exist_ok=True)
-    (runs / "run-1.json").write_text(json.dumps({"run_id": "run-1", "session": "standard", "state": "running", "started_at": "2026-10-29T06:00:00+00:00"}))
+    plant_run(repo, {"run_id": "run-1", "session": "standard", "state": "running", "started_at": "2026-10-29T06:00:00+00:00"})
     lease.save_record(repo, rec)
     return rec
 

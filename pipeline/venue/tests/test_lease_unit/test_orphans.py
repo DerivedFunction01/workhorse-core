@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 
-from unit_harness import NOW, _acquire_stub, cp, gate_permissive, lease, make_extend_stub, orphan_stub, plant_kit_config, repo, seed_record  # noqa: F401
+from unit_harness import NOW, _acquire_stub, cp, gate_permissive, lease, make_extend_stub, orphan_stub, plant_kit_config, plant_run, repo, seed_record  # noqa: F401
 
 # --- Orphan evidence and adoption ---------------------------------------------
 #
@@ -98,10 +98,8 @@ def test_adopt_orphan_restores_evidenced_window(repo):
 
 def test_adopt_orphan_seeds_inflight_jobs(repo):
     plant_kit_config(repo, "busy-1", deadline=NOW + timedelta(hours=5), acquired_at=NOW - timedelta(hours=1))
-    runs = repo / "results" / "runs"
-    runs.mkdir(parents=True)
-    (runs / "run-a.json").write_text(json.dumps({"run_id": "run-a", "session": "busy-1", "state": "running", "caller": "alpha"}))
-    (runs / "run-b.json").write_text(json.dumps({"run_id": "run-b", "session": "busy-1", "state": "complete", "caller": "alpha"}))
+    plant_run(repo, {"run_id": "run-a", "session": "busy-1", "state": "running", "caller": "alpha"})
+    plant_run(repo, {"run_id": "run-b", "session": "busy-1", "state": "complete", "caller": "alpha"})
     out = lease.adopt_orphan(orphan_stub(["busy-1"]), repo, "busy-1", now_dt=NOW)
     assert out["action"] == "adopted"
     assert out["record"]["jobs"] == ["run-a"]
@@ -372,10 +370,8 @@ def test_orphan_census_run_entries_kinded(repo):
     """The census serves run work the same way: a run record
     in a non-terminal state counts with its kind, state, and
     start; a terminal one does not count at all."""
-    runs_dir = repo / "results" / "runs"
-    runs_dir.mkdir(parents=True)
-    (runs_dir / "run-live.json").write_text(json.dumps({"run_id": "run-live", "session": "busy-run", "caller": "alpha", "state": "polling", "started_at": NOW.isoformat()}))
-    (runs_dir / "run-done.json").write_text(json.dumps({"run_id": "run-done", "session": "busy-run", "caller": "alpha", "state": "complete", "started_at": NOW.isoformat()}))
+    plant_run(repo, {"run_id": "run-live", "session": "busy-run", "caller": "alpha", "state": "polling", "started_at": NOW.isoformat()})
+    plant_run(repo, {"run_id": "run-done", "session": "busy-run", "caller": "alpha", "state": "complete", "started_at": NOW.isoformat()})
     entry = lease.derive_orphan(repo, {"session": "busy-run", "endpoint": None, "shape_class": "high_ram"})
     assert entry["jobs_in_flight"] == 1
     assert entry["jobs_in_flight_entries"] == [{"id": "run-live", "kind": "run", "state": "polling", "started_at": NOW.isoformat()}]
