@@ -50,10 +50,17 @@ def _override_records(runs_dir) -> list:
     runs = Path(runs_dir)
     if not runs.exists():
         return records
+    marker = f'"{OVERRIDE_KIND}"'
     for path in runs.glob("*.json"):
         try:
-            rec = json.loads(path.read_text())
-        except (ValueError, OSError):
+            text = path.read_text()
+        except OSError:
+            continue
+        if marker not in text:
+            continue
+        try:
+            rec = json.loads(text)
+        except ValueError:
             continue
         if isinstance(rec, dict) and rec.get("kind") == OVERRIDE_KIND:
             records.append(rec)

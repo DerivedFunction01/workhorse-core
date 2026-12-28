@@ -261,10 +261,17 @@ def load_history(runs_dir, job_name: str) -> list:
     runs = Path(runs_dir)
     if not runs.exists():
         return records
+    marker = f'"{job_name}"'
     for path in runs.glob("*.json"):
         try:
-            rec = json.loads(path.read_text())
-        except (ValueError, OSError):
+            text = path.read_text()
+        except OSError:
+            continue
+        if marker not in text:
+            continue
+        try:
+            rec = json.loads(text)
+        except ValueError:
             continue
         if isinstance(rec, dict) and rec.get("job") == job_name:
             records.append(rec)
