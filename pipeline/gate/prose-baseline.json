@@ -2085,6 +2085,11 @@
   "def": 6,
   "module": 10
  },
+ "pipeline/scheduling/ops/watches/staging_sweep.py": {
+  "comment": 5,
+  "def": 12,
+  "module": 64
+ },
  "pipeline/scheduling/ops/watches/storage_watch.py": {
   "def": 10,
   "module": 71
