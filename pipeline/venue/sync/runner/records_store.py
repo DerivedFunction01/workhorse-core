@@ -410,18 +410,23 @@ class Store:
 
     def _write(self, conn, rec, *, guard=True):
         """Flatten and upsert one record inside conn's
-        transaction, with its save event."""
+        transaction, with its save event. The write is a
+        whole-record replace, the file form's semantics:
+        every run column is written on every write, so a
+        scalar the incoming record does not carry is
+        cleared, never left standing from an earlier
+        write — the children, lists, and residue below
+        already replace in the same form."""
         if guard:
             self._guard(self._fetch(conn, rec["run_id"]), rec)
         cols, children, lists, residue = _flatten(rec)
-        names = [c for c in _RUN_COLS if c in cols]
         conn.execute(
-            f"INSERT INTO runs ({', '.join(names)}) "
-            f"VALUES ({', '.join('?' for _ in names)}) "
+            f"INSERT INTO runs ({', '.join(_RUN_COLS)}) "
+            f"VALUES ({', '.join('?' for _ in _RUN_COLS)}) "
             "ON CONFLICT(run_id) DO UPDATE SET "
-            + ", ".join(f"{c} = excluded.{c}" for c in names
+            + ", ".join(f"{c} = excluded.{c}" for c in _RUN_COLS
                         if c != "run_id"),
-            [cols[c] for c in names])
+            [cols.get(c) for c in _RUN_COLS])
         for table in ("run_children", "run_lists", "run_residue"):
             conn.execute(f"DELETE FROM {table} WHERE run_id = ?",
                          (rec["run_id"],))

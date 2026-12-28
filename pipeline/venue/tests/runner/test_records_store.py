@@ -123,6 +123,25 @@ def test_round_trip_representative_records(tmp_path):
         ["run-a", "run-b", "run-c"]
 
 
+def test_rewrite_sheds_absent_scalars(tmp_path):
+    # The file form replaces the whole document: a
+    # rewrite that does not carry a scalar sheds it,
+    # and an explicit null clears it. The store's
+    # write replaces in the same form — no standing
+    # column survives a rewrite that omits it.
+    store, _ = _store(tmp_path)
+    store.append_with_outbox(
+        {**UNIVERSAL, "outcome_class": "ran-red",
+         "exit_code": 7, "error": "boom"})
+    store.append_with_outbox(dict(UNIVERSAL))
+    rec = store.read("run-a")
+    assert "outcome_class" not in rec
+    assert "exit_code" not in rec
+    assert "error" not in rec
+    store.append_with_outbox({**UNIVERSAL, "error": None})
+    assert store.read("run-a")["error"] is None
+
+
 def test_terminal_guard_refusal_and_allowances(tmp_path):
     store, store_mod = _store(tmp_path)
     store.append_with_outbox({**UNIVERSAL, "state": "complete",
