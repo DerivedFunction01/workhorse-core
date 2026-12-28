@@ -369,11 +369,6 @@
      "shape": "json-glob-parse"
     },
     {
-     "kind": "F-18 \u2014 register reads materialize the filtered set whole (the succession ready-scan and the register list read); the programmes whole-list read in the same file is verified bounded by the registry's size and covered by this entry, claimed by step 11",
-     "path": "pipeline/workrecord/lib/register/items.py",
-     "shape": "db-full-materialize"
-    },
-    {
      "kind": "F-18 \u2014 run-record store reads materialize whole (the _query helper, the iter_all id list, the share-census in-memory filter, runs_on), claimed by the sibling SQLite plan (steps 3 to 5)",
      "path": "pipeline/venue/sync/runner/records_store.py",
      "shape": "db-full-materialize"

@@ -154,6 +154,11 @@ def create_item(db_path, payload, actor=""):
                  payload.get("expected_output") or "",
                  payload.get("evidence_ref"),
                  payload.get("source_ref"), now))
+            for pid in prereq_ids:
+                conn.execute(
+                    "INSERT OR IGNORE INTO item_prereqs"
+                    " (item_id, prereq_id) VALUES (?, ?)",
+                    (item_id, pid))
             _event(conn, item_id, "created", actor, {
                 "programme": programme,
                 "prereq_ids": prereq_ids,
@@ -264,12 +269,11 @@ def _succession(conn, done_id, actor):
     are now all done gain their `ready` audit event —
     the flip, recorded in the closing transaction."""
     rows = conn.execute(
-        "SELECT * FROM items WHERE state = 'ready'"
-        " AND prereq_ids LIKE ?",
-        (f'%"{done_id}"%',)).fetchall()
+        "SELECT i.* FROM items i"
+        " JOIN item_prereqs p ON p.item_id = i.id"
+        " WHERE p.prereq_id = ? AND i.state = 'ready'"
+        " ORDER BY i.rowid", (done_id,))
     for row in rows:
-        if done_id not in json.loads(row["prereq_ids"]):
-            continue
         if _claimable(conn, row):
             _event(conn, row["id"], "ready", actor,
                    {"unchained_by": done_id})
@@ -283,7 +287,9 @@ def get_item(db_path, item_id):
         conn.close()
 
 
-def list_items(db_path, programme=None, state=None):
+def list_items(db_path, programme=None, state=None, limit=None):
+    if limit is not None and limit < 0:
+        raise RegisterError(400, "limit must be non-negative")
     conn = connect(db_path)
     try:
         query = "SELECT * FROM items"
@@ -297,8 +303,11 @@ def list_items(db_path, programme=None, state=None):
         if clauses:
             query += " WHERE " + " AND ".join(clauses)
         query += " ORDER BY created_at, id"
-        rows = conn.execute(query, args).fetchall()
-        return [_item_view(conn, row) for row in rows]
+        if limit is not None:
+            query += " LIMIT ?"
+            args.append(limit)
+        return [_item_view(conn, row)
+                for row in conn.execute(query, args)]
     finally:
         conn.close()
 
@@ -329,9 +338,8 @@ def list_programmes(db_path):
     conn = connect(db_path)
     try:
         programmes = []
-        rows = conn.execute(
-            "SELECT * FROM programmes ORDER BY slug").fetchall()
-        for row in rows:
+        for row in conn.execute(
+                "SELECT * FROM programmes ORDER BY slug"):
             counts = {state: 0 for state in STATES}
             for crow in conn.execute(
                     "SELECT state, COUNT(*) AS n FROM items"

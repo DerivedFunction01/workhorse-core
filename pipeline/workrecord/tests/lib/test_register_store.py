@@ -8,11 +8,14 @@ succession's ready event on close, and the audit
 events riding every write. Offline, isolated,
 temp-dir only.
 """
+import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
 
 from lib import register as reg
+from lib.register import store as reg_store
 
 
 class RegisterCase(unittest.TestCase):
@@ -150,6 +153,89 @@ class TransitionTests(RegisterCase):
         back = reg.transition(self.db, "row-1", "ready", actor="test")
         self.assertEqual(back["state"], "ready")
         self.assertTrue(back["claimable"])
+
+
+class DependentIndexTests(RegisterCase):
+    def close(self, item_id):
+        reg.claim(self.db, item_id, "lane-a", actor="lane-a")
+        reg.checkpoint(self.db, item_id, actor="lane-a",
+                       checkpoint_due="2026-12-02T12:00:00+00:00")
+        reg.transition(self.db, item_id, "done", actor="lane-a")
+
+    def ready_event_items(self):
+        conn = reg_store.connect(self.db)
+        try:
+            return [row["item_id"] for row in conn.execute(
+                "SELECT item_id FROM events WHERE kind = 'ready'"
+                " ORDER BY id")]
+        finally:
+            conn.close()
+
+    def test_succession_covers_every_dependent_in_order(self):
+        self.create("base")
+        self.create("other")
+        deps = [f"dep-{n:02d}" for n in range(60)]
+        for dep in deps:
+            self.create(dep, prereq_ids=["base"])
+        self.create("held", prereq_ids=["base", "other"])
+        self.create("far", prereq_ids=["other"])
+        self.close("base")
+        self.assertEqual(self.ready_event_items(), deps)
+        self.assertEqual(
+            [e["kind"] for e in reg.list_events(self.db, "held")],
+            ["created"])
+
+    def test_v1_store_migrates_with_pairs(self):
+        legacy = Path(self.tmp.name) / "legacy.db"
+        conn = sqlite3.connect(legacy)
+        conn.executescript(reg_store.SCHEMA_V1)
+        conn.execute("PRAGMA user_version = 1")
+        conn.execute(
+            "INSERT INTO programmes (slug, discovered_at)"
+            " VALUES ('prog-a', '2026-01-01')")
+        for item_id, prereqs in (("base", []), ("dep", ["base"])):
+            conn.execute(
+                "INSERT INTO items (id, programme, title, state,"
+                " prereq_ids, created_at) VALUES (?, 'prog-a', ?,"
+                " 'ready', ?, '2026-01-01')",
+                (item_id, f"Item {item_id}", json.dumps(prereqs)))
+        conn.commit()
+        conn.close()
+        self.db = legacy
+        self.close("base")
+        self.assertEqual(self.ready_event_items(), ["dep"])
+        conn = reg_store.connect(self.db)
+        try:
+            version = conn.execute(
+                "PRAGMA user_version").fetchone()[0]
+            pairs = conn.execute(
+                "SELECT item_id, prereq_id FROM item_prereqs"
+            ).fetchall()
+        finally:
+            conn.close()
+        self.assertEqual(version, 2)
+        self.assertEqual(
+            [(r["item_id"], r["prereq_id"]) for r in pairs],
+            [("dep", "base")])
+
+    def test_list_items_limit_seam(self):
+        ids = [f"row-{n:02d}" for n in range(12)]
+        for item_id in ids:
+            self.create(item_id)
+        whole = [i["id"] for i in reg.list_items(self.db)]
+        self.assertEqual(whole, ids)
+        self.assertEqual(
+            [i["id"] for i in reg.list_items(self.db, limit=5)],
+            ids[:5])
+        self.assertEqual(reg.list_items(self.db, limit=0), [])
+        self.assertEqual(
+            [i["id"] for i in reg.list_items(
+                self.db, programme="prog-a", limit=3)], ids[:3])
+        self.assertEqual(
+            reg.list_items(self.db, programme="nope", limit=3), [])
+        with self.assertRaises(reg.RegisterError) as ctx:
+            reg.list_items(self.db, limit=-1)
+        self.assertEqual(ctx.exception.status, 400)
 
 
 if __name__ == "__main__":
