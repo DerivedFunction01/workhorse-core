@@ -124,11 +124,8 @@ def test_round_trip_representative_records(tmp_path):
 
 
 def test_rewrite_sheds_absent_scalars(tmp_path):
-    # The file form replaces the whole document: a
-    # rewrite that does not carry a scalar sheds it,
-    # and an explicit null clears it. The store's
-    # write replaces in the same form — no standing
-    # column survives a rewrite that omits it.
+    # The file form replaces the whole document: an
+    # omitted scalar sheds, an explicit null clears.
     store, _ = _store(tmp_path)
     store.append_with_outbox(
         {**UNIVERSAL, "outcome_class": "ran-red",
@@ -345,41 +342,43 @@ def _tree(root):
 
 
 def test_records_db_backend_parity(tmp_path, monkeypatch):
-    # The same scripted op sequence over the current
-    # records layer, once per backend: identical return
-    # values, and under the flag the database serves
-    # every verb — a runs.db stands, no record files.
+    # The same op sequence over the records layer,
+    # once per backend: identical return values.
     db_pkg = "runner_db_current"
     db_records = _load_records(
         db_pkg, tmp_path / "dbroot", RUNNER / "records.py")
     monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
     db_out = _drive(db_records)
-    monkeypatch.delenv("VENUE_RUNS_BACKEND")
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "file")
     file_records = _load_records(
         "runner_file_current", tmp_path / "fileroot",
         RUNNER / "records.py")
     assert db_out == _drive(file_records)
     assert (tmp_path / "dbroot" / "runs.db").exists()
     assert not list((tmp_path / "dbroot" / "runs").glob("*.json"))
+    monkeypatch.delenv("VENUE_RUNS_BACKEND")
     store_mod = sys.modules[f"{db_pkg}.records_store"]
-    assert store_mod.backend() == "file"
+    assert store_mod.backend() == "db"
     events = store_mod.default_store().outbox_after(0)
     assert [e["seq"] for e in events] == [1, 2, 3]
     assert [e["detail"]["state"] for e in events] == \
         ["complete", "failed", "complete"]
-    # The flag's default is the file store.
+    # The flag's default is the database; 'file' is the
+    # soak's rollback override.
     plain = _load_records(
         "runner_plain_current", tmp_path / "plainroot",
         RUNNER / "records.py")
     assert sys.modules["runner_plain_current.records_store"] \
-        .backend() == "file"
+        .backend() == "db"
     assert plain is not None
 
 
-def test_records_wrapper_parity(tmp_path):
+def test_records_wrapper_parity(tmp_path, monkeypatch):
+    # File-form parity: the current layer pinned to
+    # the file backend against the pristine module.
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "file")
     # The pristine module loads from a scratch tree at
-    # the real module's depth, so its path-derived env
-    # load lands on the copied env home.
+    # the real module's depth, for its env home.
     tree = tmp_path / "pristine_tree" / "sync" / "runner"
     tree.mkdir(parents=True)
     (tree / "records.py").write_bytes(

@@ -410,13 +410,8 @@ class Store:
 
     def _write(self, conn, rec, *, guard=True):
         """Flatten and upsert one record inside conn's
-        transaction, with its save event. The write is a
-        whole-record replace, the file form's semantics:
-        every run column is written on every write, so a
-        scalar the incoming record does not carry is
-        cleared, never left standing from an earlier
-        write — the children, lists, and residue below
-        already replace in the same form."""
+        transaction, with its save event: a whole-record
+        replace, so an uncarried scalar is cleared."""
         if guard:
             self._guard(self._fetch(conn, rec["run_id"]), rec)
         cols, children, lists, residue = _flatten(rec)
@@ -712,10 +707,10 @@ CLAIM_ATTEMPTS = 100
 
 
 def backend() -> str:
-    """The records layer's backend flag: the env key
-    VENUE_RUNS_BACKEND names 'db' for the database;
-    anything else is the file store (the default)."""
-    return "db" if env.get("VENUE_RUNS_BACKEND") == "db" else "file"
+    """The records layer's store of record: the
+    database. VENUE_RUNS_BACKEND naming 'file' is the
+    soak's rollback override; anything else is 'db'."""
+    return "file" if env.get("VENUE_RUNS_BACKEND") == "file" else "db"
 
 
 def iter_records():
@@ -735,10 +730,9 @@ def save_record(rec) -> None:
 
 
 def claim_first_save(rec) -> str:
-    """The storage claim for a record records.py has
-    birth-stamped and prepared: the first candidate id
-    with no standing row takes it, suffixing -2, -3,
-    ...; RuntimeError when no suffix is free."""
+    """The storage claim for a birth-stamped record:
+    the first candidate id with no standing row takes
+    it, suffixing -2, -3, ...; RuntimeError if none."""
     store = default_store()
     base = rec["run_id"]
     for n in range(1, CLAIM_ATTEMPTS + 1):
