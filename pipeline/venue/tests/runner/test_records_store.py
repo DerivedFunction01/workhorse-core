@@ -224,6 +224,24 @@ def test_outbox_append_and_after(tmp_path):
     assert after[0]["detail"] == {"run_id": "run-b"}
 
 
+def test_readonly_read_under_a_held_write_lock(tmp_path):
+    # A reader opening while a writer holds its
+    # transaction still reads the standing rows.
+    store, store_mod = _store(tmp_path)
+    store.append_with_outbox({**UNIVERSAL, "state": "running"})
+    writer = store_mod.connect(tmp_path / "runs.db")
+    writer.execute("BEGIN IMMEDIATE")
+    try:
+        reader = store_mod.connect_readonly(tmp_path / "runs.db")
+        rows = reader.execute(
+            "SELECT run_id FROM runs").fetchall()
+        assert [r[0] for r in rows] == ["run-a"]
+        reader.close()
+    finally:
+        writer.execute("ROLLBACK")
+        writer.close()
+
+
 def test_find_claim_and_stamped_ids(tmp_path):
     store, _ = _store(tmp_path)
     claim = {**UNIVERSAL, "state": "claiming",

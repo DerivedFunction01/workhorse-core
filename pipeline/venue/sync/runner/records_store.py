@@ -202,13 +202,13 @@ def connect(db_path, *, busy_timeout_ms: int = 5000):
 
 def connect_readonly(db_path, *, busy_timeout_ms: int = 250):
     """One readonly connection (mode=ro URI) for pure
-    readers, on the register store's form."""
+    readers, on the register store's form: busy_timeout
+    only — a read-only handle takes no write lock."""
     conn = sqlite3.connect(
         f"file:{db_path}?mode=ro", uri=True,
         timeout=busy_timeout_ms / 1000, isolation_level=None)
     conn.row_factory = sqlite3.Row
     conn.execute(f"PRAGMA busy_timeout = {busy_timeout_ms}")
-    conn.execute("PRAGMA synchronous = NORMAL")
     return conn
 
 
