@@ -29,6 +29,13 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 
 def _json_object_from_output(text):
     for line in reversed((text or "").splitlines()):
@@ -88,6 +95,7 @@ def load_sweep(runs: Path, root: Path, live: set, colab):
     foundation = types.ModuleType("runner_rescue_unit.foundation")
     foundation.REPO = root
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs.parent / "runs.db"
     foundation.VENUE = "test-venue"
     foundation.now = lambda: "2026-11-24T13:00:00+00:00"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
@@ -103,13 +111,16 @@ def load_sweep(runs: Path, root: Path, live: set, colab):
     return sweep, foundation.lease
 
 
+def _store(runs: Path):
+    return sys.modules["runner_rescue_unit.records_store"].Store(runs.parent / "runs.db")
+
+
 def _plant(runs: Path, rec: dict) -> None:
-    runs.mkdir(parents=True, exist_ok=True)
-    (runs / f"{rec['run_id']}.json").write_text(json.dumps(rec))
+    _store(runs).append_with_outbox(rec)
 
 
 def _read(runs: Path, run_id: str) -> dict:
-    return json.loads((runs / f"{run_id}.json").read_text())
+    return _store(runs).read(run_id)
 
 
 def _stale_running(run_id, **over):

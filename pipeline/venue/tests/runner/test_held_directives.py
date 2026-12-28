@@ -25,7 +25,14 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import evict_package, load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 PKG = "runner_held_unit"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 BASE = "job-20261201T000000Z"
 STAMP = "2026-12-01T00:10:00+00:00"
 SAMPLED = "2026-12-01T00:00:00+00:00"
@@ -39,6 +46,7 @@ def load_held(runs: Path):
     foundation = types.ModuleType(f"{PKG}.foundation")
     foundation.REPO = REPO
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs.parent / "runs.db"
     foundation.now = lambda: STAMP
 
     def _epoch(value):
@@ -127,18 +135,23 @@ def write_liveness(var: Path, name, body):
     (var / f"liveness-{name}.json").write_text(json.dumps(body))
 
 
+def _store(runs):
+    return sys.modules[f"{PKG}.records_store"].Store(runs.parent / "runs.db")
+
+
 def seed(tmp_path):
     runs = tmp_path / "runs"
     var = tmp_path / "var"
     runs.mkdir()
     var.mkdir()
     rec = held_record()
-    (runs / f"{BASE}.json").write_text(json.dumps(rec))
-    return load_held(runs), runs, var, rec
+    held = load_held(runs)
+    _store(runs).append_with_outbox(rec)
+    return held, runs, var, rec
 
 
 def saved(runs):
-    return json.loads((runs / f"{BASE}.json").read_text())
+    return _store(runs).read(BASE)
 
 
 def outcome(held, rec, var, *, child, directive):

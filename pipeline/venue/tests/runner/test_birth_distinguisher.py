@@ -41,7 +41,14 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 PKG = "runner_birth_unit"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
 STARTED = "2026-12-04T16:23:41+00:00"
 
 
@@ -53,6 +60,7 @@ def load_birth(runs: Path, var: Path):
     foundation = types.ModuleType(f"{PKG}.foundation")
     foundation.REPO = REPO
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs.parent / "runs.db"
     foundation.now = lambda: STARTED
     foundation.epoch = lambda v: datetime.fromisoformat(str(v)).timestamp() if v else None
     foundation.VENUE = "test-venue"
@@ -69,13 +77,16 @@ def _dead_pid() -> int:
     return p.pid
 
 
+def _store(runs: Path):
+    return sys.modules["runner_birth_unit.records_store"].Store(runs.parent / "runs.db")
+
+
 def _plant(runs: Path, rec: dict) -> None:
-    runs.mkdir(parents=True, exist_ok=True)
-    (runs / f"{rec['run_id']}.json").write_text(json.dumps(rec))
+    _store(runs).append_with_outbox(rec)
 
 
 def _read(runs: Path, run_id: str) -> dict:
-    return json.loads((runs / f"{run_id}.json").read_text())
+    return _store(runs).read(run_id)
 
 
 def _starting(run_id: str, **over) -> dict:

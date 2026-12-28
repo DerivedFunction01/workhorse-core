@@ -31,7 +31,16 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
 PKG = "runner_held_poll_unit"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
+
 START = datetime(2026, 12, 1, 1, 0, tzinfo=timezone.utc)
 SAMPLED = "2026-12-01T00:00:00+00:00"
 
@@ -73,6 +82,7 @@ def load_package(tmp_path):
     foundation = types.ModuleType(f"{PKG}.foundation")
     foundation.REPO = tmp_path
     foundation.RUNS = runs
+    foundation.RUNS_DB = tmp_path / "runs.db"
     foundation.VENUE = "test-venue"
     foundation.now = _now_factory()
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
@@ -144,14 +154,21 @@ def held_record(run_id, **over):
     return rec
 
 
+def _store(tmp_path):
+    return sys.modules[f"{PKG}.records_store"].Store(tmp_path / "runs.db")
+
+
+def _read(tmp_path, run_id):
+    return _store(tmp_path).read(run_id)
+
+
 def plant_world(tmp_path, rec, manifest=None):
     jobs = tmp_path / "colab-jobs" / rec["job"]
     jobs.mkdir(parents=True, exist_ok=True)
     (jobs / "job.json").write_text(
         json.dumps(manifest or {"script": "x.py", "timeout_s": 60}))
-    path = tmp_path / "runs" / f"{rec['run_id']}.json"
-    path.write_text(json.dumps(rec))
-    return path
+    _store(tmp_path).append_with_outbox(rec)
+    return rec["run_id"]
 
 
 def test_poll_of_a_held_record_prints_the_hold_face_and_settles_nothing(
@@ -161,8 +178,8 @@ def test_poll_of_a_held_record_prints_the_hold_face_and_settles_nothing(
     monkeypatch.setattr(verbs, "orphan_sweep", lambda: None)
     rid = "held-poll-20261201T000000Z"
     rec = held_record(rid)
-    path = plant_world(tmp_path, rec)
-    before = path.read_bytes()
+    plant_world(tmp_path, rec)
+    before = _read(tmp_path, rec["run_id"])
     assert verbs.poll_run(rid) == 3
     face = json.loads(capsys.readouterr().out)
     # The face entire: the state and the hold block,
@@ -178,7 +195,7 @@ def test_poll_of_a_held_record_prints_the_hold_face_and_settles_nothing(
     assert face["hold"]["exit"] is None
     # Nothing settles and nothing is stamped: the
     # record stands byte-identical.
-    assert path.read_bytes() == before
+    assert _read(tmp_path, rec["run_id"]) == before
 
 
 def test_poll_of_a_held_record_with_ancient_evidence_reads_held_not_stale(
@@ -196,15 +213,15 @@ def test_poll_of_a_held_record_with_ancient_evidence_reads_held_not_stale(
         started_at="2026-11-01T00:00:00+00:00",
         last_evidence_at="2026-11-01T00:00:00+00:00",
     )
-    path = plant_world(tmp_path, rec)
-    before = path.read_bytes()
+    plant_world(tmp_path, rec)
+    before = _read(tmp_path, rec["run_id"])
     assert verbs.poll_run(rid) == 3
     face = json.loads(capsys.readouterr().out)
     assert face["state"] == "held"
     assert face["hold"] == rec["hold"]
     assert "error" not in face
     assert "collector_stale" not in face
-    assert path.read_bytes() == before
+    assert _read(tmp_path, rec["run_id"]) == before
 
 
 def test_poll_of_a_held_shard_parent_takes_the_held_read(
@@ -219,12 +236,12 @@ def test_poll_of_a_held_shard_parent_takes_the_held_read(
     monkeypatch.setattr(verbs, "orphan_sweep", lambda: None)
     rid = "held-poll-parent-20261201T000000Z"
     rec = held_record(rid, shard_run_ids=[None, None], shard_count=2)
-    path = plant_world(tmp_path, rec)
-    before = path.read_bytes()
+    plant_world(tmp_path, rec)
+    before = _read(tmp_path, rec["run_id"])
     assert verbs.poll_run(rid) == 3
     face = json.loads(capsys.readouterr().out)
     assert face == {"run_id": rid, "state": "held", "hold": rec["hold"]}
-    assert path.read_bytes() == before
+    assert _read(tmp_path, rec["run_id"]) == before
 
 
 def test_poll_of_a_running_record_keeps_the_standing_face(

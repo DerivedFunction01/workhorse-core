@@ -25,6 +25,15 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
+import pytest  # noqa: E402
+
+_PKG = "runner_sweep_unit"
+
+
+@pytest.fixture(autouse=True)
+def _db_backend(monkeypatch):
+    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+
 
 def _dead_pid() -> int:
     p = sp.Popen([sys.executable, "-c", "pass"])
@@ -63,6 +72,7 @@ def load_sweep(runs: Path, var: Path, live: set):
     foundation = types.ModuleType("runner_sweep_unit.foundation")
     foundation.REPO = REPO
     foundation.RUNS = runs
+    foundation.RUNS_DB = runs.parent / "runs.db"
     foundation.VENUE = "test-venue"
     foundation.now = lambda: "2026-11-23T00:00:00+00:00"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
@@ -91,14 +101,15 @@ def load_sweep(runs: Path, var: Path, live: set):
     return load_module("runner_sweep_unit.sweep", REPO / "sync" / "runner" / "sweep.py", register=True)
 
 
-def _plant(runs: Path, rec: dict, age_file: bool = False) -> Path:
-    runs.mkdir(parents=True, exist_ok=True)
-    p = runs / f"{rec['run_id']}.json"
-    p.write_text(json.dumps(rec))
-    if age_file:
-        old = datetime(2000, 1, 1, tzinfo=timezone.utc).timestamp()
-        os.utime(p, (old, old))
-    return p
+def _store(runs: Path):
+    return sys.modules[f"{_PKG}.records_store"].Store(runs.parent / "runs.db")
+
+
+def _plant(runs: Path, rec: dict, age_file: bool = False) -> None:
+    # age_file aged the record file's mtime in the file
+    # form; the store reads evidence age off the record's
+    # own stamps, which the aged specimens already carry.
+    _store(runs).append_with_outbox(rec)
 
 
 def _now() -> str:
@@ -106,7 +117,7 @@ def _now() -> str:
 
 
 def _read(runs: Path, run_id: str) -> dict:
-    return json.loads((runs / f"{run_id}.json").read_text())
+    return _store(runs).read(run_id)
 
 
 def test_starting_dead_daemon_terminalized_promptly(tmp_path):
