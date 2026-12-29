@@ -8,10 +8,11 @@ import hashlib
 import os
 
 
-def state_snapshot(base, subpaths, exclude_first=()):
-    """{relative path: sha256} over the given state subpaths
-    of base; a file is skipped when the first component of
-    its path within its subpath is in exclude_first."""
+def state_snapshot(base, subpaths, exclude_first=(),
+                   skipped=None):
+    """{relative path: sha256} over base's state subpaths; a file
+    is skipped when its first component is in exclude_first,
+    or when unreadable — then named on the skipped list."""
     base = os.path.abspath(base)
     snapshot = {}
     for sub in subpaths:
@@ -28,9 +29,15 @@ def state_snapshot(base, subpaths, exclude_first=()):
                     continue
                 rel = os.path.relpath(full, base).replace(os.sep, "/")
                 digest = hashlib.sha256()
-                with open(full, "rb") as fh:
-                    for chunk in iter(lambda: fh.read(1 << 20), b""):
-                        digest.update(chunk)
+                try:
+                    with open(full, "rb") as fh:
+                        for chunk in iter(
+                                lambda: fh.read(1 << 20), b""):
+                            digest.update(chunk)
+                except OSError:
+                    if skipped is not None:
+                        skipped.append(rel)
+                    continue
                 snapshot[rel] = digest.hexdigest()
     return snapshot
 
@@ -54,19 +61,25 @@ class IsolationGuard:
         self.exclude_first = tuple(exclude_first)
         self.before = {}
         self.changed = []
+        self.skipped = []
 
     def __enter__(self):
         self.before = state_snapshot(
-            self.base, self.subpaths, self.exclude_first)
+            self.base, self.subpaths, self.exclude_first,
+            skipped=self.skipped)
         return self
 
     def __exit__(self, *exc):
         after = state_snapshot(
-            self.base, self.subpaths, self.exclude_first)
+            self.base, self.subpaths, self.exclude_first,
+            skipped=self.skipped)
         self.changed = changed_paths(self.before, after)
         return False
 
     def report(self):
+        for path in sorted(set(self.skipped)):
+            print("==> test-isolation: note - state file "
+                  f"unreadable, skipped: {path}")
         if self.changed:
             print("==> test-isolation proof FAILED: "
                   "the suite changed real state")

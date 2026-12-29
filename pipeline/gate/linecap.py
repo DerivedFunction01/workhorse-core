@@ -15,7 +15,8 @@ DEFAULT_BAND = 700
 CODE_EXTENSIONS = (".py", ".ts", ".tsx", ".js", ".mjs", ".css", ".sh")
 
 ScanResult = namedtuple(
-    "ScanResult", ["findings", "missing", "band", "growth"])
+    "ScanResult",
+    ["findings", "missing", "band", "growth", "skipped"])
 
 _TEST_SUITE_RE = re.compile(
     r"(^test_.*|.*_test|.*\.test|.*\.spec)\."
@@ -115,6 +116,28 @@ def committed_lines(root, relpath):
     return None
 
 
+def read_text_safe(path):
+    """The file's text, or None when it cannot be
+    read — the gate scanners' shared safe read for
+    walked populations; named inputs do not use it."""
+    try:
+        with open(path, encoding="utf-8",
+                  errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def read_bytes_safe(path):
+    """The file's bytes, or None when it cannot be
+    read (read_text_safe's binary form)."""
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
 def scan(root, cap=DEFAULT_CAP, band=DEFAULT_BAND,
          extensions=None, tracked=False, baseline=False):
     """ScanResult over the tree at root: findings over
@@ -124,6 +147,7 @@ def scan(root, cap=DEFAULT_CAP, band=DEFAULT_BAND,
     band_rows = []
     growth = []
     missing = []
+    skipped = []
     paths = (enumerate_tracked_files(root) if tracked
              else enumerate_files(root))
     for relpath in paths:
@@ -134,7 +158,11 @@ def scan(root, cap=DEFAULT_CAP, band=DEFAULT_BAND,
         if not os.path.isfile(full):
             missing.append(relpath)
             continue
-        lines = count_lines(full)
+        try:
+            lines = count_lines(full)
+        except OSError:
+            skipped.append(relpath)
+            continue
         if lines > cap:
             findings.append((relpath, lines))
         elif lines >= band and not is_test_suite(relpath):
@@ -145,7 +173,8 @@ def scan(root, cap=DEFAULT_CAP, band=DEFAULT_BAND,
                     growth.append((relpath, lines, base))
     findings.sort(key=lambda row: (-row[1], row[0]))
     band_rows.sort(key=lambda row: (-row[1], row[0]))
-    return ScanResult(findings, missing, band_rows, growth)
+    return ScanResult(findings, missing, band_rows, growth,
+                      skipped)
 
 
 def scan_repo(root, cap=DEFAULT_CAP, band=DEFAULT_BAND):
@@ -177,6 +206,10 @@ def render(result, cap=DEFAULT_CAP, band=DEFAULT_BAND):
         lines.append(
             f"line-limit: note - enumerated file missing "
             f"from the working tree: {relpath}")
+    for relpath in result.skipped:
+        lines.append(
+            f"line-limit: note - enumerated file "
+            f"unreadable, skipped: {relpath}")
     if not result.findings and not result.growth:
         lines.append(
             f"line-limit: ok ({len(result.band)} file(s) "

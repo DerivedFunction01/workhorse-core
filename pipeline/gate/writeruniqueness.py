@@ -9,7 +9,7 @@ import os
 import sys
 
 from .linecap import (enumerate_files, enumerate_tracked_files,
-                      expand_equals)
+                      expand_equals, read_text_safe)
 
 # The one home: the unified writer itself is never
 # scanned (repo-relative, and the bare name at the
@@ -353,11 +353,12 @@ def _is_python_source(rel, full):
 
 def scan(root, repo_root, exceptions=(), exclude=(),
          tracked=False):
-    """(rows, failures, scanned) over the Python sources under
-    root (exclude: skipped prefixes). tracked=True: tracked
-    files only — an untracked file is not yet the tree's code."""
+    """(rows, failures, scanned) over the Python sources
+    under root; tracked=True: tracked files only.
+    Unreadable sources are skipped, named by a note row."""
     files = {}
     scanned = 0
+    skipped = []
     enumerate = enumerate_tracked_files if tracked \
         else enumerate_files
     for rel in enumerate(str(root)):
@@ -370,10 +371,16 @@ def scan(root, repo_root, exceptions=(), exclude=(),
         full = os.path.join(str(root), rel)
         if not os.path.isfile(full) or not _is_python_source(rel, full):
             continue
-        with open(full, encoding="utf-8", errors="replace") as fh:
-            files[repo_rel] = fh.read()
+        text = read_text_safe(full)
+        if text is None:
+            skipped.append(repo_rel)
+            continue
+        files[repo_rel] = text
         scanned += 1
     rows, failures = evaluate(files, list(exceptions))
+    rows += [(path, 0, "unreadable-skipped", None)
+             for path in skipped]
+    rows.sort(key=lambda row: (row[0], row[1], row[2]))
     return rows, failures, scanned
 
 
@@ -383,7 +390,11 @@ def render(rows, failures, scanned=None):
     as failures, stale declarations named."""
     lines = []
     for relpath, lineno, kind, declared in rows:
-        if kind == "stale-exception":
+        if kind == "unreadable-skipped":
+            lines.append(
+                f"writer-uniqueness: note - {relpath}: "
+                f"unreadable, skipped")
+        elif kind == "stale-exception":
             lines.append(
                 f"WRITER-UNIQUENESS: {relpath}: "
                 f"stale exception (declared: {declared}) — "

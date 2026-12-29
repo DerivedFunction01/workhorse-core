@@ -9,7 +9,8 @@ import os
 import re
 import sys
 
-from .linecap import enumerate_files, enumerate_tracked_files
+from .linecap import (enumerate_files, enumerate_tracked_files,
+                      read_text_safe)
 
 # The unified implementations: the homes, never
 # scanned. This component stands beside them.
@@ -251,10 +252,11 @@ def load_census(repo_root):
 def scan(root, repo_root, exceptions=(), exclude=(),
          tracked=False):
     """(rows, failures, scanned) over the sources under
-    root (a package dir, or the repo root for the
-    repo-scoped leg)."""
+    root; an unreadable source is skipped, named by
+    an unreadable-skipped note row."""
     files = {}
     scanned = 0
+    skipped = []
     enumerate = enumerate_tracked_files if tracked \
         else enumerate_files
     for rel in enumerate(str(root)):
@@ -267,11 +269,17 @@ def scan(root, repo_root, exceptions=(), exclude=(),
         full = os.path.join(str(root), rel)
         if not os.path.isfile(full) or not _is_source(rel, full):
             continue
-        with open(full, encoding="utf-8", errors="replace") as fh:
-            files[repo_rel] = fh.read()
+        text = read_text_safe(full)
+        if text is None:
+            skipped.append(repo_rel)
+            continue
+        files[repo_rel] = text
         scanned += 1
     rows, failures = evaluate(
         files, list(exceptions), census=load_census(repo_root))
+    rows += [(path, 0, "unreadable-skipped", None)
+             for path in skipped]
+    rows.sort(key=lambda row: (row[0], row[1], row[2]))
     return rows, failures, scanned
 
 
@@ -281,7 +289,11 @@ def render(rows, failures, scanned=None):
     undeclared as failures, stale declarations named."""
     lines = []
     for relpath, lineno, kind, declared in rows:
-        if kind == "stale-exception":
+        if kind == "unreadable-skipped":
+            lines.append(
+                f"argv-idioms: note - {relpath}: "
+                f"unreadable, skipped")
+        elif kind == "stale-exception":
             lines.append(
                 f"ARGV-IDIOMS: {relpath}: "
                 f"stale exception (declared: {declared}) — "

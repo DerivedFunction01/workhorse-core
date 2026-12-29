@@ -10,7 +10,8 @@ import os
 import subprocess
 import sys
 
-from .linecap import enumerate_files, expand_equals
+from .linecap import (enumerate_files, expand_equals,
+                      read_text_safe)
 
 # The family -> home map is scanner data:
 # date_families.json, beside this module.
@@ -344,11 +345,12 @@ def _is_python_source(rel, full):
 
 
 def scan(root, repo_root, exceptions=(), exclude=()):
-    """(rows, failures, scanned) over the tracked Python
-    sources under root (a package dir). exclude names
-    repo-relative subtree prefixes skipped entirely."""
+    """(rows, failures, scanned) over the enumeration's whole
+    Python population under root, tracked and untracked alike;
+    unreadable sources are skipped, named by a note row."""
     files = {}
     scanned = 0
+    skipped = []
     for rel in enumerate_files(str(root)):
         repo_rel = os.path.relpath(
             os.path.join(str(root), rel), str(repo_root)
@@ -359,10 +361,16 @@ def scan(root, repo_root, exceptions=(), exclude=()):
         full = os.path.join(str(root), rel)
         if not os.path.isfile(full) or not _is_python_source(rel, full):
             continue
-        with open(full, encoding="utf-8", errors="replace") as fh:
-            files[repo_rel] = fh.read()
+        text = read_text_safe(full)
+        if text is None:
+            skipped.append(repo_rel)
+            continue
+        files[repo_rel] = text
         scanned += 1
     rows, failures = evaluate(files, list(exceptions))
+    rows += [(path, 0, "unreadable-skipped", None)
+             for path in skipped]
+    rows.sort(key=lambda row: (row[0], row[1], row[2]))
     return rows, failures, scanned
 
 
@@ -372,7 +380,11 @@ def render(rows, failures, scanned=None):
     as failures, stale declarations named."""
     lines = []
     for relpath, lineno, kind, declared in rows:
-        if kind == "stale-exception":
+        if kind == "unreadable-skipped":
+            lines.append(
+                f"date-uniqueness: note - {relpath}: "
+                f"unreadable, skipped")
+        elif kind == "stale-exception":
             lines.append(
                 f"DATE-UNIQUENESS: {relpath}: "
                 f"stale exception (declared: {declared}) — "

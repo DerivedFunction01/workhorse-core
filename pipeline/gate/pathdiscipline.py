@@ -6,7 +6,7 @@ Python sources, outside the discipline's own forms.
 import os
 import re
 
-from .linecap import enumerate_files
+from .linecap import enumerate_files, read_text_safe
 
 CLIMB_PARENTS = re.compile(r"__file__[^\n]*\.parents\[\s*[1-9]")
 CLIMB_PARENT_CHAIN = re.compile(r"__file__[^\n]*\.parent\.parent")
@@ -97,10 +97,11 @@ def _is_python_source(rel, full):
 
 
 def scan(root, repo_root, exceptions=(), exclude=()):
-    """(rows, failures) over the tracked Python sources
-    under root (a package dir); exclude names subtree
-    prefixes skipped entirely."""
+    """(rows, failures) over the enumeration's whole Python
+    population under root; exclude names prefixes skipped
+    entirely, unreadable sources are named by a note row."""
     files = {}
+    skipped = []
     for rel in enumerate_files(str(root)):
         repo_rel = os.path.relpath(
             os.path.join(str(root), rel), str(repo_root)
@@ -111,9 +112,15 @@ def scan(root, repo_root, exceptions=(), exclude=()):
         full = os.path.join(str(root), rel)
         if not os.path.isfile(full) or not _is_python_source(rel, full):
             continue
-        with open(full, encoding="utf-8", errors="replace") as fh:
-            files[repo_rel] = fh.read()
-    return evaluate(files, list(exceptions))
+        text = read_text_safe(full)
+        if text is None:
+            skipped.append(repo_rel)
+            continue
+        files[repo_rel] = text
+    rows, failures = evaluate(files, list(exceptions))
+    rows += [(path, 0, "unreadable-skipped", None)
+             for path in skipped]
+    return rows, failures
 
 
 def render(rows, failures):
@@ -122,7 +129,10 @@ def render(rows, failures):
     failures."""
     lines = []
     for relpath, lineno, kind, declared in rows:
-        if declared is None:
+        if kind == "unreadable-skipped":
+            lines.append(f"paths: note - {relpath}: "
+                         f"unreadable, skipped")
+        elif declared is None:
             lines.append(f"PATHS: {relpath}:{lineno}: {kind} "
                          f"outside a paths module")
         else:

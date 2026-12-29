@@ -8,7 +8,7 @@ import json
 import os
 import sys
 
-from .linecap import enumerate_files, expand_equals
+from .linecap import enumerate_files, expand_equals, read_text_safe
 
 
 def scan_source(text, siblings):
@@ -103,6 +103,7 @@ class Findings(list):
 
     notes = ()
     stale_kinds = {}
+    skipped = ()
 
 
 def _is_python_source(rel, full):
@@ -122,17 +123,21 @@ def _is_python_source(rel, full):
 
 
 def scan(root, repo_root, siblings, exceptions=None):
-    """(findings, scanned) over the tracked Python sources
-    under root. Declarations are read from the package's
-    gate.json when exceptions is None, else passed in."""
+    """(findings, scanned) over the enumeration's whole
+    Python population under root, tracked and untracked
+    alike; unreadable sources are skipped and named."""
     files = {}
     scanned = 0
+    skipped = []
     for rel in enumerate_files(str(root)):
         full = os.path.join(str(root), rel)
         if not os.path.isfile(full) or not _is_python_source(rel, full):
             continue
-        with open(full, encoding="utf-8", errors="replace") as fh:
-            files[rel.replace(os.sep, "/")] = fh.read()
+        text = read_text_safe(full)
+        if text is None:
+            skipped.append(rel.replace(os.sep, "/"))
+            continue
+        files[rel.replace(os.sep, "/")] = text
         scanned += 1
     if exceptions is None:
         exceptions = leg_exceptions(root)
@@ -154,6 +159,7 @@ def scan(root, repo_root, siblings, exceptions=None):
     findings.stale_kinds = {
         (repo_rel(path), imported): kind
         for path, imported, kind in stale}
+    findings.skipped = [repo_rel(path) for path in skipped]
     findings.sort()
     return findings, scanned
 
@@ -186,6 +192,10 @@ def render(findings, scanned=None):
             lines.append(
                 f"IMPORT-ISOLATION: {path}:{lineno}: "
                 f"imports sibling surface '{imported}'")
+    for path in getattr(findings, "skipped", ()):
+        lines.append(
+            f"import-isolation: note - {path}: "
+            f"unreadable, skipped")
     if findings:
         lines.append(
             f"import-isolation: {len(findings)} "

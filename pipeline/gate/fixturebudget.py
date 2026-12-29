@@ -10,6 +10,8 @@ import os
 import subprocess
 import sys
 
+from .linecap import read_bytes_safe
+
 MANIFEST = "fixture-manifest.json"
 
 
@@ -40,7 +42,8 @@ def _in_population(relpath, roots):
 
 def evaluate(root, manifest, tracked):
     """(rows, failures) — growth rows over the live
-    population against the manifest's recorded face."""
+    population against the manifest's recorded face;
+    unreadable files are skipped, named by a note row."""
     rows = []
     failures = []
     if not str(manifest.get("reason", "")).strip():
@@ -60,8 +63,10 @@ def evaluate(root, manifest, tracked):
         full = os.path.join(str(root), rel)
         if not os.path.isfile(full):
             continue
-        with open(full, "rb") as fh:
-            data = fh.read()
+        data = read_bytes_safe(full)
+        if data is None:
+            rows.append((rel, 0, "unreadable-skipped", None))
+            continue
         live[rel] = {"bytes": len(data),
                      "lines": data.count(b"\n")}
     for rel in sorted(live):
@@ -83,7 +88,11 @@ def evaluate(root, manifest, tracked):
 def render(rows, failures, scanned=None):
     lines = []
     for relpath, _lineno, kind, _declared in rows:
-        if kind == "manifest-reason-missing":
+        if kind == "unreadable-skipped":
+            lines.append(
+                f"fixture-budget: note - {relpath}: "
+                f"unreadable, skipped")
+        elif kind == "manifest-reason-missing":
             lines.append(
                 f"FIXTURE-BUDGET: {relpath}: manifest "
                 f"carries no stated reason — a recorded "

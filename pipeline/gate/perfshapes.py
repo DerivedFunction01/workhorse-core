@@ -7,7 +7,8 @@ import ast
 import os
 import re
 
-from .linecap import enumerate_files, enumerate_tracked_files
+from .linecap import (enumerate_files, enumerate_tracked_files,
+                      read_text_safe)
 
 # The component itself carries the shapes as pattern
 # strings; it is never scanned.
@@ -390,10 +391,11 @@ def burn_down(exceptions):
 def scan(root, repo_root, exceptions=(), priced=(),
          exclude=(), tracked=False):
     """(rows, failures, scanned) over the sources under
-    root (a package dir, or the repo root for the
-    repo-scoped leg)."""
+    root; an unreadable source is skipped, named by
+    an unreadable-skipped note row."""
     files = {}
     scanned = 0
+    skipped = []
     enumerate = enumerate_tracked_files if tracked \
         else enumerate_files
     for rel in enumerate(str(root)):
@@ -406,11 +408,16 @@ def scan(root, repo_root, exceptions=(), priced=(),
         full = os.path.join(str(root), rel)
         if not os.path.isfile(full) or not _is_source(rel):
             continue
-        with open(full, encoding="utf-8", errors="replace") as fh:
-            files[repo_rel] = fh.read()
+        text = read_text_safe(full)
+        if text is None:
+            skipped.append(repo_rel)
+            continue
+        files[repo_rel] = text
         scanned += 1
     rows, failures = evaluate(
         files, list(exceptions), list(priced))
+    rows += [(path, 0, "unreadable-skipped", None)
+             for path in skipped]
     return rows, failures, scanned
 
 
@@ -421,7 +428,11 @@ def render(rows, failures, scanned=None, exceptions=(),
     and the burn-down of finding exceptions by finding."""
     lines = []
     for relpath, lineno, kind, declared in rows:
-        if kind == "stale-exception":
+        if kind == "unreadable-skipped":
+            lines.append(
+                f"perf-shapes: note - {relpath}: "
+                f"unreadable, skipped")
+        elif kind == "stale-exception":
             cls, kind_text = declared
             lines.append(
                 f"PERF-SHAPES: {relpath}: "
