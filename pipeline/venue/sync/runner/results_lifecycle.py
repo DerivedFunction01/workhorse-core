@@ -23,7 +23,6 @@ standing cadence — a branch is deleted by that surface,
 never by hand.
 """
 
-import json
 import sys
 import os
 import subprocess
@@ -31,7 +30,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .foundation import RUNS, epoch
+from .foundation import epoch
 from . import records_store
 from .records import TERMINAL_STATES
 import importlib.util
@@ -113,23 +112,9 @@ def retirement_due(records, *, now_epoch: "float | None" = None, grace_s: "int |
 
 
 def _all_records() -> list:
-    if records_store.backend() == "db":
-        return sorted(
-            records_store.iter_records(),
-            key=lambda rec: str(rec.get("run_id") or ""))
-    records = []
-    try:
-        paths = sorted(RUNS.glob("*.json"))
-    except OSError:
-        return records
-    for path in paths:
-        try:
-            rec = json.loads(Path(path).read_text())
-        except Exception:  # noqa: BLE001 — a corrupt neighbour record never breaks the retirement pass
-            continue
-        if isinstance(rec, dict):
-            records.append(rec)
-    return records
+    return sorted(
+        records_store.iter_records(),
+        key=lambda rec: str(rec.get("run_id") or ""))
 
 
 # The retirement act's git ssh wiring, carried

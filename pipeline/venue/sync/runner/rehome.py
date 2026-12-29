@@ -39,9 +39,7 @@ def scratch_name(job_name: str, to_kind: str) -> str:
 
 def _carried_uploads(job: dict, script_entry: str, ported_entry: str) -> list:
     """The job's uploads with its script entry replaced by
-    the ported script's path on the receiving kind: any
-    run.sh-named entry is the payload script itself and
-    re-homes as the ported file, never as a second copy."""
+    the ported script's path on the receiving kind."""
     out = [ported_entry]
     for entry in job.get("uploads") or []:
         if isinstance(entry, str) and entry != script_entry and Path(entry).name != "run.sh":
@@ -49,12 +47,20 @@ def _carried_uploads(job: dict, script_entry: str, ported_entry: str) -> list:
     return out
 
 
+def _ported_footprint(job: dict) -> dict:
+    """The ported manifest's footprint: the source's
+    declaration carried whole, else the serial form
+    (one worker) — a new form, born contract-complete."""
+    footprint = job.get("footprint")
+    if isinstance(footprint, dict) and footprint.get("workers") is not None:
+        return dict(footprint)
+    return {"workers": 1}
+
+
 def port_to_colab(repo: Path, job: dict, script_bytes: bytes, scratch: str) -> Path:
     """Write the Colab form of a local job: the script
-    plaintext under the scratch home (read-locked after
-    the write, the Colab dispatch's own form) and a
-    shell-channel manifest carrying the job's caller,
-    uploads, outputs and timeout."""
+    plaintext under the scratch home (read-locked) and a
+    shell-channel manifest carrying the job's own fields."""
     home = repo / "adapters" / "colab" / "jobs" / scratch
     home.mkdir(parents=True, exist_ok=True)
     script_path = home / "run.sh"
@@ -64,6 +70,7 @@ def port_to_colab(repo: Path, job: dict, script_bytes: bytes, scratch: str) -> P
         "args": ["--script", "/content/run.sh"],
         "caller": job.get("caller"),
         "checkpoint_pull_seconds": 60,
+        "footprint": _ported_footprint(job),
         "heartbeat": "gate-heartbeat.txt",
         "heartbeat_max_age_s": 300,
         "name": scratch,
@@ -113,13 +120,9 @@ def refire(repo: Path, scratch: str, caller: "str | None", daemonize: bool) -> i
 
 
 def attempt(repo: Path, from_kind: str, argv: list, *, script_bytes, seal_job) -> int:
-    """The placement refusal's second movement, driven
-    from the entry: port the job to the other kind and
-    fire it there. A declared binding, a non-portable
-    form, or an unreadable script leaves the refusal
-    standing (3), its reason printed. script_bytes(job,
-    home, from_kind) and seal_job(name) are the entry's
-    own seams."""
+    """The placement refusal's second movement: port the
+    job to the other kind and fire it there; a binding, a
+    non-portable form, or an unreadable script stands (3)."""
     job_name = next((a for a in argv if not a.startswith("-")), None)
     if job_name is None:
         return 3

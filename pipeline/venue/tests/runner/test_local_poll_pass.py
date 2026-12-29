@@ -222,16 +222,14 @@ def test_poll_unknown_reading_bounded_then_unreachable(tmp_path, monkeypatch, ca
 
 def load_venue_run_jobs(monkeypatch, tmp_path, records, readings):
     """The attach-resolution harness: records is a
-    {run_id: rec} dict the stubbed loader reads, the
-    module's RUNS is a real directory holding one file
-    per record (the job scan globs it), and the container
-    reader serves the readings sequence like the poll
-    harness. Returns (mod, finalized, runs_dir)."""
+    {run_id: rec} dict the stubbed loader reads and the
+    stubbed job_records seam serves (newest first), and
+    the container reader serves the readings sequence
+    like the poll harness. Returns (mod, finalized,
+    runs_dir)."""
     mod = load_module("venue_run_attach_unit", REPO / "bin" / "venue-run")
     runs_dir = tmp_path / "runs"
     runs_dir.mkdir()
-    for rid in records:
-        (runs_dir / f"{rid}.json").write_text("{}")
     finalized = []
     reads = []
 
@@ -247,6 +245,16 @@ def load_venue_run_jobs(monkeypatch, tmp_path, records, readings):
 
     monkeypatch.setattr(mod, "RUNS", runs_dir)
     monkeypatch.setattr(mod, "load_run_record", lambda run_id: records.get(run_id))
+    monkeypatch.setattr(
+        mod.local_seams, "_job_records",
+        lambda: lambda job: sorted(
+            (rec for rec in records.values()
+             if rec.get("job") == job),
+            key=lambda rec: str(rec.get("started_at") or ""),
+            reverse=True))
+    monkeypatch.setattr(
+        mod, "_db_iter_records",
+        lambda: lambda: iter(list(records.values())))
     monkeypatch.setattr(mod, "_record_target", lambda r: TARGET)
     monkeypatch.setattr(mod, "finalize_local_record", fake_finalize)
     monkeypatch.setattr(mod, "save_record", lambda r: None)
@@ -324,7 +332,7 @@ def test_attach_unknown_target_fails_without_dispatch(tmp_path, monkeypatch, cap
     assert rc == 2
     assert "venue-indeterminate" in err
     assert finalized == []
-    assert sorted(p.name for p in runs_dir.iterdir()) == [f"{OLD_ID}.json", f"{NEW_ID}.json"]
+    assert list(runs_dir.iterdir()) == []
 
 
 def test_poll_running_reading_stamps_evidence(tmp_path, monkeypatch, capsys):

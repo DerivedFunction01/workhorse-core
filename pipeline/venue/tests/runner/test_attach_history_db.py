@@ -92,7 +92,7 @@ def test_attach_newest_reads_the_db_query(tmp_path):
     assert attach.newest_record_for_job("job-none", seams) is None
 
 
-def test_history_reads_the_db_store(tmp_path, monkeypatch):
+def test_history_reads_the_store(tmp_path):
     mods = _package(tmp_path)
     store = mods["records_store"].Store(tmp_path / "runs.db")
     day = NOW - timedelta(days=1)
@@ -103,17 +103,11 @@ def test_history_reads_the_db_store(tmp_path, monkeypatch):
     history = mods["records_history"]
     runs_dir = tmp_path / "runs"
     assert not list(runs_dir.glob("*.json"))
-    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
     reading = history.store_failure_history(
         runs_dir, job="job-a", venue="local", now_dt=NOW)
     assert reading["runs"] == 4
     assert reading["failed"] == 2 and reading["orphaned"] == 1
     assert reading["history_class"] == "fragile"
-    monkeypatch.delenv("VENUE_RUNS_BACKEND")
-    control = history.store_failure_history(
-        runs_dir, job="job-a", venue="local", now_dt=NOW)
-    assert control["runs"] == 0
-    assert control["history_class"] == "no-history"
 
 
 def test_routecheck_reads_the_db_store(tmp_path, monkeypatch):

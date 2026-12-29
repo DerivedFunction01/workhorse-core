@@ -333,13 +333,9 @@ def _shard_seams() -> dict:
 
 
 def _db_iter_records():
-    """The classifier's database-form store scan: the
-    wrapper's iteration, bound only when the records
-    backend is the database (the stem scan stands under
-    the file backend)."""
+    """The classifier's store scan: the wrapper's
+    iteration over the store's database."""
     store = importlib.import_module("runner.records_store")
-    if store.backend() != "db":
-        return None
     return store.iter_records
 
 

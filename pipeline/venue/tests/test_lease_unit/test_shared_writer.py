@@ -21,6 +21,7 @@ lands last. All fixtures are generic.
 
 import importlib
 import importlib.util
+import inspect
 import json
 import os
 import stat
@@ -69,20 +70,26 @@ class _RecordingWriter:
 
 def test_seam_delegates_to_the_platform_writer():
     """In this tree the venue seam's writes are performed
-    through the platform /ops client — the delegation the
+    through the /ops client seam — the delegation the
     consolidation rests on, proven rather than assumed.
     The platform writer module itself still loads beside
     it: it is the standalone-layout fallback's protocol
-    source and the seam's WriterError."""
+    source and the seam's WriterError. In the suite the
+    client bound into the seam is the conftest's in-process
+    fake (tests/ops_fake.py), which performs the genuine
+    endpoint logic; the production binding — the platform
+    ops_client module in the seam — is a fresh-interpreter
+    fact, proven by probe, not from inside the suite."""
     assert foundation.WRITER is not None
     assert (
         Path(foundation.WRITER.__file__).resolve()
         == (PIPELINE_ROOT / "platform" / "writer.py").resolve()
     )
     assert foundation.OPS_CLIENT is not None
+    assert type(foundation.OPS_CLIENT).__name__ == "FakeOpsClient"
     assert (
-        Path(foundation.OPS_CLIENT.__file__).resolve()
-        == (PIPELINE_ROOT / "platform" / "ops_client.py").resolve()
+        Path(inspect.getfile(foundation.OPS_CLIENT.WriterError)).resolve()
+        == (PIPELINE_ROOT / "platform" / "writer.py").resolve()
     )
     assert foundation.OPS_CALLER == "venue"
 

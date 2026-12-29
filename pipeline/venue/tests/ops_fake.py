@@ -1,0 +1,85 @@
+"""The suite's in-process /ops client fake: the genuine
+endpoint logic (the scheduling server's ops.perform over
+the platform writer), performed in-process — no socket."""
+
+import hashlib
+import importlib.util as _ilu
+import sys
+from pathlib import Path
+
+_WRITER_PATH = (
+    Path(__file__).resolve().parent.parent.parent / "platform" / "writer.py"
+)
+_spec = _ilu.spec_from_file_location("venue_tests_ops_writer", _WRITER_PATH)
+_writer = _ilu.module_from_spec(_spec)
+sys.modules[_spec.name] = _writer
+_spec.loader.exec_module(_writer)
+
+WriterError = _writer.WriterError
+
+
+class FakeOpsClient:
+    """Module-shaped stand-in for the platform ops client:
+    staged_write / perform with the client's own request
+    and error forms, performed by ops.perform in-process."""
+
+    WriterError = WriterError
+
+    def __init__(self, ops, values, token_dir, token_auth):
+        self._ops = ops
+        self._values = values
+        self._token_dir = Path(token_dir)
+        self._token_auth = token_auth
+
+    def _auth(self, caller):
+        token_file = self._token_dir / f"{caller}.token"
+        if not token_file.exists():
+            return None
+        digest = hashlib.sha256(
+            token_file.read_text(encoding="utf-8").strip().encode("utf-8")
+        ).hexdigest()
+        return self._token_auth.get(digest)
+
+    def perform(self, caller, req, http_timeout=30, env=None):
+        """One op, performed in-process; failures raise
+        WriterError under the endpoint's own error name."""
+        req = {**req, "caller": caller}
+        _code, payload = self._ops.perform(
+            None, self._values, req, auth=self._auth(caller)
+        )
+        if not payload.get("ok"):
+            raise WriterError(
+                payload.get("error") or "io_error",
+                payload.get("detail") or "ops request failed",
+            )
+        return payload
+
+    def staged_write(self, caller, path, data, mode=None, http_timeout=30,
+                     env=None):
+        """The client's staged_write, byte for byte in form:
+        UTF-8 gate, the write request, result verified
+        against the bytes handed over (length + SHA-256)."""
+        if not isinstance(data, (bytes, bytearray)):
+            raise WriterError("bad_request", "content must be bytes")
+        data = bytes(data)
+        try:
+            content = data.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise WriterError(
+                "bad_request",
+                f"content is not UTF-8 text; the /ops write protocol "
+                f"carries text: {exc}",
+            ) from exc
+        req = {"op": "write", "path": path, "content": content}
+        if mode is not None:
+            req["mode"] = mode
+        payload = self.perform(caller, req, http_timeout, env)
+        if (
+            payload.get("bytes") != len(data)
+            or payload.get("sha256") != hashlib.sha256(data).hexdigest()
+        ):
+            raise WriterError(
+                "verify_failed",
+                f"ops result does not match the bytes handed over for {path}",
+            )
+        return payload

@@ -123,7 +123,10 @@ def test_setup_refuses_a_missing_key_plant(tmp_path):
     env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
     r = subprocess.run(
         ["bash", str(setup), "--target", str(tmp_path / "inst"), "--name", "fixture",
-         "--authkey", "tskey-fixture", "--authorized-key", "ssh-ed25519 AAAA fixture",
+         "--oauth-client-id", "tskey-client-fixture",
+         "--oauth-client-secret", "tskey-secret-fixture",
+         "--tag", "tag:venue-fixture",
+         "--authorized-key", "ssh-ed25519 AAAA fixture",
          "--skip-mount", "--skip-docker", "--yes"],
         check=False, capture_output=True, text=True, env=env, timeout=120,
     )

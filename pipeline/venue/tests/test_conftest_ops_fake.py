@@ -1,12 +1,12 @@
-"""The /ops double is the suite's only endpoint.
+"""The /ops fake is the suite's only endpoint.
 
-The live path this pins shut: the session double used to
+The live path this pins shut: the session face used to
 stand down whenever the operator's environment already
 named an endpoint (SCHEDULER_PORT set), so a suite run
 inside a sched-exec or serve-shaped environment sent the
 writer seam's writes to the named live service, resolved
 with live caller tokens — the suite's one non-hermetic
-path. The cure: the double stands up on the endpoint
+path. The cure: the fake installs on the endpoint
 code's presence alone and pins its own SCHEDULER_HOST /
 SCHEDULER_PORT / SCHED_OPS_TOKEN_DIR for the session.
 
@@ -15,7 +15,7 @@ stand-up decision is a session-start act: the nested
 run's environment is the fixture under test. The nested
 target is the shared-writer suite's mode-discipline
 test, which performs real staged writes through the seam
-— it can pass only if an endpoint performed them.
+— it can pass only if the endpoint logic performed them.
 """
 
 import os
@@ -57,10 +57,10 @@ def _env_without_endpoint():
     return env
 
 
-def test_double_stands_up_despite_an_inherited_endpoint(tmp_path):
+def test_fake_installs_despite_an_inherited_endpoint(tmp_path):
     """Inherited endpoint env naming a dead service with
     an empty token home: the writer test still passes, so
-    the double stood up, pinned its own endpoint and
+    the fake installed, pinned its own endpoint and
     tokens, and performed the writes itself — the named
     service was never the suite's to use."""
     token_dir = tmp_path / "inherited-tokens"
@@ -70,13 +70,13 @@ def test_double_stands_up_despite_an_inherited_endpoint(tmp_path):
     env["SCHEDULER_PORT"] = DEAD_PORT
     env["SCHED_OPS_TOKEN_DIR"] = str(token_dir)
     _run_nested(CHECKOUT, [TARGET], env, basetemp=tmp_path / "base-a")
-    # The inherited token home was never the double's:
+    # The inherited token home was never the fake's:
     # nothing was minted into it or read from it.
     assert list(token_dir.iterdir()) == []
 
 
 def test_no_inherited_endpoint_behaves_as_before(tmp_path):
-    """A clean endpoint environment: the double stands up
+    """A clean endpoint environment: the fake installs up
     exactly as it always has and the writer test passes —
     the cure changes the inherited case, not this one."""
     _run_nested(
@@ -88,7 +88,7 @@ _PROBE = '''
 import os
 
 def test_probe_env_untouched():
-    """No double stood up: the inherited endpoint values
+    """No fake installed: the inherited endpoint values
     stand exactly as the environment delivered them."""
     assert os.environ.get("SCHEDULER_PORT") == "1"
     assert os.environ.get("SCHEDULER_HOST") == "127.0.0.1"
@@ -99,7 +99,7 @@ def test_probe_env_untouched():
 def test_standalone_layout_fallback_stands(tmp_path):
     """A standalone venue tree (no scheduling package
     beside it): the conftest — the real file, copied into
-    the layout — stands no double up and pins nothing,
+    the layout — stands no fake up and pins nothing,
     even with an inherited endpoint naming a service.
     The seam's standalone-layout fallback remains the
     suite's exercise there, exactly as before."""

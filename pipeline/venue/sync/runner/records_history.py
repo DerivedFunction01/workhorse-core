@@ -5,11 +5,9 @@ history is the evidence. Leafed out of records.py along
 the history seam (the records_shards.py precedent);
 records re-exports every name here, so existing
 importers of records.<name> are unchanged. The store
-read takes its directory from the caller — records
-passes its own RUNS — so the leaf never reaches back
-into the module it was leafed from."""
+read rides the store wrapper, so the leaf never reaches
+back into the module it was leafed from."""
 
-import json
 from datetime import datetime, timezone
 
 from .records_shards import TERMINAL_STATES
@@ -132,18 +130,11 @@ def failure_history(records, *, job=None, venue=None, session=None,
 def store_failure_history(runs_dir, **scope) -> dict:
     """failure_history over a run-record store itself:
     every record the store carries, read for the reading
-    (an unreadable record is skipped, never fatal). Under
-    the database backend the read rides the store's own
-    iteration; runs_dir names the file store's form."""
+    (an unreadable record is skipped, never fatal). The
+    read rides the store's own iteration over the
+    database; runs_dir is the retired file store's
+    address, kept in the signature."""
     if __package__:
         from . import records_store
-        if records_store.backend() == "db":
-            return records_store.store_failure_history(**scope)
-    records = []
-    if runs_dir.exists():
-        for path in runs_dir.glob("*.json"):
-            try:
-                records.append(json.loads(path.read_text()))
-            except (ValueError, OSError):
-                continue
-    return failure_history(records, **scope)
+        return records_store.store_failure_history(**scope)
+    return failure_history([], **scope)

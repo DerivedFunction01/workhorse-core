@@ -400,22 +400,11 @@ def launch(args: list[str]) -> int:
         # A resume continues the run on disk: its launch facts
         # (started_at above all) are the run's history, never
         # re-stamped — the resume adds its own facts alone.
-        # The standing record's probe is the backend's own
-        # (records_store.backend): under the database no
-        # record file ever stands, so the load attempt itself
-        # is the probe and an absent row is a fresh start;
-        # under the file store the file's existence gates the
-        # load, so an absent file and a present-but-unreadable
-        # one stay distinct (the torn prior below).
-        if records_store.backend() == "db":
-            rec = load_run_record(run_id)
-        elif (RUNS / f"{run_id}.json").exists():
-            rec = load_run_record(run_id)
-            if rec is None:
-                # A torn prior (a flap-killed fire's 0-byte
-                # record) holds nothing to preserve: the resume
-                # starts the run fresh.
-                print(f"venue-run: prior record for {run_id} is unreadable (torn); starting fresh", file=sys.stderr)
+        # The standing record's probe is the store's own:
+        # no record file ever stands, so the load attempt
+        # itself is the probe and an absent row is a fresh
+        # start.
+        rec = load_run_record(run_id)
         if rec is not None:
             # Single-flight (claims.py): a resume attaches
             # to a possibly-live execution and never

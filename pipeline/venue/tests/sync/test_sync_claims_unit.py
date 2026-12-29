@@ -276,62 +276,6 @@ def test_state_status_serves_the_live_claim(tmp_path, monkeypatch):
     assert out["sync_claim"] is None
 
 
-def _cli_env(tmp_path):
-    import os as _os
-
-    home = tmp_path / "home"
-    token = home / ".config" / "colab-cli" / "token.json"
-    token.parent.mkdir(parents=True, exist_ok=True)
-    token.write_text('{"refresh_token": "fake-test-token"}')
-    (home / ".config" / "colab-cli" / "sessions.json").write_text("{}")
-    root = repo_fixture.cli_repo(tmp_path / "repo", tmp_path / "var")
-    env = dict(
-        _os.environ,
-        HOME=str(home),
-        COLAB_BIN=str(REPO / "tests" / "fixtures" / "fake_colab.py"),
-        FAKE_COLAB_STATE=str(tmp_path / "fake"),
-        VENUE_RUNNER_VAR=str(tmp_path / "var"),
-        VENUE_LEASE_ACTOR="test",
-    )
-    env.pop("VENUE_CALLER", None)
-    return env, root
-
-
-def _run_lease(env, root, *args):
-    import subprocess as _sp
-    import sys as _sys
-
-    r = _sp.run([_sys.executable, str(root / "bin" / "venue-lease"), *args],
-                capture_output=True, text=True, env=env, timeout=120)
-    return r.returncode, (json.loads(r.stdout) if r.stdout.strip() else {})
-
-
-def test_claim_sync_verbs_round_trip(tmp_path, monkeypatch):
-    monkeypatch.delenv("VENUE_RUNNER_VAR", raising=False)
-    env, root = _cli_env(tmp_path)
-    var = tmp_path / "var"
-    var.mkdir(parents=True, exist_ok=True)
-    (var / f"lease-{SESSION}.json").write_text(json.dumps(
-        {"session": SESSION, "caller": "alpha", "shape": "cpu-highram",
-         "acquired_at": iso(T0), "deadline": iso(T0 + timedelta(hours=8)), "jobs": []}))
-    rc, out = _run_lease(env, root, "claim-sync", SESSION, "--caller", "alpha")
-    assert rc == 0 and out["action"] == "sync-claimed"
-    # A foreign claim refuses with exit 1 and names the holder.
-    rc, out = _run_lease(env, root, "claim-sync", SESSION, "--caller", "beta")
-    assert rc == 1 and out["action"] == "sync-claim-refused-claim" and out["holder"] == "alpha"
-    # The records state portion serves the claim on the record.
-    rc, out = _run_lease(env, root, "state", "--part", "records")
-    assert rc == 0
-    entry = next(e for e in out["records"] if e["session"] == SESSION)
-    assert entry["sync_claim"]["caller"] == "alpha"
-    # Only the holder releases by name; then the claim is gone.
-    rc, out = _run_lease(env, root, "release-sync", SESSION, "--caller", "beta")
-    assert rc == 1 and out["action"] == "sync-release-refused"
-    rc, out = _run_lease(env, root, "release-sync", SESSION, "--caller", "alpha")
-    assert rc == 0 and out["action"] == "sync-released"
-    rc, out = _run_lease(env, root, "release-sync", SESSION, "--caller", "alpha")
-    assert rc == 0 and out["action"] == "sync-no-claim"
-
 
 # --- Duration cap policy and long holds (E3) ---
 

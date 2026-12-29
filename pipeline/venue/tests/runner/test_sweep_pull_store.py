@@ -1,7 +1,6 @@
-"""Pass parity for the sweep and pull store walks
-(step 4, lane A): the same fixture store yields the
-same findings under the file backend and the database
-backend, through the records layer's pass iterator."""
+"""The sweep and pull store walks over the database:
+the fixture store yields the stated findings through
+the records layer's pass iterator."""
 
 import importlib.util
 import json
@@ -18,7 +17,7 @@ from module_loader import load_module  # noqa: E402
 
 def _env_home():
     spec = importlib.util.spec_from_file_location(
-        "parity_venue_env", REPO / "env.py")
+        "store_venue_env", REPO / "env.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
@@ -104,33 +103,22 @@ def _load(pkg, runs, var, live, readings):
     return records, sweep, pull
 
 
-def _plant(records, recs, backend, monkeypatch):
-    if backend == "db":
-        monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
-    else:
-        monkeypatch.delenv("VENUE_RUNS_BACKEND", raising=False)
+def _one(tmp_path, live, readings, recs):
+    root = tmp_path / "db"
+    runs = root / "runs"
+    runs.mkdir(parents=True)
+    loaded = _load("runner_store_unit", runs, root / "var",
+                   live, readings)
     for rec in recs:
-        records.save_record(dict(rec))
-
-
-def _both(tmp_path, live, readings, recs, monkeypatch):
-    out = {}
-    for backend in ("file", "db"):
-        root = tmp_path / backend
-        runs = root / "runs"
-        runs.mkdir(parents=True)
-        loaded = _load(f"runner_parity_{backend}_unit", runs,
-                       root / "var", live, readings)
-        _plant(loaded[0], recs, backend, monkeypatch)
-        out[backend] = loaded
-    return out
+        loaded[0].save_record(dict(rec))
+    return loaded
 
 
 def _ago(**kw):
     return (datetime.now(timezone.utc) - timedelta(**kw)).isoformat()
 
 
-def test_never_evidenced_pass_parity(tmp_path, monkeypatch):
+def test_never_evidenced_pass(tmp_path):
     rid = "job-20261228T000000Z"
     recs = [{
         "run_id": rid, "job": "job", "venue": "colab",
@@ -146,25 +134,17 @@ def test_never_evidenced_pass_parity(tmp_path, monkeypatch):
         "timeout_s": 600, "caller": "specimen",
     }]
     recs[1]["last_evidence_at"] = recs[1]["started_at"]
-    results = {}
-    for backend, (records, sweep, _pull) in _both(
-            tmp_path, [], {}, recs, monkeypatch).items():
-        if backend == "db":
-            monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
-        else:
-            monkeypatch.delenv("VENUE_RUNS_BACKEND", raising=False)
-        sweep._colab_reading = lambda rec: {"reading": "unknown"}
-        seen = [sweep.terminal_stale_never_evidenced()
-                for _ in range(3)]
-        final = records.load_run_record(rid)
-        results[backend] = (
-            [[f["run_id"] for f in step] for step in seen],
-            final["state"], "bound 3" in final["error"])
-    assert results["file"] == results["db"]
-    assert results["file"] == ([[], [], [rid]], "failed", True)
+    records, sweep, _pull = _one(tmp_path, [], {}, recs)
+    sweep._colab_reading = lambda rec: {"reading": "unknown"}
+    seen = [sweep.terminal_stale_never_evidenced()
+            for _ in range(3)]
+    final = records.load_run_record(rid)
+    result = ([[f["run_id"] for f in step] for step in seen],
+              final["state"], "bound 3" in final["error"])
+    assert result == ([[], [], [rid]], "failed", True)
 
 
-def test_orphan_sweep_parity(tmp_path, monkeypatch):
+def test_orphan_sweep(tmp_path):
     local_id = "job-20261228T001000Z"
     recs = [{
         "run_id": local_id, "job": "job", "venue": "local",
@@ -180,23 +160,15 @@ def test_orphan_sweep_parity(tmp_path, monkeypatch):
         "timeout_s": 18000, "caller": "specimen",
     }]
     readings = {local_id: {"reading": "running"}}
-    results = {}
-    for backend, (records, sweep, _pull) in _both(
-            tmp_path, [], readings, recs, monkeypatch).items():
-        if backend == "db":
-            monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
-        else:
-            monkeypatch.delenv("VENUE_RUNS_BACKEND", raising=False)
-        findings, live_ok = sweep.orphan_sweep()
-        after = records.load_run_record(local_id)
-        results[backend] = (
-            findings, live_ok,
-            after["last_evidence_at"] != recs[0]["last_evidence_at"])
-    assert results["file"] == results["db"]
-    assert results["file"] == ([], True, True)
+    records, sweep, _pull = _one(tmp_path, [], readings, recs)
+    findings, live_ok = sweep.orphan_sweep()
+    after = records.load_run_record(local_id)
+    result = (findings, live_ok,
+              after["last_evidence_at"] != recs[0]["last_evidence_at"])
+    assert result == ([], True, True)
 
 
-def test_collect_candidates_parity_and_order(tmp_path, monkeypatch):
+def test_collect_candidates_and_order(tmp_path):
     def _rec(rid, hours, **kw):
         rec = {
             "run_id": rid, "job": "job", "venue": "colab",
@@ -219,34 +191,26 @@ def test_collect_candidates_parity_and_order(tmp_path, monkeypatch):
         _rec("job-20261228T006000Z", 5, state="complete",
              collected_at=_ago(hours=1)),
     ]
-    results = {}
-    for backend, (records, sweep, _pull) in _both(
-            tmp_path, [], {}, recs, monkeypatch).items():
-        if backend == "db":
-            monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
-        else:
-            monkeypatch.delenv("VENUE_RUNS_BACKEND", raising=False)
-        calls = []
+    records, sweep, _pull = _one(tmp_path, [], {}, recs)
+    calls = []
 
-        def _poll(run_id, _records=records, _calls=calls):
-            _calls.append(run_id)
-            rec = _records.load_run_record(run_id)
-            _records.save_collector_evidence(rec, "collector-sweep")
+    def _poll(run_id, _records=records, _calls=calls):
+        _calls.append(run_id)
+        rec = _records.load_run_record(run_id)
+        _records.save_collector_evidence(rec, "collector-sweep")
 
-        verbs = types.ModuleType(f"{sweep.__package__}.verbs")
-        verbs.poll_run = _poll
-        sys.modules[f"{sweep.__package__}.verbs"] = verbs
-        summary = sweep.collect_stale_detached()
-        results[backend] = (
-            summary["checked"], summary["attended"],
-            summary["finalized"], summary["errors"], calls)
-    assert results["file"] == results["db"]
+    verbs = types.ModuleType(f"{sweep.__package__}.verbs")
+    verbs.poll_run = _poll
+    sys.modules[f"{sweep.__package__}.verbs"] = verbs
+    summary = sweep.collect_stale_detached()
+    result = (summary["checked"], summary["attended"],
+              summary["finalized"], summary["errors"], calls)
     stalest = ["job-20261228T001000Z", "job-20261228T002000Z",
                "job-20261228T003000Z"]
-    assert results["file"] == (3, stalest, [], [], stalest)
+    assert result == (3, stalest, [], [], stalest)
 
 
-def test_session_records_parity(tmp_path, monkeypatch):
+def test_session_records(tmp_path):
     def _rec(rid, session, minutes):
         return {
             "run_id": rid, "job": "job", "venue": "colab",
@@ -261,13 +225,7 @@ def test_session_records_parity(tmp_path, monkeypatch):
         _rec("run-b", "sess-1", 20),
         _rec("run-c", "sess-2", 10),
     ]
-    results = {}
-    for backend, (_records, _sweep, pull) in _both(
-            tmp_path, [], {}, recs, monkeypatch).items():
-        if backend == "db":
-            monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
-        else:
-            monkeypatch.delenv("VENUE_RUNS_BACKEND", raising=False)
-        results[backend] = [
-            r["run_id"] for r in pull._session_records("sess-1", "run-a")]
-    assert results["file"] == results["db"] == ["run-b"]
+    _records, _sweep, pull = _one(tmp_path, [], {}, recs)
+    result = [r["run_id"]
+              for r in pull._session_records("sess-1", "run-a")]
+    assert result == ["run-b"]

@@ -224,17 +224,16 @@ def outcome_class_of(rec: dict) -> "str | None":
 
 
 def is_executed_failure(rec: dict) -> bool:
-    """True when the record is a terminal run that
-    executed and failed: ran-red only. Never-ran
-    classes and record states that never launched
+    """True when the record is a terminal run that executed
+    and failed: ran-red only. Never-ran classes and
+    record states that never launched
     never convict. A stop act's terminalization is
     the channel's own kill, not the job's executed
     failure: a record carrying the operator_stop
     stamp never convicts, whatever exit the settle
-    stamped (143 under its SIGTERM) and whatever
-    outcome class the record carries — the kill is
-    the machinery's act, and a refusal built on it
-    would bar re-fires on a false history."""
+    stamped (143 under its SIGTERM) and whatever outcome
+    class the record carries — the kill is the machinery's
+    act, and a refusal built on it would bar re-fires on a false history."""
     if rec.get("state") not in TERMINAL_STATES:
         return False
     if rec.get("operator_stop"):
@@ -258,32 +257,9 @@ def load_history(runs_dir, job_name: str) -> list:
     the record store. An unreadable record is skipped,
     never fatal — the same discipline as every store
     pass in the runner."""
-    if records_store.backend() == "db":
-        records = records_store.default_store().for_jobs_newest_first(
-            [job_name])
-        records.reverse()
-        return records
-    records = []
-    runs = Path(runs_dir)
-    if not runs.exists():
-        return records
-    marker = f'"{job_name}"'
-    for path in runs.glob("*.json"):
-        try:
-            text = path.read_text()
-        except OSError:
-            continue
-        if marker not in text:
-            continue
-        try:
-            rec = json.loads(text)
-        except ValueError:
-            continue
-        if isinstance(rec, dict) and rec.get("job") == job_name:
-            records.append(rec)
-    records.sort(
-        key=lambda r: (str(r.get("started_at") or ""), str(r.get("run_id") or ""))
-    )
+    records = records_store.default_store().for_jobs_newest_first(
+        [job_name])
+    records.reverse()
     return records
 
 
@@ -628,20 +604,7 @@ def convictions_for(runs_dir, *, job_name=None, config=None) -> list:
 
 
 def _all_records(runs_dir) -> list:
-    if records_store.backend() == "db":
-        return list(records_store.iter_records())
-    records = []
-    runs = Path(runs_dir)
-    if not runs.exists():
-        return records
-    for path in runs.glob("*.json"):
-        try:
-            rec = json.loads(path.read_text())
-        except (ValueError, OSError):
-            continue
-        if isinstance(rec, dict):
-            records.append(rec)
-    return records
+    return list(records_store.iter_records())
 
 
 

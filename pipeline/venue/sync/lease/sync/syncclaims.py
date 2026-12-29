@@ -90,36 +90,20 @@ def _run_records(repo: Path) -> list:
     same way); duplicated here because the guard lives outside
     the package and the claim check must not depend on its
     cadence. The stamp rides along because it is the freshness
-    signal active_callers bounds record evidence by: under the
-    file store it is the record file's mtime (the record is
-    re-saved on every reconcile outcome, so its mtime is the
-    last moment anything tended the run); under the database
-    it is the record's observed_at write stamp, falling back
-    through last_evidence_at and started_at — the stamp the
-    wrapper lays on every save, read the routecheck way."""
-    if run_store.backend() == "db":
-        out = []
-        for rec in run_store.records(repo):
-            stamp = None
-            for key in ("observed_at", "last_evidence_at", "started_at"):
-                value = rec.get(key)
-                if isinstance(value, str) and value:
-                    stamp = foundation.epoch(value)
-                    if stamp is not None:
-                        break
-            out.append((rec, stamp if stamp is not None else 0.0))
-        return out
+    signal active_callers bounds record evidence by: it is the
+    record's observed_at write stamp, falling back through
+    last_evidence_at and started_at — the stamp the wrapper
+    lays on every save, read the routecheck way."""
     out = []
-    runs = repo / "results" / "runs"
-    if runs.is_dir():
-        for path in sorted(runs.glob("*.json")):
-            rec = foundation.load_json(path, None)
-            if isinstance(rec, dict):
-                try:
-                    mtime = path.stat().st_mtime
-                except OSError:
-                    mtime = 0.0
-                out.append((rec, mtime))
+    for rec in run_store.records(repo):
+        stamp = None
+        for key in ("observed_at", "last_evidence_at", "started_at"):
+            value = rec.get(key)
+            if isinstance(value, str) and value:
+                stamp = foundation.epoch(value)
+                if stamp is not None:
+                    break
+        out.append((rec, stamp if stamp is not None else 0.0))
     return out
 
 

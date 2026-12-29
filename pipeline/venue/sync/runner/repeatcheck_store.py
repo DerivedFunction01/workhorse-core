@@ -47,29 +47,8 @@ _ID_SAFE = re.compile(r"[^A-Za-z0-9_.-]+")
 
 
 def _override_records(runs_dir) -> list:
-    if records_store.backend() == "db":
-        records = [rec for rec in records_store.iter_records()
-                   if rec.get("kind") == OVERRIDE_KIND]
-        records.sort(key=lambda r: (str(r.get("granted_at") or ""), str(r.get("run_id") or "")))
-        return records
-    records = []
-    runs = Path(runs_dir)
-    if not runs.exists():
-        return records
-    marker = f'"{OVERRIDE_KIND}"'
-    for path in runs.glob("*.json"):
-        try:
-            text = path.read_text()
-        except OSError:
-            continue
-        if marker not in text:
-            continue
-        try:
-            rec = json.loads(text)
-        except ValueError:
-            continue
-        if isinstance(rec, dict) and rec.get("kind") == OVERRIDE_KIND:
-            records.append(rec)
+    records = [rec for rec in records_store.iter_records()
+               if rec.get("kind") == OVERRIDE_KIND]
     records.sort(key=lambda r: (str(r.get("granted_at") or ""), str(r.get("run_id") or "")))
     return records
 

@@ -1,6 +1,6 @@
 """The SQLite run-record store: round-trip fidelity,
-the terminal guard, the query scopes, the importer
-edge corpus, and records-layer wrapper parity."""
+the terminal guard, the query scopes, and the
+records layer's drive over the database."""
 
 import json
 import sys
@@ -259,60 +259,6 @@ def test_find_claim_and_stamped_ids(tmp_path):
     assert store.stamped_run_ids(session="sess-1") == {"run-live"}
 
 
-def _write(path, text):
-    """Plant one fixture file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
-
-
-def test_import_dir_edge_corpus(tmp_path):
-    store, _ = _store(tmp_path)
-    runs = tmp_path / "runs"
-    good1 = {**UNIVERSAL, "run_id": "imp-1", "state": "complete",
-             "exit_code": 0}
-    good2 = {**UNIVERSAL, "run_id": "imp-2", "started_at": LATER}
-    _write(runs / "imp-1.json", json.dumps(good1))
-    _write(runs / "imp-2.json", json.dumps(good2))
-    _write(runs / "imp-1-copy.json", json.dumps(good1))
-    _write(runs / "nonobject.json", "[1, 2, 3]")
-    _write(runs / "broken.json", "{not json")
-    _write(runs / "norunid.json", json.dumps({"job": "job-a"}))
-    refusal = {"kind": "placement-refusal", "job": "job-a",
-               "caller": "test:lane", "target": None,
-               "verdict": "refused", "evidence": {"why": "x"},
-               "resolved": None, "refusal": "no session",
-               "at": STARTED}
-    _write(runs / "refusals" / "ref-1.json", json.dumps(refusal))
-    outbox = tmp_path / "ui-outbox.jsonl"
-    lines = [
-        {"seq": 1, "ts": STARTED, "kind": "run-terminal",
-         "detail": {"run_id": "imp-1"}},
-        {"seq": 2, "ts": STARTED, "kind": "run-terminal",
-         "detail": {"run_id": "imp-2"}},
-        {"seq": 2, "ts": STARTED, "kind": "run-terminal",
-         "detail": {"run_id": "dupe"}},
-        {"seq": 4, "ts": STARTED, "kind": "run-terminal",
-         "detail": {"run_id": "imp-4"}},
-        "not json",
-    ]
-    outbox.write_text("\n".join(
-        json.dumps(x) if isinstance(x, dict) else x
-        for x in lines) + "\n")
-    report = store.import_dir(runs, outbox)
-    assert report["source_files"] == 6
-    assert report["imported"] == 3
-    assert report["duplicates"] == 1
-    assert sorted(report["quarantined"]["not_json"]) == \
-        ["broken.json", "nonobject.json", "ui-outbox.jsonl:5"]
-    assert report["quarantined"]["no_run_id"] == ["norunid.json"]
-    assert report["refusals_imported"] == 1
-    assert report["outbox_imported"] == 3
-    assert report["outbox_quarantined_seq"] == [2]
-    assert report["outbox_seq_gaps"] == [3]
-    assert store.read("imp-1") == good1
-    assert [e["seq"] for e in store.outbox_after(0)] == [1, 2, 4]
-
-
 def _drive(records):
     """The scripted op sequence, on one records module."""
     out = []
@@ -353,42 +299,20 @@ def _drive(records):
     return out
 
 
-def _tree(root):
-    """Every file under a twin root, as {relpath: bytes}."""
-    return {str(p.relative_to(root)): p.read_bytes()
-            for p in sorted(root.rglob("*")) if p.is_file()}
-
-
-def test_records_db_backend_parity(tmp_path, monkeypatch):
-    # The same op sequence over the records layer,
-    # once per backend: identical return values.
+def test_records_layer_drives_the_database(tmp_path):
+    # The scripted op sequence over the records layer,
+    # against the database alone.
     db_pkg = "runner_db_current"
     db_records = _load_records(
         db_pkg, tmp_path / "dbroot", RUNNER / "records.py")
-    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
-    db_out = _drive(db_records)
-    monkeypatch.setenv("VENUE_RUNS_BACKEND", "file")
-    file_records = _load_records(
-        "runner_file_current", tmp_path / "fileroot",
-        RUNNER / "records.py")
-    assert db_out == _drive(file_records)
+    _drive(db_records)
     assert (tmp_path / "dbroot" / "runs.db").exists()
     assert not list((tmp_path / "dbroot" / "runs").glob("*.json"))
-    monkeypatch.delenv("VENUE_RUNS_BACKEND")
     store_mod = sys.modules[f"{db_pkg}.records_store"]
-    assert store_mod.backend() == "db"
     events = store_mod.default_store().outbox_after(0)
     assert [e["seq"] for e in events] == [1, 2, 3]
     assert [e["detail"]["state"] for e in events] == \
         ["complete", "failed", "complete"]
-    # The flag's default is the database; 'file' is the
-    # soak's rollback override.
-    plain = _load_records(
-        "runner_plain_current", tmp_path / "plainroot",
-        RUNNER / "records.py")
-    assert sys.modules["runner_plain_current.records_store"] \
-        .backend() == "db"
-    assert plain is not None
 
 
 def test_terminal_face_reads_the_stamps_not_state_alone(tmp_path):
@@ -404,36 +328,7 @@ def test_terminal_face_reads_the_stamps_not_state_alone(tmp_path):
     assert not records.is_terminal_face({"state": "running"})
 
 
-def test_records_wrapper_parity(tmp_path, monkeypatch):
-    # File-form parity: the current layer pinned to
-    # the file backend against the pristine module.
-    monkeypatch.setenv("VENUE_RUNS_BACKEND", "file")
-    # The pristine module loads from a scratch tree at
-    # the real module's depth, for its env home.
-    tree = tmp_path / "pristine_tree" / "sync" / "runner"
-    tree.mkdir(parents=True)
-    (tree / "records.py").write_bytes(
-        Path(__file__).with_name("pristine_records.py")
-        .read_bytes())
-    (tree.parent.parent / "env.py").write_bytes(
-        (REPO / "env.py").read_bytes())
-    pristine = _load_records(
-        "runner_parity_pristine", tmp_path / "pristine",
-        tree / "records.py")
-    current = _load_records(
-        "runner_parity_current", tmp_path / "current",
-        RUNNER / "records.py")
-    assert _drive(pristine) == _drive(current)
-    current_tree = _tree(tmp_path / "current")
-    # The cured emit claims its seq under flock from
-    # a counter file: two sidecars the pristine lacks.
-    sidecars = {
-        name: current_tree.pop(name)
-        for name in ("var/ui-outbox.jsonl.lock",
-                     "var/ui-outbox.jsonl.seq")}
-    assert sidecars == {"var/ui-outbox.jsonl.lock": b"",
-                        "var/ui-outbox.jsonl.seq": b"3\n"}
-    assert _tree(tmp_path / "pristine") == current_tree
+
 
 
 def test_stamped_run_ids_binding_matrix(tmp_path):

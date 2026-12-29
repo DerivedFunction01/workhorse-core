@@ -83,30 +83,35 @@ The tailnet side is configured once in the admin console
 is a client-only member and cannot administer, approve, or accept
 invites for the tailnet.
 
-1. **Auth key** — Settings > Keys > Generate auth key:
-   - Reusable: on (the compose restarts against the same key).
-   - Ephemeral: off (this is a persistent machine, not a CI runner;
-     an ephemeral node deletes itself when it goes offline).
-   - Expiry: take the maximum offered. Auth keys expire (90 days max);
-     a key only gates the *first* join — a joined node keeps working
-     after its key expires, and rotation is: generate new key, update
-     `.env`, `docker compose up -d tailscale`.
-   - Pre-approved: on if offered (skips step 3). Never share the key:
-     not in chat, not in a commit, not in a log. A key that has
-     appeared anywhere is revoked here and replaced.
+1. **OAuth trust credential** — Settings > OAuth clients >
+   create a client for this venue: devices and auth-keys
+   write scopes, associated with the venue's tag. The tag
+   must stand in the tailnet policy's `tagOwners` first
+   (naming the operator), or keys minted with it are
+   refused. Plant the client id and secret through setup
+   into the instance `.env`; never share the secret: not
+   in chat, not in a commit, not in a log. A secret that
+   has appeared anywhere is revoked here and replaced.
+   The sidecar's bootstrap exchanges this pair for a
+   one-off preauthorized join key on any start that needs
+   one — there is no reusable auth key, and nothing
+   rotates on a 90-day clock.
 2. **MagicDNS** — DNS page: enable MagicDNS so the node is reachable
    by its node name, not only by its `100.x` address. Either form
    works; the agent side must keep using one form consistently,
    because its tunnel approval is per exact address.
-3. **Device approval** — Settings > General > Device approval: if on,
-   a new node joins in a pending state and appears under Machines
-   with an approval action. A node that built and started but never
-   appears in the connecting peer's `tailscale status` is pending
-   here until approved — check this before debugging Docker.
-4. **Key expiry for the node** — Machines > the node > Disable
-   key expiry. Server-like nodes get expiry disabled, or the node
-   will silently drop off the tailnet at its key-expiry date and need
-   a console re-enable.
+3. **Device approval** — not an act in this form: the
+   bootstrap's minted keys are preauthorized, so a node
+   joins approved, and a device-approval setting does not
+   gate it. A node that built and started but never
+   appears in the connecting peer's `tailscale status` is
+   a bootstrap failure — read its journal in
+   `docker logs agent-tailscale` before debugging Docker.
+4. **Key expiry for the node** — a tagged node's key does
+   not expire, so no console act stands here. A node that
+   reads logged-out server-side anyway is the bootstrap's
+   dead-state case: its next start deletes the stale
+   record and re-joins under the same name.
 5. **Hostname** — the node's name is chosen at setup (`--name`,
    e.g. the machine's branding) and carried in the instance `.env`
    as `TS_HOSTNAME`, which the compose reads. Name every machine:
@@ -117,11 +122,11 @@ invites for the tailnet.
    mirrored in `.env` (then `docker compose up -d tailscale`), or
    the two drift.
 6. **What is not used** — no exit node, no subnet routes, no
-   Tailscale SSH (see Architecture), no funnel/serve. An ACL or tag
-   (`tag:compute`) is optional hardening; adding a tag requires the
-   tag to exist in the tailnet ACL's `tagOwners` first, or the
-   sidecar's login fails — do not add `TS_EXTRA_ARGS=--advertise-tags`
-   before the ACL carries it.
+   Tailscale SSH (see Architecture), no funnel/serve. The
+   venue's tag is not optional in this form: every join key
+   the bootstrap mints carries it and the joined node is
+   owned by it, so the tag stands in the policy's
+   `tagOwners` from the credential's creation (item 1).
 7. **Invite links** — an `/admin/invite/...` link shares a device or
    invites a user, and is accepted in a browser by a tailnet admin.
    It is not an auth key, does not join the container, and cannot be
@@ -147,18 +152,29 @@ pipeline/venue/adapters/local/setup.sh
 
 Plan of what the script does:
 
-1. Prompts (or takes flags / env) for the overlay auth key and
-   the connecting agent's SSH public key; limits are flags with
-   defaults: `--cpus`, `--mem`, `--workspace-gb`, `--total-gb`,
-   `--target` (default `$HOME/venue-host`), `--name` (the
-   tailnet node name; default `agent-ubuntu` — name each machine).
-   Fully non-interactive form, with example values:
-   `setup.sh --authkey ... --authorized-key '...' --name host-a
-   --cpus 4 --mem 8g --workspace-gb 96 --total-gb 128 --yes`.
+1. Prompts (or takes flags / env) for the venue's OAuth client
+   pair and tag and the connecting agent's SSH public key;
+   limits are flags with defaults: `--cpus`, `--mem`,
+   `--workspace-gb`, `--total-gb`, `--target` (default
+   `$HOME/venue-host`), `--name` (the tailnet node name;
+   default `agent-ubuntu` — name each machine), `--tag`
+   (default `tag:venue-<name>`). Fully non-interactive form,
+   with example values: `setup.sh --oauth-client-id ...
+   --oauth-client-secret ... --tag tag:venue-host-a
+   --authorized-key '...' --name host-a --cpus 4 --mem 8g
+   --workspace-gb 96 --total-gb 128 --yes`. The OAuth client
+   is the venue's trust credential, created once per venue in
+   the console (Settings > OAuth clients; devices and
+   auth-keys write, associated with the venue's tag, whose
+   `tagOwners` entry names the operator). No reusable auth
+   key is planted: the sidecar's bootstrap mints a one-off
+   preauthorized join key from this pair on any start whose
+   state volume is absent or dead.
 2. Copies `template/` into the target and writes the instance
-   `.env` (key + limits + derived guard thresholds) at mode 600
-   and `authorized_keys`. A re-run preserves an existing `.env`
-   key — rotation is an explicit `--authkey`, never a side effect.
+   `.env` (OAuth pair + tag + limits + derived guard
+   thresholds) at mode 600 and `authorized_keys`. A re-run
+   preserves an existing `.env` OAuth pair — rotation is
+   explicit flags, never a side effect.
    The GitHub clone key rides the same way: `--github-key-file`
    copies it into the instance as `id_venue` (mode 600, preserved
    on re-runs), the template carries the pinned `known_hosts_venue`,
@@ -169,9 +185,9 @@ Plan of what the script does:
 4. Installs the disk-guard cron idempotently.
 5. `docker compose up -d --build`, then prints the tailnet peer
    list and the toolchain/caps smoke. A peer list that shows only
-   the node itself means the key came from the wrong tailnet (see
+   the node itself means the credential came from the wrong tailnet (see
    Overlay network setup) — the script surfaces it, the operator fixes
-   the key and re-runs.
+   the credential and re-runs.
 
 The generate half is testable without Docker: `--skip-docker
 --skip-mount` writes every file and stops. Verified that way
@@ -213,7 +229,11 @@ invisible to jobs by construction:
   plant — key, pinned host keys, git config (the entrypoint,
   from the instance folder, on every start), the SSH host keys
   (their volume), the tailnet identity (the tailscale-state
-  volume), and the workspace (its disk image).
+  volume — and a wiped volume is a bootstrap case, not a
+  re-plant case: the sidecar deletes any stale record under
+  its name and re-registers under the same name from the
+  planted OAuth pair, with no console act), and the
+  workspace (its disk image).
 - **App tooling is not template:** the template carries no
   single-workload tooling. A workload-specific CLI and its
   login (the standing case was a stateful vendor CLI and its
@@ -234,11 +254,15 @@ invisible to jobs by construction:
 
 ## Setup (host, in WSL) — manual fallback, what the script does
 
-1. Revoke any auth key that has appeared in chat, logs, or a commit.
-   Generate a fresh one: Tailscale admin > Settings > Keys —
-   reusable, non-ephemeral, pre-approved if offered.
-2. `cp .env.example .env`, put the key in `.env`, `chmod 600 .env`.
-   `.env` is gitignored; never paste the key anywhere.
+1. Create the venue's OAuth trust credential: Tailscale
+   admin > Settings > OAuth clients — devices and auth-keys
+   write, associated with the venue's tag (the tag's
+   `tagOwners` entry names the operator). Revoke any
+   credential whose secret has appeared in chat, logs, or
+   a commit, and issue a fresh one the same way.
+2. `cp .env.example .env`, put the OAuth client id and
+   secret and the venue tag in `.env`, `chmod 600 .env`.
+   `.env` is gitignored; never paste the secret anywhere.
 3. `cp authorized_keys.example authorized_keys`, add the connecting
    agent's SSH public key (one `ssh-ed25519 ...` line).
 4. `mkdir -p workspace` — this folder, and only this folder, is mounted
@@ -248,8 +272,10 @@ invisible to jobs by construction:
    `docker logs agent-tailscale` (look for a successful login),
    `docker exec agent-tailscale tailscale status` (own `100.x` address),
    `docker logs venue-host` (sshd listening).
-   If the node does not appear in the tailnet, check Admin > Machines
-   for a pending device approval — that is the usual cause.
+   If the node does not appear in the tailnet, read the
+   bootstrap journal in the same log: the `venue-bootstrap`
+   lines name the act that failed. Joins are preauthorized
+   by the minted key — there is no device-approval step.
 7. Verify from the agent side: SSH through the proxy to
    `agent@<node tailnet IP>` and read back
    `hostname && df -h /tmp /workspace && nproc && free -h`.
@@ -428,9 +454,10 @@ and the container overlay the host's.
 
 ## Troubleshooting
 
-- Node absent from `tailscale status` on the agent VM: pending approval
-  in the admin console, a revoked/expired auth key, or the sidecar
-  failing on `/dev/net/tun` — read `docker logs agent-tailscale` first.
+- Node absent from `tailscale status` on the agent VM: a revoked
+  OAuth credential, a bootstrap act that failed (its journal in
+  `docker logs agent-tailscale` names it), or the sidecar
+  failing on `/dev/net/tun` — read the log first.
 - Windows host SSH answering on the host's own tailnet IP (port 22) is
   the Windows OpenSSH server, not the container. It proves the host is
   on the tailnet; it does not prove the container is reachable.

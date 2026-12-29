@@ -33,19 +33,18 @@ machinery relaunches a session's keepalive: when the target's
 port does not answer, the probe and the dispatch path run the
 start command once and check again — no external service,
 watchdog, or operator step owns the transport's lifecycle.
-Adding a machine is its target entry (its own port and start
-command) plus its shape binding, never a code change.
 
 A forwarder target whose credential can expire mid-service
-(the runtime proxy issues a fresh credential per shell, with
-a variable lifetime) declares it in two more fields: `fwd_pin`
-(the pin file the forwarder re-reads on every CONNECT) and
-`fwd_dest` ([host, port] the CONNECT must reach); a target
-whose destination rides an overlay network names the
-network in `overlay_network` (a CIDR), and the route
-classification reads it from there — the range itself is
-instance config, never tracked code. For such a
-target, revival is tunnel-shaped, not port-shaped: a port
+declares `fwd_pin` (the pin file the forwarder re-reads on
+every CONNECT); the CONNECT's destination is the discovery
+resolver's address for the target's node (discovery.py).
+An unmigrated target may still carry `fwd_dest` ([host,
+port]) as the bridge. A target whose destination rides an
+overlay network names the network in `overlay_network` (a
+CIDR), and the route classification reads it from there —
+the range itself is instance config, never tracked code.
+For such a target, revival is tunnel-shaped, not
+port-shaped: a port
 that answers with no SSH banner behind it enters the
 serialized revival judgment (the policy homes in
 transport_revival: a kill is licensed only by the
@@ -64,9 +63,9 @@ that pin fails each connection over to the funnel route
 when the proxy tailnet route fails, so this module's
 banner bar is route-agnostic — the banner reads through
 the target's port on whichever route carried it. The
-funnel leg is priced apart by route_pricing.funnel_verdict,
-and a funnel read that does not establish judges the
-route, never the host.
+funnel leg is priced apart by route_pricing.funnel_verdict;
+a funnel read that does not establish judges the route,
+never the host.
 """
 
 import base64
@@ -84,7 +83,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..core import foundation, records
-from . import local_identity, mesh_state, route_pricing, run_state, transport_revival
+from . import discovery, local_identity, mesh_state, route_pricing, run_state, transport_revival
 from .run_state import read_run_state  # noqa: F401 — re-exported for standing callers
 import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
@@ -189,13 +188,13 @@ def _fwd_pin_path(target: dict) -> Path | None:
 
 
 def _fwd_dest(target: dict) -> tuple[str, int] | None:
-    dest = target.get("fwd_dest")
-    if isinstance(dest, list) and len(dest) == 2 and isinstance(dest[0], str) and dest[0]:
-        try:
-            return dest[0], int(dest[1])
-        except (TypeError, ValueError):
-            return None
-    return None
+    """The forwarder's CONNECT destination for a target:
+    the discovery resolver's current address for the
+    target's node (discovery.dest_for) — a migrated
+    target resolves or stands unresolved; a target not
+    yet migrated keeps its standing configured field,
+    the pre-migration bridge step 5 retires."""
+    return discovery.dest_for(target)
 
 
 def _pin_value(pin: Path) -> str:
@@ -583,6 +582,34 @@ def _mesh_api_key() -> str:
     return ""
 
 
+def _mesh_face(repo: Path, tid: str | None, target: dict, now: datetime) -> dict:
+    """The mesh face's fresh read for one target: a
+    migrated target's face is its device record's own
+    state, through the resolver (fresh record on-mesh;
+    stale or absent record off-mesh — a host-or-stack-
+    down face, never a route failure); an unmigrated
+    target keeps mesh_state's standing address read."""
+    if target.get("node_name"):
+        res = discovery.resolve(tid, target, now_dt=now, repo=repo)
+        state = {"fresh": "on-mesh", "stale": "off-mesh",
+                 "absent": "off-mesh"}.get(res["state"], "unknown")
+        last_seen = None
+        entry = discovery.cache_read(tid, repo=repo)
+        if isinstance(entry, dict):
+            last_seen = entry.get("last_seen")
+        return {"state": state, "last_seen": last_seen}
+    dest = _fwd_dest(target)
+    tailnet_ip = dest[0] if dest else None
+    if not tailnet_ip:
+        host = target.get("host")
+        try:
+            if host and ipaddress.ip_address(host) in ipaddress.ip_network("100.64.0.0/10"):
+                tailnet_ip = host
+        except ValueError:
+            tailnet_ip = None
+    return mesh_state.host_mesh(tailnet_ip, now, api_key=_mesh_api_key())
+
+
 def host_mesh(repo: Path, target_id: str | None = None, now_dt: datetime | None = None) -> dict:
     """The host-mesh separation face for one local target,
     cached in var/ on its own TTL: when the container
@@ -606,16 +633,7 @@ def host_mesh(repo: Path, target_id: str | None = None, now_dt: datetime | None 
                         "last_seen": face.get("last_seen")}
         except (TypeError, ValueError):
             pass
-    dest = target.get("fwd_dest") or []
-    tailnet_ip = dest[0] if dest else None
-    if not tailnet_ip:
-        host = target.get("host")
-        try:
-            if host and ipaddress.ip_address(host) in ipaddress.ip_network("100.64.0.0/10"):
-                tailnet_ip = host
-        except ValueError:
-            tailnet_ip = None
-    result = mesh_state.host_mesh(tailnet_ip, now, api_key=_mesh_api_key())
+    result = _mesh_face(repo, tid, target, now)
     try:
         foundation.staged_write(
             face_path,

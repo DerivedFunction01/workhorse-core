@@ -13,10 +13,6 @@ PIPELINE = Path(__file__).resolve().parents[3]
 GATE_JSON = REPO / "pipeline" / "gate" / "gate.json"
 STORE_SHAPE = "json-glob-parse"
 DB_SHAPE = "db-full-materialize"
-IMPORTER = {
-    "pipeline/venue/sync/runner/records_migrate.py",
-    "pipeline/venue/bin/venue-records-migrate",
-}
 STANDING_PRODUCTION = {
     "pipeline/venue/ops/store_prune.py":
         "plan inventory reader; the gate shape misses its"
@@ -25,9 +21,6 @@ STANDING_PRODUCTION = {
         "plan inventory reader; closes at the cutover",
     "pipeline/venue/bin/venue-liveness":
         "plan inventory reader; closes at the cutover",
-    "pipeline/venue/sync/runner/routecheck.py":
-        "the seam's file-backend branch; retires with the"
-        " file backend at step 8",
 }
 FAMILY_DIRS = ("tests/runner/", "tests/test_runner_fake/")
 DECLARED_TEST_RESIDUE = {
@@ -36,9 +29,6 @@ DECLARED_TEST_RESIDUE = {
     "tests/sync/test_venue_s5_unit.py":
         "lease suite: names an empty runs dir only; no"
         " records planted or read (census-cleared at step 6.5)",
-    "tests/test_run_store_parity.py":
-        "parity specimens: plants record files and database"
-        " rows for the lease seam (step 6.5)",
     "tests/test_ops/test_store_prune.py":
         "plants records for ops/store_prune; converts with"
         " its production move at step 7",
@@ -324,8 +314,7 @@ def test_no_undeclared_store_reads_in_production():
     hits = production_hits(VENUE)
     declared = _declared_paths(STORE_SHAPE)
     undeclared = {h for h in hits
-                  if h not in IMPORTER
-                  and h not in STANDING_PRODUCTION
+                  if h not in STANDING_PRODUCTION
                   and not _is_declared(h, declared)}
     assert not undeclared, (
         "store readers outside every declaration: "

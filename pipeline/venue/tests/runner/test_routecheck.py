@@ -19,21 +19,67 @@ import json
 import os
 import sys
 import time
+import types
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
+RUNNER = REPO / "sync" / "runner"
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 from module_loader import load_module  # noqa: E402
 
-rc = load_module("routecheck", REPO / "sync" / "runner" / "routecheck.py")
+rc = None
 NOW = 1_800_000_000.0
+_PKG_SEQ = [0]
+_STORES = {}
+
+
+def _epoch(value):
+    try:
+        return datetime.fromisoformat(str(value)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def _stamp(age_s):
+    return datetime.fromtimestamp(
+        NOW - age_s, tz=timezone.utc).isoformat()
 
 
 def _roots(tmp_path):
+    """A fresh stub package per test: foundation bound
+    to tmp, the records chain and routecheck loaded
+    under it. Rebinds rc to the test's own leaf."""
+    global rc
     var = tmp_path / "var"
     runs = tmp_path / "runs"
     var.mkdir()
     runs.mkdir()
+    _PKG_SEQ[0] += 1
+    pkg = f"rc_unit_{_PKG_SEQ[0]}"
+    package = types.ModuleType(pkg)
+    package.__path__ = [str(RUNNER)]
+    sys.modules[pkg] = package
+    foundation = types.ModuleType(f"{pkg}.foundation")
+    foundation.REPO = tmp_path
+    foundation.RUNS = runs
+    foundation.RUNS_DB = tmp_path / "runs.db"
+    foundation.VENUE = "test-venue"
+    foundation.now = lambda: _stamp(0)
+    foundation.epoch = _epoch
+    foundation.staged_write = \
+        lambda path, data: Path(path).write_bytes(data)
+    sys.modules[f"{pkg}.foundation"] = foundation
+    mods = {}
+    for name in ("records_face", "records_shards",
+                 "records_history", "records_store",
+                 "routecheck"):
+        mods[name] = load_module(
+            f"{pkg}.{name}", RUNNER / f"{name}.py",
+            register=True)
+    rc = mods["routecheck"]
+    _STORES[str(runs)] = mods["records_store"].Store(
+        tmp_path / "runs.db")
     return str(var), str(runs)
 
 
@@ -45,10 +91,10 @@ def _liveness(var, name, payload, age_s=0):
 
 
 def _run(runs, run_id, session, state, age_s=0):
-    p = Path(runs) / f"{run_id}.json"
-    p.write_text(json.dumps({"run_id": run_id, "session": session, "state": state}))
-    stamp = NOW - age_s
-    os.utime(p, (stamp, stamp))
+    _STORES[runs].append_with_outbox({
+        "run_id": run_id, "session": session, "state": state,
+        "observed_at": _stamp(age_s),
+        "started_at": _stamp(age_s)})
 
 
 def test_open_episode_verdicts_stale_and_refuses(tmp_path):
@@ -321,11 +367,11 @@ class _StubRng:
 
 
 def _run_job(runs, run_id, session, job, age_s=0):
-    p = Path(runs) / f"{run_id}.json"
-    p.write_text(json.dumps({"run_id": run_id, "session": session,
-                             "state": "running", "job": job}))
-    stamp = NOW - age_s
-    os.utime(p, (stamp, stamp))
+    _STORES[runs].append_with_outbox({
+        "run_id": run_id, "session": session,
+        "state": "running", "job": job,
+        "observed_at": _stamp(age_s),
+        "started_at": _stamp(age_s)})
 
 
 def test_p2c_places_on_the_less_loaded_of_the_sample(tmp_path):

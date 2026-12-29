@@ -117,7 +117,7 @@ def _record_age_s(rec, now):
 def _records_store():
     """The store wrapper, when this leaf rides the
     runner package; None when loaded standalone (no
-    package store to read — the file form stands)."""
+    package store to read)."""
     if not __package__:
         return None
     from . import records_store
@@ -126,24 +126,14 @@ def _records_store():
 
 def _store_records(runs_dir, now):
     """(record, evidence age) pairs over the run-record
-    store, from the active backend: the wrapper's
-    iteration under the database (age from the record's
-    own stamps), else the directory's files (age from
-    mtime, unreadable files skipped)."""
+    store: the wrapper's iteration over the database,
+    age from the record's own stamps."""
     records_store = _records_store()
-    if records_store is not None and records_store.backend() == "db":
-        for rec in records_store.iter_records():
-            age = _record_age_s(rec, now)
-            if age is not None:
-                yield rec, age
+    if records_store is None:
         return
-    for path in glob.glob(os.path.join(runs_dir, "*.json")):
-        try:
-            age = now - os.path.getmtime(path)
-        except OSError:
-            continue
-        rec = _load_json(path)
-        if isinstance(rec, dict):
+    for rec in records_store.iter_records():
+        age = _record_age_s(rec, now)
+        if age is not None:
             yield rec, age
 
 
@@ -166,10 +156,8 @@ def _run_terminal(runs_dir, run_id):
     missing or unreadable record is not terminal — no
     positive evidence, no pass."""
     records_store = _records_store()
-    if records_store is not None and records_store.backend() == "db":
-        rec = records_store.load_run_record(run_id)
-    else:
-        rec = _load_json(os.path.join(runs_dir, f"{run_id}.json"))
+    rec = records_store.load_run_record(run_id) \
+        if records_store is not None else None
     return isinstance(rec, dict) and rec.get("state") in (
         "complete", "failed", "orphaned")
 

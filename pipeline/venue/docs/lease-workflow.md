@@ -741,10 +741,10 @@ ships placeholders, not these values):
 
 ## Callbacks — how results and failures come back
 
-- **Run records** (`results/runs/<run-id>.json`) are the callback
-  substrate: every state change lands there, and a resume reuses
-  the run's original record — `started_at` is the run's birth,
-  not the latest attempt's. The runner's orphan sweep reconciles
+- **Run records** (rows in the runs database, `results/runs.db`)
+  are the callback substrate: every state change lands there, and
+  a resume reuses the run's original record — `started_at` is the
+  run's birth, not the latest attempt's. The runner's orphan sweep reconciles
   non-terminal records against live sessions on each entry:
   records co-tenanted on a live session are untouched, and runs
   whose session is gone are marked orphaned together. Sweep

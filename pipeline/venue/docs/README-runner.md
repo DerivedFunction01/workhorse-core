@@ -51,7 +51,7 @@ A job form needs no change to ride an envelope: it reads `GATE_WORKERS` as it al
 
 ## Job manifests: transport
 
-The manifest declares the tree's form; the runner holds the preference. Every run record stamps the transport used (`transport` on `results/runs/<run_id>.json`), the bytes the runner moved, and the claim→launch span, so adoption is measured from records — `ops/transport_report.py` reads the records back as per-program branch / bundle / never-launched counts over a day or a rolling window.
+The manifest declares the tree's form; the runner holds the preference. Every run record stamps the transport used (`transport` on the run's record in the runs database), the bytes the runner moved, and the claim→launch span, so adoption is measured from records — `ops/transport_report.py` reads the records back as per-program branch / bundle / never-launched counts over a day or a rolling window.
 
 Branches are throwaway working surfaces. Disposable branches, detached-HEAD checkouts, and other ephemeral working states are all acceptable forms; nothing about a branch is precious or preserved for its own sake. The point of the discipline is that the main lineage carries finalized clean work only — work is finished, gated, and clean on the branch or detached surface, and only that finalized state lands on main.
 

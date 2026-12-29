@@ -1,9 +1,8 @@
-"""Step-3 parity: the birth/settle enumerations
-(birth, claims_expire, driver_face) select the same
-records under the file store and the database."""
+"""The birth/settle enumerations (birth, claims_expire,
+driver_face) select the stated records over the
+database."""
 
 import copy
-import json
 import os
 import subprocess as sp
 import sys
@@ -63,62 +62,37 @@ def _dead_pid():
     return proc.pid
 
 
-def _plant(pkg, records, runs, population, backend):
-    """Plant the population under the active backend."""
-    if backend == "db":
-        store = sys.modules[f"{pkg}.records_store"]
-        for rec in population:
-            store.default_store().append_with_outbox(
-                copy.deepcopy(rec))
-    else:
-        runs.mkdir(parents=True, exist_ok=True)
-        for rec in population:
-            (runs / f"{rec['run_id']}.json").write_text(
-                json.dumps(rec))
-
-
-def _states(records, runs, population, backend):
-    """Final states by run id, read via the backend."""
-    out = {}
+def _plant(pkg, population):
+    """Plant the population in the package's database."""
+    store = sys.modules[f"{pkg}.records_store"]
     for rec in population:
-        if backend == "db":
-            loaded = records.load_run_record(rec["run_id"])
-        else:
-            loaded = json.loads(
-                (runs / f"{rec['run_id']}.json").read_text())
-        out[rec["run_id"]] = loaded["state"]
-    return out
+        store.default_store().append_with_outbox(
+            copy.deepcopy(rec))
 
 
-def _run_case(tmp_path, monkeypatch, name, population, passes):
-    """One reader case over both backends, compared."""
-    results = {}
-    for backend in ("file", "db"):
-        pkg = f"runner_s3b_{name}_{backend}"
-        root = tmp_path / name / backend
-        runs = root / "runs"
-        records, claims, birth = _load(pkg, runs, root / "var")
-        if backend == "db":
-            monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
-        else:
-            monkeypatch.delenv("VENUE_RUNS_BACKEND",
-                               raising=False)
-        _plant(pkg, records, runs, population, backend)
-        mods = {"birth": birth, "claims": claims}
-        findings = {}
-        for label, fn in passes(mods):
-            got = fn()
-            findings[label] = sorted(f["run_id"] for f in got)
-        results[backend] = (
-            findings, _states(records, runs, population, backend))
-        monkeypatch.delenv("VENUE_RUNS_BACKEND", raising=False)
-    assert results["file"] == results["db"]
-    return results["file"]
+def _states(records, population):
+    """Final states by run id, read through the layer."""
+    return {rec["run_id"]: records.load_run_record(
+        rec["run_id"])["state"] for rec in population}
 
 
-def test_birth_pass_parity(tmp_path, monkeypatch):
-    """settle_launch_losts selects the birth-lost only,
-    identically under both backends."""
+def _run_case(tmp_path, name, population, passes):
+    """One reader case over the database."""
+    pkg = f"runner_s3b_{name}"
+    root = tmp_path / name
+    runs = root / "runs"
+    records, claims, birth = _load(pkg, runs, root / "var")
+    _plant(pkg, population)
+    mods = {"birth": birth, "claims": claims}
+    findings = {}
+    for label, fn in passes(mods):
+        got = fn()
+        findings[label] = sorted(f["run_id"] for f in got)
+    return findings, _states(records, population)
+
+
+def test_birth_pass(tmp_path):
+    """settle_launch_losts selects the birth-lost only."""
     dead = _dead_pid()
     population = [
         {"run_id": "run-birth-lost", "job": "job", "venue": "colab",
@@ -131,7 +105,7 @@ def test_birth_pass_parity(tmp_path, monkeypatch):
          "state": "complete", "started_at": OLD},
     ]
     findings, states = _run_case(
-        tmp_path, monkeypatch, "birth", population,
+        tmp_path, "birth", population,
         lambda m: [("birth", m["birth"].settle_launch_losts)])
     assert findings == {"birth": ["run-birth-lost"]}
     assert states == {"run-birth-lost": "failed",
@@ -139,9 +113,9 @@ def test_birth_pass_parity(tmp_path, monkeypatch):
                       "run-done": "complete"}
 
 
-def test_daemon_orphan_pass_parity(tmp_path, monkeypatch):
+def test_daemon_orphan_pass(tmp_path):
     """settle_daemon_orphans settles the stale orphan
-    and withholds the fresh one, under both backends."""
+    and withholds the fresh one."""
     dead = _dead_pid()
     fresh = datetime.now(timezone.utc).isoformat()
     population = [
@@ -157,7 +131,7 @@ def test_daemon_orphan_pass_parity(tmp_path, monkeypatch):
          "state": "complete", "started_at": OLD},
     ]
     findings, states = _run_case(
-        tmp_path, monkeypatch, "orphan", population,
+        tmp_path, "orphan", population,
         lambda m: [("orphan", m["claims"].settle_daemon_orphans)])
     assert findings == {"orphan": ["run-orphan"]}
     assert states == {"run-orphan": "failed",
@@ -165,9 +139,9 @@ def test_daemon_orphan_pass_parity(tmp_path, monkeypatch):
                       "run-done": "complete"}
 
 
-def test_expired_claims_pass_parity(tmp_path, monkeypatch):
+def test_expired_claims_pass(tmp_path):
     """settle_expired_claims settles the stillborn
-    expired claim only, under both backends."""
+    expired claim only."""
     population = [
         {"run_id": "run-expired", "job": "job", "venue": "colab",
          "state": "claiming", "started_at": OLD,
@@ -179,7 +153,7 @@ def test_expired_claims_pass_parity(tmp_path, monkeypatch):
          "state": "complete", "started_at": OLD},
     ]
     findings, states = _run_case(
-        tmp_path, monkeypatch, "expire", population,
+        tmp_path, "expire", population,
         lambda m: [("expire", m["claims"].settle_expired_claims)])
     assert findings == {"expire": ["run-expired"]}
     assert states == {"run-expired": "failed",

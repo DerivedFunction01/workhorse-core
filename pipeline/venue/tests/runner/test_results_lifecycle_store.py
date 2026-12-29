@@ -1,14 +1,11 @@
-"""Lifecycle pass parity: the retirement and census
-walks read the same fixture store through the file
-backend and the database backend, same findings."""
+"""Lifecycle pass over the database: the retirement
+and census walks read the fixture store through the
+records wrapper, with the stated findings."""
 
-import json
 import sys
 import types
 from datetime import datetime
 from pathlib import Path
-
-import pytest
 
 from module_loader import load_module
 
@@ -69,7 +66,7 @@ def _load(root):
     """The lifecycle module and its store, under one
     stub package rooted at root."""
     _PKG_SEQ[0] += 1
-    pkg = f"runner_lifecycle_parity_{_PKG_SEQ[0]}"
+    pkg = f"runner_lifecycle_store_{_PKG_SEQ[0]}"
     package = types.ModuleType(pkg)
     package.__path__ = [str(RUNNER)]
     sys.modules[pkg] = package
@@ -93,13 +90,7 @@ def _load(root):
     return mods
 
 
-def _plant_files(root):
-    for rec in FIXTURE:
-        (root / "runs" / f"{rec['run_id']}.json").write_text(
-            json.dumps(rec))
-
-
-def _plant_db(mods, root):
+def _plant(mods, root):
     store = mods["records_store"].Store(root / "runs.db")
     for rec in FIXTURE:
         store.append_with_outbox(rec)
@@ -124,44 +115,19 @@ def _passes(mods, monkeypatch):
     return due, cadence, settle, acted
 
 
-def test_lifecycle_reads_agree_across_backends(tmp_path, monkeypatch):
-    file_root = tmp_path / "file"
-    file_root.mkdir()
-    file_mods = _load(file_root)
-    _plant_files(file_root)
-    monkeypatch.delenv("VENUE_RUNS_BACKEND", raising=False)
-    file_records = file_mods["results_lifecycle"]._all_records()
-
-    db_root = tmp_path / "db"
-    db_root.mkdir()
-    db_mods = _load(db_root)
-    _plant_db(db_mods, db_root)
-    assert not list((db_root / "runs").glob("*.json"))
-    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
-    db_records = db_mods["results_lifecycle"]._all_records()
-
-    assert db_records == file_records
-    assert [rec["run_id"] for rec in db_records] == \
+def test_lifecycle_reads_over_the_database(tmp_path):
+    mods = _load(tmp_path)
+    _plant(mods, tmp_path)
+    assert not list((tmp_path / "runs").glob("*.json"))
+    records = mods["results_lifecycle"]._all_records()
+    assert [rec["run_id"] for rec in records] == \
         sorted(rec["run_id"] for rec in FIXTURE)
 
 
-def test_lifecycle_findings_agree_across_backends(tmp_path, monkeypatch):
-    file_root = tmp_path / "file"
-    file_root.mkdir()
-    file_mods = _load(file_root)
-    _plant_files(file_root)
-    monkeypatch.delenv("VENUE_RUNS_BACKEND", raising=False)
-    file_pass = _passes(file_mods, monkeypatch)
-
-    db_root = tmp_path / "db"
-    db_root.mkdir()
-    db_mods = _load(db_root)
-    _plant_db(db_mods, db_root)
-    monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
-    db_pass = _passes(db_mods, monkeypatch)
-
-    assert db_pass == file_pass
-    due, cadence, settle, acted = file_pass
+def test_lifecycle_findings_over_the_database(tmp_path, monkeypatch):
+    mods = _load(tmp_path)
+    _plant(mods, tmp_path)
+    due, cadence, settle, acted = _passes(mods, monkeypatch)
     assert [entry["branch"] for entry in due] == \
         ["results/a", "results/b"]
     assert [entry["branch"] for entry in cadence] == \

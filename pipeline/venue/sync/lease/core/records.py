@@ -207,18 +207,13 @@ DETACHED_LIVE_STATES = ("running",)
 
 
 def run_backing(repo: Path, run_id: str) -> tuple[dict | None, bool]:
-    """One run record by id: (record, file_exists). The record
-    is None when the file cannot yield one — missing, or torn
-    mid-write; the flag separates the two, because a torn
-    record is unknown, never dead."""
-    # Under the database backend the store read either
-    # assembles or the row is absent: no torn form stands.
-    if run_store.backend() == "db":
-        rec = run_store.record(repo, run_id)
-        return rec, rec is not None
-    path = repo / "results" / "runs" / f"{run_id}.json"
-    rec = foundation.load_json(path, None)
-    return (rec if isinstance(rec, dict) else None), path.exists()
+    """One run record by id: (record, exists). The record
+    is None when the store cannot yield one; the flag
+    separates absence from a standing record, because an
+    unknown record is never dead. The store read either
+    assembles or the row is absent: no torn form stands."""
+    rec = run_store.record(repo, run_id)
+    return rec, rec is not None
 
 
 def detached_backing(repo: Path, det_id: str) -> tuple[dict | None, bool]:

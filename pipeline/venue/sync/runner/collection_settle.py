@@ -45,22 +45,10 @@ from .records import TERMINAL_STATES, load_run_record
 
 
 def _store_records():
-    """Every record the pass reads, from the active
-    backend: the wrapper's iteration under the database,
-    else the store's files in name order, unreadable skipped."""
+    """Every record the pass reads: the wrapper's
+    iteration over the store's database."""
     from . import records_store
-    if records_store.backend() == "db":
-        yield from records_store.iter_records()
-        return
-    if not RUNS.exists():
-        return
-    for f in sorted(RUNS.glob("*.json")):
-        try:
-            rec = json.loads(f.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
-        if isinstance(rec, dict):
-            yield rec
+    yield from records_store.iter_records()
 
 
 def _hold_bound_s() -> int:

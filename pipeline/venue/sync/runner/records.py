@@ -1,21 +1,18 @@
 #!/usr/bin/env python3
 """Run records: persistence, terminal states, the outbox event.
 
-A run's record (results/runs/<run_id>.json) is the runner's
-state of record; this leaf owns writing it, reading it back,
-and the exactly-one run-terminal event a terminal transition
-appends to the UI outbox.
+A run's record is the runner's state of record, held in
+the runs database (results/runs.db) behind the store
+wrapper (records_store), the only door.
 """
 
-import fcntl
-import json
 import sys
 import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .foundation import REPO, RUNS, now, staged_write
+from .foundation import REPO, RUNS, now
 from . import records_store
 from .records_store import TerminalWriteRefused
 from .records_face import (
@@ -55,13 +52,6 @@ def is_terminal_face(rec: dict) -> bool:
         rec.get("finished_at"))
 
 
-def _db_backend() -> bool:
-    """True when the backend flag selects the database
-    store (records_store.backend): the records layer's
-    storage verbs then delegate to the wrapper."""
-    return records_store.backend() == "db"
-
-
 # The terminal pair: the fields a terminal transition
 # stamps and no later write rewinds — state, its error
 # and exit code, the finish stamp, the terminal-event
@@ -69,60 +59,12 @@ def _db_backend() -> bool:
 TERMINAL_PAIR = ("state", "error", "exit_code", "finished_at", "terminal_event_state", "terminal_event_at", "outcome_class")
 
 
-def _terminal_guard(rec: dict, standing) -> None:
-    """Terminal monotonicity at the one write layer: a
-    standing terminal record's terminal pair is never
-    rewound by a later save. A same-state terminal write
-    passes (the disposition and consumption stamp forms);
-    a resume re-drive passes on its own form (resumed
-    stamped, the terminal-event stamps cleared — every
-    re-drive site stamps it); a terminal correction passes
-    on its own form (the terminal_correction stamp
-    carrying its evidence, the terminal-event stamps
-    cleared — correct_terminal is its only writer);
-    anything else that would
-    carry a terminal record back to a non-terminal state,
-    or to a different terminal state, is refused here,
-    named. The specimen is the collector's stale whole-
-    record save displacing a settle's terminal mark
-    entire (the d3-remainder T141449Z specimen): the
-    displaced record read polling again, and a later
-    re-terminalization would have emitted a second
-    terminal event."""
-    if not isinstance(standing, dict) or standing.get("state") not in TERMINAL_STATES:
-        return
-    if rec.get("state") == standing.get("state"):
-        return
-    if rec.get("resumed") is True and "terminal_event_state" not in rec:
-        return
-    correction = rec.get("terminal_correction")
-    if isinstance(correction, dict) and correction.get("evidence") and "terminal_event_state" not in rec:
-        return
-    raise TerminalWriteRefused(
-        f"record {rec.get('run_id')}: standing record is terminal ({standing.get('state')}); "
-        f"a write carrying state {rec.get('state')!r} would displace its terminal pair — "
-        "post-terminal evidence lands through stamp_consumption / "
-        "stamp_terminal_consumption_evidence, or the collector's save_collector_evidence; "
-        "a verdict correction lands through correct_terminal"
-    )
-
-
 def write_record(rec: dict, runs_dir) -> None:
-    """Write one record into a named record store: the
-    _prepare stamps plus the unified writer."""
-    if _db_backend() and Path(runs_dir) == RUNS:
-        records_store.save_record(rec)
-        return
-    store = Path(runs_dir)
-    store.mkdir(parents=True, exist_ok=True)
-    target = store / f"{rec['run_id']}.json"
-    try:
-        standing = json.loads(target.read_text())
-    except (OSError, ValueError): standing = None
-    merge_standing_evidence(rec, standing)
-    _prepare(rec)
-    _terminal_guard(rec, standing)
-    staged_write(target, json.dumps(rec, indent=2).encode())
+    """Write one record into the record store: the
+    wrapper's save (runs_dir is the retired file store's
+    address, kept in the signature; the database is the
+    store whatever it names)."""
+    records_store.save_record(rec)
 
 
 def save_record(rec: dict) -> None:
@@ -134,41 +76,18 @@ def save_record(rec: dict) -> None:
 
 
 # A fresh launch's id is minted from a second-resolution
-# timestamp, so two launches of the same job inside one second
-# mint the same id — and with unconditional saves, the second
-# run silently absorbed the first's record and results dir
-# (specimen: parallel shards of one job launched in
-# the same second; one record survived, the other shard's
-# outputs were lost, no error at either launch). The first
-# save therefore CLAIMS the id: an exclusive-create write that
-# never overwrites an existing record file (live, terminal,
-# or torn), suffixing -2, -3, … until a free id answers. The
-# claim is the first save — no placeholder window — and the
-# common case keeps the unsuffixed id byte-identical.
-#
-# The claim itself is atomic (Chair VIII
-# commission): the original exclusive-create wrote the bytes
-# directly into the claimed file, so a write denied mid-write
-# by the host's flap — or a process killed mid-write — left
-# a 0-byte or torn file AT the claimed name: the id stayed
-# consumed, the record read as a phantom run, and a
-# dispositioned record zeroed this way had to be
-# reconstructed by hand (specimens: specimen-gate
-# …T072747Z born 0-byte; this seat's clone-probe …T092512Z
-# likewise). The claim now stages the complete bytes beside
-# the target through the unified writer, then claims the
-# name with os.link — a hard link is an exclusive create
-# whose content is already complete: the name either appears
-# with the full record or not at all. A rename would
-# silently overwrite the very occupant the claim exists to
-# refuse; a link refuses it (FileExistsError) exactly as
-# O_EXCL did. A DENIED link creates nothing and consumes no
-# id — the same candidate retries a few times against the
-# wave's single-operation denials, then the launch fails
-# loudly with the id still free for its retry.
+# timestamp, so two launches of the same job inside one
+# second mint the same id — and with unconditional saves,
+# the second run silently absorbed the first's record and
+# results dir (specimen: parallel shards of one job
+# launched in the same second; one record survived, the
+# other shard's outputs were lost, no error at either
+# launch). The first save therefore CLAIMS the id: the
+# store inserts only under a free id, suffixing -2, -3, …
+# until one answers. The claim is the first save — no
+# placeholder window — and the common case keeps the
+# unsuffixed id byte-identical.
 CLAIM_ATTEMPTS = 100
-CLAIM_LINK_RETRIES = 3
-CLAIM_LINK_RETRY_S = 0.3
 
 
 def claim_first_save(rec: dict) -> str:
@@ -202,35 +121,7 @@ def claim_first_save(rec: dict) -> str:
     rec["advance_deadline"] = datetime.fromtimestamp(
         born_epoch + rec["advance_deadline_s"], tz=timezone.utc).isoformat()
     _prepare(rec)
-    if _db_backend():
-        return records_store.claim_first_save(rec)
-    RUNS.mkdir(parents=True, exist_ok=True)
-    base = rec["run_id"]
-    for n in range(1, CLAIM_ATTEMPTS + 1):
-        candidate = base if n == 1 else f"{base}-{n}"
-        rec["run_id"] = candidate
-        payload = json.dumps(rec, indent=2).encode()
-        stage = RUNS / f".{candidate}.json.claim-{os.getpid()}"
-        target = RUNS / f"{candidate}.json"
-        try:
-            staged_write(stage, payload)
-            for attempt in range(CLAIM_LINK_RETRIES + 1):
-                try:
-                    os.link(stage, target)
-                    break
-                except FileExistsError:
-                    raise
-                except PermissionError:
-                    if attempt == CLAIM_LINK_RETRIES:
-                        raise
-                    time.sleep(CLAIM_LINK_RETRY_S)
-        except FileExistsError:
-            continue
-        finally:
-            stage.unlink(missing_ok=True)
-        return candidate
-    rec["run_id"] = base
-    raise RuntimeError(f"no free run id for {base} in {CLAIM_ATTEMPTS} attempts")
+    return records_store.claim_first_save(rec)
 
 
 def settle_from_terminal_face(rec: dict, face: "dict | None") -> bool:
@@ -267,19 +158,14 @@ from .records_collector import (
 
 
 def load_run_record(run_id: str) -> dict | None:
-    if _db_backend():
-        return records_store.load_run_record(run_id)
-    try:
-        rec = json.loads((RUNS / f"{run_id}.json").read_text())
-    except (OSError, json.JSONDecodeError):
-        return None
-    return rec if isinstance(rec, dict) else None
+    return records_store.load_run_record(run_id)
 
 
 from . import records_collector as _records_collector
 
 _records_collector.save_record = save_record
 _records_collector.load_run_record = load_run_record
+_records_collector.TERMINAL_PAIR = TERMINAL_PAIR
 
 
 def newest_record_for_job(job_name: str) -> dict | None:
@@ -290,20 +176,7 @@ def newest_record_for_job(job_name: str) -> dict | None:
     names the job's latest run wherever it ran; the
     venue-specific leaves keep their own scoped forms for
     their own guards. None when the job has no record."""
-    if _db_backend():
-        return records_store.newest_record_for_job(job_name)
-    if not RUNS.exists():
-        return None
-    best = None
-    best_key = None
-    for path in RUNS.glob("*.json"):
-        rec = load_run_record(path.stem)
-        if rec is None or rec.get("job") != job_name:
-            continue
-        key = (str(rec.get("started_at") or ""), str(rec.get("run_id") or ""))
-        if best_key is None or key > best_key:
-            best, best_key = rec, key
-    return best
+    return records_store.newest_record_for_job(job_name)
 
 
 # Shard composition: a long job's work splits into a SET of
@@ -333,8 +206,8 @@ def newest_record_for_job(job_name: str) -> dict | None:
 # records_history.py (leafed along the history seam, the
 # records_shards.py precedent) and are re-exported here,
 # so existing importers of records.<name> are unchanged.
-# The store read is this module's one wrapper: the leaf
-# takes its directory, records passes its own RUNS.
+# The store read is this module's one wrapper over the
+# store's database.
 from .records_history import (  # noqa: E402
     HISTORY_FRAGILE_MIN_EVENTS,
     HISTORY_FRAGILE_MIN_RATE,
@@ -345,36 +218,18 @@ from .records_history import (  # noqa: E402
     job_family,
     venue_fragility,
 )
-from .records_history import store_failure_history as _store_failure_history
-
-
 def store_failure_history(**scope) -> dict:
     """failure_history over the run-record store itself
-    (the records_history leaf's read, over this module's
-    RUNS)."""
-    if _db_backend():
-        return records_store.store_failure_history(**scope)
-    return _store_failure_history(RUNS, **scope)
+    (the records_history leaf's read, over the store's
+    database)."""
+    return records_store.store_failure_history(**scope)
 
 
 
 def _pass_records():
-    """Yield every record a store-wide pass reads, from
-    the active backend: the database's assembled
-    records under the flag, else the store's files in
-    name order, unreadable ones skipped."""
-    if _db_backend():
-        yield from records_store.iter_records()
-        return
-    if not RUNS.exists():
-        return
-    for path in sorted(RUNS.glob("*.json")):
-        try:
-            rec = json.loads(path.read_text())
-        except (ValueError, OSError):
-            continue
-        if isinstance(rec, dict):
-            yield rec
+    """Yield every record a store-wide pass reads: the
+    database's assembled records."""
+    yield from records_store.iter_records()
 
 
 def stamp_terminal_consumption_evidence(collector: str, deadline: "float | None" = None) -> list:
@@ -463,75 +318,7 @@ def emit_terminal_event(rec: dict) -> bool:
     when it appended."""
     if rec.get("terminal_event_state") == rec.get("state"):
         return False
-    if _db_backend():
-        return records_store.emit_terminal_event(rec)
-    event = _emit_file_event(rec, outbox_path())
-    if event is None:
-        return False
-    rec["terminal_event_state"] = rec["state"]
-    rec["terminal_event_at"] = event["ts"]
-    return True
-
-
-def _journal_last_seq(path: Path):
-    """(seq, line_count) at the journal's tail, streamed
-    in one pass: the last non-blank line's seq, or the
-    line count when it carries no readable seq."""
-    count, last = 0, b""
-    try:
-        with path.open("rb") as fh:
-            for raw in fh:
-                count += 1
-                if raw.strip():
-                    last = raw
-    except OSError:
-        return 0, 0
-    if not last:
-        return 0, count
-    try:
-        return int(json.loads(last).get("seq", 0)), count
-    except (ValueError, AttributeError, TypeError):
-        return count, count
-
-
-def _emit_file_event(rec: dict, path: Path):
-    """The file backend's outbox append: the sequence
-    is claimed under an flock from the lock-protected
-    counter, raised to the journal's tail seq."""
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        lock_fh = path.with_name(path.name + ".lock").open("a+")
-    except OSError:
-        return None
-    with lock_fh:
-        fcntl.flock(lock_fh, fcntl.LOCK_EX)
-        counter = path.with_name(path.name + ".seq")
-        try:
-            with counter.open("r", encoding="utf-8") as fh:
-                held = int(fh.read().strip())
-        except (OSError, ValueError):
-            held = 0
-        tail_seq, _count = _journal_last_seq(path)
-        seq = max(held, tail_seq, 0) + 1
-        # The claim lands in the counter before the
-        # append: a failed append gaps, never reuses.
-        try:
-            with counter.open("w", encoding="utf-8") as fh:
-                fh.write(f"{seq}\n")
-        except OSError:
-            return None
-        event = {
-            "seq": seq,
-            "ts": now(),
-            "kind": "run-terminal",
-            "detail": {"run_id": rec["run_id"], "job": rec.get("job"), "caller": rec.get("caller"), "state": rec["state"], "session": rec.get("session"), "venue": rec.get("venue")},
-        }
-        try:
-            with path.open("a") as fh:
-                fh.write(json.dumps(event) + "\n")
-        except OSError:
-            return None
-    return event
+    return records_store.emit_terminal_event(rec)
 
 
 # Post-terminal hooks: work a terminal transition itself

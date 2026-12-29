@@ -141,7 +141,10 @@ rm -rf "$TARGET"
 . "$KIT/.env"
 GH_FLAG=()
 [ -s "$KIT/id_venue" ] && GH_FLAG=(--github-key-file "$KIT/id_venue")
-TS_AUTHKEY="${TS_AUTHKEY:-}" bash "$SETUP_SNAPSHOT" \
+TS_OAUTH_CLIENT_ID="${TS_OAUTH_CLIENT_ID:-}" \
+TS_OAUTH_CLIENT_SECRET="${TS_OAUTH_CLIENT_SECRET:-}" \
+TS_TAG="${TS_TAG:-}" \
+  bash "$SETUP_SNAPSHOT" \
   --target "$TARGET" --name "${VENUE_NAME:-}" \
   --cpus "${CPUS:-4}" --mem "${MEM:-8g}" --pids "${PIDS:-4096}" \
   --workspace-gb "${WORKSPACE_GB:-96}" --total-gb "${TOTAL_GB:-128}" \

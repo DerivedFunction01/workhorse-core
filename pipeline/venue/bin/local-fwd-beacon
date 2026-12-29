@@ -71,12 +71,16 @@ def main(argv: list[str]) -> int:
     targets = {
         tid: t
         for tid, t in local_venue.local_targets(repo).items()
-        if local_venue._fwd_pin_path(t) is not None and local_venue._fwd_dest(t) is not None
+        if local_venue._fwd_pin_path(t) is not None
+        and local_venue.discovery.dest_for(t, target_id=tid, repo=repo) is not None
     }
     if not targets:
         print(json.dumps({"targets": {}, "note": "no forwarder targets configured"}))
         return 0
-    dests = {tid: local_venue._fwd_dest(t) for tid, t in targets.items()}
+    dests = {
+        tid: local_venue.discovery.dest_for(t, target_id=tid, repo=repo)
+        for tid, t in targets.items()
+    }
     verdicts = {}
     healthy = True
     for tid, target in targets.items():

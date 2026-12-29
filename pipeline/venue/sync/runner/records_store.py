@@ -96,7 +96,7 @@ _RUN_COLS = ("run_id",) + TEXT_COLS + INT_COLS + REAL_COLS + BOOL_COLS \
     + tuple(SHARE_COLS.values()) + ("null_keys",)
 
 SCHEMA_V1 = f"""
-CREATE TABLE runs (
+CREATE TABLE IF NOT EXISTS runs (
     run_id TEXT PRIMARY KEY,
     {", ".join(f"{c} TEXT" for c in TEXT_COLS)},
     {", ".join(f"{c} INTEGER" for c in INT_COLS)},
@@ -105,43 +105,43 @@ CREATE TABLE runs (
     share_workers NUMERIC, share_basis TEXT, share_free_fraction NUMERIC,
     null_keys TEXT NOT NULL DEFAULT '[]'
 );
-CREATE INDEX idx_runs_state ON runs (state);
-CREATE INDEX idx_runs_job_started ON runs (job, started_at);
-CREATE INDEX idx_runs_session_state ON runs (session, state);
-CREATE INDEX idx_runs_venue_state ON runs (venue, state);
-CREATE INDEX idx_runs_caller_started ON runs (caller, started_at);
-CREATE INDEX idx_runs_terminal_event ON runs (terminal_event_at);
-CREATE INDEX idx_runs_advance_deadline ON runs (advance_deadline);
-CREATE INDEX idx_runs_unknown_deadline ON runs (unknown_deadline);
+CREATE INDEX IF NOT EXISTS idx_runs_state ON runs (state);
+CREATE INDEX IF NOT EXISTS idx_runs_job_started ON runs (job, started_at);
+CREATE INDEX IF NOT EXISTS idx_runs_session_state ON runs (session, state);
+CREATE INDEX IF NOT EXISTS idx_runs_venue_state ON runs (venue, state);
+CREATE INDEX IF NOT EXISTS idx_runs_caller_started ON runs (caller, started_at);
+CREATE INDEX IF NOT EXISTS idx_runs_terminal_event ON runs (terminal_event_at);
+CREATE INDEX IF NOT EXISTS idx_runs_advance_deadline ON runs (advance_deadline);
+CREATE INDEX IF NOT EXISTS idx_runs_unknown_deadline ON runs (unknown_deadline);
 
-CREATE TABLE run_children (
+CREATE TABLE IF NOT EXISTS run_children (
     run_id TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL,
     value TEXT NOT NULL, PRIMARY KEY (run_id, kind, key)
 );
-CREATE TABLE run_lists (
+CREATE TABLE IF NOT EXISTS run_lists (
     run_id TEXT NOT NULL, kind TEXT NOT NULL, idx INTEGER NOT NULL,
     value TEXT NOT NULL, PRIMARY KEY (run_id, kind, idx)
 );
-CREATE TABLE run_residue (
+CREATE TABLE IF NOT EXISTS run_residue (
     run_id TEXT NOT NULL, key TEXT NOT NULL,
     value TEXT NOT NULL, PRIMARY KEY (run_id, key)
 );
-CREATE TABLE events (
+CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL,
     ts TEXT NOT NULL, kind TEXT NOT NULL,
     actor TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '{{}}'
 );
-CREATE INDEX idx_events_run ON events (run_id, id);
-CREATE TABLE outbox (
+CREATE INDEX IF NOT EXISTS idx_events_run ON events (run_id, id);
+CREATE TABLE IF NOT EXISTS outbox (
     seq INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL,
     kind TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '{{}}'
 );
-CREATE TABLE refusals (
+CREATE TABLE IF NOT EXISTS refusals (
     id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT, caller TEXT,
     target TEXT, verdict TEXT, at TEXT, evidence TEXT,
     resolved TEXT, refusal TEXT
 );
-CREATE INDEX idx_refusals_job ON refusals (job, id);
+CREATE INDEX IF NOT EXISTS idx_refusals_job ON refusals (job, id);
 """
 
 
@@ -159,16 +159,6 @@ def _outbox_insert(conn, event):
          str(event.get("kind") or ""),
          json.dumps(event.get("detail") or {})))
     return cur.lastrowid
-
-
-def _json_file(path):
-    """One JSON file's parsed content, or None when it
-    does not read as JSON (the importer's quarantine
-    test)."""
-    try:
-        return json.loads(Path(path).read_text())
-    except (OSError, ValueError):
-        return None
 
 
 def _filters(pairs):
@@ -685,15 +675,6 @@ class Store:
         finally:
             conn.close()
 
-    def import_dir(self, runs_dir, outbox_file=None):
-        """Import a file-store directory; returns the
-        report. The importer itself is homed in
-        records_migrate (the plan's step-2 module)."""
-        from . import records_migrate
-        return records_migrate.import_dir(
-            self, runs_dir, outbox_file)
-
-
 def default_store() -> Store:
     """The store over the runner's own runs database."""
     fd = _fd()
@@ -701,16 +682,9 @@ def default_store() -> Store:
 
 
 # The wrapper: the records layer's verb surface against
-# the database, behind the backend flag (backend()).
+# the database, the store of record.
 
 CLAIM_ATTEMPTS = 100
-
-
-def backend() -> str:
-    """The records layer's store of record: the
-    database. VENUE_RUNS_BACKEND naming 'file' is the
-    soak's rollback override; anything else is 'db'."""
-    return "file" if env.get("VENUE_RUNS_BACKEND") == "file" else "db"
 
 
 def iter_records():

@@ -28,7 +28,12 @@
 #   --name NAME           tailnet node name (default: agent-ubuntu;
 #                         name each machine, e.g. its branding —
 #                         never the tailnet's counter-suffixed name)
-#   --authkey KEY         Tailscale auth key (or env TS_AUTHKEY)
+#   --oauth-client-id ID      tailnet OAuth client id (or env
+#                             TS_OAUTH_CLIENT_ID)
+#   --oauth-client-secret S   tailnet OAuth client secret (or env
+#                             TS_OAUTH_CLIENT_SECRET)
+#   --tag TAG             tag the minted join keys carry (or env
+#                         TS_TAG; default tag:venue-<name>)
 #   --cpus N              workspace CPU cap      (default 4)
 #   --mem SIZE            workspace memory cap   (default 8g)
 #   --pids N              workspace pids cap     (default 4096)
@@ -39,7 +44,7 @@
 #                         inside the container; copied into the
 #                         instance at mode 600 and planted by the
 #                         entrypoint on every start (preserved on
-#                         re-runs, like the auth key)
+#                         re-runs, like the OAuth pair)
 #   --skip-mount          do not create/mount the workspace image
 #   --skip-docker         generate files only; do not build or start
 #   --yes                 never prompt (missing authkey is an error)
@@ -62,7 +67,9 @@ TEMPLATE="$HERE/template"
 argv_tool setup.sh "One-command setup for a local compute venue host."
 argv_global_flag target value "default=${HOME}/venue-host"
 argv_global_flag name value
-argv_global_flag authkey value
+argv_global_flag oauth-client-id value
+argv_global_flag oauth-client-secret value
+argv_global_flag tag value
 argv_global_flag cpus value default=4
 argv_global_flag mem value default=8g
 argv_global_flag pids value default=4096
@@ -79,8 +86,12 @@ argv_parse "$@" || exit 2
 TARGET="${ARGV_FLAGS[target]}"
 VENUE_NAME="${TS_HOSTNAME:-}"
 [ -n "${ARGV_PRESENT[name]:-}" ] && VENUE_NAME="${ARGV_FLAGS[name]}"
-AUTHKEY="${TS_AUTHKEY:-}"
-[ -n "${ARGV_PRESENT[authkey]:-}" ] && AUTHKEY="${ARGV_FLAGS[authkey]}"
+OAUTH_ID="${TS_OAUTH_CLIENT_ID:-}"
+[ -n "${ARGV_PRESENT[oauth-client-id]:-}" ] && OAUTH_ID="${ARGV_FLAGS[oauth-client-id]}"
+OAUTH_SECRET="${TS_OAUTH_CLIENT_SECRET:-}"
+[ -n "${ARGV_PRESENT[oauth-client-secret]:-}" ] && OAUTH_SECRET="${ARGV_FLAGS[oauth-client-secret]}"
+DEVICE_TAG="${TS_TAG:-}"
+[ -n "${ARGV_PRESENT[tag]:-}" ] && DEVICE_TAG="${ARGV_FLAGS[tag]}"
 CPUS="${ARGV_FLAGS[cpus]}"; MEM="${ARGV_FLAGS[mem]}"; PIDS="${ARGV_FLAGS[pids]}"
 WORKSPACE_GB="${ARGV_FLAGS[workspace-gb]}"; TOTAL_GB="${ARGV_FLAGS[total-gb]}"
 AUTH_KEY_LINE="${ARGV_FLAGS[authorized-key]}"
@@ -96,10 +107,14 @@ prompt() { # prompt VAR "label" [silent]
   if [ -n "$silent" ]; then read -rsp "$label: " "$var"; echo; else read -rp "$label: " "$var"; fi
 }
 
-# Preserve an existing .env authkey on re-runs (key rotation is an
-# explicit --authkey, never a side effect of re-running setup).
-if [ -z "$AUTHKEY" ] && [ -f "$TARGET/.env" ]; then
-  AUTHKEY=$(grep -oP '^TS_AUTHKEY=\K.+' "$TARGET/.env" || true)
+# Preserve an existing .env OAuth pair on re-runs (credential
+# rotation is explicit flags, never a side effect of re-running
+# setup). The sidecar's bootstrap mints its join keys from this
+# pair; no reusable auth key is planted any more.
+if [ -f "$TARGET/.env" ]; then
+  [ -z "$OAUTH_ID" ] && OAUTH_ID=$(grep -oP '^TS_OAUTH_CLIENT_ID=\K.+' "$TARGET/.env" || true)
+  [ -z "$OAUTH_SECRET" ] && OAUTH_SECRET=$(grep -oP '^TS_OAUTH_CLIENT_SECRET=\K.+' "$TARGET/.env" || true)
+  [ -z "$DEVICE_TAG" ] && DEVICE_TAG=$(grep -oP '^TS_TAG=\K.+' "$TARGET/.env" || true)
 fi
 # Same preservation for the node name: a re-run keeps the name the
 # instance registered with; renaming is an explicit --name.
@@ -107,19 +122,20 @@ if [ -z "$VENUE_NAME" ] && [ -f "$TARGET/.env" ]; then
   VENUE_NAME=$(grep -oP '^TS_HOSTNAME=\K.+' "$TARGET/.env" || true)
 fi
 [ -n "$VENUE_NAME" ] || VENUE_NAME=agent-ubuntu
-prompt AUTHKEY "Tailscale auth key (from the tailnet that will use this venue)" silent
-[ -n "$AUTHKEY" ] || { echo "no auth key given" >&2; exit 2; }
-case "$AUTHKEY" in tskey-*) : ;; *) echo "warning: auth key does not start with tskey-" >&2 ;; esac
+[ -n "$DEVICE_TAG" ] || DEVICE_TAG="tag:venue-$VENUE_NAME"
+prompt OAUTH_ID "Tailscale OAuth client id (this venue's trust credential)"
+prompt OAUTH_SECRET "Tailscale OAuth client secret" silent
+[ -n "$OAUTH_ID" ] && [ -n "$OAUTH_SECRET" ] || { echo "no OAuth pair given" >&2; exit 2; }
 if [ -z "$AUTH_KEY_LINE" ] && [ ! -f "$TARGET/authorized_keys" ]; then
   prompt AUTH_KEY_LINE "SSH public key for the connecting agent (ssh-ed25519 ...)"
 fi
 
-echo "==> target $TARGET (name=$VENUE_NAME cpus=$CPUS mem=$MEM workspace=${WORKSPACE_GB}G total=${TOTAL_GB}G)"
+echo "==> target $TARGET (name=$VENUE_NAME tag=$DEVICE_TAG cpus=$CPUS mem=$MEM workspace=${WORKSPACE_GB}G total=${TOTAL_GB}G)"
 mkdir -p "$TARGET/workspace"
-for f in Dockerfile docker-compose.yml entrypoint.sh disk-guard.sh runs-guard.sh cache-guard.sh host-trim-keeper.sh .dockerignore .gitignore crontab.example known_hosts_venue; do
+for f in Dockerfile Dockerfile.tailscale docker-compose.yml entrypoint.sh entrypoint-tailscale.sh tailnet_bootstrap.py disk-guard.sh runs-guard.sh cache-guard.sh host-trim-keeper.sh .dockerignore .gitignore crontab.example known_hosts_venue; do
   cp "$TEMPLATE/$f" "$TARGET/$f"
 done
-chmod +x "$TARGET/entrypoint.sh" "$TARGET/disk-guard.sh" "$TARGET/host-trim-keeper.sh" "$TARGET/cache-guard.sh"
+chmod +x "$TARGET/entrypoint.sh" "$TARGET/entrypoint-tailscale.sh" "$TARGET/disk-guard.sh" "$TARGET/host-trim-keeper.sh" "$TARGET/cache-guard.sh"
 # Non-readable form for the generated scripts: no read bit for
 # anyone. Their consumers are unaffected — the image build and
 # the in-image entrypoint run as root, and the disk guard's cron
@@ -134,6 +150,10 @@ chmod a-r "$TARGET/disk-guard.sh"
 # the poison forward under the cured chmod alone — the
 # read bit is restored explicitly on every run.
 chmod u+r "$TARGET/entrypoint.sh"
+# The tailscale build's inputs carry the same rule: the
+# wrapper and the bootstrap are streamed by the docker CLI
+# as the invoking user, so their read bit stands too.
+chmod u+r "$TARGET/entrypoint-tailscale.sh" "$TARGET/tailnet_bootstrap.py"
 
 # The container backend's data file, where the backend keeps
 # one outside the instance folder (the WSL / Docker Desktop
@@ -151,7 +171,9 @@ done
 
 # Instance files: .env is the only place the key and limits live.
 {
-  echo "TS_AUTHKEY=$AUTHKEY"
+  echo "TS_OAUTH_CLIENT_ID=$OAUTH_ID"
+  echo "TS_OAUTH_CLIENT_SECRET=$OAUTH_SECRET"
+  echo "TS_TAG=$DEVICE_TAG"
   echo "TS_HOSTNAME=$VENUE_NAME"
   echo "COMPUTE_MEM=$MEM"
   echo "COMPUTE_CPUS=$CPUS"
@@ -345,7 +367,7 @@ chmod +x "$KIT/reset.sh" "$KIT_LOCAL/setup.sh"
   printf 'WORKSPACE_GB=%q\n' "$WORKSPACE_GB"
   printf 'TOTAL_GB=%q\n' "$TOTAL_GB"
 } > "$KIT/values.env.kit-tmp" && mv "$KIT/values.env.kit-tmp" "$KIT/values.env"
-printf 'TS_AUTHKEY=%s\nTS_HOSTNAME=%s\n' "$AUTHKEY" "$VENUE_NAME" > "$KIT/.env.kit-tmp" && mv "$KIT/.env.kit-tmp" "$KIT/.env"
+printf 'TS_OAUTH_CLIENT_ID=%s\nTS_OAUTH_CLIENT_SECRET=%s\nTS_TAG=%s\nTS_HOSTNAME=%s\n' "$OAUTH_ID" "$OAUTH_SECRET" "$DEVICE_TAG" "$VENUE_NAME" > "$KIT/.env.kit-tmp" && mv "$KIT/.env.kit-tmp" "$KIT/.env"
 [ -f "$TARGET/authorized_keys" ] && kit_put "$TARGET/authorized_keys" "$KIT/authorized_keys"
 if [ -n "$GH_KEY_FILE" ] && [ -f "$GH_KEY_FILE" ]; then
   kit_put "$GH_KEY_FILE" "$KIT/id_venue"

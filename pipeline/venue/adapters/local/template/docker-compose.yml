@@ -1,10 +1,22 @@
 services:
   tailscale:
-    image: tailscale/tailscale:latest
+    # Derived image (Dockerfile.tailscale): the pinned
+    # stock sidecar plus the identity bootstrap, whose
+    # wrapper mints the join key from the OAuth pair in
+    # .env — no reusable auth key is planted any more.
+    build:
+      context: .
+      dockerfile: Dockerfile.tailscale
+    image: venue-tailscale:1.106.7
     container_name: agent-tailscale
     hostname: ${TS_HOSTNAME:-agent-ubuntu}
     environment:
-      - TS_AUTHKEY=${TS_AUTHKEY:?set TS_AUTHKEY in .env}
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_OAUTH_CLIENT_ID=${TS_OAUTH_CLIENT_ID:-}
+      - TS_OAUTH_CLIENT_SECRET=${TS_OAUTH_CLIENT_SECRET:-}
+      - TS_TAG=${TS_TAG:-}
+      - TS_FUNNEL=${TS_FUNNEL:-}
+      - TS_FUNNEL_PORT=${TS_FUNNEL_PORT:-10000}
       - TS_HOSTNAME=${TS_HOSTNAME:-agent-ubuntu}
       - TS_STATE_DIR=/var/lib/tailscale
       # No --ssh here: Tailscale SSH terminates in the tailscale container,

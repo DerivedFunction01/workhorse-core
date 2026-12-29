@@ -2686,7 +2686,7 @@
  "pipeline/venue/sync/lease/lifecycle/local_venue.py": {
   "comment": 9,
   "def": 33,
-  "module": 63
+  "module": 62
  },
  "pipeline/venue/sync/lease/lifecycle/reap.py": {
   "comment": 36,
@@ -2851,7 +2851,7 @@
   "module": 58
  },
  "pipeline/venue/sync/runner/dispatch.py": {
-  "comment": 10,
+  "comment": 9,
   "module": 10
  },
  "pipeline/venue/sync/runner/driver_face.py": {
@@ -3052,7 +3052,7 @@
   "module": 24
  },
  "pipeline/venue/sync/runner/records.py": {
-  "comment": 33,
+  "comment": 21,
   "def": 28,
   "module": 5
  },
@@ -3064,7 +3064,7 @@
  "pipeline/venue/sync/runner/records_history.py": {
   "comment": 12,
   "def": 10,
-  "module": 9
+  "module": 8
  },
  "pipeline/venue/sync/runner/records_shards.py": {
   "comment": 7,
@@ -3224,7 +3224,7 @@
  "pipeline/venue/tests/conftest.py": {
   "comment": 5,
   "def": 10,
-  "module": 32
+  "module": 26
  },
  "pipeline/venue/tests/env/test_env_build_unit.py": {
   "module": 5
@@ -3830,10 +3830,6 @@
  "pipeline/venue/tests/sync/test_writer_route.py": {
   "def": 3,
   "module": 18
- },
- "pipeline/venue/tests/test_conftest_ops_double.py": {
-  "def": 6,
-  "module": 16
  },
  "pipeline/venue/tests/test_lease_fake/fake_harness.py": {
   "comment": 3,

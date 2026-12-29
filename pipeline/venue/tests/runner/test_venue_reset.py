@@ -51,7 +51,10 @@ def _kit(tmp_path):
     (kit / "values.env").write_text(
         f"TARGET={target}\nVENUE_NAME=fake\nCPUS=4\nMEM=8g\n"
         "PIDS=4096\nWORKSPACE_GB=96\nTOTAL_GB=128\n")
-    (kit / ".env").write_text("TS_AUTHKEY=tskey-fake\nTS_HOSTNAME=fake\n")
+    (kit / ".env").write_text(
+        "TS_OAUTH_CLIENT_ID=tskey-client-fake\n"
+        "TS_OAUTH_CLIENT_SECRET=tskey-secret-fake\n"
+        "TS_TAG=tag:venue-fake\nTS_HOSTNAME=fake\n")
     (kit / "authorized_keys").write_text("ssh-ed25519 AAAA fake\n")
     (kit / "reset.conf").write_text("RESET_EVERY_DAYS=\n")
     stub = tmp_path / "stubbin"

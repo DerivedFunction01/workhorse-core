@@ -305,31 +305,18 @@ def pre_composition(rec: dict, target) -> bool:
 def newest_record_for_job(job_name: str, seams: dict) -> dict | None:
     """The newest local run record for a job name — the
     attach target when a --poll/--wait names the job rather
-    than a run id. Run ids are <job>-<UTC timestamp>, so
-    the job's records are the <job>-*.json files; the
-    newest is the greatest started_at among them. Under
-    the database backend the seams carry job_records (the
-    wrapper's for-job query, newest first): its first
-    local record for the job is that same newest."""
+    than a run id. The seams carry job_records (the
+    wrapper's for-job query over the store's database,
+    newest first): its first local record for the job is
+    the newest."""
     job_records = seams.get("job_records")
-    if job_records is not None:
-        for rec in job_records(job_name):
-            if rec is not None and rec.get("job") == job_name \
-                    and rec.get("venue") == "local":
-                return rec
+    if job_records is None:
         return None
-    best = None
-    try:
-        files = sorted(seams["runs"].glob(f"{job_name}-*.json"))
-    except OSError:
-        return None
-    for f in files:
-        rec = seams["load_run_record"](f.stem)
-        if rec is None or rec.get("job") != job_name or rec.get("venue") != "local":
-            continue
-        if best is None or str(rec.get("started_at") or "") >= str(best.get("started_at") or ""):
-            best = rec
-    return best
+    for rec in job_records(job_name):
+        if rec is not None and rec.get("job") == job_name \
+                and rec.get("venue") == "local":
+            return rec
+    return None
 
 
 

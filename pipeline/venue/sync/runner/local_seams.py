@@ -22,13 +22,10 @@ _env_spec.loader.exec_module(env)
 
 
 def _job_records():
-    """The attach leaf's database-form enumeration: the
-    wrapper's for-job query, bound only under the
-    database backend (the glob form stands otherwise)."""
+    """The attach leaf's enumeration: the wrapper's
+    for-job query over the store's database."""
     import importlib
     store = importlib.import_module("runner.records_store")
-    if store.backend() != "db":
-        return None
     return lambda job: store.default_store().for_jobs_newest_first([job])
 
 

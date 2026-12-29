@@ -1,16 +1,9 @@
-"""Cross-kind re-home (sync/runner/rehome.py): the port
-and its gates.
-
-The pins: a binding exists only as a venue_binding
-object carrying its reason; the portable class is one
-shell script with declared uploads and outputs and no
-kind-bound form fields; a port writes the receiving
-kind's form carrying caller, uploads (the payload
-script re-homing as the ported file), outputs and
-timeout; the scratch name names the receiving kind.
-"""
+"""Cross-kind re-home (sync/runner/rehome.py): a binding
+exists only as a venue_binding object carrying its reason;
+the portable class is one shell script, no kind-bound fields."""
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -52,8 +45,25 @@ def test_port_to_colab_carries_the_job(tmp_path):
     assert manifest["timeout_s"] == 1800
     assert manifest["outputs"] == ["gate.log"]
     assert manifest["uploads"] == ["adapters/colab/jobs/job-rehomed-colab/run.sh", "var/pin.txt"]
-    assert (home / "run.sh").read_bytes() == b"#!/bin/bash\necho hi\n"
     assert (home / "run.sh").stat().st_mode & 0o444 == 0
+    os.chmod(home / "run.sh", 0o644)
+    assert (home / "run.sh").read_bytes() == b"#!/bin/bash\necho hi\n"
+
+
+def test_port_to_colab_declares_a_footprint(tmp_path):
+    manifest_form = load_module("manifest_form_unit", REPO / "sync" / "runner" / "manifest_form.py")
+    home = rehome.port_to_colab(tmp_path, _LOCAL_JOB, b"#!/bin/bash\necho hi\n", "job-rehomed-colab")
+    manifest = json.loads((home / "job.json").read_text())
+    assert manifest["footprint"] == {"workers": 1}
+    manifest_form.inject_form_defaults(manifest)
+    assert manifest_form.form_error(manifest, "job-rehomed-colab") is None
+
+
+def test_port_to_colab_carries_a_declared_footprint(tmp_path):
+    job = {**_LOCAL_JOB, "footprint": {"workers": 4, "connections": 2, "threads_per_connection": 3}}
+    home = rehome.port_to_colab(tmp_path, job, b"#!/bin/bash\necho hi\n", "job-rehomed-colab")
+    manifest = json.loads((home / "job.json").read_text())
+    assert manifest["footprint"] == {"workers": 4, "connections": 2, "threads_per_connection": 3}
 
 
 def test_port_to_local_carries_the_job(tmp_path):
