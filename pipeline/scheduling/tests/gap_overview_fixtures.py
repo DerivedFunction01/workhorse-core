@@ -188,3 +188,125 @@ def build_register_db(path):
         conn.commit()
     finally:
         conn.close()
+
+
+# The runs store's side tables, in the production DDL of
+# venue/sync/runner/records_store.py (the runs table
+# itself is created per fixture from the records' scalar
+# keys, typed as the store's column lists type them).
+RUNS_SIDE_SCHEMA = """
+CREATE TABLE run_children (
+  run_id TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL,
+  value TEXT NOT NULL, PRIMARY KEY (run_id, kind, key)
+);
+CREATE TABLE run_lists (
+  run_id TEXT NOT NULL, kind TEXT NOT NULL, idx INTEGER NOT NULL,
+  value TEXT NOT NULL, PRIMARY KEY (run_id, kind, idx)
+);
+CREATE TABLE run_residue (
+  run_id TEXT NOT NULL, key TEXT NOT NULL,
+  value TEXT NOT NULL, PRIMARY KEY (run_id, key)
+);
+"""
+
+# The store's nested-shape homes (records_store's
+# CHILD_KINDS / LIST_KINDS): a dict under a child kind
+# rides the child table, a list under a list kind the
+# list table, and every other non-scalar the residue.
+RUNS_CHILD_KINDS = (
+    "transport", "measured_shape", "output_stats",
+    "pull_failures", "bind_probe", "results", "placement",
+    "upload_progress",
+)
+RUNS_LIST_KINDS = (
+    "pulled", "uploads", "extra_args", "outputs",
+    "missing_outputs", "misplaced_outputs",
+    "output_name_warnings", "payload_legs", "constituents",
+    "shard_run_ids", "unknown_windows",
+    "poll_unresolved_classifications",
+)
+
+
+def build_runs_db(path, records):
+    """A production-shape runs store: each record
+    flattened as the store flattens it — scalars to typed
+    columns (an explicit None rides null_keys), a dict
+    under a child kind to child rows, a list under a list
+    kind to list rows, anything else to a residue row."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    columns = {}
+
+    def column_type(key, value):
+        if key not in columns:
+            columns[key] = (
+                "REAL" if isinstance(value, float)
+                else "INTEGER" if isinstance(value, int)
+                else "TEXT"
+            )
+        return columns[key]
+
+    flat = []
+    for record in records:
+        cols, nulls, children, lists, residue = {}, [], [], [], []
+        for key, value in record.items():
+            if key == "run_id":
+                continue
+            if value is None:
+                nulls.append(key)
+            elif isinstance(value, bool):
+                column_type(key, 1)
+                cols[key] = 1 if value else 0
+            elif isinstance(value, (str, int, float)):
+                column_type(key, value)
+                cols[key] = value
+            elif key in RUNS_CHILD_KINDS \
+                    and isinstance(value, dict):
+                for sub, item in value.items():
+                    children.append(
+                        (key, str(sub), json.dumps(item)))
+            elif key in RUNS_LIST_KINDS \
+                    and isinstance(value, list):
+                for idx, item in enumerate(value):
+                    lists.append((key, idx, json.dumps(item)))
+            else:
+                residue.append((key, json.dumps(value)))
+        cols["null_keys"] = json.dumps(sorted(nulls))
+        flat.append(
+            (record["run_id"], cols, children, lists, residue))
+    conn = sqlite3.connect(str(path))
+    try:
+        names = sorted(columns)
+        ddl = ", ".join(
+            f"{name} {columns[name]}" for name in names)
+        conn.execute(
+            "CREATE TABLE runs (run_id TEXT PRIMARY KEY"
+            + (", " + ddl if ddl else "")
+            + ", null_keys TEXT NOT NULL DEFAULT '[]')"
+        )
+        conn.executescript(RUNS_SIDE_SCHEMA)
+        for run_id, cols, children, lists, residue in flat:
+            keys = ["run_id"] + sorted(cols)
+            conn.execute(
+                f"INSERT INTO runs ({', '.join(keys)})"
+                f" VALUES ({', '.join('?' for _ in keys)})",
+                [run_id] + [cols[key] for key in sorted(cols)],
+            )
+            conn.executemany(
+                "INSERT INTO run_children VALUES (?, ?, ?, ?)",
+                [(run_id, kind, key, value)
+                 for kind, key, value in children],
+            )
+            conn.executemany(
+                "INSERT INTO run_lists VALUES (?, ?, ?, ?)",
+                [(run_id, kind, idx, value)
+                 for kind, idx, value in lists],
+            )
+            conn.executemany(
+                "INSERT INTO run_residue VALUES (?, ?, ?)",
+                [(run_id, key, value)
+                 for key, value in residue],
+            )
+        conn.commit()
+    finally:
+        conn.close()
+

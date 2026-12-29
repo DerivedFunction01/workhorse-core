@@ -23,7 +23,12 @@ spends itself only on judgment and actuators:
 - the venue run-record store: non-terminal records aged
   against their evidence and their own bounds, and recent
   terminal records as unconsumed candidates (the
-  underivable shape — named, never asserted);
+  underivable shape — named, never asserted). The store
+  is read store-aware (bin/gap_runs.py): the SQLite runs
+  database while it is the fresher source, the per-run
+  JSON files when their directory is fresher — a
+  file-backend writer touches the directory on every
+  birth, so its freshness names the files as current;
 - the per-caller lane roll-up over that store: every
   caller with a live or stalled run, an unconsumed
   terminal, or any run inside the lane lookback stands as
@@ -313,6 +318,11 @@ _goals_spec = _importlib_util.spec_from_file_location(
     "gap_goals", str(HERE.parent / "gap_goals.py"))
 _goals = _importlib_util.module_from_spec(_goals_spec)
 _goals_spec.loader.exec_module(_goals)
+
+_runs_spec = _importlib_util.spec_from_file_location(
+    "gap_runs", str(HERE.parent / "gap_runs.py"))
+_runs = _importlib_util.module_from_spec(_runs_spec)
+_runs_spec.loader.exec_module(_runs)
 
 
 def _load_writer():
@@ -692,11 +702,7 @@ def measure_runs(st, now):
     except (OSError, json.JSONDecodeError):
         caller_programme = {}
     verdicts = _husk.verdicts_by_run(st["venue_var"])
-    for path in sorted(st["runs"].glob("*.json")):
-        try:
-            rec = read_json(path)
-        except (OSError, json.JSONDecodeError):
-            continue
+    for rec, source in _runs.records(st["runs"]):
         state = rec.get("state")
         caller = rec.get("caller") or "?"
         programme = caller_programme.get(caller, caller)
@@ -752,7 +758,7 @@ def measure_runs(st, now):
                             and evidence_age >= FROZEN_EVIDENCE_S
                         ),
                         "last_progress_at": rec.get("started_at"),
-                        "source": str(path),
+                        "source": source,
                     }
                 )
             elif (
@@ -775,7 +781,7 @@ def measure_runs(st, now):
                             and evidence_age >= FROZEN_EVIDENCE_S
                         ),
                         "last_progress_at": rec.get("last_evidence_at"),
-                        "source": str(path),
+                        "source": source,
                     }
                 )
         elif state == "held":
@@ -1529,11 +1535,7 @@ def _record_tenants(st):
     its count from here whenever it stands in the map
     at all."""
     counts = {}
-    for path in sorted(st["runs"].glob("*.json")):
-        try:
-            rec = read_json(path)
-        except (OSError, json.JSONDecodeError):
-            continue
+    for rec, _source in _runs.records(st["runs"]):
         if not isinstance(rec, dict):
             continue
         session = rec.get("session")
