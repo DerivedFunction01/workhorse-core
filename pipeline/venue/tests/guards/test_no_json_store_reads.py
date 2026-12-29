@@ -4,7 +4,6 @@ the store's database face grows no full reads."""
 
 import ast
 import json
-import sys
 from pathlib import Path
 
 VENUE = Path(__file__).resolve().parents[2]
@@ -287,14 +286,27 @@ def store_test_files(venue):
     return hits
 
 
+def _perfshapes():
+    """The gate register's perf-shapes scanner, loaded by
+    path through the suite's module loader. The scanner is
+    this guard's subject — its db-full-materialize hits are
+    the actuals the register's declarations are checked
+    against — and the suite loads the repo modules it
+    exercises by path, so the load rides that channel: the
+    gate package first, with its search locations, then
+    the scanner module under it."""
+    from module_loader import load_module
+    gate_dir = PIPELINE / "gate"
+    load_module("gate", gate_dir / "__init__.py", register=True,
+                search_locations=[str(gate_dir)])
+    return load_module("gate.perfshapes",
+                       gate_dir / "perfshapes.py", register=True)
+
+
 def db_hits(venue):
     """Repo-relative paths with a db-full-materialize hit
     in the store's reader population."""
-    sys.path.insert(0, str(PIPELINE))
-    try:
-        from gate.perfshapes import scan_python_source
-    finally:
-        sys.path.remove(str(PIPELINE))
+    scan_python_source = _perfshapes().scan_python_source
     hits = set()
     runner_root = venue / "sync" / "runner"
     if not runner_root.is_dir():

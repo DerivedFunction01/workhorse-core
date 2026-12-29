@@ -213,7 +213,7 @@ class NoLimitQueryTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp()
+        cls.tmp = testsupport.scratch_dir("no-limit-query-")
         cls.ledger = Ledger(cls.tmp)
         base = datetime(2026, 11, 16, tzinfo=UTC)
         cls.seeded = []
@@ -229,9 +229,8 @@ class NoLimitQueryTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        import shutil
         cls.ledger.close()
-        shutil.rmtree(cls.tmp, ignore_errors=True)
+        testsupport.release(cls.tmp)
 
     def test_no_limit_query_pages_past_one_page(self):
         newest = self.ledger.query(job_id="job-a")
