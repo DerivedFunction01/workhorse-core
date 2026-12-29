@@ -324,8 +324,13 @@ class TestSelfVerification(DiscoveryFixture):
         # The pass's tail is bounded: a bundle root
         # whose walk exceeds the census bound is
         # skipped whole — its stale bundle stands
-        # uncut for the next pass — and the pass
-        # still completes, pass-complete included.
+        # uncut for the next pass — the skip lands
+        # in the ledger as a hard item, and the pass
+        # still completes, pass-complete included,
+        # closing partial. (The returncode
+        # expectation is the hard-item form: this
+        # pin's original clean close predated the
+        # silent-skip cure and contradicted it.)
         scratch = self.ws / "bundle-scratch"
         scratch.mkdir()
         for i in range(200):
@@ -341,13 +346,19 @@ class TestSelfVerification(DiscoveryFixture):
             extra_env={
                 "WORKTREE_TRIM_BUNDLE_ROOTS": str(scratch),
                 "WORKTREE_TRIM_BUNDLE_CENSUS_TIMEOUT_SECS": "0.5"})
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
         self.assertIn("BUNDLE-CENSUS-SKIP root=" + str(scratch)
                       + " reason=walk-timeout bound=0.5s",
                       out.stdout)
         self.assertTrue(old.exists())
+        ledger = self.ledger()
+        self.assertIn("act=bundle-census-skip root=" + str(scratch)
+                      + " reason=walk-timeout", ledger)
         self.assertIn(f"act=pass-complete epoch={NOW} ",
-                      self.ledger())
+                      ledger)
+        complete = [ln for ln in ledger.splitlines()
+                    if "act=pass-complete" in ln][-1]
+        self.assertIn("partial=3", complete)
 
     def test_bundle_census_runs_after_worker_tmpdir_removed(self):
         # The defect form this convicts: the pass
@@ -427,12 +438,22 @@ class TestSelfVerification(DiscoveryFixture):
             self.assertIn("scratch_root", ln, ln)
 
     def test_bundle_census_failed_walk_names_its_rc(self):
-        # A walk that fails outright (here the bound
+        # A walk that never runs (here the bound
         # itself is unusable, so the bounded find
-        # never runs and timeout exits 125) is
-        # skipped with its rc named — not folded
-        # into a blanket reason — its bundle stands,
-        # and the pass still completes.
+        # never starts and timeout exits 125)
+        # produced no list at all, so it is skipped
+        # with its rc named — not folded into a
+        # blanket reason — its bundle stands, the
+        # skip lands in the ledger as a hard item,
+        # and the pass completes partial. (The
+        # returncode expectation is the hard-item
+        # form: this pin's original clean close
+        # predated the silent-skip cure and
+        # contradicted it.) A walk that merely
+        # returns non-zero after running — find's
+        # partial-error 1 — is a different class
+        # and dispositions from its list; that form
+        # is pinned in the second-repo specimens.
         scratch = self.ws / "bundle-scratch"
         scratch.mkdir()
         old = scratch / "lane-old.bundle"
@@ -443,13 +464,19 @@ class TestSelfVerification(DiscoveryFixture):
             extra_env={
                 "WORKTREE_TRIM_BUNDLE_ROOTS": str(scratch),
                 "WORKTREE_TRIM_BUNDLE_CENSUS_TIMEOUT_SECS": "bogus"})
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
         self.assertIn("BUNDLE-CENSUS-SKIP root=" + str(scratch)
                       + " reason=walk-failed rc=125",
                       out.stdout)
         self.assertTrue(old.exists())
+        ledger = self.ledger()
+        self.assertIn("act=bundle-census-skip root=" + str(scratch)
+                      + " reason=walk-failed", ledger)
         self.assertIn(f"act=pass-complete epoch={NOW} ",
-                      self.ledger())
+                      ledger)
+        complete = [ln for ln in ledger.splitlines()
+                    if "act=pass-complete" in ln][-1]
+        self.assertIn("partial=3", complete)
 
     def test_row_whose_file_lacks_its_tip_is_rebuilt(self):
         # A manifest row naming a standing file whose

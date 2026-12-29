@@ -324,6 +324,43 @@ class TestVenueTrim(VenueFixture):
         self.assertNotIn("CLONE-CUT", out.stdout)
         self.assertNotIn("BUNDLE-CUT", out.stdout)
 
+    def test_census_walk_partial_error_proceeds_with_its_list(self):
+        # A census walk that runs to completion with
+        # a non-zero return — find exits 1 when an
+        # entry vanishes mid-descent, and the home
+        # mutates under the walk — still printed the
+        # population it read: both census legs
+        # proceed with their lists, the clone stands
+        # measured, the bundle is cut, no skip is
+        # named, and the pass closes clean. The find
+        # stub in the home's bin dir (the family's
+        # stub form) delegates to the real find and
+        # exits 1 on the two census walks only,
+        # discriminating on their -name patterns.
+        stub = self.home / ".local" / "bin"
+        stub.mkdir(parents=True)
+        find = stub / "find"
+        find.write_text(
+            "#!/bin/bash\n"
+            "for a in \"$@\"; do\n"
+            "  case \"$a\" in '*.bundle'|'.git')\n"
+            "    /usr/bin/find \"$@\"\n"
+            "    exit 1 ;;\n"
+            "  esac\n"
+            "done\n"
+            "exec /usr/bin/find \"$@\"\n")
+        find.chmod(0o755)
+        clone = self.make_clone("clone-a", NOW - 9000)
+        bundle = self.home / "transport.bundle"
+        bundle.write_bytes(b"bundle\n")
+        out = self.run_venue()
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertNotIn("CENSUS-SKIP", out.stdout)
+        self.assertIn("CLONES before=1 after=1", out.stdout)
+        self.assertIn(f"BUNDLE-CUT path={bundle}", out.stdout)
+        self.assertFalse(bundle.exists())
+        self.assertTrue(clone.exists())
+
 
 class TestVenueTrimBytesAndCaches(VenueFixture):
 

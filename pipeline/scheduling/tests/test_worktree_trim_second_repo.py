@@ -10,7 +10,8 @@ test_worktree_trim.py.
 import os
 import unittest
 
-from tests.test_worktree_trim import HOUR, NOW, Fixture, _git
+from tests.test_worktree_trim import (
+    HOUR, NOW, Fixture, _git, _touch_tree)
 
 
 class TestTrimSecondRepo(Fixture):
@@ -107,6 +108,70 @@ class TestTrimSecondRepo(Fixture):
         complete = [ln for ln in ledger.splitlines()
                     if "act=pass-complete" in ln][-1]
         self.assertIn("partial=3", complete)
+
+    def test_bundle_census_partial_error_walk_dispositions(self):
+        # A census walk that runs to completion with
+        # a non-zero return — find exits 1 when an
+        # entry vanishes mid-descent, and the pass
+        # and its neighbours mutate the estate under
+        # the walk — still printed every bundle it
+        # read, so disposition proceeds from its
+        # list: the stale bundle is cut, no skip is
+        # recorded, and the pass closes clean (the
+        # 2026-12-28 live specimen: the cured census
+        # recorded walk-failed on the workspace root
+        # over exactly such a return, while the same
+        # walk standalone completed clean). The
+        # specimen runs an inner estate whose home
+        # dir leads the trim's PATH anchor, so the
+        # find stub planted there (the family's stub
+        # form) delegates to the real find and exits
+        # 1 on the bundle census walk only.
+        estate = self.ws / "estate"
+        home = estate / "home"
+        wsroot = home / "ws"
+        main = wsroot / self.slug
+        main.mkdir(parents=True)
+        _git(wsroot, "init", "-b", "main", self.slug,
+             env=self.env)
+        (main / "base.txt").write_text("base\n")
+        _git(main, "add", ".", env=self.env)
+        _git(main, "commit", "-m", "base",
+             epoch=NOW - 100000, env=self.env)
+        _touch_tree(main, NOW - 100000)
+        stub = home / ".local" / "bin"
+        stub.mkdir(parents=True)
+        find = stub / "find"
+        find.write_text(
+            "#!/bin/bash\n"
+            "for a in \"$@\"; do\n"
+            "  if [ \"$a\" = '*.bundle' ]; then\n"
+            "    /usr/bin/find \"$@\"\n"
+            "    exit 1\n"
+            "  fi\n"
+            "done\n"
+            "exec /usr/bin/find \"$@\"\n")
+        find.chmod(0o755)
+        scratch = estate / "scratch"
+        scratch.mkdir()
+        old = scratch / "lane-old.bundle"
+        old.write_bytes(b"bundle\n")
+        os.utime(old, (NOW - 90000, NOW - 90000))
+        out = self.run_trim(
+            "--tier", "soft",
+            extra_env={
+                "SCHEDULER_WORKSPACE": str(wsroot),
+                "WORKTREE_TRIM_STATE_DIR": str(estate / "state"),
+                "WORKTREE_ARCHIVE_ROOT":
+                    str(estate / "worktree-archive"),
+                "WORKTREE_TRIM_BUNDLE_ROOTS": str(scratch)})
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn(f"BUNDLE-CUT path={old}", out.stdout)
+        self.assertFalse(old.exists())
+        self.assertNotIn("BUNDLE-CENSUS-SKIP", out.stdout)
+        ledger = (estate / "state" / "ledger.jsonl").read_text()
+        self.assertIn("act=pass-complete", ledger)
+        self.assertNotIn("act=bundle-census-skip", ledger)
 
 
 if __name__ == "__main__":

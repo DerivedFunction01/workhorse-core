@@ -446,6 +446,20 @@ clone_census_dirs() {
     printf '%s\t%s\n' "$gitmark" "$repo_dir"
   done <"$1"
 }
+# census_walk_skips <rc>: the returns on which a
+# census walk's list cannot be dispositioned — 124
+# (the bound killed the walk; its list is cut
+# short) and 125-127 (timeout could not run the
+# walk at all; no list was produced). Every other
+# return is a walk that ran to completion, partial
+# errors and all — find exits 1 when an entry
+# vanishes mid-descent, and the home mutates under
+# the walk — so its leg proceeds with the list it
+# printed (the discovery walk's precedent: only
+# its timeout skips).
+census_walk_skips() {
+  case "$1" in 124|125|126|127) return 0 ;; *) return 1 ;; esac
+}
 # census_skip <surface> <rc>: name a skipped census
 # leg and close the pass partial on it.
 census_skip() {
@@ -460,9 +474,10 @@ declare -a clone_rows=()
 clone_list="$(mktemp)"
 clone_census "$clone_list"; clone_rc=$?
 clone_census_failed=0
-if [ "$clone_rc" -ne 0 ]; then
-  # Skipped whole: no ranked cuts from a partial
-  # census — the population stands unmeasured and
+if census_walk_skips "$clone_rc"; then
+  # Skipped whole: no ranked cuts from a census
+  # whose list the bound cut short or that never
+  # ran — the population stands unmeasured and
   # the next pass retries it.
   census_skip CLONE "$clone_rc"
   clone_census_failed=1
@@ -531,10 +546,10 @@ clone_after=unmeasured
 if [ "$clone_census_failed" -eq 0 ]; then
   clone_list_after="$(mktemp)"
   clone_census "$clone_list_after"; clone_rc_after=$?
-  if [ "$clone_rc_after" -eq 0 ]; then
-    clone_after=$(( $(clone_census_dirs "$clone_list_after" | wc -l) ))
-  else
+  if census_walk_skips "$clone_rc_after"; then
     census_skip CLONE "$clone_rc_after"
+  else
+    clone_after=$(( $(clone_census_dirs "$clone_list_after" | wc -l) ))
   fi
   rm -f "$clone_list_after"
 fi
@@ -542,12 +557,17 @@ echo "CLONES before=$clone_before after=$clone_after cap=$CLONE_CAP"
 
 # --- bundles ----------------------------------------------------
 # The bundle census walk carries the same bound and
-# the same skip form as the clone census: a timed-out
-# walk cuts nothing from its partial list.
+# the same skip rule as the clone census: a walk
+# whose list the bound cut short, or that never
+# ran, cuts nothing; a completed walk's list
+# dispositions whole whatever find returned over
+# entries that vanished mid-descent.
 bundle_list="$(mktemp)"
 timeout "$CENSUS_TIMEOUT" find "$VENUE_HOME" -path '*/.git' -prune -o -name '*.bundle' -type f -print >"$bundle_list" 2>/dev/null
 bundle_rc=$?
-if [ "$bundle_rc" -eq 0 ]; then
+if census_walk_skips "$bundle_rc"; then
+  census_skip BUNDLE "$bundle_rc"
+else
   while IFS= read -r bf; do
     case "$bf" in "$runs_dir"/*) continue ;; esac
     bmt="$(mtime_of "$bf")"
@@ -558,8 +578,6 @@ if [ "$bundle_rc" -eq 0 ]; then
       partial=3
     fi
   done <"$bundle_list"
-else
-  census_skip BUNDLE "$bundle_rc"
 fi
 rm -f "$bundle_list"
 

@@ -655,14 +655,32 @@ if [ "$DRY_RUN" -eq 0 ]; then
     # exceeds the bound is skipped whole for this
     # pass — no partial disposition — and named on
     # the report stream; the next pass retries it.
-    # A skip names its actual failure: the list
-    # file unwritable, the walk over its bound, or
-    # the walk failing outright. A skip is also a
-    # hard item in the pass's own accounting (the
-    # silent-skip cure): the root's population went
-    # unmeasured, so the pass records the skip in
-    # the ledger and closes partial — a pass whose
-    # census skipped never reads as a clean pass.
+    # Two walk failures skip, and they are the two
+    # whose list cannot be trusted as the root's
+    # population: the timeout (124 — the bound cut
+    # the walk short, so its list is partial by
+    # construction) and the never-ran returns
+    # (125-127 — timeout itself could not run the
+    # walk, so no list was produced at all). The
+    # no-partial-disposition rule binds exactly
+    # those. A walk that runs to completion with
+    # any other non-zero return — find exits 1
+    # when an entry vanishes mid-descent, and this
+    # pass and its neighbours mutate the estate
+    # under the walk — still printed every bundle
+    # it read, so its list stands as the root's
+    # population at walk time and disposition
+    # proceeds from it (the discovery walk's
+    # precedent: only its timeout skips). A skip
+    # names its actual failure: the list file
+    # unwritable, the walk over its bound, or the
+    # walk never running. A skip is also a hard
+    # item in the pass's own accounting (the
+    # silent-skip cure):
+    # the root's population went unmeasured, so the
+    # pass records the skip in the ledger and closes
+    # partial — a pass whose census skipped never
+    # reads as a clean pass.
     # The walk prunes the archive root where it
     # stands under the root: disposition excludes
     # it wholesale (its packages carry their own
@@ -686,11 +704,12 @@ if [ "$DRY_RUN" -eq 0 ]; then
       bundle_census_skip walk-timeout
       continue
     fi
-    if [ "$brc" -ne 0 ]; then
-      echo "BUNDLE-CENSUS-SKIP root=$broot reason=walk-failed rc=$brc bound=${bundle_census_timeout}s"
-      bundle_census_skip walk-failed
-      continue
-    fi
+    case "$brc" in
+      125|126|127)
+        echo "BUNDLE-CENSUS-SKIP root=$broot reason=walk-failed rc=$brc bound=${bundle_census_timeout}s"
+        bundle_census_skip walk-failed
+        continue ;;
+    esac
     while IFS= read -r bf; do
       case "$bf" in "$ARCHIVE_ROOT"*) continue ;; esac
       bmt="$(stat -c %Y "$bf" 2>/dev/null || echo 0)"
