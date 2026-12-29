@@ -62,9 +62,12 @@ def _post_defect(repo: Path):
     """The DEFECT post on the attention surface. The
     posting client is caller-attributed; the venue
     machinery's caller stands in ATTN_CALLER or the
-    caller record, exactly as the attn CLI reads them.
-    A posting failure raises to the leg, which records
-    the unposted defect on the rebind record's face."""
+    caller record, exactly as the attn CLI reads them,
+    and in an unattributed context (the actuate job
+    carries neither) the post stands as the venue lane,
+    the machinery's own registered handler. A posting
+    failure raises to the leg, which records the
+    unposted defect on the rebind record's face."""
 
     def post(title: str, detail: str) -> None:
         import importlib.util as ilu
@@ -77,7 +80,10 @@ def _post_defect(repo: Path):
         # required, lowercase kind vocab, provenance the
         # commission/offer enum); the detail stands on the
         # rebind record the title names.
-        caller = client.caller_name()
+        try:
+            caller = client.caller_name()
+        except Exception:  # noqa: BLE001 — unattributed context
+            caller = "venue-lane"
         handle = caller
         try:
             handles = [
