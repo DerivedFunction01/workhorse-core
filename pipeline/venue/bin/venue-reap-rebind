@@ -73,15 +73,35 @@ def _post_defect(repo: Path):
         spec = ilu.spec_from_file_location("attention_client", client_path)
         client = ilu.module_from_spec(spec)
         spec.loader.exec_module(client)
+        # The attention API's current item shape (handle
+        # required, lowercase kind vocab, provenance the
+        # commission/offer enum); the detail stands on the
+        # rebind record the title names.
+        caller = client.caller_name()
+        handle = caller
+        try:
+            handles = [
+                h["handle"]
+                for h in client.get_registries().get("handlers", [])
+            ]
+        except Exception:  # noqa: BLE001 — the raw caller stands
+            handles = []
+        if caller in handles:
+            handle = caller
+        elif "@" + caller in handles:
+            handle = "@" + caller
+        elif caller.startswith("@") and caller[1:] in handles:
+            handle = caller[1:]
         client.post_item(
             {
                 "source_ref": f"venue-reap-rebind:{title}",
-                "kind": "DEFECT",
+                "kind": "defect",
                 "title": title,
                 "status_code": "open",
                 "source_url": "",
                 "clears_at_source": False,
-                "provenance": detail,
+                "provenance": "commission",
+                "handle": handle,
             }
         )
 
