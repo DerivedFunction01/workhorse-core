@@ -241,6 +241,7 @@ def test_acquire_local_registers_adopts_and_releases(repo, tmp_path, monkeypatch
     var = tmp_path / "var"
     var.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(var))
+    monkeypatch.setattr(lease.local_venue, "_port_answers", lambda t: True)
     cfg = _config(repo)
     cfg["venue_shapes"] = {"local": [{"id": "local", "label": "Local machine"}]}
     cfg["venue_targets"] = {"local": {"host": "one.invalid", "user": "agent", "session": "local-fixture"}}

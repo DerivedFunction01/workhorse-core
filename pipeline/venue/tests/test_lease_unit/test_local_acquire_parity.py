@@ -64,6 +64,7 @@ def _bound_config(repo):
 def test_acquire_local_journals_created_and_adopted(repo, tmp_path, monkeypatch):
     var = _var(tmp_path, monkeypatch)
     _plain_config(repo)
+    monkeypatch.setattr(lease.local_venue, "ensure_transport", lambda target: True)
     out = lease.acquire_local(repo, "local", caller="alpha", hours=2, now_dt=NOW)
     assert out["action"] == "created"
     claims = _claims(var)
