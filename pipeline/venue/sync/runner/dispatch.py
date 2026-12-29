@@ -359,7 +359,7 @@ def launch(args: list[str]) -> int:
         if _route_refusal:
             _record_placement_refusal(_placement, _route_refusal, job=job_name, caller=caller)
             print(f"venue-run: job {job_name}: {_route_refusal}", file=sys.stderr)
-            return 2
+            return 3
         # The machinery-chosen form's channel read is its pool's own:
         # load_face excludes every non-OK verdict, channel convictions included.
     _repeat_verdict = None

@@ -202,6 +202,7 @@ local_modes = _load_runner_leaf("local_modes")
 local_venue_legs = _load_runner_leaf("local_venue_legs")
 routecheck = _load_runner_leaf("routecheck")
 entry_dispatch = _load_runner_leaf("entry_dispatch")
+rehome = _load_runner_leaf("rehome")
 JOBS = REPO / "adapters" / "local" / "jobs"
 COLAB_JOBS = REPO / "adapters" / "colab" / "jobs"
 
@@ -350,12 +351,47 @@ def main() -> int:
     """The unified dispatcher: classify the invocation
     (sync/runner/entry_dispatch.py) and hand it, untouched,
     to its kind's main — the local body below, or the
-    runner package's main for the Colab kind."""
+    runner package's main for the Colab kind. A placement
+    refusal (exit 3) earns the cross-kind re-home: the
+    job's own kind validated nothing at fire time, so a
+    portable, unbound job re-fires on the other kind in
+    the same movement (sync/runner/rehome.py)."""
     try:
         kind = entry_dispatch.classify(sys.argv[1:], _dispatch_seams())
     except entry_dispatch.VenueIndeterminate as exc:
         return _fail(f"venue-indeterminate: {exc}")
-    return _local_main() if kind == "local" else colab_main()
+    rc = _local_main() if kind == "local" else colab_main()
+    if rc == 3 and not os.environ.get("VENUE_REHOMED"):
+        return rehome.attempt(REPO, kind, sys.argv[1:], script_bytes=_rehome_script_bytes, seal_job=_rehome_seal)
+    return rc
+
+
+def _rehome_seal(scratch: str) -> int:
+    """Seal a re-homed local port through the entry's own
+    seal, evidenced as a re-home."""
+    return _seal_job(scratch, "cross-kind re-home")
+
+
+def _rehome_script_bytes(job: dict, home, from_kind: str) -> bytes | None:
+    """The job's payload script bytes for the port: a
+    plaintext beside the manifest, a sealed local job's
+    blob opened through the seal, or a Colab job's
+    uploaded run.sh."""
+    if from_kind == "local":
+        plain = home / job.get("script", "")
+        if plain.is_file():
+            return plain.read_bytes()
+        entry = manifest_shape.seal_entry_for(home.name, REPO)
+        if entry is None:
+            return None
+        opened = local_seal.open_for_dispatch(home.name, entry, job["script"], home, _seal_seams())
+        return opened.get("script_bytes")
+    for entry in job.get("uploads") or []:
+        if isinstance(entry, str) and Path(entry).name == "run.sh":
+            path = REPO / entry
+            if path.is_file():
+                return path.read_bytes()
+    return None
 
 
 def _failure_history(job_name: str) -> int:
@@ -615,7 +651,7 @@ def _local_main() -> int:
     else:
         acquired = lease.acquire_local(REPO, shape_id, caller=caller, hours=job.get("hours"))
     if acquired.get("action") not in ("created", "adopted"):
-        return _fail(f"local lease refused: {acquired.get('reason') or acquired.get('action')}")
+        return _fail(f"local lease refused: {acquired.get('reason') or acquired.get('action')}", 3)
     _pin_outcome = acquired.get("pin_outcome")
     if _pin_outcome and _pin_outcome.get("failed_over_to"):
         print(f"venue-run: pin {_pin_outcome['target']} refused on transport; re-placed on {_pin_outcome['failed_over_to']}", file=sys.stderr)
