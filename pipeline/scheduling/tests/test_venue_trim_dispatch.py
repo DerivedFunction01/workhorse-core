@@ -38,6 +38,8 @@ case "$STUB_MODE" in
   down)
     echo "stub launch error: transport refused" >&2
     exit 1 ;;
+  hang)
+    sleep 60 ;;
 esac
 """
 
@@ -70,7 +72,7 @@ class VenueTrimDispatchTests(unittest.TestCase):
         path.write_text(text)
         path.chmod(0o755)
 
-    def run_dispatch(self, mode):
+    def run_dispatch(self, mode, budget=None):
         env = dict(os.environ)
         env.update({
             "VENUE_TRIM_TARGETS": str(self.targets),
@@ -78,6 +80,8 @@ class VenueTrimDispatchTests(unittest.TestCase):
             "STUB_DIR": str(self.tmp),
             "STUB_MODE": mode,
         })
+        if budget is not None:
+            env["VENUE_TRIM_TARGET_BUDGET_S"] = str(budget)
         proc = subprocess.run(
             ["bash", str(self.script)], capture_output=True, text=True,
             env=env, timeout=60)
@@ -101,6 +105,13 @@ class VenueTrimDispatchTests(unittest.TestCase):
                       proc.stdout)
         self.assertIn("dispatch-output:", proc.stdout)
         self.assertIn("transport refused", proc.stdout)
+
+    def test_hung_launch_is_unmeasured_inside_its_budget(self):
+        proc, attempts = self.run_dispatch("hang", budget=3)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertEqual(attempts, 1)
+        self.assertIn("VENUE-TRIM-UNMEASURED venue=local-fixture",
+                      proc.stdout)
 
     def test_clean_launch_attempts_once(self):
         proc, attempts = self.run_dispatch("ok")

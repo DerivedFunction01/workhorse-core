@@ -17,6 +17,11 @@
 # transport window must not cost the whole hour), and a
 # launch that still fails prints the runner's own output
 # under the FAILED line, so the record names the cause.
+# Every target carries a priced budget across its launch
+# attempts, its wait, and its report reads: a venue whose
+# transport does not answer is skipped inside its price
+# and named VENUE-TRIM-UNMEASURED, so the run completes
+# inside its own bound with every leg accounted.
 #
 # Exit codes: 0 = both venues trimmed and at cap;
 # 3 = partial (a venue unreachable, unreported, or its
@@ -58,6 +63,14 @@ fi
 
 partial=0
 
+# The per-target budget, in seconds (env-overridable for
+# specimens). Priced from the measured faces: a healthy
+# on-venue pass takes seconds and a loaded birth leg
+# minutes, so 600 carries a live target whole; two dead
+# targets at full price still complete inside the job's
+# 1800s bound.
+TARGET_BUDGET_S="${VENUE_TRIM_TARGET_BUDGET_S:-600}"
+
 dispatch() {
   # $1 = runner job, $2 = ssh port, $3 = venue label.
   # The launch is attempted twice, 30s apart: a launch
@@ -68,11 +81,29 @@ dispatch() {
   # failure prints the runner's own output under the
   # FAILED line — a failure with no cause in the record
   # is the evidence gap this form exists to close.
-  local out run_id report attempt
+  local out run_id report attempt deadline remaining rc
+  local job_name="$1" venue_label="$3"
+  deadline=$((SECONDS + TARGET_BUDGET_S))
+  unmeasured() {
+    echo "VENUE-TRIM-UNMEASURED venue=$venue_label job=$job_name"
+    partial=3
+  }
   out=""
   for attempt in 1 2; do
-    if out="$("$VENUE_RUN" "$1" --detach 2>&1)"; then
+    remaining=$((deadline - SECONDS))
+    if [ "$remaining" -le 0 ]; then
+      unmeasured
+      return
+    fi
+    out="$(timeout --kill-after=15 "${remaining}s" \
+      "$VENUE_RUN" "$1" --detach 2>&1)"
+    rc=$?
+    if [ "$rc" = 0 ]; then
       break
+    fi
+    if [ "$rc" = 124 ]; then
+      unmeasured
+      return
     fi
     [ "$attempt" = 1 ] && sleep "${VENUE_TRIM_RETRY_PAUSE:-30}"
   done
@@ -84,7 +115,19 @@ dispatch() {
     partial=3
     return
   fi
-  "$VENUE_RUN" --wait "$run_id" --max=1500 >/dev/null 2>&1 || true
+  remaining=$((deadline - SECONDS))
+  if [ "$remaining" -le 0 ]; then
+    unmeasured
+    return
+  fi
+  timeout --kill-after=15 "$((remaining + 30))s" \
+    "$VENUE_RUN" --wait "$run_id" --max="$remaining" \
+    >/dev/null 2>&1 || true
+  remaining=$((deadline - SECONDS))
+  if [ "$remaining" -le 0 ]; then
+    unmeasured
+    return
+  fi
   report=""
   for attempt in 1 2; do
     report="$(ssh -p "$2" -i "$SSH_IDENTITY" \
