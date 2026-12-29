@@ -391,6 +391,19 @@ def test_records_db_backend_parity(tmp_path, monkeypatch):
     assert plain is not None
 
 
+def test_terminal_face_reads_the_stamps_not_state_alone(tmp_path):
+    # A disposition can stamp the terminal facts
+    # without moving the state; the face test reads both.
+    records = _load_records(
+        "runner_face_current", tmp_path / "faceroot",
+        RUNNER / "records.py")
+    assert records.is_terminal_face({"state": "failed"})
+    assert records.is_terminal_face(
+        {"state": "starting", "finished_at": "2026-01-01T00:00:00Z"})
+    assert not records.is_terminal_face({"state": "starting"})
+    assert not records.is_terminal_face({"state": "running"})
+
+
 def test_records_wrapper_parity(tmp_path, monkeypatch):
     # File-form parity: the current layer pinned to
     # the file backend against the pristine module.

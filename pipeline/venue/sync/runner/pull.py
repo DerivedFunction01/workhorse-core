@@ -11,7 +11,7 @@ import time
 from datetime import datetime, timezone
 
 from .foundation import JOBS, REPO, colab, epoch, now, transfer
-from .records import TERMINAL_STATES, _pass_records, mark_terminal, register_terminal_hook, save_collector_evidence, save_record
+from .records import _pass_records, is_terminal_face, mark_terminal, register_terminal_hook, save_collector_evidence, save_record
 from .results_form import results_route
 
 
@@ -307,7 +307,7 @@ def flag_contended_misplaced(rec: dict, session: str, misplaced: list) -> None:
             start = epoch(other.get("started_at"))
             if start is None:
                 continue
-            if other.get("state") in TERMINAL_STATES:
+            if is_terminal_face(other):
                 # A terminal run's window is closed: it ends at
                 # its evidence — finished_at, else the freshest
                 # collector evidence, else its start — never at
@@ -315,7 +315,10 @@ def flag_contended_misplaced(rec: dict, session: str, misplaced: list) -> None:
                 # first attempt (failed, no finished_at stamped)
                 # refuse its re-run's fresh outputs as contended
                 # over an hour after the dead run's last evidence
-                # (Lane 10A specimen).
+                # (Lane 10A specimen). The face test, not the
+                # state alone: a disposition-stamped write-off
+                # can carry finished_at with its state unmoved,
+                # and its window is closed on the same terms.
                 end = epoch(other.get("finished_at")) or epoch(other.get("last_evidence_at")) or epoch(other.get("collector_at")) or start
             else:
                 end = now_epoch
@@ -648,7 +651,7 @@ def _reoffer_contended(terminal_rec: dict) -> None:
     if not session or terminal_rec.get("venue") == "local":
         return
     for sibling in _session_records(session, terminal_rec.get("run_id")):
-        if sibling.get("state") not in TERMINAL_STATES:
+        if not is_terminal_face(sibling):
             continue
         entries = sibling.get("misplaced_outputs") or []
         if any(e.get("contended") and not e.get("collected") for e in entries):

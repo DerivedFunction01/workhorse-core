@@ -45,6 +45,16 @@ sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 
+def is_terminal_face(rec: dict) -> bool:
+    """A record's terminal face: its state is terminal,
+    or it carries finished_at. A disposition can stamp
+    the terminal facts (finished_at, error, a verdict)
+    without moving the state; readers take the face,
+    not the state field alone."""
+    return rec.get("state") in TERMINAL_STATES or bool(
+        rec.get("finished_at"))
+
+
 def _db_backend() -> bool:
     """True when the backend flag selects the database
     store (records_store.backend): the records layer's
