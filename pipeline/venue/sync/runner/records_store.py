@@ -337,8 +337,27 @@ def _assemble(row, children, lists, residue):
 class Store:
     """The run-record store over one SQLite database."""
 
-    def __init__(self, db_path):
+    def __init__(self, db_path, *, lock_attempts=5,
+                 lock_delay_s=0.3):
         self.db_path = Path(db_path)
+        self._lock_attempts = lock_attempts
+        self._lock_delay_s = lock_delay_s
+
+    def _mutate(self, attempt_fn):
+        """Run one mutation, retrying a locked database on
+        a fresh connection per attempt, doubling delay:
+        only a lock outlasting the attempts raises."""
+        delay = self._lock_delay_s
+        for attempt in range(self._lock_attempts):
+            try:
+                return attempt_fn()
+            except sqlite3.OperationalError as exc:
+                if "locked" not in str(exc).lower() \
+                        or attempt == self._lock_attempts - 1:
+                    raise
+                if delay:
+                    time.sleep(delay)
+                delay *= 2
 
     def ping(self) -> bool:
         """True when the store opens and answers."""
@@ -438,15 +457,17 @@ class Store:
         """Upsert one record and, when an event is given,
         append it to the outbox in the same transaction;
         returns the outbox seq, else None."""
-        conn = connect(self.db_path)
-        try:
-            with _tx(conn):
-                self._write(conn, rec)
-                seq = _outbox_insert(conn, event) \
-                    if event is not None else None
-            return seq
-        finally:
-            conn.close()
+        def _attempt():
+            conn = connect(self.db_path)
+            try:
+                with _tx(conn):
+                    self._write(conn, rec)
+                    seq = _outbox_insert(conn, event) \
+                        if event is not None else None
+                return seq
+            finally:
+                conn.close()
+        return self._mutate(_attempt)
 
     def read(self, run_id):
         """The assembled record for run_id, or None."""
@@ -589,25 +610,29 @@ class Store:
         """Insert rec only when no row stands under its
         run_id (the claim's storage form); True when the
         record landed, False when the id is taken."""
-        conn = connect(self.db_path)
-        try:
-            with _tx(conn):
-                if self._fetch(conn, rec["run_id"]) is not None:
-                    return False
-                self._write(conn, rec, guard=False)
-            return True
-        finally:
-            conn.close()
+        def _attempt():
+            conn = connect(self.db_path)
+            try:
+                with _tx(conn):
+                    if self._fetch(conn, rec["run_id"]) is not None:
+                        return False
+                    self._write(conn, rec, guard=False)
+                return True
+            finally:
+                conn.close()
+        return self._mutate(_attempt)
 
     def append_outbox(self, event):
         """Append one event to the outbox alone; returns
         its seq (the terminal-event emission's form)."""
-        conn = connect(self.db_path)
-        try:
-            with _tx(conn):
-                return _outbox_insert(conn, event)
-        finally:
-            conn.close()
+        def _attempt():
+            conn = connect(self.db_path)
+            try:
+                with _tx(conn):
+                    return _outbox_insert(conn, event)
+            finally:
+                conn.close()
+        return self._mutate(_attempt)
 
     def share_census(self, target=None, session=None,
                      exclude_run_id=None):

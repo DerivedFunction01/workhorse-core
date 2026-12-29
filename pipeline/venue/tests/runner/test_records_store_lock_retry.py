@@ -1,0 +1,113 @@
+"""The store's lock retry: a mutation under a held
+write lock lands when the holder closes, on a fresh
+connection per attempt; only a lock outlasting the
+attempts raises."""
+
+import sys
+import threading
+import types
+from datetime import datetime
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent.parent
+RUNNER = REPO / "sync" / "runner"
+sys.path.insert(0, str(REPO / "tests" / "fixtures"))
+from module_loader import load_module  # noqa: E402
+
+STARTED = "2026-12-08T11:00:00+00:00"
+_PKG_SEQ = [0]
+
+
+def _epoch(value):
+    try:
+        return datetime.fromisoformat(str(value)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def _load_store(root):
+    """One stub package rooted at root, its records_store
+    module loaded from the worktree."""
+    _PKG_SEQ[0] += 1
+    pkg_name = f"records_lock_unit_{_PKG_SEQ[0]}"
+    package = types.ModuleType(pkg_name)
+    package.__path__ = [str(RUNNER)]
+    sys.modules[pkg_name] = package
+    foundation = types.ModuleType(f"{pkg_name}.foundation")
+    foundation.REPO = root
+    foundation.RUNS = root / "runs"
+    foundation.RUNS.mkdir(parents=True, exist_ok=True)
+    foundation.VENUE = "test-venue"
+    foundation.now = lambda: STARTED
+    foundation.epoch = _epoch
+    foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
+    sys.modules[f"{pkg_name}.foundation"] = foundation
+    for name in ("records_face", "records_shards", "records_history", "records_store"):
+        load_module(f"{pkg_name}.{name}", RUNNER / f"{name}.py", register=True)
+    return sys.modules[f"{pkg_name}.records_store"]
+
+
+def _rec(run_id="run-lock-1", state="running"):
+    return {"run_id": run_id, "job": "lock-specimen", "caller": "alpha",
+            "state": state, "started_at": STARTED}
+
+
+def _short_connect(mod, attempts):
+    real = mod.connect
+
+    def connect(db_path, **kw):
+        attempts.append(1)
+        return real(db_path, busy_timeout_ms=50)
+
+    return connect
+
+
+def test_terminal_write_lands_after_the_holder_closes(tmp_path, monkeypatch):
+    mod = _load_store(tmp_path)
+    db = tmp_path / "runs.db"
+    store = mod.Store(db, lock_attempts=8, lock_delay_s=0)
+    store.append_with_outbox(_rec())
+    holder = mod.connect(db)
+    holder.execute("BEGIN IMMEDIATE")
+    attempts = []
+    monkeypatch.setattr(mod, "connect", _short_connect(mod, attempts))
+    outcome = {}
+
+    def save():
+        try:
+            outcome["seq"] = store.append_with_outbox(
+                _rec(state="complete"), event={"kind": "terminal"})
+        except Exception as exc:  # noqa: BLE001 - the specimen reads it
+            outcome["error"] = exc
+
+    thread = threading.Thread(target=save)
+    thread.start()
+    while len(attempts) < 3 and thread.is_alive():
+        thread.join(0.05)
+    holder.execute("COMMIT")
+    holder.close()
+    thread.join(10)
+    assert "error" not in outcome
+    assert store.read("run-lock-1")["state"] == "complete"
+    assert len(attempts) >= 3
+
+
+def test_a_lock_outlasting_the_attempts_raises(tmp_path, monkeypatch):
+    mod = _load_store(tmp_path)
+    db = tmp_path / "runs.db"
+    store = mod.Store(db, lock_attempts=3, lock_delay_s=0)
+    store.append_with_outbox(_rec())
+    holder = mod.connect(db)
+    holder.execute("BEGIN IMMEDIATE")
+    attempts = []
+    monkeypatch.setattr(mod, "connect", _short_connect(mod, attempts))
+    try:
+        store.append_with_outbox(_rec(state="complete"))
+        raised = None
+    except Exception as exc:  # noqa: BLE001 - the specimen reads it
+        raised = exc
+    finally:
+        holder.execute("ROLLBACK")
+        holder.close()
+    assert raised is not None and "locked" in str(raised).lower()
+    assert len(attempts) == 3
