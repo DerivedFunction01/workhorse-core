@@ -139,19 +139,13 @@ def caller_claim_error(repo: Path, flag: str | None = None, env: str | None = No
 
 
 def register_caller(repo: Path, caller, programme=None) -> dict:
-    """Register one thread caller in the local registry — the
-    self-serve route's write verb (owner ruling, 2026-12-27):
-    any thread registers its own caller through the venue
-    route; registration is machinery, never a seat-held gate
-    or a wait. The caller base must carry the caller-name
-    shape (a lane suffix is a claim form, not a registration);
-    the programme defaults to the caller itself. Idempotent:
-    an already-registered caller reports its standing entry,
-    and its programme moves only when a different one is
-    named. The write preserves every other registry key and
-    lands atomically (a sibling staging file, renamed over).
-    A machinery caller needs no registration and writes
-    nothing."""
+    """Register one thread caller in the local registry —
+    the self-serve route's write verb: any thread registers
+    its own caller through the venue route; registration is
+    machinery, never a seat-held gate. The caller base must
+    carry the caller-name shape; the programme defaults to
+    the caller itself. Idempotent, preserving every other
+    registry key; a machinery caller writes nothing."""
     if not isinstance(caller, str) or not _CALLER_PART.fullmatch(caller or ""):
         raise ValueError(
             f"caller {caller!r} does not carry the caller-name shape ([a-z0-9][a-z0-9-]*)"
@@ -181,10 +175,8 @@ def register_caller(repo: Path, caller, programme=None) -> dict:
         listed = [*listed, caller]
     raw = {**raw, "callers": listed,
            "programmes": {**declared, caller: programme}}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    staging = path.with_name(path.name + ".staging")
-    staging.write_text(json.dumps(raw, indent=2) + "\n")
-    staging.replace(path)
+    foundation.staged_write(
+        path, (json.dumps(raw, indent=2) + "\n").encode())
     return {"action": "caller-registered", "caller": caller,
             "programme": programme, "already": already}
 

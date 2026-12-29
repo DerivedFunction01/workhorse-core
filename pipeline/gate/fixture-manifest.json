@@ -601,8 +601,8 @@
    "lines": 77
   },
   "pipeline/venue/tests/fixtures/repo_fixture.py": {
-   "bytes": 11851,
-   "lines": 248
+   "bytes": 12071,
+   "lines": 253
   },
   "pipeline/venue/tests/fixtures/stub_lease_bin.py": {
    "bytes": 11000,

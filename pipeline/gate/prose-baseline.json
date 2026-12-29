@@ -2851,7 +2851,7 @@
   "module": 58
  },
  "pipeline/venue/sync/runner/dispatch.py": {
-  "comment": 15,
+  "comment": 10,
   "module": 10
  },
  "pipeline/venue/sync/runner/driver_face.py": {

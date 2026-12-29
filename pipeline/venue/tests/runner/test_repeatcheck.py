@@ -18,12 +18,12 @@ script, and run name in this file is fictional.
 
 import json
 import sys
-import tempfile
 import types
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+import testsupport
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
@@ -51,7 +51,7 @@ def _load_rc():
     foundation = types.ModuleType("runner_rc_unit.foundation")
     foundation.REPO = REPO
     foundation.RUNS = REPO / "results" / "runs"
-    foundation.RUNS_DB = Path(tempfile.mkdtemp(prefix="runner-rc-unit-")) / "runs.db"
+    foundation.RUNS_DB = testsupport.scratch_dir(prefix="runner-rc-unit-") / "runs.db"
     foundation.VENUE = "colab"
     foundation.PLATFORM_ARGV = REPO.parent / "platform" / "argv.py"
     foundation.now = lambda: datetime.now(timezone.utc).isoformat()
@@ -297,12 +297,8 @@ def test_unclassed_record_that_never_launched_never_convicts(tmp_path):
 
 
 def test_stop_kill_terminalizations_never_convict(tmp_path):
-    """The w22 shape: records terminalized by a stop
-    act carry the operator_stop stamp and the settle's
-    143, under a stamped ran-red class — the channel's
-    own kills, never the job's executed failures.
-    Three of them at one signature would convict at
-    the total threshold if they counted."""
+    """Stop-kill terminalizations (the operator_stop
+    stamp, exit 143) never count as executed failures."""
     records = []
     for i in range(3):
         rec = _rec(
