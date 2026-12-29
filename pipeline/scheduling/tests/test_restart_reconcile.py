@@ -1,5 +1,6 @@
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -519,3 +520,162 @@ class ScanCacheTests(unittest.TestCase):
         full_open, full_closed = restart_reconcile.scan_fired(db)
         self.assertEqual(full_open, [])
         self.assertEqual(full_closed, second_closed)
+
+
+def make_runs_db(path, rows):
+    """A fixture runs.db with the columns the reconcile
+    reads; rows are (run_id, job, caller, session, state,
+    started_at, collector_at, last_evidence_at)."""
+    con = sqlite3.connect(path)
+    try:
+        con.execute(
+            "CREATE TABLE runs (run_id TEXT, job TEXT,"
+            " caller TEXT, session TEXT, state TEXT,"
+            " started_at TEXT, collector_at TEXT,"
+            " last_evidence_at TEXT)")
+        con.executemany(
+            "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?)", rows)
+        con.commit()
+    finally:
+        con.close()
+
+
+def db_row(run_id, caller="prog-main", state="polling",
+           started=None, collector=None, evidence=None):
+    return (run_id, "job-" + run_id, caller, "sess-1", state,
+            (started or NOW - timedelta(hours=3)).isoformat(),
+            collector.isoformat() if collector else None,
+            evidence.isoformat() if evidence else None)
+
+
+MTIME_OLD = 1_600_000_000_000_000_000
+MTIME_NEW = 1_600_000_100_000_000_000
+
+
+class StoreSourceTests(unittest.TestCase):
+    """The store-aware run-record source: the SQLite runs
+    store beside the runs directory is the population while
+    it is the fresher source; a fresher directory (the
+    file-backend form) puts the pass back on the files."""
+
+    def _env_with_db(self, rows):
+        env = Env(self)
+        env.db = os.path.join(env.tmp.name, "runs.db")
+        make_runs_db(env.db, rows)
+        return env
+
+    def _freshness(self, env, dir_ns, db_ns):
+        os.utime(env.runs, ns=(dir_ns, dir_ns))
+        os.utime(env.db, ns=(db_ns, db_ns))
+
+    def test_db_source_reports_record_the_files_lack(self):
+        env = self._env_with_db([
+            db_row("r-db", evidence=NOW - timedelta(hours=2))])
+        env.seed_boot(BOOT_A)
+        # an equally stale file record the store does not
+        # hold: the db path must not see it
+        env.put(record("r-file",
+                       evidence=NOW - timedelta(hours=2)))
+        self._freshness(env, MTIME_OLD, MTIME_NEW)
+        lines = env.run()
+        self.assertTrue(any("ORPHANS" in l for l in lines))
+        detail = env.outbox.planted[0]["detail"]
+        self.assertEqual(
+            [i["run_id"] for i in detail["items"]], ["r-db"])
+        # the db path keeps no scan cache
+        self.assertFalse(os.path.exists(os.path.join(
+            env.tmp.name, restart_reconcile.SCAN_CACHE_NAME)))
+
+    def test_fresher_directory_restores_the_file_source(self):
+        env = self._env_with_db([
+            db_row("r-db", evidence=NOW - timedelta(hours=2))])
+        env.seed_boot(BOOT_A)
+        env.put(record("r-file",
+                       evidence=NOW - timedelta(hours=2)))
+        self._freshness(env, MTIME_NEW, MTIME_OLD)
+        lines = env.run()
+        self.assertTrue(any("ORPHANS" in l for l in lines))
+        detail = env.outbox.planted[0]["detail"]
+        self.assertEqual(
+            [i["run_id"] for i in detail["items"]], ["r-file"])
+
+    def test_db_evidence_prefers_collector_then_evidence_then_start(self):
+        env = self._env_with_db([
+            # a fresh collector stamp over stale evidence keys
+            db_row("r-coll",
+                   collector=NOW - timedelta(minutes=4),
+                   evidence=NOW - timedelta(hours=2)),
+            # no collector stamp: last_evidence_at keys it
+            db_row("r-evid",
+                   evidence=NOW - timedelta(minutes=4)),
+            # neither stamp: started_at keys it
+            db_row("r-start",
+                   started=NOW - timedelta(minutes=4)),
+        ])
+        self._freshness(env, MTIME_OLD, MTIME_NEW)
+        records, unreadable = restart_reconcile.scan_records_store(
+            env.runs)
+        self.assertEqual(unreadable, 0)
+        evidence = {r["run_id"]: r["evidence"] for r in records}
+        self.assertEqual(
+            evidence["r-coll"], NOW - timedelta(minutes=4))
+        self.assertEqual(
+            evidence["r-evid"], NOW - timedelta(minutes=4))
+        self.assertEqual(
+            evidence["r-start"], NOW - timedelta(minutes=4))
+
+
+class FiredStoreReplacementTests(unittest.TestCase):
+    """The fired cache's high-water mark presumes one ledger
+    forever. A replaced store restarts its ids below the
+    mark: the cache is discarded and rebuilt from a full
+    read, and the old store's open pairs never judge or
+    mark in the new store's passes."""
+
+    def _poisoned_cache(self, env):
+        cache = {
+            "last_id": 10 ** 9,
+            "open": {"ghost-job\x00" + DUE.isoformat(): {
+                "started": (NOW - timedelta(hours=3)).isoformat(),
+                "timeout_secs": 120}},
+            "closed": [],
+        }
+        with open(os.path.join(
+                env.tmp.name,
+                restart_reconcile.FIRED_CACHE_NAME),
+                "w", encoding="utf-8") as fh:
+            json.dump(cache, fh)
+
+    def test_id_regression_rebuilds_and_sees_the_live_open_pair(self):
+        env = FiredEnv(self)
+        fired(env.ledger, "daily-job", DUE,
+              NOW - timedelta(minutes=5))
+        self._poisoned_cache(env)
+        db = os.path.join(env.ledger_dir, "scheduler.db")
+        cache = restart_reconcile._load_cache(
+            env.tmp.name, restart_reconcile.FIRED_CACHE_NAME)
+        open_records, _closed = restart_reconcile.scan_fired(
+            db, cache)
+        self.assertEqual(
+            [r["job_id"] for r in open_records], ["daily-job"])
+        con = sqlite3.connect(db)
+        try:
+            max_id = con.execute(
+                "SELECT MAX(id) FROM events").fetchone()[0]
+        finally:
+            con.close()
+        self.assertEqual(cache["last_id"], max_id)
+        self.assertNotIn("ghost-job", json.dumps(cache["open"]))
+
+    def test_replaced_store_ghost_is_never_marked(self):
+        env = FiredEnv(self)
+        env.seed_boot(BOOT_A)
+        fired(env.ledger, "daily-job", DUE,
+              NOW - timedelta(minutes=5))
+        self._poisoned_cache(env)
+        # the ghost stands past its budget in the old store's
+        # cache; the live pair is within its budget — a cured
+        # pass judges nothing and marks nothing
+        self.assertEqual(env.run(), [])
+        self.assertEqual(env.interrupted(), [])
+        self.assertEqual(env.outbox.planted, [])

@@ -11,8 +11,8 @@ chat); this job is the reconciliation leg that names the damage.
 
 Each pass:
 
-- reads the Colab runner's run records (plain JSON; the read
-  needs no credential) — state, caller, session, and the
+- reads the Colab runner's run records (the read needs no
+  credential) — state, caller, session, and the
   collector heartbeat: collector_at once the runner stamps
   it, last_evidence_at before that. Evidence freshness is
   attendance: a non-terminal record whose heartbeat has
@@ -49,7 +49,17 @@ never be written twice. The sweep marks and surfaces only;
 the owed work is the owning thread's to re-drive or write
 off, never this job's.
 
-Both scans are incremental. The run-record scan keeps a
+The run-record source is store-aware. The runner's live
+store is the SQLite runs database beside the runs directory:
+when it exists and the runs directory has not been written
+since the database was, the pass reads the summaries from
+the database in one query and keeps no cache for them — a
+file-backend writer (the soak rollback form) touches the
+directory on every birth, so a directory fresher than the
+database means the per-run JSON files are the current
+population, and the file scan below is the source. An
+unreadable database, or one with no runs table, falls back
+to the file scan the same way. The file scan keeps a
 per-file cache (fingerprint: mtime_ns + size) in the job's
 state dir: an unchanged file's parsed summary is reused, so
 a steady-state pass stats the population instead of parsing
@@ -57,9 +67,13 @@ it — the population is append-mostly and terminal records
 never change again. The fired scan keeps a ledger high-water
 mark (the AUTOINCREMENT event id) plus the derived open and
 closed pair sets: a pass reads only the events appended
-since the last pass. A missing or unreadable cache rebuilds
-from a full scan; the caches are derived state, never a
-source of truth, and re-processing a delta is idempotent.
+since the last pass. The mark presumes one ledger forever;
+when the ledger's greatest event id stands below the cached
+mark, the store was replaced (a fresh start restarts its
+ids), the cache is discarded, and the scan rebuilds from a
+full read. A missing or unreadable cache rebuilds from a
+full scan; the caches are derived state, never a source of
+truth, and re-processing a delta is idempotent.
 
 Delivery: one addressed ping per affected owning thread is
 planted in the scheduler outbox (body
@@ -307,6 +321,50 @@ def scan_records(runs_dir, cache=None):
     return records, unreadable
 
 
+_RUNS_COLUMNS = ("run_id", "job", "caller", "session", "state",
+                 "started_at", "collector_at", "last_evidence_at")
+
+
+def scan_records_store(runs_dir):
+    """(records, unreadable_count) from the runner's SQLite
+    run-record store, or None when the store is not the live
+    source for runs_dir. The store is live when a runs.db
+    exists beside the runs directory and the directory has
+    not been written since the database was (a file-backend
+    writer touches the directory on every birth, so a fresher
+    directory names the file population as current). A store
+    that cannot be read, or has no runs table, is also None:
+    the caller falls back to the file scan — the store's
+    absence is never a pass failure. Rows map through the
+    same _record_summary shape as file records, so the one
+    evidence rule serves both sources."""
+    db_path = os.path.join(os.path.dirname(runs_dir), "runs.db")
+    try:
+        if os.stat(runs_dir).st_mtime_ns \
+                > os.stat(db_path).st_mtime_ns:
+            return None
+    except OSError:
+        return None
+    try:
+        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            rows = con.execute("SELECT " + ", ".join(
+                _RUNS_COLUMNS) + " FROM runs").fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return None
+    records = []
+    for row in rows:
+        raw = dict(zip(_RUNS_COLUMNS, row))
+        if not raw["run_id"]:
+            continue
+        record = dict(_record_summary(raw))
+        record["evidence"] = parse_ts(record["evidence"])
+        records.append(record)
+    return records, 0
+
+
 FIRED_KINDS = "('run_started', 'run', 'interrupted')"
 
 
@@ -338,7 +396,12 @@ def scan_fired(db_path, cache=None):
     the whole fired history instead), and the closed set
     is pruned to pairs whose start is still in the map —
     a closed pair is consulted only in the pass that
-    folds its terminal event."""
+    folds its terminal event. The mark presumes one ledger
+    forever: when the ledger's greatest event id stands
+    below the cached mark, the store was replaced, so the
+    cache is discarded and the scan rebuilds from a full
+    read — otherwise every delta read stands empty and the
+    cache's open pairs ride on as unclosable ghosts."""
     if not os.path.exists(db_path):
         return [], set()
     last_id = 0
@@ -356,6 +419,14 @@ def scan_fired(db_path, cache=None):
     try:
         con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
+            if cache is not None and last_id:
+                max_id = con.execute(
+                    "SELECT MAX(id) FROM events").fetchone()[0]
+                if max_id is None or last_id > max_id:
+                    # Store replaced under the cache: discard
+                    # it; the full scan below rebuilds.
+                    last_id = 0
+                    started, closed = {}, set()
             if last_id:
                 # The delta path rides the rowid range: the
                 # events past the high-water mark are a few
@@ -521,9 +592,13 @@ def run(runs_dir=RUNS_DIR, state_path=STATE_PATH,
         boot_id = read_boot_id()
     if boot_time is None:
         boot_time = read_boot_time()
-    scan_cache = _load_cache(state_dir, SCAN_CACHE_NAME)
-    records, unreadable = scan_records(runs_dir, scan_cache)
-    _save_cache(state_dir, SCAN_CACHE_NAME, scan_cache)
+    scanned = scan_records_store(runs_dir)
+    if scanned is not None:
+        records, unreadable = scanned
+    else:
+        scan_cache = _load_cache(state_dir, SCAN_CACHE_NAME)
+        records, unreadable = scan_records(runs_dir, scan_cache)
+        _save_cache(state_dir, SCAN_CACHE_NAME, scan_cache)
     by_id = {r["run_id"]: r for r in records}
     fired_cache = _load_cache(state_dir, FIRED_CACHE_NAME)
     fired, fired_closed = scan_fired(ledger_db, fired_cache)
