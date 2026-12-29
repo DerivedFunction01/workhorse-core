@@ -9,12 +9,12 @@ The pins, against the scratch fixture repo:
    (ts, session, caller, seam);
 2. an adoption first verifies its target's transport
    (the bind-probe analog): a transport that does not
-   answer refuses the adoption with the failure named
-   and journals nothing; a live one proceeds;
-3. a target pin (target_id) binds exactly the named
-   target — its session, its record stamp — and an
-   unknown pin refuses pin-unavailable, creating and
-   journaling nothing.
+   answer refuses the adoption, named; a live one proceeds;
+3. a target pin (target_id) is a preference: an unknown
+   pin refuses pin-unavailable, journaling nothing; a
+   known pin refused on transport fails over like an
+   unpinned acquire, its outcome on the result; only a
+   binding pin holds its refusal.
 """
 
 import json
@@ -205,11 +205,25 @@ def test_unpinned_refusal_stands_when_no_target_validates(repo, tmp_path, monkey
     assert [c["seam"] for c in _claims(var)] == ["acquire", "acquire"]
 
 
-def test_pinned_refusal_does_not_fail_over(repo, tmp_path, monkeypatch):
+def test_pinned_refusal_fails_over_with_the_pin_face(repo, tmp_path, monkeypatch):
     var = _var(tmp_path, monkeypatch)
     _bound_config(repo)
     assert lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW)["action"] == "created"
     _transport_by_host(monkeypatch, {"b.invalid"})
     out = lease.acquire_local(repo, "local", caller="beta", now_dt=NOW, target_id="machine-a")
+    assert out["action"] == "created"
+    assert out["record"]["session"] == "local-b"
+    assert out["pin_outcome"] == {"target": "machine-a", "outcome": "refused-transport",
+                                  "failed_over_to": "machine-b"}
+
+
+def test_binding_pin_holds_its_refusal(repo, tmp_path, monkeypatch):
+    var = _var(tmp_path, monkeypatch)
+    _bound_config(repo)
+    assert lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW)["action"] == "created"
+    _transport_by_host(monkeypatch, {"b.invalid"})
+    out = lease.acquire_local(repo, "local", caller="beta", now_dt=NOW, target_id="machine-a",
+                              pin_binding=True)
     assert out["action"] == "refused-transport"
+    assert out["pin_outcome"]["binding"] is True
     assert lease.load_record(repo, "local-b") is None

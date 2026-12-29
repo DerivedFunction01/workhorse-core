@@ -611,11 +611,14 @@ def _local_main() -> int:
         # its shape's own history.
         shape_id = resume_rec.get("shape") or shape_id
     if target_pin is not None:
-        acquired = lease.acquire_local(REPO, shape_id, caller=caller, hours=job.get("hours"), target_id=target_pin)
+        acquired = lease.acquire_local(REPO, shape_id, caller=caller, hours=job.get("hours"), target_id=target_pin, pin_binding=isinstance(job.get("venue_binding"), dict) and bool(job["venue_binding"].get("reason")))
     else:
         acquired = lease.acquire_local(REPO, shape_id, caller=caller, hours=job.get("hours"))
     if acquired.get("action") not in ("created", "adopted"):
         return _fail(f"local lease refused: {acquired.get('reason') or acquired.get('action')}")
+    _pin_outcome = acquired.get("pin_outcome")
+    if _pin_outcome and _pin_outcome.get("failed_over_to"):
+        print(f"venue-run: pin {_pin_outcome['target']} refused on transport; re-placed on {_pin_outcome['failed_over_to']}", file=sys.stderr)
     session = acquired["record"]["session"]
     target = _record_target(resume_rec) if resume_rec is not None else None
     if target is None:

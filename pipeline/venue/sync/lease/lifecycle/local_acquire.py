@@ -129,27 +129,27 @@ def _failover_attempt(repo: Path, shape: dict, shape_id: str, cand_id: str, cand
     return _acquire_on_target(repo, shape, shape_id, cand_id, cand, caller, hours, now)
 
 
-def acquire_local(repo: Path, shape_id: str, caller: str | None = None, hours: float | None = None, now_dt: datetime | None = None, target_id: str | None = None) -> dict:
+def acquire_local(repo: Path, shape_id: str, caller: str | None = None, hours: float | None = None, now_dt: datetime | None = None, target_id: str | None = None, pin_binding: bool = False) -> dict:
     """Register (or adopt) a lease on the local venue for one
     caller and shape. Mirrors the home acquire's result shape:
     {"action": "created"|"adopted", "record"} on success, a
     refusal dict otherwise.
 
-    A target pin (target_id — the dispatch's --target,
-    census 1.6/5.2) binds exactly the named target: an
-    unknown pin refuses pin-unavailable here, as at the
-    dispatch's own pre-birth check, and is never silently
-    substituted with the shape's binding. A pin never
-    fails over.
+    A target pin (target_id — the dispatch's --target) is a
+    preference, not a lock: an unknown pin refuses
+    pin-unavailable here, as at the dispatch's own pre-birth
+    check, never silently substituted; a known pin whose
+    target refuses on transport fails over exactly as an
+    unpinned acquire does, the result carrying the pin's
+    face (pin_outcome). Only a binding pin holds.
 
-    An unpinned acquire whose bound target's standing
-    registration is refused on transport fails over in the
-    same call: the remaining configured targets are priced
-    in config order and the first that validates — its
-    standing registration adopts, or it registers over an
-    answering transport — takes the lease. The bound
-    target's refusal stands only when no configured target
-    validates.
+    An acquire whose bound target's standing registration
+    is refused on transport fails over in the same call:
+    the remaining configured targets are priced in config
+    order and the first that validates — its standing
+    registration adopts, or it registers over an answering
+    transport — takes the lease. The refusal stands only
+    when no configured target validates.
 
     Both outcomes journal the caller's claim
     (core.callers.append_caller_claim, the Colab
@@ -186,12 +186,20 @@ def acquire_local(repo: Path, shape_id: str, caller: str | None = None, hours: f
             return {"action": "refused-target", "reason": f"shape {shape_id!r} binds no local target"}
     now = now_dt or datetime.now(timezone.utc)
     first = _acquire_on_target(repo, shape, shape_id, target_id, target, caller, hours, now)
-    if pinned or first["action"] != "refused-transport":
+    if first["action"] != "refused-transport" or (pinned and pin_binding):
+        if pinned and first["action"] == "refused-transport":
+            first["pin_outcome"] = {"target": target_id, "outcome": "refused-transport", "binding": True}
         return first
     for cand_id, cand in local_targets(repo).items():
         if cand_id == target_id:
             continue
         out = _failover_attempt(repo, shape, shape_id, cand_id, cand, caller, hours, now)
         if out is not None and out["action"] != "refused-transport":
+            if pinned:
+                out["pin_outcome"] = {"target": target_id, "outcome": "refused-transport",
+                                      "failed_over_to": cand_id}
             return out
+    if pinned:
+        first["pin_outcome"] = {"target": target_id, "outcome": "refused-transport",
+                                "failed_over_to": None}
     return first
