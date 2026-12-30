@@ -63,6 +63,27 @@ The split this leaf plans on:
   specimen is the defect this cures: a replacement
   fired minutes before a program hold the leg had
   no intake to read.
+- Re-placement is bounded and priced in time: a
+  frozen run prices at most REPLACEMENT_MAX_ATTEMPTS
+  fires across its whole life, and each attempt
+  after a successor stands the next one off by a
+  backoff that doubles per attempt from the
+  ephemeral write-off clock. The attempts ride the
+  leg's replacement state (an attempts list per run;
+  a legacy entry naming one successor reads as that
+  one attempt). A candidate at the bound plans
+  attempts-exhausted and is delivered to its owning
+  lane in the evidence-only form; a candidate inside
+  its backoff plans as such and fires when it lapses.
+  The bound prices the candidate's own chain only:
+  another live run of the same job is no bar —
+  parallel carriage is the fleet's normal form, and
+  the warm-run pins in the actuate suite are that
+  contract's standing form. The union-gate pile-up
+  (four re-placements of one frozen run in sixteen
+  minutes, each successor dying at transport) is
+  the specimen the bound and backoff cure: priced
+  in time, that stream cannot form.
 - Candidacy prices only a fresh evidence face
   (register C1): a run entry carrying Lane A's
   stamped face contract — evidence_sampled_at
@@ -89,6 +110,7 @@ it plans, and it posts the one measure ping.
 """
 
 import re
+from datetime import timedelta
 from pathlib import Path
 
 # The parse intent's home for this cluster is the
@@ -129,6 +151,13 @@ FACE_CLOCK_S = {
 FACE_CLOCK_DEFAULT_S = 900
 
 DISPOSITION_KINDS = ("hold", "adopted-carrier", "do-not-collect")
+
+# The re-placement bound and its backoff: at most
+# this many fires price against one frozen run, and
+# the wait before attempt n+1 doubles per attempt
+# from the ephemeral write-off clock (900 s).
+REPLACEMENT_MAX_ATTEMPTS = 3
+REPLACEMENT_BACKOFF_BASE_S = 900
 
 
 def _parse_stamp(raw):
@@ -231,6 +260,27 @@ def _exclusion_patterns(exclusions):
     return patterns
 
 
+def attempts_of(prior):
+    """The recorded replacement attempts of one
+    frozen run, oldest first: the state's attempts
+    list where it stands; a legacy entry naming one
+    successor (the pre-bound form) reads as that one
+    attempt, at its recorded stamp."""
+    if not isinstance(prior, dict):
+        return []
+    attempts = prior.get("attempts")
+    if isinstance(attempts, list):
+        return [a for a in attempts if isinstance(a, dict)]
+    if prior.get("successor_run_id"):
+        return [
+            {
+                "successor_run_id": prior["successor_run_id"],
+                "at": prior.get("at"),
+            }
+        ]
+    return []
+
+
 def plan_replacements(overview, state, exclusions=(),
                       dispositions=(), now=None):
     """The candidate runs of this overview — frozen on
@@ -250,10 +300,13 @@ def plan_replacements(overview, state, exclusions=(),
     the exclusion is consulted at the head of the
     plan, before any basis is read. A run under a
     disposition of record is planned disposition-held:
-    candidacy barred outright, no fire, no ping. The
-    candidate's record is left to terminalize on its
-    own clock either way — this leg never reaps, so
-    the wedged verdict's corroboration-gated reap
+    candidacy barred outright, no fire, no ping. A
+    candidate's recorded attempts price against it:
+    at the attempt bound it plans attempts-exhausted,
+    inside its backoff it plans with the lapse stamp.
+    The candidate's record is left to terminalize on
+    its own clock either way — this leg never reaps,
+    so the wedged verdict's corroboration-gated reap
     stays at venue_actuate's decision seam."""
     if now is None:
         now = _parse_stamp(overview.get("as_of"))
@@ -294,6 +347,9 @@ def plan_replacements(overview, state, exclusions=(),
                     "prior_successor": None,
                     "disposition": disposition,
                     "face": face,
+                    "attempts": 0,
+                    "attempts_exhausted": False,
+                    "backoff_until": None,
                 }
             )
             continue
@@ -314,11 +370,28 @@ def plan_replacements(overview, state, exclusions=(),
             corroboration = None
         prior = (state.get("replacements") or {}).get(run.get("run_id"))
         successor = prior.get("successor_run_id") if prior else None
+        attempts = attempts_of(prior)
+        attempt_count = len(attempts)
+        exhausted = attempt_count >= REPLACEMENT_MAX_ATTEMPTS
+        backoff_until = None
+        if attempts and now is not None and not exhausted:
+            last = _parse_stamp(attempts[-1].get("at"))
+            if last is not None:
+                wait_s = REPLACEMENT_BACKOFF_BASE_S * (
+                    2 ** (attempt_count - 1)
+                )
+                until = last + timedelta(seconds=wait_s)
+                if now < until:
+                    backoff_until = until.isoformat()
         planned.append(
             {
                 "run": run,
                 "basis": basis,
-                "fireable": corroboration is not None,
+                "fireable": (
+                    corroboration is not None
+                    and not exhausted
+                    and backoff_until is None
+                ),
                 "corroboration": corroboration,
                 "attendant": attendant,
                 "successor_standing": bool(
@@ -327,6 +400,9 @@ def plan_replacements(overview, state, exclusions=(),
                 "prior_successor": successor,
                 "disposition": None,
                 "face": face,
+                "attempts": attempt_count,
+                "attempts_exhausted": exhausted,
+                "backoff_until": backoff_until,
             }
         )
     return planned

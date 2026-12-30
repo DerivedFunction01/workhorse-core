@@ -667,6 +667,8 @@ def main(argv):
             "successor_run_id": None,
             "disposition": plan.get("disposition"),
             "face": plan.get("face"),
+            "attempts": plan.get("attempts"),
+            "backoff_until": plan.get("backoff_until"),
         }
         if plan.get("disposition") is not None:
             # Barred outright by the disposition of
@@ -684,6 +686,34 @@ def main(argv):
         elif not run.get("job") or not run.get("caller"):
             entry["status"] = "unfireable"
             entry["detail"] = "the frozen record names no job/caller"
+        elif plan.get("attempts_exhausted"):
+            # The attempt bound is spent: no fire ever
+            # prices against this run again. The pass
+            # record names the exhaustion and, in live
+            # mode, the run is delivered to its owning
+            # lane in the same coalesced form as an
+            # evidence-only measure — a standing item,
+            # never a stream.
+            entry["status"] = "attempts-exhausted"
+            entry["target_chat"] = resolve_owner(
+                run.get("caller"), owners
+            )
+            entry["ping_id"] = None
+            if live:
+                entry["ping_id"] = _replace.post_evidence_only(
+                    outbox, run, plan, entry["target_chat"],
+                    now, BODY_REF,
+                )
+        elif plan.get("backoff_until"):
+            # Inside the replacement backoff: the next
+            # attempt prices when the stamp lapses. No
+            # fire, no ping — the state is transient
+            # and self-clearing.
+            entry["status"] = "backoff"
+            entry["detail"] = (
+                "the replacement backoff stands until "
+                + str(plan["backoff_until"])
+            )
         elif not plan["fireable"]:
             # The candidacy cure's measure: the basis
             # is the evidence clock alone, so no fire
@@ -717,11 +747,22 @@ def main(argv):
             if run_id:
                 entry["status"] = "issued"
                 entry["successor_run_id"] = run_id
+                prior_entry = (
+                    state.get("replacements") or {}
+                ).get(run.get("run_id"))
+                attempts = _replace.attempts_of(prior_entry)
+                attempts.append(
+                    {
+                        "successor_run_id": run_id,
+                        "at": now.isoformat(),
+                    }
+                )
                 state["replacements"][run.get("run_id")] = {
                     "successor_run_id": run_id,
                     "job": run.get("job"),
                     "caller": run.get("caller"),
                     "at": now.isoformat(),
+                    "attempts": attempts,
                 }
                 # Persist the issued successor at once: a
                 # pass killed later must never lose it and

@@ -444,5 +444,226 @@ class GapActuateCandidacyCase(unittest.TestCase):
         self.assertEqual(state["replacements"], {})
 
 
+def corrob_entry(run_id, **fields):
+    """A corroborated candidate: a process-face husk
+    ripening, the fireable basis of the candidacy
+    split, on the shared fixture form."""
+    base = {
+        "verdict": "wedged",
+        "verdict_session": "teal",
+        "verdict_age_s": 3600,
+        "husk_ripened": True,
+        "husk_basis": "wedged",
+        "husk_face": "process",
+    }
+    base.update(fields)
+    return run_entry(run_id, **base)
+
+
+class ReplacementBoundsCase(unittest.TestCase):
+    """Pins for the re-placement bound (bin/gap_replace.py
+    priced into bin/gap-actuate): attempts price against
+    a frozen run at a bound with a doubling backoff —
+    the union-gate pile-up form, four re-placements of
+    one frozen run in sixteen minutes, cannot form —
+    a legacy single-successor state entry prices as one
+    attempt, and a fire records its attempt in the
+    leg's state. The harness is the candidacy case's
+    form, self-contained. Fictional fixtures only."""
+
+    def setUp(self):
+        self.tmp = Path(testsupport.scratch_dir())
+        self.addCleanup(testsupport.release, self.tmp)
+        self.addCleanup(self._cleanup_env)
+        self._old_env = dict(os.environ)
+        self.calls = self.tmp / "venue-run-calls.txt"
+        fake = self.tmp / "fake-venue-run"
+        write(
+            fake,
+            "#!/bin/sh\n"
+            f'echo "$@" >> "{self.calls}"\n'
+            'echo \'{"run_id": "succ-1", "state": "daemonized"}\'\n'
+            "exit 0\n",
+        )
+        fake.chmod(0o755)
+        write(
+            self.tmp / "owners.yaml",
+            "\n".join(
+                [
+                    "owners:",
+                    "  lane-a:",
+                    '    chat: "chat-a"',
+                    "",
+                ]
+            ),
+        )
+        self.overview_path = self.tmp / "overview.json"
+        self.state_dir = self.tmp / "actuate-state"
+        self.outbox_dir = self.tmp / "sched-state"
+        self.outbox_dir.mkdir(parents=True)
+        os.environ.update(
+            {
+                "GAP_ACTUATE_OVERVIEW": str(self.overview_path),
+                "GAP_ACTUATE_STATE_DIR": str(self.state_dir),
+                "GAP_ACTUATE_OUTBOX_DIR": str(self.outbox_dir),
+                "GAP_ACTUATE_VENUE_RUN": str(fake),
+                "GAP_ACTUATE_OWNERS": str(self.tmp / "owners.yaml"),
+                "GAP_ACTUATE_NOW": NOW,
+            }
+        )
+        os.environ.pop("GAP_ACTUATE_MODE", None)
+
+    def _cleanup_env(self):
+        os.environ.clear()
+        os.environ.update(self._old_env)
+
+    def drive(self, runs, mode=None):
+        write(
+            self.overview_path,
+            json.dumps(
+                {
+                    "as_of": NOW,
+                    "runs": runs,
+                    "sessions": [],
+                    "terminal_unconsumed_candidates": [],
+                }
+            ),
+        )
+        argv = ["--once"] + ([\"--mode\", mode] if mode else [])
+        self.assertEqual(MOD.main(argv), 0)
+        return json.loads(
+            (self.state_dir / "pass-record.json").read_text()
+        )
+
+    def replacements(self, record):
+        return [
+            a for a in record["actuations"]
+            if a["kind"] == "replacement"
+        ]
+
+    def pending(self):
+        outbox = Outbox(str(self.outbox_dir), Ledger(str(self.outbox_dir)))
+        return outbox.pending()
+
+    def seed_replacements(self, replacements):
+        write(
+            self.state_dir / "state.json",
+            json.dumps(
+                {
+                    "replacements": replacements,
+                    "collected": {},
+                    "admissions": {},
+                }
+            ),
+        )
+
+    def test_attempt_bound_exhausts_and_delivers(self):
+        attempts = [
+            {
+                "successor_run_id": f"s{n}",
+                "at": f"2026-11-28T0{7 + n}:00:00+00:00",
+            }
+            for n in (1, 2, 3)
+        ]
+        self.seed_replacements(
+            {
+                "frozen-1": {
+                    "successor_run_id": "s3",
+                    "job": "gate-job",
+                    "caller": "lane-a",
+                    "at": "2026-11-28T10:00:00+00:00",
+                    "attempts": attempts,
+                }
+            }
+        )
+        record = self.drive([corrob_entry("frozen-1")], mode="live")
+        entry = self.replacements(record)[0]
+        self.assertEqual(entry["status"], "attempts-exhausted")
+        self.assertEqual(entry["attempts"], 3)
+        self.assertIsNone(entry["successor_run_id"])
+        self.assertFalse(self.calls.exists())
+        # The exhaustion is delivered to the owning lane
+        # as one coalesced standing item.
+        pings = [
+            p for p in self.pending()
+            if p["job_id"] == "gap-actuate-evidence-only-frozen-1"
+        ]
+        self.assertEqual(len(pings), 1)
+        self.assertEqual(entry["ping_id"], pings[0]["id"])
+
+    def test_backoff_bars_a_fresh_attempt(self):
+        self.seed_replacements(
+            {
+                "frozen-1": {
+                    "successor_run_id": "s1",
+                    "job": "gate-job",
+                    "caller": "lane-a",
+                    "at": "2026-11-28T11:59:00+00:00",
+                    "attempts": [
+                        {
+                            "successor_run_id": "s1",
+                            "at": "2026-11-28T11:59:00+00:00",
+                        }
+                    ],
+                }
+            }
+        )
+        record = self.drive([corrob_entry("frozen-1")], mode="live")
+        entry = self.replacements(record)[0]
+        self.assertEqual(entry["status"], "backoff")
+        self.assertEqual(entry["attempts"], 1)
+        self.assertEqual(
+            entry["backoff_until"], "2026-11-28T12:14:00+00:00"
+        )
+        self.assertFalse(self.calls.exists())
+
+    def test_backoff_lapsed_attempt_fires_and_records(self):
+        self.seed_replacements(
+            {
+                "frozen-1": {
+                    "successor_run_id": "s1",
+                    "job": "gate-job",
+                    "caller": "lane-a",
+                    "at": "2026-11-28T11:00:00+00:00",
+                    "attempts": [
+                        {
+                            "successor_run_id": "s1",
+                            "at": "2026-11-28T11:00:00+00:00",
+                        }
+                    ],
+                }
+            }
+        )
+        record = self.drive([corrob_entry("frozen-1")], mode="live")
+        entry = self.replacements(record)[0]
+        self.assertEqual(entry["status"], "issued")
+        self.assertEqual(entry["successor_run_id"], "succ-1")
+        state = json.loads(
+            (self.state_dir / "state.json").read_text()
+        )
+        attempts = state["replacements"]["frozen-1"]["attempts"]
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(attempts[0]["successor_run_id"], "s1")
+        self.assertEqual(attempts[1]["successor_run_id"], "succ-1")
+        self.assertEqual(attempts[1]["at"], NOW)
+
+    def test_legacy_entry_prices_as_one_attempt(self):
+        self.seed_replacements(
+            {
+                "frozen-1": {
+                    "successor_run_id": "s1",
+                    "job": "gate-job",
+                    "caller": "lane-a",
+                    "at": "2026-11-28T11:59:30+00:00",
+                }
+            }
+        )
+        record = self.drive([corrob_entry("frozen-1")], mode="live")
+        entry = self.replacements(record)[0]
+        self.assertEqual(entry["status"], "backoff")
+        self.assertEqual(entry["attempts"], 1)
+        self.assertFalse(self.calls.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
