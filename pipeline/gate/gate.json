@@ -453,11 +453,6 @@
      "shape": "db-full-materialize"
     },
     {
-     "kind": "Priced: the importer's outbox seq census runs once per store at cutover; the seq list is the migration's own working set",
-     "path": "pipeline/venue/sync/runner/records_migrate.py",
-     "shape": "db-full-materialize"
-    },
-    {
      "kind": "Priced: every execute in the dispatch ledger is LIMIT-bound or rides a paged iterator (the paged read, the no-limit query's paging engine, the limited execute, the per-job census); the bounds are composed in SQL the detector cannot parse, and the specimens seed past the page bound",
      "path": "pipeline/dispatch/ledger.py",
      "shape": "db-full-materialize"
