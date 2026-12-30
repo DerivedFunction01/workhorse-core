@@ -16,9 +16,10 @@ record, and a union fire's constituents (the run
 record's `constituents` list, when the dispatch stamps
 one) count as the changes the landing carries.
 
-Records land in results/landings/ beside results/runs/;
-the supervision measure reads them back as the
-gates-per-landing and phase-wall-clock rows. A landing
+Records land in results/landings/ beside the runs
+database (results/runs.db); the supervision measure
+reads them back as the gates-per-landing and
+phase-wall-clock rows. A landing
 with gate runs but no green verdict run is refused:
 the record is written for a landed, gated change, and
 a red or never-ran gate is a different fact.
@@ -36,6 +37,7 @@ import argparse
 import importlib.util as _ilu
 import json
 import sys
+import types
 from pathlib import Path
 
 
@@ -50,6 +52,31 @@ _PATHS = _load(
     "venue_paths", Path(__file__).resolve().parent.parent / "paths.py"
 )
 _FOUNDATION = _load("venue_lease_foundation", _PATHS.LEASE_FOUNDATION)
+
+_STORE_MODULE = None
+
+
+def _store_module():
+    """The runner's records_store, loaded by path under
+    a synthetic package (the lease run_store's form)."""
+    global _STORE_MODULE
+    if _STORE_MODULE is not None:
+        return _STORE_MODULE
+    package = types.ModuleType("land_record_store")
+    package.__path__ = [str(_PATHS.RUNNER_DIR)]
+    sys.modules["land_record_store"] = package
+    shim = types.ModuleType("land_record_store.foundation")
+    shim.VENUE = _FOUNDATION.VENUE
+    shim.epoch = _FOUNDATION.epoch
+    shim.now = _FOUNDATION.stamp
+    sys.modules["land_record_store.foundation"] = shim
+    module = _load(
+        "land_record_store.records_store",
+        _PATHS.RUNNER_DIR / "records_store.py",
+    )
+    sys.modules["land_record_store.records_store"] = module
+    _STORE_MODULE = module
+    return module
 
 
 def _minutes(start_epoch: float | None, end_epoch: float | None) -> float | None:
@@ -79,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
-    runs_dir = args.results_dir / "runs" if args.results_dir else _PATHS.RUNS_DIR
+    results_dir = args.results_dir if args.results_dir else _PATHS.RUNS_DIR.parent
     epoch = _FOUNDATION.epoch
 
     if args.now:
@@ -89,12 +116,14 @@ def main(argv: list[str] | None = None) -> int:
     landed_epoch = epoch(landed_at)
 
     runs = []
-    for run_id in args.gate_run:
-        path = runs_dir / f"{run_id}.json"
-        if not path.is_file():
-            print(f"land-record: no run record {run_id}", file=sys.stderr)
-            return 2
-        runs.append(json.loads(path.read_text(encoding="utf-8")))
+    if args.gate_run:
+        store = _store_module().Store(results_dir / "runs.db")
+        for run_id in args.gate_run:
+            record = store.read(run_id)
+            if record is None:
+                print(f"land-record: no run record {run_id}", file=sys.stderr)
+                return 2
+            runs.append(record)
 
     verdict = None
     for record in runs:
@@ -154,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
         },
     }
 
-    out_dir = runs_dir.parent / "landings"
+    out_dir = results_dir / "landings"
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = landed_at.replace(":", "").replace("-", "")[:15]
     out = out_dir / f"{args.sha[:12]}-{stamp}.json"

@@ -13,21 +13,68 @@ import json
 import os
 import subprocess
 import sys
+import types
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
+RUNNER = REPO / "sync" / "runner"
 CHECKER = REPO / "bin" / "venue-liveness"
 
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 import env_fixtures  # noqa: E402
 import repo_fixture  # noqa: E402
+from module_loader import load_module  # noqa: E402
 
 sys.path.insert(0, str(REPO / "sync"))
 import liveness_entry as le  # noqa: E402
 
 SESSION = "lilac-reef-93"
 HOST = "8080-m-hm-test-aaaa.prod.r.tunnel.invalid"
+
+_STORE_MOD = None
+
+
+def _epoch(value):
+    try:
+        return datetime.fromisoformat(str(value)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def _store_module():
+    """The runner's records_store under one stub
+    package (the store suites' form)."""
+    global _STORE_MOD
+    if _STORE_MOD is not None:
+        return _STORE_MOD
+    pkg_name = "liveness_unit_store"
+    package = types.ModuleType(pkg_name)
+    package.__path__ = [str(RUNNER)]
+    sys.modules[pkg_name] = package
+    foundation = types.ModuleType(f"{pkg_name}.foundation")
+    foundation.REPO = RUNNER
+    foundation.RUNS = RUNNER / "runs"
+    foundation.VENUE = "test-venue"
+    foundation.now = lambda: "2026-12-01T00:00:00+00:00"
+    foundation.epoch = _epoch
+    foundation.staged_write = \
+        lambda path, data: Path(path).write_bytes(data)
+    sys.modules[f"{pkg_name}.foundation"] = foundation
+    for name in ("records_face", "records_shards",
+                 "records_history", "records_store"):
+        load_module(f"{pkg_name}.{name}", RUNNER / f"{name}.py",
+                    register=True)
+    _STORE_MOD = sys.modules[f"{pkg_name}.records_store"]
+    return _STORE_MOD
+
+
+def _seed_run(root, record):
+    """One run record in the fixture's runs database,
+    through the store."""
+    (root / "results").mkdir(parents=True, exist_ok=True)
+    store = _store_module().Store(root / "results" / "runs.db")
+    store.append_with_outbox(record)
 
 
 def iso(dt):
@@ -42,7 +89,6 @@ class Fixture:
     def __init__(self, tmp_path):
         self.root = tmp_path / "runner"
         (self.root / "var").mkdir(parents=True)
-        (self.root / "results" / "runs").mkdir(parents=True)
         self.jobs = tmp_path / "jobs"
         self.jobs.mkdir()
         self.bindings = tmp_path / "sessions.json"
@@ -214,10 +260,10 @@ def test_venue_stale_state_is_no_finding(tmp_path):
 def test_venue_wedged_killed_speaks_for_the_reaped_run(tmp_path):
     fx = healthy(tmp_path)
     run_id = "gatejob-20261126T190000Z"
-    (fx.root / "results" / "runs" / f"{run_id}.json").write_text(json.dumps({
+    _seed_run(fx.root, {
         "run_id": run_id, "job": "gatejob", "caller": "lane-a", "state": "failed",
         "reaped": {"reason": "wedged", "exit_code": 143},
-    }))
+    })
     _venue_state(fx, "colab", state="wedged", pids_current=40, jobs=[{
         "run_id": run_id, "caller": "lane-a", "root_pid": 4242,
         "tree_alive": False, "cpu_s": 120.0, "cpu_delta_s": 0.0, "verdict": "gone",
@@ -231,11 +277,11 @@ def _reaped_run(fx, run_id, session=SESSION, state="complete"):
     completion, carrying the actuator's permanent reap
     stamp and naming its session, as production records
     do."""
-    (fx.root / "results" / "runs" / f"{run_id}.json").write_text(json.dumps({
+    _seed_run(fx.root, {
         "run_id": run_id, "job": "countsjob", "caller": "lane-a",
         "session": session, "state": state,
         "reaped": {"reason": "wedged", "exit_code": 0},
-    }))
+    })
 
 
 def _second_session(fx, other):

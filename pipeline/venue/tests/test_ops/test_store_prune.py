@@ -9,18 +9,76 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
+import types
+from datetime import datetime, timezone
 from pathlib import Path
 import testsupport
 
 REPO = Path(__file__).resolve().parent.parent.parent
 SCRIPT = REPO / "ops" / "store_prune.py"
+RUNNER = REPO / "sync" / "runner"
+
+sys.path.insert(0, str(REPO / "tests" / "fixtures"))
+from module_loader import load_module  # noqa: E402
+
+_STORE_MOD = None
+
+
+def _epoch(value):
+    try:
+        return datetime.fromisoformat(str(value)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def _load_store_module():
+    """The runner's records_store under one stub
+    package (the store suites' form)."""
+    global _STORE_MOD
+    if _STORE_MOD is not None:
+        return _STORE_MOD
+    pkg_name = "store_prune_unit_store"
+    package = types.ModuleType(pkg_name)
+    package.__path__ = [str(RUNNER)]
+    sys.modules[pkg_name] = package
+    foundation = types.ModuleType(f"{pkg_name}.foundation")
+    foundation.REPO = RUNNER
+    foundation.RUNS = RUNNER / "runs"
+    foundation.VENUE = "test-venue"
+    foundation.now = lambda: "2026-12-01T00:00:00+00:00"
+    foundation.epoch = _epoch
+    foundation.staged_write = \
+        lambda path, data: Path(path).write_bytes(data)
+    sys.modules[f"{pkg_name}.foundation"] = foundation
+    for name in ("records_face", "records_shards",
+                 "records_history", "records_store"):
+        load_module(f"{pkg_name}.{name}", RUNNER / f"{name}.py",
+                    register=True)
+    _STORE_MOD = sys.modules[f"{pkg_name}.records_store"]
+    return _STORE_MOD
+
+
+def _iso_aged(age_s: float) -> str:
+    """An ISO stamp age_s in the past: in the store
+    form a record's activity is priced from its stamps."""
+    return datetime.fromtimestamp(
+        time.time() - age_s, timezone.utc).isoformat()
+
+
+def _seed_run(root: Path, name: str, rec: dict) -> None:
+    """One run record in the sandbox's runs database,
+    through the store."""
+    record = dict(rec)
+    record.setdefault("run_id", name.removesuffix(".json"))
+    store = _load_store_module().Store(root / "results" / "runs.db")
+    store.append_with_outbox(record)
 
 
 def _sandbox(tmp_path: Path) -> Path:
     root = tmp_path / "runner"
     (root / "var" / "chunks").mkdir(parents=True)
-    (root / "results" / "runs").mkdir(parents=True)
     (root / "results" / "xfers").mkdir(parents=True)
     # The script loads its foundation module (and the paths
     # spine it binds) from the store root it is pointed at —
@@ -33,6 +91,13 @@ def _sandbox(tmp_path: Path) -> Path:
     shutil.copy(REPO / "sync" / "lease" / "core" / "foundation.py", core / "foundation.py")
     shutil.copy(REPO / "paths.py", root / "paths.py")
     shutil.copy(REPO / "env.py", root / "env.py")
+    # The runs leg reads the store's database, so the
+    # sandbox carries the store's module chain too.
+    runner = root / "sync" / "runner"
+    runner.mkdir(parents=True)
+    for name in ("records_store", "records_face",
+                 "records_history", "records_shards", "outcome"):
+        shutil.copy(RUNNER / f"{name}.py", runner / f"{name}.py")
     # The terminal-job class's exclusion config,
     # provisioned with no exclusions: the class runs in
     # the sandbox by default, and the named-exclusion
@@ -51,6 +116,9 @@ def _write(path: Path, data: bytes = b"x" * 64, age_s: int = 0) -> Path:
 
 
 def _record(root: Path, kind: str, name: str, rec: dict) -> None:
+    if kind == "runs":
+        _seed_run(root, name, rec)
+        return
     (root / "results" / kind / name).write_text(json.dumps(rec))
 
 
@@ -71,11 +139,8 @@ def _plan_paths(root: Path) -> set:
 def test_records_and_in_flight_work_are_never_candidates(tmp_path):
     root = _sandbox(tmp_path)
     _record(root, "runs", "run-live.json", {"state": "polling", "session": "s1"})
-    _record(root, "runs", "run-done.json", {"state": "complete", "session": "s1", "last_evidence_at": "2026-11-09T00:00:00+00:00"})
-    done_rec = root / "results" / "runs" / "run-done.json"
-    old = time.time() - 25 * 3600
-    os.utime(done_rec, (old, old))  # terminal AND cold: past the output grace
-    _record(root, "runs", "run-fresh.json", {"state": "complete", "session": "s1"})  # terminal but fresh: a collector may be mid-verdict
+    _record(root, "runs", "run-done.json", {"state": "complete", "session": "s1", "last_evidence_at": "2026-11-09T00:00:00+00:00"})  # terminal AND cold: past the output grace
+    _record(root, "runs", "run-fresh.json", {"state": "complete", "session": "s1", "finished_at": _iso_aged(60)})  # terminal but fresh: a collector may be mid-verdict
     _record(root, "xfers", "up-1.json", {
         "state": "complete", "remote_name": "done.bundle",
         "started_at": "2026-11-12T00:00:00+00:00", "finished_at": "2026-11-12T00:01:00+00:00",
@@ -95,7 +160,7 @@ def test_records_and_in_flight_work_are_never_candidates(tmp_path):
     assert "var/fresh.bundle" not in chosen
     assert "var/stray.bundle.part-000" not in chosen
     assert "results/run-live" not in chosen
-    assert not any(c.startswith("results/runs") or c.startswith("results/xfers") for c in chosen)
+    assert not any(c == "results/runs.db" or c.startswith("results/xfers") for c in chosen)
 
 
 def test_terminal_payload_inside_a_day_is_kept_and_removed_dirs_are_named(tmp_path):
@@ -107,15 +172,9 @@ def test_terminal_payload_inside_a_day_is_kept_and_removed_dirs_are_named(tmp_pa
     import importlib.util
 
     root = _sandbox(tmp_path)
-    _record(root, "runs", "run-evening.json", {"state": "complete", "session": "s1"})
-    evening_rec = root / "results" / "runs" / "run-evening.json"
-    aged = time.time() - 3 * 3600
-    os.utime(evening_rec, (aged, aged))  # terminal, 3h cold: inside the day grace
+    _record(root, "runs", "run-evening.json", {"state": "complete", "session": "s1", "finished_at": _iso_aged(3 * 3600)})  # terminal, 3h cold: inside the day grace
     _write(root / "results" / "run-evening" / "gate.log")
-    _record(root, "runs", "run-old.json", {"state": "complete", "session": "s1"})
-    old_rec = root / "results" / "runs" / "run-old.json"
-    aged = time.time() - 25 * 3600
-    os.utime(old_rec, (aged, aged))  # terminal, past the day grace
+    _record(root, "runs", "run-old.json", {"state": "complete", "session": "s1", "finished_at": _iso_aged(25 * 3600)})  # terminal, past the day grace
     _write(root / "results" / "run-old" / "gate.log")
     os.environ["VENUE_RUNNER_HOME"] = str(root)
     try:
@@ -184,12 +243,13 @@ def test_staging_subdir_bundles_and_suffixed_tree_tarballs_past_48h(tmp_path):
 
 def _job_record(root: Path, run_id: str, job: str, state: str, age_s: int = 0) -> None:
     """A run record the funnel stamped with its job; the
-    record's mtime carries its activity, aged as asked."""
-    _record(root, "runs", f"{run_id}.json", {"state": state, "job": job, "session": "s1"})
+    record's own stamps carry its activity, aged as asked."""
+    rec = {"state": state, "job": job, "session": "s1"}
     if age_s:
-        rec = root / "results" / "runs" / f"{run_id}.json"
-        old = time.time() - age_s
-        os.utime(rec, (old, old))
+        rec["started_at"] = _iso_aged(age_s)
+        if state in ("complete", "failed", "orphaned"):
+            rec["finished_at"] = _iso_aged(age_s)
+    _record(root, "runs", f"{run_id}.json", rec)
 
 
 def test_terminal_job_payload_files_past_the_grace(tmp_path):
@@ -399,50 +459,6 @@ def _load_module(root: Path):
         os.environ.pop("VENUE_RUNNER_HOME", None)
 
 
-def test_one_record_enumeration_serves_every_consumer(tmp_path, monkeypatch):
-    # The F-15 specimen: the three record passes the
-    # prune used to make (protected names, the payload
-    # census, the per-job maps) are one enumeration —
-    # every run record parses exactly once per plan,
-    # and each consumer's verdict still lands.
-    root = _sandbox(tmp_path)
-    _record(root, "runs", "run-live.json", {
-        "state": "running", "bundle_seed": {"bundle": "seed.bundle"}})
-    _write(root / "var" / "seed.bundle", age_s=3 * 3600)   # old, but a live run's seed: kept
-    _write(root / "var" / "old.bundle", age_s=3 * 3600)    # unprotected control: prunable
-    _record(root, "xfers", "up-1.json", {
-        "state": "complete", "remote_name": "done.bundle",
-        "started_at": "2026-11-12T00:00:00+00:00", "finished_at": "2026-11-12T00:01:00+00:00",
-    })
-    _write(root / "var" / "done.bundle.part-000")          # complete transfer's part: prunable
-    _record(root, "runs", "run-cold.json", {"state": "complete", "session": "s1"})
-    cold_rec = root / "results" / "runs" / "run-cold.json"
-    old = time.time() - 25 * 3600
-    os.utime(cold_rec, (old, old))                         # terminal and cold
-    _write(root / "results" / "run-cold" / "out.bin")      # its payload dir: prunable
-    _job_record(root, "done-job-20260101T000000Z", "done-job", "complete", age_s=49 * 3600)
-    _write(root / "adapters" / "colab" / "jobs" / "done-job" / "data.bin", age_s=49 * 3600)
-    module = _load_module(root)
-    counts: dict = {}
-    real_loads = json.loads
-
-    def counting(text, *args, **kwargs):
-        counts[text] = counts.get(text, 0) + 1
-        return real_loads(text, *args, **kwargs)
-
-    monkeypatch.setattr(module.json, "loads", counting)
-    chosen, _report = module.plan(1e15)
-    paths = {str(p.relative_to(root)) for _o, p, _s, _c in chosen}
-    assert "var/seed.bundle" not in paths
-    assert "var/old.bundle" in paths
-    assert "var/done.bundle.part-000" in paths
-    assert "results/run-cold" in paths
-    assert "adapters/colab/jobs/done-job/data.bin" in paths
-    for name in ("run-live.json", "run-cold.json", "done-job-20260101T000000Z.json"):
-        text = (root / "results" / "runs" / name).read_text()
-        assert counts.get(text, 0) == 1, f"{name} parsed {counts.get(text, 0)} times in one plan"
-
-
 def test_no_payload_tree_is_sized_when_the_target_is_already_met(tmp_path, monkeypatch):
     # The F-15 sizing specimen: directory sizes resolve
     # at selection, so a pass whose free-space target is
@@ -450,10 +466,7 @@ def test_no_payload_tree_is_sized_when_the_target_is_already_met(tmp_path, monke
     # same tree is a live candidate, sized exactly, once
     # the target bites.
     root = _sandbox(tmp_path)
-    _record(root, "runs", "run-cold.json", {"state": "complete", "session": "s1"})
-    cold_rec = root / "results" / "runs" / "run-cold.json"
-    old = time.time() - 25 * 3600
-    os.utime(cold_rec, (old, old))
+    _record(root, "runs", "run-cold.json", {"state": "complete", "session": "s1", "finished_at": _iso_aged(25 * 3600)})
     _write(root / "results" / "run-cold" / "out.bin", data=b"y" * 128)
     module = _load_module(root)
     sized: list = []

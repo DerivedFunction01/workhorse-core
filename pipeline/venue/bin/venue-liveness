@@ -80,10 +80,11 @@ escalation body's context; judging whether the owning
 thread has work queued stays with the approval sweeper's
 idleness duty, which reads the threads' turns.
 """
+import importlib.util as _ilu
 import json
 import os
 import sys
-import time
+import types
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -93,6 +94,42 @@ import _load
 
 REPO = _load.REPO
 liveness_entry = _load.sync("liveness_entry", "venue_liveness_entry")
+
+_FOUNDATION_SPEC = _ilu.spec_from_file_location(
+    "venue_liveness_foundation", _load.paths.LEASE_FOUNDATION)
+_FOUNDATION = _ilu.module_from_spec(_FOUNDATION_SPEC)
+_FOUNDATION_SPEC.loader.exec_module(_FOUNDATION)
+
+_STORE_MODULE = None
+
+
+def _store_module():
+    """The runner's records_store, loaded by path under
+    a synthetic package (the lease run_store's form)."""
+    global _STORE_MODULE
+    if _STORE_MODULE is not None:
+        return _STORE_MODULE
+    package = types.ModuleType("venue_liveness_store")
+    package.__path__ = [str(REPO / "sync" / "runner")]
+    sys.modules["venue_liveness_store"] = package
+    shim = types.ModuleType("venue_liveness_store.foundation")
+    shim.VENUE = _FOUNDATION.VENUE
+    shim.epoch = _FOUNDATION.epoch
+    shim.now = _FOUNDATION.stamp
+    sys.modules["venue_liveness_store.foundation"] = shim
+    spec = _ilu.spec_from_file_location(
+        "venue_liveness_store.records_store",
+        REPO / "sync" / "runner" / "records_store.py")
+    module = _ilu.module_from_spec(spec)
+    sys.modules["venue_liveness_store.records_store"] = module
+    spec.loader.exec_module(module)
+    _STORE_MODULE = module
+    return module
+
+
+def _store_at(root: Path):
+    """The runs store over root's results database."""
+    return _store_module().Store(root / "results" / "runs.db")
 writer = _load.platform_writer()
 argv_mod = _load.platform_argv()
 
@@ -142,10 +179,10 @@ TERMINAL_RUN_STATES = {"complete", "failed", "orphaned"}
 # its state reads — the collector stamps a live run at
 # least once a pull interval (the longest standing pull
 # cadence is 1800 s), so an hour of silence is a dead or
-# settled run, not work. work_facts stats before it
-# parses on this bound: the runs store grows
-# monotonically, and a pass that parses every record it
-# has ever written crosses the job's 120 s timeout under
+# settled run, not work. work_facts prices it from
+# the record's own started_at on this bound: a pass
+# that reads back every record it has ever written
+# crosses the job's 120 s timeout under
 # load and dies before its write — the liveness file
 # freezes while the checker is being killed for slowness
 # (specimen: the standing local target, 2026-12-12 — three consecutive
@@ -265,13 +302,13 @@ def local_target_id(rec):
 
 
 def _run_record(run_id):
-    """One run record by id, from the runs store under the
-    var dir's parent — the same root derivation
+    """One run record by id, from the runs database under
+    the var dir's parent — the same root derivation
     local_target_for uses for the lease config, so the
     checker's reads stay under the root the record lives
     under."""
-    runs = liveness_entry.var_dir(REPO).parent / "results" / "runs"
-    rec = _load(runs / f"{run_id}.json", {})
+    root = liveness_entry.var_dir(REPO).parent
+    rec = _store_at(root).read(run_id)
     return rec if isinstance(rec, dict) else {}
 
 
@@ -449,19 +486,18 @@ def find_record(session: str):
 
 
 def work_facts(session: str) -> dict:
+    db = REPO / "results" / "runs.db"
+    if not db.exists():
+        raise RuntimeError(f"venue-liveness: no runs database at {db}")
+    now = datetime.now(timezone.utc)
     runs = []
-    runs_dir = REPO / "results" / "runs"
-    if runs_dir.is_dir():
-        now = time.time()
-        for f in sorted(runs_dir.glob("*.json")):
-            try:
-                if now - f.stat().st_mtime > WORK_FRESH_S:
-                    continue
-            except OSError:
-                continue
-            rec = _load(f, {})
-            if isinstance(rec, dict) and rec.get("session") == session and rec.get("state") not in TERMINAL_RUN_STATES:
-                runs.append({"run_id": rec.get("run_id"), "job": rec.get("job"), "state": rec.get("state")})
+    for rec in _store_module().Store(db).runs_on(session=session):
+        if rec.get("state") in TERMINAL_RUN_STATES:
+            continue
+        started = _dt(rec.get("started_at"))
+        if started is None or _age_s(now, started) > WORK_FRESH_S:
+            continue
+        runs.append({"run_id": rec.get("run_id"), "job": rec.get("job"), "state": rec.get("state")})
     demand = _load(liveness_entry.var_dir(REPO) / "lease-request.json", None)
     return {"runs_in_flight": runs, "demand_pending": demand if isinstance(demand, dict) else None}
 

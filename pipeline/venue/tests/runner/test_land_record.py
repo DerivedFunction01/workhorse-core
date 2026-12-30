@@ -2,18 +2,59 @@
 its phases from the gate run records it names, counts
 fires and venue-minutes onto the record, and refuses
 a landing whose gate runs carry no green verdict.
-Run records are seeded in a temp results dir — no
-live record is ever an input.
+Run records are seeded through the store in a temp
+results dir — no live record is ever an input.
 """
 
 import json
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
+from datetime import datetime
 from pathlib import Path
 
-BIN = Path(__file__).resolve().parents[2] / "bin" / "land-record"
+REPO = Path(__file__).resolve().parents[2]
+RUNNER = REPO / "sync" / "runner"
+BIN = REPO / "bin" / "land-record"
+
+sys.path.insert(0, str(REPO / "tests" / "fixtures"))
+from module_loader import load_module  # noqa: E402
+
+STARTED = "2026-11-26T16:00:00+00:00"
+_PKG_SEQ = [0]
+
+
+def _epoch(value):
+    try:
+        return datetime.fromisoformat(str(value)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def _load_store():
+    """One stub package over the runner tree, its
+    records_store loaded (the store suites' form)."""
+    _PKG_SEQ[0] += 1
+    pkg_name = f"land_record_unit_{_PKG_SEQ[0]}"
+    package = types.ModuleType(pkg_name)
+    package.__path__ = [str(RUNNER)]
+    sys.modules[pkg_name] = package
+    foundation = types.ModuleType(f"{pkg_name}.foundation")
+    foundation.REPO = RUNNER
+    foundation.RUNS = RUNNER / "runs"
+    foundation.VENUE = "test-venue"
+    foundation.now = lambda: STARTED
+    foundation.epoch = _epoch
+    foundation.staged_write = \
+        lambda path, data: Path(path).write_bytes(data)
+    sys.modules[f"{pkg_name}.foundation"] = foundation
+    for name in ("records_face", "records_shards",
+                 "records_history", "records_store"):
+        load_module(f"{pkg_name}.{name}", RUNNER / f"{name}.py",
+                    register=True)
+    return sys.modules[f"{pkg_name}.records_store"]
 
 
 def _run_record(state="complete", exit_code=0, started=None, finished=None, **extra):
@@ -31,11 +72,10 @@ def _run_record(state="complete", exit_code=0, started=None, finished=None, **ex
 class LandRecord(unittest.TestCase):
     def _results(self, tmp, runs):
         results = Path(tmp) / "results"
-        (results / "runs").mkdir(parents=True)
+        results.mkdir(parents=True)
+        store = _load_store().Store(results / "runs.db")
         for run_id, record in runs.items():
-            (results / "runs" / f"{run_id}.json").write_text(
-                json.dumps(record), encoding="utf-8"
-            )
+            store.append_with_outbox({**record, "run_id": run_id})
         return results
 
     def _invoke(self, results, *argv):

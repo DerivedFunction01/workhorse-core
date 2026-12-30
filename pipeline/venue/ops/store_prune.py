@@ -74,9 +74,9 @@ latest run is terminal the declaration lapses and
 the dir prunes under the ordinary class rules.
 Undeclared staging is unchanged.
 
-Never touched: run and transfer RECORDS (results/runs,
-results/xfers — metadata and verdicts are the evidence the
-programs cite), lease records, anything a non-terminal
+Never touched: run and transfer RECORDS (the runs
+database, results/xfers — metadata and verdicts are the
+evidence the programs cite), lease records, anything a non-terminal
 run or a fresh non-terminal transfer references, declared
 staging of a live job, anything younger than the class
 floors, and anything outside the classes above. The prune
@@ -103,6 +103,7 @@ import shutil
 import subprocess
 import sys
 import time
+import types
 from pathlib import Path
 _env_spec = _ilu.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
@@ -216,6 +217,32 @@ _foundation_spec = _ilu.spec_from_file_location(
 foundation = _ilu.module_from_spec(_foundation_spec)
 _foundation_spec.loader.exec_module(foundation)
 
+_STORE_MODULE = None
+
+
+def _store_module():
+    """The runner's records_store, loaded by path under
+    a synthetic package (the lease run_store's form)."""
+    global _STORE_MODULE
+    if _STORE_MODULE is not None:
+        return _STORE_MODULE
+    package = types.ModuleType("store_prune_store")
+    package.__path__ = [str(REPO / "sync" / "runner")]
+    sys.modules["store_prune_store"] = package
+    shim = types.ModuleType("store_prune_store.foundation")
+    shim.VENUE = foundation.VENUE
+    shim.epoch = foundation.epoch
+    shim.now = foundation.stamp
+    sys.modules["store_prune_store.foundation"] = shim
+    spec = _ilu.spec_from_file_location(
+        "store_prune_store.records_store",
+        REPO / "sync" / "runner" / "records_store.py")
+    module = _ilu.module_from_spec(spec)
+    sys.modules["store_prune_store.records_store"] = module
+    spec.loader.exec_module(module)
+    _STORE_MODULE = module
+    return module
+
 
 def _epoch(iso) -> float:
     if iso is None:
@@ -242,12 +269,12 @@ def _parse_record(path: Path):
 
 
 def _record_snapshot() -> dict:
-    """One parse of the record store, extracting every
-    consumer's fields in a single pass: the protected
-    names and transfer records, the record stems, the
-    per-job activity / liveness / latest maps, and the
-    terminal-cold set. The sibling store migration
-    carries this one enumeration onto its queries."""
+    """One pass over the record store, extracting every
+    consumer's fields: the protected names and transfer
+    records, the record stems, the per-job activity /
+    liveness / latest maps, and the terminal-cold set.
+    Run records enumerate from the store's database;
+    transfer records remain files under results/xfers."""
     protected: set = set()
     xfers: list = []
     stems: set = set()
@@ -256,18 +283,20 @@ def _record_snapshot() -> dict:
     latest_by_job: dict = {}
     terminal_cold: set = set()
     now = time.time()
-    for path in _record_paths("runs"):
-        stems.add(path.stem)
-        rec = _parse_record(path)
-        if rec is None:
+    store = _store_module().Store(RESULTS / "runs.db")
+    for rec in store.iter_all():
+        run_id = rec.get("run_id")
+        if not isinstance(run_id, str) or not run_id:
             continue
+        stems.add(run_id)
         state = rec.get("state")
         if state in LIVE_STATES:
             seed = rec.get("bundle_seed") or {}
-            if seed.get("bundle"):
+            if isinstance(seed, dict) and seed.get("bundle"):
                 protected.add(Path(seed["bundle"]).name)
-        activity = path.stat().st_mtime
-        for key in ("collector_at", "last_evidence_at", "finished_at"):
+        activity = 0.0
+        for key in ("collector_at", "last_evidence_at", "finished_at",
+                    "collected_at", "terminal_event_at", "started_at"):
             activity = max(activity, _epoch(rec.get(key)))
         job = rec.get("job")
         if isinstance(job, str) and job:
@@ -277,7 +306,7 @@ def _record_snapshot() -> dict:
             if state not in TERMINAL_STATES:
                 job_live.add(job)
         if state in TERMINAL_STATES and now - activity > OUTPUT_GRACE_S:
-            terminal_cold.add(path.stem)
+            terminal_cold.add(run_id)
     for path in _record_paths("xfers"):
         rec = _parse_record(path)
         if rec is None:
