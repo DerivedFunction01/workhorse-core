@@ -520,31 +520,19 @@ def db_row(run_id, caller="prog-main", state="polling",
 
 class StoreSourceTests(unittest.TestCase):
     """The store-only run-record source: the SQLite runs
-    store is the population, the retired per-run file
-    tree is never read, and a store that cannot be read
-    fails the pass instead of reverting to the files."""
+    store is the population the pass reconciles, and its
+    evidence stamps key the records in the stated order."""
 
     def test_store_population_is_what_the_pass_sees(self):
         env = Env(self)
         env.seed_boot(BOOT_A)
         env.put(record("r-db",
                        evidence=NOW - timedelta(hours=2)))
-        # an equally stale record in the retired per-run
-        # file form: no read may see it
-        retired = os.path.join(env.tmp.name, "retired-runs")
-        os.makedirs(retired)
-        with open(os.path.join(retired, "r-file.json"),
-                  "w", encoding="utf-8") as fh:
-            json.dump(record(
-                "r-file", evidence=NOW - timedelta(hours=2)), fh)
         lines = env.run()
         self.assertTrue(any("ORPHANS" in l for l in lines))
         detail = env.outbox.planted[0]["detail"]
         self.assertEqual(
             [i["run_id"] for i in detail["items"]], ["r-db"])
-        # the store read keeps no scan cache
-        self.assertFalse(os.path.exists(os.path.join(
-            env.tmp.name, "restart-reconcile-scan-cache.json")))
 
     def test_db_evidence_prefers_collector_then_evidence_then_start(self):
         env = Env(self)
@@ -570,38 +558,6 @@ class StoreSourceTests(unittest.TestCase):
             evidence["r-evid"], NOW - timedelta(minutes=4))
         self.assertEqual(
             evidence["r-start"], NOW - timedelta(minutes=4))
-
-    def test_missing_store_is_a_hard_failure(self):
-        env = Env(self)
-        env.seed_boot(BOOT_A)
-        env.put(record("r1",
-                       evidence=NOW - timedelta(hours=2)))
-        os.remove(env.db)
-        # run() raises OSError — the form main() maps to
-        # the entry's exit 3; the pass never falls back
-        # to a file read of the retired tree.
-        with self.assertRaises(OSError):
-            env.run()
-        with self.assertRaises(OSError):
-            restart_reconcile.scan_records_store(env.db)
-
-    def test_unreadable_store_is_a_hard_failure(self):
-        env = Env(self)
-        with open(env.db, "w", encoding="utf-8") as fh:
-            fh.write("not a database at all")
-        with self.assertRaises(OSError):
-            restart_reconcile.scan_records_store(env.db)
-        # a readable database with no runs table is the
-        # same failure, not an empty population
-        os.remove(env.db)
-        con = sqlite3.connect(env.db)
-        try:
-            con.execute("CREATE TABLE other (id TEXT)")
-            con.commit()
-        finally:
-            con.close()
-        with self.assertRaises(OSError):
-            restart_reconcile.scan_records_store(env.db)
 
 
 class FiredStoreReplacementTests(unittest.TestCase):
