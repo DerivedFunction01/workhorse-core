@@ -45,9 +45,14 @@ _SHARE_COLS = {"workers": "share_workers", "basis": "share_basis",
 
 def _store_records(db_path):
     """Assembled record dicts from the runs store, in
-    run_id order. Any failure to read the store as the
-    store of record raises RunsStoreError naming the
-    cause."""
+    run_id order, streamed: the runs cursor is read
+    row by row, and each run's child, list, and
+    residue rows are read by bounded per-run queries
+    as that run is assembled — no table is ever
+    materialized whole (the F-18 form this replaces
+    read all four tables with fetchall). Any failure
+    to read the store as the store of record raises
+    RunsStoreError naming the cause."""
     if not Path(db_path).is_file():
         raise RunsStoreError(
             f"runs store missing: {db_path}")
@@ -55,61 +60,50 @@ def _store_records(db_path):
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         try:
-            rows = conn.execute(
-                "SELECT * FROM runs ORDER BY run_id").fetchall()
-            children = conn.execute(
-                "SELECT run_id, kind, key, value"
-                " FROM run_children").fetchall()
-            lists = conn.execute(
-                "SELECT run_id, kind, idx, value FROM run_lists"
-                " ORDER BY run_id, kind, idx").fetchall()
-            residue = conn.execute(
-                "SELECT run_id, key, value FROM run_residue"
-            ).fetchall()
+            runs = conn.execute(
+                "SELECT * FROM runs ORDER BY run_id")
+            for row in runs:
+                run_id = row["run_id"]
+                keys = row.keys()
+                nulls = set(json.loads(row["null_keys"])) \
+                    if "null_keys" in keys else set()
+                rec = {"run_id": run_id}
+                share = {}
+                for col in keys:
+                    if col in ("run_id", "null_keys") \
+                            or col in _SHARE_COLS.values():
+                        continue
+                    value = row[col]
+                    if value is not None:
+                        rec[col] = bool(value) \
+                            if col in _BOOL_COLS else value
+                    elif col in nulls:
+                        rec[col] = None
+                for key, col in _SHARE_COLS.items():
+                    if col in keys and row[col] is not None:
+                        share[key] = row[col]
+                    elif f"share.{key}" in nulls:
+                        share[key] = None
+                if share:
+                    rec["share"] = share
+                for crow in conn.execute(
+                        "SELECT kind, key, value FROM run_children"
+                        " WHERE run_id = ?", (run_id,)):
+                    rec.setdefault(crow["kind"], {})[crow["key"]] = \
+                        json.loads(crow["value"])
+                for lrow in conn.execute(
+                        "SELECT kind, value FROM run_lists"
+                        " WHERE run_id = ? ORDER BY kind, idx",
+                        (run_id,)):
+                    rec.setdefault(lrow["kind"], []).append(
+                        json.loads(lrow["value"]))
+                for rrow in conn.execute(
+                        "SELECT key, value FROM run_residue"
+                        " WHERE run_id = ?", (run_id,)):
+                    rec[rrow["key"]] = json.loads(rrow["value"])
+                yield rec
         finally:
             conn.close()
-        by_id = {}
-        ordered = []
-        for row in rows:
-            keys = row.keys()
-            nulls = set(json.loads(row["null_keys"])) \
-                if "null_keys" in keys else set()
-            rec = {"run_id": row["run_id"]}
-            share = {}
-            for col in keys:
-                if col in ("run_id", "null_keys") \
-                        or col in _SHARE_COLS.values():
-                    continue
-                value = row[col]
-                if value is not None:
-                    rec[col] = bool(value) \
-                        if col in _BOOL_COLS else value
-                elif col in nulls:
-                    rec[col] = None
-            for key, col in _SHARE_COLS.items():
-                if col in keys and row[col] is not None:
-                    share[key] = row[col]
-                elif f"share.{key}" in nulls:
-                    share[key] = None
-            if share:
-                rec["share"] = share
-            by_id[rec["run_id"]] = rec
-            ordered.append(rec)
-        for row in children:
-            rec = by_id.get(row["run_id"])
-            if rec is not None:
-                rec.setdefault(row["kind"], {})[row["key"]] = \
-                    json.loads(row["value"])
-        for row in lists:
-            rec = by_id.get(row["run_id"])
-            if rec is not None:
-                rec.setdefault(row["kind"], []).append(
-                    json.loads(row["value"]))
-        for row in residue:
-            rec = by_id.get(row["run_id"])
-            if rec is not None:
-                rec[row["key"]] = json.loads(row["value"])
-        return ordered
     except (OSError, sqlite3.Error, ValueError, TypeError,
             KeyError) as exc:
         raise RunsStoreError(
@@ -123,5 +117,5 @@ def records(db_path):
     SQLite runs database at db_path, in run_id order.
     The store is the only source; its absence is a
     RunsStoreError, never an empty population."""
-    return [(rec, str(db_path))
-            for rec in _store_records(db_path)]
+    for rec in _store_records(db_path):
+        yield rec, str(db_path)
