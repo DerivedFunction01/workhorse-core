@@ -24,6 +24,10 @@ def var_dir(repo: Path) -> Path:
     return Path(env.get("VENUE_RUNNER_VAR", repo / "var"))
 
 
+def venue_dir() -> Path:
+    return _paths.REPO
+
+
 def load_json(path: Path, default):
     try:
         return json.loads(path.read_text())

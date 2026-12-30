@@ -1,7 +1,6 @@
 """The store's lock retry: a mutation under a held
-write lock lands when the holder closes, on a fresh
-connection per attempt; only a lock outlasting the
-attempts raises."""
+write lock lands when the holder closes; only a lock
+outlasting the attempts raises."""
 
 import sys
 import threading

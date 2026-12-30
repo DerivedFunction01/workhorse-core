@@ -1,22 +1,6 @@
-"""The /ops fake is the suite's only endpoint.
-
-The live path this pins shut: the session face used to
-stand down whenever the operator's environment already
-named an endpoint (SCHEDULER_PORT set), so a suite run
-inside a sched-exec or serve-shaped environment sent the
-writer seam's writes to the named live service, resolved
-with live caller tokens — the suite's one non-hermetic
-path. The cure: the fake installs on the endpoint
-code's presence alone and pins its own SCHEDULER_HOST /
-SCHEDULER_PORT / SCHED_OPS_TOKEN_DIR for the session.
-
-Each specimen is a nested pytest run, because the
-stand-up decision is a session-start act: the nested
-run's environment is the fixture under test. The nested
-target is the shared-writer suite's mode-discipline
-test, which performs real staged writes through the seam
-— it can pass only if the endpoint logic performed them.
-"""
+"""The /ops fake is the suite's only endpoint: it
+installs on the endpoint code's presence alone and
+pins its own endpoint env for the session."""
 
 import os
 import shutil
@@ -58,11 +42,8 @@ def _env_without_endpoint():
 
 
 def test_fake_installs_despite_an_inherited_endpoint(tmp_path):
-    """Inherited endpoint env naming a dead service with
-    an empty token home: the writer test still passes, so
-    the fake installed, pinned its own endpoint and
-    tokens, and performed the writes itself — the named
-    service was never the suite's to use."""
+    """Inherited endpoint env naming a dead service:
+    the fake still installs and performs the writes."""
     token_dir = tmp_path / "inherited-tokens"
     token_dir.mkdir()
     env = _env_without_endpoint()
@@ -76,9 +57,8 @@ def test_fake_installs_despite_an_inherited_endpoint(tmp_path):
 
 
 def test_no_inherited_endpoint_behaves_as_before(tmp_path):
-    """A clean endpoint environment: the fake installs up
-    exactly as it always has and the writer test passes —
-    the cure changes the inherited case, not this one."""
+    """A clean endpoint environment: the fake installs
+    and the writer test passes, as before."""
     _run_nested(
         CHECKOUT, [TARGET], _env_without_endpoint(), basetemp=tmp_path / "base-b"
     )
@@ -97,12 +77,8 @@ def test_probe_env_untouched():
 
 
 def test_standalone_layout_fallback_stands(tmp_path):
-    """A standalone venue tree (no scheduling package
-    beside it): the conftest — the real file, copied into
-    the layout — stands no fake up and pins nothing,
-    even with an inherited endpoint naming a service.
-    The seam's standalone-layout fallback remains the
-    suite's exercise there, exactly as before."""
+    """A standalone venue tree: the conftest stands no
+    fake up and pins nothing there."""
     venue = tmp_path / "standalone" / "pipeline" / "venue"
     tests = venue / "tests"
     tests.mkdir(parents=True)

@@ -1,7 +1,6 @@
 """Smoke: the lease CLI's claim-sync verbs round trip
-through a real subprocess against the /ops double —
-claim, foreign refusal, state read, release. This is
-the tooling-layer form of the suite specimen that
+through a real subprocess against the /ops double.
+The tooling-layer form of the suite specimen that
 needed a live endpoint for its child processes."""
 
 import json

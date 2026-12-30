@@ -19,9 +19,8 @@ WriterError = _writer.WriterError
 
 
 class FakeOpsClient:
-    """Module-shaped stand-in for the platform ops client:
-    staged_write / perform with the client's own request
-    and error forms, performed by ops.perform in-process."""
+    """Stand-in for the platform ops client: staged_write
+    / perform in the client's own forms, in-process."""
 
     WriterError = WriterError
 
@@ -56,9 +55,8 @@ class FakeOpsClient:
 
     def staged_write(self, caller, path, data, mode=None, http_timeout=30,
                      env=None):
-        """The client's staged_write, byte for byte in form:
-        UTF-8 gate, the write request, result verified
-        against the bytes handed over (length + SHA-256)."""
+        """The client's staged_write, byte for byte in
+        form: UTF-8 gate, write, verified result."""
         if not isinstance(data, (bytes, bytearray)):
             raise WriterError("bad_request", "content must be bytes")
         data = bytes(data)

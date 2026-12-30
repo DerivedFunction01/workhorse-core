@@ -1,8 +1,6 @@
-"""tailnet_bootstrap specimens: the sidecar identity flow.
-
-Against a fake API only: a live state with a connected
-record resumes untouched, a dead record is deleted and
-re-joined, and a connected peer is never deleted.
+"""tailnet_bootstrap specimens: the sidecar identity
+flow, against a fake API only — a connected record
+resumes, a dead one is deleted and re-joined.
 """
 
 import importlib.util

@@ -18,26 +18,19 @@ _API_BASE = "https://api.tailscale.com/api/v2"
 _DEVICES_PATH = "/tailnet/-/devices"
 FRESH_S = 15 * 60
 _MEMO_TTL_S = 30
-_VENUE_DIR = Path(__file__).resolve().parents[3]
 
 
 # --- credential -------------------------------------------------------
-# The read-side credential's form is an open research
-# item (API key vs OAuth read client): the resolver
-# builds against this seam only — one loader returning
-# the bearer <redacted> the configuration supplies, its
-# form unsettled in code. Nothing here creates,
-# plants, or rotates a credential.
+# One seam: bearer_token() returns the bearer the
+# configuration supplies; nothing here creates one.
 
 _BEARER_ENV = "VENUE_TAILSCALE_BEARER"
 
 
 def bearer_token(env=None):
-    """The bearer <redacted> for the device-list read: the
-    caller's offered mapping when one is passed, else
-    the venue environment — injected config, read as
-    it stands. Empty when none is supplied: no
-    credential, no read."""
+    """The bearer <redacted> for the device-list read:
+    the offered mapping, else the venue environment.
+    Empty when none is supplied: no credential, no read."""
     if env is not None:
         return env.get(_BEARER_ENV) or ""
     return foundation.env.get(_BEARER_ENV) or ""
@@ -79,10 +72,9 @@ _MEMO = {"devices": None, "at": 0.0}
 
 
 def device_list(fetch=None):
-    """The resolver's device-list read: an injected fetch
-    stands in for the live read (the test form); the
-    live read is memoized in-process on the dial-cache
-    bound, so one probe's consumers share one read."""
+    """The resolver's device-list read: an injected
+    fetch stands in for the live read (the test form);
+    the live read is memoized in-process."""
     if fetch is not None:
         return fetch()
     now = time.monotonic()
@@ -117,11 +109,9 @@ def _tag_form(tag):
 
 
 def match_device(devices, node_name, tag=None):
-    """The device record standing under a node name: a
-    name match, narrowed to the record carrying the
-    target's tag when the target declares one (name-only
-    before migration, as today). None when no record
-    stands under the name."""
+    """The device record standing under a node name,
+    narrowed to the target's tag when it declares one.
+    None when no record stands under the name."""
     for device in devices or []:
         if node_name not in _names(device):
             continue
@@ -205,8 +195,7 @@ def _dest_port(target):
 
 # --- the discovery cache ----------------------------------------------
 # Var-class state, written only here: the resolved
-# address, the node record's creation stamp, and the
-# resolution time. Never lease config.
+# address and its stamps. Never lease config.
 
 
 def _cache_dir(repo=None, cache_dir=None):
@@ -217,7 +206,7 @@ def _cache_dir(repo=None, cache_dir=None):
     if repo is not None:
         return foundation.var_dir(repo)
     offered = foundation.env.get("VENUE_RUNNER_VAR")
-    return Path(offered) if offered else _VENUE_DIR / "var"
+    return Path(offered) if offered else foundation.venue_dir() / "var"
 
 
 def _cache_name(target_id):
@@ -303,13 +292,9 @@ def _unknown():
 
 def resolve(target_id, target, now_dt=None, fetch=None,
             repo=None, cache_dir=None, force=False):
-    """One target's resolution: the device record under
-    its node name (name + tag when migrated, the
-    standing address as the pre-migration bridge),
-    served from the discovery cache while the entry is
-    fresh, re-resolved when it is stale or forced. The
-    entry that fed a failed leg is invalidated by the
-    caller (invalidate) and this read re-resolves."""
+    """One target's resolution from its device record,
+    served from the discovery cache while fresh,
+    re-resolved when stale or forced."""
     now = now_dt or datetime.now(timezone.utc)
     target = target if isinstance(target, dict) else {}
     node_name = target.get("node_name")
@@ -353,10 +338,8 @@ def resolve(target_id, target, now_dt=None, fetch=None,
 def dest_for(target, target_id=None, repo=None, cache_dir=None,
              fetch=None, now_dt=None):
     """The CONNECT destination for one target: a migrated
-    target (one declaring a node name) resolves or
-    returns None — no silent fallback to a hand address;
-    a target not yet migrated keeps the standing
-    configured destination, as today."""
+    target resolves or returns None (no silent fallback);
+    an unmigrated target keeps its configured destination."""
     if not isinstance(target, dict):
         return None
     if not target.get("node_name"):

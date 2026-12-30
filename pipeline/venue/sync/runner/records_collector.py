@@ -29,9 +29,8 @@ def stamp_collector(rec: dict, caller: "str | None" = None) -> None:
 
 def save_collector_evidence(rec: dict, caller: "str | None" = None) -> dict:
     """The collector's write: attendance stamped, the
-    write merges against the standing record — against
-    a terminal record the terminal pair holds from the
-    standing side. Returns the record as saved."""
+    write merges against the standing record. Returns
+    the record as saved."""
     stamp_collector(rec, caller)
     standing = load_run_record(rec["run_id"])
     if standing is None:
@@ -67,10 +66,8 @@ def progress_units(rec: dict) -> "int | None":
 
 def stamp_progress(rec: dict, units, *, at: "str | None" = None) -> bool:
     """Advance the record's progress counter to units,
-    stamping progress_at with the evidence time. The
-    counter is monotonic: a stamp at or below the standing
-    counter (a stale reader reporting late) is a no-op
-    returning False, as is a non-integer stamp."""
+    stamping progress_at. Monotonic: a stamp at or below
+    the standing counter is a no-op returning False."""
     try:
         units = int(units)
     except (TypeError, ValueError):
@@ -102,11 +99,8 @@ def stamp_consumption(rec: dict, note: str, *, collector: "str | None" = None, s
 
 def collector_stale(rec: dict, at: "float | None" = None) -> bool:
     """Derived, never stored: a non-terminal record is
-    collector-stale when its freshest collector stamp
-    (collector_at, falling back through last_evidence_at
-    to started_at for pre-cure records) is older than
-    COLLECTOR_STALE_S. Staleness names ATTENDANCE only —
-    the job's truth stays session-side, resolved by a poll."""
+    collector-stale when its freshest collector stamp is
+    older than COLLECTOR_STALE_S (attendance only)."""
     if rec.get("state") in TERMINAL_STATES:
         return False
     stamp = rec.get("collector_at") or rec.get("last_evidence_at") or rec.get("started_at")
