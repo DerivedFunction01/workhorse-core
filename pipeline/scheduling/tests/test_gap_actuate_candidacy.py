@@ -22,6 +22,7 @@ import unittest
 from pathlib import Path
 import testsupport
 from tests.gap_overview_fixtures import MOD as OVERVIEW_MOD
+from tests.gap_overview_fixtures import build_runs_db
 from tests.gap_overview_fixtures import write
 
 BIN = Path(__file__).resolve().parents[1] / "bin" / "gap-actuate"
@@ -340,10 +341,10 @@ class GapActuateCandidacyCase(unittest.TestCase):
         # stands live and advancing on the sampler's
         # process read. Through the overview, then the
         # actuation leg in live mode.
-        runs = self.tmp / "s01-runs"
-        write(
-            runs / "carrier-s01.json",
-            json.dumps(
+        db = self.tmp / "s01-results" / "runs.db"
+        build_runs_db(
+            db,
+            [
                 {
                     "run_id": "carrier-s01",
                     "job": "carrier-job",
@@ -354,7 +355,7 @@ class GapActuateCandidacyCase(unittest.TestCase):
                     "last_evidence_at": "2026-11-28T08:00:00+00:00",
                     "timeout_s": 18000,
                 }
-            ),
+            ],
         )
         var = self.tmp / "s01-var"
         write(
@@ -391,7 +392,7 @@ class GapActuateCandidacyCase(unittest.TestCase):
                 "GAP_OVERVIEW_REPOS_REGISTRY": str(
                     self.tmp / "repos.json"
                 ),
-                "GAP_OVERVIEW_RUNS_DIR": str(runs),
+                "GAP_OVERVIEW_RUNS_DB": str(db),
                 "GAP_OVERVIEW_CALLERS": str(self.tmp / "callers.json"),
                 "GAP_OVERVIEW_ATTENTION_DB": str(
                     self.tmp / "attention.db"
@@ -529,7 +530,7 @@ class ReplacementBoundsCase(unittest.TestCase):
                 }
             ),
         )
-        argv = ["--once"] + ([\"--mode\", mode] if mode else [])
+        argv = ["--once"] + (["--mode", mode] if mode else [])
         self.assertEqual(MOD.main(argv), 0)
         return json.loads(
             (self.state_dir / "pass-record.json").read_text()
