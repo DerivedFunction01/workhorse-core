@@ -29,6 +29,7 @@ from tests.gap_overview_fixtures import (
     NOW1,
     build_attention_db,
     build_register_db,
+    stage_runs,
     write,
 )
 import testsupport
@@ -137,7 +138,7 @@ class GapOverviewGoalsCase(unittest.TestCase):
               json.dumps({"programmes": {}}))
         build_attention_db(tmp / "attention.db")
         build_register_db(tmp / "register.db")
-        (tmp / "runs").mkdir()
+        stage_runs(tmp / "runs.db", [])
         (tmp / "venue-var").mkdir()
         if goals_text is not None:
             write(tmp / "goals.json", goals_text)
@@ -147,7 +148,7 @@ class GapOverviewGoalsCase(unittest.TestCase):
                 "GAP_OVERVIEW_REPOS_REGISTRY": str(
                     tmp / "repos.json"
                 ),
-                "GAP_OVERVIEW_RUNS_DIR": str(tmp / "runs"),
+                "GAP_OVERVIEW_RUNS_DB": str(tmp / "runs.db"),
                 "GAP_OVERVIEW_CALLERS": str(
                     tmp / "callers.json"
                 ),

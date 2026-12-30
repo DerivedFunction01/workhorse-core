@@ -49,22 +49,16 @@ never be written twice. The sweep marks and surfaces only;
 the owed work is the owning thread's to re-drive or write
 off, never this job's.
 
-The run-record source is store-aware. The runner's live
-store is the SQLite runs database beside the runs directory:
-when it exists and the runs directory has not been written
-since the database was, the pass reads the summaries from
-the database in one query and keeps no cache for them — a
-file-backend writer (the soak rollback form) touches the
-directory on every birth, so a directory fresher than the
-database means the per-run JSON files are the current
-population, and the file scan below is the source. An
-unreadable database, or one with no runs table, falls back
-to the file scan the same way. The file scan keeps a
-per-file cache (fingerprint: mtime_ns + size) in the job's
-state dir: an unchanged file's parsed summary is reused, so
-a steady-state pass stats the population instead of parsing
-it — the population is append-mostly and terminal records
-never change again. The fired scan keeps a ledger high-water
+The run-record source is the runner's SQLite runs store
+at the venue results root, and it is the only source: the
+pass reads the summaries from the database in one query
+and keeps no cache for them. The per-run JSON tree the
+runner once wrote is retired and renamed away; no read
+here names it, and there is no file fallback. A store
+that is missing, unreadable, or has no runs table fails
+the pass (exit 3): a reconcile that cannot read the store
+of record fails loud, never silently measuring a stale
+tree. The fired scan keeps a ledger high-water
 mark (the AUTOINCREMENT event id) plus the derived open and
 closed pair sets: a pass reads only the events appended
 since the last pass. The mark presumes one ledger forever;
@@ -72,7 +66,7 @@ when the ledger's greatest event id stands below the cached
 mark, the store was replaced (a fresh start restarts its
 ids), the cache is discarded, and the scan rebuilds from a
 full read. A missing or unreadable cache rebuilds from a
-full scan; the caches are derived state, never a source of
+full scan; the cache is derived state, never a source of
 truth, and re-processing a delta is idempotent.
 
 Delivery: one addressed ping per affected owning thread is
@@ -96,7 +90,7 @@ outcome the entry declares, loud rather than silently never
 firing.
 
 Stdlib only; paths derived from this file's location, with env
-overrides (SCHEDULER_RECONCILE_RUNS_DIR,
+overrides (SCHEDULER_RECONCILE_RUNS_DB,
 SCHEDULER_RECONCILE_STALE_SECS, SCHEDULER_VM_BOOT_ID_FILE,
 SCHEDULER_RECONCILE_LEDGER_DB) for tests and proof runs.
 """
@@ -139,9 +133,9 @@ from lib.util import parse_instant as parse_ts  # noqa: E402
 UTC = timezone.utc
 WORKSPACE = paths.WORKSPACE_ROOT
 
-RUNS_DIR = env.get(
-    "SCHEDULER_RECONCILE_RUNS_DIR") or os.path.join(
-        os.path.dirname(REPO), "venue", "results", "runs")
+RUNS_DB = env.get(
+    "SCHEDULER_RECONCILE_RUNS_DB") or os.path.join(
+        os.path.dirname(REPO), "venue", "results", "runs.db")
 BOOT_ID_FILE = env.get(
     "SCHEDULER_VM_BOOT_ID_FILE") or "/proc/sys/kernel/random/boot_id"
 STATE_PATH = env.get(
@@ -236,7 +230,7 @@ def resolve_owner(caller, owners):
 def _record_summary(raw):
     """One run record reduced to the fields the sweep keys
     on, in JSON-native form (the evidence stamp as its ISO
-    string) — the form the scan cache stores."""
+    string)."""
     # The collector heartbeat: collector_at once the
     # runner's cure lands it (stamped at launch, every
     # evidence save, every poll reconcile, finalize);
@@ -256,95 +250,22 @@ def _record_summary(raw):
     }
 
 
-def scan_records(runs_dir, cache=None):
-    """(records, unreadable_count). Each record keeps only the
-    fields the sweep keys on, plus its evidence stamp.
-
-    With a cache dict, files whose fingerprint (mtime_ns,
-    size) matches their cached entry reuse the cached
-    summary — None for a file that was unreadable at that
-    fingerprint — and only new or changed files are parsed.
-    The cache is updated in place and pruned to the files
-    present, so a caller that persists it makes the next
-    pass stat-only over the unchanged population."""
-    records = []
-    unreadable = 0
-    seen = set()
-    for name in sorted(os.listdir(runs_dir)):
-        if not name.endswith(".json"):
-            continue
-        path = os.path.join(runs_dir, name)
-        summary = ...
-        if cache is not None:
-            try:
-                stat = os.stat(path)
-                fingerprint = [stat.st_mtime_ns, stat.st_size]
-            except OSError:
-                fingerprint = None
-            entry = cache.get(name)
-            if fingerprint is not None and entry is not None \
-                    and entry[0] == fingerprint:
-                summary = entry[1]
-                seen.add(name)
-            elif fingerprint is not None:
-                summary = None
-                try:
-                    with open(path, encoding="utf-8") as fh:
-                        raw = json.load(fh)
-                    if isinstance(raw, dict) and raw.get("run_id"):
-                        summary = _record_summary(raw)
-                except (OSError, ValueError):
-                    summary = None
-                cache[name] = [fingerprint, summary]
-                seen.add(name)
-        if summary is ...:
-            try:
-                with open(path, encoding="utf-8") as fh:
-                    raw = json.load(fh)
-            except (OSError, ValueError):
-                unreadable += 1
-                continue
-            if not isinstance(raw, dict) or not raw.get("run_id"):
-                unreadable += 1
-                continue
-            summary = _record_summary(raw)
-        if summary is None:
-            unreadable += 1
-            continue
-        record = dict(summary)
-        record["evidence"] = parse_ts(summary["evidence"])
-        records.append(record)
-    if cache is not None:
-        for name in list(cache):
-            if name not in seen:
-                del cache[name]
-    return records, unreadable
-
-
 _RUNS_COLUMNS = ("run_id", "job", "caller", "session", "state",
                  "started_at", "collector_at", "last_evidence_at")
 
 
-def scan_records_store(runs_dir):
+def scan_records_store(db_path):
     """(records, unreadable_count) from the runner's SQLite
-    run-record store, or None when the store is not the live
-    source for runs_dir. The store is live when a runs.db
-    exists beside the runs directory and the directory has
-    not been written since the database was (a file-backend
-    writer touches the directory on every birth, so a fresher
-    directory names the file population as current). A store
-    that cannot be read, or has no runs table, is also None:
-    the caller falls back to the file scan — the store's
-    absence is never a pass failure. Rows map through the
-    same _record_summary shape as file records, so the one
-    evidence rule serves both sources."""
-    db_path = os.path.join(os.path.dirname(runs_dir), "runs.db")
-    try:
-        if os.stat(runs_dir).st_mtime_ns \
-                > os.stat(db_path).st_mtime_ns:
-            return None
-    except OSError:
-        return None
+    run-record store at db_path — the only run-record
+    source. A store that is missing, unreadable, or has
+    no runs table raises OSError (the entry's exit-3
+    form): the check does not run blind, and never falls
+    back to the retired per-run file tree. Rows map
+    through the same _record_summary shape the pass has
+    always keyed on, so the one evidence rule serves the
+    population."""
+    if not os.path.isfile(db_path):
+        raise OSError(f"run-record store missing: {db_path}")
     try:
         con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
@@ -352,8 +273,10 @@ def scan_records_store(runs_dir):
                 _RUNS_COLUMNS) + " FROM runs").fetchall()
         finally:
             con.close()
-    except sqlite3.Error:
-        return None
+    except sqlite3.Error as exc:
+        raise OSError(
+            f"run-record store unreadable: {db_path}: {exc}"
+        ) from exc
     records = []
     for row in rows:
         raw = dict(zip(_RUNS_COLUMNS, row))
@@ -515,7 +438,6 @@ def mark_interrupted(ledger, rec, cause, leg, boot_id):
         raise OSError(f"fired ledger unwritable: {exc}") from exc
 
 
-SCAN_CACHE_NAME = "restart-reconcile-scan-cache.json"
 FIRED_CACHE_NAME = "restart-reconcile-fired-cache.json"
 
 
@@ -581,7 +503,7 @@ def _write_items_manifest(state_dir, ping_key, items):
     return path
 
 
-def run(runs_dir=RUNS_DIR, state_path=STATE_PATH,
+def run(runs_db=RUNS_DB, state_path=STATE_PATH,
         owners_path=OWNERS_PATH, state_dir=STATE_DIR,
         boot_id=None, boot_time=None, now=None,
         stale_secs=DEFAULT_STALE_SECS, outbox=None,
@@ -592,13 +514,7 @@ def run(runs_dir=RUNS_DIR, state_path=STATE_PATH,
         boot_id = read_boot_id()
     if boot_time is None:
         boot_time = read_boot_time()
-    scanned = scan_records_store(runs_dir)
-    if scanned is not None:
-        records, unreadable = scanned
-    else:
-        scan_cache = _load_cache(state_dir, SCAN_CACHE_NAME)
-        records, unreadable = scan_records(runs_dir, scan_cache)
-        _save_cache(state_dir, SCAN_CACHE_NAME, scan_cache)
+    records, unreadable = scan_records_store(runs_db)
     by_id = {r["run_id"]: r for r in records}
     fired_cache = _load_cache(state_dir, FIRED_CACHE_NAME)
     fired, fired_closed = scan_fired(ledger_db, fired_cache)

@@ -24,11 +24,11 @@ spends itself only on judgment and actuators:
   against their evidence and their own bounds, and recent
   terminal records as unconsumed candidates (the
   underivable shape — named, never asserted). The store
-  is read store-aware (bin/gap_runs.py): the SQLite runs
-  database while it is the fresher source, the per-run
-  JSON files when their directory is fresher — a
-  file-backend writer touches the directory on every
-  birth, so its freshness names the files as current;
+  is read store-only (bin/gap_runs.py): the SQLite runs
+  database at the venue results root is the population,
+  and a store that cannot be read fails the pass — the
+  per-run JSON tree the runner once wrote is retired
+  and is never a source;
 - the per-caller lane roll-up over that store: every
   caller with a live or stalled run, an unconsumed
   terminal, or any run inside the lane lookback stands as
@@ -214,8 +214,8 @@ def stores():
             PIPELINE_ROOT / "workrecord" / "state" / "repos-registry.json",
         ),
         "runs": _env_path(
-            "GAP_OVERVIEW_RUNS_DIR",
-            PIPELINE_ROOT / "venue" / "results" / "runs",
+            "GAP_OVERVIEW_RUNS_DB",
+            PIPELINE_ROOT / "venue" / "results" / "runs.db",
         ),
         "callers": _env_path(
             "GAP_OVERVIEW_CALLERS",
@@ -1745,7 +1745,7 @@ def main(argv):
         print("gap-overview: unparseable GAP_OVERVIEW_NOW",
               file=sys.stderr)
         return 2
-    if not st["armed"].is_dir() or not st["runs"].is_dir():
+    if not st["armed"].is_dir() or not st["runs"].is_file():
         print("gap-overview: a required store is unreadable",
               file=sys.stderr)
         return 1
@@ -1757,8 +1757,13 @@ def main(argv):
             programme, {"armed": 0, "doing": 0, "flagged": 0}
         )
         cov.update(lane_cov)
-    run_flags, terminal_candidates, active, lanes, run_entries, \
-        attendant_faces = measure_runs(st, now)
+    try:
+        run_flags, terminal_candidates, active, lanes, \
+            run_entries, attendant_faces = measure_runs(st, now)
+    except _runs.RunsStoreError as exc:
+        print(f"gap-overview: the runs store is unreadable: {exc}",
+              file=sys.stderr)
+        return 1
     # The stall measure's run-evidence leg, from this
     # same pass's runs section: a programme with a
     # non-terminal run whose evidence is not frozen
@@ -1806,7 +1811,12 @@ def main(argv):
     ping_summary, ping_flags = measure_pings(st, now)
     decision_section = measure_decisions(st, now)
     venues = measure_venues(st)
-    session_entries, concentration = measure_sessions(st, now)
+    try:
+        session_entries, concentration = measure_sessions(st, now)
+    except _runs.RunsStoreError as exc:
+        print(f"gap-overview: the runs store is unreadable: {exc}",
+              file=sys.stderr)
+        return 1
     for programme, count in active.items():
         cov = coverage.setdefault(
             programme, {"armed": 0, "doing": 0, "flagged": 0}

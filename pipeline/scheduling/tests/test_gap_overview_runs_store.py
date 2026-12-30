@@ -1,26 +1,25 @@
-"""Pins for the overview's store-aware runs source
+"""Pins for the overview's store-only runs source
 (bin/gap_runs.py): the SQLite runs store is the
-population while it is the fresher source — store-born
-runs measured, the frozen per-run files beside them
-unread — and the file population is the source again
-when its directory stands fresher (the file-backend
-form) or the store cannot be read. Production shapes:
-the store as the runner's records layer flattens it
-(build_runs_db), the file form as the pre-cutover
-writer left it. Fictional callers and runs throughout.
+population — store-born runs measured, the retired
+per-run file tree beside the store never read — and a
+store that is missing, unreadable, or table-less fails
+the pass (exit 1), never a silent reversion to the
+files. Production shapes: the store as the runner's
+records layer flattens it (build_runs_db), the file
+form as the pre-cutover writer left it, staged in a
+retired tree under the same results root. Fictional
+callers and runs throughout.
 """
 
 import json
 import os
+import sqlite3
 import unittest
 from pathlib import Path
 
 import testsupport
 from tests.gap_overview_fixtures import (MOD, NOW1, build_runs_db,
                                          write)
-
-OLD_NS = 1_600_000_000_000_000_000
-NEW_NS = 1_700_000_000_000_000_000
 
 
 def _run(run_id, caller, state, **fields):
@@ -48,8 +47,7 @@ class GapOverviewRunsStoreCase(unittest.TestCase):
         armed.mkdir(parents=True)
         write(self.tmp / "repos.json", json.dumps({"repos": {}}))
         write(self.tmp / "callers.json", json.dumps({}))
-        self.runs = self.tmp / "results" / "runs"
-        self.runs.mkdir(parents=True)
+        self.retired = self.tmp / "results" / "runs"
         self.db = self.tmp / "results" / "runs.db"
         var = self.tmp / "venue-var"
         var.mkdir(parents=True)
@@ -59,7 +57,7 @@ class GapOverviewRunsStoreCase(unittest.TestCase):
                 "GAP_OVERVIEW_REPOS_REGISTRY": str(
                     self.tmp / "repos.json"
                 ),
-                "GAP_OVERVIEW_RUNS_DIR": str(self.runs),
+                "GAP_OVERVIEW_RUNS_DB": str(self.db),
                 "GAP_OVERVIEW_CALLERS": str(
                     self.tmp / "callers.json"
                 ),
@@ -96,10 +94,11 @@ class GapOverviewRunsStoreCase(unittest.TestCase):
         )
 
     def _file_population(self):
-        # One fresh live record the store never carried:
-        # measured exactly when the files are the source.
+        # One fresh live record in the retired per-run
+        # file tree under the same results root: staged
+        # to pin that the files are never the source.
         write(
-            self.runs / "file-only.json",
+            self.retired / "file-only.json",
             json.dumps(_run(
                 "file-only", "lane-a", "running",
                 started_at="2026-11-28T11:55:00+00:00",
@@ -146,14 +145,9 @@ class GapOverviewRunsStoreCase(unittest.TestCase):
             ],
         )
 
-    def _age(self, dir_ns, db_ns):
-        os.utime(self.runs, ns=(dir_ns, dir_ns))
-        os.utime(self.db, ns=(db_ns, db_ns))
-
     def test_store_source_measures_the_store_population(self):
         self._file_population()
         self._store_population()
-        self._age(OLD_NS, NEW_NS)
         self.assertEqual(MOD.main(["--once"]), 0)
         ov = self.overview()
         entries = {r["run_id"]: r for r in ov["runs"]}
@@ -188,27 +182,33 @@ class GapOverviewRunsStoreCase(unittest.TestCase):
             "driver-a",
         )
 
-    def test_fresher_directory_restores_the_file_source(self):
+    def test_missing_store_fails_the_pass(self):
+        # The retired files stand, the store does not:
+        # the pass fails (exit 1) and writes no overview,
+        # never a measured read of the stale tree.
         self._file_population()
-        self._store_population()
-        self._age(NEW_NS, OLD_NS)
-        self.assertEqual(MOD.main(["--once"]), 0)
-        ov = self.overview()
-        entries = {r["run_id"]: r for r in ov["runs"]}
-        self.assertEqual(sorted(entries), ["file-only"])
-        run_flags = [
-            f for f in ov["flagged"] if f.get("kind") == "run"
-        ]
-        self.assertEqual(run_flags, [])
+        self.assertEqual(MOD.main(["--once"]), 1)
+        self.assertFalse(
+            (self.tmp / "state" / "overview.json").exists())
 
-    def test_unreadable_store_falls_back_to_the_files(self):
+    def test_unreadable_store_fails_the_pass(self):
         self._file_population()
         write(self.db, "not a database at all")
-        self._age(OLD_NS, NEW_NS)
-        self.assertEqual(MOD.main(["--once"]), 0)
-        ov = self.overview()
-        entries = {r["run_id"]: r for r in ov["runs"]}
-        self.assertEqual(sorted(entries), ["file-only"])
+        self.assertEqual(MOD.main(["--once"]), 1)
+        self.assertFalse(
+            (self.tmp / "state" / "overview.json").exists())
+
+    def test_tableless_store_fails_the_pass(self):
+        self.db.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(self.db))
+        try:
+            conn.execute("CREATE TABLE other (id TEXT)")
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertEqual(MOD.main(["--once"]), 1)
+        self.assertFalse(
+            (self.tmp / "state" / "overview.json").exists())
 
     def test_terminal_unconsumed_from_store_stamps(self):
         build_runs_db(
@@ -231,7 +231,6 @@ class GapOverviewRunsStoreCase(unittest.TestCase):
                 ),
             ],
         )
-        self._age(OLD_NS, NEW_NS)
         self.assertEqual(MOD.main(["--once"]), 0)
         ov = self.overview()
         candidates = {

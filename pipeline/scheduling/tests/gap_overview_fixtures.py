@@ -310,3 +310,16 @@ def build_runs_db(path, records):
     finally:
         conn.close()
 
+
+def stage_runs(store_path, records):
+    """(Re)build the runs store at store_path from the
+    record dicts: the population is staged whole each
+    time (delete + recreate), so a test that stages
+    again between passes replaces the population
+    entire — the store form of rewriting the per-run
+    files."""
+    store_path = Path(store_path)
+    if store_path.exists():
+        store_path.unlink()
+    build_runs_db(store_path, records)
+

@@ -8,7 +8,7 @@ import os
 import unittest
 from pathlib import Path
 
-from tests.gap_overview_fixtures import MOD, NOW1, write
+from tests.gap_overview_fixtures import MOD, NOW1, stage_runs, write
 import testsupport
 
 
@@ -26,7 +26,7 @@ class GapOverviewDecisionsCase(unittest.TestCase):
         self.addCleanup(self._cleanup_env)
         self._old_env = dict(os.environ)
         (self.tmp / "armed").mkdir(parents=True)
-        (self.tmp / "runs").mkdir(parents=True)
+        stage_runs(self.tmp / "runs.db", [])
 
         def instance(pid, slug, subject, deadline, state,
                      **extra):
@@ -133,7 +133,7 @@ class GapOverviewDecisionsCase(unittest.TestCase):
                 "GAP_OVERVIEW_REPOS_REGISTRY": str(
                     self.tmp / "repos.json"
                 ),
-                "GAP_OVERVIEW_RUNS_DIR": str(self.tmp / "runs"),
+                "GAP_OVERVIEW_RUNS_DB": str(self.tmp / "runs.db"),
                 "GAP_OVERVIEW_CALLERS": str(
                     self.tmp / "callers.json"
                 ),

@@ -17,7 +17,8 @@ import os
 import unittest
 from pathlib import Path
 
-from tests.gap_overview_fixtures import MOD, NOW1, build_register_db, write
+from tests.gap_overview_fixtures import (MOD, NOW1, build_register_db,
+                                         stage_runs, write)
 import testsupport
 
 
@@ -86,44 +87,38 @@ class GapOverviewWaitingCase(unittest.TestCase):
             ),
         )
         build_register_db(tmp / "register.db")
-        runs = tmp / "runs"
-        write(
-            runs / "held-one.json",
-            json.dumps(
-                {
-                    "run_id": "held-one",
-                    "job": "gate-job",
-                    "caller": "lane-b",
-                    "state": "held",
-                    "session": None,
-                    "started_at": "2026-11-28T11:30:00+00:00",
-                    "last_evidence_at":
-                        "2026-11-28T11:30:00+00:00",
-                    "timeout_s": 18000,
-                    "hold": _hold(
-                        "violet", "violet",
-                        "2026-11-28T11:58:00+00:00"),
-                }
-            ),
-        )
+        records = [
+            {
+                "run_id": "held-one",
+                "job": "gate-job",
+                "caller": "lane-b",
+                "state": "held",
+                "session": None,
+                "started_at": "2026-11-28T11:30:00+00:00",
+                "last_evidence_at":
+                    "2026-11-28T11:30:00+00:00",
+                "timeout_s": 18000,
+                "hold": _hold(
+                    "violet", "violet",
+                    "2026-11-28T11:58:00+00:00"),
+            }
+        ]
         if with_live_run:
-            write(
-                runs / "live-one.json",
-                json.dumps(
-                    {
-                        "run_id": "live-one",
-                        "job": "gate-job",
-                        "caller": "lane-a",
-                        "state": "running",
-                        "session": "busy-one",
-                        "started_at":
-                            "2026-11-28T11:55:00+00:00",
-                        "last_evidence_at":
-                            "2026-11-28T11:59:30+00:00",
-                        "timeout_s": 18000,
-                    }
-                ),
+            records.append(
+                {
+                    "run_id": "live-one",
+                    "job": "gate-job",
+                    "caller": "lane-a",
+                    "state": "running",
+                    "session": "busy-one",
+                    "started_at":
+                        "2026-11-28T11:55:00+00:00",
+                    "last_evidence_at":
+                        "2026-11-28T11:59:30+00:00",
+                    "timeout_s": 18000,
+                }
             )
+        stage_runs(tmp / "runs.db", records)
         var = tmp / "venue-var"
         write(
             var / "lease-handover.json",
@@ -179,7 +174,7 @@ class GapOverviewWaitingCase(unittest.TestCase):
                 "GAP_OVERVIEW_REPOS_REGISTRY": str(
                     tmp / "repos.json"
                 ),
-                "GAP_OVERVIEW_RUNS_DIR": str(runs),
+                "GAP_OVERVIEW_RUNS_DB": str(tmp / "runs.db"),
                 "GAP_OVERVIEW_CALLERS": str(
                     tmp / "callers.json"
                 ),

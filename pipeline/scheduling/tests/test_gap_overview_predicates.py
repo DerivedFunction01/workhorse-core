@@ -5,7 +5,7 @@ import os
 import unittest
 from pathlib import Path
 
-from tests.gap_overview_fixtures import MOD, NOW1, write
+from tests.gap_overview_fixtures import MOD, NOW1, stage_runs, write
 import testsupport
 
 
@@ -30,36 +30,36 @@ class GapOverviewPredicateCase(unittest.TestCase):
         armed.mkdir(parents=True)
         write(self.tmp / "repos.json", json.dumps({"repos": {}}))
         write(self.tmp / "callers.json", json.dumps({}))
-        runs = self.tmp / "runs"
-        write(
-            runs / "fresh-run.json",
-            json.dumps(
-                {
-                    "run_id": "fresh-run",
-                    "job": "gate-job",
-                    "caller": "lane-a",
-                    "state": "running",
-                    "session": "teal",
-                    "started_at": "2026-11-28T11:55:00+00:00",
-                    "last_evidence_at": "2026-11-28T11:59:00+00:00",
-                    "timeout_s": 3600,
-                }
-            ),
+        self._run_records = []
+
+        def stage(record):
+            self._run_records.append(record)
+            stage_runs(self.tmp / "runs.db", self._run_records)
+
+        self._stage_run = stage
+        stage(
+            {
+                "run_id": "fresh-run",
+                "job": "gate-job",
+                "caller": "lane-a",
+                "state": "running",
+                "session": "teal",
+                "started_at": "2026-11-28T11:55:00+00:00",
+                "last_evidence_at": "2026-11-28T11:59:00+00:00",
+                "timeout_s": 3600,
+            }
         )
-        write(
-            runs / "never-ev.json",
-            json.dumps(
-                {
-                    "run_id": "never-ev",
-                    "job": "gate-job",
-                    "caller": "lane-a",
-                    "state": "running",
-                    "session": "teal",
-                    "started_at": "2026-11-28T05:00:00+00:00",
-                    "last_evidence_at": "2026-11-28T05:00:00+00:00",
-                    "timeout_s": 3600,
-                }
-            ),
+        stage(
+            {
+                "run_id": "never-ev",
+                "job": "gate-job",
+                "caller": "lane-a",
+                "state": "running",
+                "session": "teal",
+                "started_at": "2026-11-28T05:00:00+00:00",
+                "last_evidence_at": "2026-11-28T05:00:00+00:00",
+                "timeout_s": 3600,
+            }
         )
         for run_id, started, evidence in (
             ("frozen-run", "2026-11-28T11:30:00+00:00",
@@ -69,20 +69,17 @@ class GapOverviewPredicateCase(unittest.TestCase):
             ("warm-run", "2026-11-28T11:30:00+00:00",
              "2026-11-28T11:50:00+00:00"),
         ):
-            write(
-                runs / f"{run_id}.json",
-                json.dumps(
-                    {
-                        "run_id": run_id,
-                        "job": "gate-job",
-                        "caller": "lane-a",
-                        "state": "polling",
-                        "session": "teal",
-                        "started_at": started,
-                        "last_evidence_at": evidence,
-                        "timeout_s": 18000,
-                    }
-                ),
+            stage(
+                {
+                    "run_id": run_id,
+                    "job": "gate-job",
+                    "caller": "lane-a",
+                    "state": "polling",
+                    "session": "teal",
+                    "started_at": started,
+                    "last_evidence_at": evidence,
+                    "timeout_s": 18000,
+                }
             )
         def standing(run_id):
             return {
@@ -155,7 +152,7 @@ class GapOverviewPredicateCase(unittest.TestCase):
             {
                 "GAP_OVERVIEW_ARMED_DIR": str(armed),
                 "GAP_OVERVIEW_REPOS_REGISTRY": str(self.tmp / "repos.json"),
-                "GAP_OVERVIEW_RUNS_DIR": str(runs),
+                "GAP_OVERVIEW_RUNS_DB": str(self.tmp / "runs.db"),
                 "GAP_OVERVIEW_CALLERS": str(self.tmp / "callers.json"),
                 "GAP_OVERVIEW_ATTENTION_DB": str(
                     self.tmp / "attention.db"
@@ -516,36 +513,29 @@ class GapOverviewPredicateCase(unittest.TestCase):
             var / "lease-opal.json",
             json.dumps({"session": "opal", "jobs": []}),
         )
-        runs = self.tmp / "runs"
-        write(
-            runs / "opal-live.json",
-            json.dumps(
-                {
-                    "run_id": "opal-live",
-                    "job": "gate-job",
-                    "caller": "lane-a",
-                    "state": "running",
-                    "session": "opal",
-                    "started_at": "2026-11-28T11:55:00+00:00",
-                    "last_evidence_at": "2026-11-28T11:59:00+00:00",
-                    "timeout_s": 3600,
-                }
-            ),
+        self._stage_run(
+            {
+                "run_id": "opal-live",
+                "job": "gate-job",
+                "caller": "lane-a",
+                "state": "running",
+                "session": "opal",
+                "started_at": "2026-11-28T11:55:00+00:00",
+                "last_evidence_at": "2026-11-28T11:59:00+00:00",
+                "timeout_s": 3600,
+            }
         )
-        write(
-            runs / "opal-done.json",
-            json.dumps(
-                {
-                    "run_id": "opal-done",
-                    "job": "gate-job",
-                    "caller": "lane-a",
-                    "state": "succeeded",
-                    "session": "opal",
-                    "started_at": "2026-11-28T11:00:00+00:00",
-                    "last_evidence_at": "2026-11-28T11:30:00+00:00",
-                    "timeout_s": 3600,
-                }
-            ),
+        self._stage_run(
+            {
+                "run_id": "opal-done",
+                "job": "gate-job",
+                "caller": "lane-a",
+                "state": "succeeded",
+                "session": "opal",
+                "started_at": "2026-11-28T11:00:00+00:00",
+                "last_evidence_at": "2026-11-28T11:30:00+00:00",
+                "timeout_s": 3600,
+            }
         )
         self.assertEqual(MOD.main(["--once"]), 0)
         ov = self.overview()
@@ -580,7 +570,7 @@ class GapOverviewHuskCase(unittest.TestCase):
         armed.mkdir(parents=True)
         write(self.tmp / "repos.json", json.dumps({"repos": {}}))
         write(self.tmp / "callers.json", json.dumps({}))
-        runs = self.tmp / "runs"
+        records = []
 
         def run(run_id, state, session, **fields):
             record = {
@@ -591,7 +581,7 @@ class GapOverviewHuskCase(unittest.TestCase):
                 "session": session,
             }
             record.update(fields)
-            write(runs / f"{run_id}.json", json.dumps(record))
+            records.append(record)
 
         fresh = "2026-11-28T11:59:30+00:00"
         run("wedged-fresh", "running", "teal",
@@ -614,6 +604,7 @@ class GapOverviewHuskCase(unittest.TestCase):
         run("plain-run", "running", "teal",
             started_at="2026-11-28T11:55:00+00:00",
             last_evidence_at=fresh, timeout_s=18000)
+        stage_runs(self.tmp / "runs.db", records)
 
         def job(run_id, verdict):
             return {
@@ -664,7 +655,7 @@ class GapOverviewHuskCase(unittest.TestCase):
             {
                 "GAP_OVERVIEW_ARMED_DIR": str(armed),
                 "GAP_OVERVIEW_REPOS_REGISTRY": str(self.tmp / "repos.json"),
-                "GAP_OVERVIEW_RUNS_DIR": str(runs),
+                "GAP_OVERVIEW_RUNS_DB": str(self.tmp / "runs.db"),
                 "GAP_OVERVIEW_CALLERS": str(self.tmp / "callers.json"),
                 "GAP_OVERVIEW_ATTENTION_DB": str(
                     self.tmp / "attention.db"

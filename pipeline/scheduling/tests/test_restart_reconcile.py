@@ -49,14 +49,15 @@ def record(run_id, caller="prog-main", state="polling",
 
 
 class Env:
-    """A seeded fake workspace: runs dir, state path, owners."""
+    """A seeded fake workspace: a runs store staged from
+    the records put into it, a state path, owners."""
 
     def __init__(self, test):
         self.tmp = tempfile.TemporaryDirectory()
         test.addCleanup(self.tmp.cleanup)
         root = self.tmp.name
-        self.runs = os.path.join(root, "runs")
-        os.makedirs(self.runs)
+        self.db = os.path.join(root, "runs.db")
+        self._records = {}
         self.state = os.path.join(root, "reconcile.json")
         self.owners = os.path.join(root, "owners.yaml")
         with open(self.owners, "w", encoding="utf-8") as fh:
@@ -68,9 +69,19 @@ class Env:
         self.outbox = FakeOutbox()
 
     def put(self, rec):
-        with open(os.path.join(self.runs, rec["run_id"] + ".json"),
-                  "w", encoding="utf-8") as fh:
-            json.dump(rec, fh)
+        # Records stage into the store, the only source:
+        # the population is rebuilt whole from the staged
+        # set, a re-put under the same run id replacing
+        # the earlier record.
+        self._records[rec["run_id"]] = rec
+        if os.path.exists(self.db):
+            os.remove(self.db)
+        make_runs_db(self.db, [
+            (r["run_id"], r.get("job") or "",
+             r.get("caller") or "", r.get("session") or "",
+             r.get("state") or "", r.get("started_at"),
+             r.get("collector_at"), r.get("last_evidence_at"))
+            for r in self._records.values()])
 
     def seed_boot(self, boot_id):
         with open(self.state, "w", encoding="utf-8") as fh:
@@ -78,7 +89,7 @@ class Env:
 
     def run(self, boot_id=BOOT_A, boot_time=BOOT_TIME, now=NOW):
         return restart_reconcile.run(
-            runs_dir=self.runs, state_path=self.state,
+            runs_db=self.db, state_path=self.state,
             owners_path=self.owners, state_dir=self.tmp.name,
             boot_id=boot_id, boot_time=boot_time, now=now,
             outbox=self.outbox,
@@ -246,17 +257,6 @@ class OwnerResolutionTests(unittest.TestCase):
         detail = env.outbox.planted[0]["detail"]
         self.assertEqual(detail["items"][0]["run_id"], "r1")
 
-    def test_unreadable_records_are_counted_not_fatal(self):
-        env = Env(self)
-        env.seed_boot(BOOT_A)
-        with open(os.path.join(env.runs, "broken.json"),
-                  "w", encoding="utf-8") as fh:
-            fh.write("{not json")
-        env.put(record("r1", evidence=NOW - timedelta(hours=2)))
-        lines = env.run()
-        self.assertIn("unreadable=1", lines[0])
-
-
 def fired(ledger, job_id, due, started, timeout_secs=3600,
           kind="run_started"):
     """One ledger event for a fire, ts-stamped at `started`
@@ -272,14 +272,14 @@ def fired(ledger, job_id, due, started, timeout_secs=3600,
 
 class FiredEnv:
     """A seeded fake workspace for the fired population: an
-    empty runs dir, a real ledger, owners keyed by job id."""
+    empty runs store, a real ledger, owners keyed by job id."""
 
     def __init__(self, test):
         self.tmp = tempfile.TemporaryDirectory()
         test.addCleanup(self.tmp.cleanup)
         root = self.tmp.name
-        self.runs = os.path.join(root, "runs")
-        os.makedirs(self.runs)
+        self.db = os.path.join(root, "runs.db")
+        make_runs_db(self.db, [])
         self.state = os.path.join(root, "reconcile.json")
         self.owners = os.path.join(root, "owners.yaml")
         with open(self.owners, "w", encoding="utf-8") as fh:
@@ -295,7 +295,7 @@ class FiredEnv:
 
     def run(self, boot_id=BOOT_A, boot_time=BOOT_TIME, now=NOW):
         return restart_reconcile.run(
-            runs_dir=self.runs, state_path=self.state,
+            runs_db=self.db, state_path=self.state,
             owners_path=self.owners, state_dir=self.tmp.name,
             boot_id=boot_id, boot_time=boot_time, now=now,
             outbox=self.outbox,
@@ -461,40 +461,10 @@ class DetailCapTests(unittest.TestCase):
             sorted(e["run_id"] for e in manifest), sorted(ids))
 
 
-class ScanCacheTests(unittest.TestCase):
-    """The incremental scans: a cached pass returns exactly
-    what a full scan returns, reuses unchanged files, and
-    folds only the ledger's appended delta."""
-
-    def test_record_cache_matches_full_scan_and_sees_changes(self):
-        env = Env(self)
-        env.put(record("r1", evidence=NOW - timedelta(hours=2)))
-        env.put(record("r2", state="done"))
-        with open(os.path.join(env.runs, "broken.json"),
-                  "w", encoding="utf-8") as fh:
-            fh.write("{not json")
-        cache = {}
-        first = restart_reconcile.scan_records(env.runs, cache)
-        full = restart_reconcile.scan_records(env.runs)
-        self.assertEqual(first, full)
-        self.assertEqual(first[1], 1)
-        # An unchanged population reuses the cache verbatim.
-        second = restart_reconcile.scan_records(env.runs, cache)
-        self.assertEqual(second, first)
-        # A changed file is re-read at its new fingerprint.
-        env.put(record("r1", state="done",
-                       evidence=NOW - timedelta(hours=2)))
-        third_records, _ = restart_reconcile.scan_records(
-            env.runs, cache)
-        states = {r["run_id"]: r["state"] for r in third_records}
-        self.assertEqual(states["r1"], "done")
-        # A vanished file leaves the cache and the records.
-        os.remove(os.path.join(env.runs, "r2.json"))
-        fourth_records, _ = restart_reconcile.scan_records(
-            env.runs, cache)
-        self.assertNotIn("r2.json", cache)
-        self.assertEqual(
-            [r["run_id"] for r in fourth_records], ["r1"])
+class FiredScanCacheTests(unittest.TestCase):
+    """The fired scan's cache: a cached pass returns exactly
+    what a full scan returns and folds only the ledger's
+    appended delta."""
 
     def test_fired_cache_matches_full_scan_across_appends(self):
         env = FiredEnv(self)
@@ -548,59 +518,37 @@ def db_row(run_id, caller="prog-main", state="polling",
             evidence.isoformat() if evidence else None)
 
 
-MTIME_OLD = 1_600_000_000_000_000_000
-MTIME_NEW = 1_600_000_100_000_000_000
-
-
 class StoreSourceTests(unittest.TestCase):
-    """The store-aware run-record source: the SQLite runs
-    store beside the runs directory is the population while
-    it is the fresher source; a fresher directory (the
-    file-backend form) puts the pass back on the files."""
+    """The store-only run-record source: the SQLite runs
+    store is the population, the retired per-run file
+    tree is never read, and a store that cannot be read
+    fails the pass instead of reverting to the files."""
 
-    def _env_with_db(self, rows):
+    def test_store_population_is_what_the_pass_sees(self):
         env = Env(self)
-        env.db = os.path.join(env.tmp.name, "runs.db")
-        make_runs_db(env.db, rows)
-        return env
-
-    def _freshness(self, env, dir_ns, db_ns):
-        os.utime(env.runs, ns=(dir_ns, dir_ns))
-        os.utime(env.db, ns=(db_ns, db_ns))
-
-    def test_db_source_reports_record_the_files_lack(self):
-        env = self._env_with_db([
-            db_row("r-db", evidence=NOW - timedelta(hours=2))])
         env.seed_boot(BOOT_A)
-        # an equally stale file record the store does not
-        # hold: the db path must not see it
-        env.put(record("r-file",
+        env.put(record("r-db",
                        evidence=NOW - timedelta(hours=2)))
-        self._freshness(env, MTIME_OLD, MTIME_NEW)
+        # an equally stale record in the retired per-run
+        # file form: no read may see it
+        retired = os.path.join(env.tmp.name, "retired-runs")
+        os.makedirs(retired)
+        with open(os.path.join(retired, "r-file.json"),
+                  "w", encoding="utf-8") as fh:
+            json.dump(record(
+                "r-file", evidence=NOW - timedelta(hours=2)), fh)
         lines = env.run()
         self.assertTrue(any("ORPHANS" in l for l in lines))
         detail = env.outbox.planted[0]["detail"]
         self.assertEqual(
             [i["run_id"] for i in detail["items"]], ["r-db"])
-        # the db path keeps no scan cache
+        # the store read keeps no scan cache
         self.assertFalse(os.path.exists(os.path.join(
-            env.tmp.name, restart_reconcile.SCAN_CACHE_NAME)))
-
-    def test_fresher_directory_restores_the_file_source(self):
-        env = self._env_with_db([
-            db_row("r-db", evidence=NOW - timedelta(hours=2))])
-        env.seed_boot(BOOT_A)
-        env.put(record("r-file",
-                       evidence=NOW - timedelta(hours=2)))
-        self._freshness(env, MTIME_NEW, MTIME_OLD)
-        lines = env.run()
-        self.assertTrue(any("ORPHANS" in l for l in lines))
-        detail = env.outbox.planted[0]["detail"]
-        self.assertEqual(
-            [i["run_id"] for i in detail["items"]], ["r-file"])
+            env.tmp.name, "restart-reconcile-scan-cache.json")))
 
     def test_db_evidence_prefers_collector_then_evidence_then_start(self):
-        env = self._env_with_db([
+        env = Env(self)
+        make_runs_db(env.db, [
             # a fresh collector stamp over stale evidence keys
             db_row("r-coll",
                    collector=NOW - timedelta(minutes=4),
@@ -612,9 +560,8 @@ class StoreSourceTests(unittest.TestCase):
             db_row("r-start",
                    started=NOW - timedelta(minutes=4)),
         ])
-        self._freshness(env, MTIME_OLD, MTIME_NEW)
         records, unreadable = restart_reconcile.scan_records_store(
-            env.runs)
+            env.db)
         self.assertEqual(unreadable, 0)
         evidence = {r["run_id"]: r["evidence"] for r in records}
         self.assertEqual(
@@ -623,6 +570,38 @@ class StoreSourceTests(unittest.TestCase):
             evidence["r-evid"], NOW - timedelta(minutes=4))
         self.assertEqual(
             evidence["r-start"], NOW - timedelta(minutes=4))
+
+    def test_missing_store_is_a_hard_failure(self):
+        env = Env(self)
+        env.seed_boot(BOOT_A)
+        env.put(record("r1",
+                       evidence=NOW - timedelta(hours=2)))
+        os.remove(env.db)
+        # run() raises OSError — the form main() maps to
+        # the entry's exit 3; the pass never falls back
+        # to a file read of the retired tree.
+        with self.assertRaises(OSError):
+            env.run()
+        with self.assertRaises(OSError):
+            restart_reconcile.scan_records_store(env.db)
+
+    def test_unreadable_store_is_a_hard_failure(self):
+        env = Env(self)
+        with open(env.db, "w", encoding="utf-8") as fh:
+            fh.write("not a database at all")
+        with self.assertRaises(OSError):
+            restart_reconcile.scan_records_store(env.db)
+        # a readable database with no runs table is the
+        # same failure, not an empty population
+        os.remove(env.db)
+        con = sqlite3.connect(env.db)
+        try:
+            con.execute("CREATE TABLE other (id TEXT)")
+            con.commit()
+        finally:
+            con.close()
+        with self.assertRaises(OSError):
+            restart_reconcile.scan_records_store(env.db)
 
 
 class FiredStoreReplacementTests(unittest.TestCase):

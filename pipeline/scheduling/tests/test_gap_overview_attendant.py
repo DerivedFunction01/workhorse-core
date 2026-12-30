@@ -19,7 +19,7 @@ import os
 import unittest
 from pathlib import Path
 import testsupport
-from tests.gap_overview_fixtures import MOD, NOW1, write
+from tests.gap_overview_fixtures import MOD, NOW1, stage_runs, write
 
 
 class GapOverviewAttendantCase(unittest.TestCase):
@@ -32,8 +32,8 @@ class GapOverviewAttendantCase(unittest.TestCase):
         armed.mkdir(parents=True)
         write(self.tmp / "repos.json", json.dumps({"repos": {}}))
         write(self.tmp / "callers.json", json.dumps({}))
-        runs = self.tmp / "runs"
         fresh = "2026-11-28T11:59:30+00:00"
+        records = []
 
         def run(run_id, state, **fields):
             record = {
@@ -47,7 +47,7 @@ class GapOverviewAttendantCase(unittest.TestCase):
                 "timeout_s": 18000,
             }
             record.update(fields)
-            write(runs / f"{run_id}.json", json.dumps(record))
+            records.append(record)
 
         # One family, two carriers: the older carrier's
         # own stamp is an hour old, its sibling's is
@@ -68,6 +68,7 @@ class GapOverviewAttendantCase(unittest.TestCase):
         # A terminal record's fresh stamp feeds no family.
         run("att-term", "failed", collector="driver-a",
             collector_at="2026-11-28T11:59:50+00:00")
+        stage_runs(self.tmp / "runs.db", records)
 
         var = self.tmp / "venue-var"
         write(
@@ -89,7 +90,7 @@ class GapOverviewAttendantCase(unittest.TestCase):
                 "GAP_OVERVIEW_REPOS_REGISTRY": str(
                     self.tmp / "repos.json"
                 ),
-                "GAP_OVERVIEW_RUNS_DIR": str(runs),
+                "GAP_OVERVIEW_RUNS_DB": str(self.tmp / "runs.db"),
                 "GAP_OVERVIEW_CALLERS": str(self.tmp / "callers.json"),
                 "GAP_OVERVIEW_ATTENTION_DB": str(
                     self.tmp / "attention.db"

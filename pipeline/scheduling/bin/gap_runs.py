@@ -1,35 +1,40 @@
 #!/usr/bin/env python3
-"""The overview's run-record population: one store-aware
+"""The overview's run-record population: one store-only
 read shared by the runs measure and the session tenant
 census.
 
-The runner's live store is the SQLite runs database
-beside the runs directory: when it exists and the runs
-directory has not been written since the database was,
-the population is read from the store — the runs table's
+The runner's live store is the SQLite runs database at
+the venue results root, and it is the only source: the
+population is read from the store — the runs table's
 typed columns, its child tables for the stable nested
 shapes, its list table, and its residue table for the
-rest, reassembled into the record dicts the file form
-carries. A file-backend writer (the soak rollback form)
-touches the directory on every birth, so a directory
-fresher than the database means the per-run JSON files
-are the current population and they are the source. An
-unreadable database, or one with no runs table, falls
-back to the files the same way: the store's absence is
-never a pass failure.
+rest, reassembled into the record dicts the measures
+key on. The per-run JSON tree the runner once wrote is
+retired and renamed away; there is no file fallback,
+and no read here names it. A store that is missing,
+unreadable, or has no runs table raises RunsStoreError:
+a pass that cannot read the store of record fails loud,
+never silently measures a stale tree.
 
-Each record rides with its source: the file's path on
-the file form, the database's path on the store form —
-the flagged entries name where their record came from.
+Each record rides with its source: the database's
+path — the flagged entries name where their record
+came from.
 """
 
 import json
 import sqlite3
 from pathlib import Path
 
+
+class RunsStoreError(Exception):
+    """The runs store cannot be read as the store of
+    record: missing, unreadable, or a table absent. The
+    overview surfaces it as its store-defect exit."""
+
+
 # The store's boolean columns (records_store.BOOL_COLS,
-# their home): reassembled as booleans, as the file
-# form's records carry them.
+# their home): reassembled as booleans, the form the
+# measures read.
 _BOOL_COLS = ("resumed", "collection_failed", "sealed")
 
 # The store's share columns (records_store.SHARE_COLS,
@@ -40,9 +45,12 @@ _SHARE_COLS = {"workers": "share_workers", "basis": "share_basis",
 
 def _store_records(db_path):
     """Assembled record dicts from the runs store, in
-    run_id order, or None when it cannot be read as one
-    (unreadable, or a table missing): the caller falls
-    back to the file population."""
+    run_id order. Any failure to read the store as the
+    store of record raises RunsStoreError naming the
+    cause."""
+    if not Path(db_path).is_file():
+        raise RunsStoreError(
+            f"runs store missing: {db_path}")
     try:
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
@@ -103,34 +111,17 @@ def _store_records(db_path):
                 rec[row["key"]] = json.loads(row["value"])
         return ordered
     except (OSError, sqlite3.Error, ValueError, TypeError,
-            KeyError):
-        return None
+            KeyError) as exc:
+        raise RunsStoreError(
+            f"runs store unreadable: {db_path}: {exc}"
+        ) from exc
 
 
-def records(runs_dir):
+def records(db_path):
     """(record, source) pairs over the run-record
-    population for runs_dir: the store's records when
-    the store is the live source for the directory, else
-    its per-run JSON files in name order, an unreadable
-    file skipped as the measures have always skipped
-    it."""
-    runs_dir = Path(runs_dir)
-    db_path = runs_dir.parent / "runs.db"
-    try:
-        stale_dir = runs_dir.stat().st_mtime_ns \
-            <= db_path.stat().st_mtime_ns
-    except OSError:
-        stale_dir = False
-    if stale_dir:
-        stored = _store_records(db_path)
-        if stored is not None:
-            return [(rec, str(db_path)) for rec in stored]
-    pairs = []
-    for path in sorted(runs_dir.glob("*.json")):
-        try:
-            with open(path, encoding="utf-8") as fh:
-                rec = json.load(fh)
-        except (OSError, json.JSONDecodeError):
-            continue
-        pairs.append((rec, str(path)))
-    return pairs
+    population: the store's records, read from the
+    SQLite runs database at db_path, in run_id order.
+    The store is the only source; its absence is a
+    RunsStoreError, never an empty population."""
+    return [(rec, str(db_path))
+            for rec in _store_records(db_path)]

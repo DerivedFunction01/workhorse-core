@@ -5,7 +5,7 @@ import os
 import unittest
 from pathlib import Path
 
-from tests.gap_overview_fixtures import MOD, NOW1, write
+from tests.gap_overview_fixtures import MOD, NOW1, stage_runs, write
 import testsupport
 
 
@@ -29,7 +29,7 @@ class GapOverviewHeldCase(unittest.TestCase):
         armed.mkdir(parents=True)
         write(self.tmp / "repos.json", json.dumps({"repos": {}}))
         write(self.tmp / "callers.json", json.dumps({}))
-        runs = self.tmp / "runs"
+        records = []
 
         def hold(target, key, sampled):
             return {
@@ -57,21 +57,18 @@ class GapOverviewHeldCase(unittest.TestCase):
             }
 
         def held_run(run_id, target, key, sampled):
-            write(
-                runs / f"{run_id}.json",
-                json.dumps(
-                    {
-                        "run_id": run_id,
-                        "job": "gate-job",
-                        "caller": "lane-a",
-                        "state": "held",
-                        "session": None,
-                        "started_at": "2026-11-28T11:30:00+00:00",
-                        "last_evidence_at": "2026-11-28T11:30:00+00:00",
-                        "timeout_s": 18000,
-                        "hold": hold(target, key, sampled),
-                    }
-                ),
+            records.append(
+                {
+                    "run_id": run_id,
+                    "job": "gate-job",
+                    "caller": "lane-a",
+                    "state": "held",
+                    "session": None,
+                    "started_at": "2026-11-28T11:30:00+00:00",
+                    "last_evidence_at": "2026-11-28T11:30:00+00:00",
+                    "timeout_s": 18000,
+                    "hold": hold(target, key, sampled),
+                }
             )
 
         held_run("held-open", "violet", "violet",
@@ -80,21 +77,19 @@ class GapOverviewHeldCase(unittest.TestCase):
                  "2026-11-28T11:58:00+00:00")
         held_run("held-stale", "ochre", "ochre",
                  "2026-11-28T11:00:00+00:00")
-        write(
-            runs / "plain-run.json",
-            json.dumps(
-                {
-                    "run_id": "plain-run",
-                    "job": "gate-job",
-                    "caller": "lane-a",
-                    "state": "running",
-                    "session": "violet",
-                    "started_at": "2026-11-28T11:55:00+00:00",
-                    "last_evidence_at": "2026-11-28T11:59:30+00:00",
-                    "timeout_s": 18000,
-                }
-            ),
+        records.append(
+            {
+                "run_id": "plain-run",
+                "job": "gate-job",
+                "caller": "lane-a",
+                "state": "running",
+                "session": "violet",
+                "started_at": "2026-11-28T11:55:00+00:00",
+                "last_evidence_at": "2026-11-28T11:59:30+00:00",
+                "timeout_s": 18000,
+            }
         )
+        stage_runs(self.tmp / "runs.db", records)
         var = self.tmp / "venue-var"
         for name, state, sampled in (
             ("violet", "advancing", "2026-11-28T11:59:00+00:00"),
@@ -118,7 +113,7 @@ class GapOverviewHeldCase(unittest.TestCase):
             {
                 "GAP_OVERVIEW_ARMED_DIR": str(armed),
                 "GAP_OVERVIEW_REPOS_REGISTRY": str(self.tmp / "repos.json"),
-                "GAP_OVERVIEW_RUNS_DIR": str(runs),
+                "GAP_OVERVIEW_RUNS_DB": str(self.tmp / "runs.db"),
                 "GAP_OVERVIEW_CALLERS": str(self.tmp / "callers.json"),
                 "GAP_OVERVIEW_ATTENTION_DB": str(
                     self.tmp / "attention.db"

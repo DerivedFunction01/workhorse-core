@@ -11,7 +11,8 @@ from pathlib import Path
 
 from tests.gap_overview_fixtures import (MOD, NOW1, NOW2,
                                          build_attention_db,
-                                         build_register_db, write)
+                                         build_register_db,
+                                         stage_runs, write)
 import testsupport
 
 
@@ -68,10 +69,9 @@ class GapOverviewCase(unittest.TestCase):
                 {"repos": {"proj": {"root": str(root), "project": "proj"}}}
             ),
         )
-        runs = self.tmp / "runs"
-        write(
-            runs / "never-ev.json",
-            json.dumps(
+        stage_runs(
+            self.tmp / "runs.db",
+            [
                 {
                     "run_id": "never-ev",
                     "caller": "lane-a",
@@ -79,12 +79,7 @@ class GapOverviewCase(unittest.TestCase):
                     "started_at": "2026-11-28T05:00:00+00:00",
                     "last_evidence_at": "2026-11-28T05:00:00+00:00",
                     "timeout_s": 3600,
-                }
-            ),
-        )
-        write(
-            runs / "fresh-run.json",
-            json.dumps(
+                },
                 {
                     "run_id": "fresh-run",
                     "caller": "lane-a",
@@ -92,12 +87,7 @@ class GapOverviewCase(unittest.TestCase):
                     "started_at": "2026-11-28T11:55:00+00:00",
                     "last_evidence_at": "2026-11-28T11:59:00+00:00",
                     "timeout_s": 3600,
-                }
-            ),
-        )
-        write(
-            runs / "term.json",
-            json.dumps(
+                },
                 {
                     "run_id": "term",
                     "caller": "lane-a",
@@ -107,12 +97,7 @@ class GapOverviewCase(unittest.TestCase):
                     "terminal_event_at": "2026-11-28T11:30:00+00:00",
                     "terminal_event_state": "failed",
                     "timeout_s": 3600,
-                }
-            ),
-        )
-        write(
-            runs / "old-term.json",
-            json.dumps(
+                },
                 {
                     "run_id": "old-term",
                     "caller": "lane-b",
@@ -123,12 +108,7 @@ class GapOverviewCase(unittest.TestCase):
                     "terminal_event_state": "complete",
                     "collected_at": "2026-11-26T12:35:00+00:00",
                     "timeout_s": 3600,
-                }
-            ),
-        )
-        write(
-            runs / "settled-term.json",
-            json.dumps(
+                },
                 {
                     "run_id": "settled-term",
                     "caller": "lane-a",
@@ -140,8 +120,8 @@ class GapOverviewCase(unittest.TestCase):
                     "finished_at": "2026-11-28T11:20:05+00:00",
                     "exit_code": 3,
                     "timeout_s": 3600,
-                }
-            ),
+                },
+            ],
         )
         write(
             self.tmp / "callers.json",
@@ -229,7 +209,7 @@ class GapOverviewCase(unittest.TestCase):
             {
                 "GAP_OVERVIEW_ARMED_DIR": str(armed),
                 "GAP_OVERVIEW_REPOS_REGISTRY": str(self.tmp / "repos.json"),
-                "GAP_OVERVIEW_RUNS_DIR": str(runs),
+                "GAP_OVERVIEW_RUNS_DB": str(self.tmp / "runs.db"),
                 "GAP_OVERVIEW_CALLERS": str(self.tmp / "callers.json"),
                 "GAP_OVERVIEW_ATTENTION_DB": str(
                     self.tmp / "attention.db"
