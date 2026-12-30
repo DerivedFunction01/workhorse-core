@@ -287,46 +287,6 @@
      "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
      "path": "pipeline/venue/sync/runner/claims_expire.py",
      "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
-     "path": "pipeline/venue/sync/runner/collection_settle.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
-     "path": "pipeline/venue/sync/runner/gate_verdicts.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
-     "path": "pipeline/venue/sync/runner/records.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
-     "path": "pipeline/venue/sync/runner/records_history.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
-     "path": "pipeline/venue/sync/runner/records_share.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
-     "path": "pipeline/venue/sync/runner/repeatcheck.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
-     "path": "pipeline/venue/sync/runner/repeatcheck_store.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "F-01 \u2014 run-record store reader claimed by the sibling SQLite plan (steps 1 to 8)",
-     "path": "pipeline/venue/sync/runner/results_lifecycle.py",
-     "shape": "json-glob-parse"
     }
    ],
    "leg": "repoperfshapes",
@@ -450,11 +410,6 @@
     {
      "kind": "run-store reader's file-backend branch plus the detached-record leg; the branch retires with the file backend at store retirement",
      "path": "pipeline/venue/sync/lease/sync/syncclaims.py",
-     "shape": "json-glob-parse"
-    },
-    {
-     "kind": "the lease run-store seam's file-backend branch; retires at store retirement with the file backend",
-     "path": "pipeline/venue/sync/lease/core/run_store.py",
      "shape": "json-glob-parse"
     },
     {

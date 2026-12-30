@@ -127,9 +127,12 @@ def attempt(repo: Path, from_kind: str, argv: list, *, script_bytes, seal_job) -
     if job_name is None:
         return 3
     caller = None
-    if "--caller" in argv:
-        caller = argv[argv.index("--caller") + 1]
-    daemonize = "--daemonize" in argv or "--detach" in argv
+    daemonize = False
+    for i, token in enumerate(argv):
+        if token == "--caller" and i + 1 < len(argv):
+            caller = argv[i + 1]
+        elif token == "--daemonize" or token == "--detach":
+            daemonize = True
     home = repo / "adapters" / from_kind / "jobs" / job_name
     try:
         job = json.loads((home / "job.json").read_text())
