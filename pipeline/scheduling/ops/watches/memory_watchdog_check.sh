@@ -20,16 +20,20 @@
 # 7 = a topic file is missing its Locate: routing header with
 # the index matching (rule 0a in MAINTENANCE.md — every topic
 # file carries one Locate: line near its top).
-# 8 = a denylisted literal (the untracked platform denylist,
-# same pattern as tools/portability_scan.py: env
+# 8 = an unheld denylisted literal (the untracked platform
+# denylist, same pattern as tools/portability_scan.py: env
 # STARTER_DENYLIST_FILE or the platform's one home,
 # pipeline/platform/state/denylist.txt; one literal per line,
 # #-comments ignored) appears in a topic
 # file, in ${HOME}/AGENTS.md, in MAINTENANCE.md, or in
 # MEMORY.md itself, with the index matching (rule 0b in
 # MAINTENANCE.md — those files carry
-# no personal literals and no quoted speech). Findings report
-# file + line count only, never the literal itself.
+# no personal literals and no quoted speech). A hit line
+# whose (file, line-content sha256) stands in the held
+# register (${WS}/memory-watch/held-lines.tsv, maintained
+# by cleanup passes under MAINTENANCE.md rule 3c) is held:
+# it is not counted and never escalates. Findings report
+# file + unheld line count only, never the literal itself.
 # 9 = the denylist itself is absent or unreadable with the
 # index matching (the check cannot run unprovisioned).
 # 10 = a venue-status candidate stands in a living surface
@@ -169,10 +173,25 @@ if [[ -r "$DENYLIST_FILE" ]]; then
     [[ -r "$MAINTENANCE_FILE" ]] && deny_files+=("$MAINTENANCE_FILE")
     [[ -r "$MEMORY_FILE" ]] && deny_files+=("$MEMORY_FILE")
     [[ -r "$USER_HOME_DIR/memory/conditional.md" ]] && deny_files+=("$USER_HOME_DIR/memory/conditional.md")
+    # Held register: one row per held line, basename and the
+    # sha256 of the line's exact content, tab-separated.
+    # A hit line standing in the register is held under
+    # MAINTENANCE.md rule 3c and never escalates; the
+    # register absent reads as no holds.
+    HELD_FILE="$WS_ROOT/memory-watch/held-lines.tsv"
     for f in "${deny_files[@]}"; do
-      n="$(grep -c -F -f "$deny_tmp" "$f" 2>/dev/null || true)"
-      if [[ "${n:-0}" =~ ^[0-9]+$ ]] && (( n > 0 )); then
-        denylist_hits="${denylist_hits:+$denylist_hits; }$(basename "$f") has $n denylisted line(s)"
+      n=0
+      while IFS= read -r ln; do
+        [[ "$ln" =~ ^[0-9]+$ ]] || continue
+        line="$(sed -n "${ln}p" "$f")"
+        h="$(printf '%s' "$line" | sha256sum | cut -d' ' -f1)"
+        if [[ -r "$HELD_FILE" ]] && grep -q -F -x "$(basename "$f")	$h" "$HELD_FILE"; then
+          continue
+        fi
+        n=$((n + 1))
+      done < <(grep -n -F -f "$deny_tmp" "$f" 2>/dev/null | cut -d: -f1)
+      if (( n > 0 )); then
+        denylist_hits="${denylist_hits:+$denylist_hits; }$(basename "$f") has $n unheld denylisted line(s)"
       fi
     done
   fi
