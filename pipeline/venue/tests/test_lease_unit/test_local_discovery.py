@@ -164,10 +164,36 @@ def test_bearer_seam_rides_the_fake_transport(repo):
     assert seen[0][2] == "Bearer tok-1"
 
 
+def test_bearer_falls_back_to_the_read_client_exchange(repo, tmp_path,
+                                                        monkeypatch):
+    d = _discovery()
+    d._reset_memo()
+    d._EXCHANGE.update({"token": "", "expires_at": 0.0})
+    store = tmp_path / "read-client.env"
+    store.write_text("TAILSCALE_READ_CLIENT_ID=cid\n"
+                     "TAILSCALE_READ_CLIENT_SECRET=sec\n")
+    monkeypatch.setattr(d, "_CLIENT_FILE_DEFAULT", str(store))
+    monkeypatch.setattr(d.foundation, "env", {})
+    seen = []
+
+    def http(method, url, headers, body=None):
+        seen.append((method, url))
+        if url.endswith("/oauth/token"):
+            return 200, json.dumps(
+                {"access_token": "minted-1", "expires_in": 3600})
+        return 200, json.dumps({"devices": [_device()]})
+
+    devices = d.fetch_devices(http=http)
+    assert devices[0]["hostname"] == "venue-node"
+    assert [s[1].rsplit("/", 1)[-1] for s in seen] == ["token", "devices"]
+    assert d.bearer_token(http=http) == "minted-1"
+    assert len(seen) == 2
+
+
 def test_no_credential_is_a_failed_read_not_a_verdict(repo, monkeypatch):
     d = _discovery()
     d._reset_memo()
-    monkeypatch.setattr(d, "bearer_token", lambda env=None: "")
+    monkeypatch.setattr(d, "bearer_token", lambda env=None, http=None: "")
     try:
         d.fetch_devices(env={})
         raise AssertionError("a credential-less read must fail")

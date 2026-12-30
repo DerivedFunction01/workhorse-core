@@ -7,6 +7,7 @@ import ipaddress
 import json
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,19 +22,57 @@ _MEMO_TTL_S = 30
 
 
 # --- credential -------------------------------------------------------
-# One seam: bearer_token() returns the bearer the
-# configuration supplies; nothing here creates one.
+# One seam: bearer_token() returns the configured
+# bearer, else the read client's own exchange.
 
 _BEARER_ENV = "VENUE_TAILSCALE_BEARER"
+_CLIENT_FILE_ENV = "VENUE_TAILSCALE_READ_CLIENT_FILE"
+_CLIENT_FILE_DEFAULT = "/home/hatch/workspace/.keys/tailscale-read-client.env"
+_EXCHANGE = {"token": "", "expires_at": 0.0}
 
 
-def bearer_token(env=None):
+def _read_client(http=None):
+    """A bearer minted from the planted read client:
+    the OAuth client-credentials exchange, memoized
+    in-process. Empty on any failure."""
+    now = time.time()
+    if _EXCHANGE["token"] and now < _EXCHANGE["expires_at"] - 60:
+        return _EXCHANGE["token"]
+    path = foundation.env.get(_CLIENT_FILE_ENV) or _CLIENT_FILE_DEFAULT
+    try:
+        fields = {}
+        for line in Path(path).read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                key, value = line.split("=", 1)
+                fields[key.strip()] = value.strip()
+        body = urllib.parse.urlencode({
+            "grant_type": "client_credentials",
+            "client_id": fields["TAILSCALE_READ_CLIENT_ID"],
+            "client_secret": fields["TAILSCALE_READ_CLIENT_SECRET"],
+        }).encode()
+        status, text = (http or _http)(
+            "POST", _API_BASE + "/oauth/token",
+            {"Content-Type": "application/x-www-form-urlencoded"}, body)
+        if status != 200:
+            return ""
+        payload = json.loads(text)
+        token = payload.get("access_token") or ""
+        if token:
+            _EXCHANGE.update({
+                "token": token,
+                "expires_at": now + float(payload.get("expires_in") or 3600)})
+        return token
+    except Exception:  # noqa: BLE001 — no credential, no read
+        return ""
+
+
+def bearer_token(env=None, http=None):
     """The bearer <redacted> for the device-list read:
-    the offered mapping, else the venue environment.
-    Empty when none is supplied: no credential, no read."""
+    the offered mapping, else the venue environment,
+    else the read client's exchange."""
     if env is not None:
         return env.get(_BEARER_ENV) or ""
-    return foundation.env.get(_BEARER_ENV) or ""
+    return foundation.env.get(_BEARER_ENV) or _read_client(http=http)
 
 
 def _http(method, url, headers, body=None):
@@ -57,7 +96,7 @@ def fetch_devices(http=None, env=None):
     """The tailnet's device list from the control plane,
     under the seam's bearer <redacted> Raises on any
     failure; the caller degrades to unknown."""
-    token = bearer_token(env=env)
+    token = bearer_token(env=env, http=http)
     if not token:
         raise RuntimeError("no control-plane credential stands")
     status, text = (http or _http)(
