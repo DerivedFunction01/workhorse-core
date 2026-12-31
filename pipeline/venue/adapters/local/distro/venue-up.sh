@@ -12,6 +12,7 @@ case "$(uname -r)" in
     ;;
 esac
 DISTRO="${VENUE_DISTRO:-venue-ubuntu}"
+export MSYS_NO_PATHCONV=1
 TIMEOUT_S="${VENUE_UP_TIMEOUT_S:-180}"
 
 wsl.exe -d "$DISTRO" --exec /bin/true >/dev/null 2>&1

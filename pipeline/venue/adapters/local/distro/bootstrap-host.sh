@@ -79,12 +79,15 @@ if [ -f "$HERE/venue-secrets.env" ]; then
 fi
 
 echo "running in-distro setup..."
-wsl.exe -d "$DISTRO" -u root --exec mkdir -p /tmp/venue-setup
+# The distro-side paths in this block reach wsl.exe unrewritten; the
+# import and terminate calls above and below keep Git Bash's path
+# translation, which their Windows-form arguments need.
+MSYS_NO_PATHCONV=1 wsl.exe -d "$DISTRO" -u root --exec mkdir -p /tmp/venue-setup
 for f in setup-in-distro.sh; do
-  wsl.exe -d "$DISTRO" -u root --exec tee "/tmp/venue-setup/$f" < "$HERE/$f" > /dev/null
+  MSYS_NO_PATHCONV=1 wsl.exe -d "$DISTRO" -u root --exec tee "/tmp/venue-setup/$f" < "$HERE/$f" > /dev/null
 done
-wsl.exe -d "$DISTRO" -u root --exec tee /tmp/venue.pub < "$WORK/venue.pub" > /dev/null
-wsl.exe -d "$DISTRO" -u root --exec env TS_AUTHKEY="$TS_AUTHKEY" bash /tmp/venue-setup/setup-in-distro.sh /tmp/venue.pub
+MSYS_NO_PATHCONV=1 wsl.exe -d "$DISTRO" -u root --exec tee /tmp/venue.pub < "$WORK/venue.pub" > /dev/null
+MSYS_NO_PATHCONV=1 wsl.exe -d "$DISTRO" -u root --exec env TS_AUTHKEY="$TS_AUTHKEY" bash /tmp/venue-setup/setup-in-distro.sh /tmp/venue.pub
 wsl.exe --terminate "$DISTRO"
 
 # The keeper is a host-side act too: arm its Windows task so the

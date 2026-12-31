@@ -12,6 +12,9 @@ case "$(uname -r)" in
     ;;
 esac
 DISTRO="${VENUE_DISTRO:-venue-ubuntu}"
+# Git Bash rewrites path-shaped arguments for native executables; the
+# distro-side paths below must reach wsl.exe exactly as written.
+export MSYS_NO_PATHCONV=1
 HERE="$(cd "$(dirname "$0")" && pwd)"
 STATE="$HERE/.keeper-state"
 STAMP="$HERE/.keeper-health.json"
