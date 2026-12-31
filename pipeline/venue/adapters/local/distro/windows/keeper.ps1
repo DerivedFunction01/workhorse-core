@@ -91,10 +91,14 @@ $hostFreeGB = if ($drive) { [math]::Floor($drive.Free / 1GB) } else { $null }
 $floorOk = $true
 if ($null -ne $hostFreeGB -and $hostFreeGB -lt $FloorGB) { $floorOk = $false }
 
-$distroFreeGB = $null
-$df = (& wsl.exe -d $Distro --exec df -BG --output=avail / 2>$null |
-  Select-Object -Last 1)
-if ($df -and "$df" -match '(\d+)') { $distroFreeGB = [int]$Matches[1] }
+# Disk figure, read from the host side: the disk image's actual size
+# on the host drive. A guest-side free-space read reports the virtual
+# disk's apparent size, not real space on the host.
+$vhdxGB = $null
+$vhdx = Join-Path $InstallDir "ext4.vhdx"
+if (Test-Path -LiteralPath $vhdx) {
+  $vhdxGB = [int64][math]::Floor((Get-Item -LiteralPath $vhdx).Length / 1000000000)
+}
 
 # Bad-pass accounting: a door service still down at stamp time, after
 # the outside answer above, counts a bad pass. Three bad passes in a
@@ -111,9 +115,9 @@ Write-Atomic -Path $ResetState -Content "$bad $lastReset"
 
 $now = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 $hostJson = if ($null -eq $hostFreeGB) { "null" } else { "$hostFreeGB" }
-$distroJson = if ($null -eq $distroFreeGB) { "null" } else { "$distroFreeGB" }
+$vhdxJson = if ($null -eq $vhdxGB) { "null" } else { "$vhdxGB" }
 $floorJson = if ($floorOk) { "true" } else { "false" }
-$stampJson = "{`"stamped_at`":`"$now`",`"host_free_gb`":$hostJson,`"distro_free_gb`":$distroJson,`"floor_gb`":$FloorGB,`"floor_ok`":$floorJson,`"ssh`":`"$sshState`",`"tailscaled`":`"$tsState`"}"
+$stampJson = "{`"stamped_at`":`"$now`",`"host_free_gb`":$hostJson,`"vhdx_gb`":$vhdxJson,`"floor_gb`":$FloorGB,`"floor_ok`":$floorJson,`"ssh`":`"$sshState`",`"tailscaled`":`"$tsState`"}"
 Write-Atomic -Path $Stamp -Content $stampJson
 
 # Automatic hard reset, the outside form: terminate plus venue-up.ps1,
