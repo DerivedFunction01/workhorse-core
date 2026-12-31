@@ -15,6 +15,9 @@
 # /workspace/runs, and the venue job slice all stay exactly as they
 # stand. Idempotent: an absent target is reported and skipped.
 $ErrorActionPreference = "Stop"
+# Native acts are judged by exit code alone: a wsl.exe warning
+# on stderr is not a failure of the act.
+$PSNativeCommandUseErrorActionPreference = $false
 $Distro = if ($env:VENUE_DISTRO) { $env:VENUE_DISTRO } else { "venue-ubuntu" }
 $VenueUser = if ($env:VENUE_USER) { $env:VENUE_USER } else { "agent" }
 

@@ -19,6 +19,13 @@
 # PLACEMENT.md).
 param([switch]$Install)
 
+# A pass that cannot write its stamp or read its door has
+# failed: errors terminate, never ride through to a clean exit.
+# Native acts are judged by exit code alone (a door probe's
+# non-zero exit is its answer, not an error).
+$ErrorActionPreference = "Stop"
+$PSNativeCommandUseErrorActionPreference = $false
+
 $Distro = if ($env:VENUE_DISTRO) { $env:VENUE_DISTRO } else { "venue-ubuntu" }
 $FloorGB = if ($env:VENUE_HOST_FLOOR_GB) { [int]$env:VENUE_HOST_FLOOR_GB } else { 15 }
 $InstallDir = if ($env:VENUE_INSTALL_DIR) { $env:VENUE_INSTALL_DIR } else { Join-Path $env:USERPROFILE "venue-distro" }
@@ -49,8 +56,18 @@ $ResetState = Join-Path $ControlDir "reset-state"
 $Pwsh = (Get-Process -Id $PID).Path
 
 function Get-DoorState {
-  $lines = (& wsl.exe -d $Distro --exec systemctl is-active ssh tailscaled 2>$null) |
-    ForEach-Object { "$_".Trim() }
+  # A distro still booting answers with blanks or nothing; poll
+  # until systemctl returns both states or the bound expires, so
+  # a pass never stamps an empty door state off a fresh boot.
+  $deadline = (Get-Date).AddSeconds(30)
+  $lines = @()
+  while ($true) {
+    $lines = @((& wsl.exe -d $Distro --exec systemctl is-active ssh tailscaled 2>$null) |
+      ForEach-Object { "$_".Trim() } | Where-Object { $_ -ne "" })
+    if ($lines.Count -ge 2) { return @($lines[0], $lines[1]) }
+    if ((Get-Date) -ge $deadline) { break }
+    Start-Sleep -Seconds 3
+  }
   $ssh = if ($lines.Count -ge 1) { $lines[0] } else { "unknown" }
   $ts  = if ($lines.Count -ge 2) { $lines[1] } else { "unknown" }
   return @($ssh, $ts)

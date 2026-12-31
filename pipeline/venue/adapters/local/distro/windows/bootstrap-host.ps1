@@ -17,6 +17,9 @@
 # setup-in-distro.sh's keeper-install portion is superseded by it and is
 # stripped at landing (see PLACEMENT.md).
 $ErrorActionPreference = "Stop"
+# Native acts are judged by exit code alone (Assert-Native): a
+# wsl.exe warning on stderr is not a failure of the act.
+$PSNativeCommandUseErrorActionPreference = $false
 
 $Distro    = if ($env:VENUE_DISTRO)       { $env:VENUE_DISTRO }       else { "venue-ubuntu" }
 $Reinstall = if ($env:VENUE_REINSTALL)    { $env:VENUE_REINSTALL }    else { "0" }
