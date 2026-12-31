@@ -207,10 +207,10 @@ def _reap_furniture(colab, repo: Path, cfg: dict, rec: dict, out: dict, now_dt: 
     if not pulse_done:
         _reap_pulse(colab, repo, cfg, rec, out, now_dt)
     if cfg.get("keepalive", {}).get("enabled"):
-        fresh, age = keepalive.keepalive_fresh(colab, repo, rec["session"])
+        fresh, probe = keepalive.exec_fresh(colab, repo, rec["session"])
         if fresh:
             out["keepalive"] = "ok"
-            out["heartbeat_age_s"] = round(age, 1)
+            out["pulse_result"] = probe
         else:
             launch_owed = True
     # Runtime identity, on this pass's cadence: a runtime

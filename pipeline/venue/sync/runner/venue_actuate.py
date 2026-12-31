@@ -23,9 +23,22 @@ STATE_FRESH_S = 360
 
 
 def load_state(var_dir, venue):
-    """One venue's state dict from its state file, or None
-    when the file is absent, unreadable, or not a state
-    dict. A measure never fails on the surface's absence."""
+    """One venue's state dict, or None. The face is
+    derived at read time from the sample store
+    (venue_classify.derive_state) whenever the store
+    holds samples for the venue — no maintained state
+    file stands for a sampled target. The state file is
+    read only for a venue with no samples (a Colab
+    session, whose face the lease lifecycle projects).
+    A measure never fails on the surface's absence."""
+    try:
+        from .venue_classify import derive_state
+
+        derived = derive_state(var_dir, venue)
+    except Exception:  # noqa: BLE001 — derivation never blinds a measure
+        derived = None
+    if derived is not None:
+        return derived
     from pathlib import Path
 
     try:

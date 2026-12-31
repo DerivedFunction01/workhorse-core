@@ -84,10 +84,73 @@ def ensure_keepalive(colab, repo: Path, session: str) -> dict:
     return {"keepalive": "launched" if r.returncode == 0 else "launch-failed", "stdout_tail": r.stdout.strip()[-120:]}
 
 
-def keepalive_fresh(colab, repo: Path, session: str) -> tuple[bool, float | None]:
-    cfg = foundation.load_config(repo).get("keepalive", {})
-    age = heartbeat_age(colab, repo, session)
-    return (age is not None and age <= float(cfg.get("stale_seconds", 600))), age
+# --- the held-session hold: bounded exec-probe form ---
+# Survival is kernel activity, not a control-plane read:
+# a heartbeat file read does not reset idle reclamation,
+# an exec does (the reaper's kernel pulse is the pattern
+# of record). The hold below is the only kept-session
+# survival form: real exec probes on a 240 s interval
+# with 30 s jitter, a 25-minute active hold, a 5-minute
+# no-probe grace, a 30-minute hard cap, and an automated
+# safety-stop on cap or grace expiry. heartbeat_age above
+# survives as a reporting read only (state faces); no
+# survival decision reads it.
+HOLD_PROBE_INTERVAL_S = 240
+HOLD_PROBE_JITTER_S = 30
+HOLD_ACTIVE_S = 25 * 60
+HOLD_GRACE_S = 5 * 60
+HOLD_CAP_S = 30 * 60
+
+
+def exec_fresh(colab, repo: Path, session: str) -> tuple[bool, str]:
+    """Exec-class freshness: one kernel pulse; the session
+    reads fresh exactly when its kernel answers (ok) or is
+    positively busy executing (busy). This replaces the
+    heartbeat-read freshness on every survival path."""
+    result = kernel_pulse(colab, repo, session)
+    return (result in ("ok", "busy"), result)
+
+
+def hold_session(colab, repo: Path, session: str, *, clock=None,
+                 sleep=None, rng=None, probe=None) -> dict:
+    """Hold one session inside the bounded exec-probe form
+    and stop on the bound: probes ride kernel_pulse (an
+    exec, never a read) every HOLD_PROBE_INTERVAL_S plus
+    uniform jitter; the hold ends "cap" at HOLD_CAP_S,
+    "grace-expired" when no probe has succeeded for
+    HOLD_GRACE_S, and "active-done" when the active hold
+    completes with the final probe inside grace. The
+    safety-stop is automated: this function returns, and
+    no probe is issued past the cap."""
+    import random
+    import time as _time
+
+    clock = clock or _time.monotonic
+    sleep = sleep or _time.sleep
+    rng = rng or random
+    probe = probe or (lambda: kernel_pulse(colab, repo, session))
+    start = clock()
+    last_ok = None
+    probes = 0
+    while True:
+        elapsed = clock() - start
+        if elapsed >= HOLD_CAP_S:
+            return {"session": session, "held_s": round(elapsed, 1),
+                    "probes": probes, "stopped": "cap"}
+        if last_ok is not None and elapsed - last_ok > HOLD_GRACE_S:
+            return {"session": session, "held_s": round(elapsed, 1),
+                    "probes": probes, "stopped": "grace-expired"}
+        if last_ok is None and elapsed > HOLD_GRACE_S:
+            return {"session": session, "held_s": round(elapsed, 1),
+                    "probes": probes, "stopped": "grace-expired"}
+        result = probe()
+        probes += 1
+        if result in ("ok", "busy"):
+            last_ok = clock() - start
+            if last_ok >= HOLD_ACTIVE_S:
+                return {"session": session, "held_s": round(last_ok, 1),
+                        "probes": probes, "stopped": "active-done"}
+        sleep(HOLD_PROBE_INTERVAL_S + rng.uniform(0, HOLD_PROBE_JITTER_S))
 
 
 def kernel_pulse(colab, repo: Path, session: str) -> str:

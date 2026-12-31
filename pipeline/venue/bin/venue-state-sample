@@ -15,31 +15,48 @@ local target: ensure the target's transport, run the
 sampler leaf's probe payload (sync/runner/venue_sample.py)
 in one SSH exec over the lease layer's ssh_args, parse the
 reading with the leaf's parser, append it to the venue's
-sample store (the leaf's SampleStore), classify it against
-the previous sample (sync/runner/venue_classify.py), and
-write the venue's state file (var/venue-state-<venue>.json)
-— the surface the measures read, so no consumer
-reconstructs venue state from run records' faces again.
+sample store (the leaf's SampleStore), and classify it
+against the previous sample (sync/runner/venue_classify.py).
+No state file is written: the venue's state face is
+derived at read time from the sample store by every
+consumer (venue_classify.derive_state — register V-3),
+at the sampler's freshness bound, and this pass's
+printed line carries the classification it just took.
+
+Declared backoff (register N-3): each target carries a
+next-read stamp in the sample store (the sampler leaf's
+backoff record). A DOWN, stale, or absent reading doubles
+the target's interval from the 120 s floor to the 3600 s
+cap; a live reading resets it. The 120 s job cadence
+stands, but a target is probed only when its stamp is
+due (an explicit --target forces the read). This backed-
+off sampler plus the dispatch-time face read is the local
+targets' liveness form — no flat-cadence per-target
+liveness job stands beside it.
 
 A venue that cannot be sampled at all is a transport
-verdict, not a classification: the pass writes its state
-file with state "unreachable" and still exits 0. Exit 1 is
-reserved for this tool's own defects (a classification or
-write failure on a venue that did answer); one JSON line
-per target goes to stdout either way.
+verdict, not a classification: the pass prints its line
+with state "unreachable" and still exits 0; a reader
+deriving the face sees the last successful sample's age
+as the dark target's truth. Exit 1 is reserved for this
+tool's own defects (a classification failure on a venue
+that did answer); one JSON line per target goes to
+stdout either way.
 
-Every state file for a target with a disk budget in the
-untracked seed (var/disk-thresholds.json, read through the
-sampler leaf) carries a disk block: the sample's root-store
-reading against the target's warn/stop figures. An
-unreachable target's file carries the last successful
-sample's block instead, stamped with that sample's time —
-the host-side disk guard's warning was a line in a log
-nothing reads; this surface is where it is read. The
-unreachable file likewise carries the last state's jobs,
-each re-verdicted "unreachable" and held with an
-unreachable_since anchor at the first dark sample: a dark
-venue's jobs are unknown, not absent and not terminal.
+Every derived face for a target with a disk budget in
+the untracked seed (var/disk-thresholds.json, read
+through the sampler leaf) carries a disk block: the
+sample's root-store reading against the target's
+warn/stop figures. An unreachable target's printed face
+carries the last successful sample's block instead,
+stamped with that sample's time — the host-side disk
+guard's warning was a line in a log nothing reads; this
+surface is where it is read. The unreachable face
+likewise carries the last derived state's jobs, each
+re-verdicted "unreachable" and held with an
+unreachable_since anchor at the first dark sample: a
+dark venue's jobs are unknown, not absent and not
+terminal.
 """
 
 import importlib
@@ -56,7 +73,7 @@ _argv = _load.platform_argv()
 
 DECLARATION = {
     "name": "venue-state-sample",
-    "summary": "Sample each local venue once, classify it against the previous sample, and write its state file.",
+    "summary": "Sample each local venue once and classify it against the previous sample; the state face is derived at read time from the sample store, never written.",
     "flags": {
         "target": {
             "takes_value": True,
@@ -155,29 +172,71 @@ def _take_sample(mods, local_venue, repo, target_id, target, at):
     return mods["sample"].parse_sample(proc.stdout, target_id, at)
 
 
-def _read_state_file(var_dir, target_id):
-    """The target's standing state file as a dict, or None
-    when it does not exist or does not parse — the
-    unreachable pass reads it for the disk block it carries
-    forward."""
-    try:
-        data = json.loads((Path(var_dir) / f"venue-state-{target_id}.json").read_text())
-    except (OSError, ValueError):
+def _prev_derived_state(mods, store, target_id, var_dir):
+    """The target's state face derived from the samples
+    already in the store (the classifier over the last
+    two), or None when the store holds none — the
+    unreachable pass reads it for the disk block and the
+    jobs it carries forward. No state file is read: faces
+    are derived at read time (register V-3), never
+    maintained."""
+    history = _read_history(store, target_id)
+    if not history:
         return None
-    return data if isinstance(data, dict) else None
+    sample = history[-1]
+    prev_sample = history[-2] if len(history) > 1 else None
+    first_seen = _first_seen(history)
+    records_by_run_id = {}
+    for job in sample.get("jobs", []):
+        run_id = job.get("run_id")
+        rec = dict(mods["records"].load_run_record(run_id) or {})
+        if first_seen.get(run_id) is not None:
+            rec["first_seen_at"] = first_seen[run_id]
+        records_by_run_id[run_id] = rec
+    state = mods["classify"].classify(prev_sample, sample, records_by_run_id)
+    thresholds = mods["sample"].load_disk_thresholds(var_dir).get(target_id)
+    block = mods["sample"].disk_block(sample, thresholds)
+    if block is not None:
+        state["disk"] = block
+    return state
 
 
-def _pass_target(target_id, target, repo, var_dir, mods, local_venue) -> str:
-    """Sample, store, classify, and write one target's
-    state file. Returns the state name written. Raises on
-    this tool's own defects (classification/write failure
-    on a venue that answered)."""
+def _pass_target(target_id, target, repo, var_dir, mods, local_venue,
+                 force=False) -> dict:
+    """Sample, store, and classify one target. Returns
+    the pass's report line. Raises on this tool's own
+    defects (a classification failure on a venue that
+    answered).
+
+    Declared backoff (register N-3): a target whose
+    standing next-read stamp (the sampler leaf's backoff
+    record in the sample store) is not yet due is skipped
+    without a probe — the sampler's 2m job cadence stands,
+    and per-target reads fire only when their stamp is
+    due. An explicitly named --target forces the read.
+    Every completed read re-stamps: live resets the
+    interval to the floor, DOWN/stale/absent doubles it
+    to the cap."""
     classify_mod = mods["classify"]
     sample_mod = mods["sample"]
     at = mods["foundation"].now()
+    at_epoch = mods["foundation"].epoch(at)
+    store = sample_mod.SampleStore(root=var_dir)
+    stamp = store.load_backoff(target_id)
+    if not force and not sample_mod.backoff_due(stamp, at_epoch):
+        return {
+            "target": target_id,
+            "state": "backoff-skip",
+            "interval_s": stamp.get("interval_s"),
+            "next_read_at": stamp.get("next_read_at"),
+        }
     sample = _take_sample(mods, local_venue, repo, target_id, target, at)
+    new_stamp = sample_mod.backoff_stamp(
+        stamp, live=sample is not None, at_epoch=at_epoch
+    )
+    store.save_backoff(target_id, new_stamp)
     if sample is None:
-        prev_state = _read_state_file(var_dir, target_id)
+        prev_state = _prev_derived_state(mods, store, target_id, var_dir)
         state = {
             "venue": target_id,
             "state": "unreachable",
@@ -186,13 +245,22 @@ def _pass_target(target_id, target, repo, var_dir, mods, local_venue) -> str:
             "pids_current": None,
             "pids_capacity": None,
             "jobs": sample_mod.carried_jobs_block(prev_state),
+            "read_interval_s": new_stamp["interval_s"],
+            "next_read_at": new_stamp["next_read_at"],
         }
         carried = sample_mod.carried_disk_block(prev_state)
         if carried is not None:
             state["disk"] = carried
-        classify_mod.write_state(state, var_dir)
-        return "unreachable"
-    store = mods["sample"].SampleStore(root=var_dir)
+        # No state file is written: the unreachable face is
+        # this pass's printed line, and a reader deriving
+        # the face from the store sees the last successful
+        # sample's age as the dark target's truth.
+        return {
+            "target": target_id,
+            "state": "unreachable",
+            "interval_s": new_stamp["interval_s"],
+            "next_read_at": new_stamp["next_read_at"],
+        }
     history = _read_history(store, target_id)
     prev_sample = history[-1] if history else None
     store.append(sample)
@@ -205,12 +273,33 @@ def _pass_target(target_id, target, repo, var_dir, mods, local_venue) -> str:
             rec["first_seen_at"] = first_seen[run_id]
         records_by_run_id[run_id] = rec
     state = classify_mod.classify(prev_sample, sample, records_by_run_id)
+    state["read_interval_s"] = new_stamp["interval_s"]
+    state["next_read_at"] = new_stamp["next_read_at"]
     thresholds = sample_mod.load_disk_thresholds(var_dir).get(target_id)
     block = sample_mod.disk_block(sample, thresholds)
     if block is not None:
         state["disk"] = block
-    classify_mod.write_state(state, var_dir)
-    return state["state"]
+    # No state file is written (register V-3): the face is
+    # derived at read time from the sample store by every
+    # consumer (venue_classify.derive_state, reached
+    # through venue_actuate.load_state and routecheck);
+    # this pass's printed line carries the classification.
+    # The actuate decisions are taken at this same read
+    # (register V-6) and printed with the line; the derived
+    # face re-derives the identical stamp for the actuate
+    # pass, which executes it without re-deciding.
+    decisions_stamp = classify_mod.stamp_actuate_decisions(
+        state, sample, records_by_run_id, now_epoch=at_epoch
+    )
+    return {
+        "target": target_id,
+        "state": state["state"],
+        "interval_s": new_stamp["interval_s"],
+        "next_read_at": new_stamp["next_read_at"],
+        "actuate_decisions": decisions_stamp["decisions"],
+        "actuate_suspended": decisions_stamp["suspended"],
+        "actuate_uncorroborated": decisions_stamp["uncorroborated"],
+    }
 
 
 def main(argv: list[str]) -> int:
@@ -249,10 +338,12 @@ def main(argv: list[str]) -> int:
         )
         return 1
     defect = False
+    forced = bool(parsed["flags"].get("target"))
     for target_id in targets:
         try:
-            state_name = _pass_target(
-                target_id, targets_by_id[target_id], repo, var_dir, mods, local_venue
+            line = _pass_target(
+                target_id, targets_by_id[target_id], repo, var_dir, mods,
+                local_venue, force=forced,
             )
         except Exception as exc:
             defect = True
@@ -260,7 +351,7 @@ def main(argv: list[str]) -> int:
                 json.dumps({"target": target_id, "state": "error", "error": str(exc)})
             )
             continue
-        print(json.dumps({"target": target_id, "state": state_name}))
+        print(json.dumps(line))
     return 1 if defect else 0
 
 

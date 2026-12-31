@@ -22,14 +22,14 @@ from .sessions.cli_lifecycle import census as cli_census, census_names as cli_ce
 from .core.records import _naming_spec, naming, _liveness_spec, liveness_entry, session_record_path, _valid_record, _record_files, all_records, load_record, save_record, delete_record, retire_superseded, resolve_session_record, run_backing, detached_backing, detached_activity, job_entry, live_jobs
 from .core.spend import append_spend_segment, _journal_segments, _overlap_cu, attributed_spend, budget_check, _committed_projection
 from .access.access import unattributed_path, load_unattributed, save_unattributed, clear_unattributed, access_list, release_session, release_endpoint, detect_unattributed
-from .sessions.keepalive import HEARTBEAT_READ_TIMEOUT_S, heartbeat_age, prime_session_host, KEEPALIVE_UPLOAD_TIMEOUT_S, KEEPALIVE_LAUNCH_TIMEOUT_S, ensure_keepalive, keepalive_fresh, kernel_pulse, BIND_PROBE_TIMEOUT_S, bind_probe, _capture_session_host
+from .sessions.keepalive import HEARTBEAT_READ_TIMEOUT_S, heartbeat_age, prime_session_host, KEEPALIVE_UPLOAD_TIMEOUT_S, KEEPALIVE_LAUNCH_TIMEOUT_S, ensure_keepalive, exec_fresh, hold_session, HOLD_PROBE_INTERVAL_S, HOLD_PROBE_JITTER_S, HOLD_ACTIVE_S, HOLD_GRACE_S, HOLD_CAP_S, kernel_pulse, BIND_PROBE_TIMEOUT_S, bind_probe, _capture_session_host
 from .access.grants import grant_ledger_path, append_grant_ledger, load_grant_ledger, _note_envelope_lease_started, _note_envelope_lease_released, grant_path, load_grant, grant_active, grant_scope, grant_shapes, grant_caps, active_grant, shape_in_grant, write_grant, clear_grant, standing_record, _served_caps
 from .state.orphans import _jsonl_events, _orphan_contribution, _dt_or_none, orphan_evidence, derive_orphan, nameless_census_path, recorded_endpoints, nameless_census, load_nameless_census, clear_nameless, detect_nameless
 from .sessions.renewal import SESSION_CAP_HOURS, RENEWAL_MARGIN, KIT_UPLOAD_TIMEOUT_S, KIT_LAUNCH_TIMEOUT_S, HANDOVER_READ_TIMEOUT_S, RENEWAL_KIT_REMOTE, _shape_spec_for, install_renewal_kit, _swap_session, _adopt_handover, _renew_fresh_session, _attempt_renewal, _ensure_remote_dirs
 from .lifecycle.lifecycle import acquire, extend, extend_grant, adopt_orphan, shorten, _job_record, touch_job, finish_job, release, ungrant
 from .lifecycle.local_venue import acquire_local, release_local
 from .lifecycle.adoption import adopt_nameless
-from .sessions.health import launch_health_path, append_launch_outcome, launch_health
+from .sessions.health import launch_health_path, append_launch_outcome, launch_health, confirm_death
 from .sessions.identity import identity_stamp_path, probe_identity, ensure_identity, check_identity
 from .state.reconcile import reconcile_journal_path, journal_disagreement
 from .sync.bridge import BRIDGE_KIT_REMOTE, BRIDGE_REMOTE, BRIDGE_PROTOCOL, BRIDGE_READ_TIMEOUT_S, BRIDGE_INSTALL_COOLDOWN_S, BRIDGE_HEARTBEAT_STALE_S, bridge_limits, bridge_command, _bridge_arm_path, _bridge_arm, _bridge_arm_stamp, bridge_status_read, install_bridge_kit, _bridge_fold_stop, _bridge_ferry, bridge_duty

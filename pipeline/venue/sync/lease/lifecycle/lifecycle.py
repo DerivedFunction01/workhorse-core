@@ -140,7 +140,7 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
             grants._note_envelope_lease_started(repo, rec)
         if keepalive._capture_session_host(repo, rec, "adopted", spool_on_first=False):
             records.save_record(repo, rec)
-        fresh, _age = keepalive.keepalive_fresh(colab, repo, session)
+        fresh, _probe = keepalive.exec_fresh(colab, repo, session)
         ka = {"keepalive": "ok"} if fresh else keepalive.ensure_keepalive(colab, repo, session)
         out = {"action": "adopted", "record": rec, **ka}
         for key, val in (("bind_probe", bound_probe), ("bind_probe_failures", probe_failures), ("pin_resolved", pin_resolved)):

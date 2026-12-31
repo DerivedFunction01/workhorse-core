@@ -487,6 +487,57 @@ def parse_sample(text: str, venue: str, at) -> dict:
     return sample
 
 
+# --- declared backoff for DOWN / stale / absent targets ---
+# Register N-3, priced by the tailscale plan: a target that
+# does not answer is re-read on a doubling interval from the
+# sampler's own cadence floor to a one-hour cap, and a live
+# reading resets the interval to the floor. The schedule is
+# state, carried per target in the sample store (the
+# next-read stamp below); consumers read the stamp, never a
+# flat cadence guess.
+BACKOFF_FLOOR_S = 120
+BACKOFF_CAP_S = 3600
+BACKOFF_FACTOR = 2
+
+
+def next_interval_s(current, *, live: bool):
+    """The interval after one reading: the floor when the
+    target answered live; double the standing interval
+    (from the floor when none stands) capped at BACKOFF_CAP_S
+    when the reading was DOWN, stale, or absent."""
+    if live:
+        return BACKOFF_FLOOR_S
+    base = current if isinstance(current, (int, float)) and current > 0 else BACKOFF_FLOOR_S
+    return min(BACKOFF_CAP_S, base * BACKOFF_FACTOR)
+
+
+def backoff_stamp(previous, *, live: bool, at_epoch):
+    """One target's next-read stamp after a reading at
+    at_epoch: {interval_s, next_read_at, live}. previous is
+    the standing stamp dict or None. This stamp is the
+    mechanism every consumer reads: a target is due exactly
+    when at_epoch reaches next_read_at."""
+    current = previous.get("interval_s") if isinstance(previous, dict) else None
+    interval = next_interval_s(current, live=live)
+    return {
+        "interval_s": interval,
+        "next_read_at": None if at_epoch is None else at_epoch + interval,
+        "live": bool(live),
+    }
+
+
+def backoff_due(stamp, at_epoch) -> bool:
+    """Whether a target carrying stamp is due a read at
+    at_epoch: no stamp, or a stamp with no next_read_at, is
+    always due."""
+    if not isinstance(stamp, dict):
+        return True
+    due_at = stamp.get("next_read_at")
+    if due_at is None or at_epoch is None:
+        return True
+    return at_epoch >= due_at
+
+
 class SampleStore:
     """JSON-lines sample store: var/venue-samples-<target>.jsonl
     under the venue root, one line per sample.
@@ -534,6 +585,26 @@ class SampleStore:
     def path_for(self, target: str) -> Path:
         return self._root / f"venue-samples-{target}.jsonl"
 
+    def backoff_path_for(self, target: str) -> Path:
+        return self._root / f"venue-sample-backoff-{target}.json"
+
+    def load_backoff(self, target: str):
+        """The target's standing next-read stamp, or None
+        when none stands or it does not parse."""
+        try:
+            data = json.loads(self.backoff_path_for(str(target)).read_text())
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def save_backoff(self, target: str, stamp: dict) -> Path:
+        """Persist one target's next-read stamp through the
+        same staged-write seam as the samples."""
+        path = self.backoff_path_for(str(target))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._staged_write(path, (json.dumps(stamp, sort_keys=True) + "\n").encode())
+        return path
+
     def append(self, sample: dict) -> Path:
         path = self.path_for(str(sample["venue"]))
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -546,10 +617,10 @@ class SampleStore:
         self._staged_write(path, b"".join(lines))
         return path
 
-    def last_two(self, venue: str) -> list:
-        """The venue's last two samples, oldest first; fewer
-        when the store holds fewer, [] when it holds none.
-        Malformed lines are skipped."""
+    def history(self, venue: str) -> list:
+        """The venue's full sample history, oldest first;
+        [] when the store holds none. Malformed lines are
+        skipped."""
         path = self.path_for(str(venue))
         if not path.exists():
             return []
@@ -562,4 +633,10 @@ class SampleStore:
                 samples.append(json.loads(line))
             except ValueError:
                 continue
-        return samples[-2:]
+        return samples
+
+    def last_two(self, venue: str) -> list:
+        """The venue's last two samples, oldest first; fewer
+        when the store holds fewer, [] when it holds none.
+        Malformed lines are skipped."""
+        return self.history(venue)[-2:]

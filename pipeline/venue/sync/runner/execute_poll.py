@@ -106,6 +106,15 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
         stamp_collector(rec, rec.get("caller"))
         rec["poll_failures"] = 0
         save_collector_evidence(rec, rec.get("caller"))
+        if rec.get("state") == "held" or job.get("held"):
+            # Held-session poll form: the poll carries the
+            # session's output stream and checkpoint
+            # progress on the record, not a state-only read
+            # — a poll that only reads state is reporting,
+            # and reporting does not hold a session.
+            rec["held_progress_units"] = done_units
+            rec["held_output_tail"] = (state.get("job_log_tail") or [])[-20:]
+            save_collector_evidence(rec, rec.get("caller"))
         if job.get("outputs") and results_route(rec) != "branch":
             pull_outputs(rec, job, session, remote_out, state)
             save_collector_evidence(rec, rec.get("caller"))

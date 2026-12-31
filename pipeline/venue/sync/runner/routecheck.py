@@ -92,8 +92,19 @@ def _live_runs(runs_dir, now):
 
 
 def _venue_state(var_dir, name):
-    """The sampler's venue-state face for one session
-    (venue-state-<name>.json), or None."""
+    """The venue-state face for one name, or None: derived
+    at read time from the sample store when the store
+    holds samples for the name (a sampled local target);
+    the state file only for a name with no samples (a
+    Colab session's lease-projected face)."""
+    try:
+        from .venue_classify import derive_state
+
+        derived = derive_state(var_dir, name)
+    except Exception:  # noqa: BLE001 — derivation never blinds a verdict
+        derived = None
+    if derived is not None:
+        return derived
     return _load_json(os.path.join(var_dir, f"venue-state-{name}.json"))
 
 
