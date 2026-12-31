@@ -67,6 +67,12 @@ def main() -> int:
     flags = parsed["flags"]
 
     manifest = json.loads(Path(pos["manifest"]).read_text())
+    if isinstance(manifest, dict) and manifest.get("route") == "bucket":
+        # Pull is retired for bucket-declared runs
+        # (venue-refresh Step 5): their outputs settle
+        # from the bucket-side marker, never a download.
+        print("pull_results: refused — the manifest declares the bucket route; a bucket-declared run carries no pull leg", file=sys.stderr)
+        return 2
     dest = Path(pos["dest"])
     dest.mkdir(parents=True, exist_ok=True)
     cli = None
