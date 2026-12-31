@@ -239,6 +239,100 @@ def stamp_completion(backend, prefix, marker) -> dict:
     return landed
 
 
+def _epoch_of(stamp):
+    """An ISO stamp's epoch, or None when unparseable."""
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(str(stamp)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def _read_catalog(backend, prefix):
+    raw = backend.read_output(prefix, CATALOG_NAME)
+    if raw is None:
+        return None
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _prefix_bytes(catalog) -> int:
+    total = 0
+    for entry in (catalog or {}).get("outputs") or []:
+        if isinstance(entry, dict) and entry.get("home") == "bucket":
+            size = entry.get("size")
+            if isinstance(size, int):
+                total += size
+    return total
+
+
+def cleanup_expired(backend, now_epoch, retention_days=RETENTION_DAYS,
+                    size_bound_bytes=SIZE_BOUND_BYTES, terminal_check=None) -> dict:
+    """The expire driver (Step 4): decides purely from
+    the record format — age and state read from catalog
+    and marker records, never from payload contents. A
+    prefix expires when its marker stands (terminal) and
+    its finished stamp is past the retention bound; a
+    prefix with no marker is in flight and never
+    expires. terminal_check, when given, is the records
+    store's word: a prefix it does not confirm terminal
+    is kept. Past the size bound, the oldest terminal
+    prefixes expire until the bound holds."""
+    retention_s = retention_days * 86400
+    decided = []
+    total = 0
+    for prefix in backend.list_runs():
+        catalog = _read_catalog(backend, prefix)
+        marker = backend.read_marker(prefix)
+        size = _prefix_bytes(catalog)
+        total += size
+        finished = _epoch_of((marker or {}).get("finished_at"))
+        terminal = marker is not None and finished is not None
+        if terminal_check is not None and terminal:
+            terminal = bool(terminal_check(prefix))
+        decided.append({
+            "prefix": prefix, "size": size, "terminal": terminal,
+            "finished": finished,
+            "expired": bool(terminal and now_epoch - finished > retention_s),
+        })
+    expired = [d["prefix"] for d in decided if d["expired"]]
+    if total > size_bound_bytes:
+        standing = sorted(
+            (d for d in decided if d["terminal"] and not d["expired"]),
+            key=lambda d: d["finished"] or 0)
+        for entry in standing:
+            if total <= size_bound_bytes:
+                break
+            expired.append(entry["prefix"])
+            entry["expired"] = True
+            total -= entry["size"]
+    if expired:
+        backend.expire(expired)
+    return {
+        "expired": expired,
+        "kept": [d["prefix"] for d in decided if not d["expired"]],
+        "bytes_after": total,
+    }
+
+
+def cleanup_wipe(backend, live_prefixes) -> dict:
+    """The hard wipe's guard: refuses while any
+    non-terminal bucket-declared run stands (the caller
+    reads them from the records store, inside declared
+    wall-time plus grace); otherwise empties the bucket
+    through the wipe verb."""
+    if live_prefixes:
+        raise BucketUnavailable(
+            "refused",
+            f"wipe refused: non-terminal bucket runs stand: {', '.join(live_prefixes)}")
+    removed = backend.wipe()
+    return {"wiped": removed}
+
+
 def stamp_route_degradation(rec, *, route, reason, fallback_route, reset_s=None) -> None:
     """The degradation stamp on a run record: a bucket
     leg refused or rate-limited degrades to a declared
