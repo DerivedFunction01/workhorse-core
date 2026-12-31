@@ -371,11 +371,11 @@ def project_roots(registry_path):
     return roots
 
 
-def _load_attention():
-    """The workrecord harness's armed-row sync, imported
-    in place (its lib package rides its own tree). None
-    when the tree runs standalone, outside the mega
-    repo."""
+def _load_harness():
+    """The workrecord harness's armed-row sync and its
+    project sweep, imported in place (its lib package
+    rides its own tree). None when the tree runs
+    standalone, outside the mega repo."""
     root = PIPELINE_ROOT / "workrecord"
     if not (root / "lib" / "progress"
             / "attention.py").is_file():
@@ -384,9 +384,10 @@ def _load_attention():
         sys.path.insert(0, str(root))
     try:
         from lib.progress import attention
+        from lib.discovery import sweep as sweep_mod
     except Exception:
         return None
-    return attention
+    return attention, sweep_mod
 
 
 def reconcile_armed(st):
@@ -416,27 +417,29 @@ def reconcile_armed(st):
                 != registry_default.resolve():
             return {"action": "skipped",
                     "reason": "fixture stores"}
-    attention = _load_attention()
-    if attention is None:
+    harness = _load_harness()
+    if harness is None:
         return {"action": "unavailable"}
+    attention, sweep_mod = harness
     try:
-        projects = []
-        seen = set()
-        roots = project_roots(st["repos_registry"])
-        for root in sorted(set(roots.values())):
-            root_path = Path(root)
-            plans = root_path / ".plans"
-            if not plans.is_dir() \
-                    or root_path in seen:
-                continue
-            seen.add(root_path)
-            manifest = _types.SimpleNamespace(plans=plans)
-            projects.append(_types.SimpleNamespace(
-                slug=root_path.name, manifest=manifest))
-        outcome = attention.sync_all(projects)
+        # The project set is the harness's own sweep over
+        # the registry roots — the same enumeration the
+        # workbench server measures from. sync_all's
+        # removal leg trusts the set's completeness: a
+        # project the enumeration misses would lose its
+        # live rows, so the set is never hand-built from
+        # the registry's root paths (a repo root need not
+        # carry its plans at its top — the workrecord's
+        # own plans live under its pipeline subdir, found
+        # by the sweep's manifest walk).
+        roots = sorted(
+            set(project_roots(st["repos_registry"]).values()))
+        swept = sweep_mod.sweep(roots)
+        outcome = attention.sync_all(swept.projects)
     except Exception as exc:
         return {"action": "error", "error": str(exc)}
-    return {"action": "reconciled", **outcome}
+    return {"action": "reconciled",
+            "projects": len(swept.projects), **outcome}
 
 
 CHECKPOINT_PREFIX = "progress-checkpoint:"

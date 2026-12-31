@@ -78,10 +78,35 @@ class ArmedReconcileCase(unittest.TestCase):
               row("live-task"))
         write(self.armed / "wb-armed-proj-closed-task.json",
               row("closed-task"))
+        # A second project whose manifest lives below
+        # its registry root (the workrecord's own shape:
+        # the repo root carries no plans at its top, the
+        # harness project sits in a subdir). Its live row
+        # must survive the reconcile — the removal leg
+        # trusts the project set's completeness.
+        nested_root = self.tmp / "nestedroot"
+        nested = nested_root / "sub"
+        write(nested / "workbench.yaml",
+              "name: Nested\nslug: nestedproj\n"
+              "plans: .plans\n")
+        write(nested / ".plans" / "bundle-a" / "todos"
+              / "nested-task.md",
+              todo_file("nested-task", "doing",
+                        "2026-11-28T10:00:00+00:00"))
+        write(self.armed
+              / "wb-armed-nestedproj-nested-task.json",
+              row("nested-task").replace(
+                  '"programme": "proj"',
+                  '"programme": "nestedproj"').replace(
+                  '"project": "proj"',
+                  '"project": "nestedproj"'))
         write(
             self.tmp / "repos.json",
-            json.dumps({"repos": {"proj": {
-                "root": str(root), "project": "proj"}}}),
+            json.dumps({"repos": {
+                "proj": {"root": str(root),
+                         "project": "proj"},
+                "nestedroot": {"root": str(nested_root)},
+            }}),
         )
         write(self.tmp / "callers.json", "{}")
         build_attention_db(self.tmp / "attention.db")
@@ -148,6 +173,15 @@ class ArmedReconcileCase(unittest.TestCase):
         # The measure counts the reconciled set: two armed
         # todos, not the three rows the pass found.
         self.assertEqual(ov["coverage"]["proj"]["armed"], 2)
+        # The nested project's live row survives: the
+        # sweep's manifest walk found the project below
+        # its registry root.
+        self.assertNotIn("wb-armed-nestedproj-nested-task",
+                         rec["removed"])
+        self.assertTrue(
+            (self.armed
+             / "wb-armed-nestedproj-nested-task.json")
+            .is_file())
 
     def test_fixture_stores_without_forcing_stay_untouched(self):
         self.assertEqual(MOD.main(["--once"]), 0)
