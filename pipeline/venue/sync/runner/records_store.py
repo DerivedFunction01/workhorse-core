@@ -37,7 +37,7 @@ def __getattr__(name):
     """RUNS_DB and OUTBOX resolve per access (see _fd)."""
     if name == "RUNS_DB":
         fd = _fd()
-        return getattr(fd, "RUNS_DB", fd.REPO / "results" / "runs.db")
+        return getattr(fd, "RUNS_DB", fd.RUNS.parent / "runs.db")
     if name == "OUTBOX":
         return outbox_path()
     raise AttributeError(name)
@@ -704,7 +704,7 @@ class Store:
 def default_store() -> Store:
     """The store over the runner's own runs database."""
     fd = _fd()
-    return Store(getattr(fd, "RUNS_DB", fd.REPO / "results" / "runs.db"))
+    return Store(getattr(fd, "RUNS_DB", fd.RUNS.parent / "runs.db"))
 
 
 # The wrapper: the records layer's verb surface against
