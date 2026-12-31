@@ -3,6 +3,7 @@ import importlib.util
 write lock lands when the holder closes; only a lock
 outlasting the attempts raises."""
 
+import sqlite3
 import sys
 import threading
 import types
@@ -115,5 +116,67 @@ def test_a_lock_outlasting_the_attempts_raises(tmp_path, monkeypatch):
     finally:
         holder.execute("ROLLBACK")
         holder.close()
+    assert raised is not None and "locked" in str(raised).lower()
+    assert len(attempts) == 3
+
+
+class _FlakyConn:
+    """A readonly connection whose executes raise a lock
+    error while its budget lasts, then delegate."""
+
+    def __init__(self, real, fails):
+        self._real = real
+        self._fails = fails
+
+    def execute(self, *args, **kw):
+        if self._fails > 0:
+            self._fails -= 1
+            raise sqlite3.OperationalError("database is locked")
+        return self._real.execute(*args, **kw)
+
+    def close(self):
+        self._real.close()
+
+
+def _flaky_readonly(mod, attempts, flaky_connections):
+    real = mod.connect_readonly
+
+    def connect_readonly(db_path, **kw):
+        attempts.append(1)
+        conn = real(db_path, busy_timeout_ms=50)
+        if len(attempts) <= flaky_connections:
+            return _FlakyConn(conn, fails=1)
+        return conn
+
+    return connect_readonly
+
+
+def test_read_lands_after_locked_attempts(tmp_path, monkeypatch):
+    mod = _load_store(tmp_path)
+    db = tmp_path / "runs.db"
+    store = mod.Store(db, lock_attempts=8, lock_delay_s=0)
+    store.append_with_outbox(_rec())
+    attempts = []
+    monkeypatch.setattr(mod, "connect_readonly",
+                        _flaky_readonly(mod, attempts, 2))
+    rec = store.read("run-lock-1")
+    assert rec["state"] == "running"
+    assert len(attempts) == 3
+
+
+def test_a_lock_outlasting_the_attempts_raises_on_read(tmp_path,
+                                                      monkeypatch):
+    mod = _load_store(tmp_path)
+    db = tmp_path / "runs.db"
+    store = mod.Store(db, lock_attempts=3, lock_delay_s=0)
+    store.append_with_outbox(_rec())
+    attempts = []
+    monkeypatch.setattr(mod, "connect_readonly",
+                        _flaky_readonly(mod, attempts, 99))
+    try:
+        store.read("run-lock-1")
+        raised = None
+    except Exception as exc:  # noqa: BLE001 - the specimen reads it
+        raised = exc
     assert raised is not None and "locked" in str(raised).lower()
     assert len(attempts) == 3

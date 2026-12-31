@@ -337,10 +337,9 @@ class Store:
         self._lock_attempts = lock_attempts
         self._lock_delay_s = lock_delay_s
 
-    def _mutate(self, attempt_fn):
-        """Run one mutation, retrying a locked database on
-        a fresh connection per attempt, doubling delay:
-        only a lock outlasting the attempts raises."""
+    def _retry(self, attempt_fn):
+        """Run one store operation, retrying a locked database on a fresh connection
+        per attempt, doubling delay: only a lock outlasting the attempts raises."""
         delay = self._lock_delay_s
         for attempt in range(self._lock_attempts):
             try:
@@ -353,11 +352,26 @@ class Store:
                     time.sleep(delay)
                 delay *= 2
 
+    def _mutate(self, attempt_fn):
+        """One mutation under the retry discipline."""
+        return self._retry(attempt_fn)
+
     def maintain(self, **caps) -> dict:
         """The maintenance verb: enforce the retention
         rule (records_retention's age-and-count cap)."""
         from .records_retention import enforce_retention
         return enforce_retention(self, **caps)
+
+    def _read(self, attempt_fn):
+        """One read under the retry discipline, on a fresh readonly connection per attempt."""
+        def _attempt():
+            conn = self._ro()
+            try:
+                return attempt_fn(conn)
+            finally:
+                if conn is not None:
+                    conn.close()
+        return self._retry(_attempt)
 
     def ping(self) -> bool:
         """True when the store opens and answers."""
@@ -376,7 +390,7 @@ class Store:
         database stands yet."""
         if not self.db_path.exists():
             return None
-        return connect_readonly(self.db_path)
+        return connect_readonly(self.db_path, busy_timeout_ms=5000)
 
     def _fetch(self, conn, run_id):
         """One assembled record by id, or None."""
@@ -472,13 +486,11 @@ class Store:
 
     def read(self, run_id):
         """The assembled record for run_id, or None."""
-        conn = self._ro()
-        if conn is None:
-            return None
-        try:
+        def _attempt(conn):
+            if conn is None:
+                return None
             return self._fetch(conn, run_id)
-        finally:
-            conn.close()
+        return self._read(_attempt)
 
     def _query(self, conn, where="", params=(), order=""):
         ids = conn.execute(
@@ -488,34 +500,30 @@ class Store:
     def newest_for_job(self, job):
         """The job's newest record: greatest started_at,
         run id breaks a tie — the records layer's rule."""
-        conn = self._ro()
-        if conn is None:
-            return None
-        try:
+        def _attempt(conn):
+            if conn is None:
+                return None
             rows = self._query(
                 conn, "WHERE job = ?", (job,),
                 "ORDER BY COALESCE(started_at, '') DESC, "
                 "run_id DESC LIMIT 1")
             return rows[0] if rows else None
-        finally:
-            conn.close()
+        return self._read(_attempt)
 
     def for_jobs_newest_first(self, jobs):
         """Every record of the named jobs, newest first."""
         jobs = list(jobs)
         if not jobs:
             return []
-        conn = self._ro()
-        if conn is None:
-            return []
-        try:
+        def _attempt(conn):
+            if conn is None:
+                return []
             return self._query(
                 conn,
                 f"WHERE job IN ({', '.join('?' for _ in jobs)})",
                 tuple(jobs),
                 "ORDER BY COALESCE(started_at, '') DESC, run_id DESC")
-        finally:
-            conn.close()
+        return self._read(_attempt)
 
     def iter_all(self, state=None):
         """Yield every assembled record in (started_at,
@@ -551,9 +559,6 @@ class Store:
         """The live binding's run ids carrying a numeric
         share stamp, on live_share_census's rules — the
         binding and stamp tests run in SQL."""
-        conn = self._ro()
-        if conn is None:
-            return set()
         where = ("WHERE state NOT IN (?, ?, ?) "
                  "AND state != 'held' AND share_workers > 0")
         params = list(TERMINAL_STATES)
@@ -570,11 +575,13 @@ class Store:
         if exclude_run_id is not None:
             where += " AND run_id != ?"
             params.append(exclude_run_id)
-        try:
+
+        def _attempt(conn):
+            if conn is None:
+                return set()
             return {row[0] for row in conn.execute(
                 f"SELECT run_id FROM runs {where}", params)}
-        finally:
-            conn.close()
+        return self._read(_attempt)
 
     def runs_on(self, venue=None, session=None, target=None,
                 state=None):
@@ -583,29 +590,25 @@ class Store:
         where, params = _filters(
             (("venue", venue), ("session", session),
              ("target", target), ("state", state)))
-        conn = self._ro()
-        if conn is None:
-            return []
-        try:
+        def _attempt(conn):
+            if conn is None:
+                return []
             return self._query(
                 conn, where, params,
                 "ORDER BY COALESCE(started_at, ''), run_id")
-        finally:
-            conn.close()
+        return self._read(_attempt)
 
     def count(self, state=None, job=None, venue=None):
         """The record count under the given filters."""
         where, params = _filters(
             (("state", state), ("job", job), ("venue", venue)))
-        conn = self._ro()
-        if conn is None:
-            return 0
-        try:
+        def _attempt(conn):
+            if conn is None:
+                return 0
             return conn.execute(
                 f"SELECT COUNT(*) FROM runs {where}",
                 params).fetchone()[0]
-        finally:
-            conn.close()
+        return self._read(_attempt)
 
     def claim_insert(self, rec):
         """Insert rec only when no row stands under its
@@ -640,14 +643,14 @@ class Store:
         """The co-tenancy census over the database, on
         live_share_census's binding rules: two indexed
         reads of the live set inside one snapshot."""
-        census = {"workers": 0, "stamped": 0, "unstamped": 0,
-                  "unreadable": 0, "tenants": 0, "claiming": 0}
-        conn = self._ro()
-        if conn is None:
-            return census
         where, params = binding_where(target, session,
                                       exclude_run_id)
-        try:
+
+        def _attempt(conn):
+            census = {"workers": 0, "stamped": 0, "unstamped": 0,
+                      "unreadable": 0, "tenants": 0, "claiming": 0}
+            if conn is None:
+                return census
             conn.execute("BEGIN")
             row = conn.execute(
                 "SELECT COALESCE(SUM(CASE WHEN share_workers > 0"
@@ -681,25 +684,22 @@ class Store:
                     census["stamped"] += 1
                     census["unstamped"] -= 1
             conn.execute("COMMIT")
-        finally:
-            conn.close()
-        return census
+            return census
+        return self._read(_attempt)
 
     def outbox_after(self, seq):
         """Outbox events with seq greater than the given
         one, in seq order, as served event dicts."""
-        conn = self._ro()
-        if conn is None:
-            return []
-        try:
+        def _attempt(conn):
+            if conn is None:
+                return []
             rows = conn.execute(
                 "SELECT seq, ts, kind, detail FROM outbox "
                 "WHERE seq > ? ORDER BY seq", (seq,))
             return [{"seq": s, "ts": ts, "kind": kind,
                      "detail": json.loads(detail)}
                     for s, ts, kind, detail in rows]
-        finally:
-            conn.close()
+        return self._read(_attempt)
 
 def default_store() -> Store:
     """The store over the runner's own runs database."""
