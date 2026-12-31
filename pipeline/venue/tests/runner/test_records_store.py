@@ -124,10 +124,8 @@ def test_round_trip_representative_records(tmp_path):
 
 
 def test_placement_journals_round_trip(tmp_path):
-    # The failover and binding-replacement journals are
-    # child-table kinds: a record carrying them reads
-    # back whole, and session_pin keeps the requested
-    # pin the journals' "from" names.
+    # The failover journals are child-table kinds and
+    # read back whole from the store.
     store, _ = _store(tmp_path)
     rec = {**UNIVERSAL, "session_pin": "sess-asked",
            "placement_failover": {"from": "sess-asked",
