@@ -17,7 +17,10 @@ VHD_CAP="${VENUE_VHD_CAP_GB:-64G}"
 IMAGE_URL="${VENUE_IMAGE_URL:-https://cloud-images.ubuntu.com/wsl/releases/24.04/current/ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$HERE/.bootstrap-work"
-mkdir -p "$WORK" "$INSTALL_DIR"
+# Only the work dir is made here: the install dir is a Windows path the
+# import itself creates, and making it from this shell (WSL bash) would
+# plant a literal-named junk directory in the tree.
+mkdir -p "$WORK"
 
 # The venue public key (public material; the private half never leaves the
 # VM's key store).
