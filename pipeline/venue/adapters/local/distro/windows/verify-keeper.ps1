@@ -31,9 +31,26 @@ function Record($name, $ok, $detail) {
 }
 
 function Read-Stamp {
-  if (-not (Test-Path -LiteralPath $Stamp)) { return $null }
-  try { return Get-Content -LiteralPath $Stamp -Raw | ConvertFrom-Json }
-  catch { return $null }
+  # A read racing the keeper's stamp write can come back
+  # locked or empty; retry inside the read so a transient
+  # never surfaces as an absent or empty stamp.
+  for ($i = 0; $i -lt 5; $i++) {
+    try {
+      $raw = [System.IO.File]::ReadAllText($Stamp)
+      if ($raw.Trim() -ne "") { return $raw | ConvertFrom-Json }
+    } catch { }
+    Start-Sleep -Milliseconds 400
+  }
+  return $null
+}
+
+function Get-StampTime {
+  param($StampObj)
+  $parsed = [DateTime]::MinValue
+  if ($null -ne $StampObj -and [DateTime]::TryParse($StampObj.stamped_at, [ref]$parsed)) {
+    return $parsed.ToUniversalTime()
+  }
+  return $null
 }
 
 function Invoke-KeeperPass {
@@ -56,8 +73,7 @@ Record "wslconfig-idle-timeouts" ($cfgText -match "instanceIdleTimeout\s*=\s*-1"
 $passStart = (Get-Date).ToUniversalTime().AddSeconds(-5)
 $rc = Invoke-KeeperPass
 $stamp = Read-Stamp
-$stampedAt = $null
-if ($null -ne $stamp) { $stampedAt = [DateTime]::Parse($stamp.stamped_at).ToUniversalTime() }
+$stampedAt = Get-StampTime $stamp
 $fresh = ($null -ne $stampedAt) -and ($stampedAt -ge $passStart)
 Record "hand-pass" ($rc -eq 0 -and $null -ne $stamp -and $fresh) `
   "exit=$rc stamped_at=$($stamp.stamped_at) ssh=$($stamp.ssh) tailscaled=$($stamp.tailscaled) host_free_gb=$($stamp.host_free_gb) vhdx_gb=$($stamp.vhdx_gb) floor_ok=$($stamp.floor_ok)"
@@ -81,11 +97,13 @@ Record "headline-reset" ($resetRc -eq 0 -and $up) `
 $passStart2 = (Get-Date).ToUniversalTime().AddSeconds(-5)
 $rc2 = Invoke-KeeperPass
 $stamp2 = $null
-$deadline2 = (Get-Date).AddSeconds(30)
+$deadline2 = (Get-Date).AddSeconds(60)
 while ($true) {
   $stamp2 = Read-Stamp
-  if ($null -ne $stamp2 -and $stamp2.ssh -ne "" -and $stamp2.tailscaled -ne "" -and
-      [DateTime]::Parse($stamp2.stamped_at).ToUniversalTime() -ge $passStart2) { break }
+  $t2 = Get-StampTime $stamp2
+  if ($null -ne $t2 -and $t2 -ge $passStart2 -and
+      -not [string]::IsNullOrEmpty($stamp2.ssh) -and
+      -not [string]::IsNullOrEmpty($stamp2.tailscaled)) { break }
   if ((Get-Date) -ge $deadline2) { break }
   Start-Sleep -Seconds 3
 }

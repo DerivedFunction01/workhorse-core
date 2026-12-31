@@ -101,8 +101,14 @@ function Write-Atomic {
   param([string]$Path, [string]$Content)
   $tmp = "$Path.tmp"
   Set-Content -LiteralPath $tmp -Encoding Ascii -Value $Content
-  Move-Item -LiteralPath $tmp -Destination $Path -Force
-  # The move carries the staging file's times; restamp the
+  # Replace, never delete-then-move: a reader of the stamp
+  # always sees the whole old file or the whole new one.
+  if (Test-Path -LiteralPath $Path) {
+    [System.IO.File]::Replace($tmp, $Path, $null)
+  } else {
+    Move-Item -LiteralPath $tmp -Destination $Path
+  }
+  # The replace carries the staging file's times; restamp the
   # destination so its write time is this pass's own moment.
   (Get-Item -LiteralPath $Path).LastWriteTimeUtc = [DateTime]::UtcNow
 }
