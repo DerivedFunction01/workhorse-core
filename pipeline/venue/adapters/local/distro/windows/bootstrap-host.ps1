@@ -43,8 +43,25 @@ function Assert-Native {
   if ($LASTEXITCODE -ne 0) { throw "$What failed with exit code $LASTEXITCODE" }
 }
 
+function Invoke-Native {
+  # Native acts run under a local Continue preference and are
+  # judged by exit code alone: under the Stop preference a
+  # native command's stderr is terminating on Windows
+  # PowerShell 5.1 even redirected, and the 7.x preference
+  # variable does not exist there.
+  param([string]$Exe, [string[]]$Arguments, [switch]$Capture)
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    if ($Capture) { return @(& $Exe @Arguments 2>$null) }
+    & $Exe @Arguments 2>$null | Out-Null
+  } finally {
+    $ErrorActionPreference = $prev
+  }
+}
+
 function Get-WslDistroNames {
-  $raw = (& wsl.exe -l -q 2>$null) -join "`n"
+  $raw = (Invoke-Native "wsl.exe" @("-l", "-q") -Capture) -join "`n"
   if (-not $raw) { return @() }
   return @($raw -replace "`0", "" -split "`r?`n" |
     ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
@@ -96,13 +113,13 @@ function Set-WslIdleTimeoutsOff {
 # Host WSL configuration first, with a shutdown so every boot in
 # this run reads it: a woken venue must stay up, not idle-stop.
 Set-WslIdleTimeoutsOff
-& wsl.exe --shutdown 2>$null | Out-Null
+Invoke-Native "wsl.exe" @("--shutdown")
 
 $Exists = (Get-WslDistroNames) -contains $Distro
 if ($Reinstall -eq "1" -and $Exists) {
   Write-Host "reinstall: unregistering existing distro $Distro (its virtual disk is deleted)..."
-  & wsl.exe --terminate $Distro 2>$null | Out-Null
-  & wsl.exe --unregister $Distro
+  Invoke-Native "wsl.exe" @("--terminate", $Distro)
+  Invoke-Native "wsl.exe" @("--unregister", $Distro)
   Assert-Native "wsl --unregister $Distro"
   # An unregister can leave the disk file behind; the import needs the
   # install dir free of it.
@@ -116,11 +133,11 @@ if (-not $Exists) {
   $Rootfs = Join-Path $Work "rootfs.tar.gz"
   if (-not (Test-Path -LiteralPath $Rootfs)) {
     Write-Host "downloading base image..."
-    & curl.exe -fL $ImageUrl -o $Rootfs
+    Invoke-Native "curl.exe" @("-fL", $ImageUrl, "-o", $Rootfs)
     Assert-Native "base image download"
   }
   Write-Host "importing distro $Distro into $InstallDir..."
-  & wsl.exe --import $Distro $InstallDir $Rootfs --version 2
+  Invoke-Native "wsl.exe" @("--import", $Distro, $InstallDir, $Rootfs, "--version", "2")
   Assert-Native "wsl --import $Distro"
 }
 
@@ -128,11 +145,11 @@ if (-not $Exists) {
 # the host, and the size cap where the installed WSL supports it. Both are
 # guarded: an unsupported verb warns and the keeper's floor guard remains
 # the operative bound.
-& wsl.exe --manage $Distro --set-sparse true 2>$null | Out-Null
+Invoke-Native "wsl.exe" @("--manage", $Distro, "--set-sparse", "true")
 if ($LASTEXITCODE -ne 0) {
   Write-Host "note: --set-sparse unsupported on this WSL; keeper floor guard carries the bound"
 }
-& wsl.exe --manage $Distro --resize $VhdCap 2>$null | Out-Null
+Invoke-Native "wsl.exe" @("--manage", $Distro, "--resize", $VhdCap)
 if ($LASTEXITCODE -ne 0) {
   Write-Host "note: --resize unsupported on this WSL; cap stands as the import default, floor guard carries the bound"
 }
@@ -149,21 +166,21 @@ if (Test-Path -LiteralPath $Secrets) {
 }
 
 Write-Host "running in-distro setup..."
-& wsl.exe -d $Distro -u root --exec mkdir -p /tmp/venue-setup
+Invoke-Native "wsl.exe" @("-d", $Distro, "-u", "root", "--exec", "mkdir", "-p", "/tmp/venue-setup")
 Assert-Native "staging dir"
 # Payload staged from this script's folder, copied byte-exact through the
 # host mount by wsl.exe: no shell on either side re-encodes it.
 foreach ($f in @("setup-in-distro.sh")) {
   $src = ConvertTo-WslPath (Join-Path $Here $f)
-  & wsl.exe -d $Distro -u root --exec cp $src "/tmp/venue-setup/$f"
+  Invoke-Native "wsl.exe" @("-d", $Distro, "-u", "root", "--exec", "cp", $src, "/tmp/venue-setup/$f")
   Assert-Native "staging $f"
 }
 $pubSrc = ConvertTo-WslPath $VenuePub
-& wsl.exe -d $Distro -u root --exec cp $pubSrc /tmp/venue.pub
+Invoke-Native "wsl.exe" @("-d", $Distro, "-u", "root", "--exec", "cp", $pubSrc, "/tmp/venue.pub")
 Assert-Native "staging venue.pub"
-& wsl.exe -d $Distro -u root --exec env "TS_AUTHKEY=$TsAuthKey" bash /tmp/venue-setup/setup-in-distro.sh /tmp/venue.pub
+Invoke-Native "wsl.exe" @("-d", $Distro, "-u", "root", "--exec", "env", "TS_AUTHKEY=$TsAuthKey", "bash", "/tmp/venue-setup/setup-in-distro.sh", "/tmp/venue.pub")
 Assert-Native "in-distro setup"
-& wsl.exe --terminate $Distro | Out-Null
+Invoke-Native "wsl.exe" @("--terminate", $Distro)
 
 Write-Host ""
 Write-Host "bootstrap complete. Bring the venue up with:  powershell -File `"$Here\venue-up.ps1`""

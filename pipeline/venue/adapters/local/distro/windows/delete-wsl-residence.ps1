@@ -21,8 +21,25 @@ $PSNativeCommandUseErrorActionPreference = $false
 $Distro = if ($env:VENUE_DISTRO) { $env:VENUE_DISTRO } else { "venue-ubuntu" }
 $VenueUser = if ($env:VENUE_USER) { $env:VENUE_USER } else { "agent" }
 
+function Invoke-Native {
+  # Native acts run under a local Continue preference and are
+  # judged by exit code alone: under the Stop preference a
+  # native command's stderr is terminating on Windows
+  # PowerShell 5.1 even redirected, and the 7.x preference
+  # variable does not exist there.
+  param([string]$Exe, [string[]]$Arguments, [switch]$Capture)
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    if ($Capture) { return @(& $Exe @Arguments 2>$null) }
+    & $Exe @Arguments 2>$null | Out-Null
+  } finally {
+    $ErrorActionPreference = $prev
+  }
+}
+
 Write-Host "terminating distro $Distro..."
-& wsl.exe --terminate $Distro 2>$null | Out-Null
+Invoke-Native "wsl.exe" @("--terminate", $Distro)
 
 # The removal runs as one root shell inside the distro (the wsl.exe
 # call boots it again; the final terminate below leaves it down). The
@@ -63,7 +80,7 @@ done
 '@
 $cleanup = $cleanup -replace 'VENUE_USER', $VenueUser
 
-& wsl.exe -d $Distro -u root --exec bash -c $cleanup
+Invoke-Native "wsl.exe" @("-d", $Distro, "-u", "root", "--exec", "bash", "-c", $cleanup)
 if ($LASTEXITCODE -ne 0) { throw "in-distro removal failed with exit code $LASTEXITCODE" }
 
 # Verification read: every target must read absent.
@@ -87,10 +104,10 @@ done
 exit $missing
 '@
 $verify = $verify -replace 'VENUE_USER', $VenueUser
-& wsl.exe -d $Distro -u root --exec bash -c $verify
+Invoke-Native "wsl.exe" @("-d", $Distro, "-u", "root", "--exec", "bash", "-c", $verify)
 $verifyExit = $LASTEXITCODE
 
-& wsl.exe --terminate $Distro 2>$null | Out-Null
+Invoke-Native "wsl.exe" @("--terminate", $Distro)
 if ($verifyExit -ne 0) {
   throw "verification failed: a control-plane target is still present in $Distro"
 }

@@ -55,6 +55,23 @@ $Stamp = Join-Path $ControlDir "health.json"
 $ResetState = Join-Path $ControlDir "reset-state"
 $Pwsh = (Get-Process -Id $PID).Path
 
+function Invoke-Native {
+  # Native acts run under a local Continue preference and are
+  # judged by exit code alone: under the Stop preference a
+  # native command's stderr is terminating on Windows
+  # PowerShell 5.1 even redirected, and the 7.x preference
+  # variable does not exist there.
+  param([string]$Exe, [string[]]$Arguments, [switch]$Capture)
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    if ($Capture) { return @(& $Exe @Arguments 2>$null) }
+    & $Exe @Arguments 2>$null | Out-Null
+  } finally {
+    $ErrorActionPreference = $prev
+  }
+}
+
 function Get-DoorState {
   # A distro still booting answers with blanks or nothing; poll
   # until systemctl returns both states or the bound expires, so
@@ -62,7 +79,7 @@ function Get-DoorState {
   $deadline = (Get-Date).AddSeconds(30)
   $lines = @()
   while ($true) {
-    $lines = @((& wsl.exe -d $Distro --exec systemctl is-active ssh tailscaled 2>$null) |
+    $lines = @((Invoke-Native "wsl.exe" @("-d", $Distro, "--exec", "systemctl", "is-active", "ssh", "tailscaled") -Capture) |
       ForEach-Object { "$_".Trim() } | Where-Object { $_ -ne "" })
     if ($lines.Count -ge 2) { return @($lines[0], $lines[1]) }
     if ((Get-Date) -ge $deadline) { break }
@@ -76,7 +93,7 @@ function Get-DoorState {
 function Invoke-VenueUp {
   # venue-up.ps1 ends with an exit code; run it as a child PowerShell
   # process so the keeper pass continues to its stamp.
-  & $Pwsh -NoProfile -File (Join-Path $Here "venue-up.ps1") | Out-Null
+  Invoke-Native $Pwsh @("-NoProfile", "-File", (Join-Path $Here "venue-up.ps1"))
   return ($LASTEXITCODE -eq 0)
 }
 
@@ -89,7 +106,7 @@ function Write-Atomic {
 
 function Restart-DoorService {
   param([string]$Service)
-  & wsl.exe -d $Distro -u root --exec systemctl restart $Service 2>$null | Out-Null
+  Invoke-Native "wsl.exe" @("-d", $Distro, "-u", "root", "--exec", "systemctl", "restart", $Service)
 }
 
 # Door watch: probe through wsl.exe (the probe itself boots a stopped
@@ -143,6 +160,6 @@ Write-Atomic -Path $Stamp -Content $stampJson
 $nowEpoch = [int64]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
 if ($bad -ge 3 -and ($nowEpoch - $lastReset) -ge 3600) {
   Write-Atomic -Path $ResetState -Content "0 $nowEpoch"
-  & wsl.exe --terminate $Distro 2>$null | Out-Null
+  Invoke-Native "wsl.exe" @("--terminate", $Distro)
   [void](Invoke-VenueUp)
 }
