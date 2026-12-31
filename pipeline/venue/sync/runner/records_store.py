@@ -26,8 +26,7 @@ _env_spec.loader.exec_module(env)
 
 
 def _fd():
-    """The package's foundation module, resolved per
-    call: harnesses re-register it per fixture."""
+    """The package's foundation module, resolved per call."""
     name = f"{__package__}.foundation"
     mod = sys.modules.get(name)
     return mod if mod is not None \
@@ -35,21 +34,17 @@ def _fd():
 
 
 def __getattr__(name):
-    """RUNS, RUNS_DB and OUTBOX resolve per access
-    off the live foundation (see _fd)."""
-    if name == "RUNS":
-        return _fd().RUNS
+    """RUNS_DB and OUTBOX resolve per access (see _fd)."""
     if name == "RUNS_DB":
         fd = _fd()
-        return getattr(fd, "RUNS_DB", fd.RUNS.parent / "runs.db")
+        return getattr(fd, "RUNS_DB", fd.REPO / "results" / "runs.db")
     if name == "OUTBOX":
         return outbox_path()
     raise AttributeError(name)
 
 
 def outbox_path() -> Path:
-    """The UI outbox file, derived per call like the
-    records layer derives it."""
+    """The UI outbox file, derived per call."""
     return Path(env.get("VENUE_RUNNER_VAR", _fd().REPO / "var")) / "ui-outbox.jsonl"
 
 SCHEMA_VERSION = 1
@@ -152,8 +147,7 @@ class TerminalWriteRefused(Exception):
 
 
 def _outbox_insert(conn, event):
-    """Insert one outbox event inside conn's
-    transaction; returns its seq."""
+    """Insert one outbox event in conn's transaction."""
     cur = conn.execute(
         "INSERT INTO outbox (ts, kind, detail) VALUES (?, ?, ?)",
         (event.get("ts") or _fd().now(),
@@ -177,7 +171,7 @@ def _filters(pairs):
 def connect(db_path, *, busy_timeout_ms: int = 5000):
     """One writer connection on the register store's
     form: WAL, busy_timeout, synchronous NORMAL, and
-    the user_version migration autoinit on open."""
+    the migration autoinit on open."""
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(
@@ -358,6 +352,12 @@ class Store:
                 if delay:
                     time.sleep(delay)
                 delay *= 2
+
+    def maintain(self, **caps) -> dict:
+        """The maintenance verb: enforce the retention
+        rule (records_retention's age-and-count cap)."""
+        from .records_retention import enforce_retention
+        return enforce_retention(self, **caps)
 
     def ping(self) -> bool:
         """True when the store opens and answers."""
@@ -704,7 +704,7 @@ class Store:
 def default_store() -> Store:
     """The store over the runner's own runs database."""
     fd = _fd()
-    return Store(getattr(fd, "RUNS_DB", fd.RUNS.parent / "runs.db"))
+    return Store(getattr(fd, "RUNS_DB", fd.REPO / "results" / "runs.db"))
 
 
 # The wrapper: the records layer's verb surface against

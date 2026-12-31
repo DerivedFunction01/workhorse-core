@@ -68,7 +68,7 @@ def grant_override(
     }
     if consumed:
         rec["consumed_at"] = granted.isoformat()
-    write_record(rec, runs_dir)
+    write_record(rec)
     return rec
 
 
@@ -93,7 +93,7 @@ def find_override(
 def _restamp(rec: dict, runs_dir, state: str, stamp_key: str, now: float) -> dict:
     rec["state"] = state
     rec[stamp_key] = datetime.fromtimestamp(now, timezone.utc).isoformat()
-    write_record(rec, runs_dir)
+    write_record(rec)
     return rec
 
 
