@@ -37,6 +37,7 @@ from .results_form import home_repo_key, resolve_results, results_error, results
 from .venue_actuate import load_state as _venue_load_state
 from .held import hold_reading as _hold_reading, name_exit_session as _held_name_exit_session, park_and_save as _park_held, resume_outcome as _held_resume_outcome, saturation_reading as _held_reading, spawn_held_daemon as _spawn_held_daemon
 from .placement import bind_session as _bind_session, choose_face as _placement_choose_face, failover_acquire as _placement_failover_acquire, fire_face as _placement_fire_face, pinned_dispatch_face as _pinned_dispatch_face, record_refusal as _record_placement_refusal
+from .payloadcheck import channel_form_refusal as _channel_form_refusal
 from .payloadcheck import refusal_for_uploads as _payload_refusal_for_uploads
 from .venue_actuate import divided_share as _venue_divided_share
 
@@ -268,6 +269,7 @@ def launch(args: list[str]) -> int:
         "manifest_form_error": _manifest_form_error,
         "results_fire_error": results_fire_error,
         "payload_refusal_for_uploads": _payload_refusal_for_uploads,
+        "channel_form_refusal": _channel_form_refusal,
         "seal_open_for_dispatch": seal_open_for_dispatch,
         "stage_constituents": stage_constituents,
         "clone_src": clone_src,
@@ -524,7 +526,7 @@ def launch(args: list[str]) -> int:
             # The declared-pull form stamps on its face:
             # no registry entry, no clone URL, no push
             # spec — nothing is published for the run.
-            stamp_results_pull(rec, _results_source)
+            stamp_results_pull(rec, _results_source, _results_decl.get("reason"))
         else:
             _repo_id, _results_entry = repo_registry.get_entry(_results_registry, _results_decl["repo"])
             stamp_results(rec, job, _results_decl, _results_source, _results_entry["clone_url"])

@@ -343,8 +343,16 @@ def transport_error(job) -> "str | None":
         return "manifest transport is missing its kind field"
     if kind == "ssh-tree":
         return None
+    if kind == "bundle":
+        # The channel form is a declared exception
+        # (venue-refresh Step 1): it stands only with its
+        # stated reason; a committed tree takes branch.
+        reason = declared.get("reason")
+        if not isinstance(reason, str) or not reason:
+            return "manifest transport kind 'bundle' is a declared exception and requires its reason field — a stated reason, or the run takes the branch default for a committed tree"
+        return None
     if kind != "branch":
-        return f"manifest transport kind {kind!r} is not a declared transport (only 'branch' and 'ssh-tree' are)"
+        return f"manifest transport kind {kind!r} is not a declared transport (only 'branch', 'bundle' with a stated reason, and 'ssh-tree' are)"
     for field in ("repo", "branch", "sha"):
         value = declared.get(field)
         if value is None:

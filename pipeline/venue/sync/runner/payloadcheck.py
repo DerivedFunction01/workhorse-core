@@ -54,6 +54,33 @@ def _face_exemption(job, verdict):
     return False
 
 
+def channel_form_refusal(job):
+    """The channel-form exception refusal (venue-refresh
+    Step 1): a bundle payload-in declaration or a pull
+    results-out declaration stands only with a stated
+    reason on its face; an unstated one refuses here, at
+    preflight. Branch is the default on both legs."""
+    transport = job.get("transport")
+    if isinstance(transport, dict) and transport.get("kind") == "bundle":
+        reason = transport.get("reason")
+        if not isinstance(reason, str) or not reason:
+            return (
+                "transport kind \"bundle\" is a declared channel exception and "
+                "carries no stated reason — state the reason on the transport "
+                "declaration, or take the branch default for a committed tree"
+            )
+    results = job.get("results")
+    if isinstance(results, dict) and results.get("route") == "pull":
+        reason = results.get("reason")
+        if not isinstance(reason, str) or not reason:
+            return (
+                "results route \"pull\" is a declared channel exception and "
+                "carries no stated reason — state the reason on the results "
+                "declaration, or take the branch default"
+            )
+    return None
+
+
 def refusal_for_uploads(job, base):
     """The dispatch refusal line for a job's declared
     upload legs, or None. base resolves the manifest's

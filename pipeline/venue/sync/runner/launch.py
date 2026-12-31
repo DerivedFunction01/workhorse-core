@@ -285,7 +285,17 @@ def stamp_transport(rec, job) -> "dict | None":
     if transport is not None:
         rec["transport"] = {**transport, "bytes_moved": 0, "fetch_bytes": None}
     else:
-        rec["transport"] = {"kind": "bundle", "bytes_moved": 0}
+        declared = job.get("transport")
+        if isinstance(declared, dict) and declared.get("kind") == "bundle":
+            # The declared channel exception, stamped with
+            # its reason (transport_error already refused
+            # an unstated one at preflight).
+            rec["transport"] = {"kind": "bundle", "bytes_moved": 0, "source": "declared-exception", "reason": declared.get("reason")}
+        else:
+            # No declaration: the bundle path stands only
+            # as the uncommitted-tree fallback — a committed
+            # tree declares branch (the default form).
+            rec["transport"] = {"kind": "bundle", "bytes_moved": 0}
     return transport
 
 

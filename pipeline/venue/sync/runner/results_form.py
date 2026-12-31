@@ -73,6 +73,9 @@ def results_error(job) -> "str | None":
             return f"manifest results route must be \"pull\" when it stands, got {route!r} — the branch form is declared by its branch field, with no route field"
         if declared.get("branch") is not None or declared.get("repo") is not None:
             return "manifest results declares the pull route and a branch/repo beside it — the pull form carries neither; name one form"
+        reason = declared.get("reason")
+        if not isinstance(reason, str) or not reason:
+            return "manifest results route \"pull\" is a declared exception and requires its reason field — a stated reason, or the run takes the branch default"
         return None
     branch = declared.get("branch")
     if branch is None:
@@ -99,7 +102,10 @@ def parse_results(job) -> "dict | None":
         # claim, and it is usable only standing alone:
         # a branch or repo beside it (or a route naming
         if route == "pull" and declared.get("branch") is None and declared.get("repo") is None:
-            return {"route": "pull"}
+            reason = declared.get("reason")
+            if not isinstance(reason, str) or not reason:
+                return None
+            return {"route": "pull", "reason": reason}
         return None
     branch = declared.get("branch")
     if not isinstance(branch, str) or not branch:
@@ -175,7 +181,7 @@ def resolve_results(job, caller, registry, home_repo=None) -> "tuple[dict | None
     declared = parse_results(job)
     if declared is not None:
         if declared.get("route") == "pull":
-            return {"route": "pull"}, "declared"
+            return {"route": "pull", "reason": declared["reason"]}, "declared"
         if declared["repo"] is not None:
             return declared, "declared"
         if home_repo:
@@ -188,7 +194,22 @@ def resolve_results(job, caller, registry, home_repo=None) -> "tuple[dict | None
         fields = {name: entry.get(name) for name in ("repo", "branch")}
         if all(isinstance(value, str) and value for value in fields.values()):
             return fields, "program-default"
+    if home_repo:
+        # The flipped default (venue-refresh Step 1): an
+        # undeclared results face takes the branch form on
+        # the job's home repo, under the default branch —
+        # pull is never the silent default.
+        return {"repo": home_repo, "branch": default_results_branch(job)}, "default-branch"
     return None, None
+
+
+def default_results_branch(job) -> str:
+    """The branch an undeclared results face lands on:
+    venue-results/<job name>, the name sanitized to the
+    branch character set branch_name_error enforces."""
+    name = job.get("name") if isinstance(job, dict) else None
+    slug = re.sub(r"[^A-Za-z0-9._/-]+", "-", str(name or "run")).strip("-/.") or "run"
+    return f"venue-results/{slug}"
 
 
 # The origin read's git ssh wiring, carried explicitly
@@ -449,11 +470,11 @@ def results_fire_error(job, caller, *, repo, repo_registry) -> "str | None":
             )
         program = programme_of(caller) or "the caller"
         return (
-            f"results: the manifest declares no results branch and no program default stands "
-            f"for {program} — name results {{branch}} on the manifest (its repo resolves "
-            "from the job's home repo in the repos registry), declare the pull route "
-            "itself (results {route: \"pull\"}), or stand the program default in the "
-            "repos registry; the pull form is never taken undeclared"
+            f"results: the manifest declares no results form and the branch default "
+            f"cannot resolve for {program} — the job's home repo does not resolve in "
+            "the repos registry (no entry's local path or origin names this checkout), "
+            "so no default branch stands; register the home repo in the untracked "
+            "registry, or name results {branch} on the manifest"
         )
     if decl["repo"] == home:
         deny_err = manifest_denylist_error(job, repo)
@@ -497,12 +518,12 @@ def stamp_results(rec, job, decl, source, clone_url) -> None:
     rec["results"]["push_spec"]["denylist_binds"] = denylist_leg_binds(rec["results"], _venue_repo)
 
 
-def stamp_results_pull(rec, source) -> None:
+def stamp_results_pull(rec, source, reason=None) -> None:
     """Stamp the record's results face at claim for the
-    declared-pull form: route "pull" and the declaration's
-    source, and nothing else — no repo, no branch, and no
+    declared-pull form: route "pull", the declaration's
+    source, and its stated reason — no repo, no branch.
     """
-    rec["results"] = {"route": "pull", "source": source}
+    rec["results"] = {"route": "pull", "source": source, "reason": reason}
 
 
 def denylist_leg_binds(stamp, venue_repo) -> bool:
