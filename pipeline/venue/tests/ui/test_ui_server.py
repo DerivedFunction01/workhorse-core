@@ -1,7 +1,6 @@
-"""Lease UI frontend contract reads: the panel's static
-assets (app.js, orphans.js, poll.js, index.html, deploy.sh)
-asserted from disk. The live-server specimens that boot
-ui/server.py against the stub lease CLI live in probes/."""
+"""Lease UI frontend contract reads: the panel's static assets (app.js,
+orphans.js, poll.js, index.html, deploy.sh) asserted from disk. The
+live-server specimens that boot ui/server.py against the stub lease CLI live in probes/."""
 
 from pathlib import Path
 
@@ -53,9 +52,7 @@ def test_frontend_names_a_suspect_channel():
 
 
 def test_frontend_polls_listeners_and_renders_them():
-    """app.js polls the listeners portion and the lease card
-    renders the served census fields; poll.js merges the
-    portion into S and re-renders leases when it lands."""
+    """app.js polls the listeners portion and the lease card renders the served census fields; poll.js merges the portion into S and re-renders leases when it lands."""
     js = (REPO / "ui" / "static" / "app.js").read_text()
     assert "/api/state/listeners" in js
     assert "listenerLines" in js
@@ -66,11 +63,7 @@ def test_frontend_polls_listeners_and_renders_them():
 
 
 def test_frontend_renders_orphans_and_posts_adoptions():
-    """orphans.js renders only the served census fields (derived
-    deadline with its source and stale flag, conflicts, evidenced
-    or candidate shape, creator caller, in-flight jobs, handover
-    flag) and posts the adoption to the panel endpoint, carrying
-    the picked shape for a class-ambiguous orphan."""
+    """orphans.js renders only the served census fields (derived deadline with its source and stale flag, conflicts, evidenced or candidate shape, creator caller, in-flight jobs, handover flag) and posts the adoption to the panel endpoint, carrying the picked shape for a class-ambiguous orphan."""
     js = (REPO / "ui" / "static" / "orphans.js").read_text()
     assert "renderOrphans" in js
     assert "/api/lease/adopt" in js
@@ -80,12 +73,7 @@ def test_frontend_renders_orphans_and_posts_adoptions():
 
 
 def test_frontend_orphan_jobs_expander_and_headline():
-    """The orphan card's jobs truth: the count renders as a
-    number from the served field, the kinded entries render
-    only inside the keyed-state expander (never interpolated
-    as a raw list), and a past-deadline headline is the
-    deadline time with a past-deadline chip — carrying no
-    data-countdown attribute for the ticker to overwrite."""
+    """The orphan card's jobs truth: the count renders as a number from the served field, the kinded entries render only inside the keyed-state expander (never interpolated as a raw list), and a past-deadline headline is the deadline time with a past-deadline chip, carrying no data-countdown attribute for the ticker to overwrite."""
     js = (REPO / "ui" / "static" / "orphans.js").read_text()
     assert "orphanJobsOpen" in js  # open state keyed per session, outside the render
     assert "orphanJobsHTML" in js and "jobRowsHTML" in js
@@ -98,10 +86,7 @@ def test_frontend_orphan_jobs_expander_and_headline():
 
 
 def test_frontend_shorten_picker_beside_extend():
-    """The lease cards carry a Shorten toggle beside Extend; the
-    picker posts hours or an absolute deadline to the shorten
-    endpoint through the verdict-returning helper and surfaces
-    the core's refusal actions."""
+    """The lease cards carry a Shorten toggle beside Extend; the picker posts hours or an absolute deadline to the shorten endpoint through the verdict-returning helper and surfaces the core's refusal actions."""
     js = (REPO / "ui" / "static" / "app.js").read_text()
     assert "/api/lease/shorten" in js
     assert "apiResult" in js
@@ -111,12 +96,7 @@ def test_frontend_shorten_picker_beside_extend():
 
 
 def test_frontend_busy_labels_are_keyed_per_picker():
-    """An in-flight extend or shorten paints its busy label only
-    on the picker it was submitted from: the label map is keyed
-    by the extend key / the shorten session key, each picker
-    renders the label only for its own key, and each apply
-    handler sets and clears its own key around the call — one
-    session's action never shows progress on another's card."""
+    """An in-flight extend or shorten paints its busy label only on the picker it was submitted from: the label map is keyed by the extend key / the shorten session key, each picker renders the label only for its own key, and each apply handler sets and clears its own key around the call, so one session's action never shows progress on another's card."""
     js = (REPO / "ui" / "static" / "app.js").read_text()
     assert "const actBusy = {}" in js
     assert "actBusy[extKey(kind, key)]" in js
@@ -126,8 +106,6 @@ def test_frontend_busy_labels_are_keyed_per_picker():
 
 
 def test_deploy_syncs_the_orphans_module():
-    """deploy.sh's client file list is the artifact's source set:
-    a static file it does not name never reaches the published
-    page, and check would flag the deployed copy as drift."""
+    """deploy.sh's client file list is the artifact's source set: a static file it does not name never reaches the published page, and check would flag the deployed copy as drift."""
     deploy = (REPO / "ui" / "deploy.sh").read_text()
     assert "orphans.js" in deploy

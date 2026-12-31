@@ -1,8 +1,7 @@
-"""Smoke: the lease UI mutation endpoints against a stub
-lease CLI: grant, start, stop, extend, shorten, adopt,
-access release and budget caps invoke the core with the
-right argv and append the right outbox events, refusals
-and validation included; restart spawns ui.sh detached."""
+"""Smoke: the lease UI mutation endpoints against a stub lease CLI:
+grant, start, stop, extend, shorten, adopt, access release and budget caps
+invoke the core with the right argv and append the right outbox events,
+refusals and validation included; restart spawns ui.sh detached."""
 
 import contextlib
 import sys
@@ -128,10 +127,9 @@ def check_extend_grant_endpoint():
 
 
 def check_extend_refusals_are_failures_with_events():
-    """A core refusal (exit 1 + refusal action) is classified as a
-    failure by is_success and lands in the outbox as the *-failed
-    kind; the refusal body still passes through to the page so the
-    reason surfaces."""
+    """A core refusal (exit 1 + refusal action) is classified as a failure
+    by is_success and lands in the outbox as the *-failed kind; the refusal
+    body still passes through to the page so the reason surfaces."""
     with served({"STUB_EXTEND_REFUSE": "1"}) as server:
         status, result = server.post("/api/lease/extend", {"session": "amber-otter-42", "hours": 2})
         assert status == 200
@@ -154,10 +152,9 @@ def check_extend_validation():
 
 
 def check_server_restart_spawns_ui_sh_detached():
-    """POST /api/server/restart answers immediately with
-    restart-requested and spawns `ui.sh restart` detached (via the
-    VENUE_LEASE_UI_SH override); the answering server itself is not
-    blocked or stopped by the spawn."""
+    """POST /api/server/restart answers immediately with restart-requested
+    and spawns `ui.sh restart` detached (via the VENUE_LEASE_UI_SH override);
+    the answering server itself is not blocked or stopped by the spawn."""
     scratch = Path(tempfile.mkdtemp(prefix="ui-actions-smoke-"))
     sh_log = scratch / "ui-sh.log"
     stub_sh = scratch / "stub_ui.sh"

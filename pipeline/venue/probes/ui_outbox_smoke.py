@@ -43,9 +43,8 @@ def check_outbox_after_filters_without_acknowledging():
 
 def check_reaper_spool_drains_into_the_outbox_once():
     """Core-side events (lease-renewed, spooled by reap() into
-    var/reaper-events.jsonl) are folded into the outbox by the
-    server, its only writer, exactly once; an unfinished line
-    is left for the next drain."""
+    var/reaper-events.jsonl) are folded into the outbox by the server,
+    its only writer, exactly once; an unfinished line is left for the next drain."""
     with served() as ui:
         spool = ui.var / "reaper-events.jsonl"
         spool.parent.mkdir(parents=True, exist_ok=True)
