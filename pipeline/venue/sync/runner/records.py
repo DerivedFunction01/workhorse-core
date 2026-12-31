@@ -57,6 +57,18 @@ def is_terminal_face(rec: dict) -> bool:
 TERMINAL_PAIR = ("state", "error", "exit_code", "finished_at", "terminal_event_state", "terminal_event_at", "outcome_class")
 
 
+def stamp_route_degradation(rec: dict, *, route: str, reason: str, fallback_route: str, reset_s=None) -> None:
+    """The route-degradation stamp (venue-refresh Step
+    3): a bucket leg refused or rate-limited degrades to
+    a declared exception route, stamped here, in the
+    records layer's route stamping — the rendezvous
+    never fails a run and never loses its signal."""
+    from . import bucket as _bucket_mod
+
+    _bucket_mod.stamp_route_degradation(
+        rec, route=route, reason=reason, fallback_route=fallback_route, reset_s=reset_s)
+
+
 def write_record(rec: dict, runs_dir) -> None:
     """Write one record into the record store: the
     wrapper's save (runs_dir is the retired file store's

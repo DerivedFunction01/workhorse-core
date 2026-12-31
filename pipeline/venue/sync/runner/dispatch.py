@@ -33,7 +33,7 @@ from .placement_preclaim import channel_preclaim_refusal
 from .pull import normalize_manifest_outputs
 from .records import claim_first_save, load_run_record, mark_terminal, save_record, shard_stamp_from_env
 from .replace import acquire_session, record_pin
-from .results_form import home_repo_key, resolve_results, results_error, results_fire_error, stamp_results, stamp_results_pull
+from .results_form import home_repo_key, resolve_results, results_error, results_fire_error, stamp_results, stamp_results_bucket, stamp_results_pull
 from .venue_actuate import load_state as _venue_load_state
 from .held import hold_reading as _hold_reading, name_exit_session as _held_name_exit_session, park_and_save as _park_held, resume_outcome as _held_resume_outcome, saturation_reading as _held_reading, spawn_held_daemon as _spawn_held_daemon
 from .placement import bind_session as _bind_session, choose_face as _placement_choose_face, failover_acquire as _placement_failover_acquire, fire_face as _placement_fire_face, pinned_dispatch_face as _pinned_dispatch_face, record_refusal as _record_placement_refusal
@@ -522,7 +522,12 @@ def launch(args: list[str]) -> int:
     _results_registry = repo_registry.load_local_registry(REPO)
     _results_decl, _results_source = resolve_results(job, rec.get("caller"), _results_registry, home_repo=home_repo_key(REPO, _results_registry))
     if _results_decl is not None:
-        if _results_decl.get("route") == "pull":
+        if _results_decl.get("route") == "bucket":
+            # The bucket form stamps through the adapter
+            # seam: route, bucket, and the run's prefix —
+            # no registry entry, no clone URL, no push spec.
+            stamp_results_bucket(rec, _results_decl, _results_source)
+        elif _results_decl.get("route") == "pull":
             # The declared-pull form stamps on its face:
             # no registry entry, no clone URL, no push
             # spec — nothing is published for the run.

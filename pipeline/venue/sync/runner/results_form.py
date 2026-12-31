@@ -69,8 +69,15 @@ def results_error(job) -> "str | None":
         return f"manifest results must be an object, got {type(declared).__name__}"
     route = declared.get("route")
     if route is not None:
+        if route == "bucket":
+            if declared.get("branch") is not None or declared.get("repo") is not None:
+                return "manifest results declares the bucket route and a branch/repo beside it — the bucket form carries neither; name one form"
+            bucket_name = declared.get("bucket")
+            if not isinstance(bucket_name, str) or not bucket_name:
+                return "manifest results route \"bucket\" requires its bucket field — the bucket the adapter serves the run's prefix in"
+            return None
         if route != "pull":
-            return f"manifest results route must be \"pull\" when it stands, got {route!r} — the branch form is declared by its branch field, with no route field"
+            return f"manifest results route must be \"pull\" or \"bucket\" when it stands, got {route!r} — the branch form is declared by its branch field, with no route field"
         if declared.get("branch") is not None or declared.get("repo") is not None:
             return "manifest results declares the pull route and a branch/repo beside it — the pull form carries neither; name one form"
         reason = declared.get("reason")
@@ -106,6 +113,11 @@ def parse_results(job) -> "dict | None":
             if not isinstance(reason, str) or not reason:
                 return None
             return {"route": "pull", "reason": reason}
+        if route == "bucket" and declared.get("branch") is None and declared.get("repo") is None:
+            bucket_name = declared.get("bucket")
+            if not isinstance(bucket_name, str) or not bucket_name:
+                return None
+            return {"route": "bucket", "bucket": bucket_name}
         return None
     branch = declared.get("branch")
     if not isinstance(branch, str) or not branch:
@@ -182,6 +194,8 @@ def resolve_results(job, caller, registry, home_repo=None) -> "tuple[dict | None
     if declared is not None:
         if declared.get("route") == "pull":
             return {"route": "pull", "reason": declared["reason"]}, "declared"
+        if declared.get("route") == "bucket":
+            return {"route": "bucket", "bucket": declared["bucket"]}, "declared"
         if declared["repo"] is not None:
             return declared, "declared"
         if home_repo:
@@ -448,6 +462,18 @@ def results_fire_error(job, caller, *, repo, repo_registry) -> "str | None":
     if job.get("venue") == "local":
         return None
     declared = parse_results(job)
+    if declared is not None and declared.get("route") == "bucket":
+        # The bucket form resolves through the adapter
+        # seam: no adapter standing is a route refusal
+        # for this leg only, never a runner failure.
+        try:
+            from . import bucket as _bucket_mod
+
+            if _bucket_mod.load_backend() is None:
+                return "results: the manifest declares the bucket route but no bucket adapter is available on this machine — the leg refuses; the runner's other routes stand"
+        except Exception:  # noqa: BLE001 — an unformable adapter is an absent one
+            return "results: the manifest declares the bucket route but no bucket adapter is available on this machine — the leg refuses; the runner's other routes stand"
+        return None
     if declared is not None and declared.get("route") == "pull":
         # The declared-pull form resolves on its face: no
         # home, no heads read, no cap — nothing is
@@ -518,6 +544,22 @@ def stamp_results(rec, job, decl, source, clone_url) -> None:
     rec["results"]["push_spec"]["denylist_binds"] = denylist_leg_binds(rec["results"], _venue_repo)
 
 
+def stamp_results_bucket(rec, decl, source) -> None:
+    """Stamp the record's results face at claim for the
+    bucket form: route "bucket", the declared bucket, and
+    the run's prefix under the adapter's record format —
+    the address the collector reads the marker from."""
+    from . import bucket as _bucket_mod
+
+    prefix = _bucket_mod.run_prefix(rec.get("venue") or "colab", rec.get("run_id"), rec.get("attempt", 1))
+    rec["results"] = {
+        "route": "bucket",
+        "bucket": decl["bucket"],
+        "source": source,
+        "prefix": prefix,
+    }
+
+
 def stamp_results_pull(rec, source, reason=None) -> None:
     """Stamp the record's results face at claim for the
     declared-pull form: route "pull", the declaration's
@@ -551,6 +593,6 @@ def results_route(rec) -> str:
     form at claim; "pull" for the two pull classes — the
     """
     stamp = rec.get("results")
-    if isinstance(stamp, dict) and stamp.get("route") == "branch":
-        return "branch"
+    if isinstance(stamp, dict) and stamp.get("route") in ("branch", "bucket"):
+        return stamp["route"]
     return "pull"
