@@ -5,6 +5,7 @@ the run_dir.py precedent: launch keeps the window's
 front end and calls these for the plain path's two
 """
 
+import json
 import os
 import sys
 import subprocess
@@ -40,7 +41,18 @@ def _upload_timeout_s(size_bytes: int) -> int:
     return max(floor, min(UPLOAD_TIMEOUT_CAP_S, scaled))
 
 
-def probe_slot(session, probe, dest_name, expected_size, expected_sha, window_started, budget_s, heartbeat):
+SLOT_PROBE_RUNNER = None  # resolved lazily from REPO below
+
+
+def _slot_probe_runner():
+    global SLOT_PROBE_RUNNER
+    if SLOT_PROBE_RUNNER is None:
+        from .foundation import REPO
+        SLOT_PROBE_RUNNER = REPO / "sync" / "runner" / "remote" / "slot_probe.py"
+    return SLOT_PROBE_RUNNER
+
+
+def probe_slot(session, probe, dest_name, expected_size, expected_sha, window_started, budget_s, heartbeat, slot=None):
     """One verify-probe phase against the slot, returning
     (outcome, error, detail) and journaling nothing — the
     caller journals the phase's outcome once, in its own
@@ -71,13 +83,22 @@ def probe_slot(session, probe, dest_name, expected_size, expected_sha, window_st
             heartbeat()
         attempt_timeout = probe_attempt_timeout_s(time.monotonic() - probe_started, probe_timeout)
         try:
-            pr = colab("exec", "-s", session, "--timeout", "120", "-f", str(probe), timeout=attempt_timeout)
+            if slot is not None:
+                # The parameterized form (venue-refresh Step 12):
+                # the checked-in probe runner, the slot rides --env.
+                pr = colab("exec", "-s", session, "--timeout", "120",
+                            "--env", f"VENUE_SLOTS={json.dumps([slot])}",
+                            "-f", str(_slot_probe_runner()), timeout=attempt_timeout)
+            else:
+                pr = colab("exec", "-s", session, "--timeout", "120", "-f", str(probe), timeout=attempt_timeout)
         except subprocess.TimeoutExpired:
             stall_error = f"upload verify timed out for {dest_name}"
             stall_detail = f"{dest_name}: verify probe timed out"
             continue
         try:
             landed = json_object_from_output(pr.stdout)
+            if slot is not None:
+                landed = landed[slot]
             size = landed["size"]
             landed_sha = landed["sha256"]
         except (ValueError, KeyError):

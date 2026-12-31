@@ -174,20 +174,12 @@
      "path": "pipeline/venue/sync/runner/payload_clone.py"
     },
     {
-     "kind": "exec-staging payload: the generated probe scripts staged under var/ to feed a session exec; regenerated per call, no durable state",
-     "path": "pipeline/venue/sync/runner/run_dir.py"
-    },
-    {
      "kind": "exec-staging payload: the reclamation census and removal scripts staged under var/ to feed a session exec; regenerated per call, no durable state",
      "path": "pipeline/venue/sync/runner/content_reclaim.py"
     },
     {
      "kind": "exec-staging payload: the window evidence probe, staged under var/ to feed a session exec; regenerated per call, no durable state",
      "path": "pipeline/venue/sync/runner/window_resume.py"
-    },
-    {
-     "kind": "exec-staging payload: the batched window probe, staged under var/ to feed a session exec; regenerated per call, no durable state",
-     "path": "pipeline/venue/sync/runner/upload_batch.py"
     },
     {
      "kind": "exec-staging payloads: seed and launcher scripts staged under var/ to feed session execs; run records ride the lease core's writer seam",
