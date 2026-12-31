@@ -1,3 +1,4 @@
+import importlib.util
 """Launch-window resume in place (stall packet item 4).
 
 The pins: a resumed run re-enters its own upload window —
@@ -87,6 +88,12 @@ def load_leaf(tmp_path, colab):
     foundation.now = lambda: STARTED
     foundation.transfer = types.SimpleNamespace(chunked_upload=lambda *a, **k: {"ok": True})
     sys.modules["runner_wr_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     return load_module(
         "runner_wr_unit.window_resume", REPO / "sync" / "runner" / "window_resume.py", register=True)
 

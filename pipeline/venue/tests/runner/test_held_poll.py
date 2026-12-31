@@ -1,3 +1,4 @@
+import importlib.util
 """The poll face of the held state (held-state plan,
 step 5; Decision 4, row 6): verbs.poll_run learns the
 state. A held record was never launched — no
@@ -97,6 +98,12 @@ def load_package(tmp_path):
     foundation.json_object_from_output = lambda text: None
     foundation.transfer = None
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     mods = {}
     for name in ("records", "claims", "reader", "pull", "sweep", "verbs", "local_pull"):
         mods[name] = load_module(f"{PKG}.{name}", REPO / "sync" / "runner" / f"{name}.py", register=True)

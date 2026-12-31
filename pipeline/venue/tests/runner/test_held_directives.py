@@ -1,3 +1,4 @@
+import importlib.util
 """The held directives (held-state plan, step 4):
 held.resume_outcome's re-placement and terminal-bound
 faces — the two directives step 2 left unbuilt,
@@ -62,6 +63,12 @@ def load_held(runs: Path):
     foundation.VENUE = "test-venue"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     return load_module(
         f"{PKG}.held", REPO / "sync" / "runner" / "held.py",
         register=True,
@@ -238,14 +245,14 @@ def test_terminal_closes_the_hold_on_the_refusal_over_the_last_reading(tmp_path)
 
 def test_an_unbuilt_directive_refuses_named_and_leaves_the_record_untouched(tmp_path):
     held, runs, var, rec = seed(tmp_path)
-    before = (runs / f"{BASE}.json").read_bytes()
+    before = _store(runs).read(BASE)
     kind, payload = outcome(held, rec, var, child=True, directive="bogus")
     assert kind == "refuse"
     assert payload == (
         "held exit directive 'bogus' is not built "
         "— the record stands held"
     )
-    assert (runs / f"{BASE}.json").read_bytes() == before
+    assert _store(runs).read(BASE) == before
 
 
 def test_a_callers_own_resume_reads_no_directive(tmp_path):

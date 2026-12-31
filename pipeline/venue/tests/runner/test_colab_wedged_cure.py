@@ -1,3 +1,4 @@
+import importlib.util
 """The Colab wedged-reap cure: the three guards the
 evidence-clock verdict lacked.
 
@@ -84,6 +85,12 @@ def _package(name):
 
     foundation.staged_write = _staged_write
     sys.modules[f"{name}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     return foundation
 
 

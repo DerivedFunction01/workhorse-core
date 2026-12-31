@@ -1,3 +1,4 @@
+import importlib.util
 """upload_one's plain path under the transfer's
 disciplines (stall packet item 2).
 
@@ -118,6 +119,12 @@ def load_launch(tmp_path, funnel):
     foundation.transfer = types.SimpleNamespace(
         chunked_upload=lambda *a, **k: {"ok": True})
     sys.modules["runner_plain_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     launch = load_module(
         "runner_plain_unit.launch", REPO / "sync" / "runner" / "launch.py", register=True)
     return launch, journal

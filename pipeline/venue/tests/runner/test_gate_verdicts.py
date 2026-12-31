@@ -1,3 +1,4 @@
+import importlib.util
 """Gate verdict reuse (gate_verdicts): the verb surface
 over the run-record store.
 
@@ -59,6 +60,12 @@ def _load(tmp_path):
         payload if isinstance(payload, bytes) else payload.encode()
     )
     sys.modules["runner_gv_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     outcome = types.ModuleType("runner_gv_unit.outcome")
     outcome.classify_outcome = lambda rec: None
     outcome.TERMINAL_STATES = ("complete", "failed", "orphaned")

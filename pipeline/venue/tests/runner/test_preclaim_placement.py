@@ -1,3 +1,4 @@
+import importlib.util
 """The daemonize pre-claim's placement composition
 (claims.spawn_daemon over placement_preclaim): the
 fire's placement face settled before the claim is
@@ -100,6 +101,12 @@ def load_claims(runs: Path):
         load_config=lambda repo: {},
         resolve_caller=lambda repo, flag=None, env=None: flag if flag is not None else env)
     sys.modules["runner_preclaim_placement_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module("runner_preclaim_placement_unit.records", REPO / "sync" / "runner" / "records.py", register=True)
     return load_module("runner_preclaim_placement_unit.claims", REPO / "sync" / "runner" / "claims.py", register=True)
 
@@ -220,9 +227,7 @@ def test_spawn_daemon_proceeds_on_an_ok_pinned_target(tmp_path, monkeypatch):
         claimed, _log_path = claims.spawn_daemon(
             "job", ["job", "--session", OK_TARGET], manifest(tmp_path))
     assert len(spawned) == 1
-    records = list(runs.glob("*.json"))
-    assert len(records) == 1
-    rec = json.loads(records[0].read_text())
+    rec = _store(runs).read(claimed)
     assert rec["run_id"] == claimed
     assert rec["state"] == "claiming"
     assert rec["daemon_child_pid"] == 4242
@@ -254,7 +259,7 @@ def test_spawn_daemon_proceeds_on_a_busy_target(tmp_path, monkeypatch):
     assert rec["state"] == "claiming"
     assert not (runs / "refusals").exists()
     # The face the leg composes for a busy target, read
-    # direct: live job trees compose OK at the leg's
+    # direct: the sampler face composes OK at the leg's
     # read — BUSY is never refusal-grade at this leg, so
     # no refusal rides the face.
     placement = load_module(
@@ -263,7 +268,7 @@ def test_spawn_daemon_proceeds_on_a_busy_target(tmp_path, monkeypatch):
     block, refusal = placement.fire_face(BUSY_TARGET, var_dir=var, runs_dir=runs)
     assert refusal is None
     assert block["verdict"] == "OK"
-    assert "live job tree" in block["evidence"]
+    assert "no open findings" in block["evidence"]
 
 
 def test_spawn_daemon_proceeds_unnamed_untouched(tmp_path, monkeypatch):

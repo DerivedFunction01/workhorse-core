@@ -55,6 +55,12 @@ def _load(tmp_path):
         payload if isinstance(payload, bytes) else payload.encode()
     )
     sys.modules["runner_us_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     outcome = types.ModuleType("runner_us_unit.outcome")
     outcome.classify_outcome = lambda rec: None
     # records_face imports TERMINAL_STATES from outcome since

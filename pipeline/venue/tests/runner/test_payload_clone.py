@@ -1,3 +1,4 @@
+import importlib.util
 """The clone-don't-transfer form (owner direction):
 a payload/input leg routes to a session-side
 clone wherever the payload exists on origin, in
@@ -126,6 +127,12 @@ def load_pkg(tmp: Path, *, entries=None, content=None, env_extra=None):
         get_entry=get_entry,
     )
     sys.modules["runner_payload_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     launch = types.ModuleType("runner_payload_unit.launch")
     launch.run_upload_dir = lambda run_id: f"runs/{run_id}"
     launch.verify_git_plant = lambda session, run_id, heartbeat=None: None

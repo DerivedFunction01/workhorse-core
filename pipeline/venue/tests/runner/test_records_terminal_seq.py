@@ -1,3 +1,4 @@
+import importlib.util
 """Terminal-event seq assignment (F-03): concurrent
 emitters draw unique, strictly increasing seqs from
 the store's outbox."""
@@ -44,6 +45,12 @@ def _load_records(root):
     foundation.staged_write = \
         lambda path, data: Path(path).write_bytes(data)
     sys.modules[f"{pkg_name}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     for name in ("outcome", "records_face", "records_shards",
                  "records_store", "records_share",
                  "records_history"):

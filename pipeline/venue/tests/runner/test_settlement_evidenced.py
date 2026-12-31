@@ -1,3 +1,4 @@
+import importlib.util
 """Evidenced settlement (venue unification, W5 item 1): the
 settlement table's evidenced row. An EVIDENCED record past
 its own bound whose venue read stays unresolved is never a
@@ -98,6 +99,12 @@ def load_sweep(runs: Path, var: Path, readings):
     foundation.json_object_from_output = _json_object_from_output
     foundation.lease = _Lease(readings)
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module(f"{PKG}.records", REPO / "sync" / "runner" / "records.py", register=True)
     load_module(f"{PKG}.claims", REPO / "sync" / "runner" / "claims.py", register=True)
     load_module(f"{PKG}.reader", REPO / "sync" / "runner" / "reader.py", register=True)

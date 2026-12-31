@@ -1,3 +1,4 @@
+import importlib.util
 """Venue-state classification (sync/runner/venue_classify.py):
 the two-sample classifier and the state-file writer.
 
@@ -79,6 +80,12 @@ def _load_classify():
     foundation.epoch = _epoch
     foundation.staged_write = _staged_write
     sys.modules["runner_vc_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     return load_module(
         "runner_vc_unit.venue_classify",
         REPO / "sync" / "runner" / "venue_classify.py",

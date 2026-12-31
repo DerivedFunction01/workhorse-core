@@ -1,3 +1,4 @@
+import importlib.util
 """The no-checkpoint finalize (collector cure): a
 branch-route finalize whose reader state carries no
 checkpoint — or no reader state at all — finalizes on
@@ -96,6 +97,12 @@ def load_pkg(tmp: Path):
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     foundation.colab = lambda *a, **kw: types.SimpleNamespace(stdout="", returncode=0)
     sys.modules["runner_finalize_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     mods = {"foundation": foundation}
     for name in ("outcome", "records", "results_verify"):
         mods[name] = load_module(f"runner_finalize_unit.{name}", REPO / "sync" / "runner" / f"{name}.py", register=True)

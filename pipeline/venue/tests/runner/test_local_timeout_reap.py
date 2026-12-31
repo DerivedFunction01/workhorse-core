@@ -1,3 +1,4 @@
+import importlib.util
 """The local timeout reap (the timeout-reap cure): the
 standing collector's leg that executes a local run's
 declared timeout.
@@ -193,6 +194,12 @@ def load_package(tmp_path, readings, stop_verdict):
     foundation.json_object_from_output = lambda text: None
     foundation.transfer = None
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     mods = {}
     for name in ("records", "claims", "reader", "pull", "local_attach",
                  "local_timeout", "sweep", "local_pull"):
@@ -401,10 +408,10 @@ def test_timeout_due_prices_the_bound_and_the_grace(tmp_path):
 def test_reap_with_no_resolvable_target_stands(tmp_path):
     rid = "reap-notarget-20261224T000000Z"
     mods, _venue = load_package(tmp_path, {rid: RUNNING}, STOPPED)
-    path = plant(tmp_path, local_record(rid))
-    before = path.read_bytes()
+    plant(tmp_path, local_record(rid))
+    before = mods["records"].load_run_record(rid)
     leaf = mods["local_timeout"]
     seams = leaf._attach_seams()
     seams["record_target"] = lambda rec: None
     assert leaf.reap_record(mods["records"].load_run_record(rid), seams=seams) == []
-    assert path.read_bytes() == before
+    assert mods["records"].load_run_record(rid) == before

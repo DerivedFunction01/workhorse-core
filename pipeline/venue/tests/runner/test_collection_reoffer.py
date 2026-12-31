@@ -1,3 +1,4 @@
+import importlib.util
 """Collection re-offer + discriminator attribution (venue
 unification, W5 item 2; residuals plan items (a)/(b)):
 
@@ -71,6 +72,12 @@ def load_pull(tmp_path):
     foundation.colab = _fake_colab
     foundation.transfer = _Transfer()
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     records = load_module(f"{PKG}.records", REPO / "sync" / "runner" / "records.py", register=True)
     pull = load_module(f"{PKG}.pull", REPO / "sync" / "runner" / "pull.py", register=True)
     return records, pull

@@ -1,3 +1,4 @@
+import importlib.util
 """Consolidation C1/C2 fixture specimens: the evidence
 face's stamps and shared freshness/terminal-face read,
 and the claim-to-advance binding.
@@ -59,6 +60,12 @@ def _foundation(pkg, tmp_path, venue="colab"):
     foundation.boot_id = lambda: "fixture-boot"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     sys.modules[f"{pkg}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     return foundation
 
 
@@ -70,6 +77,14 @@ def _package(pkg, tmp_path, venue="colab"):
     _foundation(pkg, tmp_path, venue)
     outcome = types.ModuleType(f"{pkg}.outcome")
     outcome.classify_outcome = lambda rec: None
+    # records_face imports TERMINAL_STATES from outcome since
+    # the decomposition; the stub carries the real constant.
+    _outcome_spec = importlib.util.spec_from_file_location(
+        "evidence_outcome_real", str(REPO / "sync" / "runner" / "outcome.py")
+    )
+    _outcome_real = importlib.util.module_from_spec(_outcome_spec)
+    _outcome_spec.loader.exec_module(_outcome_real)
+    outcome.TERMINAL_STATES = _outcome_real.TERMINAL_STATES
     sys.modules[f"{pkg}.outcome"] = outcome
     return load_module(f"{pkg}.records", REPO / "sync" / "runner" / "records.py",
                        register=True)
@@ -89,7 +104,7 @@ def test_save_stamps_the_evidence_face(tmp_path):
     rec = {"run_id": "fixture-face-20260101T000000Z", "job": "fixture-face",
            "venue": "colab", "state": "running", "started_at": _iso(T0 - 60)}
     records.write_record(rec, tmp_path / "runs")
-    on_disk = json.loads((tmp_path / "runs" / f"{rec['run_id']}.json").read_text())
+    on_disk = records.load_run_record(rec["run_id"])
     assert on_disk["evidence_sampled_at"] == on_disk["observed_at"]
     assert on_disk["evidence_source_at"] == _iso(T0 - 60)
     assert on_disk["evidence_leg"] == "record-write"

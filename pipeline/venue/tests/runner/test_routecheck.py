@@ -1,3 +1,4 @@
+import importlib.util
 """Placement validation (routecheck): the dispatch refusal's
 verdict matrix over fabricated ground truth.
 
@@ -70,6 +71,12 @@ def _roots(tmp_path):
     foundation.staged_write = \
         lambda path, data: Path(path).write_bytes(data)
     sys.modules[f"{pkg}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     mods = {}
     for name in ("records_face", "records_shards",
                  "records_history", "records_store",

@@ -486,11 +486,20 @@ def find_record(session: str):
 
 
 def work_facts(session: str) -> dict:
-    db = REPO / "results" / "runs.db"
-    if not db.exists():
-        raise RuntimeError(f"venue-liveness: no runs database at {db}")
+    # The runs database stands beside the runner var dir (the
+    # lease foundation's derivation); the var seam roots it,
+    # so a fixture or a relocated var carries its own store.
+    var = os.environ.get("VENUE_RUNNER_VAR")
+    db = (Path(var).parent / "results" / "runs.db") if var \
+        else REPO / "results" / "runs.db"
     now = datetime.now(timezone.utc)
     runs = []
+    if not db.exists():
+        # No store yet: no run has ever been recorded —
+        # the work face is empty, not an error.
+        demand = _load(liveness_entry.var_dir(REPO) / "lease-request.json", None)
+        return {"runs_in_flight": runs,
+                "demand_pending": demand if isinstance(demand, dict) else None}
     for rec in _store_module().Store(db).runs_on(session=session):
         if rec.get("state") in TERMINAL_RUN_STATES:
             continue

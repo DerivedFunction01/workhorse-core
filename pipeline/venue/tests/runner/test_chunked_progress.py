@@ -1,3 +1,4 @@
+import importlib.util
 """The chunked upload's per-part heartbeat: the launch
 window's blind spot inside one transfer.
 
@@ -65,6 +66,12 @@ def load_launch(tmp_path, transfer):
             {"stage": stage, "ok": ok, "detail": detail}))
     foundation.transfer = transfer
     sys.modules["runner_chunkprog_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     launch = load_module(
         "runner_chunkprog_unit.launch", REPO / "sync" / "runner" / "launch.py", register=True)
     return launch, journal

@@ -1,3 +1,4 @@
+import importlib.util
 """Consolidation Lane B (register C6, C7): pins prefer
 and fail over, placement reconciles against the
 server-side sessions listing, and dispatch's channel
@@ -51,6 +52,12 @@ def load_placement():
     foundation.now = lambda: "2026-12-13T00:00:00+00:00"
     foundation.staged_write = _staged_write
     sys.modules["runner_consol_placement_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module("runner_consol_placement_unit.routecheck",
                 REPO / "sync" / "runner" / "routecheck.py", register=True)
     return load_module("runner_consol_placement_unit.placement",

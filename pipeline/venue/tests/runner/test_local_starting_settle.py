@@ -1,3 +1,4 @@
+import importlib.util
 """Local stale-"starting" settle: the local leg of the
 stale-starting verdict. A local dispatch that dies after
 its uploads land but before its launch step executes
@@ -139,6 +140,12 @@ def load_sweep(runs: Path, var: Path, readings):
     foundation.json_object_from_output = _json_object_from_output
     foundation.lease = _Lease(readings)
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module(f"{PKG}.records", REPO / "sync" / "runner" / "records.py", register=True)
     load_module(f"{PKG}.claims", REPO / "sync" / "runner" / "claims.py", register=True)
     load_module(f"{PKG}.reader", REPO / "sync" / "runner" / "reader.py", register=True)

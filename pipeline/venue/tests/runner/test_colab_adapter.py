@@ -1,3 +1,4 @@
+import importlib.util
 """The Colab adapter (sync/runner/colab_adapter.py, venue
 unification W2): the contract's verdict vocabulary over the
 existing legs, driven against stub legs under a scratch repo.
@@ -152,6 +153,12 @@ def _load_adapter(tmp_path):
     foundation.lease = lease
     foundation.transfer = transfer
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
 
     reader_mod = types.ModuleType(f"{PKG}.reader")
     reader_mod.write_reader = reader.write_reader

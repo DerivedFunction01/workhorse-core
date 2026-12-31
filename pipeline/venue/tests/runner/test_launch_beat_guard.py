@@ -1,3 +1,4 @@
+import importlib.util
 """The launch beat guard (the daemon-death cure): the
 launch window's periodic witness writes — its heartbeat
 restamp and the phase / progress / annotation stamps —
@@ -99,6 +100,12 @@ def load_beat():
     foundation = types.ModuleType("runner_beat_unit.foundation")
     foundation.now = lambda: STARTED
     sys.modules["runner_beat_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     return load_module(
         "runner_beat_unit.beat", REPO / "sync" / "runner" / "beat.py", register=True
     )

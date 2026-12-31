@@ -1,3 +1,4 @@
+import importlib.util
 """The stale-"running" verdict reads before it writes off
 (VENUE DEFECT 2, leg c).
 
@@ -104,6 +105,12 @@ def load_sweep(runs: Path, root: Path, live: set, colab):
     foundation.json_object_from_output = _json_object_from_output
     foundation.lease = _Lease(live)
     sys.modules["runner_rescue_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module("runner_rescue_unit.records", REPO / "sync" / "runner" / "records.py", register=True)
     load_module("runner_rescue_unit.claims", REPO / "sync" / "runner" / "claims.py", register=True)
     load_module("runner_rescue_unit.reader", REPO / "sync" / "runner" / "reader.py", register=True)

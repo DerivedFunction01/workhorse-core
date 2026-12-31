@@ -1,3 +1,4 @@
+import importlib.util
 """Large local outputs: the chunked read at finalize
 (the read-side cure; the specimen is run
 run-20261101-0001T024317Z, whose
@@ -138,6 +139,12 @@ def _load(tmp_path):
     foundation.colab = lambda *a, **k: None
     foundation.transfer = types.SimpleNamespace()
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     launch = types.ModuleType(f"{PKG}.launch")
     launch.resolve_branch_ctx = lambda transport, seed_ctx: (None, {"clone_url": "git@example.invalid:example/repo.git", "dest": "tree"})
     launch.build_seed_ctx = lambda extra_args, rec: ("no seed builder in this fixture", None)

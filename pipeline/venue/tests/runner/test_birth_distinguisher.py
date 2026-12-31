@@ -1,3 +1,4 @@
+import importlib.util
 """The birth face: a starting record whose claiming
 launcher is provably dead settles launch-lost on its
 birth stamps alone.
@@ -66,6 +67,12 @@ def load_birth(runs: Path, var: Path):
     foundation.VENUE = "test-venue"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module(f"{PKG}.records", REPO / "sync" / "runner" / "records.py", register=True)
     load_module(f"{PKG}.claims", REPO / "sync" / "runner" / "claims.py", register=True)
     return load_module(f"{PKG}.birth", REPO / "sync" / "runner" / "birth.py", register=True)

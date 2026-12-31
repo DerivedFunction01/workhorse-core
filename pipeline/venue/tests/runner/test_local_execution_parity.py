@@ -1,3 +1,4 @@
+import importlib.util
 """Batch C: local execution parity (venue-parity census
 rows 3.5, 3.6, 3.3, 2.9, 1.5/3.9, and the entry routing
 the ports ride).
@@ -128,6 +129,12 @@ def _load(tmp_path, branch_ctx=None, seed_ctx=None):
     foundation.colab = lambda *a, **k: None
     foundation.transfer = types.SimpleNamespace()
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     launch = types.ModuleType(f"{PKG}.launch")
     launch.resolve_branch_ctx = branch_ctx or (lambda transport, seed_ctx: (None, {"clone_url": "git@example.invalid:example/repo.git", "dest": "tree"}))
     launch.build_seed_ctx = seed_ctx or (lambda extra_args, rec: ("no seed builder in this fixture", None))
@@ -359,7 +366,7 @@ def _production_writer(leaves, monkeypatch):
     raising=False — the cured leaf binds no staged_write
     at all, and the patch then simply has nothing to
     refuse."""
-    monkeypatch.setattr(leaves["records"], "staged_write", _refusing_writer)
+    monkeypatch.setattr(leaves["foundation"], "staged_write", _refusing_writer)
     monkeypatch.setattr(leaves["local_pull"], "staged_write", _refusing_writer, raising=False)
 
 

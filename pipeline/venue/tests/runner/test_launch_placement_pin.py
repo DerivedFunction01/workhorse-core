@@ -1,3 +1,4 @@
+import importlib.util
 """Placement pinning: the binding recorded at launch time
 governs every later verb (launch-path intermittency, Step 1).
 
@@ -67,6 +68,12 @@ def load_replace(lease):
     foundation.colab = object()
     foundation.lease = lease
     sys.modules["runner_launchpin_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     return load_module("runner_launchpin_unit.replace", REPO / "sync" / "runner" / "replace.py", register=True)
 
 

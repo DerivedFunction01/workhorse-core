@@ -1,3 +1,4 @@
+import importlib.util
 """The venue-state actuator's Colab leg (venue
 unification, W4; sync/runner/colab_actuate.py): decision
 -> execute -> settle over fakes.
@@ -53,6 +54,12 @@ def load_colab_actuate(tmp_path):
     foundation.staged_write = lambda path, text: Path(path).write_text(text)
     foundation.now = lambda: "2026-11-29T12:00:00+00:00"
     sys.modules["runner_ca_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     records = types.ModuleType("runner_ca_unit.records")
     records.TERMINAL_STATES = ("complete", "failed", "orphaned")
     records.load_run_record = lambda run_id: None

@@ -1,3 +1,4 @@
+import importlib.util
 """Venue-parity settles (census rows 4.5 and 4.4): the
 daemon-orphan settle and the stale-running rescue reach
 the legs they never reached.
@@ -148,6 +149,12 @@ def load_sweep(runs: Path, var: Path, readings):
     foundation.json_object_from_output = _json_object_from_output
     foundation.lease = _Lease(readings)
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module(f"{PKG}.records", REPO / "sync" / "runner" / "records.py", register=True)
     load_module(f"{PKG}.claims", REPO / "sync" / "runner" / "claims.py", register=True)
     load_module(f"{PKG}.birth", REPO / "sync" / "runner" / "birth.py", register=True)

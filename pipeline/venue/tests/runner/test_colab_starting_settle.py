@@ -1,3 +1,4 @@
+import importlib.util
 """The Colab stale-starting settle (sync/runner/
 starting_settle.py, driven through the sweep's census):
 a starting record whose launcher died mid-window settles
@@ -105,6 +106,12 @@ def load_sweep(runs: Path, var: Path, live: set):
     foundation.colab = None
     foundation.lease = _SweepLease(live)
     sys.modules["runner_uwc_sweep_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module("runner_uwc_sweep_unit.records", REPO / "sync" / "runner" / "records.py", register=True)
     load_module("runner_uwc_sweep_unit.claims", REPO / "sync" / "runner" / "claims.py", register=True)
     load_module("runner_uwc_sweep_unit.reader", REPO / "sync" / "runner" / "reader.py", register=True)

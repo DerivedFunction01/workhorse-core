@@ -1,3 +1,4 @@
+import importlib.util
 """The store's lock retry: a mutation under a held
 write lock lands when the holder closes; only a lock
 outlasting the attempts raises."""
@@ -41,6 +42,12 @@ def _load_store(root):
     foundation.epoch = _epoch
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     sys.modules[f"{pkg_name}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     for name in ("records_face", "records_shards", "records_history", "records_store"):
         load_module(f"{pkg_name}.{name}", RUNNER / f"{name}.py", register=True)
     return sys.modules[f"{pkg_name}.records_store"]

@@ -1,3 +1,4 @@
+import importlib.util
 """The unresolved-classification bound (collector
 cure): a run whose checkpoint polls keep failing while
 its session classifications stay unresolved ("unknown")
@@ -109,6 +110,12 @@ def load_reader(tmp: Path, verdict: str):
     lease = _LeaseStub(verdict)
     foundation.lease = lease
     sys.modules[f"{PKG}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     for name in ("outcome", "records", "reader"):
         load_module(f"{PKG}.{name}", REPO / "sync" / "runner" / f"{name}.py", register=True)
     reader = sys.modules[f"{PKG}.reader"]

@@ -1,3 +1,4 @@
+import importlib.util
 """Branch transport (plan, Steps 1–2): the
 manifest declaration, the record stamp, and the base-clone
 drive.
@@ -137,6 +138,12 @@ def load_launch(tmp_path, colab):
     foundation.transfer = types.SimpleNamespace(
         chunked_upload=lambda *a, **k: {"ok": True})
     sys.modules["runner_branch_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     launch = load_module(
         "runner_branch_unit.launch", REPO / "sync" / "runner" / "launch.py", register=True)
     return launch, foundation, journal

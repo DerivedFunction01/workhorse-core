@@ -31,6 +31,7 @@ the recent lease's jobs list does not gain it.
 """
 
 import importlib
+import importlib.util
 import json
 import subprocess
 import sys
@@ -132,6 +133,12 @@ def _load(repo_root: Path, execute_calls: list, session: str):
     foundation.repo_registry = load_module(
         "repo_registry_reg", REPO / "sync" / "repo_registry.py")
     sys.modules["runner_reg_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
 
     def acquire_session(rec, shape_id, caller, pin_session, window_floor_s, resume):
         return {"action": "adopted", "record": {"session": session}}

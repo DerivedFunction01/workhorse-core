@@ -1,3 +1,4 @@
+import importlib.util
 """The daemon driver's birth boot: the environment-kill
 face of the daemon-orphan settle.
 
@@ -79,6 +80,12 @@ def load_claims(runs: Path, boot=ABSENT):
     if boot is not ABSENT:
         foundation.boot_id = lambda: boot
     sys.modules["runner_boot_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module("runner_boot_unit.records", REPO / "sync" / "runner" / "records.py", register=True)
     return load_module("runner_boot_unit.claims", REPO / "sync" / "runner" / "claims.py", register=True)
 

@@ -1,3 +1,4 @@
+import importlib.util
 """The manifest load (claims.load_manifest): bounded
 re-reads over empty or torn observations, and a named
 refusal on exhaustion.
@@ -48,11 +49,29 @@ def load_claims(runs: Path):
     foundation.epoch = lambda value: None
     foundation.VENUE = "test-venue"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
-    foundation.lease = types.SimpleNamespace(load_config=lambda repo: {})
+    foundation.lease = types.SimpleNamespace(
+        load_config=lambda repo: {},
+        # The caller claim's resolution (flag else env);
+        # the fixture registry validates nothing away.
+        resolve_caller=lambda repo, flag=None, env=None: flag if flag is not None else env,
+    )
     foundation.colab_bin = lambda: "/stub/bin/colab"
     sys.modules["runner_manifest_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module("runner_manifest_unit.records", REPO / "sync" / "runner" / "records.py", register=True)
     return load_module("runner_manifest_unit.claims", REPO / "sync" / "runner" / "claims.py", register=True)
+
+
+def _attempts():
+    # The read-attempts constant lives in claims_manifest
+    # since the claims decomposition; claims loads it as a
+    # submodule, registered under the package name.
+    return sys.modules["runner_manifest_unit.claims_manifest"].MANIFEST_READ_ATTEMPTS
 
 
 def no_sleep(claims):
@@ -101,7 +120,7 @@ def test_load_manifest_durably_empty_raises_named(tmp_path):
             assert str(path) in str(exc)
         else:
             raise AssertionError("expected ManifestUnreadable")
-    assert len(sleeps) == claims.MANIFEST_READ_ATTEMPTS - 1
+    assert len(sleeps) == _attempts() - 1
 
 
 def test_load_manifest_missing_raises_flagged_missing(tmp_path):
@@ -116,7 +135,7 @@ def test_load_manifest_missing_raises_flagged_missing(tmp_path):
             assert str(path) in str(exc)
         else:
             raise AssertionError("expected ManifestUnreadable")
-    assert len(sleeps) == claims.MANIFEST_READ_ATTEMPTS - 1
+    assert len(sleeps) == _attempts() - 1
 
 
 def test_load_manifest_unparseable_raises_named(tmp_path):

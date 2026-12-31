@@ -144,6 +144,12 @@ def load_launch(tmp_path, colab, stall_detail=None, chunked_upload=None):
         transfer_ns._session_stall_detail = stall_detail
     foundation.transfer = transfer_ns
     sys.modules["runner_uwc_launch_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     launch = load_module(
         "runner_uwc_launch_unit.launch", REPO / "sync" / "runner" / "launch.py", register=True)
     return launch, journal

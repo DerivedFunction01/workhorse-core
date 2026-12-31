@@ -1,3 +1,4 @@
+import importlib.util
 """The store's cured read forms: the share census as
 snapshot reads, the streamed query, parity against
 the pre-cure Python forms over one fixture store."""
@@ -44,6 +45,12 @@ def _store(tmp_path):
     foundation.now = lambda: STARTED
     foundation.epoch = _epoch
     sys.modules[f"{pkg_name}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module(f"{pkg_name}.records_shards",
                 RUNNER / "records_shards.py", register=True)
     store_mod = load_module(f"{pkg_name}.records_store",

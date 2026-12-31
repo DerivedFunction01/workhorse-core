@@ -1,3 +1,4 @@
+import importlib.util
 """The launch window's batched verify (stall packet
 item 3).
 
@@ -148,6 +149,12 @@ def load_launch_and_batch(tmp_path, funnel, transfer_calls=None):
 
     foundation.transfer = types.SimpleNamespace(chunked_upload=chunked_upload)
     sys.modules["runner_batch_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     launch = load_module(
         "runner_batch_unit.launch", REPO / "sync" / "runner" / "launch.py", register=True)
     batch = load_module(

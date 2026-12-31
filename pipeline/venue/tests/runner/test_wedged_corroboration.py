@@ -1,3 +1,4 @@
+import importlib.util
 """The frozen-projection classifier cure: a wedged
 verdict licenses no reap without corroborating death
 evidence from a fresh face (venue_classify.death_evidence,
@@ -58,6 +59,12 @@ def _package():
     foundation.epoch = _epoch
     foundation.staged_write = lambda path, text: Path(path).write_text(text)
     sys.modules["runner_wc_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     envelope = types.ModuleType("runner_wc_unit.envelope")
     envelope.SYSTEM_RESERVE_THREADS = 2
     sys.modules["runner_wc_unit.envelope"] = envelope

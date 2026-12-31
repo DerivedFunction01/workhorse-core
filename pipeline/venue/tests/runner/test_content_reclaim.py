@@ -1,3 +1,4 @@
+import importlib.util
 """The governed mid-session /content reclamation leg
 (content_reclaim; the --reclaim-content verb).
 
@@ -88,6 +89,12 @@ def load_reclaim(tmp_path, colab, store):
     foundation.json_object_from_output = _json_object_from_output
     foundation.now = lambda: NOW
     sys.modules["runner_reclaim_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     records = types.ModuleType("runner_reclaim_unit.records")
     records.TERMINAL_STATES = ("complete", "failed", "orphaned")
     saved = []

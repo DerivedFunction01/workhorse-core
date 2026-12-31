@@ -1,3 +1,4 @@
+import importlib.util
 """Manifest schema unification (venue unification, W4):
 the loader's canonical shape — timeout_s canonical with
 the Colab `timeout` alias normalized and named, script /
@@ -53,6 +54,12 @@ def load_claims(runs: Path):
     foundation.VENUE = "test-venue"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     sys.modules["runner_unify_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module("runner_unify_unit.records", REPO / "sync" / "runner" / "records.py", register=True)
     return load_module("runner_unify_unit.claims", REPO / "sync" / "runner" / "claims.py", register=True)
 

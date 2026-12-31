@@ -1,3 +1,4 @@
+import importlib.util
 """The job-end process reap's selection: the
 launch stamp wrapper reaps a run's leaked processes at job
 end, scoped to the run's own directories — a process is
@@ -38,6 +39,12 @@ def load_launch():
     foundation.lease = None
     foundation.transfer = None
     sys.modules["runner_reap_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     return load_module("runner_reap_unit.launch", REPO / "sync" / "runner" / "launch.py", register=True)
 
 

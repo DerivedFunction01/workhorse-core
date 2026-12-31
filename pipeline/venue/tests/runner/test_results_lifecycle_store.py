@@ -1,3 +1,4 @@
+import importlib.util
 """Lifecycle pass over the database: the retirement
 and census walks read the fixture store through the
 records wrapper, with the stated findings."""
@@ -81,6 +82,12 @@ def _load(root):
     foundation.staged_write = \
         lambda path, data: Path(path).write_bytes(data)
     sys.modules[f"{pkg}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     mods = {}
     for name in ("outcome", "records_face", "records_shards",
                  "records_share", "records_history",

@@ -1,3 +1,4 @@
+import importlib.util
 """Re-placement of a run whose recorded session binding is
 proven gone (VENUE DEFECT 2, leg a).
 
@@ -76,6 +77,12 @@ def load_replace(lease):
     foundation.colab = object()
     foundation.lease = lease
     sys.modules["runner_replace_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     return load_module("runner_replace_unit.replace", REPO / "sync" / "runner" / "replace.py", register=True)
 
 

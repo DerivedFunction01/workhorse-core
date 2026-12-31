@@ -1,3 +1,4 @@
+import importlib.util
 """Placement face: the route-check verdict on the run
 record at birth, and the refused fire's store.
 
@@ -61,6 +62,12 @@ def load_placement():
     foundation.now = lambda: "2026-12-09T00:00:00+00:00"
     foundation.staged_write = _staged_write
     sys.modules["runner_placement_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     load_module("runner_placement_unit.routecheck", REPO / "sync" / "runner" / "routecheck.py", register=True)
     return load_module("runner_placement_unit.placement", REPO / "sync" / "runner" / "placement.py", register=True)
 
