@@ -25,10 +25,19 @@ Disposition forms:
 from __future__ import annotations
 
 import argparse
+import importlib.util as _ilu
 import json
 import os
 import sys
 from pathlib import Path
+
+# The paths spine (paths.py at the package root) owns
+# the root derivation; bound by path — the bootstrap
+# form, as in the sibling ops reports.
+_paths_spec = _ilu.spec_from_file_location(
+    "venue_paths", Path(__file__).resolve().parent.parent / "paths.py")
+_paths = _ilu.module_from_spec(_paths_spec)
+_paths_spec.loader.exec_module(_paths)
 
 ADAPTER_ROUTE_DISPOSITION = (
     "re-home live payload to the owning programme's repo, or to a bucket "
@@ -95,7 +104,7 @@ def census(root: Path) -> list[dict]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--root", default=str(Path(__file__).resolve().parents[3]),
+    ap.add_argument("--root", default=str(_paths.PIPELINE_ROOT.parent),
                     help="repo root (default: derived from this file)")
     ap.add_argument("--json", action="store_true", help="print JSON instead of a table")
     args = ap.parse_args()

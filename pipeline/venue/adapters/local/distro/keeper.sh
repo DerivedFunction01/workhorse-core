@@ -99,5 +99,5 @@ if [ "$fails" -ge "$NEED" ] && [ $((now_epoch - last_reset)) -ge 3600 ]; then
   printf '0 %s\n' "$now_epoch" > "$STATE.tmp"
   mv "$STATE.tmp" "$STATE"
   echo "keeper: $DISTRO still down after $fails passes; hard reset"
-  exec bash "$HERE/venue-reset.sh"
+  exec bash "$HERE/host-reset.sh"
 fi

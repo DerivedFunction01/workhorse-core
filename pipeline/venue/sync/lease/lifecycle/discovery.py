@@ -27,7 +27,9 @@ _MEMO_TTL_S = 30
 
 _BEARER_ENV = "VENUE_TAILSCALE_BEARER"
 _CLIENT_FILE_ENV = "VENUE_TAILSCALE_READ_CLIENT_FILE"
-_CLIENT_FILE_DEFAULT = "/home/hatch/workspace/.keys/tailscale-read-client.env"
+_CLIENT_FILE_DEFAULT = str(
+    Path.home() / "workspace" / ".keys" / "tailscale-read-client.env"
+)
 _EXCHANGE = {"token": "", "expires_at": 0.0}
 
 
