@@ -6,6 +6,38 @@ clock, not a process quantity (the sampler conviction).
 
 import json
 
+# The declared backoff (floor, doubling, cap, next-read
+# stamp) has one home — venue_sample — and is re-exported
+# here so a Colab sampling pass prices a dark session on
+# the same schedule as a dark local target, never a second
+# definition. The sibling loads by package import in the
+# runner package and by file path in the standalone leaf
+# context (the unit tests' module loader).
+try:
+    from .venue_sample import (
+        BACKOFF_CAP_S,
+        BACKOFF_FACTOR,
+        BACKOFF_FLOOR_S,
+        backoff_due,
+        backoff_stamp,
+        next_interval_s,
+    )
+except ImportError:  # standalone leaf load
+    import importlib.util as _ilu
+    from pathlib import Path as _P
+
+    _spec = _ilu.spec_from_file_location(
+        "venue_sample_sibling", _P(__file__).resolve().parent / "venue_sample.py"
+    )
+    _vs = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module(_vs)
+    BACKOFF_CAP_S = _vs.BACKOFF_CAP_S
+    BACKOFF_FACTOR = _vs.BACKOFF_FACTOR
+    BACKOFF_FLOOR_S = _vs.BACKOFF_FLOOR_S
+    backoff_due = _vs.backoff_due
+    backoff_stamp = _vs.backoff_stamp
+    next_interval_s = _vs.next_interval_s
+
 # The walk over a candidate's output tree is bounded: the
 # face needs the latest stamp, not a census, and a tree
 # grown past this many entries has long since stamped

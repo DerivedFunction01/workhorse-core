@@ -21,6 +21,17 @@ write the venue's state file (var/venue-state-<venue>.json)
 — the surface the measures read, so no consumer
 reconstructs venue state from run records' faces again.
 
+Declared backoff (register N-3): each target carries a
+next-read stamp in the sample store (the sampler leaf's
+backoff record). A DOWN, stale, or absent reading doubles
+the target's interval from the 120 s floor to the 3600 s
+cap; a live reading resets it. The 120 s job cadence
+stands, but a target is probed only when its stamp is
+due (an explicit --target forces the read). This backed-
+off sampler plus the dispatch-time face read is the local
+targets' liveness form — no flat-cadence per-target
+liveness job stands beside it.
+
 A venue that cannot be sampled at all is a transport
 verdict, not a classification: the pass writes its state
 file with state "unreachable" and still exits 0. Exit 1 is
@@ -167,15 +178,40 @@ def _read_state_file(var_dir, target_id):
     return data if isinstance(data, dict) else None
 
 
-def _pass_target(target_id, target, repo, var_dir, mods, local_venue) -> str:
+def _pass_target(target_id, target, repo, var_dir, mods, local_venue,
+                 force=False) -> dict:
     """Sample, store, classify, and write one target's
-    state file. Returns the state name written. Raises on
+    state file. Returns the pass's report line. Raises on
     this tool's own defects (classification/write failure
-    on a venue that answered)."""
+    on a venue that answered).
+
+    Declared backoff (register N-3): a target whose
+    standing next-read stamp (the sampler leaf's backoff
+    record in the sample store) is not yet due is skipped
+    without a probe — the sampler's 2m job cadence stands,
+    and per-target reads fire only when their stamp is
+    due. An explicitly named --target forces the read.
+    Every completed read re-stamps: live resets the
+    interval to the floor, DOWN/stale/absent doubles it
+    to the cap."""
     classify_mod = mods["classify"]
     sample_mod = mods["sample"]
     at = mods["foundation"].now()
+    at_epoch = mods["foundation"].epoch(at)
+    store = sample_mod.SampleStore(root=var_dir)
+    stamp = store.load_backoff(target_id)
+    if not force and not sample_mod.backoff_due(stamp, at_epoch):
+        return {
+            "target": target_id,
+            "state": "backoff-skip",
+            "interval_s": stamp.get("interval_s"),
+            "next_read_at": stamp.get("next_read_at"),
+        }
     sample = _take_sample(mods, local_venue, repo, target_id, target, at)
+    new_stamp = sample_mod.backoff_stamp(
+        stamp, live=sample is not None, at_epoch=at_epoch
+    )
+    store.save_backoff(target_id, new_stamp)
     if sample is None:
         prev_state = _read_state_file(var_dir, target_id)
         state = {
@@ -186,13 +222,19 @@ def _pass_target(target_id, target, repo, var_dir, mods, local_venue) -> str:
             "pids_current": None,
             "pids_capacity": None,
             "jobs": sample_mod.carried_jobs_block(prev_state),
+            "read_interval_s": new_stamp["interval_s"],
+            "next_read_at": new_stamp["next_read_at"],
         }
         carried = sample_mod.carried_disk_block(prev_state)
         if carried is not None:
             state["disk"] = carried
         classify_mod.write_state(state, var_dir)
-        return "unreachable"
-    store = mods["sample"].SampleStore(root=var_dir)
+        return {
+            "target": target_id,
+            "state": "unreachable",
+            "interval_s": new_stamp["interval_s"],
+            "next_read_at": new_stamp["next_read_at"],
+        }
     history = _read_history(store, target_id)
     prev_sample = history[-1] if history else None
     store.append(sample)
@@ -205,12 +247,19 @@ def _pass_target(target_id, target, repo, var_dir, mods, local_venue) -> str:
             rec["first_seen_at"] = first_seen[run_id]
         records_by_run_id[run_id] = rec
     state = classify_mod.classify(prev_sample, sample, records_by_run_id)
+    state["read_interval_s"] = new_stamp["interval_s"]
+    state["next_read_at"] = new_stamp["next_read_at"]
     thresholds = sample_mod.load_disk_thresholds(var_dir).get(target_id)
     block = sample_mod.disk_block(sample, thresholds)
     if block is not None:
         state["disk"] = block
     classify_mod.write_state(state, var_dir)
-    return state["state"]
+    return {
+        "target": target_id,
+        "state": state["state"],
+        "interval_s": new_stamp["interval_s"],
+        "next_read_at": new_stamp["next_read_at"],
+    }
 
 
 def main(argv: list[str]) -> int:
@@ -249,10 +298,12 @@ def main(argv: list[str]) -> int:
         )
         return 1
     defect = False
+    forced = bool(parsed["flags"].get("target"))
     for target_id in targets:
         try:
-            state_name = _pass_target(
-                target_id, targets_by_id[target_id], repo, var_dir, mods, local_venue
+            line = _pass_target(
+                target_id, targets_by_id[target_id], repo, var_dir, mods,
+                local_venue, force=forced,
             )
         except Exception as exc:
             defect = True
@@ -260,7 +311,7 @@ def main(argv: list[str]) -> int:
                 json.dumps({"target": target_id, "state": "error", "error": str(exc)})
             )
             continue
-        print(json.dumps({"target": target_id, "state": state_name}))
+        print(json.dumps(line))
     return 1 if defect else 0
 
 
