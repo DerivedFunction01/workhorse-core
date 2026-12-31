@@ -102,6 +102,9 @@ function Write-Atomic {
   $tmp = "$Path.tmp"
   Set-Content -LiteralPath $tmp -Encoding Ascii -Value $Content
   Move-Item -LiteralPath $tmp -Destination $Path -Force
+  # The move carries the staging file's times; restamp the
+  # destination so its write time is this pass's own moment.
+  (Get-Item -LiteralPath $Path).LastWriteTimeUtc = [DateTime]::UtcNow
 }
 
 function Restart-DoorService {

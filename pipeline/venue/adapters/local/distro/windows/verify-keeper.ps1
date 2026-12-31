@@ -48,13 +48,19 @@ if (Test-Path -LiteralPath $cfgPath) { $cfgText = Get-Content -LiteralPath $cfgP
 Record "wslconfig-idle-timeouts" ($cfgText -match "instanceIdleTimeout\s*=\s*-1" -and $cfgText -match "vmIdleTimeout\s*=\s*-1") `
   "read back from $cfgPath"
 
-# Act 1: a pass by hand; the stamp is written and fresh.
-$before = if (Test-Path -LiteralPath $Stamp) { (Get-Item -LiteralPath $Stamp).LastWriteTimeUtc } else { [DateTime]::MinValue }
+# Act 1: a pass by hand on the standing venue (the bootstrap
+# leaves the distro terminated; venue-up settles it first, so
+# the pass measures the keeper, not a cold boot). The stamp is
+# judged by its own stamped_at against the pass start.
+& $Pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Here "venue-up.ps1") | Out-Null
+$passStart = (Get-Date).ToUniversalTime().AddSeconds(-5)
 $rc = Invoke-KeeperPass
 $stamp = Read-Stamp
-$fresh = (Test-Path -LiteralPath $Stamp) -and ((Get-Item -LiteralPath $Stamp).LastWriteTimeUtc -gt $before)
+$stampedAt = $null
+if ($null -ne $stamp) { $stampedAt = [DateTime]::Parse($stamp.stamped_at).ToUniversalTime() }
+$fresh = ($null -ne $stampedAt) -and ($stampedAt -ge $passStart)
 Record "hand-pass" ($rc -eq 0 -and $null -ne $stamp -and $fresh) `
-  "exit=$rc stamp_fresh=$fresh ssh=$($stamp.ssh) tailscaled=$($stamp.tailscaled) host_free_gb=$($stamp.host_free_gb) vhdx_gb=$($stamp.vhdx_gb) floor_ok=$($stamp.floor_ok)"
+  "exit=$rc stamped_at=$($stamp.stamped_at) ssh=$($stamp.ssh) tailscaled=$($stamp.tailscaled) host_free_gb=$($stamp.host_free_gb) vhdx_gb=$($stamp.vhdx_gb) floor_ok=$($stamp.floor_ok)"
 
 # Act 2: door state cross-read through wsl.exe.
 $lines = (& wsl.exe -d $Distro --exec systemctl is-active ssh tailscaled 2>$null) |
@@ -72,10 +78,19 @@ $up = ($resetOut -match "venue up:") -and ($resetOut -match "ip=\S+")
 Record "headline-reset" ($resetRc -eq 0 -and $up) `
   "exit=$resetRc $($resetOut.Trim().Split([Environment]::NewLine)[-1])"
 
+$passStart2 = (Get-Date).ToUniversalTime().AddSeconds(-5)
 $rc2 = Invoke-KeeperPass
-$stamp2 = Read-Stamp
+$stamp2 = $null
+$deadline2 = (Get-Date).AddSeconds(30)
+while ($true) {
+  $stamp2 = Read-Stamp
+  if ($null -ne $stamp2 -and $stamp2.ssh -ne "" -and $stamp2.tailscaled -ne "" -and
+      [DateTime]::Parse($stamp2.stamped_at).ToUniversalTime() -ge $passStart2) { break }
+  if ((Get-Date) -ge $deadline2) { break }
+  Start-Sleep -Seconds 3
+}
 Record "pass-after-reset" ($rc2 -eq 0 -and $null -ne $stamp2 -and $stamp2.ssh -eq "active" -and $stamp2.tailscaled -eq "active") `
-  "exit=$rc2 ssh=$($stamp2.ssh) tailscaled=$($stamp2.tailscaled)"
+  "exit=$rc2 stamped_at=$($stamp2.stamped_at) ssh=$($stamp2.ssh) tailscaled=$($stamp2.tailscaled)"
 
 $logName = "keeper-verify-" + (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ") + ".log"
 New-Item -ItemType Directory -Force -Path $ControlDir | Out-Null
