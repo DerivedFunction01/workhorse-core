@@ -801,8 +801,7 @@
   },
   {
    "leg": "proselength",
-   "name": "repo prose length (docstring and comment caps against the shrink-only register at pipeline/gate/prose-baseline.json; a registered face moves only by restating the register in the change that moves it)",
-   "register": "pipeline/gate/prose-baseline.json"
+   "name": "repo prose length (docstring and comment caps; a block over its cap fails at detection, no register carries it)"
   },
   {
    "exceptions": [

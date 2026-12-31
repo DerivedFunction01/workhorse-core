@@ -1,5 +1,5 @@
 """The prose-length component: caps per prose kind,
-the shrink-only register, and the runner wiring."""
+and the runner wiring."""
 import json
 import os
 import unittest
@@ -36,74 +36,36 @@ def _rules(rows):
 class CapTests(unittest.TestCase):
     def test_module_docstring_over_cap_fails(self):
         root = _tree(self, {"mod.py": OVER_MODULE})
-        _rows, failures, _n = pl.scan(root, register={})
+        _rows, failures, _n = pl.scan(root)
         self.assertEqual(_rules(failures),
                          ["prose-length/module"])
 
     def test_module_docstring_at_cap_passes(self):
         root = _tree(self, {"mod.py": AT_CAP_MODULE})
-        _rows, failures, _n = pl.scan(root, register={})
+        _rows, failures, _n = pl.scan(root)
         self.assertEqual(failures, [])
 
     def test_def_docstring_and_comment_block_fail(self):
         root = _tree(self, {"a.py": OVER_DEF, "b.py": OVER_COMMENT})
-        _rows, failures, _n = pl.scan(root, register={})
+        _rows, failures, _n = pl.scan(root)
         self.assertEqual(_rules(failures),
                          ["prose-length/comment",
                           "prose-length/def"])
 
     def test_trailing_comments_never_join_a_run(self):
         root = _tree(self, {"mod.py": TRAILING_COMMENT})
-        _rows, failures, _n = pl.scan(root, register={})
+        _rows, failures, _n = pl.scan(root)
         self.assertEqual(failures, [])
 
     def test_script_head_run_fails(self):
         root = _tree(self, {"app.ts": OVER_SCRIPT})
-        _rows, failures, _n = pl.scan(root, register={})
+        _rows, failures, _n = pl.scan(root)
         self.assertEqual(_rules(failures), ["prose-length/script-head"])
 
     def test_test_files_cap_tighter(self):
         root = _tree(self, {"tests/test_mod.py": AT_CAP_MODULE})
-        _rows, failures, _n = pl.scan(root, register={})
-        self.assertEqual(_rules(failures), ["prose-length/module"])
-
-
-class RegisterTests(unittest.TestCase):
-    def test_registered_face_passes(self):
-        root = _tree(self, {"mod.py": OVER_MODULE})
-        _rows, failures, _n = pl.scan(
-            root, register={"mod.py": {"module": 5}})
-        self.assertEqual(failures, [])
-
-    def test_registered_growth_fails(self):
-        root = _tree(self, {"mod.py": OVER_MODULE})
-        _rows, failures, _n = pl.scan(
-            root, register={"mod.py": {"module": 4}})
-        self.assertEqual(_rules(failures), ["prose-length/module"])
-
-    def test_registered_shrink_is_stale(self):
-        root = _tree(self, {"mod.py": AT_CAP_MODULE})
-        _rows, failures, _n = pl.scan(
-            root, register={"mod.py": {"module": 5}})
-        self.assertEqual(_rules(failures),
-                         ["prose-length/stale-register"])
-
-    def test_register_row_for_cured_file_is_stale(self):
-        root = _tree(self, {"mod.py": AT_CAP_MODULE})
-        _rows, failures, _n = pl.scan(
-            root, register={"gone.py": {"module": 9}})
-        self.assertEqual(_rules(failures),
-                         ["prose-length/stale-register"])
-
-    def test_register_file_round_trip(self):
-        root = _tree(self, {"mod.py": OVER_MODULE})
-        count = pl.emit_register(root)
-        self.assertEqual(count, 1)
-        data = json.loads(
-            (Path(root) / pl.REGISTER_REL).read_text(encoding="utf-8"))
-        self.assertEqual(data, {"mod.py": {"module": 5}})
         _rows, failures, _n = pl.scan(root)
-        self.assertEqual(failures, [])
+        self.assertEqual(_rules(failures), ["prose-length/module"])
 
 
 class WiringTests(unittest.TestCase):
@@ -116,7 +78,6 @@ class WiringTests(unittest.TestCase):
         legs = [leg for leg in decl["legs"]
                 if leg.get("leg") == "proselength"]
         self.assertEqual(len(legs), 1)
-        self.assertEqual(legs[0]["register"], pl.REGISTER_REL)
 
 
 if __name__ == "__main__":

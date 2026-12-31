@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Prose-length component: docstring and comment caps
-over the tracked tree, with a shrink-only register."""
+over the tracked tree. A block over its cap fails at
+detection; no register carries it."""
 from __future__ import annotations
 
 import ast
 import io
-import json
 import os
 import sys
 import tokenize
@@ -29,11 +29,15 @@ TEST_SCRIPT_BLOCK_CAP = 2
 TEST_SCRIPT_COMMENT_CAP = 2
 
 PYTHON_SUFFIXES = (".py",)
-REGISTER_REL = "pipeline/gate/prose-baseline.json"
 
 # path -> reason its module docstring is exempt (CLI usage text).
 EXEMPT = {
     "check.py": "module docstring is the gate's --help text",
+    "run.py": "module docstring is the runner's --help text",
+    "pipeline/scheduling/ops/cross_registry_index.py":
+        "module docstring is the tool's argparse description",
+    "pipeline/scheduling/ops/serve_resync.py":
+        "module docstring is the tool's argparse description",
 }
 
 ARCHIVE_DIR_NAMES = frozenset(
@@ -296,51 +300,17 @@ def measure(root):
     return measured, len(files)
 
 
-def load_register(root):
-    path = Path(root) / REGISTER_REL
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def scan(root, register=None):
+def scan(root):
     """(rows, failures, scanned): rows are (rule, relpath,
-    lineno, detail). A file over a cap with no register row,
-    a registered kind grown past its recorded face, and a
-    register row that no longer matches the measured face
-    (shrink, cure, or removal) are all failures — the
-    register is restated by --emit-register in the change
-    that moves a face."""
+    lineno, detail), one per block over its cap."""
     measured, scanned = measure(root)
-    if register is None:
-        register = load_register(root)
     rows = []
     for relpath in sorted(measured):
         kinds = measured[relpath]
-        recorded = register.get(relpath)
         for kind in sorted(kinds):
             count, line, cap = kinds[kind]
-            face = recorded.get(kind) if isinstance(recorded, dict) \
-                else None
-            if face is None:
-                rows.append((f"prose-length/{kind}", relpath, line,
-                             f"{count} lines over cap {cap}, "
-                             "no register row"))
-            elif count > face:
-                rows.append((f"prose-length/{kind}", relpath, line,
-                             f"{count} lines, register face {face}: "
-                             "registered prose may not grow"))
-            elif count < face:
-                rows.append(("prose-length/stale-register", relpath,
-                             line, f"{kind} face {face}, measured "
-                             f"{count}: restate the register"))
-    for relpath in sorted(register):
-        if relpath not in measured:
-            rows.append(("prose-length/stale-register", relpath, 1,
-                         "registered file no longer over any cap: "
-                         "drop the row"))
+            rows.append((f"prose-length/{kind}", relpath, line,
+                         f"{count} lines over cap {cap}"))
     rows.sort(key=lambda row: (row[1], row[2], row[0]))
     return rows, rows, scanned
 
@@ -358,38 +328,17 @@ def render(rows, failures, scanned=None):
     return lines
 
 
-def emit_register(root):
-    measured, _ = measure(root)
-    register = {}
-    for relpath in sorted(measured):
-        register[relpath] = {
-            kind: face[0]
-            for kind, face in sorted(measured[relpath].items())}
-    path = Path(root) / REGISTER_REL
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(register, indent=1, sort_keys=True)
-                    + "\n", encoding="utf-8")
-    return len(register)
-
-
 def main(argv):
     root = os.getcwd()
-    emit = False
     args = expand_equals(argv)
     while args:
         arg = args.pop(0)
         if arg == "--root" and args:
             root = os.path.abspath(args.pop(0))
-        elif arg == "--emit-register":
-            emit = True
         else:
-            print("usage: proselength.py [--root DIR] "
-                  "[--emit-register]", file=sys.stderr)
+            print("usage: proselength.py [--root DIR]",
+                  file=sys.stderr)
             return 2
-    if emit:
-        count = emit_register(root)
-        print(f"prose-length: register restated ({count} files)")
-        return 0
     rows, failures, scanned = scan(root)
     for line in render(rows, failures, scanned):
         print(line)
