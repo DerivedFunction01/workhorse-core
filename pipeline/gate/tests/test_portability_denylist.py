@@ -102,6 +102,30 @@ class ProvisionedLegTests(unittest.TestCase):
         self.assertNotIn("NOTICE", output)
 
 
+class BoundaryClassLegTests(unittest.TestCase):
+    """The leg honors the boundary class end to end: the
+    standalone line convicts, the letters-around one passes."""
+
+    def test_boundary_entry_through_the_leg(self):
+        root = _scratch_tree(provisioned=True, case=self)
+        shutil.copy(os.path.join(FIXTURES, "denylist-boundary.txt"),
+                    os.path.join(root, "state", "denylist.txt"))
+        with open(os.path.join(root, "standalone.md"),
+                  "w", encoding="utf-8") as fh:
+            fh.write("the zqx file\n")
+        with open(os.path.join(root, "collateral.md"),
+                  "w", encoding="utf-8") as fh:
+            fh.write("the delizqxxzing class\n")
+        with mock.patch.dict(os.environ, _provisioned_env(root),
+                             clear=True):
+            findings, _notice, provisioned = portability.scan_denylist(
+                root, ["standalone.md", "collateral.md"])
+        self.assertTrue(provisioned)
+        self.assertEqual(
+            findings,
+            [("denylist/personal-literal", "standalone.md", 1)])
+
+
 class RequiredLegTests(unittest.TestCase):
     """The "required" declaration form: a deployment that must gate on its denylist errors when none is provisioned, the ERROR line, never the NOTICE-skip.
     And it behaves exactly like --fail-on-denylist when one is provisioned."""
