@@ -344,12 +344,9 @@ def _candidates():
 
 
 def _attempt(url, leg=None):
-    """One CONNECT attempt against one dial leg:
-    ((socket, leftover), "established") on a 200, else
-    (None, outcome) — "proxy-407" when the proxy rejected
-    the credential itself, "connect-error" for everything
-    else. Leftover bytes past the header terminator are
-    already tunneled stream and belong to the client."""
+    """One CONNECT attempt against one dial leg: ((socket, leftover), "established") on
+    a 200, else (None, outcome) — "proxy-407" when the proxy rejected the credential
+    itself, "connect-error" for everything else. Leftover bytes are tunneled stream."""
     leg = leg or TARGET
     u = urllib.parse.urlparse(url)
     cred = _cred(url)

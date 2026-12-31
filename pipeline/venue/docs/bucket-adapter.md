@@ -4,7 +4,7 @@ The bucket route: an optional storage adapter carrying a run's catalog, staged o
 
 ## The adapter seam
 
-HF is a venue adapter at the same layer as the Colab adapter (owner clarification, 2026-12-31): the runner core talks only to the adapter interface in `sync/runner/bucket.py` — the backend seam, the verb surface, and the record format. Every provider fact (the `hf` CLI, the bucket API shape, credentials, rate/reset handling) lives inside the provider backend, `sync/runner/bucket_hf.py`. No core module (dispatch, records, payload_clone, results_form, pull, the collector) names the provider, its CLI, or its API; the core knows only the generic route kind `bucket` and the adapter verbs.
+HF is a venue adapter at the same layer as the Colab adapter: the runner core talks only to the adapter interface in `sync/runner/bucket.py` — the backend seam, the verb surface, and the record format. Every provider fact (the `hf` CLI, the bucket API shape, credentials, rate/reset handling) lives inside the provider backend, `sync/runner/bucket_hf.py`. No core module (dispatch, records, payload_clone, results_form, pull, the collector) names the provider, its CLI, or its API; the core knows only the generic route kind `bucket` and the adapter verbs.
 
 Optionality: the backend is an optional dependency. The runner imports it behind the registry (`bucket.register_backend` / `bucket.load_backend`) and runs fully — branch and channel routes, records, polling — with the CLI and token absent. Absence is a route refusal for bucket-declared legs only, never a runner failure. Credentials are read from the environment at invocation by the backend, never planted in the tree.
 
@@ -47,7 +47,7 @@ Write discipline: outputs are committed first, the completion marker is committe
 
 ## Rate bound
 
-Read from the provider's bucket documentation at build time (2026-12-31): the provider publishes no bucket-specific rate limit and does not state which metering class bucket calls fall under. The bounding evidence is the Hub API class — 1,000 requests per 5-minute window on a free token — if bucket calls meter there. That bound is recorded in the adapter config (`bucket.RATE_BOUND`) as `metering: unconfirmed`, and the write budget is priced against it: catalog writes per run are a small constant (catalog, marker, one heartbeat object); heartbeat stamps are one write per live run per interval. The heartbeat interval carries both prices at once — death-detection latency and rate budget — as one number (`bucket.heartbeat_interval_s`): the larger of the detection bound the run's wall-time declares and the budget bound the published limit imposes at the fleet's live-run count. A 429 carries reset headers and the provider client auto-waits to reset; a surfaced refusal degrades under the rule below.
+Per the provider's bucket documentation: the provider publishes no bucket-specific rate limit and does not state which metering class bucket calls fall under. The bounding evidence is the Hub API class — 1,000 requests per 5-minute window on a free token — if bucket calls meter there. That bound is recorded in the adapter config (`bucket.RATE_BOUND`) as `metering: unconfirmed`, and the write budget is priced against it: catalog writes per run are a small constant (catalog, marker, one heartbeat object); heartbeat stamps are one write per live run per interval. The heartbeat interval carries both prices at once — death-detection latency and rate budget — as one number (`bucket.heartbeat_interval_s`): the larger of the detection bound the run's wall-time declares and the budget bound the published limit imposes at the fleet's live-run count. A 429 carries reset headers and the provider client auto-waits to reset; a surfaced refusal degrades under the rule below.
 
 ## Degradation rule
 
@@ -61,4 +61,4 @@ Size bound between wipes: 25 GB, enforced by `expire` at a 7-day retention bound
 
 The hard wipe is a weekly Muse cron (recurring agent work stands as Muse crons, never a scheduler job). It reads the records store first and refuses while any non-terminal bucket-declared run stands inside its declared wall-time plus grace, then empties the bucket through the `wipe` verb and stamps the act on its own run record.
 
-Cron job id: `venue-bucket-weekly-wipe` (weekly, Sundays ~04:10 Eastern; created at this step's landing act, 2026-12-31).
+Cron job id: `venue-bucket-weekly-wipe` (weekly, Sundays ~04:10 Eastern).

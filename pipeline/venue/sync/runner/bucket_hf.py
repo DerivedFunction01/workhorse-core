@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
-"""The HF Buckets backend: the one module that knows
-the provider — the `hf` CLI's bucket commands, the
-hf://buckets/ address form, credentials read from the
-environment at invocation (never planted in the tree),
-and the provider's rate/reset face. It registers
-behind bucket.py's adapter seam on import; with the
-CLI or a token absent it forms no backend, and the
-runner runs whole without it.
+"""The HF Buckets backend: the one module that knows the provider — its CLI bucket
+commands, the hf://buckets/ address form, credentials read from the environment at
+invocation (never planted), and its rate/reset face. It registers behind bucket.py's
+adapter seam on import; absent the CLI or a token it forms no backend.
 """
 
 import json
-import os
 import shutil
 import subprocess
 import tempfile
@@ -18,6 +13,7 @@ from pathlib import Path
 
 from . import bucket as _bucket
 from .bucket import BucketBackend, BucketUnavailable
+from .foundation import env
 
 # The bucket this backend serves, named by the
 # environment at invocation: VENUE_BUCKET_ID, in the
@@ -28,13 +24,13 @@ _CLI_TIMEOUT_S = 600
 
 
 def _token_present() -> bool:
-    return any(os.environ.get(name) for name in _TOKEN_ENVS)
+    return any(env.get(name) for name in _TOKEN_ENVS)
 
 
 def available() -> bool:
     """The backend's own requirements: the hf CLI on
     PATH, a token in the environment, a bucket named."""
-    return bool(shutil.which("hf") and _token_present() and os.environ.get(_BUCKET_ENV))
+    return bool(shutil.which("hf") and _token_present() and env.get(_BUCKET_ENV))
 
 
 class HfBucketBackend(BucketBackend):
@@ -49,11 +45,11 @@ class HfBucketBackend(BucketBackend):
         return f"{addr}/{name}" if name else addr
 
     def _run(self, args, input_bytes=None) -> subprocess.CompletedProcess:
-        env = dict(os.environ)
+        env_map = dict(env.mapping())
         try:
             result = subprocess.run(
                 [self.hf_bin, *args],
-                input=input_bytes, capture_output=True, env=env,
+                input=input_bytes, capture_output=True, env=env_map,
                 timeout=_CLI_TIMEOUT_S)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise BucketUnavailable("refused", f"hf {' '.join(args[:3])} could not run ({type(exc).__name__})") from exc
@@ -72,7 +68,7 @@ class HfBucketBackend(BucketBackend):
             dest = Path(tmp) / name
             result = subprocess.run(
                 [self.hf_bin, "buckets", "cp", self._addr(prefix, name), str(dest)],
-                capture_output=True, env=dict(os.environ), timeout=_CLI_TIMEOUT_S)
+                capture_output=True, env=dict(env.mapping()), timeout=_CLI_TIMEOUT_S)
             if result.returncode != 0 or not dest.is_file():
                 return None
             return dest.read_bytes()
@@ -139,14 +135,9 @@ class HfBucketBackend(BucketBackend):
         self._remove_prefix(prefix)
 
     def grant_session(self, session, prefix, expires_at):
-        # No CLI expression exists for a grant; this is
-        # adapter code over the bucket API surface: the
-        # grant record itself is written into the bucket,
-        # scoped to one run prefix with its expiry. The
-        # session's credential rides the plant channel
-        # (the standing exception); this record is what
-        # the collector checks the session's scope
-        # against.
+        # No CLI expression exists for a grant; the grant record itself is written into the
+        # bucket, scoped to one run prefix with its expiry, and the collector checks the
+        # session's scope against it. The credential rides the plant channel (the exception).
         grant = {"session": session, "prefix": prefix, "expires_at": expires_at}
         data = json.dumps(grant, sort_keys=True).encode()
         self._run(["buckets", "cp", "-", self._addr(f"grants/{session}.json")], input_bytes=data)
@@ -156,7 +147,7 @@ class HfBucketBackend(BucketBackend):
 def _factory():
     if not available():
         return None
-    return HfBucketBackend(os.environ[_BUCKET_ENV])
+    return HfBucketBackend(env.require(_BUCKET_ENV))
 
 
 _bucket.register_backend("hf", _factory)

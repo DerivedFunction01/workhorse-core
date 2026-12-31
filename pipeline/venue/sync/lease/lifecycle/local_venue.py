@@ -85,12 +85,9 @@ def _port_answers(target: dict) -> bool:
 
 
 def _compose_start(cmd: list, target: dict) -> list:
-    """The start command with its dial tokens filled at
-    launch: {name} is the target's node name, {address}
-    the discovery resolver's current address for it (the
-    name itself while unresolved — the forwarder dedupes
-    an address leg equal to its name leg). A command with
-    no tokens composes to itself."""
+    """The start command with its dial tokens filled at launch: {name} is the target's
+    node name, {address} the discovery resolver's current address for it (the name itself
+    while unresolved — the forwarder dedupes an address leg equal to its name leg)."""
     if not any("{name}" in part or "{address}" in part for part in cmd):
         return cmd
     name = str(target.get("node_name") or "")

@@ -38,11 +38,9 @@ def repo_identity(local_path) -> "dict | None":
 
 
 def plant_health(local_path) -> dict:
-    """The plant's health at a checkout, as a named state:
-    {"healthy": bool, "state": "healthy" |
-    "identity-incomplete" | "no-checkout"}. A branch run
-    refuses pre-claim on an unhealthy plant instead of
-    surfacing as a transport failure after launch."""
+    """The plant's health at a checkout, as a named state: {"healthy": bool, "state":
+    "healthy" | "identity-incomplete" | "no-checkout"}. A branch run refuses pre-claim
+    on an unhealthy plant instead of surfacing as a transport failure after launch."""
     root = Path(local_path).expanduser() if local_path else None
     if root is None or not (root / ".git").exists():
         return {"healthy": False, "state": "no-checkout"}

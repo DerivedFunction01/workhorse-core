@@ -1,21 +1,6 @@
 #!/usr/bin/env python3
-"""Job-side bucket rendezvous staging (venue-refresh
-Step 5): run on the session at the job's end. Stages
-the declared outputs and the catalog under the run's
-prefix under the write discipline — outputs committed
-first, each verified landed by a direct read-back of
-size and hash, the completion marker committed last,
-create-only, and verified before this exits; the
-job's exit is gated on that verified read-back.
-
-Environment: BUCKET_ID (the bucket the adapter
-serves), BUCKET_PREFIX (the run's prefix), and the
-credential in the environment (planted per session —
-the standing plant-channel exception). Outputs are
-the files named by BUCKET_OUTPUTS (comma-separated)
-under BUCKET_OUT_DIR; an output whose home is not
-the bucket is catalogued by reference only, never
-copied (BUCKET_REFERENCED as name=ref pairs).
+"""Job-side bucket rendezvous staging, run on the session at the job's end: the declared outputs and the catalog are staged under the run's prefix — outputs first, each verified landed by a read-back of size and hash, the completion marker last, create-only — and the job's exit is gated on that verified read-back.
+Environment: BUCKET_ID, BUCKET_PREFIX, and the credential in the environment (planted per session); outputs are the files named by BUCKET_OUTPUTS under BUCKET_OUT_DIR, and BUCKET_REFERENCED name=ref pairs are catalogued by reference only, never copied.
 """
 
 import hashlib
