@@ -13,21 +13,13 @@ set -euo pipefail
 DISTRO="${VENUE_DISTRO:-venue-ubuntu}"
 REINSTALL="${VENUE_REINSTALL:-0}"
 INSTALL_DIR="${VENUE_INSTALL_DIR:-$HOME/venue-distro}"
-# INSTALL_DIR names a host location. Under WSL bash a Windows-form
-# string is a relative literal path here, so convert it once, at
-# the top, to the form every consumer below can read.
+# The control plane lives and executes on the Windows side: a control
+# script invoked from inside a distro is refused by name, so no host
+# act can silently run from inside the thing it controls.
 case "$(uname -r)" in
   *[Mm]icrosoft*|*WSL*)
-    case "$INSTALL_DIR" in
-      [A-Za-z]:\\*|[A-Za-z]:/*)
-        INSTALL_DIR="$(wslpath -u "$INSTALL_DIR")"
-        ;;
-      /*) ;;
-      *)
-        echo "refusing: VENUE_INSTALL_DIR '$INSTALL_DIR' is a relative path from WSL bash; use the drive-letter form" >&2
-        exit 2
-        ;;
-    esac
+    echo "refusing: bootstrap runs from Git Bash on the Windows side, not from inside WSL" >&2
+    exit 2
     ;;
 esac
 VHD_CAP="${VENUE_VHD_CAP_GB:-64G}"
@@ -88,16 +80,16 @@ fi
 
 echo "running in-distro setup..."
 wsl.exe -d "$DISTRO" -u root --exec mkdir -p /tmp/venue-setup
-for f in setup-in-distro.sh keeper.sh; do
+for f in setup-in-distro.sh; do
   wsl.exe -d "$DISTRO" -u root --exec tee "/tmp/venue-setup/$f" < "$HERE/$f" > /dev/null
 done
 wsl.exe -d "$DISTRO" -u root --exec tee /tmp/venue.pub < "$WORK/venue.pub" > /dev/null
 wsl.exe -d "$DISTRO" -u root --exec env TS_AUTHKEY="$TS_AUTHKEY" bash /tmp/venue-setup/setup-in-distro.sh /tmp/venue.pub
 wsl.exe --terminate "$DISTRO"
 
-# The automatic hard reset lives on the host, not in the distro: arm
-# the watchdog's timer in the sibling distro where it can.
-bash "$HERE/venue-watchdog.sh" --install-timer || true
+# The keeper is a host-side act too: arm its Windows task so the
+# five-minute pass runs from the Windows side from here on.
+bash "$HERE/keeper.sh" --install-task || true
 
 echo
 echo "bootstrap complete. Bring the venue up with:  bash \"$HERE/venue-up.sh\""

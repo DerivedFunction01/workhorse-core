@@ -5,6 +5,12 @@
 # answers, then prints the distro's mesh address. Idempotent: running it
 # against a venue already up is a no-op that reports the address.
 set -u
+case "$(uname -r)" in
+  *[Mm]icrosoft*|*WSL*)
+    echo "refusing: venue-up runs from Git Bash on the Windows side, not from inside WSL" >&2
+    exit 2
+    ;;
+esac
 DISTRO="${VENUE_DISTRO:-venue-ubuntu}"
 TIMEOUT_S="${VENUE_UP_TIMEOUT_S:-180}"
 

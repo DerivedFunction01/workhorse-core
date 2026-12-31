@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # setup-in-distro.sh — runs once inside the venue distro as root (bootstrap
-# drives it). Builds the venue form of spec 2026-12-31 form (a): the venue
-# user, key-only sshd under systemd, the Tailscale client as the distro's
-# own mesh node, the keeper, and the job slice. Idempotent.
+# drives it). Builds the workload side of spec 2026-12-31 form (a): the
+# venue user, key-only sshd under systemd, the Tailscale client as the
+# distro's own mesh node, and the job slice. Idempotent.
 set -euo pipefail
 
 VENUE_USER="${VENUE_USER:-agent}"
@@ -71,7 +71,7 @@ systemd=true
 default=$VENUE_USER
 EOF
 
-install -d -m 755 -o "$VENUE_USER" -g "$VENUE_USER" "$WORKSPACE" "$WORKSPACE/runs" "$WORKSPACE/keeper"
+install -d -m 755 -o "$VENUE_USER" -g "$VENUE_USER" "$WORKSPACE" "$WORKSPACE/runs"
 
 # The job slice: the resource bound of spec requirement 5. The runner-side
 # launch under this slice is the adapter follow-up named in the spec.
@@ -86,31 +86,12 @@ MemoryAccounting=true
 MemoryMax=24G
 EOF
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
-install -m 755 "$HERE/keeper.sh" /usr/local/bin/venue-keeper
-cat > /etc/systemd/system/venue-keeper.service <<'EOF'
-[Unit]
-Description=Venue keeper: disk guard, reclaim, service watch
-After=network.target
-[Service]
-Type=oneshot
-ExecStart=/usr/local/bin/venue-keeper
-EOF
-cat > /etc/systemd/system/venue-keeper.timer <<'EOF'
-[Unit]
-Description=Run the venue keeper every five minutes
-[Timer]
-OnBootSec=2min
-OnUnitActiveSec=5min
-[Install]
-WantedBy=timers.target
-EOF
 # The first boot of an imported distro runs without systemd (the wsl.conf
 # above takes effect on the next boot), so enable is the act here and any
 # live-service verb is best-effort: venue-up's boot under systemd is what
-# starts ssh, tailscaled, and the keeper timer.
+# starts ssh and tailscaled.
 systemctl daemon-reload || true
-systemctl enable venue-keeper.timer tailscaled
+systemctl enable tailscaled
 systemctl start tailscaled || true
 if [ -n "$TS_AUTHKEY" ]; then
   tailscale up --authkey "$TS_AUTHKEY" --hostname "$(hostname)-venue" --accept-routes=false || true

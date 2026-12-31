@@ -1,3 +1,4 @@
 .bootstrap-work/
 venue-secrets.env
-.watchdog-state
+.keeper-state
+.keeper-health.json

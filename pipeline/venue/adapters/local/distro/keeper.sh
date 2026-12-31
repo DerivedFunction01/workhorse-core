@@ -1,37 +1,95 @@
 #!/usr/bin/env bash
-# venue-keeper — the in-distro keeper (spec requirements 4 and 6). Runs on
-# the venue-keeper timer. Three duties: watch the services the venue door
-# stands on and restart a dead one; guard the host drive floor (read from
-# the host C: mount, the real host figure) and stamp the state where the
-# VM-side measures read it; reclaim freed blocks back to the host.
+# venue-keeper — the host-side keeper (spec requirements 4 and 6). Runs
+# in Git Bash on the Windows host, never inside a distro, and works on
+# the venue distro from outside through wsl.exe: restart a dead door
+# service, guard the host drive floor, reclaim freed blocks, stamp
+# the health face, and hard-reset a distro that stays down.
 set -u
-WORKSPACE="${VENUE_WORKSPACE:-/workspace}"
+case "$(uname -r)" in
+  *[Mm]icrosoft*|*WSL*)
+    echo "refusing: the keeper runs from Git Bash on the Windows side, not from inside WSL" >&2
+    exit 2
+    ;;
+esac
+DISTRO="${VENUE_DISTRO:-venue-ubuntu}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+STATE="$HERE/.keeper-state"
+STAMP="$HERE/.keeper-health.json"
 FLOOR_GB="${VENUE_HOST_FLOOR_GB:-15}"
-STAMP="$WORKSPACE/keeper/health.json"
-mkdir -p "$(dirname "$STAMP")"
+NEED="${VENUE_KEEPER_RESET_FAILURES:-3}"
+INSTALL_DIR="${VENUE_INSTALL_DIR:-$HOME/venue-distro}"
 
-for svc in ssh tailscaled; do
-  systemctl is-active --quiet "$svc" || systemctl restart "$svc" || true
-done
-
-host_free_gb=""
-if [ -d /mnt/c ]; then
-  host_free_gb="$(df -BG --output=avail /mnt/c 2>/dev/null | tail -1 | tr -dc '0-9')"
+if [ "${1:-}" = "--install-task" ]; then
+  if ! command -v powershell.exe >/dev/null 2>&1; then
+    echo "keeper task not armed: powershell.exe is not on this host's path."
+    echo "The keeper stands as a host script at $HERE/keeper.sh — run it from any host scheduler, or by hand."
+    exit 0
+  fi
+  WIN_HERE="$(cygpath -w "$HERE")"
+  BASH_EXE="$(cygpath -w "$(command -v bash)")"
+  mkdir -p "$HERE/.bootstrap-work"
+  PS1_FILE="$HERE/.bootstrap-work/install-keeper-task.ps1"
+  cat > "$PS1_FILE" <<EOF
+\$action = New-ScheduledTaskAction -Execute '$BASH_EXE' -Argument '-c "bash ''$WIN_HERE\\keeper.sh''"' -WorkingDirectory '$WIN_HERE'
+\$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)
+\$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName 'venue-keeper' -Action \$action -Trigger \$trigger -Settings \$settings -Force | Out-Null
+EOF
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$PS1_FILE")"
+  echo "keeper task armed: Windows task 'venue-keeper' runs $HERE/keeper.sh every five minutes."
+  exit 0
 fi
-distro_free_gb="$(df -BG --output=avail / 2>/dev/null | tail -1 | tr -dc '0-9')"
 
+svc_state() {
+  timeout 30 wsl.exe -d "$DISTRO" --exec systemctl is-active "$1" 2>/dev/null | tr -d '\r' || true
+}
+
+ssh_state="$(svc_state ssh)"
+ts_state="$(svc_state tailscaled)"
+for pair in "ssh:$ssh_state" "tailscaled:$ts_state"; do
+  svc="${pair%%:*}"
+  st="${pair#*:}"
+  if [ "$st" != "active" ]; then
+    timeout 30 wsl.exe -d "$DISTRO" -u root --exec systemctl restart "$svc" >/dev/null 2>&1 || true
+  fi
+done
+ssh_state="$(svc_state ssh)"
+ts_state="$(svc_state tailscaled)"
+
+host_free_gb="$(df -BG --output=avail "$INSTALL_DIR" 2>/dev/null | tail -1 | tr -dc '0-9')"
+distro_free_gb=""
 floor_ok=true
+if [ -n "$ssh_state" ]; then
+  distro_free_gb="$(timeout 30 wsl.exe -d "$DISTRO" --exec df -BG --output=avail / 2>/dev/null | tail -1 | tr -dc '0-9' || true)"
+  timeout 30 wsl.exe -d "$DISTRO" -u root --exec fstrim / >/dev/null 2>&1 || true
+fi
 if [ -n "$host_free_gb" ] && [ "$host_free_gb" -lt "$FLOOR_GB" ]; then
   floor_ok=false
 fi
 
-fstrim / >/dev/null 2>&1 || true
-
-ssh_state="$(systemctl is-active ssh || true)"
-ts_state="$(systemctl is-active tailscaled || true)"
+fails=0
+last_reset=0
+if [ -f "$STATE" ]; then
+  read -r fails last_reset < "$STATE" || true
+fi
+if [ "$ssh_state" = "active" ] && [ "$ts_state" = "active" ]; then
+  fails=0
+else
+  fails=$((fails + 1))
+fi
+printf '%s %s\n' "$fails" "$last_reset" > "$STATE.tmp"
+mv "$STATE.tmp" "$STATE"
 
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 printf '{"stamped_at":"%s","host_free_gb":%s,"distro_free_gb":%s,"floor_gb":%s,"floor_ok":%s,"ssh":"%s","tailscaled":"%s"}\n' \
   "$now" "${host_free_gb:-null}" "${distro_free_gb:-null}" "$FLOOR_GB" "$floor_ok" \
-  "$ssh_state" "$ts_state" > "$STAMP.tmp"
+  "${ssh_state:-unknown}" "${ts_state:-unknown}" > "$STAMP.tmp"
 mv "$STAMP.tmp" "$STAMP"
+
+now_epoch="$(date +%s)"
+if [ "$fails" -ge "$NEED" ] && [ $((now_epoch - last_reset)) -ge 3600 ]; then
+  printf '0 %s\n' "$now_epoch" > "$STATE.tmp"
+  mv "$STATE.tmp" "$STATE"
+  echo "keeper: $DISTRO still down after $fails passes; hard reset"
+  exec bash "$HERE/venue-reset.sh"
+fi
