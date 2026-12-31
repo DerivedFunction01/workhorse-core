@@ -104,7 +104,12 @@ function Write-Atomic {
   # Replace, never delete-then-move: a reader of the stamp
   # always sees the whole old file or the whole new one.
   if (Test-Path -LiteralPath $Path) {
-    [System.IO.File]::Replace($tmp, $Path, $null)
+    # The host runtime (.NET Framework, PowerShell 5.1) wants
+    # a real backup path for Replace; the sibling is removed
+    # as soon as the replace lands.
+    $backup = "$Path.bak"
+    [System.IO.File]::Replace($tmp, $Path, $backup)
+    Remove-Item -LiteralPath $backup -Force
   } else {
     Move-Item -LiteralPath $tmp -Destination $Path
   }
