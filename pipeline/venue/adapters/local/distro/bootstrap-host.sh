@@ -10,7 +10,7 @@ set -euo pipefail
 DISTRO="${VENUE_DISTRO:-venue-ubuntu}"
 INSTALL_DIR="${VENUE_INSTALL_DIR:-$HOME/venue-distro}"
 VHD_CAP="${VENUE_VHD_CAP_GB:-64G}"
-IMAGE_URL="${VENUE_IMAGE_URL:-https://cloud-images.ubuntu.com/wsl/noble/current/ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz}"
+IMAGE_URL="${VENUE_IMAGE_URL:-https://cloud-images.ubuntu.com/wsl/releases/24.04/current/ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$HERE/.bootstrap-work"
 mkdir -p "$WORK" "$INSTALL_DIR"
