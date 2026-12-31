@@ -85,3 +85,20 @@ def test_port_to_local_carries_the_job(tmp_path):
 def test_scratch_name_names_the_receiving_kind():
     assert rehome.scratch_name("gate", "colab") == "gate-rehomed-colab"
     assert rehome.scratch_name("gate", "local") == "gate-rehomed-local"
+
+
+def test_pinned_invocation_never_rehomes(tmp_path):
+    repo = tmp_path
+    home = repo / "adapters" / "colab" / "jobs" / "jobx"
+    home.mkdir(parents=True)
+    (home / "job.json").write_text(json.dumps(
+        {**_LOCAL_JOB, "venue": "colab", "shape": "cpu-highram"}))
+    for argv in (["jobx", "--caller", "alpha", "--session", "sess-1"],
+                 ["jobx", "--caller", "alpha", "--target", "local-aux"]):
+        rc = rehome.attempt(
+            repo, "colab", argv,
+            script_bytes=lambda job, home, kind: b"#!/bin/bash\n",
+            seal_job=lambda scratch: 0)
+        assert rc == 3
+    assert not (repo / "adapters" / "local" / "jobs"
+                / "jobx-rehomed-local").exists()

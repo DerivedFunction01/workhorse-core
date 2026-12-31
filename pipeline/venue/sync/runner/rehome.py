@@ -136,11 +136,20 @@ def attempt(repo: Path, from_kind: str, argv: list, *, script_bytes, seal_job) -
         return 3
     caller = None
     daemonize = False
+    pinned = False
     for i, token in enumerate(argv):
         if token == "--caller" and i + 1 < len(argv):
             caller = argv[i + 1]
         elif token == "--daemonize" or token == "--detach":
             daemonize = True
+        elif token == "--session" or token == "--target":
+            pinned = True
+    if pinned:
+        # A pinned invocation is an instruction to bind
+        # the named venue: its refusal stands, never a
+        # re-home the caller did not commission.
+        print(f"venue-run: job {job_name}: the invocation pins a venue; the refusal stands", file=sys.stderr)
+        return 3
     home = repo / "adapters" / from_kind / "jobs" / job_name
     try:
         job = json.loads((home / "job.json").read_text())

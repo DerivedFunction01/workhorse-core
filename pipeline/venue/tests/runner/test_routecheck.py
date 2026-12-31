@@ -493,3 +493,60 @@ def test_best_alternative_is_the_p2c_choice(tmp_path):
     assert alt == "sess-b"  # the less loaded eligible session, not the first listed
     refusal = rc.refusal_for("sess-stale", var_dir=var, runs_dir=runs, now=NOW)
     assert refusal is not None and "live alternative: sess-b" in refusal
+
+
+def _venue_state(var, name, state, jobs=None, age_s=0, signal="evidence"):
+    p = Path(var) / f"venue-state-{name}.json"
+    p.write_text(json.dumps({
+        "venue": name, "state": state, "signal": signal,
+        "sampled_at": _stamp(age_s), "jobs": jobs or [],
+        "pids_current": 0}))
+
+
+def test_renewed_generation_idle_venue_state_verdicts_ok(tmp_path):
+    # A renewed Colab generation: no liveness file ever
+    # stands for one; the sampler's venue-state face is
+    # its only composed evidence.
+    var, runs = _roots(tmp_path)
+    _venue_state(var, "walnut-1-r1798000000", "idle")
+    verdict, why = rc.session_verdict(
+        "walnut-1-r1798000000", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK" and "venue-state idle" in why
+    verdict, why = rc.session_verdict(
+        "walnut-1-r1798000000", var_dir=var, runs_dir=runs, now=NOW,
+        listing=["walnut-1"])
+    assert verdict == "OK" and "venue-state idle" in why
+
+
+def test_base_name_resolves_to_idle_generation(tmp_path):
+    var, runs = _roots(tmp_path)
+    _venue_state(var, "walnut-1-r1798000000", "idle")
+    verdict, why = rc.session_verdict(
+        "walnut-1", var_dir=var, runs_dir=runs, now=NOW,
+        listing=["walnut-1"])
+    assert verdict == "OK" and "walnut-1-r1798000000" in why
+
+
+def test_renewed_generation_advancing_verdicts_busy_on_fresh(tmp_path):
+    var, runs = _roots(tmp_path)
+    _venue_state(var, "walnut-1-r1798000000", "advancing",
+                 jobs=[{"run_id": "job-9"}])
+    verdict, why = rc.session_verdict(
+        "walnut-1-r1798000000", var_dir=var, runs_dir=runs, now=NOW,
+        fresh=True)
+    assert verdict == "BUSY" and "advancing" in why
+    verdict, why = rc.session_verdict(
+        "walnut-1-r1798000000", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "OK" and "advancing" in why
+
+
+def test_renewed_generation_gone_and_stale_verdict_unknown(tmp_path):
+    var, runs = _roots(tmp_path)
+    _venue_state(var, "walnut-1-r1798000000", "gone")
+    verdict, _why = rc.session_verdict(
+        "walnut-1-r1798000000", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "UNKNOWN"
+    _venue_state(var, "walnut-1-r1798000000", "idle", age_s=3600)
+    verdict, _why = rc.session_verdict(
+        "walnut-1-r1798000000", var_dir=var, runs_dir=runs, now=NOW)
+    assert verdict == "UNKNOWN"

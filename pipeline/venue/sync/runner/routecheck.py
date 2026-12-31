@@ -91,6 +91,30 @@ def _live_runs(runs_dir, now):
     return by_session
 
 
+def _venue_state(var_dir, name):
+    """The sampler's venue-state face for one session
+    (venue-state-<name>.json), or None."""
+    return _load_json(os.path.join(var_dir, f"venue-state-{name}.json"))
+
+
+def _venue_state_age_s(state, now):
+    """The age of a venue-state face's sample stamp."""
+    if not isinstance(state, dict):
+        return None
+    return _episode_age_s(state.get("sampled_at"), now)
+
+
+def _listing_carries(name, listing):
+    """Whether a server-side listing carries a name:
+    a renewal generation is carried when its lineage
+    base is listed — the listing names the runtime by
+    its plain name; the generation is this machinery's
+    lineage over that same runtime."""
+    if listing is None:
+        return True
+    return name in listing or _lineage(name) in listing
+
+
 def _run_terminal(runs_dir, run_id):
     """The named run's record stands terminal (complete /
     failed / orphaned), read from the records store; a
@@ -207,17 +231,22 @@ def resolve_name(name, *, var_dir, runs_dir, now=None, listing=None):
     runs = _live_runs(runs_dir, now)
 
     def current(n):
-        if listing is not None and n not in listing and not _is_local_face(n, var_dir=var_dir):
+        if not _listing_carries(n, listing) and not _is_local_face(n, var_dir=var_dir):
             return False
         if runs.get(n):
             return True
         _, mtime = _liveness(var_dir, n)
-        return mtime is not None and now - mtime <= FRESH_S
+        if mtime is not None and now - mtime <= FRESH_S:
+            return True
+        age = _venue_state_age_s(_venue_state(var_dir, n), now)
+        return age is not None and age <= FRESH_S
 
     if current(name):
         return name
     names = {os.path.basename(p)[len("liveness-"):-len(".json")]
              for p in glob.glob(os.path.join(var_dir, "liveness-*.json"))}
+    names |= {os.path.basename(p)[len("venue-state-"):-len(".json")]
+              for p in glob.glob(os.path.join(var_dir, "venue-state-*.json"))}
     names |= set(runs)
     if listing is not None:
         names |= set(listing)
@@ -243,7 +272,7 @@ def session_verdict(name, *, var_dir, runs_dir, fresh=False, now=None, listing=N
     now = time.time() if now is None else now
     resolved = resolve_name(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
                             listing=listing)
-    if listing is not None and resolved not in listing and not _is_local_face(resolved, var_dir=var_dir):
+    if not _listing_carries(resolved, listing) and not _is_local_face(resolved, var_dir=var_dir):
         why = (f"session {resolved} is absent from the server-side sessions "
                f"listing; a listing-absent generation composes no capacity")
         if resolved != name:
@@ -361,6 +390,27 @@ def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
             return ("BUSY", f"{len(jobs)} live job tree(s) on this session: "
                             f"{', '.join(sorted(jobs)[:3])}{note}")
         return ("OK", f"{len(jobs)} live job tree(s), fresh run evidence{note}")
+    vstate = _venue_state(var_dir, name)
+    vage = _venue_state_age_s(vstate, now)
+    if (isinstance(vstate, dict) and vstate.get("signal") == "evidence"
+            and vage is not None and vage <= FRESH_S):
+        # The sampler's per-venue face is the only
+        # evidence composed for a Colab generation (no
+        # liveness file ever stands for one): a fresh
+        # idle is the idle-capacity finding in this
+        # face, and advancing is live work standing.
+        vjobs = vstate.get("jobs") or []
+        if vstate.get("state") == "idle" and not vjobs:
+            return ("OK", f"venue-state idle on fresh sampler evidence "
+                          f"(age {int(vage)}s): no live job trees, "
+                          f"capacity available{note}")
+        if vstate.get("state") == "advancing" or vjobs:
+            if fresh:
+                return ("BUSY", f"venue-state advancing on fresh sampler "
+                                f"evidence (age {int(vage)}s): "
+                                f"{len(vjobs)} live job tree(s){note}")
+            return ("OK", f"venue-state advancing, fresh sampler "
+                          f"evidence (age {int(vage)}s){note}")
     if mtime is not None and now - mtime <= FRESH_S:
         return ("OK", f"sampler file fresh, no open findings{note}")
     if liv is not None:
@@ -407,12 +457,14 @@ def load_face(*, var_dir, runs_dir, now=None, listing=None):
     face = {}
     names = {os.path.basename(p)[len("liveness-"):-len(".json")]
              for p in glob.glob(os.path.join(var_dir, "liveness-*.json"))}
+    names |= {os.path.basename(p)[len("venue-state-"):-len(".json")]
+              for p in glob.glob(os.path.join(var_dir, "venue-state-*.json"))}
     for name in sorted(names):
         resolved = resolve_name(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
                                 listing=listing)
         if resolved in face:
             continue
-        if listing is not None and resolved not in listing and not _is_local_face(resolved, var_dir=var_dir):
+        if not _listing_carries(resolved, listing) and not _is_local_face(resolved, var_dir=var_dir):
             continue
         verdict, _ = _session_verdict_on(resolved, var_dir=var_dir,
                                          runs_dir=runs_dir, now=now)
