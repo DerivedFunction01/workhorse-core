@@ -97,14 +97,13 @@ def _past_own_bound(rec: dict) -> bool:
 
 
 def _orphan(rec: dict) -> None:
-    """The orphan write: terminal state, the noted stamp,
-    and the one terminal event (the second save lands the
-    event's own stamp when it appended)."""
-    rec["state"] = "orphaned"
-    rec["orphan_noted_at"] = now()
-    save_record(rec)
-    if emit_terminal_event(rec):
-        save_record(rec)
+    """The orphan write, through mark_terminal like every
+    terminal transition: the noted stamp and the finish
+    stamp land on the one stamp, and the terminal hooks
+    ride. The bare-write form this replaces stamped no
+    finished_at, so the record read as never terminated."""
+    stamp = now()
+    mark_terminal(rec, "orphaned", orphan_noted_at=stamp, finished_at=stamp)
 
 
 def _timeout_killed(rec: dict, error: str) -> None:

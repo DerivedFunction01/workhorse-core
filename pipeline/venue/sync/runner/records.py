@@ -338,7 +338,18 @@ def register_terminal_hook(hook) -> None:
 
 def mark_terminal(rec: dict, state: str, **fields) -> None:
     """Move a launched run to a terminal state: record update,
-    save, and its exactly-one run-terminal outbox event."""
+    save, and its exactly-one run-terminal outbox event. The
+    transition stamps finished_at itself when neither the
+    call nor the record carries one — a terminal record
+    without a finish stamp reads as never terminated to
+    outcome-column consumers, and the orphan-class callers
+    (the sweep's orphan write, the daemon-orphan settle,
+    the dead-letter settle) carried none. A supplied face
+    or reading value always wins, as does a finish the
+    record already carries (the correction form's kept
+    stamp)."""
+    if not fields.get("finished_at") and not rec.get("finished_at"):
+        fields["finished_at"] = now()
     rec.update(state=state, **fields)
     save_record(rec)
     if emit_terminal_event(rec):
