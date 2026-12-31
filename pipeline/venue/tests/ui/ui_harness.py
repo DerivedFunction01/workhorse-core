@@ -41,6 +41,9 @@ class UiServer:
         ui_dir = root / "ui"
         ui_dir.mkdir(parents=True)
         shutil.copy(SERVER, ui_dir / "server.py")
+        # server.py loads the venue env home by location from
+        # the repo root beside ui/ — the copy plants it there.
+        shutil.copy(REPO / "env.py", root / "env.py")
         shutil.copy(REPO / "ui" / "stackdump.py", ui_dir / "stackdump.py")
         # The panel's own sibling seams load by location from
         # beside server.py — they ride the copy like stackdump.py.
