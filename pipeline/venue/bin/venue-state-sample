@@ -284,11 +284,21 @@ def _pass_target(target_id, target, repo, var_dir, mods, local_venue,
     # consumer (venue_classify.derive_state, reached
     # through venue_actuate.load_state and routecheck);
     # this pass's printed line carries the classification.
+    # The actuate decisions are taken at this same read
+    # (register V-6) and printed with the line; the derived
+    # face re-derives the identical stamp for the actuate
+    # pass, which executes it without re-deciding.
+    decisions_stamp = classify_mod.stamp_actuate_decisions(
+        state, sample, records_by_run_id, now_epoch=at_epoch
+    )
     return {
         "target": target_id,
         "state": state["state"],
         "interval_s": new_stamp["interval_s"],
         "next_read_at": new_stamp["next_read_at"],
+        "actuate_decisions": decisions_stamp["decisions"],
+        "actuate_suspended": decisions_stamp["suspended"],
+        "actuate_uncorroborated": decisions_stamp["uncorroborated"],
     }
 
 

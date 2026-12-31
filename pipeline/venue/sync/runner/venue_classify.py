@@ -427,6 +427,47 @@ def write_state(state: dict, var_dir) -> Path:
     return target
 
 
+def stamp_actuate_decisions(state, sample, records_by_run_id, *, now_epoch):
+    """The actuate-tier collapse (register V-6): the reap
+    decisions are taken at the sampler's own read, in the
+    same pass that took the samples — the corroborating
+    fresh face is this read itself (a wedged candidate's
+    root standing in the fresh table, or absent from it).
+    The decisions are stamped on the state face as
+    actuate_decisions; the actuate pass executes the stamp
+    and computes no decisions of its own. Returns the
+    stamp dict."""
+    from .venue_actuate import reap_decisions
+
+    faces = {}
+    for job in sample.get("jobs", []):
+        run_id = job.get("run_id")
+        if run_id is None:
+            continue
+        faces[run_id] = {
+            "root_pid_alive": bool(job.get("tree_alive")),
+            "run_dir_present": True,
+        }
+    for job in state.get("jobs", []):
+        run_id = job.get("run_id")
+        if run_id is not None and run_id not in faces:
+            faces[run_id] = {"root_pid_alive": None, "run_dir_present": False}
+    decisions, suspended, uncorroborated = reap_decisions(
+        state,
+        records_by_run_id,
+        now_epoch=now_epoch,
+        corroboration=faces,
+    )
+    stamp = {
+        "decisions": decisions,
+        "suspended": suspended,
+        "uncorroborated": uncorroborated,
+        "decided_at": sample.get("at"),
+    }
+    state["actuate_decisions"] = stamp
+    return stamp
+
+
 def derive_state(var_dir, venue, records_by_run_id=None):
     """The venue's state face, derived at read time
     (register V-3): the classifier run over the sample
@@ -478,4 +519,12 @@ def derive_state(var_dir, venue, records_by_run_id=None):
     if stamp is not None:
         state["read_interval_s"] = stamp.get("interval_s")
         state["next_read_at"] = stamp.get("next_read_at")
+    # The actuate decisions are taken here, at the read
+    # that produced the face — no later pass re-reads the
+    # samples to re-decide them.
+    from .foundation import epoch as _epoch
+
+    stamp_actuate_decisions(
+        state, sample, records_by_run_id, now_epoch=_epoch(sample.get("at"))
+    )
     return state

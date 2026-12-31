@@ -13,13 +13,14 @@ One pass per invocation — a cron in the sampler's family
 supplies the cadence. Each pass, per target — a local
 target or a Colab session (venue unification, W4: the
 actuator iterates both venue kinds) — read the venue's
-state file (var/venue-state-<target>.json, written by
-bin/venue-state-sample for the local targets, and by the
-lease reap pass for the Colab sessions), take the reap
-decisions the actuator leaf licenses from it
-(sync/runner/venue_actuate.py — a wedged verdict, or a
-live tree past its record's timeout), and execute each
-reap over the venue's own channel:
+state face (derived at read time from the sample store
+for the local targets — venue_actuate.load_state; the
+lease reap pass's state file for the Colab sessions),
+take the reap decisions stamped on that face at the
+sampler's own read (venue_classify.stamp_actuate_
+decisions — the actuate-tier collapse, register V-6:
+this pass executes decisions, it computes none), and
+execute each reap over the venue's own channel:
 
 - Local: one SSH exec whose payload sweeps the run's
   whole match (the root's tree, its process group, and
@@ -56,21 +57,22 @@ under a reap suspension (venue_actuate's declaration) is
 never reaped: the pass reports it reap-suspended with
 the reason it would have decided, and nothing settles —
 classification and sampling for the population continue
-unchanged; only the kill is held. A wedged decision on
-either venue additionally requires corroborating death
-evidence from a fresh face (venue_actuate's seam): the
-local pass takes one fresh sampler probe of the target
-when a wedged candidate stands — a candidate standing
+unchanged; only the kill is held. A wedged decision
+additionally required corroborating death evidence from
+a fresh face: that face is now the sampler's own read —
+the decision stamp carries the corroboration taken in
+the pass that sampled the venue (a candidate standing
 in the fresh table reads its root's liveness, one
-absent from it reads its run directory gone — and a
-candidate the seam withholds is reported
-reap-uncorroborated with how its face read, and nothing
-settles. An unread probe corroborates nothing.
+absent from it reads its run directory gone), and a
+candidate the seam withheld stands in the stamp's
+uncorroborated list and is reported reap-uncorroborated
+here, settling nothing.
 
-A state file that is absent or stale licenses nothing: the
-sampler's freshness is the actuator's licence, and a dark
-surface reaps nothing. Exit 1 is reserved for this tool's
-own defects; one JSON line per target goes to stdout.
+A face that is absent, stale, or carries no decision
+stamp licenses nothing: the sampler's freshness is the
+actuator's licence, and a dark surface reaps nothing.
+Exit 1 is reserved for this tool's own defects; one
+JSON line per target goes to stdout.
 
 The rebind ride (reaper self-healing plan): on a full
 pass, before the target loop, every standing Colab lease
@@ -103,7 +105,7 @@ _argv = _load.platform_argv()
 
 DECLARATION = {
     "name": "venue-state-actuate",
-    "summary": "Reap wedged and timed-out job trees on each venue — local targets and Colab sessions — from its state file, settling their records with the samples as evidence.",
+    "summary": "Execute the reap decisions stamped at the sampler's read on each venue — local targets and Colab sessions — settling their records with the samples as evidence.",
     "flags": {
         "target": {
             "takes_value": True,
@@ -126,7 +128,7 @@ DECLARATION = {
 # and an unread reap is a hold, never a settle.
 REAP_TIMEOUT_S = 90
 
-# The state file's freshness licence for acting at all:
+# The face's freshness licence for acting at all:
 # two sampler cycles plus slack. (The leaf's own freshness
 # bound governs the refusal/share legs; a reap acts on a
 # wedged verdict, which the sampler reached over two
@@ -282,67 +284,9 @@ def _hold_heartbeat(mods, decision, parsed):
     return True
 
 
-def _fresh_faces(mods, local_venue, repo, target, state, records_by_run_id,
-                 timeout_s=REAP_TIMEOUT_S):
-    """The corroboration faces for one target's wedged
-    candidates: one fresh probe of the venue — the
-    sampler's own payload, over the target's transport —
-    parsed into a face per candidate. A candidate standing
-    in the fresh table reads its root's liveness; a
-    candidate absent from it reads its run directory gone
-    (the probe lists only run dirs carrying their root.pid
-    stamp, so an absent candidate's tree no longer stands
-    as the sampler reads trees). No candidate, no probe;
-    an unread probe (transport down, timeout, a failed
-    exec) leaves every face absent, and an absent face
-    corroborates nothing — the decision seam withholds."""
-    candidates = []
-    for job in state.get("jobs", []):
-        run_id = job.get("run_id")
-        if (
-            run_id is None
-            or job.get("verdict") != "wedged"
-            or not job.get("tree_alive")
-        ):
-            continue
-        rec = records_by_run_id.get(run_id) or {}
-        if rec.get("state") in mods["records"].TERMINAL_STATES:
-            continue
-        candidates.append(run_id)
-    if not candidates:
-        return {}
-    if not local_venue.ensure_transport(target):
-        return {}
-    args = local_venue.ssh_args(repo, target)
-    args.append(mods["sample"].build_probe_command())
-    try:
-        proc = subprocess.run(
-            args, capture_output=True, text=True, timeout=timeout_s
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return {}
-    if proc.returncode != 0:
-        return {}
-    fresh = mods["sample"].parse_sample(
-        proc.stdout, state.get("venue") or "", mods["foundation"].now()
-    )
-    by_id = {job.get("run_id"): job for job in fresh.get("jobs", [])}
-    faces = {}
-    for run_id in candidates:
-        row = by_id.get(run_id)
-        if row is None:
-            faces[run_id] = {"root_pid_alive": None, "run_dir_present": False}
-        else:
-            faces[run_id] = {
-                "root_pid_alive": bool(row.get("tree_alive")),
-                "run_dir_present": True,
-            }
-    return faces
-
-
 def _pass_target(target_id, target, repo, var_dir, mods, local_venue,
                  deadline=None) -> dict:
-    """Act on one target's state file; returns the pass's
+    """Act on one target's stamped decisions; returns the pass's
     report line, raises on this tool's own defects, and
     clamps each exec's timeout to the deadline remainder."""
     actuate = mods["actuate"]
@@ -357,13 +301,19 @@ def _pass_target(target_id, target, repo, var_dir, mods, local_venue,
         run_id = job.get("run_id")
         if run_id is not None:
             records_by_run_id[run_id] = mods["records"].load_run_record(run_id) or {}
-    corroboration = _fresh_faces(
-        mods, local_venue, repo, target, state, records_by_run_id,
-        timeout_s=_exec_timeout(deadline),
-    )
-    decisions, suspended, uncorroborated = actuate.reap_decisions(
-        state, records_by_run_id, now_epoch=time.time(), corroboration=corroboration
-    )
+    # Actuate-tier collapse (register V-6): the decisions
+    # were taken at the sampler's own read and stand
+    # stamped on the face (venue_classify.stamp_actuate_
+    # decisions, served by the derived face). This pass
+    # executes the stamp — it takes no fresh probe and
+    # computes no decisions of its own. A face carrying
+    # no stamp licenses nothing here.
+    stamp = state.get("actuate_decisions")
+    if not isinstance(stamp, dict):
+        return {"target": target_id, "action": "no-stamped-decisions"}
+    decisions = stamp.get("decisions") or []
+    suspended = stamp.get("suspended") or []
+    uncorroborated = stamp.get("uncorroborated") or []
     results = []
     for entry in suspended:
         results.append(
