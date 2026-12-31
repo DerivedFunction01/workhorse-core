@@ -1,7 +1,7 @@
-"""Venue measure (platform supervision plan, Step 2): the family-concurrency facts and the plan-frontier comparison, computed from the venue's own records. Families come from the runner's runs store (pipeline/venue/results/runs, read-only): a run's family is its job's workstream stem, the job name minus the program's shared job prefix and minus trailing run-kind segments (the venue's job grammar: every job is named <workstream>-<kind>). A family counts at an instant on a run in flight or on evidence advancing within the contract's window; the registry's staffing contract supplies the window and the bands, and nothing here hardcodes a program.
-Runs attribute to a program by caller: a caller base (the part before an optional :lane suffix) belongs to the active program whose slug it names or whose slug stem it carries, so a specimen-lane caller and its lanes belong to the specimen program. A todo staffed only by a research delegate fires no venue runs, so it never enters the family count: the contract's delegate rule holds by construction.
-The frontier comparison reads each armed bundle's plan step blocks (the wb-step comments the plan grammar declares: todos, requires, est, fanout|serial) against the workbench's todo statuses: a step is frontier-eligible when every required todo is done and its own todos are not all done; the expected in-flight set is the eligible fanout steps' open todos, serial-declared steps are the named exceptions and never enter the expected set, and the actual set is the bundle's doing todos.
-Both facts collect on the slow loop into snapshots the staffing measure reads, in the same discipline as records/stamps: a failed read keeps the prior snapshot and clears nothing."""
+"""Venue measure: the family-concurrency and plan-frontier facts from the venue's own
+records, collected into snapshots the staffing measure reads (a failed read keeps the
+prior snapshot and clears nothing). Families come from the runs store; attribution is
+by caller; the frontier reads bundles' plan step blocks against todo statuses."""
 
 from __future__ import annotations
 
@@ -25,9 +25,9 @@ DONE_STATUSES = {"done"}
 # a contract's own window always wins.
 DEFAULT_EVIDENCE_WINDOW_MINUTES = 30
 
-# The venue's job grammar: the trailing segments of a job name that say what a run does, as opposed to
-# the workstream it works on. A segment also counts as a run kind when it is a single character, all
-# digits, or a kind carrying a variant suffix, one uppercase letter (gateC, reproE) or digits (diag2, price2).
+# Job grammar: trailing segments say what a run does, not the workstream. A segment also
+# counts as a run kind when it is a single character, all digits, or a kind with a
+# variant suffix: one uppercase letter (gateC, reproE) or digits (diag2, price2).
 RUN_KINDS = {
     "adjud",
     "anchor",
@@ -126,8 +126,9 @@ def caller_base(caller: str) -> str:
 
 
 def attribute_slug(caller: str, declarations: list) -> str | None:
-    """The active program a caller belongs to: the caller base names the program's slug outright, or carries its slug as a prefix, or carries the bare stem when the program's slug is that stem (specimen-lane to specimen; a hyphenated program claims its full slug, never the bare stem it shares with its siblings), or carries one of the stems the program declares in caller_stems for callers that do not ride the slug (specimen-cust to specimen-tenant, platform-caller to platform-repo).
-    Longest match wins; an ambiguous stem attributes to no one."""
+    """The caller base names the slug, carries it as a prefix, carries the bare stem
+    when the slug is it, or a caller_stems stem. A hyphenated program claims the full
+    slug only. Longest match wins; ambiguity attributes to no one."""
     base = caller_base(caller)
     if not base:
         return None
@@ -154,8 +155,9 @@ def attribute_slug(caller: str, declarations: list) -> str | None:
 
 
 def read_run_store(runs_dir: Path, now: datetime) -> list:
-    """The runs store's records inside the window, normalized: a run's end is its payload finish. A terminal event is the runner's declaration, not an end: a launch-lost record's terminal event lands long after the launch died, so it must never stand in for a finish; a record with no finish counts only while its evidence is fresh.
-    Its evidence stamp is the last evidence the collector saw, else its end, else its start. The store is read-only here: records are historical and immutable."""
+    """Records in the window: a run's end is its payload finish; a terminal event is the
+    runner's declaration, not an end (a launch-lost event lands long after the launch
+    died), so a record with no finish counts only while its evidence is fresh."""
     if not runs_dir.is_dir():
         return []
     cutoff = now - timedelta(hours=WINDOW_HOURS)
@@ -194,9 +196,9 @@ def read_run_store(runs_dir: Path, now: datetime) -> list:
                 "started_at": started,
                 "finished_at": finished,
                 "evidence_at": evidence,
-                # The terminal-unconsumed class's own fields: when the record entered its
-                # terminal state by event (the orphaned shape carries no payload finish),
-                # and the declared outputs the collector never recovered (the unpulled shape).
+                # The terminal-unconsumed class's own fields: when the record entered
+                # terminal state by event (the orphaned shape carries no payload
+                # finish), and the outputs the collector never recovered (unpulled).
                 "terminal_event_at": detached_records._parse_time(
                     record.get("terminal_event_at")
                 ),
@@ -226,8 +228,9 @@ def _in_flight(record: dict, now: datetime, window: timedelta) -> bool:
 
 
 def orphans_at(records: list, now: datetime, window_minutes: float) -> list:
-    """Records claiming work the records do not support: no payload finish and no longer in flight, the launch-lost shape (a launch that died while the runner still holds the record) and the stuck shape (a non-terminal record whose evidence stopped advancing). A record in flight on fresh evidence is not an orphan; a finished record is not one either.
-    A terminal record with no pulled outputs is deliberately NOT an orphan here: a job that declares no outputs pulls nothing, so the record alone cannot tell 'nothing to pull' from 'never pulled'; that class stays a coordinator act until the record carries the job's outputs declaration."""
+    """Orphans: no finish, no longer in flight: the launch-lost and stuck shapes
+    (stalled evidence). Unpulled terminal records are excluded: a no-output job pulls
+    nothing, so the record cannot tell 'nothing to pull' from 'never pulled'."""
     window = timedelta(minutes=window_minutes)
     out = []
     for record in records:
@@ -254,8 +257,9 @@ def orphans_at(records: list, now: datetime, window_minutes: float) -> list:
 
 
 def terminal_unconsumed_at(records: list, now: datetime) -> list:
-    """A program's terminal runs in the shapes the terminal-unconsumed class covers, the three specimens of the commission: failed, a payload finish in state failed (the clean specimen: prompt terminal record, zero consumption); orphaned, a record closed into state orphaned by its terminal event, carrying no payload finish, its terminal instant being the event, the hours before it being the orphan class's ground; unpulled, a record in state complete whose declared outputs were never recovered (missing_outputs non-empty), the deceptive specimen, a terminal state that reads complete while the substance is absent, and the derivable face of the orphan class's named residual, since this record carries the outputs declaration the residual waits on.
-    A clean complete run never enters; a non-terminal record is the orphan class's ground. Whether the owning program has consumed one is the records measure's evidence, not the record's: the collector's stamp on the record is the recording, and recording is not consumption."""
+    """Three shapes: failed (a finish in state failed), orphaned (closed by its terminal
+    event, no payload finish), unpulled (state complete, outputs never recovered:
+    missing_outputs non-empty). Clean completes never enter."""
     out = []
     for record in records:
         state = record.get("state")
@@ -292,9 +296,9 @@ def terminal_unconsumed_at(records: list, now: datetime) -> list:
 
 
 def families_at(records: list, now: datetime, window_minutes: float) -> dict:
-    """One program's family facts at an instant: the distinct families in flight with their sessions and run
-    counts, the per-session distribution, and the coordinator/child split (the coordinator base is the
-    program's modal caller base over the read window; runs under a lane suffix or another base are child work)."""
+    """Family facts at an instant: families in flight, the per-session distribution, and
+    the coordinator/child split (coordinator base: the program's modal caller base
+    over the read window; lane-suffixed or other-base runs are child work)."""
     window = timedelta(minutes=window_minutes)
     prefix = job_prefix([r["job"] for r in records])
     bases: dict[str, int] = {}
@@ -347,9 +351,9 @@ def collect(state: dict, settings: Settings, now: datetime) -> bool:
     runs_dir = settings.run_records_dir.parent / "runs"
     records = read_run_store(runs_dir, now)
     active = registry.active_declarations()
-    # The terminal-unconsumed class measures any program that declares it, including one whose
-    # declaration names no venue while its runs ride the venue under a declared caller stem (a tenant
-    # program), attribution is by caller either way, so those programs join the snapshot with terminal facts only.
+    # The terminal-unconsumed class measures any program, including one naming no venue
+    # whose runs ride the venue under a declared caller stem (a tenant program):
+    # attribution is by caller, so they join the snapshot with terminal facts only.
     terminal_slugs = {
         row["slug"]
         for row in active
@@ -396,9 +400,9 @@ _STEP_BLOCK_RE = re.compile(r"<!--\s*wb-step\b(.*?)-->", re.DOTALL)
 
 
 def parse_step_blocks(text: str) -> list:
-    """A plan's declared step blocks: the wb-step comments, one field per line, step, todos (|-separated), requires (|-separated prerequisite
-    todos, all of which must be done), est (the step's declared estimate, the machine form of its closing est: line, raw, None when the
-    block declares none, so the lane records carry the estimate half of the estimate-vs-actual pair), and exactly one of fanout / serial."""
+    """The wb-step comments, one field per line: step, todos (|-separated), requires
+    (|-separated prerequisites, all done), est (the declared estimate, raw, None when
+    the block declares none), and exactly one of fanout / serial."""
     steps = []
     for match in _STEP_BLOCK_RE.finditer(text or ""):
         fields: dict[str, str] = {}
@@ -428,9 +432,9 @@ def parse_step_blocks(text: str) -> list:
 
 
 def frontier_for(steps: list, statuses: dict, bundle_todos: set) -> dict:
-    """The frontier comparison for one bundle: the expected in-flight set (eligible fanout steps' open todos), the actual set
-    (the bundle's doing todos), the shortfall, and the serial exceptions the declaration names. `statuses` reads across the
-    served project, a step may require a todo a sibling bundle minted, while the actual set counts only this bundle's todos."""
+    """One bundle's frontier: the expected set (fanout steps' open todos), the actual
+    set (its doing todos), the serial exceptions. `statuses` spans the project: a
+    step may require a sibling's todo; the actual set counts only this bundle's."""
     expected: list[str] = []
     serial_excluded: list[str] = []
     for step in steps:
@@ -482,9 +486,9 @@ def _read_plan(state: dict, programme: dict | None, rel: str) -> str | None:
 
 
 def collect_frontier(state: dict, settings: Settings, now: datetime) -> bool:
-    """Snapshot the frontier comparison for every armed bundle: the bundle's todos and statuses from the
-    workbench surface (whichever served project carries the bundle), its plan's step blocks read from the
-    owning repo, compared. Bundles whose plan cannot be read carry the error, never an invented frontier."""
+    """Collect the frontier for every armed bundle: todos and statuses from the carrying
+    served project, the plan's step blocks from the owning repo, compared. A bundle
+    whose plan cannot be read carries the error, never an invented frontier."""
     armed = state.get("armed_rows") or []
     bundles: dict[str, list] = {}
     for entry in armed:

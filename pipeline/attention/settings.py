@@ -59,9 +59,9 @@ def update(mapping_):
 
 
 def _scheduler_port() -> int | None:
-    """The scheduler surface's port: the SCHEDULER_PORT override when set, else the scheduling live
-    config's port (the one source of truth, the same config the serve binds). None when neither yields
-    a port: the bridge URL then stands unresolved and its consumer refuses named, never dials a guessed port."""
+    """Scheduler port: the SCHEDULER_PORT override when set, else the live config's (the
+    config the serve binds). None when neither yields a port: the bridge URL stands
+    unresolved and its consumer refuses named, and never dials a guessed port."""
     env_port = os.environ.get("SCHEDULER_PORT")
     if env_port:
         try:

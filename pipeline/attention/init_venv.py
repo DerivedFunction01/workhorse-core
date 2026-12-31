@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Create this package's virtualenv and install its pinned toolchain: a thin config caller over the pipeline gate's one venv bootstrap (pipeline/gate/venvbuild.py, plan section 4.16). The venv lives at var/venv under the package root, the original owner-attention repo's location: that repo's gate ran every leg under var/venv and refused (exit 2, with this script as the instruction) when it was missing.
-The config is this package's form of the shared builder: a CPython 3 venv built by uv, with the fallback the original carried (when uv is absent, build with python3 -m venv and pip instead of failing; venvbuild's attention form).
-The one pinned dependency (requirements.txt) is ruff, the tool the package's declared ruff legs run; the package's code and suite are stdlib-only. Usage: python3 init_venv.py [--recreate]"""
+"""Create this package's virtualenv: a thin caller over the gate's venv bootstrap
+(pipeline/gate/venvbuild.py). The venv lives at var/venv. CPython 3, built by uv,
+falling back to python3 -m venv and pip when uv is absent. The one pinned dependency
+is ruff; code and suite are stdlib-only. Usage: python3 init_venv.py [--recreate]"""
 
 import importlib.util
 import sys

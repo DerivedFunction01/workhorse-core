@@ -147,8 +147,8 @@ def _armed_rows(state, now) -> list:
 
 def _worktree_rows(state, now, wb_topics=None) -> list:
     """The two derived checks on worktree presence: work that reads done in the
-    workbench while trees stand unlanded, and a standing tree with no arm and no
-    done work, unarmed. A standing tree is unfinished work whatever any earlier claim said."""
+    workbench while trees stand unlanded, and a standing tree with no arm and no done
+    work, unarmed. A standing tree is unfinished work whatever was claimed."""
     snapshot = state.get("worktree_snapshot") or {}
     if not snapshot:
         return []

@@ -56,9 +56,9 @@ class ApiError(AttentionError):
 
 
 class EmptyAnswer(AttentionError):
-    """The surface answered 2xx without a JSON body (diagnosis of record: the serving process dying
-    mid-response leaves exactly this shape, a status line and no body). The call's landing is
-    UNKNOWN: it may or may not have been recorded, and the caller decides what is safe to repeat."""
+    """The surface answered 2xx without a JSON body (the serving process dying
+    mid-response leaves exactly this shape). The call's landing is UNKNOWN: it may or
+    may not have been recorded, and the caller decides what is safe to repeat."""
 
 
 def caller_name() -> str:

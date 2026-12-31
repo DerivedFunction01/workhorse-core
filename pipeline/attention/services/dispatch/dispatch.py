@@ -1,7 +1,7 @@
-"""The send record's read form (spec §1.12). Attention fold A2 retired the dispatch lifecycle: no
-consumer claims a send, no ack records a delivery, and nothing mints a send any more, the store
-carries no sends, and the historical ledger is archived. What remains is the read form over a send
-record, its dispatch state and the view the digest's sends section serves, for the records history still names."""
+"""The send record's read form. The dispatch lifecycle is retired: nothing mints a send
+any more, no consumer claims one, no ack records a delivery; the store carries no
+sends and the historical ledger is archived. What remains is the read form: a send
+record's dispatch state and the view the digest's sends section serves."""
 
 from __future__ import annotations
 

@@ -1,6 +1,7 @@
-"""Basis detectors (the decision-staleness plan, Step 2): has the state a waiting record's ask was about moved since the ask was surfaced? Each detector is a pure reader over injected facts, a facts-provider dict, so every verdict is fixture-testable without the live store, the live workspace, or live threads. A detector returns (stale, evidence) or None: None is cannot-decide (its port is absent or the record does not carry what it probes), never a guess, and the age cap governs a record no detector can probe.
-basis_for composes the detectors in the plan's reliability order (fact-hash drift, handler moved, plan sentinel, push facts, source standing): the first stale verdict wins; when none is stale, the first probed-live verdict is the answer; when no detector could probe, None. The verdict tuple is the detector layer's shape; the domain evaluation (domain/attention.stale_state) takes the same verdict as a {'stale', 'evidence'} dict, and the tick wiring (Step 3) adapts between the two.
-Facts ports (every key optional): wait_facts, {wait_id: the wait's fact fields as currently read at the source}; handler_status, {handle: {'status_code': ...}}, the handler thread's current status record; terminal_codes, the status registry's terminal codes; plans_root, the .plans root plan_sentinel reads; push_facts, {item_id: a facts.measure result}; source_records, {id: record} for source standing."""
+"""Basis detectors: has the state a record's ask was about moved? Pure readers over
+injected facts. Detectors return (stale, evidence) or None, cannot-decide, never a
+guess; unprobable records fall to the age cap. basis_for composes them in reliability
+order: first stale wins, else first probed-live, else None."""
 
 from __future__ import annotations
 

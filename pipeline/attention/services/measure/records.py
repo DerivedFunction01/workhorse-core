@@ -1,7 +1,7 @@
-"""Lane record locations: a program declares where its lanes keep their run-log records; their
-conforming progress-checkpoint lines are lane evidence alongside the posts, snapshotted for
-the measure on the slow loop. The goal store is collected beside them: its owner-waiting
-declarations are the record source for owner-waiting rows once the status-code transport is gone."""
+"""Lane record locations: a program declares where its lanes keep their run-log records;
+their conforming progress-checkpoint lines are lane evidence, snapshotted for the
+measure on the slow loop. The goal store is collected beside them: its owner-waiting
+declarations are the record source for owner-waiting rows."""
 
 from __future__ import annotations
 
@@ -37,9 +37,9 @@ RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9\-]*?-\d{8}T\d{6}Z(?:-\d+)?")
 TERMINAL_TOKENS = re.compile(
     r"fail|terminal|exit|verdict|dispos|abandon|collect|orphan", re.IGNORECASE
 )
-# The words that make a checkpoint line a completion claim about a build: the unlanded class measures the claim against
-# main's ancestry, never against the claim's own word, a line claiming "landed" for a commit main does not carry is the
-# sharpest specimen. A gate FIRE claims nothing; a gate verdict (pass / complete / green) claims the build it gated.
+# The words that make a checkpoint line a completion claim: the unlanded class measures
+# the claim against main's ancestry, never the claim's own word. A gate FIRE claims
+# nothing; a gate verdict (pass / complete / green) claims the build it gated.
 COMPLETION_TOKENS = re.compile(
     r"complet|built|landed|gate[ -](pass|complete|green)|\bPASS\b", re.IGNORECASE
 )
@@ -51,9 +51,9 @@ TAIL_BYTES = 65536
 
 
 def _parse_stamp(text) -> datetime | None:
-    """Parse one stamp in either of the state's two shapes: the text a record file carries, and the datetime the store's decoder
-    restores a persisted stamp to on load. A prior snapshot's entries arrive in the second shape; a parser that only takes
-    text dies on them (the capacity-freeze specimen: this parser, fed a decoded prior claim, raised TypeError inside the pass)."""
+    """Parse one stamp in the state's two shapes: the text a record file carries, and
+    the datetime the decoder restores a persisted stamp to on load. A prior
+    snapshot's entries arrive in the second shape; a text-only parser dies on them."""
     if isinstance(text, datetime):
         return text if text.tzinfo else text.replace(tzinfo=UTC)
     if not isinstance(text, str):
@@ -121,9 +121,9 @@ def collect(state: dict, now: datetime) -> bool:
 
 
 def cited_terminal_runs(text: str) -> set:
-    """The run ids one program record cites in their terminal state: a run id on a line that also carries a
-    terminal token. A citation of a launch (the id alone, or beside start/fire words) is not consumption, the
-    gap this class answers is a terminal state recorded by the runner and never registered by the owning program."""
+    """Run ids a program record cites in terminal state: a run id on a line carrying a
+    terminal token. A launch citation is not consumption: the gap is a terminal state
+    the runner recorded and the program never registered."""
     found = set()
     for line in (text or "").splitlines():
         if not TERMINAL_TOKENS.search(line):
@@ -144,8 +144,9 @@ def _tail_text(path: Path) -> str:
 
 
 def collect_consumption(state: dict, settings: Settings, now: datetime) -> bool:
-    """Snapshot, per declared program, the terminal runs its own records have consumed: run ids cited in a terminal state across the program's workbench todo titles and bodies and its declared record-location files. The runner's own records are never a source here: the collector's stamp is the recording, and recording is not consumption.
-    A project the workbench cannot serve keeps its prior citations (the fresh set is unioned over the prior, never shrunk by a failed read); the same discipline as the stamp snapshot."""
+    """Snapshot the terminal runs each program's records consumed (ids cited terminal
+    across its todos and record files). The runner's records are never a source:
+    recording is not consumption. Unservable projects keep prior citations."""
     snapshot = state.setdefault("consumption_snapshot", {})
     changed = False
     for programme in programmes.active_declarations(state):
@@ -174,9 +175,9 @@ def collect_consumption(state: dict, settings: Settings, now: datetime) -> bool:
 
 
 def claimed_builds(text: str) -> list:
-    """The completion claims one program record makes: a progress-checkpoint line carrying a completion token and naming a
-    commit. The claim's instant is the line's own checkpoint stamp, the interval runs from the claim, not from the build. A
-    checkpoint line with no completion token, or a completion word with no commit named, claims nothing this class can measure."""
+    """Completion claims: a checkpoint line with a completion token naming a commit. The
+    claim's instant is the line's checkpoint stamp; the interval runs from the claim,
+    not the build. A line with no token, or no commit, claims nothing."""
     found = []
     for line in (text or "").splitlines():
         match = CHECKPOINT.search(line)
@@ -247,8 +248,9 @@ def _note_claim(claims: dict, claim) -> None:
 
 
 def collect_unlanded(state: dict, settings: Settings, now: datetime) -> bool:
-    """Snapshot, per declared program, the builds its own records claim complete, each measured against main: the unlanded class's facts. The claim is the program's checkpoint word; the landed flag is git ancestry at collect time, so a row clears on the landing itself, never on a later checkpoint's say-so. The earliest claim of a commit starts its clock.
-    A program whose workbench read fails keeps its prior claims (the consumption collector's discipline); a claim whose repo cannot be derived stays unmeasured."""
+    """Snapshot claimed-complete builds against main. Landed is git ancestry at collect
+    time: a row clears on the landing itself, never on a later checkpoint's say-so.
+    The earliest claim starts the clock. A failed read keeps prior claims."""
     snapshot = state.setdefault("unlanded_snapshot", {})
     changed = False
     for programme in programmes.active_declarations(state):
@@ -331,8 +333,8 @@ def _goals_file() -> Path:
 
 def collect_goals(state: dict, now: datetime) -> bool:
     """Snapshot the goal store's owner-waiting declarations per program, from each goal
-    record's latest post, the declaration is sticky in the store until an explicit
-    null clears it. A missing store file is honest absence: no declarations, not an error."""
+    record's latest post: the declaration is sticky until an explicit null clears it.
+    A missing store file is honest absence: no declarations, not an error."""
     snapshot: dict = {}
     try:
         store = json.loads(_goals_file().read_text())

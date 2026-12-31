@@ -291,9 +291,9 @@ def apply_item_action(
         )
         if prior is not None:
             return item
-    # Repeat-tap dedupe (attention fold, step 3): an identical owner action, same item, verb, note, and picked set, inside a
-    # short window is one act, however many times the surface re-sends it. The Meta Power Plan shape (9 taps in ~30 s on an
-    # item that would not disappear) records one owner_action, not nine; a changed pick is a different act and always lands.
+    # Repeat-tap dedupe: an identical owner action (same item, verb, note, picked set)
+    # inside a short window is one act, however often the surface re-sends it. A changed
+    # pick is a different act and always lands.
     note_probe = payload.get("note") or ""
     picks_probe = set(_payload_picks(payload))
     for entry in state.get("owner_actions", []):
@@ -345,9 +345,9 @@ def apply_item_action(
     option_id = payload.get("option_id")
     picks: list = []
     if verb in ("pick", "rule_it"):
-        # Options shape v2: validation is by the item's mode. The recorded picked set is ordered as the
-        # item declares its options (deterministic, not payload order); the legacy singular option_id
-        # is kept in sync as the pick when the pick is a single id, and None when several are picked.
+        # Options v2: validation is by the item's mode. The picked set is ordered as the
+        # item declares its options (deterministic, not payload order); the legacy
+        # option_id mirrors a single-id pick, None when several.
         options = item.get("options") or []
         known = {o["id"] for o in options}
         raw_picks = _payload_picks(payload)

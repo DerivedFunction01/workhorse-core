@@ -158,9 +158,9 @@ def _unavailable(
 
 
 def _scope_topics(state: dict) -> dict:
-    """Topics with live work, keyed by program slug: armed entries grouped under their program. A lane's record is its latest checkpoint stamp (or
-    its arming time before its first stamp) and its workbench project, the post's refs, re-homed to the armed row. The lane handle is the
-    program's coordinator handle: an armed row names its todo, never a posting lane. A program with no armed entries has no live work and is out of scope."""
+    """Topics with live work, keyed by slug. A lane's record is its latest stamp (or
+    arming time before its first). The lane handle is the coordinator handle: an
+    armed row names its todo, never a posting lane. No armed entries, out of scope."""
     topics: dict[str, list] = {}
     stamps = state.get("stamp_snapshot") or {}
     for programme in programmes.active_declarations(state):
@@ -183,8 +183,8 @@ def _scope_topics(state: dict) -> dict:
 
 def _attribute(caller: str, topics: dict, lanes_by_topic: dict) -> str | None:
     """The topic a run caller belongs to: the caller's base names the program's slug
-    outright, carries its slug stem, or names one of its lanes, the venue layer's
-    rule, so the two measures attribute the same runs to the same topics. Longest wins."""
+    outright, carries its slug stem, or names one of its lanes (the venue layer's
+    rule, so both measures attribute the same runs alike). Longest wins."""
     bare = caller.lstrip("@").lower()
     if not bare:
         return None

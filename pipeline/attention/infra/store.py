@@ -1,6 +1,7 @@
-"""The store seam: services depend on this interface only. State is one JSON-shaped dict, the product's local-durable store (section 1.4): handlers, items, presence, waits, rules, log.
-The file-backed store is this package's migrated AttentionStateStore (contract 01's annex; re-homed here from the registry package at commission 12): the pinned store's load/save protocol, seed backfill, and datetime decode carried whole at S7, with saves riding the unified writer (contract 15).
-This module keeps the pinned seam's names (Store, MemoryStore, JsonFileStore, empty_state, backfill) over that store, so the services and the shell speak exactly the vocabulary they were written against."""
+"""The store seam: services depend on this only. State is one JSON-shaped dict:
+handlers, items, presence, waits, rules, log. The file-backed store is the migrated
+AttentionStateStore; saves ride the unified writer (contract 15). This module keeps
+the seam's names (Store, MemoryStore, JsonFileStore, empty_state, backfill) over it."""
 
 from __future__ import annotations
 

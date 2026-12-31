@@ -14,8 +14,9 @@ from .staffing_common import _as_dt, _row
 
 
 def _overdue_rows(state: dict, now: datetime) -> list:
-    """The plan-step overdue class, from the plan snapshot: a step standing open past its own estimate, the elapsed time measured from the plan's adoption stamp the record carries. The row names the plan, the step, the estimate, and the overrun, and serves estimate against actual in the lane pair's form: expected_minutes against elapsed_minutes, with the overrun derived.
-    A step with no measurable estimate raises nothing (the missing estimate is the starter lint's gate finding), a closed step raises nothing, and a step not yet past its estimate raises nothing. Owner-only steps raise the same row flagged owner_only: they stand in the served view the digest embeds and never steer a coordinator. Gated on the program declaring the stall class."""
+    """The plan-step overdue class: a step open past its own estimate, elapsed from the
+    adoption stamp. Owner-only steps raise the same row flagged owner_only and never
+    steer a coordinator. Gated on the program declaring the stall class."""
     snapshot = state.get("plan_snapshot") or {}
     if not snapshot:
         return []

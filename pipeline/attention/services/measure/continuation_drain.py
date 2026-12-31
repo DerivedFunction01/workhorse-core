@@ -12,8 +12,9 @@ from attention.infra import wb_client
 from attention.services import programmes
 from attention.services.measure import registry
 
-# Drain (supervision plan Step 4): a program whose bundle's todos are all terminal with nothing doing is drained; on the transition the workbench raises the program's registry tail set as fresh todos on the bundle and archives its standing worktrees down to two, through the existing archive/trim lifecycle. The computation and both acts live workbench-side (lib/drain, behind POST /api/projects/<slug>/drain); this leg only hands over the declarations and reports that a drain fired. The detector never writes a lane's progress checkpoint: checkpoints stay the lane's act.
-# Registry seam: the declaration fields below are what Step 4 reads from a program row. The Step 1 supervision registry has landed: its accessor is the tail set's one binding (the registry is the tail's home), and the store row's own field is the fallback for a program the registry does not declare. The bundle-link and tree-scope fields stay store picks: the registry carries no worktree roots by design.
+# Drain: a program with all bundle todos terminal and nothing doing is drained; the
+# workbench raises its tail set as todos and archives worktrees to two, acts
+# workbench-side. This leg hands over declarations only and never writes a checkpoint.
 
 # A drain pass can archive trees and drain the trim's
 # origin-deletion queue; it gets a longer leash than a

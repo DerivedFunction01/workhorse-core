@@ -1,5 +1,7 @@
-"""Path resolver for the attention package: every root derivation lives here (the tree's paths discipline), and every other module names what it consumes from here.
-The package sits at pipeline/attention inside the mega repo. Its runtime home is the registry package's var directory: the migrated store, the armed rows, and the connector token and caller record all live there in the consolidated tree (the surface's state stayed with the registry package at S7; this package is its serving and service layer)."""
+"""Path resolver for the attention package: every root derivation lives here, and every
+other module names what it consumes from here. The package sits at
+pipeline/attention; its runtime home is the registry package's var directory: the
+migrated store, the armed rows, and the connector token and caller record live there."""
 
 from pathlib import Path
 
@@ -14,9 +16,9 @@ WORKSPACE_ROOT = REPO_ROOT.parent
 ATTENTION_HOME = PIPELINE_ROOT / "registry"
 PLATFORM_SERVING = PIPELINE_ROOT / "platform" / "serving.py"
 
-# The attention state store's own apparatus (infra/ attstore.py, re-homed from the
-# registry package at commission 12): its seed data at this package's root, and the
-# platform writer its saves ride, the by-path seam (contract 15) every store in the tree shares.
+# The attention state store's own apparatus (infra/attstore.py): its seed data at this
+# package's root, and the platform writer its saves ride, the by-path seam (contract 15)
+# every store in the tree shares.
 SEEDS = PACKAGE_ROOT / "attstore_seeds.json"
 PLATFORM_WRITER = PIPELINE_ROOT / "platform" / "writer.py"
 

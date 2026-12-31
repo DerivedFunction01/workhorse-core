@@ -1,7 +1,7 @@
-"""The freshness writer: the reconciler's composed per-handler verdict records (the handler-freshness plan, step
-1), its own module because the write is a distinct seam from the registry writes in writes.py: one writer
-composes nothing and interprets nothing, it validates the record against the freshness registry's vocabularies
-and stores it verbatim under handler_freshness; the serve derives labels and staleness from the stored record."""
+"""Freshness writer: the reconciler's per-handler verdict records, its own module (a
+distinct seam from writes.py's registry writes): it composes and interprets nothing,
+validates against the freshness registry's vocabularies and stores verbatim under
+handler_freshness; the serve derives labels and staleness from it."""
 
 from __future__ import annotations
 

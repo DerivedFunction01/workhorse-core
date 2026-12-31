@@ -405,8 +405,9 @@ _EVIDENCE_KIND_LABELS = {"posting": "Posting", "run": "Run"}
 
 
 def freshness_view(state: dict, handler: dict, now: datetime | None = None) -> dict:
-    """One handler's served freshness record (the handler-freshness plan): the reconciler's composed verdict, its labels resolved from the registry, and the serve-time derivations: a verdict older than the registry's stale window renders stale (the composed verdict stays on the record beside it), and every age the surface shows is composed here.
-    A handler with no record serves unresolvable, never current: an unwritten verdict is an unknown, and the surface renders it as one."""
+    """A handler's freshness record: the composed verdict, labels from the registry,
+    derivations at serve time (a verdict past the stale window renders stale; every
+    age shown composed here). No record serves unresolvable, never current."""
     registry = dom.freshness_registry(state)
     handle = handler["handle"]
     record = (state.get("handler_freshness") or {}).get(handle)

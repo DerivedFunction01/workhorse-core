@@ -97,8 +97,8 @@ def _blocked_todos(state: dict) -> list:
 
 def _phantom_rows(state: dict, now: datetime) -> list:
     """§1.11 (i): an uncited owner-instruction claim in a blocked todo's body is a
-    defect addressed to main, priced with its frozen duration; a cited claim is a
-    state. The frozen clock runs from the body's latest checkpoint, the lane's last act."""
+    defect to main, priced with its frozen duration; a cited claim is a state. The
+    frozen clock runs from the body's latest checkpoint, the lane's last act."""
     rows = []
     for programme, todo in _blocked_todos(state):
         body = todo.get("body") or ""
@@ -136,9 +136,9 @@ def _phantom_rows(state: dict, now: datetime) -> list:
 
 
 def _blocked_rows(state: dict, now: datetime, cadence_of, skip: set) -> list:
-    """Blocked is a supervised state (§1.11 (i) addenda): no stated basis, or a cited
-    basis main has not stamped past one check cycle, is a row. `skip` holds the
-    phantom rows' keys, a claim the phantom row already carries is not reported twice."""
+    """Blocked is a supervised state: no stated basis, or a cited basis main has not
+    stamped past one check cycle, is a row. `skip` holds the phantom rows' keys; a
+    claim the phantom row already carries is not reported twice."""
     stamped = {v["handle"] for v in state.get("verifications", [])}
     rows = []
     for programme, todo in _blocked_todos(state):

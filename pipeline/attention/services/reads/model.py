@@ -1,5 +1,7 @@
-"""The model builders: one function per API section. Every derivation and label is made here, display-ready; presence filters here, server-side (API.md principles 2 to 4).
-The implementation is split by builder family: labels (the label registries and read helpers), verbs (the verb derivation and staleness), items (the item view and the open-item sets), and sections (the per-section builders). This module re-exports the whole surface, so existing imports of attention.services.reads.model are unchanged."""
+"""The model builders: one function per API section. Every derivation and label is made
+here, display-ready; presence filters here, server-side. Split by builder family:
+labels, verbs, items, sections. This module re-exports the whole surface, so existing
+imports are unchanged."""
 
 from __future__ import annotations
 

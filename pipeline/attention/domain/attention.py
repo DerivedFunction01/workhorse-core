@@ -1,6 +1,6 @@
-"""Pure domain rules for owner-attention (spec/backend/02-domain). Plain dicts in, plain values out; labels live in services.
-The implementation is split along its seams: catalogs (the shipped registries and staleness), fields_templates (fields and post templates), rules (the rule set and the verb vocabulary), logic (the condition grammar and the decision engine), and stop_verdict (the stop classifier over the catalogs' enumeration).
-This module re-exports the whole surface, so existing imports of attention.domain.attention are unchanged."""
+"""Pure domain rules for owner-attention. Plain dicts in, plain values out; labels live
+in services. Split along its seams: catalogs, fields_templates, rules, logic, and
+stop_verdict. This module re-exports the whole surface."""
 
 from __future__ import annotations
 

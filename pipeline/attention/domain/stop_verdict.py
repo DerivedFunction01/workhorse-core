@@ -1,7 +1,7 @@
-"""Stop verdicts (the stopped-lane plan, Step 3): the pure classifier over one declared stop, homed beside the register it reads (domain/catalogs.py's wait-class enumeration). A stop is posted as a structured line in the lane's status record: stop: {'reason': '<id>', 'since': '<ISO>', 'ref': {'kind': 'plan|goal|todo', 'id': '<id>'} | null, 'citation': {'chat': '<chat-id>', 'at': '<ISO>'} | null}.
-The verdict is a value (actuate, with the row's disposition; owner_item; void; standing; refused; residue; unrecognized) composed from the parsed line, the register, and two injected readers, so the module stays pure and pinnable: approval_state(kind, ref_id) -> bool | None gives the referenced artifact's recorded approval (True approved, False recorded unapproved, None no record), and owner_traffic(probe) -> bool reports held owner traffic ({'chat': ..., 'at': ...} asks whether the owner's cited message is held; {'act': <class>} asks whether a named hard-stop act exists).
-The specimen requirements are the module's law, not commentary. The state string parses by exact match against the canonical vocabulary: a near-miss reads unrecognized, never owner-block, and absence of a signal never reads as one either.
-An owner-block claim verdicts only through the verification read: the claiming lane's own records are not an input this module accepts, by construction, so a claim can never verify itself; the default verdict is false, and an uncited or unverifiable claim is void. A stated cause naming a hard-stop class refuses before any class match is attempted."""
+"""Stop verdicts: the pure classifier over a declared stop. State parses exactly: a
+near-miss reads unrecognized, never owner-block, nor does an absent signal. An
+owner-block claim verdicts only through the verification read, never its own records;
+uncited or unverifiable, it is void. A hard-stop cause refuses first."""
 
 from __future__ import annotations
 
@@ -76,9 +76,9 @@ def _citation_ok(citation) -> bool:
 
 
 def parse_stop_line(text):
-    """The status record's stop line, parsed strictly. Returns the normalized stop dict, None when the record posts no
-    stop line, or MALFORMED when a line was posted but is not the posting form (unparseable JSON, an unknown key, a
-    wrong shape). A stop dict carries reason (a register id, or None for the unreasoned form), since, ref, citation."""
+    """The stop line, parsed strictly: the normalized stop dict, None when no stop line
+    is posted, or MALFORMED when a posted line is not the posting form (bad JSON,
+    unknown key, wrong shape). The dict carries reason, since, ref, citation."""
     if not isinstance(text, str):
         return MALFORMED
     lines = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("stop:")]
@@ -160,9 +160,9 @@ def verdict(
     approval_state=None,
     owner_traffic=None,
 ) -> dict:
-    """The verdict over one declared stop. state is the status record's state string (or None);
-    stop is parse_stop_line's output over the record; cause is the record's stated-cause text
-    (or None). The claiming lane's records are not a parameter: no verdict here can rest on them."""
+    """The verdict over one stop. state is the record's state string (or None); stop is
+    parse_stop_line's output; cause is the record's stated-cause text (or None). The
+    claiming lane's records are not a parameter: no verdict can rest on them."""
     if stop is MALFORMED:
         return _result(
             UNRECOGNIZED, detail="stop line does not parse to the posting form"

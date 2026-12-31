@@ -1,5 +1,7 @@
-"""Landing-record aggregates for the supervision measure: gates-per-landing and phase wall clock, read from the landing records the landing act writes (pipeline/venue/results/landings, written by pipeline/venue/bin/land-record).
-Served as the staffing payload's landings section: counts and prices over the window, medians per phase. Honest absence: with no records in the window the section carries the count 0 and null prices; it never fabricates a ratio from no landings."""
+"""Landing aggregates: gates-per-landing and phase wall clock, from the landing records
+(pipeline/venue/results/landings, via pipeline/venue/bin/land-record). Served as the
+landings section: counts and prices over the window, medians per phase. Honest
+absence: an empty window carries count 0 and null prices, never a fabricated ratio."""
 
 from __future__ import annotations
 

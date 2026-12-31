@@ -156,9 +156,9 @@ def digest_window_tz(state: dict):
 
 
 def digest_windows(state: dict, settings: Settings) -> list:
-    """The digest windows in force (AC-8): the configured times minus any the owner switched off on state (digest_prefs,
-    the digest page's and the shell Settings row's write). One home: the digest's next_at, the glance clock, and the
-    snooze "next digest" time all read windows through here, so a disabled window disappears from every surface at once."""
+    """Windows in force: configured times minus owner-disabled ones (digest_prefs). One
+    home: the digest's next_at, the glance clock, the snooze next-digest time read
+    here, so a disabled window disappears from every surface at once."""
     prefs = (state.get("digest_prefs") or {}).get("windows") or {}
     return [t for t in digest_window_times(state, settings) if prefs.get(t, True)]
 
@@ -171,9 +171,9 @@ def digest_include(state: dict) -> dict:
 
 
 def handler_presentation(handler: dict) -> dict:
-    """A handler's presentation pair, defaulted at read (AC-12): registration writes color_slot/icon with the defaults below (writes.register_handler),
-    but a record that reaches state without passing registration, a hand-edited or partially migrated store, must not KeyError the reads that serve it
-    (item views, the glance dots, the registries list). This is the one home for the read-side defaults; they mirror the registration defaults exactly."""
+    """Presentation pair, defaulted at read: registration writes the pair; a record that
+    bypassed registration (hand-edited, partially migrated) must not KeyError reads.
+    The one home for these defaults, mirroring registration's exactly."""
     return {
         "color_slot": handler.get("color_slot", 1),
         "icon": handler.get("icon", "dot"),
@@ -209,9 +209,9 @@ def _presence_window(state: dict):
 
 
 def _evaluation(state: dict, now: datetime):
-    """(mode, basis, until, expires_at, expectation) , the one presence evaluation
-    (domain.presence): a standing declaration wins; where none stands, the schedule decides,
-    and no part of a lapsed declaration, its stale expiry, the expectation it carried, keeps serving."""
+    """(mode, basis, until, expires_at, expectation): the presence evaluation: a
+    standing declaration wins; where none stands, the schedule decides, and no part
+    of a lapsed declaration keeps serving."""
     presence = state["presence"]
     window = _presence_window(state)
     expiry = dom.declaration_expiry(

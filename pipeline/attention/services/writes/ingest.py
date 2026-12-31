@@ -71,9 +71,9 @@ def _routing_problem(value) -> str:
 
 
 def _options(payload: dict, errors: list) -> list:
-    """Poster-attached choices (§1.13): [{id, label, effect}], served verbatim; a decision post without them is a
-    defective post and is refused (D-A2). The effect, what picking the option dispatches, is optional at post time
-    and defaults to the verdict-send statement (the label the pick's send names), so posts that predate the field stay valid."""
+    """Poster choices: [{id, label, effect}], served verbatim; a decision post without
+    them is defective and refused. effect, what a pick dispatches, is optional and
+    defaults to the verdict-send statement, so posts predating the field stay valid."""
     raw = payload.get("options")
     if raw is None:
         if payload.get("kind") == "decision":
@@ -237,9 +237,9 @@ def _owner_tail(state: dict, entry: dict) -> bool:
 
 
 def promote_tail_items(state: dict, now: datetime) -> bool:
-    """RETIRED (attention fold): the tick no longer calls this, handler-status tails are a frozen legacy source, and items copied from wb-owned records
-    are not minted here anymore (wb is the record of truth; the fold backfill settled the standing copies). Kept for its clearing leg's pins. Was:
-    owner-waiting status tail entries become queue items, so the queue and the counts read the same store the digest reads; a dropped entry clears its item."""
+    """RETIRED (attention fold): the tick no longer calls this; handler-status tails are
+    frozen legacy, and wb-owned records are not copied here (wb is the record of
+    truth; the backfill settled them). Kept for its clearing leg's pins."""
     changed = False
     live: set = set()
     for handle, record in state.get("handler_status", {}).items():
@@ -319,8 +319,9 @@ def _ping_since(ping: dict, now: datetime) -> datetime:
 
 
 def ingest_report_pings(state: dict, pings: list, now: datetime) -> bool:
-    """RETIRED (attention fold): the tick no longer calls this, since scheduler report pings are the scheduler's own record, and attention items copied from them are not minted here anymore (the fold backfill settled the standing copies). Kept for its clearing leg's pins.
-    Was: scheduler report-class pings become agent-clearable items on the workhorse handle, keyed by ping id (S-5): a ping still pending keeps its item open (its title refreshes as the ping coalesces new output); a ping that leaves the pending set, acked or voided at the source, clears its item. The caller fetches; a failed fetch never reaches here, so an unreachable scheduler clears nothing."""
+    """RETIRED (attention fold): the tick no longer calls it: scheduler report pings are
+    the scheduler's own record; items copied from them are not minted here (the
+    backfill settled the standing copies). Kept for its clearing leg's pins."""
     changed = False
     live: set = set()
     for ping in pings:

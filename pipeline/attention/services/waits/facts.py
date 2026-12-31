@@ -134,9 +134,9 @@ def _sentinel_fields(block: str) -> dict:
 
 
 def plan_sentinel(source_ref: str, plans_root: Path) -> dict | None:
-    """Resolve a plan-sentinel source ref, the form "<plan path>#<question id>", under an injected plans root. Returns {plan, question,
-    finished, answered, answer}, or None when the ref is not a plan sentinel or cannot be resolved there (no such plan, no such
-    question): the caller treats None as cannot-decide. A copy under finished/ settles the question by the landing itself, answered or not."""
+    """Resolve a plan-sentinel ref, "<plan path>#<question id>", under a plans root.
+    Returns {plan, question, finished, answered, answer}, or None (not a sentinel,
+    unresolvable): None is cannot-decide. A finished/ copy settles it by the landing."""
     path_part, sep, question = source_ref.rpartition("#")
     if not sep or not question or not path_part.endswith(".md"):
         return None
@@ -172,9 +172,9 @@ def plan_sentinel(source_ref: str, plans_root: Path) -> dict | None:
 def source_standing(
     source_ref: str, records: dict | None, terminal_codes=()
 ) -> bool | None:
-    """Whether the record a clears_at_source item points at still stands, over an injected {id: record}
-    set: gone from the set, resolved (triage done, a decision past pending), or at a terminal status
-    all read as no longer standing. None when no record set was injected , the probe cannot decide."""
+    """Whether a clears_at_source record still stands, over an injected {id: record}
+    set: gone, resolved (triage done, decision past pending), or at a terminal status
+    read as not standing. None when no set was injected (cannot decide)."""
     if records is None:
         return None
     record = records.get(source_ref)

@@ -1,7 +1,7 @@
-"""The presence schedule: the standing daily rhythm the owner's active/away state follows when no manual declaration stands, and the rule for how long a manual declaration stands. The schedule is a list of away windows a day, the general form, never a single hardcoded pair; the configured windows are 00:00 to 09:00 and 12:00 to 22:00 (away through the night and the midday stretch, active 09:00 to 12:00 and 22:00 to midnight).
-The frame the wall times read in is the owner's own zone, and the zone's name is the owner's instance data: it rides the serving state (the presence_window record the store carries, provisioned with the deployment), never this module. Absent a stored zone the windows read in the evaluating instant's own frame, the same fallback the digest windows use. The schedule yields active and away only; focus is a manual state and is never scheduled.
-A manual declaration stands on its own terms: an explicit expiry stands until that instant, in either direction; a no-expiry focus or away declaration stands until the next schedule boundary after the instant it was declared (the store's stamp for the record, carried into the assembled state by the serving seam); a no-expiry active declaration is a return to the schedule, effective immediately, and never stands.
-Evaluation is read-time and never writes: a declaration that no longer stands is simply not served, exactly as an expired one was before the schedule existed."""
+"""The presence schedule: the daily active/away rhythm when no declaration stands.
+Windows read in the owner's zone: instance data on the state, never this module; the
+schedule yields active and away only (focus is never scheduled). Evaluation is
+read-time only: a lapsed declaration is not served."""
 
 from __future__ import annotations
 
@@ -111,9 +111,9 @@ def declaration_expiry(
     declared_at: datetime | None,
     window,
 ) -> datetime | None:
-    """The instant a declaration stops standing, or None when it does not stand at all: an explicit expiry is its own
-    instant; a no-expiry focus/away declaration runs to the next schedule boundary after it was declared; a no-expiry
-    active declaration never stands. A declaration whose declaration instant is unknown does not stand (no stamp, no standing)."""
+    """When a declaration stops standing (None when it does not stand): an explicit
+    expiry is the instant; no-expiry focus/away runs to the next boundary after it
+    was declared; no-expiry active never stands; an unknown instant does not stand."""
     if expires_at is not None:
         return expires_at
     if mode == "active":

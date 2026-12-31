@@ -1,7 +1,7 @@
-"""The capacity collector's pass and loop, extracted from the serving shell (server.py) along its
-natural seam: panel reads cost tens of seconds, so the collection runs on its own slow cadence into
-the cached snapshot the staffing measure reads. The shell wires the loop as one of its supervised
-workers; the pass itself, its collectors, its merge discipline, and its failure recording, lives here whole."""
+"""The capacity collector's pass and loop, from the serving shell (server.py): panel
+reads cost tens of seconds, so collection runs on a slow cadence into the cached
+snapshot the staffing measure reads. The shell wires the loop as a supervised worker;
+the pass, its collectors, merge discipline, and failure recording live here."""
 
 from datetime import datetime
 
@@ -21,9 +21,9 @@ from attention.settings import Settings
 
 
 def _capacity_pass(store: Store, settings: Settings, lock) -> None:
-    """One capacity collection (the pinned loop's body): panel reads cost tens of seconds, so they run on their own slow cadence into the cached snapshot the
-    staffing measure reads. A failed collection never kills the serve, and never goes silent either: the failure is recorded in the served state
-    (capacity_pass_error, with the pass's instant and the exception's identity) so a frozen snapshot names its own cause, and the next clean pass clears the record in its merge."""
+    """One collection: a failed collection never kills the serve and never goes silent:
+    the failure is recorded in the served state (capacity_pass_error, with the pass's
+    instant and the exception's identity); the next clean pass clears the record."""
     try:
         now = datetime.now().astimezone()
         fresh = store.load_state()
@@ -90,9 +90,9 @@ def _capacity_pass(store: Store, settings: Settings, lock) -> None:
                     state["digest_wb_snapshot"] = fresh["digest_wb_snapshot"]
                 store.save_state(state)
     except Exception as err:
-        # The merge above never ran, so nothing in this pass landed; record why, under the same
-        # lock and load-merge discipline, against the current state, never over another loop's
-        # fresher keys. A failure to record is itself contained: it must not kill the serve either.
+        # The merge never ran, so nothing landed; record why, under the same lock and
+        # load-merge discipline, against the current state, never over another loop's
+        # fresher keys. A failure to record is contained too.
         try:
             with lock:
                 state = store.load_state()

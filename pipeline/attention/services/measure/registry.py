@@ -1,7 +1,7 @@
-"""Supervision registry (platform supervision plan, Step 1): the per-program declarations the measures read: cadence, staffing band, escalation bound, venue, coordinator route, measure classes, drain tail set, and the staffing contract where one is ruled.
-The declaration rows are instance data: they live in an untracked configuration file (the settings seam's supervision_registry_path, env ATTENTION_SUPERVISION_REGISTRY first, else var/supervision-registry.json under the attention state home), and this module is the machinery over them: the loader, the validation contract, and the lookups, referencing programs by key only. An absent config file is an empty registry, honestly; no row is ever fabricated here. A config that is present but malformed, or a declaration that is missing a field or carries an invalid one, refuses loudly at load, never silently defaults.
-The registry is data the measures read; no measure hardcodes a program. The generic rule text lives in the spec (docs/supervision-rules.md) and passes down to these declarations; it is never re-authored here.
-The same config carries the decision-class section (the stall-cure Step 11 machinery): the recurring operational decision classes, each with its deadline and its pre-authorized default, validated by the same loud-refusal contract. The config's list form carries declarations only; the mapping form carries both sections, {'declarations': [...], 'decision_classes': [...]}, and a config with no decision-class section loads as an empty class set."""
+"""Supervision registry: per-program declarations the measures read, instance data in an
+untracked config file. An absent file is an empty registry; a malformed or invalid
+one refuses loudly at load, never defaults. No measure hardcodes a program. It also
+carries the decision classes, each with a deadline and a pre-authorized default."""
 
 from __future__ import annotations
 
@@ -38,8 +38,9 @@ DEFAULT_DRAIN_TAIL = (
     {"key": "performance", "title": "Performance pass"},
 )
 
-# The decision classes (stall-cure Step 11): the recurring operational classes the spec pre-authorizes in this registry, each with a deadline and a default that executes on silence. The class vocabulary is closed: a slug outside it is refused, which is also what keeps the hard-stop floor out of this machinery, since no floor class is in the vocabulary, so no row may name one.
-# Each class's default verb is its own vocabulary entry below; a row naming any other verb is refused.
+# Decision classes the spec pre-authorizes here, each with a deadline and a default. The
+# vocabulary is closed, keeping the hard-stop floor out: no floor class is in it, and a
+# slug outside it is refused. A row naming a verb outside the entries below is refused.
 DECISION_CLASSES = (
     "refire-changed",
     "lane-reassign",
@@ -192,9 +193,9 @@ def _validate_queue(slug: str, contract: dict, problems: list) -> None:
 
 
 def _validate_lane_declarations(slug: str, row: dict, problems: list) -> None:
-    """The lane declaration, where a program declares one: a declared count and one entry per
-    lane. The venue field is always present, a session name, or the declared value "none" for
-    an authoring-side lane; a lane record without one is refused, here as in the record grammar."""
+    """The lane declaration, where a program declares one: a declared count and one
+    entry per lane. The venue field is always present: a session name, or "none" for
+    an authoring-side lane; a lane record without one is refused."""
     entries = row.get("lane_declarations")
     count = row.get("lane_declared_count")
     if entries is None and count is None:
@@ -360,9 +361,9 @@ def validate_declaration(row) -> dict:
 
 
 def validate_decision_class(row) -> dict:
-    """One decision-class row, checked whole: every required field present and well-formed, or a RegistryError
-    naming each problem. Returns the row unchanged. The class vocabulary is closed (DECISION_CLASSES), an unknown
-    slug, a hard-stop slug included, refuses here; duplicate classes are the loader's check, over the whole section."""
+    """One decision-class row: every field present and well-formed, or a RegistryError
+    naming each problem. The vocabulary is closed (DECISION_CLASSES): an unknown
+    slug, hard-stop included, refuses here; duplicates are the loader's check."""
     if not isinstance(row, dict):
         raise RegistryError(f"decision class is not a mapping: {row!r}")
     name = row.get("class") or "<unnamed>"
@@ -411,9 +412,9 @@ _LOAD_CACHE: dict = {}
 
 
 def _load() -> tuple:
-    """The configured registry, validated whole at load: (declaration rows, decision-class rows). An absent
-    config file is an empty registry; a present but malformed one refuses loudly. The list form carries
-    declarations only; the mapping form carries both sections, and either section may be absent from it."""
+    """The configured registry, validated at load: (declaration rows, decision-class
+    rows). Absent: an empty registry. Malformed: refuses loudly. List form:
+    declarations only. Mapping form: both sections, either may be absent."""
     path = Settings.from_env().supervision_registry_path
     try:
         stat = path.stat()
@@ -571,9 +572,9 @@ def staffing_contract_for(slug: str) -> dict | None:
 
 
 def lane_declarations_for(slug: str) -> tuple:
-    """The program's declared lane records, in the registry-contract form: (declared count or
-    None, the lane entries). The declared count is the coordinator's posted expected count;
-    the entries are the per-lane declarations. (None, []) where the program declares no lanes."""
+    """The program's declared lane records: (declared count or None, the lane entries).
+    The count is the coordinator's posted expected count; the entries are the
+    per-lane declarations. (None, []) where the program declares no lanes."""
     row = for_slug(slug)
     if not row:
         return None, []
@@ -582,9 +583,9 @@ def lane_declarations_for(slug: str) -> tuple:
 
 
 def venue_fold_slug() -> str | None:
-    """The slug of the one program the attention fold's backfill stamps its venue onto, the
-    declaration carrying venue_fold_target true, or None where no row carries the marker:
-    the migration branch then never fires, the honest degradation an absent marker stands for."""
+    """The slug of the one program the backfill stamps its venue onto: the declaration
+    carrying venue_fold_target true, or None where no row carries the marker (the
+    migration branch then never fires)."""
     for row in declarations():
         if row.get("venue_fold_target") is True:
             return row["slug"]

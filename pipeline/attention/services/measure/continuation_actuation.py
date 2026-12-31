@@ -11,16 +11,17 @@ from datetime import datetime, timedelta
 from attention.domain import attention as dom
 from attention.services.measure import registry, staffing
 
-# Staffing actuation (supervision plan Step 3): the Step 2 rows a defect leaves standing actuate on the tick, a steer to the owning coordinator, re-posted on the registry reminder cadence until a later measure clears the row, escalating to main past the registry escalation bound naming the coordinator's non-response. Steers are app-issued records in the attention store (the actuation ledgers), visible in the app, not cron chat messages. The hard-stop floor is structural: only the two measure kinds actuate, and a row naming a hard-stop class never does. Prerequisite-due work rides the frontier row: its missing list is the unstarted steps whose prerequisites have landed.
-# Addressing: the registry route where the row names a program (chat to the coordinator's handle, todo to the route's bundle); a row the frontier could not attribute to a program steers addressed by the bundle and project it carries, never dropped, never an invented slug, and never escalates, since no registry declaration names a coordinator to hold to the bound.
+# Staffing actuation: standing rows steer their coordinator on the tick, re-posted until
+# cleared, escalating past the bound. A hard-stop row never actuates. An unattributed
+# row steers by the bundle and project it carries, never dropped, never escalating.
 
 STAFFING_KINDS = ("serial_staffing", "frontier_shortfall")
 STAFFING_LEDGER = "staffing_actuation"
 STAFFING_RULE_ID = "attention:staffing"
 
-# Sweep actuation (supervision plan Step 6): the gap-closure sweep's classes, homed in the tick, wb is the sender, over
-# the registry route. Each row kind maps to the sweep classes it is: the pass actuates a row only where its program
-# declares one of the row's classes in the registry. The staffing kinds are the staffing pass's own and never actuate twice.
+# Sweep actuation: the sweep's classes, homed in the tick, wb the sender, over the
+# registry route. A row actuates only where its program declares one of its classes.
+# Staffing kinds never actuate twice.
 SWEEP_LEDGER = "sweep_actuation"
 SWEEP_RULE_ID = "attention:sweep"
 SWEEP_CLASSES = {
@@ -296,9 +297,9 @@ def _staffing_route(row: dict, slug: str | None) -> tuple:
 
 
 def _staffing_key(row: dict) -> str:
-    """The ledger key for one defect row, derived from the served fields: the served view
-    pops the measure's private `_key` before serving, so the actuation keys on kind plus
-    the row's own identity, the bundle for a frontier row, the program topic for a serial row."""
+    """The ledger key for one defect row, from the served fields: the served view pops
+    the private `_key` before serving, so the key is kind plus the row's own identity
+    (the bundle for a frontier row, the program topic for a serial row)."""
     identity = row.get("bundle") or row.get("topic") or row.get("handle") or ""
     return f"{row.get('kind')}:{identity}"
 
@@ -312,8 +313,9 @@ def _actuate_rows(
     rule_id: str,
     steer_fn,
 ) -> bool:
-    """One actuation ledger's mechanics, shared by the staffing and sweep passes: a row standing in the served view steers its owning coordinator, exactly one steer per tick, re-posted on the registry reminder cadence until a later measure clears the row, escalating to main past the registry escalation bound. A row the measure no longer raises leaves the ledger. The caller filters kinds and gates classes before handing rows in.
-    Attention fold A2: the steer is the ledger entry; delivery is retired, so no send is minted; the entry carries the steer's handle, target, and text (summary plus detail) beside the cadence and escalation stamps."""
+    """Actuation mechanics: a standing row steers its coordinator, one steer per tick,
+    re-posted on the reminder cadence until cleared, escalating past the bound. The
+    steer is the ledger entry; delivery is retired. Cleared rows leave the ledger."""
     ledger = state.setdefault(ledger_name, {})
     changed = False
     for key in list(ledger):
@@ -367,9 +369,9 @@ def _actuate_rows(
 def run_staffing_pass(
     state: dict, settings, now: datetime, view: dict | None = None
 ) -> bool:
-    """One staffing actuation pass: each Step 2 defect row standing in the served view steers its owning coordinator, exactly one
-    steer per tick, re-posted on the registry reminder cadence until a later measure clears the row, escalating to main past the
-    registry escalation bound. A row the measure no longer raises leaves the ledger; a row naming a hard-stop class never actuates."""
+    """One staffing actuation pass: each standing defect row steers its coordinator, one
+    steer per tick, re-posted on the reminder cadence until cleared, escalating past
+    the escalation bound. A hard-stop row never actuates."""
     if view is None:
         view = staffing.build_staffing(state, settings, now)
     rows = {}
@@ -436,8 +438,9 @@ def _sweep_steer(row: dict, slug: str | None, escalated: bool, bound) -> tuple:
 def run_sweep_pass(
     state: dict, settings, now: datetime, view: dict | None = None
 ) -> bool:
-    """One sweep actuation pass: each sweep-class defect row standing in the served view steers its owning coordinator, sent by wb over the registry route, the gap-closure sweep's classes, homed in the tick.
-    A row actuates only where its program declares one of the row's classes; a row the frontier could not attribute actuates without a declaration to gate it, and never escalates. A row naming a hard-stop class never actuates, and the staffing kinds are the staffing pass's own: they never actuate twice."""
+    """One sweep actuation pass: each standing sweep-class row steers its coordinator. A
+    row actuates only where declared; an unattributed row actuates ungated, never
+    escalating. Hard-stop rows never actuate; staffing kinds never actuate twice."""
     if view is None:
         view = staffing.build_staffing(state, settings, now)
     rows = {}

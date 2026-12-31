@@ -14,9 +14,9 @@ from .staffing_common import _as_dt, _row
 
 
 def _orphan_rows(state: dict, now: datetime) -> list:
-    """The sweep's orphan class, from the venue snapshot: a run record claiming work the records do not support, no payload
-    finish, evidence stale past the program's window. The row names the record, its session, and the evidence age; it clears
-    when the record is disposed (abandoned and re-fired) or its finish lands. Gated on the program declaring the orphan class."""
+    """The orphan class, from the venue snapshot: a run record claiming unsupported
+    work, no payload finish, evidence stale past its window. It clears when the
+    record is disposed or its finish lands. Gated on the program declaring the class."""
     snapshot = state.get("venue_snapshot") or {}
     if not snapshot:
         return []
@@ -67,8 +67,9 @@ def _orphan_rows(state: dict, now: datetime) -> list:
 
 
 def _terminal_rows(state: dict, now: datetime) -> list:
-    """The terminal-unconsumed class, from the venue snapshot and the consumption snapshot: a run in a terminal shape (failed, closed orphaned, or complete with declared outputs never pulled), at least one cadence interval past its terminal instant, whose owning program's own records nowhere cite it in that state. The recording is not consumption: the runner's collector stamped the record within seconds in every specimen; what never happened was the owning seat registering the outcome.
-    The row names the run, its job and session, its shape, and the terminal age; it clears when consumption evidence lands in the program's own record (a todo, a pass record, a lane record citing the run in its terminal state) or the record ages out of the measure window. Gated on the program declaring the terminal class."""
+    """Terminal-unconsumed: a run in terminal shape, a cadence past its terminal
+    instant, uncited by its program's records. Recording is not consumption. Clears
+    on consumption evidence or age-out. Gated on the declared class."""
     snapshot = state.get("venue_snapshot") or {}
     if not snapshot:
         return []
@@ -135,8 +136,9 @@ def _terminal_rows(state: dict, now: datetime) -> list:
 
 
 def _unlanded_rows(state: dict, now: datetime) -> list:
-    """The unlanded class, from the unlanded snapshot: a build the program's own record claimed complete (a checkpoint line naming the commit beside a completion word), at least one cadence interval ago, whose commit main still does not carry. The claim is the checkpoint's; the measure is ancestry, so the row clears on the landing itself and never on a later checkpoint's word.
-    A claim whose commit cannot be measured locally raises nothing. Gated on the program declaring the unlanded class."""
+    """Unlanded: a build claimed complete a cadence ago whose commit main lacks.
+    Measured by ancestry: it clears on the landing itself, never a checkpoint's word.
+    Unmeasurable commits raise nothing. Gated on the declared class."""
     snapshot = state.get("unlanded_snapshot") or {}
     if not snapshot:
         return []
@@ -195,9 +197,9 @@ def _programme_armed(state: dict, row: dict) -> list:
 
 
 def _queue_due(queue: list, in_flight: set) -> list:
-    """The queue's due work, in queue order: a work item whose gate has resolved, no gate, a landed
-    marker, or a gate key no longer in the queue (landed work is pruned by amendment; markers stay and
-    flip), and whose family is not in flight. A gated item never reads due while its gate stands unresolved."""
+    """The queue's due work, in queue order: an item whose gate has resolved (no gate, a
+    landed marker, or a gate key no longer in the queue) and whose family is not in
+    flight. A gated item never reads due while its gate stands unresolved."""
     by_key = {entry.get("key"): entry for entry in queue}
     due = []
     for entry in queue:
@@ -225,8 +227,9 @@ def _queue_due(queue: list, in_flight: set) -> list:
 def _lane_payload(
     state: dict, declaration: dict, contract: dict, families: dict
 ) -> tuple:
-    """One program's lane payload, the single assembly the serial-staffing row's evidence and the digest's per-program lane block both serve from. The lane records are the measure's primary staffing source where the program carries them: a due item an open, non-stale lane record covers, by queue item or by family, is staffed, and the counted actual reads against the queue-derived expected (the gate-resolved work items, in flight or not).
-    Returns (block, lane_extra): lane_extra is the row's lane_records evidence, present only where the program carries lane records; the block is served wherever a queue is named, records or none, with declared reading None and lanes empty where no lane snapshot stands."""
+    """One program's lane payload, serving the staffing row's evidence and the digest's
+    lane block. Lane records, where carried, are the primary source: a due item an
+    open lane covers is staffed. Returns (block, lane_extra)."""
     slug = declaration["slug"]
     queue = contract.get("staffable_queue") or []
     due = _queue_due(queue, set(families))
@@ -270,9 +273,9 @@ def _lane_payload(
 
 
 def lane_blocks(state: dict) -> dict:
-    """The per-program lane blocks the digest serves, keyed by slug: one block for each active program whose registry contract
-    names a staffable queue, absent entirely where no queue is named, served unconditionally, at full staffing as at a
-    shortfall, so a standing program row renders from the block and honest absence (no queue named) reads apart from every other absence."""
+    """The lane blocks the digest serves, keyed by slug: one per active program whose
+    contract names a staffable queue, absent where no queue is named, served
+    unconditionally, at full staffing as at a shortfall."""
     snapshot = state.get("venue_snapshot") or {}
     blocks = {}
     for declaration in registry.active_declarations():
@@ -288,8 +291,9 @@ def lane_blocks(state: dict) -> dict:
 
 
 def _family_rows(state: dict, now: datetime, live: list, idle_since: dict) -> list:
-    """The family-concurrency measure (owner enforcement ruling, carried as the registry's staffing contract, in cured work-denominated form): fewer families in flight than the contract's floor, or one-deep-per-session staffing while staffable families wait, or prerequisite-due queue work standing unstaffed, is a serial staffing defect while open family work stands.
-    The expected count is set by the register's staffable families, never by the number of sessions up: sessions are capacity, named in the evidence as the carriers, never as the denominator. Facts come from the venue snapshot; the bands come from the registry: no evaluator constants, no program names."""
+    """Family-concurrency: families below the contract's floor, one-deep staffing while
+    families wait, or due work unstaffed, is a serial defect. Expected counts the
+    register's staffable families, never sessions."""
     snapshot = state.get("venue_snapshot") or {}
     if not snapshot:
         return []
@@ -335,9 +339,9 @@ def _family_rows(state: dict, now: datetime, live: list, idle_since: dict) -> li
             conditions.append("lane_shortfall")
         if due:
             conditions.append("prerequisite_due_family_unstaffed")
-        # One-deep-per-session while staffable families wait is a class-2 instance by definition
-        # (cured contract): every carrying session carries exactly one family, and staffable work
-        # stands unstaffed (a due queue item or a lane shortfall against the register's staffable set).
+        # One-deep-per-session while staffable families wait is a class-2 instance by
+        # definition: every carrying session carries exactly one family, and staffable
+        # work stands unstaffed (a due queue item or a lane shortfall).
         per_session: dict = {}
         for entry in families.values():
             for session in entry.get("sessions") or []:
@@ -420,9 +424,9 @@ def _family_rows(state: dict, now: datetime, live: list, idle_since: dict) -> li
 
 
 def _frontier_rows(state: dict) -> list:
-    """The plan-frontier comparison (supervision plan, Step 2 as amended): an armed bundle whose declared fan-out,
-    its plan's eligible fanout steps, serial exceptions excluded, exceeds its actual in-flight set stands short;
-    the shortfall is a staffing defect of the same class, and this row is the form the reminder's ping takes."""
+    """Plan-frontier: an armed bundle whose declared fan-out (eligible fanout steps,
+    serial exceptions excluded) exceeds its in-flight set stands short; the shortfall
+    is a staffing defect of the same class, and this row is the reminder ping's form."""
     snapshot = state.get("frontier_snapshot") or {}
     if not snapshot:
         return []

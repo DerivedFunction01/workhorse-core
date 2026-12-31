@@ -46,9 +46,9 @@ def derive_counts(settings: Settings, project: str, wanted: set | None, now: dat
 
 
 def _entries_for_handle(state: dict, handle: str) -> list:
-    """The armed entries a handler's derived block reads: entries the handle names directly (an armed row's own handle is its
-    todo id), or the entries of the program the handle belongs to, its coordinator handle, or a lane handle carrying the
-    program's slug stem. An armed row names its todo, never a posting lane, so the lane is resolved through the program, not the row."""
+    """Entries the handle names directly (a row's handle is its todo id), its program's
+    or coordinator's entries, or a lane handle with the slug stem. An armed row names
+    its todo, never a lane; the lane resolves through the program."""
     rows = state.get("armed_rows") or []
     direct = [e for e in rows if ((e.get("row") or {}).get("handle") or "") == handle]
     if direct:

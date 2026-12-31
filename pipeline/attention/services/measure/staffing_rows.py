@@ -1,5 +1,7 @@
-"""Staffing row builders (spec section 1.11): the fleet-independent defect classes (phantom stops, blocked states, unrouted defects, serial plans, owner-waiting) and, from Step 2 of the supervision plan, the venue family-concurrency rows and the plan-frontier shortfall rows the registry contracts declare.
-The implementation is split by measure family: staffing_common (the row shape and shared helpers), staffing_blocked, staffing_waits, and staffing_venue. This module re-exports the whole surface, so existing imports of attention.services.measure.staffing_rows are unchanged."""
+"""Staffing row builders: the defect classes (phantom stops, blocked states, unrouted
+defects, serial plans, owner-waiting) plus the venue family-concurrency and
+plan-frontier shortfall rows. Split by measure family: staffing_common,
+staffing_blocked, staffing_waits, staffing_venue. This module re-exports the surface."""
 
 from __future__ import annotations
 

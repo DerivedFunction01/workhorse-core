@@ -1,7 +1,7 @@
-"""The auto-apply engine (spec §1.10): the sweeper, as a job of this app. Waits are decided against the
-declarative rule set and current presence; every decision lands in the log. Attention fold A2: delivery is
-retired, a post verdict is decided, guard-checked, logged, and stamped on the wait, but nothing mints a
-send. The send ledger is history: the migration archived it, the store carries no sends, and no code path writes one."""
+"""The auto-apply engine: the sweeper, a job of this app. Waits are decided against the
+rule set and current presence; every decision lands in the log. Delivery is retired:
+a post verdict is decided, logged, and stamped on the wait, but nothing mints a send.
+The send ledger is history: no sends in the store, no code path writes one."""
 
 from __future__ import annotations
 
@@ -74,9 +74,9 @@ def _pick_template_kind(rule: dict, mode: str, attempt: int) -> str | None:
 
 
 def _post_blocked_reason(state, rule, wait, now, shadow: bool):
-    """Why a post verdict does not fire, or None when it would: the rule's template must exist and, for an active rule, the
-    domain's post guards must pass (the guards read the historical sends, repeat caps are a property of what was already
-    posted). Attention fold A2: a post that passes is logged and stamped on the wait by evaluate_waits; it mints no send."""
+    """Why a post verdict does not fire, or None: the template must exist and, for an
+    active rule, the post guards must pass. A passing post is logged and stamped by
+    evaluate_waits; it mints no send."""
     rule = dom.normalize_rule(rule)
     mode = state["presence"]["mode"]
     prior = sum(
@@ -201,8 +201,9 @@ def _surface_item(state: dict, wait: dict, now: datetime) -> None:
     state["items"].append(item)
 
 
-# Expiry (the decision-staleness plan, Step 3). The tick's second pass: standing waits and waiting items are priced for staleness, basis detectors first (Step 2), the registry age cap as backstop (Step 1's stale_state), and a stale record expires to record: the expiry record is written, the item leaves the waiting surface, the wait's decision moves off pending/surfaced.
-# Expiry dispatches nothing: no send is written and no decision record is created; a record act, never a ruling.
+# Expiry: a stale record expires to record: the expiry record is written, the item
+# leaves the waiting surface, the wait's decision moves off pending/surfaced. Expiry
+# dispatches nothing (no send, no decision record): a record act, never a ruling.
 
 
 def registry_entry(entries, key, name, defaults):
@@ -218,8 +219,9 @@ def registry_entry(entries, key, name, defaults):
 
 
 def basis_facts(state: dict, push_facts: dict | None = None, plans_root=None) -> dict:
-    """The facts-provider dict the basis detectors read (services/waits/basis.py's ports), assembled from what the server holds: handler status and the terminal codes from the loaded state, push facts as measured by the caller, the repo's .plans root for sentinels.
-    Two ports are deliberately absent, and their detectors return None (cannot decide, so the age cap governs): wait_facts, since no write path re-reads a standing wait's poster facts (posts are idempotent; stored fields are never amended), so fact drift has no provider here, the Step 2 lane's named gap, carried forward; and source_records, since a clears_at_source item's source lives outside this store (its ref is a poster ref, never one of this store's record ids) and no source-state path is configured, so feeding the state's own records would read every such ref as gone and basis-expire the queue on a fiction."""
+    """Absent basis ports, detectors return None (age cap governs): wait_facts (no write
+    path re-reads poster facts) and source_records (its source lives outside this
+    store; the state's records would basis-expire the queue on a fiction)."""
     terminal = tuple(
         entry["code"]
         for entry in state.get("status_codes") or dom.default_status_codes()
@@ -322,8 +324,9 @@ def _expiry_verdict(record: dict, entry, hard_stop: bool, now: datetime, facts: 
 
 
 def evaluate_expiry(state: dict, now: datetime, plans_root=None) -> list:
-    """The tick's expiry pass (the decision-staleness plan, Step 3): every pending/surfaced wait and every waiting item is priced for staleness, basis first, age as backstop, and a stale record expires to record. Hard-stop records expire only on basis evidence, to the blocked-unruled form (the wait's decision becomes expired_blocked; it is never an approval).
-    Decided items are exempt: expiry never erases a standing ruling, whatever its fulfillment state. Returns one event per expiry (a surfaced wait and its item expire together, one event)."""
+    """Expiry pass: waits and items are priced, basis first, age as backstop; stale
+    records expire to record, hard-stops only on basis evidence (blocked-unruled:
+    expired_blocked, never an approval). Decided items exempt, rulings never erased."""
     facts = basis_facts(
         state,
         push_facts=facts_mod.derive_push_facts(state, now),
@@ -378,8 +381,9 @@ def evaluate_expiry(state: dict, now: datetime, plans_root=None) -> list:
 def preview_rule(
     state: dict, candidate: dict, settings: Settings, now: datetime
 ) -> list:
-    """Dry-run one candidate rule against current state on a scratch copy: the decisions the candidate would produce, with no side effects on the real state, ever. A post verdict changes no decision, so it reports no entry (delivery is retired; there is no rendered post).
-    A malformed candidate is a validation failure (422), never a 500: the structural minimum the evaluation keys on, an object carrying a usable id, with the container fields holding their shapes, is checked here, in the write path's field-error vocabulary, before normalize or the id dedupe can key on absent or mistyped values."""
+    """Dry-run a candidate rule on a scratch copy, side-effect-free. A malformed
+    candidate is a 422, never a 500: the minimum (object, usable id, fields in shape)
+    is checked before normalize or dedupe keys on absent/mistyped values."""
     errors: list = []
     if not isinstance(candidate, dict):
         errors.append({"field": "rule", "message": "must be an object"})

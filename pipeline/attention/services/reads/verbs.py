@@ -133,9 +133,9 @@ def handler_verbs(exclude: set | None = None) -> list:
 
 
 def item_staleness(item: dict, state: dict, facts: dict | None = None) -> dict:
-    """The served staleness fields (the decision- staleness plan, Step 3): the basis evidence when a detector currently prices the item stale
-    (None when live or undecidable, a decided or closed item is not priced at all), the moment the item's age cap falls due under its kind's
-    current registry entry (None for an uncapped kind or a hard-stop-bearing record, which never age-expires), and the expiry record when one stands."""
+    """Basis evidence when a detector prices it stale (None when live or undecidable;
+    decided/closed unpriced), the age-cap moment under the registry entry (None for
+    uncapped/hard-stop records), and the expiry record when standing."""
     entry = engine.registry_entry(
         state.get("item_kinds"), "kind", item["kind"], dom.default_item_kinds()
     )

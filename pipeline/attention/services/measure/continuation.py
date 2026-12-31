@@ -1,5 +1,7 @@
-"""Continuation dispatch: a measured stall in a declared program dispatches its own continue ping to the owning thread, repeating on the program's cadence until the measure itself clears, never an acknowledgement.
-The implementation is split along its seams: continuation_triggers (the stall triggers), continuation_drain (the Step 4 drain hand-over), and continuation_actuation (the staffing and sweep actuation passes). This module keeps run_pass, the one pass that composes them, and re-exports the whole surface, so existing imports of attention.services.measure.continuation are unchanged."""
+"""Continuation dispatch: a measured stall in a declared program dispatches a continue
+ping to the owning thread, repeating on the program's cadence until the measure
+clears, never an acknowledgement. Split: continuation_triggers, continuation_drain,
+continuation_actuation. This module keeps run_pass and re-exports the whole surface."""
 
 from __future__ import annotations
 
@@ -55,9 +57,9 @@ from .continuation_triggers import (  # noqa: F401
 
 
 def run_pass(state: dict, settings, now: datetime) -> bool:
-    """One continuation pass: a trigger with no ping inside its cadence window stamps its
-    continuation ledger entry (the ping's delivery is retired, attention fold A2 , the
-    cadence stamp is the record); a trigger the measure no longer raises leaves the ledger."""
+    """One continuation pass: a trigger with no ping inside its cadence window stamps
+    its continuation ledger entry (the ping's delivery is retired; the cadence stamp
+    is the record); a trigger the measure no longer raises leaves the ledger."""
     view = staffing.build_staffing(state, settings, now)
     triggers, watch_changed = _triggers(state, settings, now, view)
     ledger = state.setdefault("continuation", {})
