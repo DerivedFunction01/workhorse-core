@@ -36,6 +36,38 @@ def append_launch_outcome(repo: Path, session: str, stage: str, ok: bool, detail
         pass
 
 
+def confirm_death(repo: Path, session: str, *, probe_ok: bool,
+                  census_sessions) -> dict:
+    """Two-signal death confirmation: a failed exec probe
+    alone never writes a death verdict — the session
+    census must also read the session absent. census_sessions
+    is the census's live session names, or None when the
+    census itself could not be read (no verdict). The
+    verdict is journaled as a launch outcome at stage
+    "death" (ok = still standing). Returns {"dead": bool,
+    "signals": {"probe_ok": ..., "census": "present" |
+    "absent" | "unreadable"}}."""
+    if probe_ok:
+        verdict = {"dead": False,
+                   "signals": {"probe_ok": True, "census": "not-read"}}
+        append_launch_outcome(repo, session, "death", True, "probe ok")
+        return verdict
+    if census_sessions is None:
+        verdict = {"dead": False,
+                   "signals": {"probe_ok": False, "census": "unreadable"}}
+        append_launch_outcome(repo, session, "death", True,
+                              "probe failed; census unreadable — no verdict")
+        return verdict
+    present = session in set(census_sessions)
+    verdict = {"dead": not present,
+               "signals": {"probe_ok": False,
+                           "census": "present" if present else "absent"}}
+    append_launch_outcome(
+        repo, session, "death", not verdict["dead"],
+        "probe failed; census " + ("present" if present else "absent"))
+    return verdict
+
+
 def launch_health(repo: Path, now_dt: datetime | None = None) -> dict:
     """{session: {"degraded": bool, "last_ok": ts|None,
     "last_fail": ts|None, "fails": int}} over the trailing
