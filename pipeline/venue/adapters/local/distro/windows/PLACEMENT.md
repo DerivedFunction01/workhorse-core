@@ -11,7 +11,7 @@ it.
 
 | Component | Current home | New home | Verification act |
 | --- | --- | --- | --- |
-| Bootstrap | bootstrap-host.sh, run in Git Bash from a checkout standing in the WSL filesystem | bootstrap-host.ps1 in this folder, Windows-side checkout, PowerShell | Full run from PowerShell in the Windows checkout: import, disk bounds, setup, terminate, each step observed |
+| Bootstrap | bootstrap-host.sh, run in Git Bash from a checkout standing in the WSL filesystem | bootstrap-host.ps1 in this folder, Windows-side checkout, PowerShell; it also writes both WSL idle timeouts disabled into the host .wslconfig, merged with standing settings | Full run from PowerShell in the Windows checkout: import, disk bounds, setup, terminate, each step observed; .wslconfig read back with instanceIdleTimeout and vmIdleTimeout at -1 |
 | Reinstall | VENUE_REINSTALL=1 on bootstrap-host.sh | $env:VENUE_REINSTALL = "1" on bootstrap-host.ps1 | Reinstall run from PowerShell against the standing distro: unregister, disk cleanup, fresh import, setup, terminate, each step observed |
 | Venue-up | venue-up.sh, Git Bash | venue-up.ps1, PowerShell, boot and door polls issued to wsl.exe | Run with the distro stopped: the venue reports up with its mesh address |
 | Manual hard reset | host-reset.sh, Git Bash | host-reset.ps1: wsl.exe --terminate plus venue-up.ps1, entirely from Windows | Run from PowerShell against the live venue: terminate observed, venue reports up after |

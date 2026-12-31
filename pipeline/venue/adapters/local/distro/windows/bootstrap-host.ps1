@@ -55,6 +55,46 @@ function ConvertTo-WslPath {
   throw "cannot express path in the distro: $WindowsPath"
 }
 
+function Set-WslIdleTimeoutsOff {
+  # The distro idle-stop is the venue's silent-death mechanism: the
+  # instance timer powers a distro off ~15 s after the last
+  # Windows-side session ends, systemd services notwithstanding,
+  # and the VM timer alone does not prevent it. Both are disabled
+  # in the host .wslconfig, merged so standing settings survive.
+  $path = Join-Path $env:USERPROFILE ".wslconfig"
+  $want = [ordered]@{
+    "general" = [ordered]@{ "instanceIdleTimeout" = "-1" }
+    "wsl2"    = [ordered]@{ "vmIdleTimeout" = "-1" }
+  }
+  $lines = @()
+  if (Test-Path -LiteralPath $path) { $lines = @(Get-Content -LiteralPath $path) }
+  foreach ($section in $want.Keys) {
+    foreach ($key in $want[$section].Keys) {
+      $value = $want[$section][$key]
+      $inSection = $false; $done = $false; $out = @()
+      foreach ($line in $lines) {
+        if ($line -match '^\s*\[(.+)\]\s*$') {
+          if ($inSection -and -not $done) { $out += "$key=$value"; $done = $true }
+          $inSection = ($Matches[1].Trim() -eq $section)
+        } elseif ($inSection -and $line -match "^\s*$([regex]::Escape($key))\s*=") {
+          if (-not $done) { $out += "$key=$value"; $done = $true }
+          continue
+        }
+        $out += $line
+      }
+      if ($inSection -and -not $done) { $out += "$key=$value"; $done = $true }
+      if (-not $done) { $out += "[$section]"; $out += "$key=$value" }
+      $lines = $out
+    }
+  }
+  Set-Content -LiteralPath $path -Encoding Ascii -Value $lines
+}
+
+# Host WSL configuration first, with a shutdown so every boot in
+# this run reads it: a woken venue must stay up, not idle-stop.
+Set-WslIdleTimeoutsOff
+& wsl.exe --shutdown 2>$null | Out-Null
+
 $Exists = (Get-WslDistroNames) -contains $Distro
 if ($Reinstall -eq "1" -and $Exists) {
   Write-Host "reinstall: unregistering existing distro $Distro (its virtual disk is deleted)..."
