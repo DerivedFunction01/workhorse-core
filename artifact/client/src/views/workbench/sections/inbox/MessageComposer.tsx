@@ -1,11 +1,4 @@
-// The ONE message composer (repo-home spec §7 + D7):
-// composing lives in exactly two places — the Inbox view,
-// and an anchored comment box (AnchoredComment) that is
-// this same component with the anchor preset. Drafts are
-// state=draft messages from the first save (the §5.3
-// draft TTL applies to them); Send creates the message
-// already sent. Messages from the artifact are the owner's
-// (§7.1) — author is fixed here, never a free field.
+// The ONE message composer (repo-home spec §7 + D7): composing lives in exactly two places, the Inbox view, and an anchored comment box (AnchoredComment) that is this same component with the anchor preset. Drafts are state=draft messages from the first save (the §5.3 draft TTL applies to them); Send creates the message already sent. Messages from the artifact are the owner's (§7.1): author is fixed here, never a free field.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

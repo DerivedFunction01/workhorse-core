@@ -1,33 +1,6 @@
-// Scheduler view mount — the shell's contract surface for
-// the Scheduler app (INTEGRATION.md §2). Subroutes, from
-// the restored original's inventory (client/pages/
-// scheduler/RESTORE-NOTES.md, V-1…V-5):
-//
-//   /              Overview (stat cards, Failing now,
-//                  Recent activity)
-//   /jobs          Jobs (kind filter, outcome table)
-//   /jobs/<id>     Job detail (facts, runs / activity)
-//   /pings         Pings (waiting cards, oldest first)
-//   /ledger        Ledger (the storyboard's full view over
-//                  the same getLedger call)
-//
-// The component carries V-0, the original's persistent
-// semantics, around whichever view the subroute names:
-// the 30 s snapshot poll with its failure ladder (bridge
-// down distinct from server down, down only after 2
-// consecutive failures, last-good rendered dimmed with
-// its age stated), the status/freshness/count pills the
-// ribbon carried (the shell contract gives views no
-// chrome slot for them, so they surface here, at the top
-// of the view), and the nav badges (Jobs = registry
-// total; Pings hot = waiting count).
-//
-// Standing exclusion (RESTORE-NOTES X-3): NO Enabled
-// switch and NO Run now / Disable controls anywhere in
-// these views — the storyboard shows them, but no backing
-// server verb exists; the original client is read-only by
-// design and saveJobConfig is not wired in on the
-// client's own initiative.
+// Scheduler view mount: the shell's contract surface for the Scheduler app (INTEGRATION.md §2). Subroutes, from the restored original's inventory (client/pages/scheduler/RESTORE-NOTES.md, V-1…V-5): / Overview (stat cards, Failing now, Recent activity); /jobs Jobs (kind filter, outcome table); /jobs/<id> Job detail (facts, runs / activity); /pings Pings (waiting cards, oldest first); /ledger Ledger (the storyboard's full view over the same getLedger call).
+// The component carries V-0, the original's persistent semantics, around whichever view the subroute names: the 30 s snapshot poll with its failure ladder (bridge down distinct from server down, down only after 2 consecutive failures, last-good rendered dimmed with its age stated), the status/freshness/count pills the ribbon carried (the shell contract gives views no chrome slot for them, so they surface here, at the top of the view), and the nav badges (Jobs = registry total; Pings hot = waiting count).
+// Standing exclusion (RESTORE-NOTES X-3): NO Enabled switch and NO Run now / Disable controls anywhere in these views: the storyboard shows them, but no backing server verb exists; the original client is read-only by design and saveJobConfig is not wired in on the client's own initiative.
 
 import { useEffect, type ReactNode } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";
@@ -69,10 +42,7 @@ function parseSubroute(subroute: string): SchedRoute {
 }
 
 /* ---------------- V-0 · the status strip ----------------
- * The ribbon's pills (app.js renderRibbon()), surfaced at
- * the top of the view: status, freshness, counts — and
- * the ribbon's Refresh. At ≤720px the wake-ups and pid
- * pills shed, as the original's compact ribbon did. */
+ * The ribbon's pills (app.js renderRibbon()), surfaced at the top of the view: status, freshness, counts, and the ribbon's Refresh. At ≤720px the wake-ups and pid pills shed, as the original's compact ribbon did. */
 
 function StatusStrip({
   overview,
@@ -146,11 +116,7 @@ function StatusStrip({
 }
 
 /* ---------------- V-0 · the banner ladder ----------------
- * app.js banners(), in its order: the down banners (only
- * after DOWN_AFTER consecutive failures), the one-failure
- * amber, then — never while down — registry-degraded and
- * aged-pings. The kit form is the GroupedList family's
- * NoticeRow ("kit-first from the scheduler storyboard"). */
+ * app.js banners(), in its order: the down banners (only after DOWN_AFTER consecutive failures), the one-failure amber, then, never while down, registry-degraded and aged-pings. The kit form is the GroupedList family's NoticeRow ("kit-first from the scheduler storyboard"). */
 
 function Banners({
   overview,
@@ -311,12 +277,7 @@ function Component({ subroute, navigate, onBadges, searchText }: ViewProps) {
   );
 }
 
-// The mount assembles from ./meta (the shell-facing
-// half — nav, active key, search declaration, crumb —
-// which the shell imports statically for its chrome)
-// and this module's Component. The shell loads this
-// module lazily, as the scheduler chunk of the one
-// bundle (per-view split; src/App.tsx holds the seam).
+// The mount assembles from ./meta (the shell-facing half: nav, active key, search declaration, crumb, which the shell imports statically for its chrome) and this module's Component. The shell loads this module lazily, as the scheduler chunk of the one bundle (per-view split; src/App.tsx holds the seam).
 export const schedulerView: AppViewModule = {
   ...schedulerMeta,
   Component,

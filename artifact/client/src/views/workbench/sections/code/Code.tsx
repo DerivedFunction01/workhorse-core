@@ -1,11 +1,4 @@
-// Code — the per-project git facet (SPEC §21): one
-// project's Status | Files | History behind tabs, with
-// a checkout selector where the project has linked
-// worktrees. This surface replaces the retired Repos
-// destination: the project is the object, git is its
-// facet, and every value renders served — the backend
-// does the work (the unified index in lib/derived/
-// projects.py, the Code routes in serving.py).
+// Code: the per-project git facet (SPEC §21): one project's Status | Files | History behind tabs, with a checkout selector where the project has linked worktrees. This surface replaces the retired Repos destination: the project is the object, git is its facet, and every value renders served: the backend does the work (the unified index in lib/derived/projects.py, the Code routes in serving.py).
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -265,10 +258,7 @@ export function CodeSection({ slug }: { slug: string }) {
   );
 }
 
-/** The Overview of a project the sweep does not carry:
- * a repository-only (or missing) project's identity and
- * code summary, with the work sections' honest absence.
- * The full Code surface is one tap away. */
+/** The Overview of a project the sweep does not carry: a repository-only (or missing) project's identity and code summary, with the work sections' honest absence. The full Code surface is one tap away. */
 export function RepoOnlyOverview({ slug }: { slug: string }) {
   const indexQuery = useProjectIndex();
   const row = indexRow(indexPayloadOf(indexQuery.data), slug);
@@ -338,11 +328,7 @@ export function RepoOnlyOverview({ slug }: { slug: string }) {
   );
 }
 
-/** A section route whose slug the sweep does not carry:
- * the unified index decides what the project is. A
- * repository-only project serves Code and its Overview;
- * the work sections render their honest absence; an id
- * in neither enumeration keeps the not-in-sweep answer. */
+/** A section route whose slug the sweep does not carry: the unified index decides what the project is. A repository-only project serves Code and its Overview; the work sections render their honest absence; an id in neither enumeration keeps the not-in-sweep answer. */
 export function UnknownProjectSection({
   slug,
   section,

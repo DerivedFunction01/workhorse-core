@@ -1,10 +1,5 @@
-// The composition contract between the shell and the four
-// apps' view mounts (INTEGRATION.md §2–§3 states it in
-// prose; this module is its code form). Each app owns one
-// module under `src/views/<app>/` exporting an
-// `AppViewModule`; the shell (App.tsx) renders the matched
-// module inside the kit AppShell and knows nothing else
-// about the app.
+// The composition contract between the shell and the four apps' view mounts (INTEGRATION.md §2–§3 states it in prose; this module is its code form). Each app owns one module under `src/views/<app>/` exporting an `AppViewModule`;
+// the shell (App.tsx) renders the matched module inside the kit AppShell and knows nothing else about the app.
 
 import type { ComponentType } from "react";
 
@@ -16,10 +11,7 @@ export type AppId = "workbench" | "scheduler" | "attention" | "runner";
 export type NavBadges = Record<string, { count: number; hot?: boolean }>;
 
 export interface ViewProps {
-  /** The route remainder inside the app's space, always
-   *  beginning with "/"; "/" is the app's home route.
-   *  Segments arrive URL-encoded, as the hash carried
-   *  them — decode per segment, as the originals did. */
+  /** The route remainder inside the app's space, always beginning with "/"; "/" is the app's home route. Segments arrive URL-encoded, as the hash carried them: decode per segment, as the originals did. */
   subroute: string;
   /** Navigate anywhere in the one client by full hash
    *  (e.g. "#/scheduler/jobs/<id>", "#/settings", "#/"). */
@@ -28,11 +20,7 @@ export interface ViewProps {
    *  Call when the counts change; the shell holds the
    *  last reported set for the app. */
   onBadges: (badges: NavBadges) => void;
-  /** The TopBar search text (shell-owned state). A view
-   *  with a served-list surface filters client-side over
-   *  the text — the faithful form, as no served search
-   *  exists; a view without one ignores it. "" until the
-   *  user types. */
+  /** The TopBar search text (shell-owned state). A view with a served-list surface filters client-side over the text (the faithful form, as no served search exists); a view without one ignores it. "" until the user types. */
   searchText: string;
 }
 
@@ -55,29 +43,11 @@ export interface AppViewModule {
   /** Breadcrumb segments for the TopBar, app name first
    *  (e.g. ["Scheduler", "Jobs", "<id>"]). */
   crumb: (subroute: string) => string[];
-  /** The TopBar search slot, declared PER SURFACE: the
-   *  placeholder for a subroute whose view actually
-   *  filters on ViewProps.searchText, or undefined where
-   *  the surface has no search behaviour — the slot must
-   *  not render there (honest absence: a chrome control
-   *  that promises a search that does not exist is a
-   *  defect, critic m-1). A module that declares this
-   *  owns its app's whole search surface; the shell
-   *  renders the slot exactly where this returns a
-   *  placeholder. Modules without it keep the shell's
-   *  per-app default. */
+  /** The TopBar search slot, declared PER SURFACE: the placeholder for a subroute whose view actually filters on ViewProps.searchText, or undefined where the surface has no search behaviour: the slot must not render there (honest absence: a chrome control that promises a search that does not exist is a defect, critic m-1).
+   *  A module that declares this owns its app's whole search surface; the shell renders the slot exactly where this returns a placeholder. Modules without it keep the shell's per-app default. */
   searchPlaceholder?: (subroute: string) => string | undefined;
-  /** Whether a subroute's view fills the content region's
-   *  full height instead of sizing to its content —
-   *  declared PER SURFACE, like the search slot. Where
-   *  this returns true, the shell's <main> becomes a
-   *  full-height flex column and the mount renders as its
-   *  flexible child, so the AppShell scroller's definite
-   *  height reaches the view: a surface built as a page
-   *  (the workbench entry preview, FU-1) fills the page
-   *  under the chrome. Where the member is absent or
-   *  returns false, the main region sizes to content —
-   *  the form every other surface renders in. */
+  /** Whether a subroute's view fills the content region's full height instead of sizing to its content, declared PER SURFACE, like the search slot. Where this returns true, the shell's <main> becomes a full-height flex column and the mount renders as its flexible child,
+   *  so the AppShell scroller's definite height reaches the view: a surface built as a page (the workbench entry preview, FU-1) fills the page under the chrome. Where the member is absent or returns false, the main region sizes to content: the form every other surface renders in. */
   fillsContent?: (subroute: string) => boolean;
   Component: ComponentType<ViewProps>;
 }

@@ -1,8 +1,4 @@
-// Entry-detail data for the drill-in (split from
-// MockupDetail.tsx, follow-up): the detail +
-// active-feed queries and the feed-row fallback
-// derivation — returning the shaped state the component
-// renders from.
+// Entry-detail data for the drill-in (split from MockupDetail.tsx, follow-up): the detail + active-feed queries and the feed-row fallback derivation, returning the shaped state the component renders from.
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -15,10 +11,7 @@ export function useEntryDetail(slug: string, entryId: string, feedEntry: FullEnt
     queryKey: ["entry", slug, entryId],
     queryFn: () => api.getEntry({ slug, entryId }),
   });
-  // The project's active feed — the same query the
-  // section list runs, so it shares that cache entry.
-  // It feeds the supersede picker (the entry's siblings,
-  // chosen by title) and the "Superseded by" title lookup.
+  // The project's active feed: the same query the section list runs, so it shares that cache entry. It feeds the supersede picker (the entry's siblings, chosen by title) and the "Superseded by" title lookup.
   const feedQuery = useQuery({
     queryKey: ["entries", slug, false],
     queryFn: () => api.getEntries({ slug }),
@@ -48,11 +41,7 @@ export function useEntryDetail(slug: string, entryId: string, feedEntry: FullEnt
   const latestReview = detail?.latest_review ?? null;
   const needsChanges = latestReview?.payload?.disposition === "needs-changes";
 
-  // Supersede candidates: the project's other entries
-  // from the active feed (archived entries are not in
-  // it). Options are labelled by title + ruled status —
-  // never by id; a shared title earns a created-date
-  // suffix so the choices stay distinguishable.
+  // Supersede candidates: the project's other entries from the active feed (archived entries are not in it). Options are labelled by title + ruled status, never by id; a shared title earns a created-date suffix so the choices stay distinguishable.
   const supersedeCandidates = (feed?.entries ?? []).filter(
     (candidate) => candidate.id !== entry?.id,
   );

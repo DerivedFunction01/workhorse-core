@@ -1,18 +1,5 @@
-// relocation.ts — the CLIENT mirror of lib/annotations.py
-// (repo-home spec §12): ONE algorithm, two
-// implementations, pinned identical by the shared
-// fixtures in tests/fixtures/relocation.json (run:
-// bun viewer/tools/test-relocation.ts). Given a stored
-// selection payload and the text of its enclosing
-// component, find the quote again after edits: the text
-// is whitespace-normalized (every whitespace run —
-// newlines, NBSP — collapses to one space, ends trimmed;
-// matching is case-sensitive) and duplicate hits are
-// disambiguated by the stored prefix/suffix context. A
-// tie at the best score is "ambiguous"; zero hits is
-// "orphan"; both surface as anchor-moved — never a
-// guessed position, never a dropped annotation. Status
-// is derived at read, never stored.
+// relocation.ts: the CLIENT mirror of lib/annotations.py (repo-home spec §12): ONE algorithm, two implementations, pinned identical by the shared fixtures in tests/fixtures/relocation.json (run: bun viewer/tools/test-relocation.ts). Given a stored selection payload and the text of its enclosing component, find the quote again after edits:
+// the text is whitespace-normalized (every whitespace run, newlines, NBSP, collapses to one space, ends trimmed; matching is case-sensitive) and duplicate hits are disambiguated by the stored prefix/suffix context. A tie at the best score is "ambiguous"; zero hits is "orphan"; both surface as anchor-moved: never a guessed position, never a dropped annotation. Status is derived at read, never stored.
 
 import type { TextSelection } from "../../lib/api-types";
 
@@ -74,13 +61,7 @@ function occurrences(haystack: string, needle: string): number[] {
   return out;
 }
 
-/** Context score (the lib's rule verbatim): prefix AND
- * suffix = 3, prefix only = 2, suffix only = 1, bare =
- * 0. The match tolerates the single separator space
- * normalization leaves at the boundary: the stored
- * context is end-trimmed by normalizeText, so one space
- * is stripped from the SOURCE side before the exact
- * comparison. */
+/** Context score (the lib's rule verbatim): prefix AND suffix = 3, prefix only = 2, suffix only = 1, bare = 0. The match tolerates the single separator space normalization leaves at the boundary: the stored context is end-trimmed by normalizeText, so one space is stripped from the SOURCE side before the exact comparison. */
 function contextScore(
   norm: string,
   start: number,
@@ -130,11 +111,7 @@ export function locateInText(text: string, selection: TextSelection): Relocation
   };
 }
 
-/** The scoped lookup (mirrors the lib's scoping rule):
- * try the stated component first; when the component id
- * is ABSENT, widen once to the whole document and flag
- * componentMissing. A present component with no hit does
- * NOT widen. */
+/** The scoped lookup (mirrors the lib's scoping rule): try the stated component first; when the component id is ABSENT, widen once to the whole document and flag componentMissing. A present component with no hit does NOT widen. */
 export function relocateInComponents(
   components: { id: string; text: string }[],
   selection: TextSelection,

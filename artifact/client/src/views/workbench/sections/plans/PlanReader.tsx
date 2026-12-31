@@ -1,14 +1,4 @@
-// The plan reader: renders the server-parsed document
-// — header field table, structured step blocks,
-// rulings band, lazy mermaid with a source fallback —
-// under a source-format banner when the plan does not
-// conform (whole source as formatted markdown; content
-// is never dropped). A Raw toggle swaps to the source
-// view (highlight.js, lazy). Structural anchors are
-// derived at render time (plans/anchors.ts, §14.5). The
-// reader also carries the §12 annotation machinery and
-// D7's anchored comment box for the open plan, under
-// the checklist strip.
+// The plan reader: renders the server-parsed document (header field table, structured step blocks, rulings band, lazy mermaid with a source fallback) under a source-format banner when the plan does not conform (whole source as formatted markdown; content is never dropped). A Raw toggle swaps to the source view (highlight.js, lazy). Structural anchors are derived at render time (plans/anchors.ts, §14.5). The reader also carries the §12 annotation machinery and D7's anchored comment box for the open plan, under the checklist strip.
 
 import { useQuery } from "@tanstack/react-query";
 import { memo, useEffect, useRef, useState } from "react";
@@ -42,14 +32,7 @@ import { QuestionsPanel } from "./QuestionsPanel";
 import { sectionPresentation } from "./questions";
 import { normalizeText } from "./relocation";
 
-// The Questions card, memoized on its content props
-// (the owner's answering ruling): the reader's chrome
-// state — view switching, annotation arming, thread
-// status — re-renders PlanReader without ever
-// re-rendering the card, and the card's staged values
-// live inside it alone. The two share a render pass
-// only when the document itself changes (a swap), which
-// is the one moment both must move.
+// The Questions card, memoized on its content props (the owner's answering ruling): the reader's chrome state (view switching, annotation arming, thread status) re-renders PlanReader without ever re-rendering the card, and the card's staged values live inside it alone. The two share a render pass only when the document itself changes (a swap), which is the one moment both must move.
 const MemoQuestionsPanel = memo(QuestionsPanel);
 
 /** Stable content key for a block (never its list index). */
@@ -61,13 +44,7 @@ function blockKey(raw: string): string {
   return `b${(hash >>> 0).toString(36)}-${raw.length}`;
 }
 
-/** The reader's `## Subplans` section (§21): every
- * declared entry as a navigation row — title + status
- * when the path resolves against the project's plans,
- * a muted missing row naming the path when it does
- * not. Grouped or not, the links work; a self or cycle
- * reference is a plain row like any other. A path
- * declared twice renders once. */
+/** The reader's `## Subplans` section (§21): every declared entry as a navigation row: title + status when the path resolves against the project's plans, a muted missing row naming the path when it does not. Grouped or not, the links work; a self or cycle reference is a plain row like any other. A path declared twice renders once. */
 function SubplanRows({
   slug,
   declared,
@@ -165,11 +142,7 @@ function SourceView({ source }: { source: string }) {
 
 interface ArmedSelection {
   selection: TextSelection;
-  /** The block the composer renders under (and margin
-   * threads render beside): the component itself for
-   * steps/sections, the enclosing section for
-   * tables/diagrams, the header/reader for their own
-   * anchors. */
+  /** The block the composer renders under (and margin threads render beside): the component itself for steps/sections, the enclosing section for tables/diagrams, the header/reader for their own anchors. */
   hostAnchor: string;
   /** The plan the selection was made in — a stale armed
    * selection never renders (or posts) against another
@@ -262,13 +235,7 @@ export function PlanReader({
   const fieldEntries = Object.entries(doc.fields);
   let stepsRendered = false;
 
-  // Arm a composer from the live DOM selection: it must
-  // sit inside ONE component (a selection crossing a
-  // component boundary is refused quietly, §12), inside
-  // the formatted reader, outside the annotation UI
-  // itself. Quote/prefix/suffix come from the component's
-  // RENDERED text (the stored provenance; re-location
-  // normalizes whitespace on both sides).
+  // Arm a composer from the live DOM selection: it must sit inside ONE component (a selection crossing a component boundary is refused quietly, §12), inside the formatted reader, outside the annotation UI itself. Quote/prefix/suffix come from the component's RENDERED text (the stored provenance; re-location normalizes whitespace on both sides).
   function armFromSelection() {
     if (view !== "formatted") return;
     const rootEl = readerRef.current;
@@ -339,10 +306,7 @@ export function PlanReader({
     return (
       <aside
         style={{
-          // Phone (§20): there is no margin — the thread
-          // stack goes full width and the enclosing flex
-          // row turns column, so the stack renders directly
-          // under its step/section block.
+          // Phone (§20): there is no margin: the thread stack goes full width and the enclosing flex row turns column, so the stack renders directly under its step/section block.
           width: isPhone ? "100%" : "300px",
           flexShrink: 0,
           display: "grid",
@@ -386,10 +350,7 @@ export function PlanReader({
           alignItems: "center",
           justifyContent: "space-between",
           gap: "var(--ui-space-16)",
-          // Phone: the title takes its own line and the
-          // Annotations count + view switch wrap under it
-          // (the mockup carries the count in the top bar;
-          // the reader header keeps it here, wrapped).
+          // Phone: the title takes its own line and the Annotations count + view switch wrap under it (the mockup carries the count in the top bar; the reader header keeps it here, wrapped).
           flexWrap: isPhone ? "wrap" : undefined,
         }}
       >

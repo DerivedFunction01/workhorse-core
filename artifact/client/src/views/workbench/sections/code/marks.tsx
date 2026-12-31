@@ -1,11 +1,4 @@
-// Presentation marks for repo derivations (absorption
-// plan, steps 8-9), shared by the repo list and the repo
-// view. Presentation only: every value is a lib/repos.py
-// derivation carried on the feed; nothing is computed
-// here beyond formatting. Publication, sync, and exposure
-// are DERIVED states (computed at read, never ruled), so
-// they render in the outline-badge shape of the
-// fundamentals — glyph + word, never color alone.
+// Presentation marks for repo derivations (absorption plan, steps 8-9), shared by the repo list and the repo view. Presentation only: every value is a lib/repos.py derivation carried on the feed; nothing is computed here beyond formatting. Publication, sync, and exposure are DERIVED states (computed at read, never ruled), so they render in the outline-badge shape of the fundamentals: glyph + word, never color alone.
 
 import type { RepoSummary } from "../../lib/api-types-code";
 import { formatCount } from "../../lib/format";

@@ -1,16 +1,6 @@
-// The in-viewer render's action: the one workbench action
-// that is not a thin proxy. The backend's loopback address
-// resolves on the reader's own device, so no client can
-// load an entry page from it — but the bridge can: this
-// action reads the entry detail over wbApi, fetches the
-// main file's exact bytes over wbRaw from the backend's
-// byte route, and hands them to the client, which renders
-// the page itself. Nothing is cached or stored; the bytes
-// ride the envelope per open and the entry dir on disk
-// stays the source of truth. (The workbench original's
-// page.ts, unchanged in logic; both routes it rides —
-// /api/projects/{slug}/entries/{id} and /raw/{slug}/
-// entries/{id}/{rest} — are mega workrecord routes.)
+// The in-viewer render's action: the one workbench action that is not a thin proxy. The backend's loopback address resolves on the reader's own device, so no client can load an entry page from it, but the bridge can:
+// this action reads the entry detail over wbApi, fetches the main file's exact bytes over wbRaw from the backend's byte route, and hands them to the client, which renders the page itself.
+// Nothing is cached or stored; the bytes ride the envelope per open and the entry dir on disk stays the source of truth. (The workbench original's page.ts, unchanged in logic; both routes it rides, /api/projects/{slug}/entries/{id} and /raw/{slug}/entries/{id}/{rest}, are mega workrecord routes.)
 
 import { defineAction, z } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
@@ -25,12 +15,8 @@ function base64ToBytes(base64: string): Uint8Array {
   return bytes;
 }
 
-// The render's result: the main file's content type and
-// its exact bytes as base64, plus the decoded byte count
-// (the stage's receipt — the client renders bodyBase64,
-// never a re-encode). The envelope is the bridge's own
-// {status, payload, error}; a refused file answers with
-// the byte route's status and its plain-text reason.
+// The render's result: the main file's content type and its exact bytes as base64, plus the decoded byte count (the stage's receipt: the client renders bodyBase64, never a re-encode).
+// The envelope is the bridge's own {status, payload, error}; a refused file answers with the byte route's status and its plain-text reason.
 const pagePayload = z.looseObject({
   contentType: z.string().nullable(),
   bodyBase64: z.string(),

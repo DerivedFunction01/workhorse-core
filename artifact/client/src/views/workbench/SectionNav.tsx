@@ -1,12 +1,5 @@
-// The project section nav — ported from the original
-// viewer's PhoneSectionNav (sections/shell/PhoneChrome):
-// the rail's Sections list as a segmented row, rendered
-// inside the body. In the standalone viewer the desktop
-// presentation carried the same list in its rail; in the
-// one client the shell's sidebar carries the app-level
-// destinations only, so this in-view row is the section
-// navigation on every presentation. Its hrefs are the
-// routing seam's full client hashes (lib/routing).
+// The project section nav: ported from the original viewer's PhoneSectionNav (sections/shell/PhoneChrome): the rail's Sections list as a segmented row, rendered inside the body. In the standalone viewer the desktop presentation carried the same list in its rail;
+// in the one client the shell's sidebar carries the app-level destinations only, so this in-view row is the section navigation on every presentation. Its hrefs are the routing seam's full client hashes (lib/routing).
 
 import { sectionLabel } from "./lib/labels";
 import { type SectionId, sectionHref } from "./lib/routing";

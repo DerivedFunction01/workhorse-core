@@ -1,12 +1,5 @@
-// Served-shape types for the attention views, taken exactly
-// from the fields the restored original (pages/attention/
-// app.js) reads — nothing the backend does not serve is
-// typed here, and nothing the views render is invented.
-//
-// The action layer returns the common envelope
-// {status, payload, error} with payload typed unknown
-// (server/src/attention/actions.ts); each view casts the
-// payload to the shape below after the transport unwrap.
+// Served-shape types for the attention views, taken exactly from the fields the restored original (pages/attention/app.js) reads: nothing the backend does not serve is typed here, and nothing the views render is invented.
+// The action layer returns the common envelope {status, payload, error} with payload typed unknown (server/src/attention/actions.ts); each view casts the payload to the shape below after the transport unwrap.
 
 export type PresenceMode = "active" | "focus" | "away";
 
@@ -279,10 +272,7 @@ export interface HandlerFreshnessEvidence {
   ref: string;
 }
 
-/** One handler's served freshness record (the
- *  handler-freshness plan): the reconciler's composed
- *  verdict with its labels resolved server-side — the
- *  row renders these strings, it derives none of them. */
+/** One handler's served freshness record (the handler-freshness plan): the reconciler's composed verdict with its labels resolved server-side: the row renders these strings, it derives none of them. */
 export interface HandlerFreshness {
   handle: string;
   verdict: string;
@@ -383,10 +373,7 @@ export function dayWord(iso: string, now: Date = new Date()): string {
   return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 }
 
-/** Handler colour slots, served as 1–5, rendered on the
- *  kit's Okabe-Ito hues (the kit's status system — the
- *  original's slot palette mapped, not its navy/paper
- *  colours carried). */
+/** Handler colour slots, served as 1–5, rendered on the kit's Okabe-Ito hues (the kit's status system: the original's slot palette mapped, not its navy/paper colours carried). */
 export const SLOT_HUES: Record<number, string> = {
   1: "var(--ui-okabe-bluish-green)",
   2: "var(--ui-okabe-blue)",

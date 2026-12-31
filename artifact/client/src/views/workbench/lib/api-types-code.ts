@@ -1,17 +1,7 @@
-// Code facet + dataset payload types (SPEC §21): the
-// unified project index, the per-project status, files,
-// and history shapes behind /api/projects/code, and the
-// dataset Table/console shapes behind them. The feed
-// payload types live in lib/api-types; the client
-// itself in lib/api.
+// Code facet + dataset payload types (SPEC §21): the unified project index, the per-project status, files, and history shapes behind /api/projects/code, and the dataset Table/console shapes behind them. The feed payload types live in lib/api-types; the client itself in lib/api.
 
 // ---------------------------------------------------------------------------
-// Code payloads (SPEC §21): the /api/projects-index and
-// /api/projects/code namespaces. Shapes are
-// evaluation/repos.py (census, status, publication,
-// exposure, tree), lib/files.py (repo peek / save), and
-// evaluation/repo_state.py (registry, history) verbatim,
-// joined by lib/derived/projects.py (the index).
+// Code payloads (SPEC §21): the /api/projects-index and /api/projects/code namespaces. Shapes are evaluation/repos.py (census, status, publication, exposure, tree), lib/files.py (repo peek / save), and evaluation/repo_state.py (registry, history) verbatim, joined by lib/derived/projects.py (the index).
 // ---------------------------------------------------------------------------
 
 /** One repo-registry entry (lib/repo_state.py): the
@@ -48,11 +38,7 @@ export interface RepoExposure {
   files: number;
 }
 
-/** One census row of GET /api/repos: the census record,
- * the summary derivations, and its registry entry. A row
- * whose registry entry exists but whose repo discovery
- * did not find rides with `missing: true` and no
- * derivations. */
+/** One census row of GET /api/repos: the census record, the summary derivations, and its registry entry. A row whose registry entry exists but whose repo discovery did not find rides with `missing: true` and no derivations. */
 export interface RepoSummary {
   id: string;
   name: string;
@@ -112,10 +98,7 @@ export interface RepoWorktreeRow {
 /** GET /api/repos/<id>/status: the summary fields plus
  * the stacked groups, commits, branches, worktrees. */
 export interface RepoStatusPayload extends RepoSummary {
-  /** The Code addressing (SPEC §21): the canonical
-   * project id, the selected checkout's census id, and
-   * the project's checkout list — present on payloads
-   * from /api/projects/code/<id>/status. */
+  /** The Code addressing (SPEC §21): the canonical project id, the selected checkout's census id, and the project's checkout list: present on payloads from /api/projects/code/<id>/status. */
   project_id?: string;
   checkout?: string;
   checkouts?: ProjectCheckout[];
@@ -156,11 +139,7 @@ export interface RepoFilesPayload {
   all_truncated?: boolean;
 }
 
-/** One directory of the lazy Files tree (files?dir=):
- * the files directly in `dir` plus its immediate
- * subfolders — the tree fetches a folder's listing only
- * when the folder is first expanded. `truncated` means
- * this one directory's listing hit its cap. */
+/** One directory of the lazy Files tree (files?dir=): the files directly in `dir` plus its immediate subfolders: the tree fetches a folder's listing only when the folder is first expanded. `truncated` means this one directory's listing hit its cap. */
 export interface RepoDirListing {
   dir: string;
   entries: RepoTreeEntry[];
@@ -169,11 +148,7 @@ export interface RepoDirListing {
   captured_at: string;
 }
 
-/** GET /api/repos/<id>/file — the repo peek (lib/files.py):
- * content under the peek caps, binary as metadata only,
- * secret-shaped withheld until revealed, the diff against
- * HEAD as a raw unified-diff string (null = no changes),
- * the sha, and the editability verdict. */
+/** GET /api/repos/<id>/file: the repo peek (lib/files.py): content under the peek caps, binary as metadata only, secret-shaped withheld until revealed, the diff against HEAD as a raw unified-diff string (null = no changes), the sha, and the editability verdict. */
 export interface RepoPeek {
   path: string;
   size_bytes: number;
@@ -190,10 +165,7 @@ export interface RepoPeek {
    * under an explicit reveal. Revealed content is never
    * cached client-side. */
   revealed?: boolean;
-  /** The dataset descriptor (lib/files.py) when the file
-   * is a dataset kind the Table view can open; null (or
-   * absent) otherwise — secret-shaped files never carry
-   * one, so a table is never offered for them. */
+  /** The dataset descriptor (lib/files.py) when the file is a dataset kind the Table view can open; null (or absent) otherwise: secret-shaped files never carry one, so a table is never offered for them. */
   dataset?: DatasetDescriptor | null;
   captured_at?: string;
 }
@@ -231,10 +203,7 @@ export interface ProjectsRegistryPayload {
   captured_at: string;
 }
 
-/** One checkout of a project in the unified index: the
- * main checkout first, then its linked worktrees. The
- * id is the census id — the Code routes' `checkout`
- * selector value. */
+/** One checkout of a project in the unified index: the main checkout first, then its linked worktrees. The id is the census id: the Code routes' `checkout` selector value. */
 export interface ProjectCheckout {
   id: string;
   root: string;
@@ -264,10 +233,7 @@ export type ProjectCodeSummary = Pick<
   | "exposure"
 >;
 
-/** One row of GET /api/projects-index (lib/derived/
- * projects.py): a canonical project — adopted (manifest
- * slug), repository-only (main census id), or missing
- * (a registry row discovery did not find). */
+/** One row of GET /api/projects-index (lib/derived/projects.py): a canonical project: adopted (manifest slug), repository-only (main census id), or missing (a registry row discovery did not find). */
 export interface ProjectIndexRow {
   id: string;
   slug: string | null;
@@ -296,12 +262,7 @@ export interface ProjectsIndexPayload {
 }
 
 // ---------------------------------------------------------------------------
-// Dataset payloads (datasets plan, steps 5-6): the shapes
-// of lib/datasets/derivations.py + console.py behind
-// /api/repos/<id>/dataset*. Cell values ride the modules'
-// JSON-safe mapping: blobs arrive as null, dates and
-// datetimes as ISO strings, decimals as exact strings,
-// lists and objects mapped recursively.
+// Dataset payloads (datasets plan, steps 5-6): the shapes of lib/datasets/derivations.py + console.py behind /api/repos/<id>/dataset*. Cell values ride the modules' JSON-safe mapping: blobs arrive as null, dates and datetimes as ISO strings, decimals as exact strings, lists and objects mapped recursively.
 // ---------------------------------------------------------------------------
 
 /** The peek's dataset descriptor: the kind plus, for the
@@ -338,10 +299,7 @@ export type DatasetCell =
   | DatasetCell[]
   | { [key: string]: DatasetCell };
 
-/** GET /api/repos/<id>/dataset/rows — one bounded page:
- * `columns` is the column names in row order (the types
- * ride the schema), `rows` the value arrays parallel to
- * it, `has_more` honest about a further page. */
+/** GET /api/repos/<id>/dataset/rows: one bounded page: `columns` is the column names in row order (the types ride the schema), `rows` the value arrays parallel to it, `has_more` honest about a further page. */
 export interface DatasetRowsPage {
   columns: string[];
   rows: DatasetCell[][];

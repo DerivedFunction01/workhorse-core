@@ -57,13 +57,8 @@ const RULE_COLUMNS: DataTableColumn<AttentionRule>[] = [
   },
 ];
 
-/** One scope's rules in two forms: the table above
- *  the phone breakpoint; below it, each rule a grouped
- *  list — its name the group title (a button, opening
- *  the editor as a table row does), When / Then / Mode
- *  as labelled rows carrying their full values, the
- *  mode chip whole. The swap is the scoped media block
- *  in the client stylesheet (att-rules-reform). */
+/** One scope's rules in two forms: the table above the phone breakpoint; below it, each rule a grouped list: its name the group title (a button, opening the editor as a table row does), When / Then / Mode as labelled rows carrying their full values, the mode chip whole.
+ *  The swap is the scoped media block in the client stylesheet (att-rules-reform). */
 function RuleTable({
   label,
   rules,

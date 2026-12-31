@@ -1,24 +1,5 @@
-// The Files tab's tree (absorption plan, step 8; made
-// lazy by the datasets-release follow-ups): listings are
-// served ONE directory at a time (files?dir=) — the tree
-// fetches a folder's listing only when the folder is
-// first expanded, and listings stay cached per directory
-// for the life of the tab. Entries arrive classified
-// tracked / untracked / ignored by git itself; the tree
-// only arranges what was served and never re-derives a
-// classification. Building the tree directory-first is
-// what lets a huge repo browse at all: no whole-tree
-// enumeration is ever capped away underneath it.
-//
-// Visibility: one toggle, the reference viewer's —
-// "Show hidden & ignored" (default off). Hidden means
-// any path segment is a dot-name (the served flag). With
-// the toggle off, ignored and hidden files drop out of
-// each loaded listing, hidden folders drop out, and a
-// folder whose LOADED listing filters to empty drops
-// out too; a folder not yet loaded always shows (its
-// contents are unknown). Pruned folders (collapsed) are
-// never expandable and never fetched.
+// The Files tab's tree (absorption plan, step 8; made lazy by the datasets-release follow-ups): listings are served ONE directory at a time (files?dir=): the tree fetches a folder's listing only when the folder is first expanded, and listings stay cached per directory for the life of the tab. Entries arrive classified tracked / untracked / ignored by git itself; the tree only arranges what was served and never re-derives a classification. Building the tree directory-first is what lets a huge repo browse at all: no whole-tree enumeration is ever capped away underneath it.
+// Visibility: one toggle, the reference viewer's: "Show hidden & ignored" (default off). Hidden means any path segment is a dot-name (the served flag). With the toggle off, ignored and hidden files drop out of each loaded listing, hidden folders drop out, and a folder whose LOADED listing filters to empty drops out too; a folder not yet loaded always shows (its contents are unknown). Pruned folders (collapsed) are never expandable and never fetched.
 
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -60,11 +41,7 @@ function errorOf(query: DirQuery): string | null {
   return null;
 }
 
-/** Whether a loaded listing still has anything to show
- * under the visibility filter. Descendant folders count
- * through their own listings when those are loaded
- * (read from the query cache); an unloaded folder counts
- * as content — it shows, per the toggle semantics. */
+/** Whether a loaded listing still has anything to show under the visibility filter. Descendant folders count through their own listings when those are loaded (read from the query cache); an unloaded folder counts as content: it shows, per the toggle semantics. */
 function listingHasVisibleContent(
   listing: RepoDirListing,
   queryClient: QueryClient,
@@ -208,12 +185,7 @@ function DirLevel({
   );
 }
 
-/** One folder row plus, when expanded, its listing's
- * states and rows. The folder's own listing query lives
- * here: expansion enables the fetch, and the query stays
- * subscribed while the row is mounted, so a listing
- * loaded earlier still drives the loaded-but-empty
- * visibility rule after the folder is collapsed again. */
+/** One folder row plus, when expanded, its listing's states and rows. The folder's own listing query lives here: expansion enables the fetch, and the query stays subscribed while the row is mounted, so a listing loaded earlier still drives the loaded-but-empty visibility rule after the folder is collapsed again. */
 function FolderItem({
   projectId,
   folder,

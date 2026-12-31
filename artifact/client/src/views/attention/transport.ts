@@ -1,20 +1,6 @@
-// Transport for the attention views: the one client's
-// action layer (lib/actions.ts) unwrapped to the original
-// client's semantics (pages/attention/app.js):
-//
-//   api()     — an HTTP error status composes its message
-//               from the problem body (detail, field
-//               errors, title) and throws; a bridge-down
-//               status 0 is a failure with the bridge's
-//               diagnosis, never data.
-//   portion() — a failed read falls back to the last good
-//               copy, flagged stale; with no last good
-//               copy the portion is absent (null), and the
-//               view renders its honest unreachable state.
-//
-// The last-good store is module-level so portions survive
-// subroute changes inside the attention mount, exactly as
-// the original's `lastGood` object did across its views.
+// Transport for the attention views: the one client's action layer (lib/actions.ts) unwrapped to the original client's semantics (pages/attention/app.js):
+// `api()`: an HTTP error status composes its message from the problem body (detail, field errors, title) and throws; a bridge-down status 0 is a failure with the bridge's diagnosis, never data. `portion()`: a failed read falls back to the last good copy, flagged stale; with no last good copy the portion is absent (null), and the view renders its honest unreachable state.
+// The last-good store is module-level so portions survive subroute changes inside the attention mount, exactly as the original's `lastGood` object did across its views.
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/actions";
@@ -49,11 +35,8 @@ function problemMessage(body: ProblemBody | null, status: number): string {
   return `Request failed (${status})`;
 }
 
-/** Unwrap one action envelope to its payload, throwing
- *  the original's composed error on any failure status.
- *  Status 0 (bridge unreachable/timeout) throws the
- *  bridge's diagnosis — it must surface as a failure so
- *  the views' last-good semantics stay honest. */
+/** Unwrap one action envelope to its payload, throwing the original's composed error on any failure status. Status 0 (bridge unreachable/timeout) throws the bridge's diagnosis:
+ *  it must surface as a failure so the views' last-good semantics stay honest. */
 export function unwrap<T>(env: Envelope): T {
   if (env.status === 0) {
     throw new Error(env.error ?? "The surface is unreachable.");

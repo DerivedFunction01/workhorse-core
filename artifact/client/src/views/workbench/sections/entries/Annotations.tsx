@@ -1,17 +1,5 @@
-// Annotations — the shared annotation UI kit (repo-home
-// spec §12; annotation plan steps 5–6). An annotation is
-// a MESSAGE plus a selection payload; this module owns
-// the presentation + draft lifecycle the two annotation
-// surfaces share: the composer (a draft is created on
-// the FIRST KEYSTROKE and autosaved through the draft
-// body endpoint; Send walks it to sent; Cancel dismisses
-// the composer and the typed draft stays a draft under
-// the store's normal TTL — an untouched composer creates
-// nothing), the margin thread card, the per-anchor list,
-// and the <mark> highlight machinery (client re-location
-// over the rendered text; orphans/ambiguous get NO mark).
-// Sections own data fetching placement and routing; all
-// mutations go through the bridge actions (one path).
+// Annotations: the shared annotation UI kit (repo-home spec §12; annotation plan steps 5–6). An annotation is a MESSAGE plus a selection payload; this module owns the presentation + draft lifecycle the two annotation surfaces share: the composer (a draft is created on the FIRST KEYSTROKE and autosaved through the draft body endpoint; Send walks it to sent; Cancel dismisses the composer and the typed draft stays a draft under the store's normal TTL: an untouched composer creates nothing), the margin thread card, the per-anchor list, and the <mark> highlight machinery (client re-location over the rendered text; orphans/ambiguous get NO mark).
+// Sections own data fetching placement and routing; all mutations go through the bridge actions (one path).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -34,11 +22,7 @@ export interface AnnotationThread {
   replies: MessageItem[];
 }
 
-/** Group a project's messages into the annotation
- * threads anchored at `anchorRef`: roots are non-archived
- * messages carrying a selection payload; replies resolve
- * to their root by walking parent_id (replies never
- * carry a selection — the root holds the anchor). */
+/** Group a project's messages into the annotation threads anchored at `anchorRef`: roots are non-archived messages carrying a selection payload; replies resolve to their root by walking parent_id (replies never carry a selection: the root holds the anchor). */
 export function groupThreads(messages: MessageItem[], anchorRef: string): AnnotationThread[] {
   const byId = new Map(messages.map((m) => [m.id, m]));
   const isRoot = (m: MessageItem) =>
@@ -69,10 +53,7 @@ export function groupThreads(messages: MessageItem[], anchorRef: string): Annota
   }));
 }
 
-/** The annotation threads for one anchor (a plan path or
- * an entry id), from the project's message list. The
- * count IS the thread count: roots in draft / sent /
- * acknowledged / done (archived never counts). */
+/** The annotation threads for one anchor (a plan path or an entry id), from the project's message list. The count IS the thread count: roots in draft / sent / acknowledged / done (archived never counts). */
 export function useAnnotationThreads(slug: string, anchorRef: string) {
   const query = useQuery({
     queryKey: messagesKey(slug),
@@ -86,14 +67,7 @@ export function useAnnotationThreads(slug: string, anchorRef: string) {
   return { threads, count: threads.length, messagesPending: query.isPending };
 }
 
-/** Author rendering is role-based, in the registry's
- * author_identity_for shape ({label, role}): the owner's
- * authorship is not a registration and carries role
- * "owner"; every other author string is a registered
- * harness's author label (role agent | machine) and
- * renders as-is — no platform name is hardcoded here, so
- * any registered agentic platform or dumb machine
- * renders cleanly. */
+/** Author rendering is role-based, in the registry's author_identity_for shape ({label, role}): the owner's authorship is not a registration and carries role "owner"; every other author string is a registered harness's author label (role agent | machine) and renders as-is: no platform name is hardcoded here, so any registered agentic platform or dumb machine renders cleanly. */
 export function authorLabelOf(author: string): string {
   return author === "owner" ? "Owner" : author;
 }
@@ -108,11 +82,7 @@ export function anchorLabelOf(root: MessageItem): string {
   return sel.component_label ?? sel.component_id;
 }
 
-/** The ::selection tint for an annotation surface: the
- * live selection wears the active palette's accent
- * derivation (the --ui-highlight-selection-* tokens).
- * Sections mark their annotation root with
- * data-annotation-scope. */
+/** The ::selection tint for an annotation surface: the live selection wears the active palette's accent derivation (the --ui-highlight-selection-* tokens). Sections mark their annotation root with data-annotation-scope. */
 export function SelectionTintStyle() {
   return (
     <style>
@@ -159,11 +129,7 @@ function wrapTextRange(root: HTMLElement, start: number, end: number) {
   }
 }
 
-/** Re-locate a text selection inside an element's rendered
- * text and wrap the located span in the saved-annotation
- * mark. Returns the derived status; orphan/ambiguous
- * selections get NO mark (anchor-moved is shown in the
- * list, never guessed in the text). */
+/** Re-locate a text selection inside an element's rendered text and wrap the located span in the saved-annotation mark. Returns the derived status; orphan/ambiguous selections get NO mark (anchor-moved is shown in the list, never guessed in the text). */
 export function highlightSelectionInElement(
   el: HTMLElement,
   selection: TextSelection,
@@ -303,12 +269,7 @@ export function AnnotationComposer({
       data-annotation-ui="true"
       style={{ position: "relative", marginTop: "var(--ui-space-16)" }}
     >
-      {/* Phone (§20): the composer is the same AnchoredComment
-          surface as an in-flow full-width sheet — the
-          connector dot/line ornaments belong to the desktop
-          margin presentation and drop, exactly as the
-          annotation mockup's proven 390px treatment drops
-          them. The card itself is unchanged. */}
+      {/* Phone (§20): the composer is the same AnchoredComment surface as an in-flow full-width sheet: the connector dot/line ornaments belong to the desktop margin presentation and drop, exactly as the annotation mockup's proven 390px treatment drops them. The card itself is unchanged. */}
       {!isPhone ? (
         <>
           <span
@@ -584,10 +545,7 @@ export function AnnotationThreadCard({
   );
 }
 
-/** The per-anchor list: located threads as rows (anchor
- * label · quote · first line · badge); anchor-moved
- * threads last, as full cards under "Anchor moved" with
- * their stored quote — shown, never dropped. */
+/** The per-anchor list: located threads as rows (anchor label · quote · first line · badge); anchor-moved threads last, as full cards under "Anchor moved" with their stored quote: shown, never dropped. */
 export function AnnotationList({
   slug,
   threads,

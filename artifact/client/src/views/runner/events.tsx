@@ -1,13 +1,5 @@
-// Events — the panel's logs surface (logs.js) on the
-// kit's LogRow: the closed eight-kind vocabulary, the
-// category filters, the day-grouped timeline (the shipped
-// form: timeline, grouped by day, relative time shown,
-// compact density — the pick is the form's constants, not
-// a user-facing toggle). The form model is pure (model.ts):
-// level, category, shape, session and detail text derive
-// from the served fields only. A row opens the kit drawer
-// with the event's facts; the panel's raw-JSON expander
-// becomes the drawer's fact list.
+// Events: the panel's logs surface (logs.js) on the kit's LogRow: the closed eight-kind vocabulary, the category filters, the day-grouped timeline (the shipped form: timeline, grouped by day, relative time shown, compact density: the pick is the form's constants, not a user-facing toggle).
+// The form model is pure (model.ts): level, category, shape, session and detail text derive from the served fields only. A row opens the kit drawer with the event's facts; the panel's raw-JSON expander becomes the drawer's fact list.
 
 import { useMemo, useState } from "react";
 import { EmptyState } from "@workhorse/kit/components/display/EmptyState";

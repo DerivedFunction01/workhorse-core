@@ -1,17 +1,5 @@
-// The repo file editor (absorption plan, step 9): a
-// FULL-SCREEN takeover on both form factors (the owner's
-// pick) — not a modal, not inline. The editing surface is
-// the reference viewer's machinery re-derived in house
-// idiom: a transparent textarea over a synchronised
-// highlighted layer (lazy highlight.js, the SourceView
-// pattern), Tab / Shift+Tab indent with the configured
-// unit, and the guarded save of lib/files.py underneath:
-// sha compare-and-swap (a stale sha is a 409 — nothing
-// written — answered here with reload-to-current or
-// discard), and confirm_secret on the save when the file
-// was revealed. Closing with unsaved changes arms the
-// discard guard first — a close never silently drops a
-// draft.
+// The repo file editor (absorption plan, step 9): a FULL-SCREEN takeover on both form factors (the owner's pick): not a modal, not inline. The editing surface is the reference viewer's machinery re-derived in house idiom: a transparent textarea over a synchronised highlighted layer (lazy highlight.js, the SourceView pattern), Tab / Shift+Tab indent with the configured unit, and the guarded save of lib/files.py underneath:
+// sha compare-and-swap (a stale sha is a 409, nothing written, answered here with reload-to-current or discard), and confirm_secret on the save when the file was revealed. Closing with unsaved changes arms the discard guard first: a close never silently drops a draft.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -88,10 +76,7 @@ export function RepoEditor({
   const isSecret = base.revealed === true;
   const [language, setLanguage] = useState<string | null>(null);
 
-  // Detect the language ONCE per base content (the
-  // shared helper: the path's mapped language, else an
-  // auto-detect over the base text) — never per
-  // keystroke, so the grammar cannot flip mid-edit.
+  // Detect the language ONCE per base content (the shared helper: the path's mapped language, else an auto-detect over the base text): never per keystroke, so the grammar cannot flip mid-edit.
   useEffect(() => {
     let live = true;
     void detectLanguage(base.content ?? "", path).then((lang) => {
@@ -102,12 +87,7 @@ export function RepoEditor({
     };
   }, [base, path]);
 
-  // Highlight the draft in the detected language (lazy
-  // chunk; falls back to plain text — the textarea shows
-  // the highlighted layer through its transparent text,
-  // so a missing highlight must still render the words:
-  // the <code> falls back to the draft as text children
-  // when html is null).
+  // Highlight the draft in the detected language (lazy chunk; falls back to plain text: the textarea shows the highlighted layer through its transparent text, so a missing highlight must still render the words: the <code> falls back to the draft as text children when html is null).
   useEffect(() => {
     if (!language) {
       setHtml(null);

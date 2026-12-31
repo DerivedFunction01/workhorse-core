@@ -1,13 +1,5 @@
-// The dataset SQL console (datasets plan, step 6): one
-// guarded read against the opened file, run through
-// lib/datasets/console — a single read-only statement,
-// scoped to the file's one relation, which the query
-// names `data` (for the database kinds, the table the
-// Table view has chosen). Refusals and engine answers
-// arrive as the bridge envelope's error and render in
-// place; a capped result says so. Native DuckDB files
-// get no console at all — the engine cannot scope ATTACH
-// to one relation, so they are browse-only.
+// The dataset SQL console (datasets plan, step 6): one guarded read against the opened file, run through lib/datasets/console: a single read-only statement, scoped to the file's one relation, which the query names `data` (for the database kinds, the table the Table view has chosen).
+// Refusals and engine answers arrive as the bridge envelope's error and render in place; a capped result says so. Native DuckDB files get no console at all: the engine cannot scope ATTACH to one relation, so they are browse-only.
 
 import { useState } from "react";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
@@ -83,10 +75,7 @@ export function DatasetConsole({
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<DatasetSqlResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // State resets are keyed by the caller (the render-once
-  // rule): the parent mounts this component fresh per
-  // file + table via `key`, so an answer scoped to an old
-  // relation never survives into a new one.
+  // State resets are keyed by the caller (the render-once rule): the parent mounts this component fresh per file + table via `key`, so an answer scoped to an old relation never survives into a new one.
 
   if (kind === "duckdb") {
     return (

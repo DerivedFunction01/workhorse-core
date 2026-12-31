@@ -1,22 +1,6 @@
-// Appearance seam (INTEGRATION.md §5): the original
-// viewer's preferences module owned mode / palette /
-// density with its own storage key ("wb-viewer.appearance")
-// and applied them to the document root. In the one
-// client the unified appearance state is the shell's
-// (src/lib/appearance.ts — one state, one key,
-// "workhorse.appearance", applied once at the root), and
-// no per-app appearance state exists. This module keeps
-// the original's type + helper surface for the ported
-// Settings view and delegates storage and application to
-// the shell's module, so the app's own Settings view
-// drives the SAME state the unified Settings view drives.
-//
-// Type delta: the original's Appearance.palette was a
-// free string; the unified state narrows palette to the
-// kit's ids ("olive" | "teal"). The conversion validates
-// at the boundary — anything else resolves to olive,
-// the kit default (the shell module's own load path
-// applies the same rule to stored values).
+// Appearance seam (INTEGRATION.md §5): the original viewer's preferences module owned mode / palette / density with its own storage key ("wb-viewer.appearance") and applied them to the document root. In the one client the unified appearance state is the shell's (src/lib/appearance.ts: one state, one key, "workhorse.appearance", applied once at the root), and no per-app appearance state exists.
+// This module keeps the original's type + helper surface for the ported Settings view and delegates storage and application to the shell's module, so the app's own Settings view drives the SAME state the unified Settings view drives.
+// Type delta: the original's Appearance.palette was a free string; the unified state narrows palette to the kit's ids ("olive" | "teal"). The conversion validates at the boundary: anything else resolves to olive, the kit default (the shell module's own load path applies the same rule to stored values).
 
 import {
   applyAppearance as shellApply,

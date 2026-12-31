@@ -1,14 +1,5 @@
-// Todos — derived from bundle todo FILES across bundles
-// (live-work spec §3.5; server read switch §3.7). Per-
-// project and combined views; every row labels its bundle
-// (and its project, in the combined view). Status changes
-// go through the server's one todo mutation — the lib
-// writer under `wb todo set`; creation stays with the
-// generator verbs (`wb bundle new` / `wb todo new`, §3.4).
-// Registry-DB todos appear ONLY via the §3.7 fallback
-// (source: "db-fallback") and are read-only here until
-// imported. Invalid front-matter todos render as feed
-// errors on their row — never silent skips.
+// Todos: derived from bundle todo FILES across bundles (live-work spec §3.5; server read switch §3.7). Per-project and combined views; every row labels its bundle (and its project, in the combined view). Status changes go through the server's one todo mutation, the lib writer under `wb todo set`; creation stays with the generator verbs (`wb bundle new` / `wb todo new`, §3.4).
+// Registry-DB todos appear ONLY via the §3.7 fallback (source: "db-fallback") and are read-only here until imported. Invalid front-matter todos render as feed errors on their row: never silent skips.
 
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -63,10 +54,7 @@ function TodoRow({
       style={{
         ...listRowStyle,
         alignItems: "flex-start",
-        // Phone: checkbox + title + meta chips + status
-        // select exceed the column on one line (selects
-        // measured out to 634px at 390) — wrap so the
-        // controls drop under the title.
+        // Phone: checkbox + title + meta chips + status select exceed the column on one line (selects measured out to 634px at 390): wrap so the controls drop under the title.
         flexWrap: isPhone ? "wrap" : undefined,
       }}
     >
@@ -175,14 +163,7 @@ export function TodosSection({ slug, projectName }: { slug: string; projectName:
     enabled: scope === "project",
     refetchInterval: 30000,
   });
-  // "All projects" is assembled from ONE CALL PER PROJECT
-  // (heavy-feed batching), not the /api/todos
-  // monolith: that aggregate re-derived every project
-  // before its first byte (1.3 MB, ~2 s warm, far longer
-  // cold) and parked the whole list behind the slowest
-  // project. Portions are the same ["todos", slug] queries
-  // the per-project view uses, so they render as they land
-  // and one project's failure never parks the others.
+  // "All projects" is assembled from ONE CALL PER PROJECT (heavy-feed batching), not the /api/todos monolith: that aggregate re-derived every project before its first byte (1.3 MB, ~2 s warm, far longer cold) and parked the whole list behind the slowest project. Portions are the same ["todos", slug] queries the per-project view uses, so they render as they land and one project's failure never parks the others.
   const projectsQuery = useQuery({
     queryKey: projectsKey,
     queryFn: () => api.listProjects({}),

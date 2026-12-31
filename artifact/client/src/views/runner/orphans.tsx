@@ -1,12 +1,5 @@
-// Orphans — the panel's orphaned-sessions section
-// (orphans.js): live runtimes with no lease record. The
-// card renders only what the portion serves — the derived
-// deadline with its evidence source, the conflicts the
-// derivation found, the evidenced shape or the candidate
-// list — and Adopt posts to the core's adopt verb through
-// the verdict channel (409 answers carry the refusal's
-// reason). The shape pick and the jobs-expander state
-// live outside the poll-driven render, keyed by session.
+// Orphans: the panel's orphaned-sessions section (orphans.js): live runtimes with no lease record. The card renders only what the portion serves: the derived deadline with its evidence source, the conflicts the derivation found, the evidenced shape or the candidate list,
+// and Adopt posts to the core's adopt verb through the verdict channel (409 answers carry the refusal's reason). The shape pick and the jobs-expander state live outside the poll-driven render, keyed by session.
 
 import { useState, type ReactNode } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";

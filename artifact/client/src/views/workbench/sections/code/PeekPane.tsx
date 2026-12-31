@@ -1,18 +1,5 @@
-// The Files tab's peek pane (absorption plan, step 8):
-// opens on CONTENT; the file's diff against HEAD is the
-// second view of the Content | Diff toggle (the peek's
-// `diff` field — a raw unified-diff string, null when the
-// file matches HEAD). A dataset-kind file (the peek's
-// `dataset` descriptor) adds a TABLE view between them
-// (datasets plan, steps 5-6); it is the default view for
-// a binary dataset, whose Content is metadata only.
-// Secret-shaped files arrive
-// withheld: the content is fetched only after a per-file
-// reveal confirm, through a direct call that bypasses
-// the query cache entirely, and dropped on hide / file
-// change — revealed content is never cached. Binary is
-// metadata only; Edit is offered exactly when the peek
-// says editable, with the server's reason when not.
+// The Files tab's peek pane (absorption plan, step 8): opens on CONTENT; the file's diff against HEAD is the second view of the Content | Diff toggle (the peek's `diff` field: a raw unified-diff string, null when the file matches HEAD). A dataset-kind file (the peek's `dataset` descriptor) adds a TABLE view between them (datasets plan, steps 5-6); it is the default view for a binary dataset, whose Content is metadata only.
+// Secret-shaped files arrive withheld: the content is fetched only after a per-file reveal confirm, through a direct call that bypasses the query cache entirely, and dropped on hide / file change: revealed content is never cached. Binary is metadata only; Edit is offered exactly when the peek says editable, with the server's reason when not.
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -38,17 +25,11 @@ const codeStyle: React.CSSProperties = {
   margin: 0,
 };
 
-/** Every scrollable mono region (the code style above)
- * is keyboard-focusable with the kit's focus ring —
- * the axe scrollable-region-focusable cure (critic
- * WB5-1). */
+/** Every scrollable mono region (the code style above) is keyboard-focusable with the kit's focus ring: the axe scrollable-region-focusable cure (critic WB5-1). */
 const scrollRegionFocusClass =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-(--ui-focus-ring)";
 
-/** Whole-file content with highlight.js coloring via
- * the shared helper (lib/highlight): the path's mapped
- * language, else an auto-detect fallback, else plain
- * text — never a hole. */
+/** Whole-file content with highlight.js coloring via the shared helper (lib/highlight): the path's mapped language, else an auto-detect fallback, else plain text: never a hole. */
 function CodeView({ path, content }: { path: string; content: string }) {
   const [html, setHtml] = useState<string | null>(null);
   useEffect(() => {
@@ -95,14 +76,7 @@ function diffLineKind(line: string): DiffLineKind {
   return "context";
 }
 
-/** The raw unified diff, line-tinted by its own prefix
- * (the diff format's markers, rendered — the string is
- * served whole; nothing is re-derived). Code lines
- * (context / add / del) are additionally syntax-
- * highlighted per line with the file's language, under
- * the tint: the marker character stays plain text, only
- * the code after it is highlighted. Header and hunk
- * lines stay plain, as before. */
+/** The raw unified diff, line-tinted by its own prefix (the diff format's markers, rendered: the string is served whole; nothing is re-derived). Code lines (context / add / del) are additionally syntax-highlighted per line with the file's language, under the tint: the marker character stays plain text, only the code after it is highlighted. Header and hunk lines stay plain, as before. */
 function RawDiffView({ path, diff }: { path: string; diff: string }) {
   const lines = useMemo(() => diff.replace(/\n$/, "").split("\n"), [diff]);
   const [html, setHtml] = useState<Map<number, string> | null>(null);
@@ -197,10 +171,7 @@ export function PeekPane({
   const [revealError, setRevealError] = useState<string | null>(null);
   const [revealing, setRevealing] = useState(false);
 
-  // A new file starts unrevealed, on Content, with no
-  // confirm armed (the render-once rule: state resets are
-  // keyed by the file, mounted fresh by the parent via
-  // `key`, so these initial values are the reset).
+  // A new file starts unrevealed, on Content, with no confirm armed (the render-once rule: state resets are keyed by the file, mounted fresh by the parent via `key`, so these initial values are the reset).
   const query = useQuery({
     queryKey: ["code-file", projectId, checkout, path],
     queryFn: () => api.getCodeFile({ projectId, checkout, path }),

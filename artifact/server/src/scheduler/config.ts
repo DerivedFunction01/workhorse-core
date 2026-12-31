@@ -1,16 +1,7 @@
-// The bridge's config seam for the scheduler backend: where
-// the scheduler server's API lives. This is the ONLY
-// scheduler module naming the backend's host or port.
-// Precedence: SCHEDULER_API_* env (the scheduler original's
-// seam names, fed by the privileged hostEnv record — see
-// server/src/env.ts) over SCHEDULER_PORT, the scheduling
-// live config's own env face, carried on the same record.
-// No port default stands: when neither name yields a port
-// the seam refuses named rather than dialing a guessed
-// port — the pipeline consumers' rule (env override, then
-// the live config, then unresolved), in this tree's form,
-// where the config reaches the seam as record data because
-// action code cannot read the host's files or environment.
+// The bridge's config seam for the scheduler backend: where the scheduler server's API lives. This is the ONLY scheduler module naming the backend's host or port.
+// Precedence: SCHEDULER_API_* env (the scheduler original's seam names, fed by the privileged hostEnv record; see server/src/env.ts) over SCHEDULER_PORT, the scheduling live config's own env face, carried on the same record.
+// No port default stands: when neither name yields a port the seam refuses named rather than dialing a guessed port: the pipeline consumers' rule (env override, then the live config, then unresolved), in this tree's form,
+// where the config reaches the seam as record data because action code cannot read the host's files or environment.
 
 export interface BackendAddress {
   host: string;

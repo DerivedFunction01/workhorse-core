@@ -1,9 +1,4 @@
-// Anchored comment box (repo-home spec D7): the plan
-// reader's compose surface — the shared MessageComposer
-// with the anchor preset to the open plan. Collapsed to
-// one kit button until opened; the anchor is shown,
-// never editable, so a comment can never drift off the
-// thing it is about.
+// Anchored comment box (repo-home spec D7): the plan reader's compose surface: the shared MessageComposer with the anchor preset to the open plan. Collapsed to one kit button until opened; the anchor is shown, never editable, so a comment can never drift off the thing it is about.
 
 import { useState } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";

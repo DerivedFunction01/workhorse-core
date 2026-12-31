@@ -1,16 +1,5 @@
-// The view's status model — ported from the original
-// viewer's sections/shell/ShellStatus (contracts audit
-// B1): the queries the workbench views live
-// on — projects, health, home, config,
-// the board portions behind the doing badge, and the
-// per-project triage counts — with their derivations.
-// The original file's two header renderings (the phone
-// top bar and the desktop header) were chrome and are
-// NOT ported: the one client's shell owns the chrome
-// (INTEGRATION.md §1). The mount (index.tsx) consumes
-// this model for route resolution and the shell's nav
-// badges; the sections run their own queries against
-// the same keys, so the cache is shared.
+// The view's status model: ported from the original viewer's sections/shell/ShellStatus (contracts audit B1): the queries the workbench views live on (projects, health, home, config, the board portions behind the doing badge, and the per-project triage counts) with their derivations.
+// The original file's two header renderings (the phone top bar and the desktop header) were chrome and are NOT ported: the one client's shell owns the chrome (INTEGRATION.md §1). The mount (index.tsx) consumes this model for route resolution and the shell's nav badges; the sections run their own queries against the same keys, so the cache is shared.
 
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";

@@ -1,11 +1,5 @@
-// Rule editor drawer — the original's openDrawer():
-// the full rule editor in a sheet — match, conditions,
-// requires, trigger, action with template variants,
-// guards — with the dry-run Preview. collect() builds
-// the rule record exactly as the original's collect()
-// did; the backend validates. (The editor's own module:
-// rules.tsx carries the grouped tables and the banner,
-// this file the editor they open.)
+// Rule editor drawer: the original's openDrawer(): the full rule editor in a sheet (match, conditions, requires, trigger, action with template variants, guards) with the dry-run Preview.
+// collect() builds the rule record exactly as the original's collect() did; the backend validates. (The editor's own module: rules.tsx carries the grouped tables and the banner, this file the editor they open.)
 
 import { useState } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";

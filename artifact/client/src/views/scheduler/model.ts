@@ -1,24 +1,6 @@
-// Scheduler views — the form model. Pure presentation over
-// the served shapes: every label, count, ordering and age
-// the server can compute arrives ready in the payloads (the
-// backend is the original scheduler's /api/v1, verbatim
-// through the bridge envelope); this module carries the
-// payload types, the envelope translation, and the
-// formatting arithmetic the original client (client/pages/
-// scheduler/src/app.js) defined — countdowns and snapshot
-// ages are the consumer's arithmetic over served values.
-//
-// Envelope semantics (INTEGRATION.md §3, RESTORE-NOTES §2):
-// the scheduler actions return {status, payload, error} —
-// status 0 is a transport failure (BRIDGE down, diagnosis
-// in `error`), distinct from any server state; status >=
-// 400 is a server answer (SERVER down); otherwise payload
-// is the backend JSON verbatim. A throw out of the action
-// client itself is a bridge failure under the original's
-// rules. `unwrap` folds all of that into one thrown
-// SchedulerFailure carrying the kind, so the snapshot
-// machine counts failures exactly as app.js's refresh()
-// did.
+// Scheduler views: the form model. Pure presentation over the served shapes: every label, count, ordering and age the server can compute arrives ready in the payloads (the backend is the original scheduler's /api/v1, verbatim through the bridge envelope); this module carries the payload types, the envelope translation, and the formatting arithmetic the original client (client/pages/scheduler/src/app.js) defined: countdowns and snapshot ages are the consumer's arithmetic over served values.
+// Envelope semantics (INTEGRATION.md §3, RESTORE-NOTES §2): the scheduler actions return {status, payload, error}: status 0 is a transport failure (BRIDGE down, diagnosis in `error`), distinct from any server state; status >= 400 is a server answer (SERVER down); otherwise payload is the backend JSON verbatim.
+// A throw out of the action client itself is a bridge failure under the original's rules. `unwrap` folds all of that into one thrown SchedulerFailure carrying the kind, so the snapshot machine counts failures exactly as app.js's refresh() did.
 
 import type { LogRowEntry, LogRowTone } from "@workhorse/kit/components/display/LogRow";
 import { api } from "../../lib/actions";
@@ -56,19 +38,8 @@ export async function unwrap<T>(call: Promise<Envelope>): Promise<T> {
 }
 
 /* ---------------- served payload shapes ----------------
- * Field-for-field what the scheduler backend serves (its
- * serving/api.py projections, the original client's
- * consumption). Two naming notes, both verified against
- * both backends: the suspension reason is served as
- * `suspend_reason` (the original client read a
- * `suspended_reason` field its own backend never served,
- * so the reason silently never rendered — the views read
- * the served name); `registry.migrated` is served by the
- * mega backend's overview as the registry entry count,
- * which under admission semantics (contract 13; the
- * migration field family was abolished by contract 14
- * amendment 3) is the migrated count. It stays optional
- * here so payloads without it render as honest absence. */
+ * Field-for-field what the scheduler backend serves (its serving/api.py projections, the original client's consumption). Two naming notes, both verified against both backends: the suspension reason is served as `suspend_reason` (the original client read a `suspended_reason` field its own backend never served, so the reason silently never rendered: the views read the served name);
+ * `registry.migrated` is served by the mega backend's overview as the registry entry count, which under admission semantics (contract 13; the migration field family was abolished by contract 14 amendment 3) is the migrated count. It stays optional here so payloads without it render as honest absence. */
 
 export interface OverviewPayload {
   served_at: string;
@@ -181,12 +152,7 @@ export interface LedgerPayload {
   events: LedgerEvent[];
 }
 
-/** One landed portion of the poll: the payload, the
- *  wall-clock ms when it landed, and the server skew
- *  computed from its own served_at. Portions land
- *  independently — no portion waits for the slowest —
- *  so the assembled state is four of these, not one
- *  all-or-nothing snapshot. */
+/** One landed portion of the poll: the payload, the wall-clock ms when it landed, and the server skew computed from its own served_at. Portions land independently, no portion waits for the slowest, so the assembled state is four of these, not one all-or-nothing snapshot. */
 export interface Portion<T> {
   data: T | null;
   fetchedAt: number | null;
@@ -208,16 +174,8 @@ export const LEDGER_VIEW_LIMIT = 200;
  *  backend default). */
 export const PINGS_RECENT_LIMIT = 20;
 
-/** The poll's calls, one fetcher per portion (app.js's
- *  refresh() set, fired as independent queries — see
- *  hooks.ts): each portion resolves on its own arrival
- *  and renders when it lands. The failure ladder still
- *  reads the four as one machine: a cycle in which any
- *  portion failed counts once, and the first failure in
- *  call order (overview, jobs, pings, ledger) names the
- *  failure kind. A job-detail failure never fails
- *  anything — the detail simply stays null and retries
- *  next poll. */
+/** The poll's calls, one fetcher per portion (app.js's refresh() set, fired as independent queries: see hooks.ts): each portion resolves on its own arrival and renders when it lands.
+ *  The failure ladder still reads the four as one machine: a cycle in which any portion failed counts once, and the first failure in call order (overview, jobs, pings, ledger) names the failure kind. A job-detail failure never fails anything: the detail simply stays null and retries next poll. */
 export function fetchOverview(): Promise<OverviewPayload> {
   return unwrap<OverviewPayload>(api.getOverview({}));
 }
@@ -316,10 +274,7 @@ export function outcomeTone(label: string | null | undefined): LogRowTone {
 }
 
 /* ---------------- ledger presentation ----------------
- * The storyboard's kind chips (Op / Run / Ack / Skip) are
- * presentation over the kind the ledger itself serves —
- * no field is invented (RESTORE-NOTES X-5). Kinds beyond
- * the frame's four carry their own served words. */
+ * The storyboard's kind chips (Op / Run / Ack / Skip) are presentation over the kind the ledger itself serves: no field is invented (RESTORE-NOTES X-5). Kinds beyond the frame's four carry their own served words. */
 
 export function ledgerKindChip(event: LedgerEvent): { label: string; tone: LogRowTone } {
   switch (event.kind) {
@@ -354,10 +309,7 @@ export function ledgerKindChip(event: LedgerEvent): { label: string; tone: LogRo
   }
 }
 
-/** A ledger event as the kit's one log row: the served
- *  detail is the headline, the clock leads the meta line,
- *  the job rides after it — the original feed's three
- *  fields (clock, job id, detail) in LogRow's form. */
+/** A ledger event as the kit's one log row: the served detail is the headline, the clock leads the meta line, the job rides after it: the original feed's three fields (clock, job id, detail) in LogRow's form. */
 export function ledgerLogEntry(event: LedgerEvent): LogRowEntry {
   return {
     dateToken: fmtDateToken(event.ts),

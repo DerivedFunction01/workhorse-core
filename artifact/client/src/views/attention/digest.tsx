@@ -1,8 +1,4 @@
-// Digest — the original's renderDigest(): sections by
-// kind, Stalled, Staffing (with escalated-to-Main rows),
-// Handlers by topic, and Parked plans, over the digest
-// portion. The window line leads; an unreachable digest
-// says so plainly.
+// Digest: the original's renderDigest(): sections by kind, Stalled, Staffing (with escalated-to-Main rows), Handlers by topic, and Parked plans, over the digest portion. The window line leads; an unreachable digest says so plainly.
 
 import { useState, type ReactNode } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";
@@ -18,12 +14,7 @@ import { BandHead, PageColumn, ScopeLine, useAttentionUi } from "./ui";
 export function DigestView() {
   const ui = useAttentionUi();
   const portion = usePortion<DigestPayload>("digest", () => call(api.getDigest({})), ui.refreshKey);
-  // Topic disclosures are controlled: a closed topic's
-  // card is not rendered at all (the ReposTrackingPanel's
-  // mount-on-demand form). Content left in the DOM under
-  // a closed <details> is not painted, but geometry tools
-  // still measure its boxes piled over the neighbouring
-  // topics — the critic's N-2 overlap pairs at 768.
+  // Topic disclosures are controlled: a closed topic's card is not rendered at all (the ReposTrackingPanel's mount-on-demand form). Content left in the DOM under a closed <details> is not painted, but geometry tools still measure its boxes piled over the neighbouring topics: the critic's N-2 overlap pairs at 768.
   const [openTopics, setOpenTopics] = useState<ReadonlySet<string>>(new Set());
 
   if (!portion.data) {

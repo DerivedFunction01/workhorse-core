@@ -1,10 +1,4 @@
-// UpdatedAgo — the visible-freshness label
-// (cache-refresh plan, design point 6): how long ago
-// a feed payload was captured, from its served
-// `captured_at` stamp. Computed at render time — the
-// sections' 30 s poll re-renders it, so there is no
-// local timer. An absent or unparseable stamp renders
-// nothing: honest absence over a guessed age.
+// UpdatedAgo: the visible-freshness label (cache-refresh plan, design point 6): how long ago a feed payload was captured, from its served `captured_at` stamp. Computed at render time: the sections' 30 s poll re-renders it, so there is no local timer. An absent or unparseable stamp renders nothing: honest absence over a guessed age.
 
 import { metaStyle } from "./shared";
 

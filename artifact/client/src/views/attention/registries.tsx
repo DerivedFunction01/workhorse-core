@@ -1,11 +1,5 @@
-// Registries — the original's renderRegistries(): the
-// vocabulary the rules match over, in five sections —
-// status codes, condition fields, wait classes, post
-// templates, item kinds — each a table (or cards, for
-// templates) plus its add form. Adds post to the vocab
-// actions, note, and reload the portion; refusals note
-// "Refused: …" (the original's forms, verbatim in
-// substance).
+// Registries: the original's renderRegistries(): the vocabulary the rules match over, in five sections (status codes, condition fields, wait classes, post templates, item kinds), each a table (or cards, for templates) plus its add form.
+// Adds post to the vocab actions, note, and reload the portion; refusals note "Refused: …" (the original's forms, verbatim in substance).
 
 import { useState, type ReactNode } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";
@@ -140,10 +134,7 @@ export function RegistriesView() {
               </span>
             </p>
             <p className="mt-1 text-sm [overflow-wrap:anywhere]">{t.text}</p>
-            {/* Slots are a list, not a line: each slot
-                its own row (a character-joined list in a
-                wrapping text line is the defect class the
-                table re-form cured). */}
+            {/* Slots are a list, not a line: each slot its own row (a character-joined list in a wrapping text line is the defect class the table re-form cured). */}
             <GroupedList className="mt-2">
               {t.slots.length ? (
                 t.slots.map((s) => (
@@ -191,14 +182,8 @@ export function RegistriesView() {
   );
 }
 
-/** One vocabulary table in two forms: the kit
- *  DataTable above the phone breakpoint; below it,
- *  each record a grouped list — the identity column
- *  as the group title, every other column a labelled
- *  row carrying its full value (the table's cells
- *  truncate by design; the grouped rows wrap). The
- *  swap is the scoped media block in the client
- *  stylesheet (att-reg-reform). */
+/** One vocabulary table in two forms: the kit DataTable above the phone breakpoint; below it, each record a grouped list: the identity column as the group title, every other column a labelled row carrying its full value (the table's cells truncate by design; the grouped rows wrap).
+ *  The swap is the scoped media block in the client stylesheet (att-reg-reform). */
 function ReformTable<T extends object>({
   ariaLabel,
   columns,

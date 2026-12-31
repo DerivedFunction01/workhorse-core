@@ -1,22 +1,9 @@
-// Shared highlight.js access for every code surface
-// (the repo peek + editor, the plan source view, the
-// changes panel, the diff views). Before this module each
-// surface lazy-loaded the chunk itself behind a thin
-// extension map, so unmapped files rendered plain; here
-// the map is completed once, unmapped content gets a
-// highlightAuto fallback behind a relevance floor, and
-// the load is cached and never throws — a failed load or
-// an unknown language resolves null and the caller
-// renders plain text, never a hole. The colors live in
-// themes/highlight.css (the palettes' semantic roles);
-// this module produces markup only.
+// Shared highlight.js access for every code surface (the repo peek + editor, the plan source view, the changes panel, the diff views). Before this module each surface lazy-loaded the chunk itself behind a thin extension map, so unmapped files rendered plain; here the map is completed once, unmapped content gets a highlightAuto fallback behind a relevance floor, and the load is cached and never throws:
+// a failed load or an unknown language resolves null and the caller renders plain text, never a hole. The colors live in themes/highlight.css (the palettes' semantic roles); this module produces markup only.
 
 import type { HLJSApi } from "highlight.js";
 
-/** highlightAuto guesses below this relevance are not
- * trusted: short or prose-like content scores low and a
- * wrong-language highlight is worse than plain text.
- * Real code — even a few lines — scores well above it. */
+/** highlightAuto guesses below this relevance are not trusted: short or prose-like content scores low and a wrong-language highlight is worse than plain text. Real code, even a few lines, scores well above it. */
 export const AUTO_RELEVANCE_FLOOR = 10;
 
 const EXT_TO_LANGUAGE: Record<string, string> = {
@@ -98,10 +85,7 @@ const FILENAME_TO_LANGUAGE: Record<string, string> = {
   jenkinsfile: "groovy",
 };
 
-/** The language a path declares, by filename first,
- * then extension. Undefined when the path names no
- * language (extensionless files, dotfiles, data) — the
- * caller's fallback decides what happens then. */
+/** The language a path declares, by filename first, then extension. Undefined when the path names no language (extensionless files, dotfiles, data): the caller's fallback decides what happens then. */
 export function languageForPath(path: string): string | undefined {
   const base = path.split("/").pop()?.toLowerCase() ?? "";
   const byName = FILENAME_TO_LANGUAGE[base];
@@ -121,10 +105,7 @@ function loadHljs(): Promise<HLJSApi | null> {
   return hljsPromise;
 }
 
-/** The language to highlight `content` with: the path's
- * mapped language when the bundle has it, else the
- * highlightAuto guess when it clears the relevance
- * floor, else null (render plain). */
+/** The language to highlight `content` with: the path's mapped language when the bundle has it, else the highlightAuto guess when it clears the relevance floor, else null (render plain). */
 export async function detectLanguage(content: string, path?: string): Promise<string | null> {
   const hljs = await loadHljs();
   if (!hljs) return null;
@@ -165,13 +146,7 @@ export async function highlightCode(content: string, path?: string): Promise<str
   return highlightWithLanguage(content, language);
 }
 
-/** Highlight lines independently (the diff views: a
- * construct spanning lines loses its tail coloring, the
- * accepted per-line trade). The language is detected
- * once over the joined text, so a single odd line never
- * picks its own grammar. Returns one entry per input
- * line (null = render that line plain), or null when no
- * language could be detected at all. */
+/** Highlight lines independently (the diff views: a construct spanning lines loses its tail coloring, the accepted per-line trade). The language is detected once over the joined text, so a single odd line never picks its own grammar. Returns one entry per input line (null = render that line plain), or null when no language could be detected at all. */
 export async function highlightLines(
   texts: string[],
   path?: string,

@@ -1,16 +1,5 @@
-// Settings — the app-level route (#/settings), the ONE
-// home for settings (repo-home spec §3): Appearance
-// (mode, palette, density — the ONLY appearance controls
-// in the app; the shell chrome carries a Settings nav
-// entry and nothing else) and Workspace (the server's
-// effective configuration, read-only) — the Workspace
-// panel lives in settings/SettingsPanels.tsx.
-//
-// The controls are the kit's (Subplan 04), consumed against
-// their contracted props: ModeControl / PaletteSelect /
-// DensityToggle. Applying a change is instant (selector
-// switching over the shipped themes bundle, SPEC §11.2) and
-// persisted client-side by the caller (lib/preferences).
+// Settings: the app-level route (#/settings), the ONE home for settings (repo-home spec §3): Appearance (mode, palette, density: the ONLY appearance controls in the app; the shell chrome carries a Settings nav entry and nothing else) and Workspace (the server's effective configuration, read-only): the Workspace panel lives in settings/SettingsPanels.tsx.
+// The controls are the kit's (Subplan 04), consumed against their contracted props: ModeControl / PaletteSelect / DensityToggle. Applying a change is instant (selector switching over the shipped themes bundle, SPEC §11.2) and persisted client-side by the caller (lib/preferences).
 
 import { DensityToggle } from "@workhorse/kit/components/controls/DensityToggle";
 import { ModeControl } from "@workhorse/kit/components/controls/ModeControl";

@@ -1,18 +1,5 @@
-// Per-project Overview (repo-home spec §4 + §17) — the
-// FIRST per-project tab. The active plan of the main
-// checkout is showcased (resolved per §17.2, provenance
-// shown; D1's pin), other in-progress bundles list as
-// "also in progress here", the worktree panel is GROUPED
-// (§19: the main checkout is the group node, linked
-// worktrees nest under it — no shell when there are
-// none), and the todos/board strip renders the viewer's
-// own derivations by reference (links into the sections),
-// never re-implemented. Each worktree's drill-in — the
-// main checkout's toggle here, a linked worktree's
-// expansion in the grouped children — mounts the B2
-// Changes panel for that worktree (§18); the plan
-// reader's Changes tab stays bundle-anchored, a different
-// anchor over the same panel.
+// Per-project Overview (repo-home spec §4 + §17): the FIRST per-project tab. The active plan of the main checkout is showcased (resolved per §17.2, provenance shown; D1's pin), other in-progress bundles list as "also in progress here", the worktree panel is GROUPED (§19: the main checkout is the group node, linked worktrees nest under it, no shell when there are none), and the todos/board strip renders the viewer's own derivations by reference (links into the sections), never re-implemented.
+// Each worktree's drill-in, the main checkout's toggle here, a linked worktree's expansion in the grouped children, mounts the B2 Changes panel for that worktree (§18); the plan reader's Changes tab stays bundle-anchored, a different anchor over the same panel.
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -35,12 +22,7 @@ import {
 import { ChangesPanel } from "../plans/ChangesPanel";
 import { EmptyWell, ErrorWell, metaStyle, SkeletonWell } from "../shared";
 
-/** The Code facet's summary card (SPEC §21): the
- * project's git headline from the unified index —
- * branch, head, dirty and sync state, its checkouts —
- * with the door into the Code section. Renders nothing
- * while the index is in flight or when the project has
- * no checkout in the census. */
+/** The Code facet's summary card (SPEC §21): the project's git headline from the unified index (branch, head, dirty and sync state, its checkouts) with the door into the Code section. Renders nothing while the index is in flight or when the project has no checkout in the census. */
 function CodeCard({ slug }: { slug: string }) {
   const indexQuery = useProjectIndex();
   const row = indexRow(indexPayloadOf(indexQuery.data), slug);

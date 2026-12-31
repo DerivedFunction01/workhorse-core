@@ -1,17 +1,6 @@
-// V-3 · Job detail — the original's jobDetailView(): the
-// facts card (the list entry's fields over the getJob
-// detail payload), then the kind's history — scripted:
-// Recent runs + the latest run's stdout/stderr tails;
-// agent: Recent activity (recent dues + ping history).
-// States are the original's: unknown id → "No such
-// job."; detail not yet landed (or landed for another
-// job) → "Loading detail…"; empty history → "No runs
-// yet." / "No dues yet."
-//
-// Standing exclusion (RESTORE-NOTES X-3): NO Enabled
-// switch and NO Run now / Disable controls — no backing
-// server verb exists and the original client is
-// read-only by design.
+// V-3 · Job detail: the original's jobDetailView(): the facts card (the list entry's fields over the getJob detail payload), then the kind's history: scripted: Recent runs + the latest run's stdout/stderr tails; agent: Recent activity (recent dues + ping history).
+// States are the original's: unknown id → "No such job."; detail not yet landed (or landed for another job) → "Loading detail…"; empty history → "No runs yet." / "No dues yet."
+// Standing exclusion (RESTORE-NOTES X-3): NO Enabled switch and NO Run now / Disable controls: no backing server verb exists and the original client is read-only by design.
 
 import type { ReactNode } from "react";
 import { Card } from "@workhorse/kit/components/display/Card";
@@ -38,15 +27,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** The long-text facts (Command, State paths,
- * Classification), spanning the facts grid in the
- * codebase's definition-list form (the workbench worktree
- * dl): a fixed 120px label column, the value left-aligned
- * in the full remaining width. On the stat row above,
- * these values wrap inside the row's leftover space as a
- * narrow right-aligned column — faithful text, hard to
- * scan (scheduler critic confirmation) — and
- * a long value squeezes its label into a sliver. */
+/** The long-text facts (Command, State paths, Classification), spanning the facts grid in the codebase's definition-list form (the workbench worktree dl): a fixed 120px label column, the value left-aligned in the full remaining width.
+ *  On the stat row above, these values wrap inside the row's leftover space as a narrow right-aligned column: faithful text, hard to scan (scheduler critic confirmation), and a long value squeezes its label into a sliver. */
 function WideFact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div

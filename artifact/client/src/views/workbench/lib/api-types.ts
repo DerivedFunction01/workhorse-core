@@ -1,9 +1,4 @@
-// Payload types for the companion server's shapes —
-// the type leaf of lib/api: the `api` client there is
-// the call surface, these are the payloads it carries.
-// Sections import the payload types from here and the
-// client from lib/api. The repos + dataset payloads
-// live in lib/api-types-code.
+// Payload types for the companion server's shapes: the type leaf of lib/api: the `api` client there is the call surface, these are the payloads it carries. Sections import the payload types from here and the client from lib/api. The repos + dataset payloads live in lib/api-types-code.
 
 // ---------------------------------------------------------------------------
 // Feed payload types (the companion server's shapes, SPEC §7)
@@ -72,12 +67,7 @@ export interface EntriesFeed extends FeedEnvelope {
   reconcile: { status: string; problems: unknown[]; error: string | null } | null;
 }
 
-/** One resolvable question of a plan's open-questions
- * section (plan syntax standard, the sentinel): the
- * parser's record verbatim. `answer` is the recorded
- * answer ("" = unanswered); `checked` mirrors the source
- * task box (numbered/bullet items derive it from the
- * answer). */
+/** One resolvable question of a plan's open-questions section (plan syntax standard, the sentinel): the parser's record verbatim. `answer` is the recorded answer ("" = unanswered); `checked` mirrors the source task box (numbered/bullet items derive it from the answer). */
 export interface PlanQuestion {
   id: string;
   type: "choice" | "toggle" | "text";
@@ -103,12 +93,7 @@ export interface PlanSentinelError {
   reason: string;
 }
 
-/** The server's work-staleness derivation for an open
- * plan / bundle / todo (lib/staleness, served as
- * `derived`): age in whole days from the item's
- * birthdate, and whether it flags at the feed's
- * `stale_warning_days` threshold. age_days null = no
- * readable birthdate (never flags). */
+/** The server's work-staleness derivation for an open plan / bundle / todo (lib/staleness, served as `derived`): age in whole days from the item's birthdate, and whether it flags at the feed's `stale_warning_days` threshold. age_days null = no readable birthdate (never flags). */
 export interface WorkStaleness {
   age_days: number | null;
   stale: boolean;
@@ -176,11 +161,7 @@ export interface PlanSection {
   level: number;
   raw: string;
   blocks: PlanBlock[];
-  /** The flagged questions section only: the blocks no
-   * extracted question covers (prose, plain and malformed
-   * items, fences). When the Questions card shows, the
-   * reader renders these in place of `blocks`, so each
-   * question renders once and nothing else is dropped. */
+  /** The flagged questions section only: the blocks no extracted question covers (prose, plain and malformed items, fences). When the Questions card shows, the reader renders these in place of `blocks`, so each question renders once and nothing else is dropped. */
   leftover_blocks?: PlanBlock[];
   is_rulings: boolean;
   is_steps: boolean;
@@ -419,13 +400,7 @@ export interface DiffPeekPayload {
   peek: DiffPeek;
 }
 
-/** One project's board portion (heavy-feed batching):
- * card projections only — no bodies, markdown, or step
- * lists — with the done lanes paginated: `counts` carries
- * every lane's total, `done_page` says which slice of the
- * done lanes this response carries, and further slices
- * ride the same action with a doneOffset. The Board
- * section assembles portions client-side. */
+/** One project's board portion (heavy-feed batching): card projections only, no bodies, markdown, or step lists, with the done lanes paginated: `counts` carries every lane's total, `done_page` says which slice of the done lanes this response carries, and further slices ride the same action with a doneOffset. The Board section assembles portions client-side. */
 export interface BoardProjectPayload {
   slug: string;
   name: string;
@@ -443,9 +418,7 @@ export interface BoardProjectPayload {
 }
 
 // ---------------------------------------------------------------------------
-// Repo-home payloads (repo-home spec §§3-7, §15, §17): the
-// /api namespace. Shapes are lib/home.py, lib/worktrees.py,
-// lib/active.py, lib/messages.py verbatim.
+// Repo-home payloads (repo-home spec §§3-7, §15, §17): the /api namespace. Shapes are lib/home.py, lib/worktrees.py, lib/active.py, lib/messages.py verbatim.
 // ---------------------------------------------------------------------------
 
 /** One bundle's side of an active-plan resolution (§17). */
@@ -549,11 +522,7 @@ export interface HomePayload {
   captured_at?: string;
 }
 
-/** The §12 selection payload an annotation carries
- * (lib/messages.py verbatim): quote + surrounding context
- * for a text passage, the deterministic manifest id for
- * an exhibit component. Raw offsets are refused at
- * create; re-location happens at read/render time. */
+/** The §12 selection payload an annotation carries (lib/messages.py verbatim): quote + surrounding context for a text passage, the deterministic manifest id for an exhibit component. Raw offsets are refused at create; re-location happens at read/render time. */
 export interface TextSelection {
   kind: "text";
   component_id: string;
@@ -573,13 +542,7 @@ export interface ComponentSelection {
 
 export type SelectionAnchor = TextSelection | ComponentSelection;
 
-/** The derived anchor_context the server attaches to an
- * annotation at read (§12/§13; lib/annotations.py
- * verbatim): where the anchor points NOW — re-location
- * status, the located excerpt, the resolved step — or,
- * for a component, whether it is still present in the
- * exhibit's drill-in. Derived, never stored; absent on
- * non-annotation messages. */
+/** The derived anchor_context the server attaches to an annotation at read (§12/§13; lib/annotations.py verbatim): where the anchor points NOW: re-location status, the located excerpt, the resolved step, or, for a component, whether it is still present in the exhibit's drill-in. Derived, never stored; absent on non-annotation messages. */
 export interface AnchorContextText {
   kind: "text";
   relocated: boolean;

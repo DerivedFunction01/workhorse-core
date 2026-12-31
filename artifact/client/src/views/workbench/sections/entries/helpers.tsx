@@ -1,10 +1,4 @@
-// Shared rendering + pure filter logic for the Mockups
-// section. The preview well never fabricates a mock: entries
-// whose source is an artifact slug or an external reference
-// have no renderable file in the harness, so the well shows
-// the entry's recorded state (source, state values, ruling)
-// and says what it is. Entry-dir entries get their real file
-// content in the drill-in's Files panel.
+// Shared rendering + pure filter logic for the Mockups section. The preview well never fabricates a mock: entries whose source is an artifact slug or an external reference have no renderable file in the harness, so the well shows the entry's recorded state (source, state values, ruling) and says what it is. Entry-dir entries get their real file content in the drill-in's Files panel.
 
 import type { ReactNode } from "react";
 import { Badge } from "@workhorse/kit/components/display/Badge";
@@ -63,10 +57,7 @@ export function EntryBadges({
   return <>{badges}</>;
 }
 
-/** Attribution line for the detail header: who owns this
- * entry (owner label, else the thread id) and its deploy
- * class when deployed. Plain text — attribution is a record,
- * not a control. Renders nothing when unattributed. */
+/** Attribution line for the detail header: who owns this entry (owner label, else the thread id) and its deploy class when deployed. Plain text: attribution is a record, not a control. Renders nothing when unattributed. */
 export function OwnerLine({ entry }: { entry: FullEntry }) {
   const owner = entry.owner_label ?? entry.owner_thread;
   const parts: string[] = [];
@@ -126,21 +117,13 @@ export function PreviewSummary({
   const keys = Object.keys(shown);
   return (
     <div style={{ fontSize: "var(--ui-font-size-sm)", lineHeight: "var(--ui-line-height-sm)" }}>
-      {/* No title line here: every host names the entry
-          itself (the grid frame's title, the contact
-          sheet's heading, the drill-in's header line) —
-          printing the title inside the summary too was
-          one of the three renderings of it on the
-          drill-in screen (critic M-5). */}
+      {/* No title line here: every host names the entry itself (the grid frame's title, the contact sheet's heading, the drill-in's header line): printing the title inside the summary too was one of the three renderings of it on the drill-in screen (critic M-5). */}
       <p style={{ margin: 0, color: "var(--ui-content-secondary)" }}>
         {kindLabel(entry.kind)} · {entry.source_kind}
         {entry.source_ref ? (
           <>
             {" · "}
-            {/* overflowWrap: a source_ref is an unbroken
-                path token; at phone width it outruns its
-                line and paints past the figure (496px in a
-                356px box in the step-3 capture). */}
+            {/* overflowWrap: a source_ref is an unbroken path token; at phone width it outruns its line and paints past the figure (496px in a 356px box in the step-3 capture). */}
             <span className="mono" style={{ overflowWrap: "anywhere" }}>
               {entry.source_ref}
             </span>
@@ -174,8 +157,7 @@ export function PreviewSummary({
 }
 
 // ---------------------------------------------------------------------------
-// Pure filtering (the storyboard toolbar's logic, testable
-// without a DOM)
+// Pure filtering (the storyboard toolbar's logic, testable without a DOM)
 // ---------------------------------------------------------------------------
 
 export interface FilterState {

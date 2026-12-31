@@ -1,14 +1,5 @@
-// V-5 · Ledger — the storyboard's full ledger view
-// (RESTORE-NOTES X-5): the original client serves ledger
-// data only inside the Overview's Recent activity feed;
-// the storyboard promotes it to a view over the SAME
-// getLedger call at a view-level limit (200 here, the
-// feed's is 50; the action's schema allows 500). Rows
-// are the kit's LogRow, the kind chips presentation over
-// the kind the ledger itself serves (model.ts) — no
-// served field is invented. The fetch rides the
-// snapshot's 30 s cadence with its own honest states,
-// independent of the snapshot's failure ladder.
+// V-5 · Ledger: the storyboard's full ledger view (RESTORE-NOTES X-5): the original client serves ledger data only inside the Overview's Recent activity feed; the storyboard promotes it to a view over the SAME getLedger call at a view-level limit (200 here, the feed's is 50; the action's schema allows 500).
+// Rows are the kit's LogRow, the kind chips presentation over the kind the ledger itself serves (model.ts): no served field is invented. The fetch rides the snapshot's 30 s cadence with its own honest states, independent of the snapshot's failure ladder.
 
 import { useQuery } from "@tanstack/react-query";
 import { DegradedBanner } from "@workhorse/kit/components/display/DegradedBanner";

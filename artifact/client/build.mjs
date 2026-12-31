@@ -1,44 +1,7 @@
-// Client build — ONE client, ONE bundle, ONE document
-// (owner ruling, audit Addendum 3: a single
-// integrated frontend shell; the four apps are views of
-// this client).
-//
-// This module performs the SDK's canonical build
-// (@hatch/space-sdk's buildClient, mirrored
-// parameter-for-parameter below): ONE bundle — the
-// bundler inlines the dynamic imports at src/App.tsx's
-// mount seam into the single entry chunk. One build
-// graph, one entry document, one router, one action
-// layer; no per-app document, page build, or relay.
-//
-// The per-view split this build once carried (perf
-// lane L-D's `splitting: true` delta, one lazy chunk
-// per app view) is RETIRED: the platform's CVM publish
-// stage requires exactly one JS bundle in the staged
-// client, and the split build failed that stage with
-// 85 JS files on a republish attempt — a split bundle
-// cannot be published at all, so the delta's perf
-// intent has no served surface to act on. The
-// canonical single bundle is the published form. The
-// mount seam's dynamic
-// imports stay in the source; if the platform grows a
-// split-capable publish stage, the delta can return
-// behind this file's shape check.
-//
-// Everything else — the driver guard, the production
-// define, the platform version, the asset naming, the
-// tailwind plugin (the SDK's own, resolved from this
-// install as the SDK resolves it), the asset-URL
-// re-prefixing, the pdfjs staging — is the SDK's build,
-// unchanged.
-//
-// The shape check at the end keeps the ruled form: the
-// staging holds exactly ONE document (no frame pages,
-// no sibling documents — the daemon's sibling-document
-// mechanism the frame shell rode stays unused), and
-// exactly ONE JS bundle, so a build that silently
-// split again fails here instead of at the publish
-// stage.
+// Client build: ONE client, ONE bundle, ONE document (owner ruling, audit Addendum 3: a single integrated frontend shell; the four apps are views of this client). This module performs the SDK's canonical build (@hatch/space-sdk's buildClient, mirrored parameter-for-parameter below): the bundler inlines the dynamic imports at src/App.tsx's mount seam into the single entry chunk; one build graph, one entry document, one router, one action layer, no per-app document, page build, or relay.
+// The per-view split this build once carried (perf lane L-D's `splitting: true` delta, one lazy chunk per app view) is RETIRED: the platform's CVM publish stage requires exactly one JS bundle in the staged client, and the split build failed that stage with 85 JS files on a republish attempt, so a split bundle cannot be published at all and the delta's perf intent has no served surface to act on; the canonical single bundle is the published form. The mount seam's dynamic imports stay in the source; if the platform grows a split-capable publish stage, the delta can return behind this file's shape check.
+// Everything else (the driver guard, the production define, the platform version, the asset naming, the tailwind plugin, the SDK's own, resolved from this install as the SDK resolves it, the asset-URL re-prefixing, the pdfjs staging) is the SDK's build, unchanged.
+// The shape check at the end keeps the ruled form: the staging holds exactly ONE document (no frame pages, no sibling documents; the daemon's sibling-document mechanism the frame shell rode stays unused) and exactly ONE JS bundle, so a build that silently split again fails here instead of at the publish stage.
 import { cp, readFile, rm } from "node:fs/promises";
 import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -48,12 +11,8 @@ const ENTRY = "./client/index.html";
 const OUTDIR = "./client/dist";
 const PDFJS_ASSET_ROOT = "./assets/pdfjs/";
 
-// The SDK build's driver guard, verbatim in effect (see
-// @hatch/space-sdk/dist/build.js for its full text): a
-// web artifact is built, verified, and published ONLY by
-// the artifact create/edit tools, which set this env var;
-// running this build by hand compiles source but does NOT
-// migrate, verify, register, or deploy anything.
+// The SDK build's driver guard, verbatim in effect (see @hatch/space-sdk/dist/build.js for its full text): a web artifact is built, verified, and published ONLY by the artifact create/edit tools, which set this env var;
+// running this build by hand compiles source but does NOT migrate, verify, register, or deploy anything.
 if (process.env.HATCH_SPACES_BUILD_DRIVER !== "1") {
   console.error(
     "This web artifact cannot be built by hand. To make this change, call the `artifact.edit` tool " +
@@ -100,15 +59,8 @@ if (!result.success) {
   }
   throw new Error("buildClient() failed; see logged diagnostics");
 }
-// Bun writes imported assets to `naming.asset` (`assets/<name>-<hash>.<ext>`)
-// but emits the JS/CSS import URL as a bare `./<name>-<hash>.<ext>` — without
-// the `assets/` directory prefix. The browser then resolves it against the
-// document base (`/spaces/v2/<slug>/`) and requests `/spaces/v2/<slug>/<file>`,
-// which 404s because the daemon only serves built files under `/assets/`.
-// (Bun's `publicPath` would fix asset URLs but double-prefixes the entry/chunk
-// refs, which already carry `assets/` from `naming.chunk`.) Re-prefix only the
-// bare imported-asset URLs to `./assets/...`. This is idempotent
-// (`./assets/<f>` does not contain `./<f>`) and never rewrites chunk refs.
+// Bun writes imported assets to `naming.asset` (`assets/<name>-<hash>.<ext>`) but emits the JS/CSS import URL as a bare `./<name>-<hash>.<ext>`, without the `assets/` directory prefix. The browser then resolves it against the document base (`/spaces/v2/<slug>/`) and requests `/spaces/v2/<slug>/<file>`, which 404s because the daemon only serves built files under `/assets/`.
+// (Bun's `publicPath` would fix asset URLs but double-prefixes the entry/chunk refs, which already carry `assets/` from `naming.chunk`.) Re-prefix only the bare imported-asset URLs to `./assets/...`. This is idempotent (`./assets/<f>` does not contain `./<f>`) and never rewrites chunk refs.
 // Keep `assets/` in sync with `naming.asset` above.
 const assetFiles = result.outputs
   .filter((output) => output.kind === "asset")

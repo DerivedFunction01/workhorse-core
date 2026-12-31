@@ -1,9 +1,4 @@
-// Settings → Workspace panel (repo-home spec §3).
-// Workspace is the server's EFFECTIVE configuration,
-// READ-ONLY — server config is edited in its config
-// file through the seam, never from this UI in v1; the
-// panel exists so "what is this instance actually
-// running" is answerable in one place.
+// Settings → Workspace panel (repo-home spec §3). Workspace is the server's EFFECTIVE configuration, READ-ONLY: server config is edited in its config file through the seam, never from this UI in v1; the panel exists so "what is this instance actually running" is answerable in one place.
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";

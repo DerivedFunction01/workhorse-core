@@ -1,19 +1,6 @@
-// Today — the original's renderToday(): the headline,
-// the presence scope line, the summary strip, the glance
-// card, the handler dots, and the banded item cards; and,
-// when presence is Away, the ambient glance (storyboard
-// frames 1, 2, and 6 — presentations of this one view).
-//
-// Reads ride portion(): glance and today load
-// independently, last-good copies render flagged stale,
-// and when neither has ever loaded the view says so
-// plainly — "nothing is being hidden; this is the whole
-// report" (the original's unreachable line, verbatim in
-// substance). A portion that alone has never loaded
-// says so in its own place, in the same line's form —
-// the glance where its card would sit, the review
-// bands where the bands would sit — never a silent
-// absence beside the portion that did load.
+// Today: the original's renderToday(): the headline, the presence scope line, the summary strip, the glance card, the handler dots, and the banded item cards; and, when presence is Away, the ambient glance (storyboard frames 1, 2, and 6: presentations of this one view).
+// Reads ride portion(): glance and today load independently, last-good copies render flagged stale, and when neither has ever loaded the view says so plainly: "nothing is being hidden; this is the whole report" (the original's unreachable line, verbatim in substance).
+// A portion that alone has never loaded says so in its own place, in the same line's form: the glance where its card would sit, the review bands where the bands would sit, never a silent absence beside the portion that did load.
 
 import { useEffect, useRef } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";
@@ -119,14 +106,8 @@ export function TodayView({ onBadges }: Pick<ViewProps, "onBadges">) {
           <Button
             variant="secondary"
             onClick={() => {
-              // The original's Go (data-goto="bands"):
-              // scroll to the bands — the review queue
-              // below. The original's main scrolled the
-              // window; in the one client the bands live
-              // inside the AppShell's scrolling content
-              // region, so scroll THAT region (the bands'
-              // nearest scrollable ancestor) to the bands'
-              // head — the same destination and flow.
+              // The original's Go (data-goto="bands"): scroll to the bands, the review queue below. The original's main scrolled the window; in the one client the bands live inside the AppShell's scrolling content region,
+              // so scroll THAT region (the bands' nearest scrollable ancestor) to the bands' head: the same destination and flow.
               const el = bandsRef.current;
               if (!el) return;
               const reduce = window.matchMedia(

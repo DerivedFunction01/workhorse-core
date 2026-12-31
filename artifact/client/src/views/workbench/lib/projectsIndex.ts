@@ -1,10 +1,4 @@
-// The unified project index (SPEC §21): the one query
-// every surface that needs canonical project identity
-// shares — Home's repository-only rows, the Overview
-// Code card, the Code section itself, and the legacy
-// Repos redirect. The join is the backend's
-// (lib/derived/projects.py); this module only fetches
-// and finds.
+// The unified project index (SPEC §21): the one query every surface that needs canonical project identity shares: Home's repository-only rows, the Overview Code card, the Code section itself, and the legacy Repos redirect. The join is the backend's (lib/derived/projects.py); this module only fetches and finds.
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";

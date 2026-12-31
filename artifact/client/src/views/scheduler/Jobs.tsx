@@ -1,47 +1,7 @@
-// V-2 · Jobs — the job table (the original's jobsView() +
-// jobRow()): kind filter chips (all / scripted / agent —
-// the original's filter dimension, the behaviour of
-// record over the storyboard's status segments, RESTORE-
-// NOTES X-2), the original's six columns, row → detail.
-//
-// The table is view-local markup on kit tokens, not the
-// kit DataTable: DataTable's contract is one-line rows
-// (fixed row height, truncating cells), and the job
-// row's cells are two-line by the behaviour of record
-// (outcome label over its time, cadence over timezone,
-// next due over its in-duration). Extending the kit is
-// the coordinator's call, not this lane's; the markup
-// here follows DataTable's own styling conventions
-// (header treatment, hairlines, hover surface).
-//
-// ≤720px (the original stylesheet's house table
-// breakpoint) the wide columns drop and the Job cell
-// gains its compact line — the table compacts instead
-// of scrolling, exactly the original's form.
-//
-// Overflow cure: the table is auto
-// layout, so columns size at their cells' min-content
-// floors. Unbreakable Job-cell text — long hyphenated
-// ids in the <strong>, single-token owners in Sub —
-// set a 237px Job floor; with Last outcome at its chip
-// floor (153px) the table took 390px inside a 320px
-// card content box and the outcome pills rendered past
-// the screen edge (before-proof:
-// workhorse-jobs-overflow-before-20261120T170019Z).
-// The label treatment the rest of the client uses —
-// [overflow-wrap:anywhere] on the id and on Sub,
-// min-w-0 on the id's flex wrapper — collapses those
-// floors so the compact table fits its card. No column
-// drops, no label truncates. The wrap rides
-// wrap={compact} — scoped to compact mode, where the
-// pressure is: wide mode was never broken (ids wrap
-// at hyphens on their own and the Cadence timezone
-// sits on one line), and the unconditional form also
-// lowered the Cadence Sub's floor on desktop —
-// Cadence measured 133→107.8px with the timezone
-// wrapping mid-token (after-proof:
-// workhorse-jobs-overflow-after2-20261120T171051Z) —
-// so desktop keeps its untreated sizing.
+// V-2 · Jobs: the job table (the original's jobsView() + jobRow()): kind filter chips (all / scripted / agent: the original's filter dimension, the behaviour of record over the storyboard's status segments, RESTORE-NOTES X-2), the original's six columns, row → detail.
+// The table is view-local markup on kit tokens, not the kit DataTable: DataTable's contract is one-line rows (fixed row height, truncating cells), and the job row's cells are two-line by the behaviour of record (outcome label over its time, cadence over timezone, next due over its in-duration). Extending the kit is the coordinator's call, not this lane's; the markup here follows DataTable's own styling conventions (header treatment, hairlines, hover surface). At ≤720px (the original stylesheet's house table breakpoint) the wide columns drop and the Job cell gains its compact line: the table compacts instead of scrolling, exactly the original's form.
+// Overflow cure: the table is auto layout, so columns size at their cells' min-content floors. Unbreakable Job-cell text (long hyphenated ids in the <strong>, single-token owners in Sub) set a 237px Job floor; with Last outcome at its chip floor (153px) the table took 390px inside a 320px card content box and the outcome pills rendered past the screen edge (before-proof: workhorse-jobs-overflow-before-20261120T170019Z).
+// The label treatment the rest of the client uses ([overflow-wrap:anywhere] on the id and on Sub, min-w-0 on the id's flex wrapper) collapses those floors so the compact table fits its card: no column drops, no label truncates. The wrap rides wrap={compact}, scoped to compact mode, where the pressure is: wide mode was never broken (ids wrap at hyphens on their own and the Cadence timezone sits on one line), and the unconditional form also lowered the Cadence Sub's floor on desktop (Cadence measured 133→107.8px with the timezone wrapping mid-token; after-proof: workhorse-jobs-overflow-after2-20261120T171051Z), so desktop keeps its untreated sizing.
 
 import { useState, type ReactNode } from "react";
 import { Card } from "@workhorse/kit/components/display/Card";
@@ -147,10 +107,7 @@ export function Jobs({
   jobs: JobsPayload | null;
   navigate: (hash: string) => void;
   compact: boolean;
-  /** The TopBar search text (ViewProps, shell-owned).
-   *  No served search exists, so the faithful form is
-   *  client-side filtering over the served list — by job
-   *  id and owner, the list's identifying text. */
+  /** The TopBar search text (ViewProps, shell-owned). No served search exists, so the faithful form is client-side filtering over the served list: by job id and owner, the list's identifying text. */
   searchText: string;
 }) {
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");

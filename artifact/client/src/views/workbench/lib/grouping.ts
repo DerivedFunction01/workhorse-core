@@ -1,20 +1,6 @@
-// Grouped worktree presentation (repo-home spec §19,
-// the owner's ruling): wherever worktrees are listed, a repo
-// renders as a GROUP — the repo item itself is the main
-// checkout, linked worktrees nest UNDER it as children; a
-// repo with no linked worktrees is its own single item,
-// never an empty group shell.
-//
-// This is presentation only, shaped here in the client
-// from the project -> worktrees relation the /api/home
-// payload already carries (row.worktrees[].path against
-// each swept project's root). The lib derivations, the
-// endpoints, and the sweep itself are unchanged: the
-// sweep still lists a worktree copy that carries a
-// manifest as its own project (the flat-sibling
-// anti-pattern §19 names) — grouping is what the reader
-// sees, and it keys on ROOTS, not slugs, because a repo
-// and its worktree copy can share a slug.
+// Grouped worktree presentation (repo-home spec §19, the owner's ruling): wherever worktrees are listed, a repo renders as a GROUP: the repo item itself is the main checkout, linked worktrees nest UNDER it as children; a repo with no linked worktrees is its own single item, never an empty group shell.
+// This is presentation only, shaped here in the client from the project -> worktrees relation the /api/home payload already carries (row.worktrees[].path against each swept project's root). The lib derivations, the endpoints, and the sweep itself are unchanged: the sweep still lists a worktree copy that carries a manifest as its own project (the flat-sibling anti-pattern §19 names);
+// grouping is what the reader sees, and it keys on ROOTS, not slugs, because a repo and its worktree copy can share a slug.
 
 import type { HomeRow, ProjectSummary } from "./api-types";
 

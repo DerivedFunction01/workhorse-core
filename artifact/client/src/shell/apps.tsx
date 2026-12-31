@@ -1,11 +1,5 @@
-// App identity — the storyboard's AppTiles (superapp
-// storyboard, Launcher frame; kit sheet: "AppTile — the
-// gradient app icon"). The gradients are the storyboard's
-// own values (--tile-sched / --tile-wb / --tile-run /
-// --tile-attn / --tile-set in its stylesheet); the glyphs
-// are drawn in the kit's icon grammar (Lucide-style SVG,
-// currentColor) — the kit imports no icon library, so app
-// glyphs arrive through props, here.
+// App identity: the storyboard's AppTiles (superapp storyboard, Launcher frame; kit sheet: "AppTile, the gradient app icon"). The gradients are the storyboard's own values (--tile-sched / --tile-wb / --tile-run / --tile-attn / --tile-set in its stylesheet);
+// the glyphs are drawn in the kit's icon grammar (Lucide-style SVG, currentColor): the kit imports no icon library, so app glyphs arrive through props, here.
 
 import type { CSSProperties, ReactNode } from "react";
 import type { AppId } from "../lib/view-contract";

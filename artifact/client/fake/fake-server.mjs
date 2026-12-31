@@ -1,21 +1,7 @@
-// FU-2 fake — a working fake of the venue panel backend for
-// the integrated client's Budget view: a fake served state
-// (this file's in-memory entries) behind the real action
-// transport (POST ./actions, the SDK's {action, args} →
-// {data} seam), with the real built client (../dist) served
-// statically in front of it. Every control the view offers
-// works against the fake: setBudget mutates the addressed
-// (venue, account) entry's caps and the next getStatePart
-// serves them back — no other entry moves.
-//
-// The fake served set is the FU-2 shape of record: two Colab
-// accounts with different balances/caps/spend, an EC2 venue
-// with its own budget, and a local venue whose entry carries
-// budget: null (no budget at all).
-//
-// Run:  node fake-server.mjs            (port FAKE_PORT|8971)
-//       GET /__state  → the fake entries as currently served
-//       every setBudget call is appended to fake-actions.log
+// FU-2 fake: a working fake of the venue panel backend for the integrated client's Budget view: a fake served state (this file's in-memory entries) behind the real action transport (POST ./actions, the SDK's {action, args} → {data} seam), with the real built client (../dist) served statically in front of it.
+// Every control the view offers works against the fake: setBudget mutates the addressed (venue, account) entry's caps and the next getStatePart serves them back; no other entry moves.
+// The fake served set is the FU-2 shape of record: two Colab accounts with different balances/caps/spend, an EC2 venue with its own budget, and a local venue whose entry carries budget: null (no budget at all).
+// Run: node fake-server.mjs (port FAKE_PORT|8971). GET /__state → the fake entries as currently served; every setBudget call is appended to fake-actions.log.
 
 import { appendFileSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";

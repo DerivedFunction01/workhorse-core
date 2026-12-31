@@ -1,20 +1,6 @@
-// Budget — the panel's budget cards, one per (venue,
-// account) of the served budget set (FU-2): budgets are per
-// venue and per account and are never merged into one mass.
-// Each card carries its own balance, today's spend against
-// its own daily cap, and the month's against its own monthly
-// cap; its cap editor saves against that venue and account
-// alone. A budget-less venue (a local machine venue —
-// unmetered, unlimited) serves budget: null and renders
-// nothing here: no card, no figures, nothing budget-shaped
-// (honest absence).
-//
-// Cap drafts live outside the poll-driven render (the
-// panel's rule): each card holds its own draft, keyed by its
-// (venue, account), so a portion landing never loses a typed
-// cap and one card's editor never touches another's. Blank =
-// no cap; caps gate new leases and extensions; a running
-// lease is never cut off by a cap change.
+// Budget: the panel's budget cards, one per (venue, account) of the served budget set (FU-2): budgets are per venue and per account and are never merged into one mass. Each card carries its own balance, today's spend against its own daily cap, and the month's against its own monthly cap; its cap editor saves against that venue and account alone.
+// A budget-less venue (a local machine venue: unmetered, unlimited) serves budget: null and renders nothing here: no card, no figures, nothing budget-shaped (honest absence).
+// Cap drafts live outside the poll-driven render (the panel's rule): each card holds its own draft, keyed by its (venue, account), so a portion landing never loses a typed cap and one card's editor never touches another's. Blank = no cap; caps gate new leases and extensions; a running lease is never cut off by a cap change.
 
 import { useState } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";
@@ -50,12 +36,7 @@ interface CardModel {
   target?: { venue: string; account: string };
 }
 
-/** The cards the served portion renders, from the budget set
- *  of record when it rides the portion; from the snapshot's
- *  own per-account array when it does not; and, for a core
- *  serving neither, the one legacy card over the snapshot's
- *  top-level figures (its primary account's). Budget-less
- *  entries (budget: null) yield no card at all. */
+/** The cards the served portion renders, from the budget set of record when it rides the portion; from the snapshot's own per-account array when it does not; and, for a core serving neither, the one legacy card over the snapshot's top-level figures (its primary account's). Budget-less entries (budget: null) yield no card at all. */
 function cardModels(data: BudgetPayload | null): CardModel[] {
   if (!data) return [];
   if (Array.isArray(data.budgets)) {

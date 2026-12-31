@@ -1,13 +1,5 @@
-// Workspace home (#/, repo-home spec §4): one row per
-// swept project — identity/branch/HEAD, plan counts by
-// bucket + the in-progress plan, todo counts, triage/stale
-// counts, feed health — sorted by the server (in-progress
-// first, then recent activity, then name).
-//
-// Worktrees are GROUPED (§19): the project row is the
-// repo (its main checkout); linked worktrees nest under
-// it as children, and only when the repo HAS them — a
-// worktree strip never renders as an empty shell.
+// Workspace home (#/, repo-home spec §4): one row per swept project (identity/branch/HEAD, plan counts by bucket + the in-progress plan, todo counts, triage/stale counts, feed health), sorted by the server (in-progress first, then recent activity, then name).
+// Worktrees are GROUPED (§19): the project row is the repo (its main checkout); linked worktrees nest under it as children, and only when the repo HAS them: a worktree strip never renders as an empty shell.
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -29,11 +21,7 @@ import { UpdatedAgo } from "../UpdatedAgo";
 const countBadgeStyle: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
-  // Spacing between the badge's label, count and suffix
-  // rides the flex gap, never whitespace text nodes:
-  // inside a flex container those collapse, which jammed
-  // label+count together ("Plans2· 1 in progress",
-  // critic m-6). Badge children are separate elements.
+  // Spacing between the badge's label, count and suffix rides the flex gap, never whitespace text nodes: inside a flex container those collapse, which jammed label+count together ("Plans2· 1 in progress", critic m-6). Badge children are separate elements.
   gap: "var(--ui-space-4)",
   padding: "1px var(--ui-space-8)",
   border: "1px solid var(--ui-border-default)",
@@ -55,10 +43,7 @@ function countsLine(
     .join(" · ");
 }
 
-/** The slug fold's surface: stale standalone copies of
- * this project folded into its row by the sweep. One
- * muted line; the paths ride the title for the curious,
- * never a second peer card. */
+/** The slug fold's surface: stale standalone copies of this project folded into its row by the sweep. One muted line; the paths ride the title for the curious, never a second peer card. */
 function AlsoAtLine({ row }: { row: HomeRow }) {
   const also = row.also_at ?? [];
   if (also.length === 0) return null;
@@ -79,12 +64,7 @@ function ProjectRow({ row }: { row: HomeRow }) {
     todoStatusLabel,
   );
   if (isPhone) {
-    // Phone form (mobile mockup, Exhibit 1): the project is
-    // a card — the Home list is the project switcher (◆3).
-    // Identity stacked (name, slug), the git line as badges
-    // (branch badge + head + "main checkout" on a group
-    // head), counts as count badges, then the same active
-    // plan line and §19 nested worktrees as desktop.
+    // Phone form (mobile mockup, Exhibit 1): the project is a card, the Home list is the project switcher (◆3). Identity stacked (name, slug), the git line as badges (branch badge + head + "main checkout" on a group head), counts as count badges, then the same active plan line and §19 nested worktrees as desktop.
     const children = row.worktrees.filter((w) => !w.is_main);
     return (
       <li
@@ -105,11 +85,7 @@ function ProjectRow({ row }: { row: HomeRow }) {
               fontWeight: 700,
               fontSize: "var(--ui-font-size-base)",
               lineHeight: "var(--ui-line-height-base)",
-              // The name is the card's only target. As a
-              // plain inline box its target height is the
-              // font's content height (20px at base size);
-              // the block box makes the base line-height
-              // the target height — 24px (critic N-3).
+              // The name is the card's only target. As a plain inline box its target height is the font's content height (20px at base size); the block box makes the base line-height the target height: 24px (critic N-3).
               display: "inline-block",
             }}
           >
@@ -324,20 +300,12 @@ function ProjectRow({ row }: { row: HomeRow }) {
   );
 }
 
-/** The Projects chooser (route #/projects): the Project
- * tab's destination when no project is in scope — the
- * same Home rows as a picker list. It never auto-selects
- * a project: the reader picks, and each row links to that
- * project's Overview. */
+/** The Projects chooser (route #/projects): the Project tab's destination when no project is in scope: the same Home rows as a picker list. It never auto-selects a project: the reader picks, and each row links to that project's Overview. */
 export function ProjectPickerSection() {
   return <HomeSection picker />;
 }
 
-/** One repository-only (or missing) project row in the
- * unified index (SPEC §21): the same Projects list as
- * the adopted rows — identity, branch/HEAD, dirty state
- * — with its membership named. Its door is the
- * Overview, which serves the Code facet. */
+/** One repository-only (or missing) project row in the unified index (SPEC §21): the same Projects list as the adopted rows (identity, branch/HEAD, dirty state) with its membership named. Its door is the Overview, which serves the Code facet. */
 function RepoOnlyRow({ row }: { row: ProjectIndexRow }) {
   const code = row.code;
   const dirty = code?.dirty_counts
@@ -430,13 +398,7 @@ export function HomeSection({ picker = false }: { picker?: boolean } = {}) {
           the view's own title line repeated it and
           stacked under the H1 (critic M-5, re-run). */}
       {isPhone ? (
-        // The mockup's Home body opens with the section
-        // label + project count (the top bar already
-        // titles the view "Workbench"). On the Projects
-        // route the phone chrome's large title already
-        // names the surface "Projects", so the label is
-        // dropped there — the same name twice in the
-        // title block was critic M-5's phone finding.
+        // The mockup's Home body opens with the section label + project count (the top bar already titles the view "Workbench"). On the Projects route the phone chrome's large title already names the surface "Projects", so the label is dropped there: the same name twice in the title block was critic M-5's phone finding.
         <div
           style={{
             display: "flex",
@@ -469,12 +431,7 @@ export function HomeSection({ picker = false }: { picker?: boolean } = {}) {
           </span>
         </div>
       ) : picker ? null : (
-        // The shell's H1 names this section ("Home");
-        // the view carries no title line of its own —
-        // a second visible title under the H1 was the
-        // stacked-duplicate defect (critic M-5, re-run).
-        // What stays on the header line is the sweep's
-        // freshness stamp.
+        // The shell's H1 names this section ("Home"); the view carries no title line of its own: a second visible title under the H1 was the stacked-duplicate defect (critic M-5, re-run). What stays on the header line is the sweep's freshness stamp.
         <div
           style={{
             display: "flex",

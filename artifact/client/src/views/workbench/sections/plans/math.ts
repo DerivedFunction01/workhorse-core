@@ -1,15 +1,5 @@
-// Math in plan markdown (plan syntax standard: `$...$`
-// inline, `$$...$$` display — no other delimiter forms).
-// Extraction is a small scanner over a markdown block's
-// text: inline code spans and `\$` are never math, and the
-// inline heuristic (no surrounding spaces, no digit right
-// after the closing `$`) keeps prices like "$5 and $10"
-// literal. Extracted spans become placeholder <span>s in
-// the text marked parses; PlanBody swaps each placeholder
-// for KaTeX output once the lazy chunk arrives. A span that
-// fails to render keeps its source text — the placeholder's
-// content IS the source — the same degradation mermaid
-// diagrams get (founding Step 6).
+// Math in plan markdown (plan syntax standard: `$...$` inline, `$$...$$` display: no other delimiter forms). Extraction is a small scanner over a markdown block's text: inline code spans and `\$` are never math, and the inline heuristic (no surrounding spaces, no digit right after the closing `$`) keeps prices like "$5 and $10" literal.
+// Extracted spans become placeholder <span>s in the text marked parses; PlanBody swaps each placeholder for KaTeX output once the lazy chunk arrives. A span that fails to render keeps its source text, the placeholder's content IS the source: the same degradation mermaid diagrams get (founding Step 6).
 
 export interface MathSpan {
   tex: string;
@@ -111,11 +101,7 @@ export function extractMath(text: string): { text: string; spans: MathSpan[] } {
   return { text: out, spans };
 }
 
-/** Render one span with KaTeX, loaded lazily through a
- * dynamic import — a plan with no math never loads the
- * chunk, exactly the mermaid arrangement. trust stays off
- * (plan text gets no \htmlClass-style escapes) and errors
- * throw, so the caller falls back to the source text. */
+/** Render one span with KaTeX, loaded lazily through a dynamic import: a plan with no math never loads the chunk, exactly the mermaid arrangement. trust stays off (plan text gets no \\htmlClass-style escapes) and errors throw, so the caller falls back to the source text. */
 export async function renderMath(tex: string, display: boolean): Promise<string> {
   const katex = (await import("katex")).default;
   return katex.renderToString(tex, {

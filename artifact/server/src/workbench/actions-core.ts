@@ -1,9 +1,5 @@
-// Workbench actions — core, home, and registry group
-// (split from actions.ts; the barrel composes the four
-// groups). Each action forwards exactly one feed/mutation
-// call to the workbench backend through the privileged
-// wbApi socket contract — actions.ts carries the full
-// contract note.
+// Workbench actions: core, home, and registry group (split from actions.ts; the barrel composes the four groups).
+// Each action forwards exactly one feed/mutation call to the workbench backend through the privileged wbApi socket contract; actions.ts carries the full contract note.
 import { defineAction, z } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { callServer } from "./bridge";
@@ -40,10 +36,7 @@ export const coreActions = {
     },
   }),
 
-  // The feeds document: the one call the workbench
-  // integration entry makes at mount in the rebuilt shape
-  // (design §1) — the entry injects the returned document
-  // instead of fetching /api/feeds itself.
+  // The feeds document: the one call the workbench integration entry makes at mount in the rebuilt shape (design §1); the entry injects the returned document instead of fetching /api/feeds itself.
   getFeeds: defineAction({
     description: "Fetch the workbench feeds document (the route-keyed assembly of every feed).",
     request: z.object({}),
@@ -88,10 +81,7 @@ export const coreActions = {
       return callServer<unknown>(ctx, "/api/refresh", "POST", {});
     },
   }),
-  // -- repo-home additions: the /api namespace, proxied
-  // verbatim like everything above. Payloads ride
-  // rawResult: their shapes are the backend's contracts,
-  // typed on the client in the app lane's transport.
+  // -- repo-home additions: the /api namespace, proxied verbatim like everything above. Payloads ride rawResult: their shapes are the backend's contracts, typed on the client in the app lane's transport.
   getHome: defineAction({
     description: "Fetch the workspace home feed with per-project status summaries.",
     request: z.object({}),

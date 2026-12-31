@@ -1,8 +1,4 @@
-// THE label map — human labels for every machine value the
-// shell or a section can show (SPEC §14 uniformity: no
-// machine enum is ever shown raw). Add a value here when the
-// server grows one; the humanize fallback exists only so an
-// unmapped value degrades to readable text, never snake_case.
+// THE label map: human labels for every machine value the shell or a section can show (SPEC §14 uniformity: no machine enum is ever shown raw). Add a value here when the server grows one; the humanize fallback exists only so an unmapped value degrades to readable text, never snake_case.
 
 const RULED_STATUS_LABELS: Record<string, string> = {
   canonical: "Canonical",

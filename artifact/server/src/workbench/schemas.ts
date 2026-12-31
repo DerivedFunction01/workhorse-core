@@ -1,8 +1,4 @@
-// Payload schemas for the workbench actions (split from
-// actions.ts): looseObjects — known fields typed,
-// everything else carried through untouched — plus the
-// shared argument schemas and the path encoders the
-// action groups ride.
+// Payload schemas for the workbench actions (split from actions.ts): looseObjects (known fields typed, everything else carried through untouched), plus the shared argument schemas and the path encoders the action groups ride.
 import { z } from "@hatch/space-sdk";
 
 // ---------------------------------------------------------------------------
@@ -75,9 +71,5 @@ export const codeArg = z.object({
 
 export const enc = encodeURIComponent;
 
-// Project ids may be workspace-relative paths (a
-// repository-only project's census id) and may contain
-// slashes: each segment is encoded, the slashes ride
-// through (the server joins the trailing segments back
-// into the id).
+// Project ids may be workspace-relative paths (a repository-only project's census id) and may contain slashes: each segment is encoded, the slashes ride through (the server joins the trailing segments back into the id).
 export const encProjectId = (id: string) => id.split("/").map(enc).join("/");

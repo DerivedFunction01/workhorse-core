@@ -1,24 +1,7 @@
-// Appearance — the one client's unified appearance state
-// (owner ruling: the shared axes stated once, in
-// one Settings view; kit sheet: palettes olive/teal, modes
-// dark/light as peers with the Auto override, density sets).
-//
-// The axes ride the document root's data attributes, which
-// is exactly what the kit themes select on:
-// `[data-palette="olive"]`, `[data-mode="dark"]`,
-// `[data-density="compact"]`. Mode "system" = NO data-mode
-// attribute (the themes' `prefers-color-scheme` peer takes
-// over). Palette always set (olive is the kit default —
-// `:root:not([data-palette])` also resolves to olive).
-// Density always set (comfortable is the `:root` default).
-//
-// Applied once at the document root by the shell — never
-// per view, never pushed into another surface. Persisted
-// in localStorage; the space SDK exposes no client storage
-// API. Applied before first paint in main.tsx so a saved
-// appearance never flashes the default. (The workbench
-// original's preferences module is the semantic source;
-// its storage key was its own — this client has its own.)
+// Appearance: the one client's unified appearance state (owner ruling: the shared axes stated once, in one Settings view; kit sheet: palettes olive/teal, modes dark/light as peers with the Auto override, density sets).
+// The axes ride the document root's data attributes, which is exactly what the kit themes select on: `[data-palette="olive"]`, `[data-mode="dark"]`, `[data-density="compact"]`. Mode "system" = NO data-mode attribute (the themes' `prefers-color-scheme` peer takes over). Palette always set (olive is the kit default: `:root:not([data-palette])` also resolves to olive). Density always set (comfortable is the `:root` default).
+// Applied once at the document root by the shell, never per view, never pushed into another surface. Persisted in localStorage; the space SDK exposes no client storage API. Applied before first paint in main.tsx so a saved appearance never flashes the default.
+// (The workbench original's preferences module is the semantic source; its storage key was its own: this client has its own.)
 
 import { useSyncExternalStore } from "react";
 
@@ -91,15 +74,8 @@ export function saveAppearance(appearance: Appearance): void {
 }
 
 /* ---------------- the one shared store ----------------
- * The appearance state is a single module-level store,
- * not per-hook React state: the shell (App.tsx), the
- * unified Settings view, and the workbench app's own
- * Settings view (through views/workbench/lib/preferences'
- * delegation to this module) all read and write THIS
- * state, so a change made in any one surface is the value
- * every other surface displays — live, with no remount
- * and no re-read. Applying to the document root and
- * persisting happen here, on write, exactly once. */
+ * The appearance state is a single module-level store, not per-hook React state: the shell (App.tsx), the unified Settings view, and the workbench app's own Settings view (through views/workbench/lib/preferences' delegation to this module) all read and write THIS state, so a change made in any one surface is the value every other surface displays, live, with no remount and no re-read.
+ * Applying to the document root and persisting happen here, on write, exactly once. */
 
 let current: Appearance | null = null;
 const listeners = new Set<() => void>();

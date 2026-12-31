@@ -1,17 +1,6 @@
-// V-4 · Pings — the outbox, oldest first (the original's
-// pingsView()): one card per waiting ping with its due,
-// its skew-corrected waiting duration, the past-ack-
-// timeout marker, coalesced count, body ref, and the ack
-// instruction. Below it, the storyboard frame's Recent
-// group (RESTORE-NOTES X-4): the acked-pings window,
-// backed by getPingsRecent — servable from the action
-// layer without inventing data. Its fetch rides the same
-// 30 s cadence as the poll, with its own honest
-// loading / error / empty states; a failure there never
-// touches the poll's failure ladder. The waiting list
-// itself is the pings portion: it renders when that
-// portion lands, with its waiting ages computed from
-// the pings payload's own served_at skew.
+// V-4 · Pings: the outbox, oldest first (the original's pingsView()): one card per waiting ping with its due, its skew-corrected waiting duration, the past-ack-timeout marker, coalesced count, body ref, and the ack instruction.
+// Below it, the storyboard frame's Recent group (RESTORE-NOTES X-4): the acked-pings window, backed by getPingsRecent: servable from the action layer without inventing data. Its fetch rides the same 30 s cadence as the poll, with its own honest loading / error / empty states; a failure there never touches the poll's failure ladder.
+// The waiting list itself is the pings portion: it renders when that portion lands, with its waiting ages computed from the pings payload's own served_at skew.
 
 import { useQuery } from "@tanstack/react-query";
 import { DegradedBanner } from "@workhorse/kit/components/display/DegradedBanner";

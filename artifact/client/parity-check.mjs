@@ -1,50 +1,7 @@
-// Parity check — the durable spec-parity assertions for
-// the platform's ONE client (owner ruling:
-// one app, one bundle, the four apps as
-// views on the unified kit; INTEGRATION.md is the
-// contract this guards). Plain node, no dependencies:
-//
-//   node client/parity-check.mjs        (from artifact/)
-//
-// Asserts, over client/src and the built client/dist:
-//   (a) dist holds exactly one HTML document and
-//       exactly one JS bundle (the canonical single
-//       bundle — the per-view split retired;
-//       the CVM publish stage accepts no split): the
-//       document loads exactly one script (the bundle)
-//       and exactly one stylesheet, and no other JS
-//       asset is staged — never a second entry, a
-//       second document, or an orphan bundle;
-//   (b) no frame-shell iframes and no `workhorse:`
-//       postMessage relay markers in src or in the
-//       bundle — the frame shell's transport never
-//       returns. An iframe may appear ONLY as the
-//       workbench entry preview page's content area: a
-//       sandboxed srcDoc rendering of a served entry
-//       document (views/workbench/sections/entries/
-//       EntryPage.tsx — the full-page form of the
-//       original viewer's stage, FU-1) — it loads no
-//       document, frames no app, and speaks no
-//       protocol. Any iframe bearing a src, lacking a
-//       sandbox, or built dynamically fails;
-//   (c) exactly one createActionClient call site in src,
-//       in src/lib/actions.ts — the single action layer;
-//   (d) no src import reaches the (removed) reference
-//       trees under client/pages/, and no src import
-//       pulls a per-app theme copy — stylesheets come
-//       from the kit's home or the client's own
-//       index.css only;
-//   (e) the four app ids and their nav route roots are
-//       present in the built bundle;
-//   (f) the workbench entry preview is a full-page
-//       route (FU-1): the page component exists, the
-//       embedded stage of the pre-FU-1 form is gone,
-//       the route grammar parses and builds the
-//       preview href, and the drill-in navigates
-//       through that builder.
-//
-// Exit 0 when every assertion holds; exit 1 with each
-// failure named otherwise.
+// Parity check: the durable spec-parity assertions for the platform's ONE client (owner ruling: one app, one bundle, the four apps as views on the unified kit; INTEGRATION.md is the contract this guards). Plain node, no dependencies. Run: node client/parity-check.mjs (from artifact/). Exit 0 when every assertion holds; exit 1 with each failure named otherwise.
+// Asserts, over client/src and the built client/dist: (a) dist holds exactly one HTML document and exactly one JS bundle (the canonical single bundle; the per-view split retired; the CVM publish stage accepts no split): the document loads exactly one script (the bundle) and exactly one stylesheet, and no other JS asset is staged, never a second entry, a second document, or an orphan bundle;
+// (b) no frame-shell iframes and no `workhorse:` postMessage relay markers in src or in the bundle (the frame shell's transport never returns): an iframe may appear ONLY as the workbench entry preview page's content area, a sandboxed srcDoc rendering of a served entry document (views/workbench/sections/entries/EntryPage.tsx, the full-page form of the original viewer's stage, FU-1), which loads no document, frames no app, and speaks no protocol; any iframe bearing a src, lacking a sandbox, or built dynamically fails;
+// (c) exactly one createActionClient call site in src, in src/lib/actions.ts (the single action layer); (d) no src import reaches the (removed) reference trees under client/pages/, and no src import pulls a per-app theme copy (stylesheets come from the kit's home or the client's own index.css only); (e) the four app ids and their nav route roots are present in the built bundle; (f) the workbench entry preview is a full-page route (FU-1): the page component exists, the embedded stage of the pre-FU-1 form is gone, the route grammar parses and builds the preview href, and the drill-in navigates through that builder.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -91,13 +48,8 @@ check(
   htmlFiles.length === 1 && htmlFiles[0].endsWith("index.html"),
   `found ${htmlFiles.map(rel).join(", ") || "(none)"}`,
 );
-// The one bundle, in its canonical single-bundle form:
-// the document loads exactly one script and exactly one
-// stylesheet, and that script is the only JS asset
-// staged — the mount seam's dynamic imports are inlined
-// into it by the canonical build. Any other JS asset
-// would be a second bundle by another name (the orphan
-// test below still applies, trivially).
+// The one bundle, in its canonical single-bundle form: the document loads exactly one script and exactly one stylesheet, and that script is the only JS asset staged; the mount seam's dynamic imports are inlined into it by the canonical build.
+// Any other JS asset would be a second bundle by another name (the orphan test below still applies, trivially).
 const documentText = htmlFiles.length === 1 ? read(htmlFiles[0]) : "";
 const scriptRefs = [...documentText.matchAll(/<script[^>]+src="\.\/assets\/([^"]+\.js)"/g)].map(
   (m) => m[1],
@@ -133,24 +85,16 @@ const srcFiles = walk(srcDir).filter((f) => /\.(ts|tsx|js|mjs|css)$/.test(f));
 const bundleText = jsFiles.length > 0 ? jsFiles.map(read).join("\n") : "";
 
 /* ---------------- (b) no frames, no relay ----------------
- * A frame-shell iframe loads a sibling document through
- * its src and talks back over postMessage. The one
- * permitted iframe — the entry preview page's content
- * area — is recognized structurally: sandbox + srcDoc,
- * and NO src attribute in its tag (src) or props
- * (bundle). Dynamic construction (createElement) is
- * banned outright. */
+ * A frame-shell iframe loads a sibling document through its src and talks back over postMessage. The one permitted iframe, the entry preview page's content area, is recognized structurally: sandbox + srcDoc, and NO src attribute in its tag (src) or props (bundle).
+ * Dynamic construction (createElement) is banned outright. */
 
 function iframeOffences(text, inBundle) {
   const offences = [];
   if (/createElement\(\s*["']iframe["']/.test(text)) {
     offences.push("createElement('iframe')");
   }
-  // In the bundle, a bare "iframe" string is not a usage
-  // (React DOM and the sanitizer carry tag-name tables);
-  // a usage is a call with "iframe" as the element type
-  // and a props object — C("iframe",{...}) — which is
-  // what the one real usage compiles to.
+  // In the bundle, a bare "iframe" string is not a usage (React DOM and the sanitizer carry tag-name tables); a usage is a call with "iframe" as the element type and a props object, C("iframe",{...}),
+  // which is what the one real usage compiles to.
   const tagRe = inBundle ? /\(\s*["']iframe["']\s*,\s*\{/g : /<iframe\b/g;
   for (const match of text.matchAll(tagRe)) {
     const window = text.slice(match.index, match.index + 1200);
@@ -254,16 +198,8 @@ for (const app of ["workbench", "scheduler", "attention", "runner"]) {
 }
 
 /* ---------------- (f) the preview is a full page ----------------
- * FU-1 (owner ruling 2026-11-16): the workbench entry
- * preview is a full-page route of the one client — the
- * drill-in's door navigates to it; the page is not an
- * embedded stage. Asserted in src text, in the same
- * idiom as the rest of this check: the page component
- * exists and carries the one permitted iframe (its
- * shape is scanned in (b)), the embedded stage
- * component of the pre-FU-1 form is gone by name, the
- * route grammar parses and builds the preview href,
- * and the drill-in navigates through that builder. */
+ * FU-1 (owner ruling 2026-11-16): the workbench entry preview is a full-page route of the one client; the drill-in's door navigates to it and the page is not an embedded stage. Asserted in src text, in the same idiom as the rest of this check:
+ * the page component exists and carries the one permitted iframe (its shape is scanned in (b)), the embedded stage component of the pre-FU-1 form is gone by name, the route grammar parses and builds the preview href, and the drill-in navigates through that builder. */
 
 const entryPagePath = join(
   srcDir,

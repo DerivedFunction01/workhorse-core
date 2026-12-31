@@ -1,9 +1,4 @@
-// Entry files: list + guarded peek/save (SPEC §7.1). A peek
-// returns content + sha + editable + reason; a save carries
-// the peek's sha and a mismatch answers 409 — surfaced here
-// as a conflict notice, nothing written. In the deployed
-// config editing is OFF: the panel presents that truthfully
-// (read-only content, the server's own reason, no fake save).
+// Entry files: list + guarded peek/save (SPEC §7.1). A peek returns content + sha + editable + reason; a save carries the peek's sha and a mismatch answers 409: surfaced here as a conflict notice, nothing written. In the deployed config editing is OFF: the panel presents that truthfully (read-only content, the server's own reason, no fake save).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -45,12 +40,7 @@ export function FilePanel({
           <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {files.map((file) => (
               <li key={file.path}>
-                {/* The row IS the action (F6): a full-width
-                    row button at row height, not a kit
-                    Button squeezed into a list row. The
-                    path and its annotations are the row's
-                    content; the selected row takes the
-                    pressed-row surface. */}
+                {/* The row IS the action (F6): a full-width row button at row height, not a kit Button squeezed into a list row. The path and its annotations are the row's content; the selected row takes the pressed-row surface. */}
                 <button
                   type="button"
                   aria-pressed={selected === file.path}

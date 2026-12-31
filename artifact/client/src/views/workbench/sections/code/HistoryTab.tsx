@@ -1,9 +1,4 @@
-// The History tab (absorption plan, step 8): the HEAD
-// timeline and the change records from the history feed,
-// with the dirty / ahead streaks the feed derives. The
-// streaks also ride the repo view's header (same feed,
-// same values — the header mounts its own query so the
-// two never disagree by construction of the query key).
+// The History tab (absorption plan, step 8): the HEAD timeline and the change records from the history feed, with the dirty / ahead streaks the feed derives. The streaks also ride the repo view's header (same feed, same values: the header mounts its own query so the two never disagree by construction of the query key).
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";

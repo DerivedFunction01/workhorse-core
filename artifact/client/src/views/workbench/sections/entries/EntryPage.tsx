@@ -1,37 +1,7 @@
-// One entry's page as a full page of the one client
-// (FU-1, owner ruling: the
-// workbench preview loads as a full page — a top bar
-// with a go-back control and an info icon; the info
-// icon opens a popup drawer on mobile and the desktop
-// presentation on desktop). This route replaces the
-// embedded stage inside the drill-in: the drill-in's
-// frame is now the door, and opening it navigates here.
-//
-// The page itself renders exactly as the embedded stage
-// rendered it — the behaviour of record the FU-1 census
-// established, preserved byte for byte and sandbox for
-// sandbox: the getEntryPage action fetches the entry's
-// main file over the raw contract, and the bytes render
-// as a document in a sandboxed srcDoc iframe
-// (allow-scripts, opaque origin — the page cannot reach
-// the client, the client cannot reach into the page;
-// the runtime's own storage is best-effort inside the
-// sandbox, as it was in the stage). Only the
-// presentation changed: a box in the drill-in is now a
-// page. The server-composed alternative was evaluated
-// and refused on evidence (INTEGRATION.md §11.7): the
-// companion server's loopback address resolves on the
-// reader's own device, and the platform serves this one
-// document from the client's own origin, where entry
-// scripts must never run.
-//
-// Chrome: the bar is the kit's Button on --ui-* tokens
-// and follows the shell's appearance state like every
-// surface. The info surface is the kit's one Sheet —
-// the popup drawer at phone width, the docked side
-// panel on desktop — carrying the entry record's own
-// fields in the drill-in metadata rows' form; nothing
-// is invented for it.
+// One entry's page as a full page of the one client (FU-1, owner ruling: the workbench preview loads as a full page: a top bar with a go-back control and an info icon; the info icon opens a popup drawer on mobile and the desktop presentation on desktop). This route replaces the embedded stage inside the drill-in: the drill-in's frame is now the door, and opening it navigates here.
+// The page itself renders exactly as the embedded stage rendered it, the behaviour of record the FU-1 census established, preserved byte for byte and sandbox for sandbox: the getEntryPage action fetches the entry's main file over the raw contract, and the bytes render as a document in a sandboxed srcDoc iframe (allow-scripts, opaque origin: the page cannot reach the client, the client cannot reach into the page; the runtime's own storage is best-effort inside the sandbox, as it was in the stage). Only the presentation changed: a box in the drill-in is now a page.
+// The server-composed alternative was evaluated and refused on evidence (INTEGRATION.md §11.7): the companion server's loopback address resolves on the reader's own device, and the platform serves this one document from the client's own origin, where entry scripts must never run.
+// Chrome: the bar is the kit's Button on --ui-* tokens and follows the shell's appearance state like every surface. The info surface is the kit's one Sheet, the popup drawer at phone width, the docked side panel on desktop, carrying the entry record's own fields in the drill-in metadata rows' form; nothing is invented for it.
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -51,11 +21,7 @@ interface PagePayload {
   bytes: number;
 }
 
-/** Decode base64 to text the way the bytes arrived: the
- * byte route serves the file verbatim, so the decode is
- * byte-exact (atob to bytes, bytes as UTF-8) and the
- * page renders the text unmodified. (The stage's own
- * decode, carried verbatim.) */
+/** Decode base64 to text the way the bytes arrived: the byte route serves the file verbatim, so the decode is byte-exact (atob to bytes, bytes as UTF-8) and the page renders the text unmodified. (The stage's own decode, carried verbatim.) */
 function decodePage(bodyBase64: string): string {
   const binary = atob(bodyBase64);
   const bytes = new Uint8Array(binary.length);
@@ -96,10 +62,7 @@ const schemaHeadingStyle: React.CSSProperties = {
   margin: "var(--ui-space-16) 0 var(--ui-space-8)",
 };
 
-/** The record's state schema, summarised from the
- * record itself: each declared question with its type,
- * its options, its recommendation, and the recorded
- * current value where the record carries one. */
+/** The record's state schema, summarised from the record itself: each declared question with its type, its options, its recommendation, and the recorded current value where the record carries one. */
 function SchemaSummary({ entry }: { entry: FullEntry }) {
   const schema = (entry.state_schema ?? {}) as Record<string, Record<string, unknown>>;
   const keys = Object.keys(schema);
@@ -212,12 +175,7 @@ export function EntryPage({ slug, entryId }: { slug: string; entryId: string }) 
         <Button variant="ghost" className="shrink-0" onClick={goBack}>
           ← Back
         </Button>
-        {/* The bar's title is title TEXT, not a heading:
-            the shell provides the route's one H1 naming
-            the section (the F2 one-H1 contract), and this
-            bar's ruled chrome is its look — back control,
-            the entry's title, the info action — not the
-            element it is carried on. */}
+        {/* The bar's title is title TEXT, not a heading: the shell provides the route's one H1 naming the section (the F2 one-H1 contract), and this bar's ruled chrome is its look (back control, the entry's title, the info action), not the element it is carried on. */}
         <div
           style={{
             fontSize: "var(--ui-font-size-lg)",

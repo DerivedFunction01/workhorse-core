@@ -1,54 +1,6 @@
-// Hash routing — the route table (repo-home spec §2, as
-// amended for this build).
-//
-// ONE-CLIENT SEAM (INTEGRATION.md §2): this table is the
-// workbench app's subroute grammar inside the one client.
-// parseRoute consumes the subroute the shell hands the
-// mount, re-prefixed with "#" by the caller (the subroute
-// "/p/<slug>/entries" parses exactly as the standalone
-// hash "#/p/<slug>/entries" did). The href builders
-// produce FULL client hashes — the original's "#/…"
-// forms prefixed with "/workbench" — so every link and
-// navigate() call in the ported sections routes within
-// the one client. The grammar
-// below is stated in the app's own segment terms:
-//
-//   #/                          workspace home (repo-home §4)
-//   #/settings                  Settings (app-level)
-//   #/projects                  the project chooser (the
-//                               Project tab's target when no
-//                               project is in scope)
-//   #/p/<slug>/overview         per-project Overview (repo-home
-//                               §4) — the FIRST per-project tab,
-//                               ahead of the viewer's sections
-//   #/p/<slug>/entries          per-project sections…
-//   #/p/<slug>/entries/<id>     …with an optional item segment
-//                               (the retired mockups/artifacts
-//                               segments map here at parse time)
-//   #/p/<slug>/preview/<id>     one entry's page as a full
-//                               page of the client (FU-1,
-//                               owner ruling) —
-//                               the drill-in's door navigates
-//                               here; the page's own top bar
-//                               backs out to the drill-in
-//   #/p/<slug>/plans[/<path>]   (the plans item is a file path
-//   #/p/<slug>/todos             and may itself contain slashes)
-//   #/p/<slug>/board
-//   #/board                     the cross-project board
-//   #/p/<slug>/code             the project's Code facet
-//                               (SPEC §21): git status,
-//                               files, and history inside
-//                               the project's own grammar
-//   #/repos[/<id>]               LEGACY (SPEC §21): the
-//                               retired Repos destination;
-//                               parses so the routes layer
-//                               can resolve the id through
-//                               the project index and land
-//                               on the owning project's
-//                               Code section
-//
-// Unknown routes land on the default view, never a blank
-// (ui-context). Parsing is pure so App stays declarative.
+// Hash routing: the route table (repo-home spec §2, as amended for this build). ONE-CLIENT SEAM (INTEGRATION.md §2): this table is the workbench app's subroute grammar inside the one client. parseRoute consumes the subroute the shell hands the mount, re-prefixed with "#" by the caller (the subroute "/p/<slug>/entries" parses exactly as the standalone hash "#/p/<slug>/entries" did). The href builders produce FULL client hashes, the original's "#/…" forms prefixed with "/workbench", so every link and navigate() call in the ported sections routes within the one client.
+// The grammar, in the app's own segment terms: #/ workspace home (repo-home §4); #/settings Settings (app-level); #/projects the project chooser (the Project tab's target when no project is in scope); #/p/<slug>/overview per-project Overview (repo-home §4), the FIRST per-project tab, ahead of the viewer's sections; #/p/<slug>/entries per-project sections…; #/p/<slug>/entries/<id> …with an optional item segment (the retired mockups/artifacts segments map here at parse time); #/p/<slug>/preview/<id> one entry's page as a full page of the client (FU-1, owner ruling): the drill-in's door navigates here, the page's own top bar backs out to the drill-in; #/p/<slug>/plans[/<path>] (the plans item is a file path and may itself contain slashes); #/p/<slug>/todos; #/p/<slug>/board; #/board the cross-project board; #/p/<slug>/code the project's Code facet (SPEC §21): git status, files, and history inside the project's own grammar; #/repos[/<id>] LEGACY (SPEC §21): the retired Repos destination, parses so the routes layer can resolve the id through the project index and land on the owning project's Code section.
+// Unknown routes land on the default view, never a blank (ui-context). Parsing is pure so App stays declarative.
 
 export type SectionId = "overview" | "entries" | "plans" | "todos" | "board" | "code";
 
@@ -109,10 +61,7 @@ export function boardAllHref(): string {
   return "#/workbench/board";
 }
 
-/** The project chooser (the Project tab's destination
- * when no project is in scope): a list, never a jump
- * into whichever project an ordering happens to put
- * first. */
+/** The project chooser (the Project tab's destination when no project is in scope): a list, never a jump into whichever project an ordering happens to put first. */
 export function pickerHref(): string {
   return "#/workbench/projects";
 }
@@ -122,21 +71,13 @@ export function sectionHref(slug: string, section: SectionId, item?: string | nu
   return item ? `${base}/${item.split("/").map(encodeURIComponent).join("/")}` : base;
 }
 
-/** One entry's full-page preview (FU-1): the drill-in's
- * door navigates here, and the page's back control
- * returns to the drill-in (sectionHref with the entry
- * as the item). */
+/** One entry's full-page preview (FU-1): the drill-in's door navigates here, and the page's back control returns to the drill-in (sectionHref with the entry as the item). */
 export function entryPageHref(slug: string, entryId: string): string {
   const base = `#/workbench/p/${encodeURIComponent(slug)}/preview`;
   return `${base}/${entryId.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-/** A legacy Repos address (SPEC §21): kept so old
- * links and the tracking panel's row links still land —
- * the routes layer resolves the id through the project
- * index and redirects to the project's Code section.
- * The id's segments are encoded individually, like a
- * plans item. */
+/** A legacy Repos address (SPEC §21): kept so old links and the tracking panel's row links still land: the routes layer resolves the id through the project index and redirects to the project's Code section. The id's segments are encoded individually, like a plans item. */
 export function reposHref(repoId?: string | null): string {
   if (!repoId) return "#/workbench/repos";
   return `#/workbench/repos/${repoId.split("/").map(encodeURIComponent).join("/")}`;

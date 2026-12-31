@@ -1,9 +1,4 @@
-// The Files tab (absorption plan, steps 8-9): the ruled
-// SPLIT view — tree left, peek right on desktop; on
-// phone the tree is a drill-in screen and the peek opens
-// over it with a back affordance. The editor mounts from
-// here as the full-screen takeover and unmounts back to
-// the refreshed peek.
+// The Files tab (absorption plan, steps 8-9): the ruled SPLIT view: tree left, peek right on desktop; on phone the tree is a drill-in screen and the peek opens over it with a back affordance. The editor mounts from here as the full-screen takeover and unmounts back to the refreshed peek.
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";

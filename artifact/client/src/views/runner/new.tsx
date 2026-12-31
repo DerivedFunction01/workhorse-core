@@ -1,11 +1,5 @@
-// New lease — the panel's start controls (controls.js):
-// the Normal lease / Two-tier grant mode switch, the spec
-// pickers over the served catalog (no client-side fallback
-// catalog: the core serves the shapes or the section shows
-// its load state), the duration presets, the projected
-// cost, and the two start verbs. When a grant is active
-// the grant form gives way to the panel's grant-active
-// note — revocation lives on the grant card (Leases view).
+// New lease: the panel's start controls (controls.js): the Normal lease / Two-tier grant mode switch, the spec pickers over the served catalog (no client-side fallback catalog: the core serves the shapes or the section shows its load state), the duration presets, the projected cost, and the two start verbs.
+// When a grant is active the grant form gives way to the panel's grant-active note: revocation lives on the grant card (Leases view).
 
 import { useEffect, useState } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";

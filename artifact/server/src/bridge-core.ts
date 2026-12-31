@@ -1,21 +1,6 @@
-// The bridge core, shared by the four apps: one bridge
-// attempt to the app's backend over its privileged socket
-// contract, plus the retry policy that turns on how the
-// attempt died. The semantics are the workbench original's
-// bridge.ts, unchanged — generalized only over which
-// contract, address seam, and app label a call carries
-// (each app's own bridge.ts binds those three):
-//
-// - A timeout means the server is up but busy (no retry —
-//   a second attempt doubles the load it is drowning in).
-// - A connection that never reached the server earns one
-//   retry for reads (the mid-restart transient).
-// - Writes are never retried: a save whose answer was lost
-//   may already have landed.
-// - Status 0 is the transport shape (timeout / unreachable
-//   / malformed), surfaced in the envelope's error string
-//   with the diagnosis named — a bridge failure, distinct
-//   from any server state (contract 09).
+// The bridge core, shared by the four apps: one bridge attempt to the app's backend over its privileged socket contract, plus the retry policy that turns on how the attempt died. The semantics are the workbench original's bridge.ts, unchanged, generalized only over which contract, address seam, and app label a call carries (each app's own bridge.ts binds those three):
+// A timeout means the server is up but busy (no retry: a second attempt doubles the load it is drowning in). A connection that never reached the server earns one retry for reads (the mid-restart transient). Writes are never retried: a save whose answer was lost may already have landed.
+// Status 0 is the transport shape (timeout / unreachable / malformed), surfaced in the envelope's error string with the diagnosis named: a bridge failure, distinct from any server state (contract 09).
 import type { Ctx, PrivilegedContract } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { readServerEnv } from "./env";
@@ -25,31 +10,24 @@ export interface BackendAddress {
   port: number;
 }
 
-// One envelope for every proxied call, all four apps (the
-// design's common shape): the HTTP status (0 = the socket
-// never got an answer), the payload verbatim, and the
-// server's error string when it sent one.
+// One envelope for every proxied call, all four apps (the design's common shape): the HTTP status (0 = the socket never got an answer), the payload verbatim,
+// and the server's error string when it sent one.
 export interface BridgeReply<T> {
   status: number;
   payload: T | null;
   error: string | null;
 }
 
-// The raw-bytes read: one wbRaw attempt. No retry and no
-// JSON anywhere — the caller (the workbench render action)
-// decides what a status means; status 0 is the socket
-// failure shape and is never an empty file.
+// The raw-bytes read: one wbRaw attempt. No retry and no JSON anywhere: the caller (the workbench render action) decides what a status means;
+// status 0 is the socket failure shape and is never an empty file.
 export interface RawReply {
   status: number;
   contentType: string | null;
   bodyBase64: string;
 }
 
-// The four JSON contracts share wbApi's request/response
-// schemas verbatim and differ only in their contract name,
-// so the binding's contract type is the shared schema pair
-// under the SDK's name-generic contract type (Name widened
-// to string).
+// The four JSON contracts share wbApi's request/response schemas verbatim and differ only in their contract name, so the binding's contract type
+// is the shared schema pair under the SDK's name-generic contract type (Name widened to string).
 type JsonContract = PrivilegedContract<
   string,
   (typeof privileged.wbApi)["request"],
@@ -128,13 +106,8 @@ export async function callServerWith<T>(
   const address = binding.address(await readServerEnv(ctx));
   const first = await callServerOnce<T>(ctx, binding, address, path, method, body);
   if (first.reply.status !== 0 || method !== "GET") return first.reply;
-  // A timeout earns NO retry (the workbench original's
-  // second lesson): the server is busy computing the very
-  // answer that just timed out, and stacked socket
-  // timeouts blow past the privileged contract's cap, so
-  // the platform tears the call down mid-retry and the
-  // client never settles into data or an error. Return the
-  // "busy" envelope at once.
+// A timeout earns NO retry (the workbench original's second lesson): the server is busy computing the very answer that just timed out, and stacked socket timeouts blow past the privileged contract's cap,
+// so the platform tears the call down mid-retry and the client never settles into data or an error. Return the "busy" envelope at once.
   if (first.timedOut) return first.reply;
   // One retry for reads whose first attempt never reached
   // the server: the transient case — the server

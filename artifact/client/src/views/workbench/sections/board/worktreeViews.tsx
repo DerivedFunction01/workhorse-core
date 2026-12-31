@@ -1,18 +1,5 @@
-// Grouped worktree presentation (repo-home spec §19),
-// shared by the workspace Home and the per-project
-// Overview: the repo item is the main checkout; linked
-// worktrees nest under it as children; no linked
-// worktrees -> no group shell at all. Also the §17
-// provenance mark + active-plan line both surfaces use.
-//
-// Presentation only — every value here is a lib
-// derivation (lib/worktrees.py, lib/active.py) carried on
-// the feed; nothing is computed in the client beyond the
-// grouping itself (lib/grouping.ts). One opt-in exception:
-// the Overview drill-in passes `showChanges`, and the
-// expanded child then mounts the B2 Changes panel for its
-// own worktree (the panel owns its queries, like every
-// section-level component; Home does not opt in).
+// Grouped worktree presentation (repo-home spec §19), shared by the workspace Home and the per-project Overview: the repo item is the main checkout; linked worktrees nest under it as children; no linked worktrees -> no group shell at all. Also the §17 provenance mark + active-plan line both surfaces use.
+// Presentation only: every value here is a lib derivation (lib/worktrees.py, lib/active.py) carried on the feed; nothing is computed in the client beyond the grouping itself (lib/grouping.ts). One opt-in exception: the Overview drill-in passes `showChanges`, and the expanded child then mounts the B2 Changes panel for its own worktree (the panel owns its queries, like every section-level component; Home does not opt in).
 
 import { useState } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";
@@ -36,10 +23,7 @@ const pillBase: React.CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-/** §17.2 provenance: `declared` is a ruling — filled.
- * The derived signals (branch / unique / recency) are
- * outline. `none` renders nothing (the surfaces say "no
- * active plan" in words instead). */
+/** §17.2 provenance: `declared` is a ruling: filled. The derived signals (branch / unique / recency) are outline. `none` renders nothing (the surfaces say "no active plan" in words instead). */
 export function ProvenanceMark({ source }: { source: string }) {
   if (source === "none") return null;
   if (source === "declared") {
@@ -172,13 +156,7 @@ export function WorktreeMeta({ worktree }: { worktree: WorktreeItem }) {
   );
 }
 
-/** One linked-worktree child row (grouped under its repo,
- * §19). Expandable to the full derivation: path, base,
- * attribution, and its own active plan (§17). With
- * `showChanges` (the Overview drill-in) the expansion also
- * mounts the worktree's Changes panel (§18) — the panel
- * takes the worktree from this row, branch falling back to
- * path exactly as the B2 picker derives it. */
+/** One linked-worktree child row (grouped under its repo, §19). Expandable to the full derivation: path, base, attribution, and its own active plan (§17). With `showChanges` (the Overview drill-in) the expansion also mounts the worktree's Changes panel (§18): the panel takes the worktree from this row, branch falling back to path exactly as the B2 picker derives it. */
 export function WorktreeChild({
   slug,
   worktree,
@@ -279,11 +257,7 @@ export function WorktreeChildren({
   worktrees: WorktreeItem[];
   showChanges?: boolean;
 }) {
-  // Closed by default: the group renders one summary row
-  // (child count + how many read likely done — the served
-  // derivation counted, never re-derived) and expands on
-  // tap. A repo with a hundred linked worktrees used to
-  // make the Home list a scroll through every child row.
+  // Closed by default: the group renders one summary row (child count + how many read likely done: the served derivation counted, never re-derived) and expands on tap. A repo with a hundred linked worktrees used to make the Home list a scroll through every child row.
   const [open, setOpen] = useState(false);
   const children = worktrees.filter((w) => !w.is_main);
   if (children.length === 0) return null;

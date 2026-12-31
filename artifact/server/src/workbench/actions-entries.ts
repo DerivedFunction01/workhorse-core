@@ -1,9 +1,5 @@
-// Workbench actions — entries, plans, and todos group
-// (split from actions.ts; the barrel composes the four
-// groups). Each action forwards exactly one feed/mutation
-// call to the workbench backend through the privileged
-// wbApi socket contract — actions.ts carries the full
-// contract note.
+// Workbench actions: entries, plans, and todos group (split from actions.ts; the barrel composes the four groups).
+// Each action forwards exactly one feed/mutation call to the workbench backend through the privileged wbApi socket contract; actions.ts carries the full contract note.
 import { defineAction, z } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { callServer } from "./bridge";
@@ -35,10 +31,7 @@ export const entryActions = {
   getEntry: defineAction({
     description: "Fetch one entry's detail, files, and history.",
     request: entryArg,
-    // The entry-detail payload ({entry, files, history,
-    // latest_review, approval, derived}) is NOT a feed
-    // envelope — it carries no slug/name/degraded/available —
-    // so it passes through verbatim like getEntryFile.
+    // The entry-detail payload ({entry, files, history, latest_review, approval, derived}) is NOT a feed envelope (it carries no slug/name/degraded/available), so it passes through verbatim like getEntryFile.
     response: rawResult,
     privileged: [privileged.wbApi],
     async handler(ctx, args) {

@@ -1,9 +1,4 @@
-// Shared attention-view chrome: the note toast, the
-// confirm dialog, and the refresh cycle — the original's
-// globals ($note, confirmDlg, show(view)) stated once as
-// a context every attention view consumes, plus the small
-// shared marks (presence dot, handler slot dot, band
-// headings, scope lines) the views compose identically.
+// Shared attention-view chrome: the note toast, the confirm dialog, and the refresh cycle: the original's globals ($note, confirmDlg, show(view)) stated once as a context every attention view consumes, plus the small shared marks (presence dot, handler slot dot, band headings, scope lines) the views compose identically.
 
 import {
   createContext,
@@ -131,11 +126,7 @@ export function PageColumn({ children }: { children: ReactNode }) {
   );
 }
 
-/** The view's surface title — the original's h1 TEXT,
- *  no longer a heading element: the route's ONE H1 is
- *  shell-provided (the section name from the view's
- *  crumb, critic M-5/m-2), so the surface's own headline
- *  renders as title text, styled exactly as before. */
+/** The view's surface title: the original's h1 TEXT, no longer a heading element: the route's ONE H1 is shell-provided (the section name from the view's crumb, critic M-5/m-2), so the surface's own headline renders as title text, styled exactly as before. */
 export function ViewTitle({ children }: { children: ReactNode }) {
   return (
     <div

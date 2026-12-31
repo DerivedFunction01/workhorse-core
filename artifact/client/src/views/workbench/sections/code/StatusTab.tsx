@@ -1,9 +1,4 @@
-// The Status tab (absorption plan, step 8): the owner's
-// ruled shape — STACKED groups on one page: Staged,
-// Unstaged, Untracked (each file with its +/−), then
-// Commits, then Branches (per-branch publication), then
-// Worktrees. Every value is the status payload's own;
-// the tab only arranges it.
+// The Status tab (absorption plan, step 8): the owner's ruled shape: STACKED groups on one page: Staged, Unstaged, Untracked (each file with its +/−), then Commits, then Branches (per-branch publication), then Worktrees. Every value is the status payload's own; the tab only arranges it.
 
 import type { RepoFileStat, RepoStatusPayload } from "../../lib/api-types-code";
 import { formatCount, formatDate, formatRelative } from "../../lib/format";

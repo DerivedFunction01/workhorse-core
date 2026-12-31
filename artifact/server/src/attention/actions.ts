@@ -1,19 +1,6 @@
-// Attention actions: the set the mega attention app's live
-// store calls (design §1) — the reads (glance, today,
-// digest, registries, rules, programs, sends, handler
-// detail, wait detail) and the writes the store performs
-// (presence, digest prefs, item/handler actions, handler
-// mute/unmute, rule add/preview, the five vocab adds).
-// Writes are IN (coordinator's disposition at design
-// adoption). There was no original server set to port —
-// attention's original was a static page on its own
-// backend (AC-0) — so this set is new in the workbench
-// pattern: one action per backend route, payload verbatim,
-// the common envelope {status, payload, error}. The
-// agent-tier routes (/api/v1/agent/* writes, sends
-// claim/ack/suppress) are the dispatch surface's, not the
-// app's, and are not in this set — the one agent read the
-// store performs (a wait's detail) is.
+// Attention actions: the set the mega attention app's live store calls (design §1): the reads (glance, today, digest, registries, rules, programs, sends, handler detail, wait detail) and the writes the store performs (presence, digest prefs, item/handler actions, handler mute/unmute, rule add/preview, the five vocab adds). Writes are IN (coordinator's disposition at design adoption).
+// There was no original server set to port (attention's original was a static page on its own backend, AC-0), so this set is new in the workbench pattern: one action per backend route, payload verbatim, the common envelope {status, payload, error}.
+// The agent-tier routes (/api/v1/agent/* writes, sends claim/ack/suppress) are the dispatch surface's, not the app's, and are not in this set; the one agent read the store performs (a wait's detail) is.
 import { defineAction, z } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { callServer } from "./bridge";

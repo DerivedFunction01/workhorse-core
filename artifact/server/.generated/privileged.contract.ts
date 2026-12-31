@@ -66,14 +66,8 @@ export const privileged = definePrivilegedContracts({
     capabilities: ["network.loopback"],
     timeoutMs: 20000,
   },
-  // The env seam: action code cannot read the host
-  // environment (the platform validator forbids it), so
-  // the server-visible env record — only the eight names
-  // the four apps' config seams consume — is read here, on
-  // the host side, and handed to the actions as data (the
-  // step-1 spike's proven mechanism). With no env set, the
-  // seams resolve their loopback defaults, which the spike
-  // proved reach the real backends.
+  // The env seam: action code cannot read the host environment (the platform validator forbids it), so the server-visible env record, only the eight names the four apps' config seams consume, is read here, on the host side, and handed to the actions as data (the step-1 spike's proven mechanism).
+  // With no env set, the seams resolve their loopback defaults, which the spike proved reach the real backends.
   hostEnv: {
     request: z.object({}),
     response: z.object({ env: z.record(z.string(), z.string()) }),

@@ -1,21 +1,5 @@
-// grouping.ts — plan grouping for the Plans list
-// (repo-home spec §21): presentation derived at read
-// from the parent's `## Subplans` declaration, never
-// stored. A plan that declares at least one resolvable
-// subplan renders as a group — its children nested one
-// level beneath it; a plan with no subplans renders as
-// its own item; a declared child never also renders as
-// a top-level row. One level only: a nested child's own
-// subplans are counted on its row and reachable from
-// its reader, not nested further here.
-//
-// Claiming (which parent a child nests under) follows
-// feed order: the first declaring parent wins. A plan
-// declaring itself is ignored. A declaration that
-// would close a cycle is not claimed — it stays a
-// plain reference in the declaring plan's reader. A
-// declared path that resolves to no plan in the set
-// is the parent's missing child row, never dropped.
+// grouping.ts: plan grouping for the Plans list (repo-home spec §21): presentation derived at read from the parent's `## Subplans` declaration, never stored. A plan that declares at least one resolvable subplan renders as a group, its children nested one level beneath it; a plan with no subplans renders as its own item; a declared child never also renders as a top-level row. One level only: a nested child's own subplans are counted on its row and reachable from its reader, not nested further here.
+// Claiming (which parent a child nests under) follows feed order: the first declaring parent wins. A plan declaring itself is ignored. A declaration that would close a cycle is not claimed: it stays a plain reference in the declaring plan's reader. A declared path that resolves to no plan in the set is the parent's missing child row, never dropped.
 
 import type { BundleItem } from "../../lib/api-types";
 
@@ -87,10 +71,7 @@ export function groupBundles(bundles: BundleItem[]): PlanGrouping {
   const entries: PlanGroupEntry[] = bundles.map((bundle) => {
     const own = bundle.plan?.path;
     const declared = declaredOf(bundle);
-    // A path declared twice is one subplan: the count,
-    // the nested rows, and the missing rows are built
-    // from distinct declarations (first occurrence
-    // wins); `declared` itself stays faithful.
+    // A path declared twice is one subplan: the count, the nested rows, and the missing rows are built from distinct declarations (first occurrence wins); `declared` itself stays faithful.
     const distinct = [...new Set(declared)];
     const resolvedCount = distinct.filter((t) => t !== own && byPlanPath.has(t)).length;
     const claimed = own !== undefined && claimedBy.has(own);

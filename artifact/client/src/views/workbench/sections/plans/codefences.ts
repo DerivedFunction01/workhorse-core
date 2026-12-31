@@ -1,14 +1,5 @@
-// Fenced code blocks in plan markdown get the shared
-// highlight treatment (lib/highlight). Extraction pulls
-// each fence out before marked runs — marked's own fence
-// rendering is plain — and leaves a placeholder div whose
-// content is the escaped source; PlanBody swaps each
-// placeholder for highlighted markup once the lazy
-// highlight.js chunk arrives. A fence that cannot be
-// highlighted keeps its source text — the placeholder IS
-// the degradation, the same contract math spans get.
-// Extraction runs BEFORE math extraction, so a `$` inside
-// a fence stays literal code, never a formula.
+// Fenced code blocks in plan markdown get the shared highlight treatment (lib/highlight). Extraction pulls each fence out before marked runs (marked's own fence rendering is plain) and leaves a placeholder div whose content is the escaped source; PlanBody swaps each placeholder for highlighted markup once the lazy highlight.js chunk arrives. A fence that cannot be highlighted keeps its source text: the placeholder IS the degradation, the same contract math spans get.
+// Extraction runs BEFORE math extraction, so a `$` inside a fence stays literal code, never a formula.
 
 export interface CodeSpan {
   code: string;
@@ -28,12 +19,7 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>]/g, (c) => HTML_ESCAPES[c] ?? c);
 }
 
-/** The placeholder extractCode leaves for span `index`.
- * Its content is the escaped source with newlines encoded
- * as character references, so the placeholder is a single
- * line marked cannot split into blocks; before (or
- * without) highlighting the code still reads as written,
- * line breaks collapsed until the swap. */
+/** The placeholder extractCode leaves for span `index`. Its content is the escaped source with newlines encoded as character references, so the placeholder is a single line marked cannot split into blocks; before (or without) highlighting the code still reads as written, line breaks collapsed until the swap. */
 export function codePlaceholder(index: number, raw: string): string {
   const body = escapeHtml(raw).replace(/\n/g, "&#10;");
   return `<div data-wb-code="${index}">${body}</div>`;

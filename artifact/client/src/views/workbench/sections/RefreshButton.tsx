@@ -1,10 +1,4 @@
-// RefreshButton — the shell's manual refresh
-// (cache-refresh plan, design point 5): one tap busts
-// the companion server's sweep + feed caches through
-// the forceRefresh action, then invalidates every
-// react-query query so all sections re-read fresh —
-// the manual override for when the owner knows something
-// changed and will not wait out a TTL or a poll.
+// RefreshButton: the shell's manual refresh (cache-refresh plan, design point 5): one tap busts the companion server's sweep + feed caches through the forceRefresh action, then invalidates every react-query query so all sections re-read fresh: the manual override for when the owner knows something changed and will not wait out a TTL or a poll.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@workhorse/kit/components/controls/Button";

@@ -1,15 +1,5 @@
-// The peek's Table view (datasets plan, step 5): a
-// browsable grid over a dataset-kind repo file, served
-// by lib/datasets — the schema is described once, rows
-// arrive in bounded pages (LIMIT + 1, has_more drives
-// Next, never a count), sorting and the one filter are
-// validated server-side against the schema, and stats
-// are computed only when asked for. Column types ride
-// the schema; the rows page carries names and values
-// only. The database kinds (sqlite, duckdb) open on a
-// table picker and load no rows until one is chosen.
-// The SQL console mounts under the grid, scoped to the
-// same file (and table).
+// The peek's Table view (datasets plan, step 5): a browsable grid over a dataset-kind repo file, served by lib/datasets: the schema is described once, rows arrive in bounded pages (LIMIT + 1, has_more drives Next, never a count), sorting and the one filter are validated server-side against the schema, and stats are computed only when asked for. Column types ride the schema; the rows page carries names and values only.
+// The database kinds (sqlite, duckdb) open on a table picker and load no rows until one is chosen. The SQL console mounts under the grid, scoped to the same file (and table).
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -119,10 +109,7 @@ export function DatasetTable({
       ? (schemaEnvelope.error ?? "The dataset schema could not be read.")
       : null;
 
-  // Before the schema lands, the database kinds still
-  // know their table names (the descriptor carried them);
-  // the fetched schema replaces the list when it arrives
-  // and is the only source of column names and types.
+  // Before the schema lands, the database kinds still know their table names (the descriptor carried them); the fetched schema replaces the list when it arrives and is the only source of column names and types.
   const tables: DatasetTableShape[] =
     schema?.tables ?? (descriptor.tables ?? []).map((name) => ({ name, columns: [] }));
   const activeTable = isDb ? chosenTable : (tables[0]?.name ?? null);

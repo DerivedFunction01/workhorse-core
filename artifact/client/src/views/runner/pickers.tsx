@@ -1,9 +1,4 @@
-// Shared runner components: the per-portion status line,
-// the notice, the degraded card, the lease status chips,
-// and the extend / shorten pickers. Picker selection and
-// open state live outside the poll-driven render (the
-// panel's rule) — here, in a hook's state, so a portion
-// landing never loses a pick or collapses a picker.
+// Shared runner components: the per-portion status line, the notice, the degraded card, the lease status chips, and the extend / shorten pickers. Picker selection and open state live outside the poll-driven render (the panel's rule), here, in a hook's state, so a portion landing never loses a pick or collapses a picker.
 
 import { useState, type ReactNode } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";
@@ -267,11 +262,7 @@ export function ExtendPicker({
   stateKey: string;
   pickers: PickerState;
   onApply: () => void;
-  /** The verb's served capability from the lease's
-   *  card, where the caller renders one (the grant
-   *  flow passes none — no card rides the grant
-   *  portion). A not-applicable capability disables
-   *  the whole flow, as a busy apply does. */
+  /** The verb's served capability from the lease's card, where the caller renders one (the grant flow passes none: no card rides the grant portion). A not-applicable capability disables the whole flow, as a busy apply does. */
   capability?: LeaseCardCapability | null;
 }) {
   const { busy } = useRunner();

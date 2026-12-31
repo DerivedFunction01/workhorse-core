@@ -1,30 +1,6 @@
-// Drill-in for one entry (Subplan 06 Step 2 + 3): the
-// entry's page, which opens as a full page of the
-// client from this sheet's door frame (FU-1, owner
-// ruling — the embedded stage that rendered
-// it here is retired), beside the recorded-state
-// summary, metadata, lifecycle actions, files, review
-// log and history. Every write
-// goes through the server's entry action (lib/ mutation,
-// actor=viewer); a refusal — ruling required, uniformity
-// findings, version conflict — is surfaced with the
-// server's own reason, never as a silent failure or a
-// spinner. The viewer's own state controls retired with
-// the byte route, and its review disposition retired with
-// the hosted route: an entry's questions live in its page
-// now, and answers are recorded by transcription in the
-// owning thread (SPEC §5.1). Since the
-// unification this one drill-in serves every kind — the
-// retired sibling detail for kind `artifact` composed
-// the same cards over the same blocks, and its surfaces
-// (stage, metadata, lifecycle, files, review log,
-// history) all live here.
-//
-// Composition only (follow-up split):
-// useEntryDetail + Disposition. (The annotation /
-// commenting machinery that used to compose here was
-// removed on the owner's ruling — it is
-// not used; the backend records are untouched.)
+// Drill-in for one entry (Subplan 06 Step 2 + 3): the entry's page, which opens as a full page of the client from this sheet's door frame (FU-1, owner ruling: the embedded stage that rendered it here is retired), beside the recorded-state summary, metadata, lifecycle actions, files, review log and history. Every write goes through the server's entry action (lib/ mutation, actor=viewer); a refusal, ruling required, uniformity findings, version conflict, is surfaced with the server's own reason, never as a silent failure or a spinner.
+// The viewer's own state controls retired with the byte route, and its review disposition retired with the hosted route: an entry's questions live in its page now, and answers are recorded by transcription in the owning thread (SPEC §5.1). Since the unification this one drill-in serves every kind: the retired sibling detail for kind `artifact` composed the same cards over the same blocks, and its surfaces (stage, metadata, lifecycle, files, review log, history) all live here.
+// Composition only (follow-up split): useEntryDetail + Disposition. (The annotation / commenting machinery that used to compose here was removed on the owner's ruling: it is not used; the backend records are untouched.)
 
 import { Button } from "@workhorse/kit/components/controls/Button";
 import { Frame } from "@workhorse/kit/components/shell/Frame";
@@ -150,31 +126,14 @@ export function EntryDetail({
       <div
         style={{
           display: "grid",
-          // Phone: one column — the stage first, then
-          // the card column stacked under it. Phone:
-          // minmax(0, 1fr), not 1fr — a bare 1fr is
-          // minmax(auto, 1fr) and the stage's min-content
-          // (frame header + summary) blows the track out to
-          // 398px in a 358px column (measured on the
-          // drill-in). Desktop's 7fr/5fr is untouched.
+          // Phone: one column, the stage first, then the card column stacked under it. Phone: minmax(0, 1fr), not 1fr: a bare 1fr is minmax(auto, 1fr) and the stage's min-content (frame header + summary) blows the track out to 398px in a 358px column (measured on the drill-in). Desktop's 7fr/5fr is untouched.
           gridTemplateColumns: isPhone ? "minmax(0, 1fr)" : "7fr 5fr",
           gap: "var(--ui-space-24)",
           alignItems: "start",
         }}
       >
         <div style={isPhone ? { minWidth: 0 } : { position: "sticky", top: "var(--ui-space-16)" }}>
-          {/* The page's door (FU-1): its one action
-              navigates to the entry's full-page preview
-              route — the page no longer renders inside
-              the drill-in. The frame is titled by its
-              function, not the entry's name: the header
-              line above already titles this drill-in
-              with the entry's title, and the frame
-              wearing it too was one of the three
-              renderings of the title on this screen
-              (critic M-5). A held-by-reference entry has
-              no page to open and says so in the stage's
-              own words. */}
+          {/* The page's door (FU-1): its one action navigates to the entry's full-page preview route: the page no longer renders inside the drill-in. The frame is titled by its function, not the entry's name: the header line above already titles this drill-in with the entry's title, and the frame wearing it too was one of the three renderings of the title on this screen (critic M-5). A held-by-reference entry has no page to open and says so in the stage's own words. */}
           <Frame
             anchor="artifacts/exhibit-stage"
             title="Full page"
@@ -203,11 +162,7 @@ export function EntryDetail({
                   style={{
                     color: "var(--ui-content-secondary)",
                     fontSize: "var(--ui-font-size-sm)",
-                    // An unbroken path token wraps rather
-                    // than squeezing the door's button —
-                    // a button never truncates (owner
-                    // ruling); the same cure
-                    // the recorded-state source_ref wears.
+                    // An unbroken path token wraps rather than squeezing the door's button: a button never truncates (owner ruling); the same cure the recorded-state source_ref wears.
                     overflowWrap: "anywhere",
                   }}
                 >
@@ -221,12 +176,7 @@ export function EntryDetail({
               </p>
             )}
           </Frame>
-          {/* The recorded state, ungrouped (F5, ruling q3
-              retitle-and-ungroup): the frame above is the
-              page's door, not a preview of the entry. The
-              recorded state is not a second preview either
-              and does not wear its title or a frame of its
-              own; it is a headed record under the door. */}
+          {/* The recorded state, ungrouped (F5, ruling q3 retitle-and-ungroup): the frame above is the page's door, not a preview of the entry. The recorded state is not a second preview either and does not wear its title or a frame of its own; it is a headed record under the door. */}
           <section aria-label="Recorded state" style={{ marginTop: "var(--ui-space-16)" }}>
             <h3
               style={{

@@ -1,9 +1,4 @@
-// questions.ts — the resolvable-questions derivations
-// behind the Plans reader's Questions card (plan syntax
-// standard, the sentinel): pure functions over the
-// parser's question records, kept free of React so the
-// panel's state logic is testable without a DOM
-// (viewer/tools/test-questions.ts).
+// questions.ts: the resolvable-questions derivations behind the Plans reader's Questions card (plan syntax standard, the sentinel): pure functions over the parser's question records, kept free of React so the panel's state logic is testable without a DOM (viewer/tools/test-questions.ts).
 
 import type { PlanBlock, PlanQuestion, PlanSection } from "../../lib/api-types";
 
@@ -15,11 +10,7 @@ export function initialValues(questions: PlanQuestion[]): Record<string, string>
   return values;
 }
 
-/** The answer set one Resolve posts: every question whose
- * current value is non-empty and differs from its
- * recorded answer. An emptied value never posts —
- * clearing an answer is not a resolution the sentinel
- * carries (an empty `answer=` IS the unanswered state). */
+/** The answer set one Resolve posts: every question whose current value is non-empty and differs from its recorded answer. An emptied value never posts: clearing an answer is not a resolution the sentinel carries (an empty `answer=` IS the unanswered state). */
 export function pendingAnswers(
   questions: PlanQuestion[],
   values: Record<string, string>,
@@ -44,15 +35,8 @@ export function questionState(
   return "open";
 }
 
-/** One section's presentation in the reader (the
- * single-render rule): the Questions card shows at the
- * flagged section's position exactly when the plan
- * carries extracted questions, and that section then
- * renders its leftover blocks — the content no question
- * covers — in place of its full blocks, so a question
- * never renders both as markdown and as a control.
- * Every other section, and every section of a plan
- * without questions, renders its blocks as parsed. */
+/** One section's presentation in the reader (the single-render rule): the Questions card shows at the flagged section's position exactly when the plan carries extracted questions, and that section then renders its leftover blocks, the content no question covers, in place of its full blocks, so a question never renders both as markdown and as a control.
+ *  Every other section, and every section of a plan without questions, renders its blocks as parsed. */
 export function sectionPresentation(
   section: PlanSection,
   questionCount: number,

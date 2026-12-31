@@ -1,16 +1,5 @@
-// Entries — the registry browser + review surface
-// (Subplan 06, founding Step 5; the one collection since
-// the unification retired the Mockups /
-// Artifacts split). Triage lane first (the section's
-// entry view), then the storyboard: frames at a
-// 300px tile minimum, or contact-sheet mode where an entry
-// expands into its featured states as mini-frames. Archive
-// sits behind a toggle. Drill-in is the entry sheet. Like
-// the retired sibling section, the section honors its
-// route item segment — a Board or message link to an item
-// opens its detail directly. All data is the project's
-// real feed; project zero's empty registry renders as the
-// honest empty state.
+// Entries: the registry browser + review surface (Subplan 06, founding Step 5; the one collection since the unification retired the Mockups / Artifacts split). Triage lane first (the section's entry view), then the storyboard: frames at a 300px tile minimum, or contact-sheet mode where an entry expands into its featured states as mini-frames. Archive sits behind a toggle. Drill-in is the entry sheet.
+// Like the retired sibling section, the section honors its route item segment: a Board or message link to an item opens its detail directly. All data is the project's real feed; project zero's empty registry renders as the honest empty state.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -235,11 +224,7 @@ export function EntriesSection({
             )}
           </div>
 
-          {/* The filter bar, grouped (F7): each group is a
-              labelled fieldset — Status, View, Show, Kind,
-              Search — so the bar reads as five named
-              controls instead of one ungrouped wrap row.
-              Group labels use the section heading style. */}
+          {/* The filter bar, grouped (F7): each group is a labelled fieldset (Status, View, Show, Kind, Search), so the bar reads as five named controls instead of one ungrouped wrap row. Group labels use the section heading style. */}
           <div
             style={{
               display: "flex",

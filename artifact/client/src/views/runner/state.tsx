@@ -1,20 +1,6 @@
-// Runner state — the panel's portion-poll machinery
-// (poll.js) in the one client: every state portion loads,
-// fails and retries on its own cadence; a section renders
-// the moment its portion lands; a failed refresh after a
-// successful load keeps the last data, labeled with its age
-// (never stale-as-live); a portion that has never loaded
-// shows its own error with a retry. The degraded state is
-// only the everything-down state.
-//
-// react-query carries the panel semantics: a query whose
-// fetcher throws keeps its previous data and records the
-// error (last-good at read time, INTEGRATION.md §3), and
-// refetchInterval is the portion's cadence. The panel's
-// fetchers throw on any non-2xx answer and on the bridge's
-// status-0 transport shape alike, so a query error is
-// exactly "this portion is not answering" — status 0 is
-// never rendered as data.
+// Runner state: the panel's portion-poll machinery (poll.js) in the one client: every state portion loads, fails and retries on its own cadence; a section renders the moment its portion lands; a failed refresh after a successful load keeps the last data, labeled with its age (never stale-as-live); a portion that has never loaded shows its own error with a retry. The degraded state is only the everything-down state.
+// react-query carries the panel semantics: a query whose fetcher throws keeps its previous data and records the error (last-good at read time, INTEGRATION.md §3), and refetchInterval is the portion's cadence.
+// The panel's fetchers throw on any non-2xx answer and on the bridge's status-0 transport shape alike, so a query error is exactly "this portion is not answering": status 0 is never rendered as data.
 
 import {
   createContext,
@@ -102,10 +88,7 @@ function errorText(e: unknown): string {
   return String(e);
 }
 
-/** The panel's api() semantics over the action envelope:
- *  2xx answers the payload verbatim; anything else throws
- *  with the server's error text (the bridge diagnosis on
- *  status 0). */
+/** The panel's api() semantics over the action envelope: 2xx answers the payload verbatim; anything else throws with the server's error text (the bridge diagnosis on status 0). */
 export async function callApi<T>(
   fn: () => Promise<RawEnvelope>,
 ): Promise<T> {
@@ -119,11 +102,7 @@ export async function callApi<T>(
   throw new Error(env.error || `HTTP ${env.status}`);
 }
 
-/** The panel's apiResult() semantics: adopt and shorten
- *  answer a core refusal as 409 with the verdict JSON in
- *  the body — the parsed body returns on 200 and 409
- *  alike; only a request error or an unreachable core
- *  throws, with the server's error text. */
+/** The panel's apiResult() semantics: adopt and shorten answer a core refusal as 409 with the verdict JSON in the body: the parsed body returns on 200 and 409 alike; only a request error or an unreachable core throws, with the server's error text. */
 export async function callVerdict(
   fn: () => Promise<RawEnvelope>,
 ): Promise<Record<string, unknown>> {

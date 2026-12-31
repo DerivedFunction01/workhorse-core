@@ -1,14 +1,6 @@
-// Runner view model — the panel of record's served contracts
-// and pure helpers, ported from the restored original
-// (client/pages/runner: app.js, logs.js, orphans.js, poll.js).
-// The server actions return the backend JSON verbatim inside
-// the common envelope {status, payload, error}; the payload
-// shapes below are the panel's own contracts, read exactly
-// as the panel read them. Nothing here invents a field.
-//
-// State portions and their poll cadences (app.js PARTS):
-// records 15s · specs 60s · budget 30s · grant 60s ·
-// orphans 15s · listeners 60s · outbox 15s.
+// Runner view model: the panel of record's served contracts and pure helpers, ported from the restored original (client/pages/runner: app.js, logs.js, orphans.js, poll.js). The server actions return the backend JSON verbatim inside the common envelope {status, payload, error};
+// the payload shapes below are the panel's own contracts, read exactly as the panel read them. Nothing here invents a field.
+// State portions and their poll cadences (app.js PARTS): records 15s · specs 60s · budget 30s · grant 60s · orphans 15s · listeners 60s · outbox 15s.
 
 export interface RawEnvelope {
   status: number;
@@ -43,28 +35,17 @@ export interface LeaseEntry {
   channel?: { verdict?: string };
   keepalive_heartbeat_age_s?: number | null;
   sync_claim?: { caller?: string; expires_at?: string } | null;
-  /** The served lease card (Step 1 of the lease-card
-   *  unification): every records entry with a deadline
-   *  carries one. The lease views render it as served —
-   *  no client-side lease derivation beside it. */
+  /** The served lease card (Step 1 of the lease-card unification): every records entry with a deadline carries one. The lease views render it as served: no client-side lease derivation beside it. */
   card?: LeaseCard | null;
 }
 
-/** One verb's served capability: whether the lease core
- *  would accept the action on this lease, and the reason
- *  class where it would refuse. The lease views disable
- *  from it (Step 4 of the unification): a not-applicable
- *  action renders disabled, never removed. */
+/** One verb's served capability: whether the lease core would accept the action on this lease, and the reason class where it would refuse. The lease views disable from it (Step 4 of the unification): a not-applicable action renders disabled, never removed. */
 export interface LeaseCardCapability {
   applicable: boolean;
   reason: string | null;
 }
 
-/** One verb's capability on a lease's card, or null
- *  where the card serves none (an entry without a card,
- *  or a card served before the verb joined the set):
- *  no served statement disables nothing — the core's
- *  refusal remains the backstop. */
+/** One verb's capability on a lease's card, or null where the card serves none (an entry without a card, or a card served before the verb joined the set): no served statement disables nothing: the core's refusal remains the backstop. */
 export function leaseCapability(
   card: LeaseCard | null | undefined,
   verb: string,
@@ -79,10 +60,7 @@ export interface LeaseCardDiagnostics {
   sync_claim: { caller?: string | null; until_label: string } | null;
 }
 
-/** The served lease card, exactly as the backend's card
- *  assembly serves it (snake_case, verbatim): identity,
- *  state, deadline presentation, rate, diagnostics and
- *  the capability set — all labels derived server-side. */
+/** The served lease card, exactly as the backend's card assembly serves it (snake_case, verbatim): identity, state, deadline presentation, rate, diagnostics and the capability set: all labels derived server-side. */
 export interface LeaseCard {
   session?: string | null;
   display_name: string;
@@ -100,11 +78,7 @@ export interface LeaseCard {
   action?: string | null;
   standing: boolean;
   acquired_at?: string | null;
-  /** The acquired stamp's served label (the card's
-   *  fmt_time form), or null when the stamp is absent
-   *  or unparseable — honest absence: the detail's
-   *  Acquired row renders the label, never a
-   *  client-side formatting of the raw stamp. */
+  /** The acquired stamp's served label (the card's fmt_time form), or null when the stamp is absent or unparseable: honest absence: the detail's Acquired row renders the label, never a client-side formatting of the raw stamp. */
   acquired_label: string | null;
   deadline?: string | null;
   deadline_label: string;
@@ -143,10 +117,7 @@ export interface BudgetCaps {
   standing_daily?: number | null;
 }
 
-/** One budget's figures: a balance, the day/month spend
- *  attributed to it, and its own caps. Every field is the
- *  backend's served number or null (honest absence — a figure
- *  the backend cannot serve is null, never zero). */
+/** One budget's figures: a balance, the day/month spend attributed to it, and its own caps. Every field is the backend's served number or null (honest absence: a figure the backend cannot serve is null, never zero). */
 export interface BudgetFigures {
   balance?: number | null;
   day_spent?: number | null;
@@ -164,12 +135,8 @@ export interface BudgetAccountFigures extends BudgetFigures {
   credential?: string | null;
 }
 
-/** One entry of the served budget set (FU-2): budgets are per
- *  venue and per account, never one mass. A budgeted entry
- *  carries its (venue, account) identity and its own figures;
- *  a budget-less venue kind (a local machine venue — unmetered,
- *  unlimited) carries the venue alone with budget: null, and
- *  renders as nothing budget-shaped at all. */
+/** One entry of the served budget set (FU-2): budgets are per venue and per account, never one mass. A budgeted entry carries its (venue, account) identity and its own figures;
+ *  a budget-less venue kind (a local machine venue: unmetered, unlimited) carries the venue alone with budget: null, and renders as nothing budget-shaped at all. */
 export interface BudgetEntry {
   venue: string;
   account?: string;
@@ -380,11 +347,7 @@ export function specRateText(spec: Spec): string {
 
 /* ---------------- verdict refusal texts (panel tables) ---------------- */
 
-/** A capability's served reason class in plain voice —
- *  the form a disabled control states (the ArmConfirm
- *  disabledReason idiom). The vocabulary is the card
- *  assembly's closed set; an unknown class states
- *  nothing rather than echoing the class string. */
+/** A capability's served reason class in plain voice: the form a disabled control states (the ArmConfirm disabledReason idiom). The vocabulary is the card assembly's closed set; an unknown class states nothing rather than echoing the class string. */
 export function capabilityReasonText(reason: string | null): string | null {
   switch (reason) {
     case "grant-managed":

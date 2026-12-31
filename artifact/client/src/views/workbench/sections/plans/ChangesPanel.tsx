@@ -1,16 +1,5 @@
-// Changes — the anchored diff view (repo-home §18, B2).
-// One panel, three anchors: a worktree (the worktree
-// picker below, standing in the Plans section until the
-// repo-home Overview lands), a plan bundle (the plan
-// reader's Changes tab — paths narrowed to the plan's
-// declared files), and commits (Range / Commit modes).
-// Modes are the §18.3 presets of the one (base, target,
-// paths) triple; the staged/unstaged split (§18.2) groups
-// the combined view by each file's legs. Untracked and
-// ignored files render as their own §18.4 groups — never
-// as diff entries. Presentational pieces take props only;
-// the two section-level components (ChangesPanel,
-// WorktreeChanges) own the queries, like PlanReader.
+// Changes: the anchored diff view (repo-home §18, B2). One panel, three anchors: a worktree (the worktree picker below, standing in the Plans section until the repo-home Overview lands), a plan bundle (the plan reader's Changes tab: paths narrowed to the plan's declared files), and commits (Range / Commit modes).
+// Modes are the §18.3 presets of the one (base, target, paths) triple; the staged/unstaged split (§18.2) groups the combined view by each file's legs. Untracked and ignored files render as their own §18.4 groups, never as diff entries. Presentational pieces take props only; the two section-level components (ChangesPanel, WorktreeChanges) own the queries, like PlanReader.
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -68,14 +57,7 @@ const markerGlyph: Record<string, string> = {
   meta: "\\",
 };
 
-/** Hunks with per-line syntax highlighting through the
- * shared helper (lib/highlight): the language comes from
- * the file's path (filename/extension map), else an
- * auto-detect over the joined lines; an undetectable
- * language or a failed load renders plain text — never a
- * hole. Highlighting is per line, so a construct spanning
- * lines loses its tail coloring; the add/del tinting is
- * the primary signal and always renders. */
+/** Hunks with per-line syntax highlighting through the shared helper (lib/highlight): the language comes from the file's path (filename/extension map), else an auto-detect over the joined lines; an undetectable language or a failed load renders plain text, never a hole. Highlighting is per line, so a construct spanning lines loses its tail coloring; the add/del tinting is the primary signal and always renders. */
 export function HunkView({ path, hunks }: { path: string; hunks: DiffHunk[] }) {
   const [html, setHtml] = useState<Map<string, string> | null>(null);
   const flat = useMemo(
@@ -109,12 +91,7 @@ export function HunkView({ path, hunks }: { path: string; hunks: DiffHunk[] }) {
   if (hunks.length === 0) return null;
   return (
     <div
-      // A scrollable region (overflow-x below) is
-      // keyboard-focusable, with the kit's focus ring —
-      // the axe scrollable-region-focusable cure
-      // (critic WB5-1), the same treatment
-      // every scrollable mono region in the client
-      // carries.
+      // A scrollable region (overflow-x below) is keyboard-focusable, with the kit's focus ring: the axe scrollable-region-focusable cure (critic WB5-1), the same treatment every scrollable mono region in the client carries.
       tabIndex={0}
       className="focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-(--ui-focus-ring)"
       style={{
@@ -651,11 +628,7 @@ export function ChangesPanel({
   );
 }
 
-/** The worktree-anchored entry: a worktree picker over the
- * §6 derivations + the Changes panel for the selected
- * worktree. Lives on the Plans section landing until the
- * repo-home Overview (B1 UI) gives worktrees their own
- * drill-in — the panel itself moves unchanged. */
+/** The worktree-anchored entry: a worktree picker over the §6 derivations + the Changes panel for the selected worktree. Lives on the Plans section landing until the repo-home Overview (B1 UI) gives worktrees their own drill-in: the panel itself moves unchanged. */
 export function WorktreeChanges({ slug }: { slug: string }) {
   const query = useQuery({
     queryKey: ["worktrees", slug],

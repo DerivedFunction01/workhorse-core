@@ -1,15 +1,6 @@
-// Scheduler actions: one per /api/v1 surface of the mega
-// scheduling backend, in the normalized (workbench)
-// dialect — the scheduler original's GET-only args/returns
-// dialect cannot carry the graduated write verb, so the
-// set rides the common envelope {status, payload, error}
-// like every app in this artifact (design §1). Each action
-// returns the backend's payload untouched — the backend
-// computes everything (labels, streaks, ages against its
-// own clock); the client is a consumer. A transport
-// failure (status 0 from the privileged socket) surfaces
-// in the envelope as a bridge error, distinct from any
-// server state, never conflated.
+// Scheduler actions: one per /api/v1 surface of the mega scheduling backend, in the normalized (workbench) dialect: the scheduler original's GET-only args/returns dialect cannot carry the graduated write verb, so the set rides the common envelope {status, payload, error} like every app in this artifact (design §1).
+// Each action returns the backend's payload untouched: the backend computes everything (labels, streaks, ages against its own clock); the client is a consumer.
+// A transport failure (status 0 from the privileged socket) surfaces in the envelope as a bridge error, distinct from any server state, never conflated.
 import { defineAction, z } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { callServer } from "./bridge";
@@ -87,11 +78,8 @@ export const schedulerActions = {
     },
   }),
 
-  // The one graduated write verb (contract 09's fire-time
-  // seam): the guarded config save. The backend's own
-  // contract is {version, values} with an optional caller
-  // stamp; its compare-and-swap refusal rides back in the
-  // envelope's status/payload like any server answer.
+  // The one graduated write verb (contract 09's fire-time seam): the guarded config save. The backend's own contract is {version, values} with an optional caller stamp;
+  // its compare-and-swap refusal rides back in the envelope's status/payload like any server answer.
   saveJobConfig: defineAction({
     description: "Save one job's config block through the scheduler's guarded config seam.",
     request: z.object({

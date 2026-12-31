@@ -1,22 +1,6 @@
-// Scheduler views — hooks. The poll machine is the
-// original client's poll loop (app.js) carried onto the
-// one client's react-query (INTEGRATION.md §1): the four
-// snapshot calls run as four independent queries, one per
-// portion, so each portion renders when it lands instead
-// of waiting for the slowest of the four — but the
-// failure ladder is still the snapshot's: `failureCount`
-// counts consecutive failed CYCLES (a cycle completes
-// when every portion has settled at least once since the
-// last counted cycle; a cycle with any portion failed
-// counts once, a fully served cycle resets it), the
-// first failure in call order names the kind, and each
-// query's retained `data` is that portion's last-good.
-// The ladder state is module-level in effect — the
-// queries' keys are stable across route changes, exactly
-// as app.js's module-level state survived them. Entering
-// a job route refetches at once (the original refreshed
-// on its route change to a job); other route changes
-// only re-render.
+// Scheduler views: hooks. The poll machine is the original client's poll loop (app.js) carried onto the one client's react-query (INTEGRATION.md §1): the four snapshot calls run as four independent queries, one per portion, so each portion renders when it lands instead of waiting for the slowest of the four,
+// but the failure ladder is still the snapshot's: `failureCount` counts consecutive failed CYCLES (a cycle completes when every portion has settled at least once since the last counted cycle; a cycle with any portion failed counts once, a fully served cycle resets it), the first failure in call order names the kind, and each query's retained `data` is that portion's last-good.
+// The ladder state is module-level in effect: the queries' keys are stable across route changes, exactly as app.js's module-level state survived them. Entering a job route refetches at once (the original refreshed on its route change to a job); other route changes only re-render.
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -117,15 +101,8 @@ export function useSchedulerPortions(jobId: string | null): SchedulerPortions {
     if (jobIdRef.current) refetchAllRef.current();
   }, [jobId]);
 
-  /* The ladder, counted in cycles. Each portion's settle
-   * stamp is its latest success/failure timestamp; when
-   * every portion's stamp has advanced past the last
-   * counted cycle's, the cycle is complete: it failed if
-   * any portion's latest settle was a failure (the first
-   * in call order names the kind), and it resets the
-   * count when all four served. A portion still in flight
-   * holds the cycle open — the original's refresh() also
-   * waited for all four to settle before it counted. */
+  /* The ladder, counted in cycles. Each portion's settle stamp is its latest success/failure timestamp; when every portion's stamp has advanced past the last counted cycle's, the cycle is complete: it failed if any portion's latest settle was a failure (the first in call order names the kind), and it resets the count when all four served.
+   * A portion still in flight holds the cycle open: the original's refresh() also waited for all four to settle before it counted. */
   const queries = { overview: overviewQ, jobs: jobsQ, pings: pingsQ, ledger: ledgerQ };
   const stamps: Record<CycleKey, number> = {
     overview: Math.max(overviewQ.dataUpdatedAt, overviewQ.errorUpdatedAt),
@@ -182,12 +159,7 @@ export function useNow(stepMs = 5000): number {
   return now;
 }
 
-/** Reactive max-width match. The jobs table's compact form
- *  and the status strip's pill shedding ride the original
- *  client's own breakpoint (720px — its stylesheet's
- *  "house table breakpoint"), not the kit's phone seam:
- *  table compaction is the scheduler's behaviour of
- *  record, a data-presentation rule, not a phone variant. */
+/** Reactive max-width match. The jobs table's compact form and the status strip's pill shedding ride the original client's own breakpoint (720px: its stylesheet's "house table breakpoint"), not the kit's phone seam: table compaction is the scheduler's behaviour of record, a data-presentation rule, not a phone variant. */
 export function useMaxWidth(px: number): boolean {
   const [matches, setMatches] = useState<boolean>(
     () => typeof window !== "undefined" && window.matchMedia(`(max-width: ${px}px)`).matches,

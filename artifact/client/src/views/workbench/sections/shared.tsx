@@ -1,9 +1,4 @@
-// Shared section frame pieces. A section is a frame with a
-// truthful state: loading skeleton, server error (named, with
-// the recovery, once), degraded banner, not-set-up state, or
-// content. Empty states are content, not errors (ui-context):
-// a sunken well, one line. No fabricated data anywhere — a
-// section with nothing to show says so in its own words.
+// Shared section frame pieces. A section is a frame with a truthful state: loading skeleton, server error (named, with the recovery, once), degraded banner, not-set-up state, or content. Empty states are content, not errors (ui-context): a sunken well, one line. No fabricated data anywhere: a section with nothing to show says so in its own words.
 
 import type { ReactNode } from "react";
 import type { FeedEnvelope } from "../lib/api-types";
@@ -70,17 +65,8 @@ export const sectionTitleStyle: React.CSSProperties = {
   margin: "0 0 var(--ui-space-16)",
 };
 
-/** A detail title — styled title TEXT, never a heading
- * element, and never the SECTION's name: the shell
- * provides the route's one H1 naming the section
- * (App.tsx, the F2 one-H1 contract), and a view that
- * also rendered the section name as a big visual title
- * stacked a second visible title under the H1 (critic
- * M-5; the F4 demotion to this div cured the DOM half,
- * the re-run measured the visible stack remaining).
- * This component is for titles that name the ITEM in
- * view — a repo's display name in its detail header —
- * which the H1 does not carry. */
+/** A detail title: styled title TEXT, never a heading element, and never the SECTION's name: the shell provides the route's one H1 naming the section (App.tsx, the F2 one-H1 contract), and a view that also rendered the section name as a big visual title stacked a second visible title under the H1 (critic M-5; the F4 demotion to this div cured the DOM half, the re-run measured the visible stack remaining).
+ *  This component is for titles that name the ITEM in view, a repo's display name in its detail header, which the H1 does not carry. */
 export function SectionTitle({
   children,
   style,

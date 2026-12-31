@@ -1,40 +1,7 @@
-// QuestionsPanel — the Plans reader's Questions card
-// (plan syntax standard, Resolvable questions): one
-// control per sentinel question in the plan's
-// open-questions section — `choice` as a segmented
-// control with the recommended option badged, `toggle`
-// as a switch with the author's labels, `text` as an
-// input. One Resolve posts the whole visible answer set
-// with the file's sha256 as the compare-and-swap base
-// (POST plan/resolve through the bridge); the answers
-// land in the plan file itself. A 409 means the file
-// moved under the reader: the panel says so and offers a
-// reload — it never retries against the new bytes and
-// never overwrites silently. Answered questions render
-// in a resolved style (accent edge + the recorded
-// answer), distinct from open ones; re-answering is
-// allowed and posts as a change like any other.
-//
-// The reader mounts this panel keyed by the file's
-// sha256, so a saved resolve (or a reload after a
-// conflict) remounts it with values re-initialized from
-// the recorded answers.
-//
-// Staging is purely local to this panel (the owner's
-// answering ruling): a tap changes only the
-// values state below — the plan document's rendering
-// never hears about it. Submit is ONE round-trip: the
-// answers post once, the file is edited server-side,
-// and the client then fetches the new plan exactly once
-// and swaps it into the cache in a single update (no
-// invalidation fan-out on the reader's path, no loading
-// state — the old document stays on screen until the
-// new one replaces it). The swap is anchored on this
-// card: its viewport offset is recorded at submit and
-// restored by delta after the swap, so the reader does
-// not drift when the answered texts change heights
-// above it (the diagnosis measured a 24px drift across
-// the old invalidation swap).
+// QuestionsPanel: the Plans reader's Questions card (plan syntax standard, Resolvable questions): one control per sentinel question in the plan's open-questions section: `choice` as a segmented control with the recommended option badged, `toggle` as a switch with the author's labels, `text` as an input. One Resolve posts the whole visible answer set with the file's sha256 as the compare-and-swap base (POST plan/resolve through the bridge); the answers land in the plan file itself.
+// A 409 means the file moved under the reader: the panel says so and offers a reload: it never retries against the new bytes and never overwrites silently. Answered questions render in a resolved style (accent edge + the recorded answer), distinct from open ones; re-answering is allowed and posts as a change like any other. The reader mounts this panel keyed by the file's sha256, so a saved resolve (or a reload after a conflict) remounts it with values re-initialized from the recorded answers.
+// Staging is purely local to this panel (the owner's answering ruling): a tap changes only the values state below: the plan document's rendering never hears about it. Submit is ONE round-trip: the answers post once, the file is edited server-side, and the client then fetches the new plan exactly once and swaps it into the cache in a single update (no invalidation fan-out on the reader's path, no loading state: the old document stays on screen until the new one replaces it).
+// The swap is anchored on this card: its viewport offset is recorded at submit and restored by delta after the swap, so the reader does not drift when the answered texts change heights above it (the diagnosis measured a 24px drift across the old invalidation swap).
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -184,19 +151,8 @@ export function QuestionsPanel({ slug, path, doc }: { slug: string; path: string
         setConflict(false);
         setError(null);
         setSaved(true);
-        // One fetch, one swap: the new plan replaces the
-        // cached document atomically when it lands; the
-        // reader keeps showing the old document until
-        // then (an active query with data never enters a
-        // loading state for a background fetch). The
-        // fetch must be REAL: staleTime 0 overrides any
-        // default staleness the host query client carries
-        // — a cached "fetch" here would swap nothing and
-        // leave the staged panel standing over a written
-        // file (the first verification run caught exactly
-        // that). A failed fetch falls back to
-        // invalidation — the write itself already landed
-        // server-side.
+        // One fetch, one swap: the new plan replaces the cached document atomically when it lands; the reader keeps showing the old document until then (an active query with data never enters a loading state for a background fetch). The fetch must be REAL: staleTime 0 overrides any default staleness the host query client carries: a cached "fetch" here would swap nothing and leave the staged panel standing over a written file (the first verification run caught exactly that).
+        // A failed fetch falls back to invalidation: the write itself already landed server-side.
         void queryClient
           .fetchQuery({
             queryKey: ["plan", slug, path],
@@ -206,23 +162,8 @@ export function QuestionsPanel({ slug, path, doc }: { slug: string; path: string
           .then(() => {
             const before = cardTopAtSubmit.current;
             if (before === null) return;
-            // Convergent restore: the swap remounts the
-            // reader, and the layout settling that follows
-            // (late background refetches re-rendering the
-            // page) can shift the card after the first
-            // painted frame, so keep correcting across a
-            // real settle window (a frame floor before
-            // stability counts, a few seconds at most) and
-            // stop the moment the user takes the scroll
-            // back. One bound is physical, not a defect:
-            // when the submit happens at the document's
-            // end and the answered card is shorter than
-            // the staged one, the scroller clamps to the
-            // new maximum and the card rides up by the
-            // shrink — there is no scroll room left to
-            // preserve into (measured on the short probe
-            // fixture; mid-document on a long plan the
-            // offset holds exactly).
+            // Convergent restore: the swap remounts the reader, and the layout settling that follows (late background refetches re-rendering the page) can shift the card after the first painted frame, so keep correcting across a real settle window (a frame floor before stability counts, a few seconds at most) and stop the moment the user takes the scroll back.
+            // One bound is physical, not a defect: when the submit happens at the document's end and the answered card is shorter than the staged one, the scroller clamps to the new maximum and the card rides up by the shrink: there is no scroll room left to preserve into (measured on the short probe fixture; mid-document on a long plan the offset holds exactly).
             let frames = 0;
             let stable = 0;
             let cancelled = false;

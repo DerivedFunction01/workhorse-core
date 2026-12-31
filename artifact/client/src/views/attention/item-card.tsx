@@ -1,21 +1,7 @@
-// ItemCard — the shared item card (Today's bands and the
-// handler detail's Open items render the same card, as
-// the original's itemCard() did). Verbs, options, and
-// labels are served; the card renders them and derives
-// nothing. The title itself opens the source — there is
-// no Act button.
-//
-// Behaviour (the original's wireItems/itemVerb):
-//   - plain verbs post at once; `done` without
-//     clears_at_source and `mute_type` go through the
-//     confirm dialog first, with the original's texts;
-//   - `rule_it` arms rule mode — the next option tap
-//     posts as the standing rule instead of a pick;
-//   - snooze / reply / modify open the expand panel
-//     (snooze times + resume note; or the one-line note
-//     with Send);
-//   - every write carries an idempotency key, reports
-//     through the note toast, and refreshes the view.
+// ItemCard: the shared item card (Today's bands and the handler detail's Open items render the same card, as the original's itemCard() did). Verbs, options, and labels are served; the card renders them and derives nothing. The title itself opens the source: there is no Act button.
+// Behaviour (the original's wireItems/itemVerb): plain verbs post at once; `done` without clears_at_source and `mute_type` go through the confirm dialog first, with the original's texts;
+// `rule_it` arms rule mode: the next option tap posts as the standing rule instead of a pick; snooze / reply / modify open the expand panel (snooze times + resume note; or the one-line note with Send);
+// every write carries an idempotency key, reports through the note toast, and refreshes the view.
 
 import { useState } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";
@@ -150,13 +136,8 @@ export function ItemCard({ item, band }: { item: AttentionItem; band: string }) 
         {item.due_at ? <div>Due {day(item.due_at)}</div> : null}
         {item.resume_note ? <div>Resume: {item.resume_note}</div> : null}
         {item.provenance_label ? <div>{item.provenance_label}</div> : null}
-        {/* The source URL as selectable text: the title's
-            _blank link is the fast path where the viewer
-            allows it, but a viewer that blocks _blank
-            navigation (the desktop viewer's blob:
-            document) leaves it dead — the URL itself,
-            selectable in place, is the in-page fallback
-            that still reaches the source. */}
+        {/* The source URL as selectable text: the title's _blank link is the fast path where the viewer allows it, but a viewer that blocks _blank navigation (the desktop viewer's blob: document) leaves it dead:
+            the URL itself, selectable in place, is the in-page fallback that still reaches the source. */}
         {item.source_url ? (
           <div className="[overflow-wrap:anywhere]" style={{ userSelect: "text" }}>
             {item.source_url}

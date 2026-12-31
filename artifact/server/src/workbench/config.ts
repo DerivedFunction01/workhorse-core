@@ -1,14 +1,5 @@
-// The artifact-side settings seam for the workbench
-// backend's address — the workbench original's config.ts,
-// unchanged in logic. This is the ONLY workbench module
-// naming the backend's host or port: precedence is the
-// WB_VIEWER_* env (the same names the backend's own seam
-// reads) over the defaults below. The env record arrives
-// through the privileged hostEnv contract (server/src/
-// env.ts) — action code cannot read the host environment
-// directly. The client never sees the address at all:
-// actions resolve it server-side and hand it to the
-// privileged bridge as validated args.
+// The artifact-side settings seam for the workbench backend's address: the workbench original's config.ts, unchanged in logic. This is the ONLY workbench module naming the backend's host or port: precedence is the WB_VIEWER_* env (the same names the backend's own seam reads) over the defaults below.
+// The env record arrives through the privileged hostEnv contract (server/src/env.ts); action code cannot read the host environment directly. The client never sees the address at all: actions resolve it server-side and hand it to the privileged bridge as validated args.
 
 export interface BackendAddress {
   host: string;

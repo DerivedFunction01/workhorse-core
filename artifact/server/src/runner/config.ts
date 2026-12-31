@@ -1,11 +1,5 @@
-// The bridge's config seam for the runner (lease panel):
-// where the venue panel's API lives. This is the ONLY
-// runner module naming the panel's host or port.
-// Precedence: VENUE_LEASE_UI_* env — the panel's OWN env
-// names (its server reads VENUE_LEASE_UI_HOST /
-// VENUE_LEASE_UI_PORT over its config file), fed by the
-// privileged hostEnv record (server/src/env.ts) — over
-// the loopback defaults below.
+// The bridge's config seam for the runner (lease panel): where the venue panel's API lives. This is the ONLY runner module naming the panel's host or port.
+// Precedence: VENUE_LEASE_UI_* env, the panel's OWN env names (its server reads VENUE_LEASE_UI_HOST / VENUE_LEASE_UI_PORT over its config file), fed by the privileged hostEnv record (server/src/env.ts), over the loopback defaults below.
 
 export interface BackendAddress {
   host: string;

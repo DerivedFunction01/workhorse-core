@@ -1,10 +1,4 @@
-// The route table — ported from the original viewer's
-// sections/shell/ShellRoutes (contracts audit B1):
-// which section a route renders. The
-// content is identical for both presentations — only
-// the chrome around it differs — so the switch lives
-// here once and the mount (index.tsx) composes it
-// behind the error boundary.
+// The route table: ported from the original viewer's sections/shell/ShellRoutes (contracts audit B1): which section a route renders. The content is identical for both presentations, only the chrome around it differs, so the switch lives here once and the mount (index.tsx) composes it behind the error boundary.
 
 import type { ProjectSummary } from "./lib/api-types";
 import type { Appearance } from "./lib/preferences";
@@ -49,12 +43,7 @@ export function WorkbenchRoutes({
   }
   if (route.view === "section") {
     if (selected == null && !projectsPending) {
-      // Not a swept project: the unified index decides
-      // what it is (SPEC §21) — a repository-only
-      // project serves its Code facet and Overview, the
-      // work sections their honest absence, and an id in
-      // neither enumeration keeps the not-in-sweep
-      // answer (rendered inside the gate).
+      // Not a swept project: the unified index decides what it is (SPEC §21): a repository-only project serves its Code facet and Overview, the work sections their honest absence, and an id in neither enumeration keeps the not-in-sweep answer (rendered inside the gate).
       return <UnknownProjectSection slug={route.slug} section={route.section} />;
     }
     if (route.section === "code") {

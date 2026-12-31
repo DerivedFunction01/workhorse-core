@@ -1,20 +1,7 @@
-// Privileged host handlers — the one bridge module of the
-// rebuilt platform (design §2(a)): it registers the five
-// backend contracts (wbApi, wbRaw, schedulerApi,
-// attentionApi, runnerApi) plus the hostEnv contract that
-// feeds the per-app config seams.
-//
-// The transport is the workbench original's, verbatim in
-// shape: a raw node:net socket HTTP request to the app's
-// loopback backend. The hosting daemon's egress proxy
-// breaks loopback fetch, so every call travels this socket
-// path, never fetch. Host/port/method/path/body are
-// validated args supplied by the actions from the per-app
-// config seams (server/src/<app>/config.ts); this module
-// hardcodes no target. The four JSON contracts share one
-// shape (the workbench dialect the rebuild normalizes on);
-// wbRaw is its raw-bytes sibling, carrying the body as
-// base64 so exact bytes ride the bridge.
+// Privileged host handlers, the one bridge module of the rebuilt platform (design §2(a)): it registers the five backend contracts (wbApi, wbRaw, schedulerApi, attentionApi, runnerApi) plus the hostEnv contract that feeds the per-app config seams.
+// The transport is the workbench original's, verbatim in shape: a raw node:net socket HTTP request to the app's loopback backend. The hosting daemon's egress proxy breaks loopback fetch, so every call travels this socket path, never fetch.
+// Host/port/method/path/body are validated args supplied by the actions from the per-app config seams (server/src/<app>/config.ts); this module hardcodes no target.
+// The four JSON contracts share one shape (the workbench dialect the rebuild normalizes on); wbRaw is its raw-bytes sibling, carrying the body as base64 so exact bytes ride the bridge.
 import { connect } from "node:net";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
 
@@ -106,12 +93,8 @@ interface RawResult {
   bodyBase64: string;
 }
 
-// The raw-bytes sibling of fetchJson: the same socket
-// discipline, but the body is carried as base64 instead of
-// being JSON-parsed, so an entry page's exact bytes can
-// ride the bridge to the render action. A failed socket
-// reports status 0 with an empty body; the caller reads
-// that as unreachable, never as an empty file.
+// The raw-bytes sibling of fetchJson: the same socket discipline, but the body is carried as base64 instead of being JSON-parsed, so an entry page's exact bytes can ride the bridge to the render action.
+// A failed socket reports status 0 with an empty body; the caller reads that as unreachable, never as an empty file.
 function fetchRaw(args: {
   host: string;
   port: number;
@@ -185,14 +168,8 @@ function dechunkBuffer(body: Buffer): Buffer {
   return Buffer.concat(parts);
 }
 
-// The four JSON contracts share one shape (the workbench
-// dialect): validated target + method + path + optional
-// body in, HTTP status + parsed JSON out. Status 0 is the
-// transport failure shape (the socket never got an answer)
-// and is never conflated with a server state by the
-// bridges. The shape is written out per contract, as the
-// originals wrote it — the builder's contract extraction
-// (server/.generated/) takes this object verbatim.
+// The four JSON contracts share one shape (the workbench dialect): validated target + method + path + optional body in, HTTP status + parsed JSON out. Status 0 is the transport failure shape (the socket never got an answer) and is never conflated with a server state by the bridges.
+// The shape is written out per contract, as the originals wrote it; the builder's contract extraction (server/.generated/) takes this object verbatim.
 export const privileged = definePrivilegedContracts({
   wbApi: {
     request: z.object({
@@ -258,14 +235,8 @@ export const privileged = definePrivilegedContracts({
     capabilities: ["network.loopback"],
     timeoutMs: 20000,
   },
-  // The env seam: action code cannot read the host
-  // environment (the platform validator forbids it), so
-  // the server-visible env record — only the eight names
-  // the four apps' config seams consume — is read here, on
-  // the host side, and handed to the actions as data (the
-  // step-1 spike's proven mechanism). With no env set, the
-  // seams resolve their loopback defaults, which the spike
-  // proved reach the real backends.
+// The env seam: action code cannot read the host environment (the platform validator forbids it), so the server-visible env record, only the eight names the four apps' config seams consume, is read here, on the host side, and handed to the actions as data (the step-1 spike's proven mechanism).
+// With no env set, the seams resolve their loopback defaults, which the spike proved reach the real backends.
   hostEnv: {
     request: z.object({}),
     response: z.object({ env: z.record(z.string(), z.string()) }),
@@ -274,14 +245,8 @@ export const privileged = definePrivilegedContracts({
   },
 });
 
-// The config-seam env names, one pair per app — the same
-// names each backend's own seam reads (design §1):
-// workbench WB_VIEWER_*, scheduler SCHEDULER_API_*,
-// attention ATTENTION_*, runner VENUE_LEASE_UI_*.
-// SCHEDULER_PORT rides additionally: it is the scheduling
-// live config's own env face, the scheduler seam's second
-// precedence leg — the record is the only channel by
-// which the config's port can reach action code.
+// The config-seam env names, one pair per app, the same names each backend's own seam reads (design §1): workbench WB_VIEWER_*, scheduler SCHEDULER_API_*, attention ATTENTION_*, runner VENUE_LEASE_UI_*.
+// SCHEDULER_PORT rides additionally: it is the scheduling live config's own env face, the scheduler seam's second precedence leg; the record is the only channel by which the config's port can reach action code.
 export const ENV_KEYS = [
   "WB_VIEWER_HOST",
   "WB_VIEWER_PORT",

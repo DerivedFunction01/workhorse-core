@@ -1,16 +1,5 @@
-// Plans — the reading view (Subplan 07, founding Step 6).
-// Bundle-aware: a bundle with a plan renders the plan, and
-// the bundle's todos ride as its checklist strip; legacy
-// flat plans are one-file bundles. The reader renders the
-// server-parsed document — header field table, structured
-// step blocks, rulings band, lazy mermaid with a source
-// fallback — under a source-format banner when the plan
-// does not conform (whole source as formatted markdown;
-// content is never dropped). A Raw toggle swaps to the
-// source view (highlight.js, lazy). Structural anchors are
-// derived at render time (plans/anchors.ts, §14.5). The
-// reader also carries D7's anchored comment box for the
-// open plan, under the checklist strip.
+// Plans: the reading view (Subplan 07, founding Step 6). Bundle-aware: a bundle with a plan renders the plan, and the bundle's todos ride as its checklist strip; legacy flat plans are one-file bundles. The reader renders the server-parsed document (header field table, structured step blocks, rulings band, lazy mermaid with a source fallback) under a source-format banner when the plan does not conform (whole source as formatted markdown; content is never dropped).
+// A Raw toggle swaps to the source view (highlight.js, lazy). Structural anchors are derived at render time (plans/anchors.ts, §14.5). The reader also carries D7's anchored comment box for the open plan, under the checklist strip.
 
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@workhorse/kit/components/display/Badge";
@@ -57,23 +46,14 @@ function BundleRow({
 }) {
   const isPhone = useIsPhone();
   const plan = bundle.plan;
-  // Stale-work warning (served `derived`, never computed
-  // here): the row flags when the bundle itself is stale
-  // open work, or when its plan is — the two share a
-  // birthdate, so either age labels the row honestly.
+  // Stale-work warning (served `derived`, never computed here): the row flags when the bundle itself is stale open work, or when its plan is: the two share a birthdate, so either age labels the row honestly.
   const staleAge = bundle.derived?.stale
     ? bundle.derived.age_days
     : plan?.derived?.stale
       ? plan.derived.age_days
       : null;
   const staleBadge = staleAge != null ? <Badge kind="stale" text={`Stale · ${staleAge}d`} /> : null;
-  // Phone (the owner): the row stacks — the title
-  // takes the full row width on its own line(s) and the
-  // metadata line renders beneath it. A column direction
-  // stacks deterministically; the earlier flex-wrap +
-  // 100%-basis title still reached his phone side by side,
-  // the title squeezed into a narrow column (screenshot).
-  // Desktop's single line is untouched.
+  // Phone (the owner): the row stacks: the title takes the full row width on its own line(s) and the metadata line renders beneath it. A column direction stacks deterministically; the earlier flex-wrap + 100%-basis title still reached his phone side by side, the title squeezed into a narrow column (screenshot). Desktop's single line is untouched.
   const rowStyle: React.CSSProperties = isPhone
     ? { ...listRowStyle, flexDirection: "column", alignItems: "stretch" }
     : listRowStyle;
@@ -150,11 +130,7 @@ function BundleRow({
   );
 }
 
-/** A top-level list row with its grouping (§21): the
- * claimed subplan bundles nested one level beneath it,
- * then a muted row for each declared path that resolves
- * to nothing — vanished references degrade honestly,
- * never silently dropped. */
+/** A top-level list row with its grouping (§21): the claimed subplan bundles nested one level beneath it, then a muted row for each declared path that resolves to nothing: vanished references degrade honestly, never silently dropped. */
 function BundleGroupRow({
   slug,
   grouping,
@@ -263,10 +239,7 @@ export function PlansSection({
     return <ErrorWell section="Plans" message={error ?? "the companion server did not answer."} />;
   }
   const feed = payload as unknown as import("../../lib/api-types").PlansFeed;
-  // §21 grouping: claimed subplans leave the top level
-  // and nest under their first declaring parent, in
-  // whichever list (active or finished) the parent
-  // renders — resolution covers both alike.
+  // §21 grouping: claimed subplans leave the top level and nest under their first declaring parent, in whichever list (active or finished) the parent renders: resolution covers both alike.
   const grouping = groupBundles(feed.bundles);
   const active = grouping.topLevel.filter((entry) => !entry.bundle.archived);
   const finished = grouping.topLevel.filter((entry) => entry.bundle.archived);

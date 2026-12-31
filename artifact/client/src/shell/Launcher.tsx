@@ -1,22 +1,6 @@
-// Launcher — the one client's home (seed plan §2: "an
-// iOS-inspired home of app icons… Opening an icon enters
-// that system's app, full functionality, unified theme
-// and navigation chrome"; kit sheet: "Launcher — iOS home:
-// date/clock header, Today widget, app grid").
-//
-// Form per the platform storyboard's Launcher frame:
-//   - the date line and the large clock (the frame's
-//     header: "Wednesday, November 11" over "11:42");
-//   - the Today widget: "Attention · Today" — the decision
-//     line, the next digest window, the presence line;
-//   - the AppTile grid: Scheduler, Workbench, Runner,
-//     Attention (badge), Settings.
-// The widget's decision count and next-digest values are
-// attention's served data (getGlance) — the attention lane
-// binds them through the props below (INTEGRATION.md §6);
-// until bound, the widget carries the lines it can state
-// honestly: the presence line (shell state) and the
-// decision row that opens Attention.
+// Launcher: the one client's home (seed plan §2: "an iOS-inspired home of app icons… Opening an icon enters that system's app, full functionality, unified theme and navigation chrome"; kit sheet: the Launcher as iOS home, date/clock header, Today widget, app grid).
+// Form per the platform storyboard's Launcher frame: the date line and the large clock (the frame's header: "Wednesday, November 11" over "11:42"); the Today widget, "Attention · Today": the decision line, the next digest window, the presence line; the AppTile grid: Scheduler, Workbench, Runner, Attention (badge), Settings.
+// The widget's decision count and next-digest values are attention's served data (getGlance); the attention lane binds them through the props below (INTEGRATION.md §6); until bound, the widget carries the lines it can state honestly: the presence line (shell state) and the decision row that opens Attention.
 
 import { useEffect, useState } from "react";
 import { Card } from "@workhorse/kit/components/display/Card";
@@ -35,11 +19,7 @@ export interface LauncherProps {
   /** The next digest window's label (getGlance, bound by
    *  the attention lane); null while unbound. */
   nextDigestLabel?: string | null;
-  /** The served presence expiry (getGlance's
-   *  presence.expires_at, bound by the attention lane);
-   *  the Presence row renders it beside the state — the
-   *  kit's PresenceChip form (state + expiry on glance
-   *  surfaces). Null when no expiry is served. */
+  /** The served presence expiry (getGlance's presence.expires_at, bound by the attention lane); the Presence row renders it beside the state, the kit's PresenceChip form (state + expiry on glance surfaces). Null when no expiry is served. */
   presenceExpiresAt?: string | null;
   onOpen: (hash: string) => void;
 }
@@ -53,11 +33,7 @@ function useClock(): Date {
   return now;
 }
 
-/** The clock form: 12-hour WITH meridiem ("10:47 PM") —
- *  the same rendering the app's own Glance card uses
- *  (attention's clock(): toLocaleTimeString, hour +
- *  minute), so the Launcher and the Glance never state
- *  the same time two ways (critic M-2). */
+/** The clock form: 12-hour WITH meridiem ("10:47 PM"), the same rendering the app's own Glance card uses (attention's clock(): toLocaleTimeString, hour + minute), so the Launcher and the Glance never state the same time two ways (critic M-2). */
 function clockLabel(d: Date): string {
   const parts = new Intl.DateTimeFormat("en-US", {
     hour: "numeric",

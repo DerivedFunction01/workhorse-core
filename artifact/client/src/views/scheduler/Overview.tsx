@@ -1,15 +1,5 @@
-// V-1 · Overview — the whole poll at a glance (the
-// original's overviewView()): four stat cards over the
-// served totals, the Failing-now panel when any job's
-// failure streak is live, and the Recent activity feed
-// (the ledger portion's window, in the kit's one log-row
-// form). Each section renders when its own portion lands
-// — the stat cards on the overview portion, Failing now
-// on the jobs portion, Recent activity on the ledger
-// portion. Composition: kit Card + LogRow; the original's
-// field set is the inventory — the storyboard frame is a
-// composition sketch, not a data inventory (RESTORE-
-// NOTES X-1).
+// V-1 · Overview: the whole poll at a glance (the original's overviewView()): four stat cards over the served totals, the Failing-now panel when any job's failure streak is live, and the Recent activity feed (the ledger portion's window, in the kit's one log-row form).
+// Each section renders when its own portion lands: the stat cards on the overview portion, Failing now on the jobs portion, Recent activity on the ledger portion. Composition: kit Card + LogRow; the original's field set is the inventory: the storyboard frame is a composition sketch, not a data inventory (RESTORE-NOTES X-1).
 
 import type { ReactNode } from "react";
 import { Card } from "@workhorse/kit/components/display/Card";

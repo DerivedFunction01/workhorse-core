@@ -1,19 +1,7 @@
-// Runner actions: one per route of the venue lease panel
-// (design §1) — the state reads (the whole /api/state
-// document or one named part, the outbox) and the panel's
-// mutations, which are KEPT in the published app by the
-// owner's ruling (design §6.1). The mutation names are
-// the canonical VenueAdapter verb names (the lease-card
-// unification): acquire/release/extend/shorten/
-// adoptOrphan, access release, startGrant, grant extend,
-// ungrant, budget config, server restart. There was no
-// original server set to port — the runner's original was
-// a static panel on its own server, the same defect class
-// as AC-0 — so this set is new in the workbench pattern:
-// payload verbatim, the common envelope {status, payload,
-// error}. Mutation bodies ride as records: their field
-// sets are the panel's own contracts, validated by the
-// panel, exactly as its live adapter posts them today.
+// Runner actions: one per route of the venue lease panel (design §1): the state reads (the whole /api/state document or one named part, the outbox) and the panel's mutations, which are KEPT in the published app by the owner's ruling (design §6.1).
+// The mutation names are the canonical VenueAdapter verb names (the lease-card unification): acquire/release/extend/shorten/adoptOrphan, access release, startGrant, grant extend, ungrant, budget config, server restart.
+// There was no original server set to port (the runner's original was a static panel on its own server, the same defect class as AC-0), so this set is new in the workbench pattern: payload verbatim, the common envelope {status, payload, error}.
+// Mutation bodies ride as records: their field sets are the panel's own contracts, validated by the panel, exactly as its live adapter posts them today.
 import { defineAction, z } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { callServer } from "./bridge";

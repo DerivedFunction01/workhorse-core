@@ -1,9 +1,5 @@
-// Workbench actions — messages, outbox, and goals group
-// (split from actions.ts; the barrel composes the four
-// groups). Each action forwards exactly one feed/mutation
-// call to the workbench backend through the privileged
-// wbApi socket contract — actions.ts carries the full
-// contract note.
+// Workbench actions: messages, outbox, and goals group (split from actions.ts; the barrel composes the four groups).
+// Each action forwards exactly one feed/mutation call to the workbench backend through the privileged wbApi socket contract; actions.ts carries the full contract note.
 import { defineAction, z } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { callServer } from "./bridge";

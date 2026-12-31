@@ -1,24 +1,6 @@
-// Settings → Projects tracking panel (SPEC §21;
-// step 9): the repo registry's editing surface. The
-// registry is the harness-owned tracking metadata for
-// browsed repos (lib/repo_state.py) — display name,
-// expected publication, pinned, ignored, notes. Edits
-// post a patch of the changed fields only, through the
-// one mutation path; publication and exposure themselves
-// are derived from the repos and are never edited here.
-//
-// Rendering shape (critic M-4): the registry runs to
-// ~840 repos, and mounting every repo's editor at once
-// put ~7,500 interactive controls and ~263 KB of text
-// on the Settings route — the page's own weight defeated
-// interaction with it. The panel now renders like the
-// design's compact Settings form: a search field, a
-// windowed list of one-line repo summaries, and each
-// repo's editor mounted only while its row is expanded
-// (or reached through search). The served registry is
-// consumed whole and unchanged — windowing is a
-// rendering decision only; every repo stays reachable
-// and editable, none is hidden from the surface.
+// Settings → Projects tracking panel (SPEC §21; step 9): the repo registry's editing surface. The registry is the harness-owned tracking metadata for browsed repos (lib/repo_state.py): display name, expected publication, pinned, ignored, notes. Edits post a patch of the changed fields only, through the one mutation path; publication and exposure themselves are derived from the repos and are never edited here.
+// Rendering shape (critic M-4): the registry runs to ~840 repos, and mounting every repo's editor at once put ~7,500 interactive controls and ~263 KB of text on the Settings route: the page's own weight defeated interaction with it. The panel now renders like the design's compact Settings form: a search field, a windowed list of one-line repo summaries, and each repo's editor mounted only while its row is expanded (or reached through search).
+// The served registry is consumed whole and unchanged: windowing is a rendering decision only; every repo stays reachable and editable, none is hidden from the surface.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -234,11 +216,7 @@ function RegistryRow({ id, entry }: { id: string; entry: RepoRegistryEntry }) {
   );
 }
 
-/** One repo's collapsed summary row: identity, root, and
- * the tracking posture at a glance. The row is the
- * expander — the full editor mounts under it only while
- * expanded, so the closed panel carries one control per
- * visible repo instead of one editor per repo. */
+/** One repo's collapsed summary row: identity, root, and the tracking posture at a glance. The row is the expander: the full editor mounts under it only while expanded, so the closed panel carries one control per visible repo instead of one editor per repo. */
 function RegistrySummaryRow({
   id,
   entry,
@@ -302,10 +280,7 @@ function RegistrySummaryRow({
   );
 }
 
-/** Summary rows mount in windows of this size; "Show
- * more" grows the window. Search narrows the whole
- * registry first, so any repo is reachable by name
- * without paging. */
+/** Summary rows mount in windows of this size; "Show more" grows the window. Search narrows the whole registry first, so any repo is reachable by name without paging. */
 const WINDOW_FIRST = 25;
 const WINDOW_STEP = 50;
 

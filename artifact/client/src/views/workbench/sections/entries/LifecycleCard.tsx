@@ -162,12 +162,7 @@ export function LifecycleCard({
                 })),
               ]}
             />
-            {/* The control's own row: a block, not a
-                flex row, so the button always takes its
-                natural width — a button never truncates
-                (owner ruling; the disabled
-                reason prose that used to share this row
-                and squeeze the label is dropped). */}
+            {/* The control's own row: a block, not a flex row, so the button always takes its natural width: a button never truncates (owner ruling; the disabled reason prose that used to share this row and squeeze the label is dropped). */}
             <div style={{ marginTop: "var(--ui-space-8)" }}>
               <ArmConfirm
                 label="Supersede"

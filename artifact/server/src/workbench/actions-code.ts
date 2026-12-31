@@ -1,23 +1,13 @@
-// Workbench actions — projects index and Code facet
-// group (split from actions.ts; the barrel composes the
-// four groups). Each action forwards exactly one
-// feed/mutation call to the workbench backend through
-// the privileged wbApi socket contract — actions.ts
-// carries the full contract note.
+// Workbench actions: projects index and Code facet group (split from actions.ts; the barrel composes the four groups).
+// Each action forwards exactly one feed/mutation call to the workbench backend through the privileged wbApi socket contract; actions.ts carries the full contract note.
 import { defineAction, z } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { callServer } from "./bridge";
 import { codeArg, encProjectId, rawResult } from "./schemas";
 
 export const codeActions = {
-  // -- projects index + Code facet (SPEC §21): the
-  // unified project index, and one project's git
-  // surface — status / files / peek / save / history /
-  // datasets — addressed by canonical project id with
-  // an optional checkout (a linked worktree's census
-  // id). Payloads ride rawResult: their shapes are the
-  // backend's contracts, typed on the client in the
-  // app lane's transport.
+  // -- projects index + Code facet (SPEC §21): the unified project index, and one project's git surface (status / files / peek / save / history / datasets), addressed by canonical project id with an optional checkout (a linked worktree's census id).
+  // Payloads ride rawResult: their shapes are the backend's contracts, typed on the client in the app lane's transport.
   getProjectsIndex: defineAction({
     description: "Fetch the unified project index: adopted and repository-only projects with code summaries.",
     request: z.object({}),
@@ -119,10 +109,7 @@ export const codeActions = {
     },
   }),
 
-  // -- datasets: the Table view over dataset-kind
-  // project files — described schema, one bounded rows
-  // page, on-demand column stats, and the guarded SQL
-  // console.
+  // -- datasets: the Table view over dataset-kind project files: described schema, one bounded rows page, on-demand column stats, and the guarded SQL console.
   getCodeDataset: defineAction({
     description: "Describe a dataset file's schema for the Table view.",
     request: z.object({

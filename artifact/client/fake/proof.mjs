@@ -1,22 +1,7 @@
-// FU-2 fake proof — drives the real built client (../dist)
-// in a headless Chromium against the fake venue panel
-// (fake-server.mjs) and asserts the per-venue/account budget
-// distinction end to end:
-//
-//   1. each served budget renders distinctly, with its own
-//      figures (two Colab accounts, one EC2 venue);
-//   2. the local venue — served with budget: null — renders
-//      no budget card, no figures, nothing budget-shaped;
-//   3. the EC2 card's cap editor, saved with a new daily cap,
-//      changes that budget alone: the fake's log shows one
-//      setBudget addressed (ec2, primary), the re-served card
-//      shows the new cap, and the other budgets' figures and
-//      caps are unchanged.
-//
-// Run:  node proof.mjs        (exit 0 = every assertion held)
-// Needs: ../dist built (bun run build:client) and a
-// Playwright-cached Chromium under the home directory's
-// .cache/ms-playwright.
+// FU-2 fake proof: drives the real built client (../dist) in a headless Chromium against the fake venue panel (fake-server.mjs) and asserts the per-venue/account budget distinction end to end:
+// (1) each served budget renders distinctly, with its own figures (two Colab accounts, one EC2 venue); (2) the local venue, served with budget: null, renders no budget card, no figures, nothing budget-shaped;
+// (3) the EC2 card's cap editor, saved with a new daily cap, changes that budget alone: the fake's log shows one setBudget addressed (ec2, primary), the re-served card shows the new cap, and the other budgets' figures and caps are unchanged.
+// Run: node proof.mjs (exit 0 = every assertion held). Needs: ../dist built (bun run build:client) and a Playwright-cached Chromium under the home directory's .cache/ms-playwright.
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";

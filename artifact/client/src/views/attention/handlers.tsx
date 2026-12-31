@@ -1,18 +1,5 @@
-// Handlers — the original's renderHandlers() +
-// renderHandler(). The list starts from the registries
-// portion; storyboard frame 7's richer rows (decisions
-// waiting, agent-clearable, muted types) are per-handler
-// fields the registries payload does not carry, so each
-// row fetches its handler detail portion independently
-// and fills in when it lands — no whole-view block.
-//
-// The detail: the status card (Done / Ongoing / Tail /
-// Blockers groups, quick verbs, the derived workbench
-// line and its conflicts), the counts card (agent-
-// clearable, breakthrough hit rate, muted types with
-// Unmute, handler verbs), Your actions, Open items (the
-// shared ItemCard), Posts to this thread, and Recent
-// decisions — the ledgers on the kit's LogRow.
+// Handlers: the original's renderHandlers() + renderHandler(). The list starts from the registries portion; storyboard frame 7's richer rows (decisions waiting, agent-clearable, muted types) are per-handler fields the registries payload does not carry, so each row fetches its handler detail portion independently and fills in when it lands: no whole-view block.
+// The detail: the status card (Done / Ongoing / Tail / Blockers groups, quick verbs, the derived workbench line and its conflicts), the counts card (agent-clearable, breakthrough hit rate, muted types with Unmute, handler verbs), Your actions, Open items (the shared ItemCard), Posts to this thread, and Recent decisions: the ledgers on the kit's LogRow.
 
 import { useState } from "react";
 import { Button } from "@workhorse/kit/components/controls/Button";
@@ -98,16 +85,9 @@ const VERDICT_TONES: Record<string, StatusTone> = {
   "retired-with-cause": "idle",
 };
 
-/** One frame-7 row: the registry facts at once, the
- *  per-handler counts when its detail portion lands.
- *  The freshness record rides the registries payload
- *  itself (the handler-freshness plan): the binding
- *  state as its own chip beside the label, the verdict
- *  chip at the end, and the reconcile age, the last
- *  evidence, and the declaration age as their own
- *  lines — every string served, none derived here. A
- *  retired-with-cause row renders in the retired
- *  register: muted label, its cause named. */
+/** One frame-7 row: the registry facts at once, the per-handler counts when its detail portion lands. The freshness record rides the registries payload itself (the handler-freshness plan):
+ *  the binding state as its own chip beside the label, the verdict chip at the end, and the reconcile age, the last evidence, and the declaration age as their own lines: every string served, none derived here.
+ *  A retired-with-cause row renders in the retired register: muted label, its cause named. */
 function HandlerRow({
   handle,
   label,

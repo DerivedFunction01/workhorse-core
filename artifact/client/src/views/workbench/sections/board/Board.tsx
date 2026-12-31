@@ -1,15 +1,5 @@
-// Board — a view over exactly three sources (SPEC §8.4,
-// live-work spec §3.5), fetched as one portion per project
-// (heavy-feed batching: card projections, done lanes
-// paginated) and assembled client-side: the registry review queue (FIRST
-// lane, read-only), bundle todo files (lanes by todo
-// status: todo / doing / blocked / done), and plan cards
-// derived from plan headers (read-only). ONLY todo cards
-// drag — a drag is exactly one server todo mutation (the
-// lib writer under `wb todo set`) and nothing else. Plan
-// and review cards carry no handle; clicking one opens its
-// source. Deleting this section would lose no data: every
-// card's source record lives in its own store.
+// Board: a view over exactly three sources (SPEC §8.4, live-work spec §3.5), fetched as one portion per project (heavy-feed batching: card projections, done lanes paginated) and assembled client-side: the registry review queue (FIRST lane, read-only), bundle todo files (lanes by todo status: todo / doing / blocked / done), and plan cards derived from plan headers (read-only).
+// ONLY todo cards drag: a drag is exactly one server todo mutation (the lib writer under `wb todo set`) and nothing else. Plan and review cards carry no handle; clicking one opens its source. Deleting this section would lose no data: every card's source record lives in its own store.
 
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -57,10 +47,7 @@ const titleStyle: React.CSSProperties = {
   fontWeight: 600,
   fontSize: "var(--ui-font-size-sm)",
   lineHeight: "var(--ui-line-height-sm)",
-  // The storyboard Board frame wraps card titles in
-  // full — no line clamp (critic m-4: titles truncated
-  // mid-word at tablet width). Long unbroken tokens
-  // (paths) wrap anywhere rather than clipping.
+  // The storyboard Board frame wraps card titles in full, no line clamp (critic m-4: titles truncated mid-word at tablet width). Long unbroken tokens (paths) wrap anywhere rather than clipping.
   overflowWrap: "anywhere",
 };
 
@@ -142,13 +129,7 @@ export function BoardSection({
   const isPhone = useIsPhone();
   const queryClient = useQueryClient();
 
-  // Portions (heavy-feed batching): the board assembles
-  // client-side from ONE call per project instead of the
-  // /api/board monolith. The project list rides the
-  // shell's shared ["projects"] query; each portion is its
-  // own query, so portions render as they land and one
-  // project's failure never parks the others. A project
-  // scope fetches only its own portion.
+  // Portions (heavy-feed batching): the board assembles client-side from ONE call per project instead of the /api/board monolith. The project list rides the shell's shared ["projects"] query; each portion is its own query, so portions render as they land and one project's failure never parks the others. A project scope fetches only its own portion.
   const projectsQuery = useQuery({
     queryKey: projectsKey,
     queryFn: () => api.listProjects({}),
@@ -179,11 +160,7 @@ export function BoardSection({
     else portions.push(payload);
   });
 
-  // Done-lane pagination: page 0 rides each portion; the
-  // expanded lane's "show more" fetches the next page per
-  // project (offset = pages * the portion page size) and
-  // accumulates the slices here. Any board mutation
-  // resets the accumulation alongside the invalidation.
+  // Done-lane pagination: page 0 rides each portion; the expanded lane's "show more" fetches the next page per project (offset = pages * the portion page size) and accumulates the slices here. Any board mutation resets the accumulation alongside the invalidation.
   const [doneExtra, setDoneExtra] = useState<
     Record<string, { todos: TodoItem[]; plans: BoardPlan[] }>
   >({});
@@ -299,18 +276,8 @@ export function BoardSection({
     mutation.mutate({ project, id, status: lane });
   };
 
-  // Phone (◆2): lanes stack vertically in lane order and
-  // cards take the full lane width — no sideways scrolling
-  // anywhere in the Board. Wider viewports follow the
-  // storyboard Board frame's geometry: the lanes are
-  // flexible columns sharing the available width and
-  // wrapping onto the next row when they can no longer
-  // hold a readable card — never a fixed-width row that
-  // pushes lanes off-canvas behind horizontal scrolling
-  // (critic m-4: at 768 DOING/DONE sat off-canvas). Pure
-  // flex geometry, no width breakpoint: the kit's
-  // responsive seam rules one breakpoint (phone), and
-  // wrapping needs none.
+  // Phone (◆2): lanes stack vertically in lane order and cards take the full lane width: no sideways scrolling anywhere in the Board. Wider viewports follow the storyboard Board frame's geometry: the lanes are flexible columns sharing the available width and wrapping onto the next row when they can no longer hold a readable card, never a fixed-width row that pushes lanes off-canvas behind horizontal scrolling (critic m-4: at 768 DOING/DONE sat off-canvas).
+  // Pure flex geometry, no width breakpoint: the kit's responsive seam rules one breakpoint (phone), and wrapping needs none.
   const cardOverride: React.CSSProperties | undefined = isPhone ? { width: "100%" } : undefined;
   const laneWrapStyle: React.CSSProperties = isPhone
     ? { width: "100%" }

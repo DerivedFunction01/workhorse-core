@@ -1,17 +1,5 @@
-// Plan body rendering: structured blocks from the server's
-// parsed document. Markdown blocks render through marked +
-// DOMPurify (the decided degraded-rendering pair, used here
-// for every markdown block so no content is ever dropped);
-// mermaid fences render as diagrams through the LAZY
-// mermaid chunk — a plan with no fence never loads it, and
-// a broken diagram falls back to its source block, never a
-// hole (founding Step 6). Tables inside a section's
-// markdown gain their structural anchor (plans/anchors.ts)
-// before sanitizing; DOMPurify keeps data-* attributes.
-// Math ($...$ / $$...$$, plan syntax standard) follows the
-// mermaid arrangement: extracted before marked runs
-// (plans/math.ts), rendered through the LAZY KaTeX chunk,
-// and a span that fails keeps its source text.
+// Plan body rendering: structured blocks from the server's parsed document. Markdown blocks render through marked + DOMPurify (the decided degraded-rendering pair, used here for every markdown block so no content is ever dropped); mermaid fences render as diagrams through the LAZY mermaid chunk: a plan with no fence never loads it, and a broken diagram falls back to its source block, never a hole (founding Step 6).
+// Tables inside a section's markdown gain their structural anchor (plans/anchors.ts) before sanitizing; DOMPurify keeps data-* attributes. Math ($...$ / $$...$$, plan syntax standard) follows the mermaid arrangement: extracted before marked runs (plans/math.ts), rendered through the LAZY KaTeX chunk, and a span that fails keeps its source text.
 
 import DOMPurify from "dompurify";
 import { marked } from "marked";
@@ -40,28 +28,12 @@ const codeStyle: React.CSSProperties = {
   whiteSpace: "pre",
 };
 
-/** Every scrollable mono region (the code style above,
- * the diagram figure) is keyboard-focusable with the
- * kit's focus ring — the axe scrollable-region-focusable
- * cure (critic WB5-1). The spliced
- * `.ui-codeblock` form carries the same treatment from
- * the kit's highlight.css. */
+/** Every scrollable mono region (the code style above, the diagram figure) is keyboard-focusable with the kit's focus ring: the axe scrollable-region-focusable cure (critic WB5-1). The spliced `.ui-codeblock` form carries the same treatment from the kit's highlight.css. */
 const scrollRegionFocusClass =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-(--ui-focus-ring)";
 
-/** Accessible names for task-list checkboxes. Marked's
- * checkbox renderer receives only the token's `checked`
- * flag — the item's text lives on the parent list_item
- * token — so the name is derived there: walkTokens reads
- * each task item's own inline text (a nested list names
- * itself; its text is excluded) and the renderer stamps
- * it as the input's aria-label, the axe `label` cure
- * (critic F14). The emission is otherwise
- * marked's default byte-for-byte (same attributes, same
- * trailing space) — the label is an added attribute
- * only, no visual change. An item with no text of its
- * own falls back to "task", the one truthful name a
- * textless item has. */
+/** Accessible names for task-list checkboxes. Marked's checkbox renderer receives only the token's `checked` flag, the item's text lives on the parent list_item token, so the name is derived there: walkTokens reads each task item's own inline text (a nested list names itself; its text is excluded) and the renderer stamps it as the input's aria-label, the axe `label` cure (critic F14).
+ *  The emission is otherwise marked's default byte-for-byte (same attributes, same trailing space): the label is an added attribute only, no visual change. An item with no text of its own falls back to "task", the one truthful name a textless item has. */
 type MdToken = {
   type: string;
   text?: string;
@@ -266,11 +238,7 @@ function MermaidDiagram({
   );
 }
 
-/** A structured code block from the parsed document,
- * with the shared highlight treatment (the block's own
- * declared language first, auto-detect behind it); a
- * block that cannot be highlighted renders plain — never
- * a hole. */
+/** A structured code block from the parsed document, with the shared highlight treatment (the block's own declared language first, auto-detect behind it); a block that cannot be highlighted renders plain, never a hole. */
 function CodeBlock({ text, lang }: { text: string; lang?: string }) {
   const [html, setHtml] = useState<string | null>(null);
   useEffect(() => {

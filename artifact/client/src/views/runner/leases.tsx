@@ -1,11 +1,5 @@
-// Leases — the panel's home section (app.js renderLeases /
-// renderGrant / renderAccess) and the storyboard's lease
-// detail (frame 2), as views of the one client. Lease
-// cards render the served card on each records entry;
-// records, grant, budget (caps) and listeners are
-// separate portions; each card renders from the portions
-// landed so far and re-renders as the rest arrive — no
-// section waits on another portion's read.
+// Leases: the panel's home section (app.js renderLeases / renderGrant / renderAccess) and the storyboard's lease detail (frame 2), as views of the one client. Lease cards render the served card on each records entry;
+// records, grant, budget (caps) and listeners are separate portions; each card renders from the portions landed so far and re-renders as the rest arrive: no section waits on another portion's read.
 
 import type { ReactNode } from "react";
 import { ArmConfirm } from "@workhorse/kit/components/shell/ArmConfirm";
@@ -64,10 +58,7 @@ export function ListenerLines({
   listeners: ListenersPayload["listeners"];
   session: string;
 }) {
-  // The listeners portion is keyed by session and served
-  // ready (suspect derivation included); honest absence
-  // (no census yet, or a census with no listeners) renders
-  // no line at all.
+  // The listeners portion is keyed by session and served ready (suspect derivation included); honest absence (no census yet, or a census with no listeners) renders no line at all.
   const census = listeners?.[session] ?? null;
   if (!census) return null;
   if (census.error) {
@@ -187,15 +178,8 @@ function LeaseCard({
   actions: ReturnType<typeof useLeaseActions>;
   navigate: (hash: string) => void;
 }) {
-  // The served card is the whole rendering: identity,
-  // state, deadline, rate and diagnostics arrive as
-  // served labels; nothing is derived here. Its
-  // capability set decides the actions' enablement
-  // (Step 4): a not-applicable verb renders disabled,
-  // never removed, and an entry without a card (no
-  // deadline on its record) renders its identity
-  // alone with its actions untouched — no served
-  // statement disables nothing.
+  // The served card is the whole rendering: identity, state, deadline, rate and diagnostics arrive as served labels; nothing is derived here. Its capability set decides the actions' enablement (Step 4):
+  // a not-applicable verb renders disabled, never removed, and an entry without a card (no deadline on its record) renders its identity alone with its actions untouched: no served statement disables nothing.
   const card = entry.card ?? null;
   const session = card?.session || entry.session || entry.record?.session || "";
   const title = card?.shape_label

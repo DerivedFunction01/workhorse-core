@@ -1,15 +1,5 @@
-// The shared react-query keys, named once here instead
-// of hand-rolled per call site (contracts audit). Only keys that more than one surface
-// reads or invalidates live here; a section's private
-// keys stay in its section.
-//
-// The literal values are the contract: invalidation
-// matches by key prefix, so a key's shape must not
-// change when a call site migrates to this module —
-// e.g. the shell's triage keys are ["entries", slug]
-// (two elements) while the Entries section's own feed
-// keys are ["entries", slug, archived] (three); both
-// shapes are live, and the section's stay literal there.
+// The shared react-query keys, named once here instead of hand-rolled per call site (contracts audit). Only keys that more than one surface reads or invalidates live here; a section's private keys stay in its section.
+// The literal values are the contract: invalidation matches by key prefix, so a key's shape must not change when a call site migrates to this module: e.g. the shell's triage keys are ["entries", slug] (two elements) while the Entries section's own feed keys are ["entries", slug, archived] (three); both shapes are live, and the section's stay literal there.
 
 export const projectsKey = ["projects"] as const;
 export const healthKey = ["health"] as const;

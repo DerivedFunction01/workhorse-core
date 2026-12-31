@@ -1,19 +1,6 @@
-// Settings — the one client's unified Settings view
-// (owner ruling: palette + mode + density
-// stated once, here; platform storyboard frames "Settings"
-// and "Settings — Appearance").
-//
-// Composition (storyboard frame order): Presence (the
-// attention section mount — storyboard attention frame 4),
-// Appearance (Theme: System/Light/Dark; Palette: Olive/
-// Teal; Density: Comfortable/Compact — the kit's own
-// ModeControl / PaletteSelect / DensityToggle over the
-// shell's appearance state, applied at the document root
-// and persisted), Attention — Digest (the attention
-// section mount, frame 5), Apps (the four apps, rows to
-// their roots), About (Version). A shell-level view: it
-// renders outside any app's AppShell, with the Apps
-// back-row to the Launcher, as the frame shows.
+// Settings: the one client's unified Settings view (owner ruling: palette + mode + density stated once, here; platform storyboard frames "Settings" and "Settings: Appearance").
+// Composition (storyboard frame order): Presence (the attention section mount, storyboard attention frame 4), Appearance (Theme: System/Light/Dark; Palette: Olive/Teal; Density: Comfortable/Compact: the kit's own ModeControl / PaletteSelect / DensityToggle over the shell's appearance state, applied at the document root and persisted),
+// Attention: Digest (the attention section mount, frame 5), Apps (the four apps, rows to their roots), About (Version). A shell-level view: it renders outside any app's AppShell, with the Apps back-row to the Launcher, as the frame shows.
 
 import {
   GroupLabel,
@@ -43,17 +30,9 @@ export interface SettingsProps {
    *  served-presence state; the PresenceSection derives
    *  its Expires selection from it. */
   presenceExpiresAt?: string | null;
-  /** Write mode + expiry together through the shell's
-   *  served-presence state (postPresence). When given,
-   *  the PresenceSection delegates every write to it, so
-   *  the section and the TopBar control share the one
-   *  served state and the one write path. */
+  /** Write mode + expiry together through the shell's served-presence state (postPresence). When given, the PresenceSection delegates every write to it, so the section and the TopBar control share the one served state and the one write path. */
   onSetPresence?: (value: PresenceState, expiresAt: Date | null) => Promise<unknown>;
-  /** Whether the shell's served-presence state has
-   *  landed; forwarded to the PresenceSection's
-   *  readiness gate so it never presents postable
-   *  rows while the delegated write path would
-   *  refuse them. */
+  /** Whether the shell's served-presence state has landed; forwarded to the PresenceSection's readiness gate so it never presents postable rows while the delegated write path would refuse them. */
   presenceLoaded?: boolean;
   onOpen: (hash: string) => void;
 }
