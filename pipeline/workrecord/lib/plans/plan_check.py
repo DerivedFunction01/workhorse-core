@@ -1,109 +1,7 @@
-"""wb plan-check: the plan-syntax gate over one plan
-file (coding_plan skill: a plan is unfinished until
-`wb plan-check` passes on it).
-
-The check is a composition, not a second grammar:
-the document, its steps, its wb-step blocks, and its
-wb-question sentinels all come from lib/plans/parser;
-the Status/filing agreement is lib/plans/bundles'
-closeout rule; the estimate surfaces are read the
-doctor's estimate family reads them (the block's
-est= is the machine form of the closing est: line —
-doctor_estimates._step_estimate's semantics, re-read
-here over the parser's step raw because the
-evaluation package sits downstream of lib); a
-prerequisite resolves the way the check verbs
-resolve a todo id — in the plan's own project store
-(lib/plans/bundles' todo read over the plan's .plans
-dir), extended to the sibling plans the skill names
-("todo ids anywhere under the same goal, this plan's
-steps or a sibling plan's"). No registry beyond the
-project's own files is invented: an edge that
-resolves nowhere in that scope is refused as
-dangling or cross-goal, named as such.
-
-Refusals, one finding each: no Status header; a
-Status/filing contradiction; no steps at all; a
-prose-only step (no wb-step sentinel); a sentinel
-with no requires= field (undeclared prerequisites —
-the field must be present, empty allowed); a
-sentinel carrying neither fanout= nor serial=, or
-both; a step missing a closing files: / verify: /
-done when: / est: line; a sentinel with no est=, or
-whose est= disagrees with the closing est: line; a
-sentinel whose position= names no fan-out position
-(the timing ledger's position field — one of serial,
-branch, fan-in when declared; an undeclared position
-is no finding, the field is additive like the minted
-front-matter it feeds); a
-prerequisite no step in the plan mints and nothing
-in the project resolves; a cycle in the requires
-graph; a wb-step block naming no parsed step, or a
-second block for one step; a broken wb-question
-sentinel (the parser's sentinel_errors, verbatim);
-an owner-ruling question whose sentinel carries no
-recommended field. A question with no sentinel is
-not a finding — agent-settleable questions carry
-none, per the skill.
-
-The formation class (wall-clock discipline): a step
-or the plan's Rulings section declaring a worktree
-or branch per row, item, or lane (a fan-out whose
-lanes are rows of one surface, each with its own
-formation), or a gate fire per item where the queue
-trigger applies, is refused, the finding naming the
-bound it breaks — worktrees are bounded per
-formation group, and several items waiting for
-tests merge into one union gated once. The class
-reads only declarations: the step bodies, the
-fan-out values, and the Rulings section. A sentence
-carrying a negation or prohibition (never, not, no,
-ban, refuses / refusal, prohibits, avoid, forbidden)
-declares the bound, not the anti-pattern, and makes
-no finding — the corpus's own rulings state the
-bound in those words, and a step that describes
-this class (its title names what it refuses) is a
-description, not a declaration. The per-unit shapes
-name units (row, item, lane, family, change, step,
-file, landing, commit): the union bound's own
-statement (one union gate per waiting batch) binds
-the gate to a batch, not a unit, and makes no
-finding either.
-
-The headline rule (supervision rules, estimates
-passage): a plan's duration is its wall-clock — the
-critical path through its steps under their
-declared fan-out, never the serial sum of its step
-estimates. A plan states a total for itself in its
-header fields (the grammar's field form — the
-header is where a plan states facts about itself:
-Status, Executor, Goal): a Total / Est / Estimate /
-Duration / Wall-clock field whose value carries a
-duration. When the stated figure exceeds the
-computed critical path — the longest path over the
-in-plan requires graph with every step at its est=
-(a fan-out step's est= is already its longest
-lane's wall-clock, per the skill) — the plan is
-refused, the finding naming the stated figure, the
-critical path, and its chain. A plan stating no
-total makes no headline finding. The migration
-edit-cap from the same passage is NOT enforced
-here: no machine-readable declaration names a
-phase migration-class anywhere in the grammar or
-the corpus (the one specimen plan declares it in
-Rulings prose alone), so there is nothing for a
-check to read until the grammar grows one.
-
-On a pass, the frontier adoption will arm: the steps
-no in-plan prerequisite holds back (their requires
-are empty or resolve outside this plan's minting),
-in step order — the adoption-time read of the
-frontier reader's eligibility rule (a step is
-eligible when every prerequisite reads done; at
-adoption, only this plan's own minting can be
-undone). The computed critical path (value and
-chain) is reported alongside it.
-"""
+"""wb plan-check: the plan-syntax gate over one plan file (coding_plan skill: a plan is unfinished until `wb plan-check` passes on it). The check is a composition, not a second grammar: the document, its steps, its wb-step blocks, and its wb-question sentinels all come from lib/plans/parser; the Status/filing agreement is lib/plans/bundles' closeout rule; the estimate surfaces are read the way the doctor's estimate family reads them (the block's est= is the machine form of the closing est: line, doctor_estimates._step_estimate's semantics, re-read here over the parser's step raw because the evaluation package sits downstream of lib); a prerequisite resolves the way the check verbs resolve a todo id, in the plan's own project store (lib/plans/bundles' todo read over the plan's .plans dir), extended to the sibling plans the skill names ("todo ids anywhere under the same goal, this plan's steps or a sibling plan's"); no registry beyond the project's own files is invented, and an edge that resolves nowhere in that scope is refused as dangling or cross-goal, named as such.
+Refusals, one finding each: no Status header; a Status/filing contradiction; no steps at all; a prose-only step (no wb-step sentinel); a sentinel with no requires= field (undeclared prerequisites, the field must be present, empty allowed); a sentinel carrying neither fanout= nor serial=, or both; a step missing a closing files: / verify: / done when: / est: line; a sentinel with no est=, or whose est= disagrees with the closing est: line; a sentinel whose position= names no fan-out position (the timing ledger's position field, one of serial, branch, fan-in when declared; an undeclared position is no finding, the field being additive like the minted front-matter it feeds); a prerequisite no step in the plan mints and nothing in the project resolves; a cycle in the requires graph; a wb-step block naming no parsed step, or a second block for one step; a broken wb-question sentinel (the parser's sentinel_errors, verbatim); an owner-ruling question whose sentinel carries no recommended field; a question with no sentinel is not a finding, since agent-settleable questions carry none, per the skill.
+The formation class (wall-clock discipline): a step or the plan's Rulings section declaring a worktree or branch per row, item, or lane (a fan-out whose lanes are rows of one surface, each with its own formation), or a gate fire per item where the queue trigger applies, is refused, the finding naming the bound it breaks (worktrees are bounded per formation group, and several items waiting for tests merge into one union gated once); the class reads only declarations (the step bodies, the fan-out values, and the Rulings section), and a sentence carrying a negation or prohibition (never, not, no, ban, refuses / refusal, prohibits, avoid, forbidden) declares the bound, not the anti-pattern, and makes no finding, since the corpus's own rulings state the bound in those words and a step that describes this class (its title names what it refuses) is a description, not a declaration; the per-unit shapes name units (row, item, lane, family, change, step, file, landing, commit), and the union bound's own statement (one union gate per waiting batch) binds the gate to a batch, not a unit, and makes no finding either.
+The headline rule (supervision rules, estimates passage): a plan's duration is its wall-clock, the critical path through its steps under their declared fan-out, never the serial sum of its step estimates; a plan states a total for itself in its header fields (the grammar's field form, the header being where a plan states facts about itself: Status, Executor, Goal), a Total / Est / Estimate / Duration / Wall-clock field whose value carries a duration, and when the stated figure exceeds the computed critical path (the longest path over the in-plan requires graph with every step at its est=, a fan-out step's est= already being its longest lane's wall-clock, per the skill) the plan is refused, the finding naming the stated figure, the critical path, and its chain, while a plan stating no total makes no headline finding; the migration edit-cap from the same passage is NOT enforced here, since no machine-readable declaration names a phase migration-class anywhere in the grammar or the corpus (the one specimen plan declares it in Rulings prose alone), so there is nothing for a check to read until the grammar grows one. On a pass, the frontier adoption will arm the steps no in-plan prerequisite holds back (their requires are empty or resolve outside this plan's minting), in step order, the adoption-time read of the frontier reader's eligibility rule (a step is eligible when every prerequisite reads done; at adoption, only this plan's own minting can be undone), and the computed critical path (value and chain) is reported alongside it."""
 
 import re
 from pathlib import Path
@@ -116,11 +14,7 @@ _EST_LINE_RE = re.compile(r"^\s*est:\s*(.*)$")
 
 
 def _closing_est(step):
-    """The step's closing est: line value (the last
-    one in its raw), or None when the step carries
-    none — the doctor estimate family's read, over
-    the step's raw lines so the line is found
-    wherever the closing labels sit."""
+    """The step's closing est: line value (the last one in its raw), or None when the step carries none; the doctor estimate family's read, over the step's raw lines so the line is found wherever the closing labels sit."""
     value = None
     for line in step["raw"].splitlines():
         m = _EST_LINE_RE.match(line)
@@ -130,10 +24,7 @@ def _closing_est(step):
 
 
 def _est_agrees(block_est, line_est):
-    """Whether the sentinel's est= and the closing
-    est: line state the same estimate: equal as
-    durations when both carry one (30m == 0.5h),
-    equal as text when neither does."""
+    """Whether the sentinel's est= and the closing est: line state the same estimate: equal as durations when both carry one (30m == 0.5h), equal as text when neither does."""
     block_minutes = first_duration_minutes(block_est)
     line_minutes = first_duration_minutes(line_est)
     if block_minutes is not None and line_minutes is not None:
@@ -143,12 +34,7 @@ def _est_agrees(block_est, line_est):
     return (block_est or "").strip() == (line_est or "").strip()
 
 
-# The formation class's declaration shapes: a
-# formation noun (worktree / branch) or a gate bound
-# to a per-unit construction. Both directions of the
-# construction are shapes: "worktree per row" and
-# "per-row worktree", "one gate per item" and
-# "each row its own worktree".
+# The formation class's declaration shapes: a formation noun (worktree / branch) or a gate bound to a per-unit construction; both directions of the construction are shapes: "worktree per row" and "per-row worktree", "one gate per item" and "each row its own worktree".
 _FORMATION_DECL_RES = (
     (re.compile(
         r"\b(?:worktrees?|branch(?:es)?)\s+per\s+"
@@ -177,13 +63,8 @@ _NEGATION_RE = re.compile(
 
 
 def _formation_findings(text):
-    """The formation-class declarations in one text
-    (a step body, a fan-out value, the Rulings
-    section): [(kind, matched text)], one per
-    sentence carrying a declaration shape and no
-    negation. Sentences split on terminal punctuation
-    and newlines; a declaration inside a prohibition
-    states the bound and is skipped."""
+    """The formation-class declarations in one text (a step body, a fan-out value, the Rulings section): [(kind, matched text)], one per sentence carrying a declaration shape and no negation.
+    Sentences split on terminal punctuation and newlines; a declaration inside a prohibition states the bound and is skipped."""
     found = []
     for sentence in re.split(r"[.!?\n]+", text):
         if _NEGATION_RE.search(sentence.lower()):
@@ -196,9 +77,7 @@ def _formation_findings(text):
 
 
 def format_minutes(minutes):
-    """A duration in minutes, in the corpus's own
-    forms: 45m under an hour, 2h on the hour,
-    1h30m between."""
+    """A duration in minutes, in the corpus's own forms: 45m under an hour, 2h on the hour, 1h30m between."""
     if minutes < 60:
         return f"{minutes:g}m"
     hours = int(minutes // 60)
@@ -208,20 +87,14 @@ def format_minutes(minutes):
     return f"{hours}h{rem:g}m"
 
 
-# The header keys a plan states its own total under,
-# normalized (lower-cased, _ and - read as spaces) —
-# the stated-total form the headline rule reads.
+# The header keys a plan states its own total under, normalized (lower-cased, _ and - read as spaces): the stated-total form the headline rule reads.
 _TOTAL_KEYS = {"total", "total est", "total estimate",
                "est", "estimate", "duration",
                "wall clock"}
 
 
 def _stated_total(doc):
-    """The plan's stated total: (key, raw value,
-    minutes) from the first header field naming one,
-    or None when the header states none. Minutes is
-    None when the value carries no duration token —
-    an unparseable statement makes no finding."""
+    """The plan's stated total: (key, raw value, minutes) from the first header field naming one, or None when the header states none; minutes is None when the value carries no duration token, an unparseable statement making no finding."""
     for key, value in doc["fields"].items():
         normalized = key.strip().lower() \
             .replace("_", " ").replace("-", " ")
@@ -232,18 +105,8 @@ def _stated_total(doc):
 
 
 def _critical_path(steps, blocks_by_step, minted):
-    """The plan's wall-clock: the longest path over
-    the in-plan requires graph with every step at
-    its est=, as {minutes, serial_sum, chain} with
-    the chain's steps in path order ({step, todos,
-    minutes} each). None when the path is not
-    computable — a step with no single block, or an
-    est= carrying no duration: the plan's other
-    findings already refuse it, and a wall-clock is
-    never guessed. The caller guarantees the graph
-    is acyclic (the cycle finding stands in its
-    place). Deterministic: predecessors are visited
-    in step order and a tie keeps the earlier step."""
+    """The plan's wall-clock: the longest path over the in-plan requires graph with every step at its est=, as {minutes, serial_sum, chain} with the chain's steps in path order ({step, todos, minutes} each); None when the path is not computable (a step with no single block, or an est= carrying no duration), since the plan's other findings already refuse it and a wall-clock is never guessed.
+    The caller guarantees the graph is acyclic (the cycle finding stands in its place); deterministic: predecessors are visited in step order and a tie keeps the earlier step."""
     per_step = {}
     for step in steps:
         group = blocks_by_step.get(step["n"], [])
@@ -271,9 +134,7 @@ def _critical_path(steps, blocks_by_step, minted):
         chosen = None
         for pred in info["preds"]:
             if pred not in per_step:
-                # A block naming no parsed step mints
-                # the todo; that block is its own
-                # finding and carries no path weight.
+                # A block naming no parsed step mints the todo; that block is its own finding and carries no path weight.
                 continue
             total, _chain = solve(pred)
             if chosen is None or total > chosen[0]:
@@ -303,9 +164,7 @@ def _critical_path(steps, blocks_by_step, minted):
 
 
 def _chain_text(chain):
-    """A critical-path chain as text: each step named
-    by the todos it mints, at its est — the steps'
-    identities in this grammar."""
+    """A critical-path chain as text: each step named by the todos it mints, at its est, the steps' identities in this grammar."""
     return " -> ".join(
         f"{'|'.join(e['todos'])} "
         f"({format_minutes(e['minutes'])})"
@@ -313,9 +172,7 @@ def _chain_text(chain):
 
 
 def _find_cycle(deps):
-    """One cycle in the todo -> prerequisites graph,
-    as a path [a, b, ..., a], or None. Deterministic:
-    nodes and edges are visited in sorted order."""
+    """One cycle in the todo -> prerequisites graph, as a path [a, b, ..., a], or None; deterministic, nodes and edges visited in sorted order."""
     WHITE, GREY, BLACK = 0, 1, 2
     color = {node: WHITE for node in deps}
     path = []
@@ -346,15 +203,8 @@ def _find_cycle(deps):
 
 def check_plan(text, *, name="", plans_dir=None,
                archived=False, self_rel=None):
-    """One plan file's text -> {findings, frontier,
-    critical_path}. `plans_dir` (the plan's .plans
-    dir) scopes the
-    prerequisite resolution: sibling plans' minted
-    todos plus the project's bundle todo store.
-    `archived` is the filing fact the closeout rule
-    reads (the file lives under finished/).
-    `self_rel` names the checked plan inside
-    plans_dir so it is not read again as a sibling."""
+    """One plan file's text -> {findings, frontier, critical_path}: `plans_dir` (the plan's .plans dir) scopes the prerequisite resolution to sibling plans' minted todos plus the project's bundle todo store.
+    `archived` is the filing fact the closeout rule reads (the file lives under finished/); `self_rel` names the checked plan inside plans_dir so it is not read again as a sibling."""
     findings = []
     doc = parse_plan(text, path=name)
     blocks = extract_step_blocks(text)
@@ -415,10 +265,7 @@ def check_plan(text, *, name="", plans_dir=None,
         try:
             external.update(all_todo_ids(plans_dir))
         except Exception:
-            # A plans dir with no readable bundle store
-            # resolves through its sibling plans alone;
-            # the store is one resolution source, not
-            # the gate's precondition.
+            # A plans dir with no readable bundle store resolves through its sibling plans alone; the store is one resolution source, not the gate's precondition.
             pass
     external -= set(minted)
 
@@ -620,11 +467,7 @@ def check_plan(text, *, name="", plans_dir=None,
 
 
 def check_plan_file(path):
-    """check_plan over a plan file on disk: the
-    filing fact is its parent dir's name, and the
-    resolution scope is the .plans dir it lives in
-    (its parent, or its grandparent when filed under
-    finished/)."""
+    """check_plan over a plan file on disk: the filing fact is its parent dir's name, and the resolution scope is the .plans dir it lives in (its parent, or its grandparent when filed under finished/)."""
     path = Path(path)
     text = path.read_text(encoding="utf-8")
     archived = path.parent.name == "finished"

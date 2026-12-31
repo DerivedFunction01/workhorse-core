@@ -1,13 +1,6 @@
-"""The rename driver (lib/writes/todo_rename.py) against a fake
-project store: legacy ids become title-derived names,
-references re-point, derived state follows the todo —
-the scheduler entry is deleted under its old name and
-never re-created (the rendering is retired), the
-attention row moves with the todo — the old token
-survives only as `legacy_id:` data, and a second pass
-is a no-op. All state lives in tmp dirs behind the env
-seams — no live store is touched.
-"""
+"""The rename driver (lib/writes/todo_rename.py) against a fake project store: legacy ids become title-derived names, references re-point, derived state follows the todo; the scheduler entry is
+deleted under its old name and never re-created (the rendering is retired), the attention row moves with the todo; the old token survives only as
+`legacy_id:` data, and a second pass is a no-op. All state lives in tmp dirs behind the env seams; no live store is touched."""
 
 import json
 import os
@@ -93,10 +86,8 @@ class RenameCase(unittest.TestCase):
                 ("WB_ATTENTION_ARMED_DIR", str(self.armed))):
             self._env[key] = os.environ.get(key)
             os.environ[key] = value
-        # Arm L1's derived state under its legacy name:
-        # the attention row through the writers' own sync
-        # path, the scheduler entry hand-written — the
-        # rendering is retired, so no writer creates one.
+        # Arm L1's derived state under its legacy name: the attention row through the writers' own sync path, the scheduler entry
+        # hand-written; the rendering is retired, so no writer creates one.
         armed = [t for t in parser.list_todos(self.plans)
                  if t["id"] == L1][0]
         att.sync_todo(self.plans, armed)
@@ -196,10 +187,8 @@ class TestApply(RenameCase):
         body = by_id["long-work-2"]["body"]
         self.assertIn("long-work", body)
         self.assertNotIn(L1, body)
-        # the old tokens survive ONLY on legacy_id lines
-        # and on transition lines — the transition is the
-        # audit record of the rename itself, not a
-        # reference to the old id.
+        # the old tokens survive ONLY on legacy_id lines and on transition lines; the transition is the audit record of the
+        # rename itself, not a reference to the old id.
         for path in self.plans.rglob("*.md"):
             for line in path.read_text().split("\n"):
                 if L1 in line or L2 in line or L3 in line:
@@ -209,9 +198,8 @@ class TestApply(RenameCase):
         # the unknown token is named, left untouched
         self.assertIn(UNKNOWN,
                       report["unresolved_references"])
-        # derived state: the old entry and row are gone;
-        # the row moved to the new name, the entry was
-        # NOT re-created — the rendering is retired.
+        # derived state: the old entry and row are gone; the row moved to
+        # the new name, the entry was NOT re-created; the rendering is retired.
         self.assertFalse(self.entry_file.exists())
         self.assertFalse(self.row_file.exists())
         new_entry = self.jobs / (
@@ -227,7 +215,7 @@ class TestApply(RenameCase):
         self.assertEqual(report["entries_written"], [])
         self.assertEqual(report["rows_written"],
                          [new_row.stem])
-        # lookups resolve by the name only — the legacy
+        # lookups resolve by the name only; the legacy
         # token is data now, never a lookup path
         with self.assertRaises(bundle_mod.BundleError):
             bundle_mod.set_todo_status(self.plans, L1, "done")

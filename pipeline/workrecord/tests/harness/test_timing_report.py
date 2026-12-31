@@ -1,65 +1,6 @@
-"""Timing-ledger Step 4 (wb timing-ledger plan):
-the timing report.
-
-`wb todo timing <bundle>` renders one plan's
-per-step estimate vs actual from the file store's
-transition ledger — gross actual (first doing →
-terminal done), blocked time as its own figure
-beside it, position, editors, worktree — and the
-plan's wall-clock in the ruled form (serial sum +
-longest branch + fan-in sum) beside the plain
-serial sum. `wb todo timing` with no bundle renders
-the cross-plan price book: priced, measured todos
-grouped by kind (the minted fan-out position — the
-only kind the records carry; titles are unique
-prose), with the two lazy shapes flagged. Steps
-and todos the record does not price or measure
-render as honest absence, never as zeros.
-
-All figures below are hand-computed from the
-planted transition stamps (the fixture day, UTC):
-
-Bundle one (timing-demo):
-  step 1 serial est 30m — groundwork (est 30m):
-    doing 09:05, blocked 09:20→09:35, done 09:50
-    → gross 45m, blocked 15m, net 30m
-  step 2 branch est 45m — lane-a (est 20m) 10:00→
-    10:30 = 30m; lane-b (est 25m) 10:10→10:50 = 40m
-    → step span 50m; items overlapped (30+40 > 50)
-    and items' ests sum to the step's 45m
-    → PRICED-AS-SERIAL-SUM
-  step 3 branch est 40m — lane-c (est 40m)
-    10:05→10:35 = 30m
-  step 4 fan-in est 20m — join-up (est 20m)
-    11:00→11:10 = 10m (ratio 0.50)
-  step 5 serial, NO est — unpriced 12:00→12:15
-    = 15m (est renders as absence)
-  step 6 serial est 15m — never-started: created,
-    never doing → no measured span (absence)
-  in-flight: doing 15:00, never done, no plan step
-    → open span, unstepped
-  wall-clock actual: serial 45+15 + longest branch
-    max(50, 30) + fan-in 10 = 120m (2h);
-    serial sum 45+50+30+10+15 = 150m (2h30m)
-  wall-clock est: serial 30+15 (step 5 unpriced,
-    excluded) + longest branch max(45, 40) + fan-in
-    20 = 110m (1h50m); serial sum 150m (2h30m)
-
-Bundle two (second-plan) — two fan-in items, the
-first's transitions carrying the backfill marker:
-  join-two (est 30m) 13:00→13:10 = 10m (ratio 1/3)
-  join-three (est 40m) 14:00→14:20 = 20m (ratio 0.50)
-
-Price book over both bundles:
-  serial: groundwork only (30/45, ratio 1.50)
-  branch: lane-a 1.50, lane-b 1.60, lane-c 0.75
-  fan-in: join-up 0.50, join-two 1/3, join-three
-    0.50 — 3 items, all at or under 0.50
-    → FAR-UNDER
-  priced but unmeasured: never-started (1)
-
-All state lives in tmp dirs — no live store touched.
-"""
+"""Timing-ledger Step 4 (wb timing-ledger plan): the timing report. `wb todo timing <bundle>` renders one plan's per-step estimate vs actual from the file store's transition ledger; gross actual (first doing → terminal done), blocked time as its own figure beside it, position, editors, worktree; and the plan's wall-clock in the ruled form (serial sum + longest branch + fan-in sum) beside the plain serial sum. `wb todo timing` with no bundle renders the cross-plan price book: priced, measured todos grouped by kind (the minted fan-out position; the only kind the records carry; titles are unique prose), with the two lazy shapes flagged. Steps and todos the record does not price or measure render as honest absence, never as zeros. All figures below are hand-computed from the planted
+transition stamps (the fixture day, UTC): Bundle one (timing-demo): step 1 serial est 30m; groundwork (est 30m): doing 09:05, blocked 09:20→09:35, done 09:50 → gross 45m, blocked 15m, net 30m step 2 branch est 45m; lane-a (est 20m) 10:00→ 10:30 = 30m; lane-b (est 25m) 10:10→10:50 = 40m → step span 50m; items overlapped (30+40 > 50) and items' ests sum to the step's 45m → PRICED-AS-SERIAL-SUM step 3 branch est 40m; lane-c (est 40m) 10:05→10:35 = 30m step 4 fan-in est 20m; join-up (est 20m) 11:00→11:10 = 10m (ratio 0.50) step 5 serial, NO est; unpriced 12:00→12:15 = 15m (est renders as absence) step 6 serial est 15m; never-started: created, never doing → no measured span (absence) in-flight: doing 15:00, never done, no plan step →
+open span, unstepped wall-clock actual: serial 45+15 + longest branch max(50, 30) + fan-in 10 = 120m (2h); serial sum 45+50+30+10+15 = 150m (2h30m) wall-clock est: serial 30+15 (step 5 unpriced, excluded) + longest branch max(45, 40) + fan-in 20 = 110m (1h50m); serial sum 150m (2h30m) Bundle two (second-plan); two fan-in items, the first's transitions carrying the backfill marker: join-two (est 30m) 13:00→13:10 = 10m (ratio 1/3) join-three (est 40m) 14:00→14:20 = 20m (ratio 0.50) Price book over both bundles: serial: groundwork only (30/45, ratio 1.50) branch: lane-a 1.50, lane-b 1.60, lane-c 0.75 fan-in: join-up 0.50, join-two 1/3, join-three 0.50; 3 items, all at or under 0.50 → FAR-UNDER priced but unmeasured: never-started (1) All state lives in tmp dirs; no live store touched."""
 
 import json
 import subprocess
@@ -87,9 +28,8 @@ def at(hhmm):
 
 
 def moves(*specs):
-    """A todo body carrying exactly the given
-    transitions, built through the one helper so the
-    lines are the ledger's real format."""
+    """A todo body carrying exactly the given transitions, built through the
+    one helper so the lines are the ledger's real format."""
     body = ""
     for spec in specs:
         body = tr.append_transition(body, **spec)
@@ -179,10 +119,8 @@ PLAN_TWO = plan_text([
 
 
 def backfilled_move(new, hhmm, old):
-    """A status transition line in the ledger's
-    format carrying the backfill marker (Step 5's
-    form, planted here as raw JSON — the reader
-    honours the keys when a record carries them)."""
+    """A status transition line in the ledger's format carrying the backfill marker (Step 5's form,
+    planted here as raw JSON; the reader honours the keys when a record carries them)."""
     record = {"at": at(hhmm), "actor": "backfill",
               "verb": "set-status", "field": "status",
               "old": old, "new": new,
@@ -209,9 +147,8 @@ def _write_todo(bundle_dir, text):
 
 
 def build_store(plans):
-    """The two-bundle fixture store under `plans`,
-    every figure hand-computed in the docstring.
-    Returns (bundle one's dir, bundle two's dir)."""
+    """The two-bundle fixture store under `plans`, every figure hand-computed in
+    the docstring. Returns (bundle one's dir, bundle two's dir)."""
     one = _write_bundle(plans, "timing-demo", PLAN_ONE)
     _write_todo(one, todo_file(
         id="groundwork", title="Groundwork",
@@ -408,7 +345,7 @@ class TestPlanTiming(Store):
     def test_wall_clock_is_the_ruled_form(self):
         wall = self.report["wall_actual"]
         # serial 45+15, longest branch max(50, 30),
-        # fan-in 10 — not the 150m serial sum.
+        # fan-in 10; not the 150m serial sum.
         self.assertEqual(wall["ruled"], 120.0)
         self.assertEqual(wall["serial_sum"], 150.0)
         self.assertEqual(wall["unmeasured"], 1)

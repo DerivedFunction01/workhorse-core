@@ -1,11 +1,6 @@
 """Attention items: per-item reads and writes.
-
-One slice of lib/attention: get by id, list by
-triage/handle/kind, upsert with version-CAS, settle, and
-archive. No whole-dataset load anywhere in this API.
-Archived is orthogonal to the record: triage=done rows
-carry archived=1 and never appear in live list reads
-unless explicitly requested.
+One slice of lib/attention: get by id, list by triage/handle/kind, upsert with version-CAS, settle, and archive. No whole-dataset load anywhere in this API.
+Archived is orthogonal to the record: triage=done rows carry archived=1 and never appear in live list reads unless explicitly requested.
 """
 from pathlib import Path
 

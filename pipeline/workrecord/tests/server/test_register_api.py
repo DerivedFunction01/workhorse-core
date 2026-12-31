@@ -1,16 +1,5 @@
-"""S1 gate tests: the register endpoint round-trip and
-the boot test.
-
-Round-trip: every route of server/register_api answers
-against a scratch DB through the module's own handler
-functions (the attention_api test form), including the
-refusals crossing as ApiError with their status
-intact.
-
-Boot test (plan §4 S1's named proof): init_store on a
-missing DB, the register answers empty and correct;
-the DB deleted, init again, the same empty answers —
-no manual step anywhere in the sequence.
+"""S1 gate tests: the register endpoint round-trip and the boot test. Round-trip: every route of server/register_api answers against a scratch DB through the module's own handler functions (the attention_api test form), including the refusals crossing as ApiError with their status intact.
+Boot test (plan section 4 S1's named proof): init_store on a missing DB, the register answers empty and correct; the DB deleted, init again, the same empty answers, with no manual step anywhere in the sequence.
 """
 import tempfile
 import unittest

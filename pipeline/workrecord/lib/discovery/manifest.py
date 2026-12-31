@@ -1,21 +1,6 @@
-"""The per-project companion manifest: `workbench.yaml`.
-
-Format (spec'd in context/architecture.md): a RESTRICTED YAML
-subset — flat `key: value` lines, `#` comments, blank lines
-ignored, plain scalar values. No nesting, no lists, no
-anchors: stdlib has no YAML, and the manifest needs nothing
-more. Strictness is the feature: unknown keys and malformed
-lines are hard errors, so a typo surfaces instead of silently
-doing nothing.
-
-The catalog classification rides in flat keys
-(catalog_origin / catalog_generality / catalog_use_case)
-for the same reason: the shared vocabulary is nested in
-the scheduler's entries, but this format cannot nest —
-the axes and their value words are what is shared.
-
-All declared paths are relative to the repo root and must not
-escape it.
+"""The per-project companion manifest: `workbench.yaml`. Format (spec'd in context/architecture.md): a RESTRICTED YAML subset, flat `key: value` lines, `#` comments, blank lines ignored, plain scalar values. No nesting, no lists, no anchors: stdlib has no YAML, and the manifest needs nothing more. Strictness is the feature: unknown keys and malformed lines are hard errors, so a typo surfaces instead of silently doing nothing.
+The catalog classification rides in flat keys (catalog_origin / catalog_generality / catalog_use_case) for the same reason: the shared vocabulary is nested in the scheduler's entries, but this format cannot nest; the axes and their value words are what is shared.
+All declared paths are relative to the repo root and must not escape it.
 """
 
 from dataclasses import dataclass, field
@@ -29,28 +14,10 @@ KNOWN_KEYS = ("name", "slug", "registry", "plans", "mockups",
               "catalog_use_case")
 PATH_KEYS = ("registry", "plans", "mockups", "archive")
 
-# The catalog classification (classified-schedule-catalog
-# plan, Step 3): the manifest is this system's adoption
-# unit, classified under the same axes as the scheduler's
-# catalog — in flat keys, because this format is flat by
-# design. The axes are defined ONCE, in the scheduling
-# registry (contract 07: the pipeline scheduling engine
-# owns the catalog; consumers consume the definition, they
-# do not restate it) and loaded from there below — origin /
-# generality words are its ORIGINS / GENERALITIES, the
-# use_case form is its USE_CASE_RE. An adopting project's
-# manifest is a copy of the template specimen with its own
-# fields filled, so the classification of record is origin
-# hand, generality parameterized (the manifest's own fields
-# are the declared parameters), use_case work-tracking.
-# The keys are optional as a set (a pre-classification
-# manifest loads unchanged) but all-or-nothing: a partial
-# classification is a typo-class error, never a default.
+# The catalog classification (classified-schedule-catalog plan, Step 3): the manifest is this system's adoption unit, classified under the same axes as the scheduler's catalog, in flat keys, because this format is flat by design. The axes are defined ONCE, in the scheduling registry (contract 07: the pipeline scheduling engine owns the catalog; consumers consume the definition, they do not restate it) and loaded from there below; origin / generality words are its ORIGINS / GENERALITIES, the use_case form is its USE_CASE_RE.
+# An adopting project's manifest is a copy of the template specimen with its own fields filled, so the classification of record is origin hand, generality parameterized (the manifest's own fields are the declared parameters), use_case work-tracking. The keys are optional as a set (a pre-classification manifest loads unchanged) but all-or-nothing: a partial classification is a typo-class error, never a default.
 def _load_catalog_axes():
-    """The one axes definition lives in the scheduling
-    registry module; loaded by path from the paths
-    spine's SCHEDULING_REGISTRY value, so the definition
-    has exactly one home."""
+    """The one axes definition lives in the scheduling registry module; loaded by path from the paths spine's SCHEDULING_REGISTRY value, so the definition has exactly one home."""
     import importlib.util
     path = _paths.SCHEDULING_REGISTRY
     spec = importlib.util.spec_from_file_location(
@@ -67,13 +34,7 @@ CATALOG_ORIGINS = _AXES.ORIGINS
 CATALOG_GENERALITIES = _AXES.GENERALITIES
 CATALOG_USE_CASE_RE = _AXES.USE_CASE_RE
 
-# The registration postures a manifest may declare. Absent
-# (the default) is a full adoption: the project's plan
-# corpus is held to the plan standard. `as-is` records
-# that the project registered its corpus as found — its
-# plans predate the standard and are not backfilled — so
-# the doctor treats its plan-status findings as
-# informational (computed, never in the finding set).
+# The registration postures a manifest may declare. Absent (the default) is a full adoption: the project's plan corpus is held to the plan standard. `as-is` records that the project registered its corpus as found, its plans predate the standard and are not backfilled, so the doctor treats its plan-status findings as informational (computed, never in the finding set).
 REGISTRATION_AS_IS = "as-is"
 
 
@@ -94,21 +55,13 @@ class Manifest:
 
     @property
     def registered_as_is(self) -> bool:
-        """True when the manifest declares
-        `registration: as-is` — the project registered
-        its plan corpus as found (pre-standard, no
-        backfill). Posture is per-project data, read from
-        the project's own manifest, never a name in code."""
+        """True when the manifest declares `registration: as-is`: the project registered its plan corpus as found (pre-standard, no backfill). Posture is per-project data, read from the project's own manifest, never a name in code."""
         return self.declared.get("registration") \
             == REGISTRATION_AS_IS
 
     @property
     def catalog(self) -> dict | None:
-        """The manifest's catalog classification as one
-        block ({origin, generality, use_case}), or None
-        when the manifest predates classification.
-        Validation at load guarantees the block is
-        complete and in-vocabulary when present."""
+        """The manifest's catalog classification as one block ({origin, generality, use_case}), or None when the manifest predates classification. Validation at load guarantees the block is complete and in-vocabulary when present."""
         if "catalog_origin" not in self.declared:
             return None
         return {
@@ -173,11 +126,7 @@ def _resolve(root: Path, rel: str, source: Path, key: str) -> Path:
 
 
 def _check_catalog(data: dict, source: Path) -> None:
-    """The catalog keys are all-or-nothing, and their
-    values come from the shared vocabulary (the scheduler
-    registry's axes). A partial or out-of-vocabulary
-    classification is a hard error, like any other typo
-    in this format."""
+    """The catalog keys are all-or-nothing, and their values come from the shared vocabulary (the scheduler registry's axes). A partial or out-of-vocabulary classification is a hard error, like any other typo in this format."""
     present = [k for k in CATALOG_KEYS if k in data]
     if not present:
         return

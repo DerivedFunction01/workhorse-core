@@ -1,10 +1,5 @@
-"""Repo-home spec §6: worktree derivations over real git
-fixtures (temp dirs). Proves: porcelain parsing, ahead/
-behind vs base, dirty counts, merged-branch and untouched
-staleness (derived "likely done"), plan `worktree:` header
-attribution overriding convention, and per-worktree
-degradation — a missing path and a mid-rebase worktree
-degrade their own entries only.
+"""Repo-home spec §6: worktree derivations over real git fixtures (temp dirs). Proves: porcelain parsing, ahead/behind vs base, dirty counts, merged-branch and untouched staleness (derived "likely done"), plan `worktree:` header attribution overriding convention, and per-worktree degradation.
+A missing path and a mid-rebase worktree degrade their own entries only.
 """
 
 import os
@@ -41,13 +36,8 @@ def git(cwd, *args, date=None):
 
 
 def pinned_git_env(boundary):
-    """Context manager pinning the derivation's git
-    discovery at the fixture boundary. The module's
-    subprocess env is captured at import (wt._GIT_ENV),
-    so the pin is a discovery ceiling patched into that
-    dict: a plain fixture dir then reads as "not a git
-    repository" even when the temp root sits inside an
-    enclosing worktree it could otherwise climb into."""
+    """Context manager pinning the derivation's git discovery at the fixture boundary. The module's subprocess env is captured at import (wt._GIT_ENV), so the pin is a discovery ceiling patched into that dict.
+    A plain fixture dir then reads as "not a git repository" even when the temp root sits inside an enclosing worktree it could otherwise climb into."""
     return unittest.mock.patch.dict(
         wt._GIT_ENV,
         {"GIT_CEILING_DIRECTORIES": str(boundary.resolve())})
@@ -130,11 +120,8 @@ class TestDerivations(RepoCase):
         self.assertTrue(feat["likely_done"])
 
     def test_base_prefers_local_main_under_divergence(self):
-        # Local main carries a commit origin/main does
-        # not: ahead/behind must measure against LOCAL
-        # main (base "main", behind 0), never origin/HEAD
-        # — the origin preference inflated every lane's
-        # behind-count by the whole divergence.
+        # Local main carries a commit origin/main does not: ahead/behind must measure against LOCAL main (base "main", behind 0), never origin/HEAD.
+        # The origin preference inflated every lane's behind-count by the whole divergence.
         origin = self.tmp / "origin.git"
         testsupport.synthetic_bare_repo_at(origin)
         git(self.repo, "remote", "add", "origin", str(origin))
@@ -224,11 +211,8 @@ class TestDegradation(RepoCase):
 
 
 class TestQuotedPaths(RepoCase):
-    """A worktree path is not a line-safe value: the
-    line-form porcelain splits a path carrying a newline
-    (or tab) across lines and corrupts the entry. The
-    -z parse must return every path whole, whatever it
-    contains."""
+    """A worktree path is not a line-safe value: the line-form porcelain splits a path carrying a newline (or tab) across lines and corrupts the entry.
+    The -z parse must return every path whole, whatever it contains."""
 
     def test_line_unsafe_paths_parse_whole(self):
         paths = {
@@ -253,10 +237,7 @@ class TestQuotedPaths(RepoCase):
 
 
 class TestZeroCommits(unittest.TestCase):
-    """A repo whose branch has no commits yet (unborn
-    HEAD) is a first-class state: head null + the
-    no_commits marker, never degraded, never raw git
-    error text as a reason."""
+    """A repo whose branch has no commits yet (unborn HEAD) is a first-class state: head null plus the no_commits marker, never degraded, never raw git error text as a reason."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir("wb-wt0-")

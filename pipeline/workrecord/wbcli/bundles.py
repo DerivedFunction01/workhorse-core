@@ -110,11 +110,7 @@ def cmd_todo_file_list(args):
 
 
 def cmd_todo_timing(args):
-    """The timing report (timing-ledger Step 4):
-    read-only. With a bundle, one plan's per-step
-    estimate vs actual and its ruled wall-clock;
-    without one, the project's price book across
-    plans. Writes nothing."""
+    """The timing report (timing-ledger Step 4): read-only. With a bundle, one plan's per-step estimate vs actual and its ruled wall-clock; without one, the project's price book across plans. Writes nothing."""
     ctx = PlansCtx(args)
     if args.bundle:
         try:

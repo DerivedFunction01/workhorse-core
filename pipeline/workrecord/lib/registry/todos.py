@@ -1,9 +1,5 @@
-"""Registry todos: the DB todo store.
-
-One slice of lib/registry (see the package docstring):
-todos share the registry store but keep their own
-tables; a todo may LINK to a plan/step/entry, that is
-all — steps are never copied here.
+"""Registry todos: the DB todo store. One slice of lib/registry (see the package docstring): todos share the registry store but keep their own tables; a todo may
+LINK to a plan/step/entry, that is all - steps are never copied here.
 """
 
 from pathlib import Path
@@ -14,10 +10,7 @@ from .constants import (TODO_FIELDS, TODO_STATUSES,
 from .store import (_check_version, _tx, connect,
                     connect_readonly)
 
-# ----------------------------------------------------------------
-# Todos — same store, own tables. Steps are never copied here;
-# a todo may LINK to a plan/step/entry, that is all.
-# ----------------------------------------------------------------
+# Todos - same store, own tables. Steps are never copied here; a todo may LINK to a plan/step/entry, that is all.
 
 def todo_dict(row) -> dict:
     return {k: row[k] for k in TODO_FIELDS}

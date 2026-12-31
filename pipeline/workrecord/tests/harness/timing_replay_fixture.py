@@ -1,15 +1,6 @@
-"""The replay store fixture for
-test_timing_replay: the completed
-wall-clock-reduction plan's evidence as
-constants — the plan copy, the todos' bodies
-and titles, the reconstructed (backfilled)
-transition lines, and the hand-computed
-figure tables — plus the store builder that
-plants them in a tmp project in the serve
-tree's split shape. The harness beside this
-module asserts the report's figures against
-these constants; nothing here touches a
-live tree."""
+"""The replay store fixture for test_timing_replay: the completed wall-clock-reduction plan's evidence as constants; the plan copy, the todos' bodies and titles, the
+reconstructed (backfilled) transition lines, and the hand-computed figure tables; plus the store builder that plants them in a tmp project in the
+serve tree's split shape. The harness beside this module asserts the report's figures against these constants; nothing here touches a live tree."""
 
 import json
 import sys
@@ -25,14 +16,8 @@ SLUG = "2026-11-26-wall-clock-reduction"
 DAY = "2026-11-26"
 SEAT = "workhorse-successor-v"
 
-# The fixture plan copy: the real plan's headings,
-# wb-step blocks, and closing est lines verbatim
-# (the surfaces the report reads); the steps'
-# prose bodies and step 1's closing-est annotation
-# are elided — the account names the elision. The
-# two files: lines naming plan-dir artefacts
-# render them by file name only: tracked text
-# carries no untracked path.
+# The fixture plan copy: the real plan's headings, wb-step blocks, and closing est lines verbatim (the surfaces the report reads); the steps' prose bodies and step 1's closing-est
+# annotation are elided; the account names the elision. The two files: lines naming plan-dir artefacts render them by file name only: tracked text carries no untracked path.
 PLAN_TEXT = """# Wall-clock reduction — measurement, target-state steps, mechanical enforcement
 
 Status: adopted
@@ -178,10 +163,8 @@ done when: the starter carries the wall-clock rules and enforcement forms
 est: 30m
 """
 
-# The serve-tree todos' bodies, verbatim — the
-# completion notes are part of the evidence —
-# bar the one untracked path in wc-measure's
-# body, rendered by file name as above.
+# The serve-tree todos' bodies, verbatim; the completion notes are part of the evidence; bar the one untracked path in
+# wc-measure's body, rendered by file name as above.
 BODIES = {
     "wc-measure": (
         "Step 1 landed: five slices joined into "
@@ -306,9 +289,8 @@ TODO_MTIME_SOURCE = ("todo file mtime, serve tree "
 
 
 def backfilled(*, at, actor, verb, old, new, source):
-    """One reconstructed transition line: the
-    ledger's record shape plus the Step 5 marker
-    keys (`backfilled`, `source`)."""
+    """One reconstructed transition line: the ledger's record shape
+    plus the Step 5 marker keys (`backfilled`, `source`)."""
     record = {"at": at, "actor": actor, "verb": verb,
               "field": "status", "old": old, "new": new,
               "backfilled": True, "source": source}
@@ -427,11 +409,8 @@ def todo_text(todo_id, ref):
 
 
 def build_store(base, *, write_plan=True):
-    """The replay store under `base`, in the serve
-    tree's shape: the plan file in its own tree
-    (serve/.plans), the bundle — todos only — in
-    the project's .plans, joined by the todos'
-    plan refs. Returns (project root, plans dir)."""
+    """The replay store under `base`, in the serve tree's shape: the plan file in its own tree (serve/.plans), the
+    bundle; todos only; in the project's .plans, joined by the todos' plan refs. Returns (project root, plans dir)."""
     serve_plans = base / "serve" / ".plans"
     serve_plans.mkdir(parents=True)
     plan_path = serve_plans / f"{SLUG}.md"

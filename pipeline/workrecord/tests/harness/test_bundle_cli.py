@@ -1,8 +1,6 @@
-"""CLI tests for the bundle/file-todo verbs (spec §3.4):
-`wb bundle new`, `wb todo new`, `wb todo set`,
-`wb todo list`, `wb todo import-db` — including both
-refusals (existing bundle slug, duplicate todo title)
-and the invalid-status refusal, all with exit codes."""
+"""CLI tests for the bundle/file-todo verbs (spec §3.4): `wb bundle new`, `wb todo new`,
+`wb todo set`, `wb todo list`, `wb todo import-db`; including both refusals (existing bundle
+slug, duplicate todo title) and the invalid-status refusal, all with exit codes."""
 
 import json
 import subprocess
@@ -132,7 +130,7 @@ class BundleCli(unittest.TestCase):
     def test_todo_import_db_cli(self):
         self.wb("init")
         # seed the DB directly through lib (the legacy wb
-        # todo verbs are retired, §3.7 — the table stays)
+        # todo verbs are retired, §3.7; the table stays)
         from lib import registry as reg
         db = self.root / "workbench" / "registry.db"
         reg.add_todo(db, "db-one", "DB one",
@@ -156,15 +154,8 @@ class BundleCli(unittest.TestCase):
 
 
 class ProgressCheckContext(unittest.TestCase):
-    """`wb progress-check` reads a verdict from a pinned
-    context only: the harness's scheduler entries pin
-    --root, where a missing id is the quiet orphan zero.
-    An unpinned (cwd-resolved) invocation whose id is
-    absent from the ambient project fails loud — the id
-    may live in any other project's store, so the
-    ambient miss is no verdict (the phantom-stall
-    shape: a done todo in one project read as orphaned
-    from another project's directory)."""
+    """`wb progress-check` reads a verdict from a pinned context only: the harness's scheduler entries pin --root, where a missing id is the quiet orphan zero. An unpinned (cwd-resolved) invocation whose id is absent from the ambient
+    project fails loud; the id may live in any other project's store, so the ambient miss is no verdict (the phantom-stall shape: a done todo in one project read as orphaned from another project's directory)."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

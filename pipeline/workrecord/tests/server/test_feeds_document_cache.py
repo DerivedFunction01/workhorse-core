@@ -1,27 +1,6 @@
-"""The assembled feeds document's TTL cache behaviour
-(assemble.build_feeds over assemble._DocumentStore —
-the lazy restore): within the TTL a repeat
-build serves the stored document without reassembling,
-and a store write inside the TTL moves nothing (the
-named trade: freshness is the TTL bound, not the
-write); past the TTL a read serves the stale document
-while exactly one reassembly runs behind it, then
-fresh; the refresh endpoint's bust takes the cold path
-again. The document's shape is the pinned one.
-
-The proof runs in a fresh interpreter (a driver script
-over the shared fixture workspace), the same way
-test_goals_feed's does: the server package reads its
-config at import, so the fixture config must be
-installed before the import — a subprocess keeps this
-suite's in-process server tests untouched by the
-second config. The store's clock and spawn are fakes
-(an injected clock, a captured spawn the driver runs
-explicitly), per the determinism directive: no wall
-clock, no real thread, no quiet-time convergence —
-which is also why this suite no longer needs the old
-fingerprint era's settle dance: the assembly's own
-writes cannot move a TTL.
+"""The assembled feeds document's TTL cache behaviour (assemble.build_feeds over assemble._DocumentStore, the lazy restore): within the TTL a repeat build serves the stored document without reassembling, and a store write inside the TTL moves nothing (the named trade: freshness is the TTL bound, not the write); past the TTL a read serves the stale document while exactly one reassembly runs behind it, then fresh; the refresh endpoint's bust takes the cold path again. The document's shape is the pinned one.
+The proof runs in a fresh interpreter (a driver script over the shared fixture workspace), the same way test_goals_feed's does: the server package reads its config at import, so the fixture config must be installed before the import, and a subprocess keeps this suite's in-process server tests untouched by the second config.
+The store's clock and spawn are fakes (an injected clock, a captured spawn the driver runs explicitly), per the determinism directive: no wall clock, no real thread, no quiet-time convergence, which is also why this suite no longer needs the old fingerprint era's settle dance: the assembly's own writes cannot move a TTL.
 """
 
 import json

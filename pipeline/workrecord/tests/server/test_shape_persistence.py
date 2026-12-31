@@ -1,20 +1,5 @@
-"""The assembled shapes' database persistence
-(server/shapestore + the census half of the owner's
-persistence ruling): the store's own
-contract, and the census's persist / prime round
-trip.
-
-The store legs run in-process (shapestore imports no
-config state — the path is the caller's argument).
-The census legs run in a fresh interpreter over the
-shared fixture workspace (the document suites'
-pattern: the server package reads its config at
-import, so the fixture config must be installed
-before the import), with the walk counted through a
-wrapper — the freshness suite's counting form — and
-every refresh driven synchronously, so no leg waits
-on a thread or a clock: each phase's verdict is read
-off the walk count it leaves behind.
+"""The assembled shapes' database persistence (server/shapestore plus the census half of the owner's persistence ruling): the store's own contract, and the census's persist / prime round trip. The store legs run in-process (shapestore imports no config state; the path is the caller's argument).
+The census legs run in a fresh interpreter over the shared fixture workspace (the document suites' pattern: the server package reads its config at import, so the fixture config must be installed before the import), with the walk counted through a wrapper (the freshness suite's counting form) and every refresh driven synchronously, so no leg waits on a thread or a clock: each phase's verdict is read off the walk count it leaves behind.
 """
 
 import json

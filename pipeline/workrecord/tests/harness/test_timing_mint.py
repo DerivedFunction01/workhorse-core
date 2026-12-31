@@ -1,22 +1,6 @@
-"""Timing-ledger Step 3 (wb timing-ledger plan):
-mint-time carrying.
-
-The wb-step grammar gains position= — the step's
-fan-out position (serial / branch / fan-in,
-grammar.FANOUT_POSITIONS) — validated by plan-check
-in the same enforced form as est: a well-formed value
-passes, a malformed one is refused. The mint
-(`wb todo new --step N`, lib create_todo) reads the
-bundle plan's block for step N and writes its est=
-and position= into the minted todo's front-matter,
-immutable from the mint; an explicit caller figure
-wins and the block fills only what the caller left
-open. The activation move (set_todo_status) records
-the acting worktree when the caller supplies it —
-front-matter stamp plus the move's transition line —
-with editor identity (actor) and worktree carried as
-independent fields. All state lives in tmp dirs.
-"""
+"""Timing-ledger Step 3 (wb timing-ledger plan): mint-time carrying. The wb-step grammar gains position=; the step's fan-out position (serial / branch / fan-in, grammar.FANOUT_POSITIONS); validated by plan-check in the same enforced form as est: a well-formed value passes, a malformed one is refused.
+The mint (`wb todo new --step N`, lib create_todo) reads the bundle plan's block for step N and writes its est= and position= into the minted todo's front-matter, immutable from the mint; an explicit caller figure wins and the block fills only
+what the caller left open. The activation move (set_todo_status) records the acting worktree when the caller supplies it; front-matter stamp plus the move's transition line; with editor identity (actor) and worktree carried as independent fields. All state lives in tmp dirs."""
 
 import json
 import subprocess
@@ -114,7 +98,7 @@ class TestPositionGrammar(unittest.TestCase):
 
     def test_one_value_set_two_surfaces(self):
         # The grammar's set and the writer's are the
-        # same tuple — one home, both consumers.
+        # same tuple; one home, both consumers.
         self.assertEqual(FANOUT_POSITIONS,
                          bundle_mod.FANOUT_POSITIONS)
         self.assertEqual(FANOUT_POSITIONS,
@@ -243,9 +227,8 @@ class TestActivationWorktree(Fixture):
         move = records[-1]
         self.assertEqual(move["verb"], "set-status")
         self.assertEqual(move["new"], "doing")
-        # Editor identity and worktree are independent
-        # fields on the same line: the actor is the
-        # editor, the worktree the tree it ran in.
+        # Editor identity and worktree are independent fields on the same line: the
+        # actor is the editor, the worktree the tree it ran in.
         self.assertEqual(move["actor"], "editor-1")
         self.assertEqual(move["worktree"], "scratch-lane-a")
 

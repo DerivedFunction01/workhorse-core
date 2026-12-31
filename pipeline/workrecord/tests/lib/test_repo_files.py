@@ -1,9 +1,5 @@
-"""Absorption plan Steps 4 + 6: repo-scope peek and guarded
-save (lib/files repo_peek / repo_save) over a real git
-fixture — the git repo viewer's semantics re-derived in
-house idioms. Covers the withhold/reveal pair, the caps,
-escape refusal, the sha conflict, the secret-confirm gate,
-and the backup + audit landing of a good save."""
+"""Absorption plan Steps 4 + 6: repo-scope peek and guarded save (lib/files repo_peek / repo_save) over a real git fixture, the git repo viewer's semantics re-derived in house idioms.
+Covers the withhold/reveal pair, the caps, escape refusal, the sha conflict, the secret-confirm gate, and the backup plus audit landing of a good save."""
 
 import hashlib
 import json
@@ -37,11 +33,8 @@ def sha_of(text: str) -> str:
 
 
 class RepoFilesCase(unittest.TestCase):
-    """A committed repo: notes.txt (then dirtied), .env
-    (secret-shaped), bin.dat (binary), big.txt (over the
-    line cap), link.txt (a symlink to notes.txt). Saves
-    land their backup/audit under a state dir OUTSIDE the
-    repo, as the server will arrange."""
+    """A committed repo: notes.txt (then dirtied), .env (secret-shaped), bin.dat (binary), big.txt (over the line cap), link.txt (a symlink to notes.txt).
+    Saves land their backup/audit under a state dir OUTSIDE the repo, as the server will arrange."""
 
     def setUp(self):
         self.tmp = Path(testsupport.scratch_dir('wb-repofiles-'))

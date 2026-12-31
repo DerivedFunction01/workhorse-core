@@ -110,10 +110,7 @@ class Ctx:
 
 
 class PlansCtx:
-    """Resolved project context for the bundle/file-todo
-    verbs (live-work-tracking spec §3.4). Unlike Ctx, a
-    registry is NOT required — bundles live in the plans
-    dir; the DB is only needed by todo import-db."""
+    """Resolved project context for the bundle/file-todo verbs (live-work-tracking spec 3.4). Unlike Ctx, a registry is NOT required: bundles live in the plans dir; the DB is only needed by todo import-db."""
 
     def __init__(self, args, project_slug=None):
         self.db_path = None

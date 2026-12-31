@@ -1,13 +1,7 @@
-"""The armed-rows feed (contract 03, ARM2 + ATT9).
-
-The harness's writers land one JSON row per armed todo
-in the armed directory (lib/progress/attention.py); the
-evaluator and the workbench app read them back. This is
-the read side: every row file in the directory, parsed,
-in (project, todo) order. A file that does not parse, or
-a row missing its join keys (project, todo), is skipped
-and counted — ATT9's consumer rule: such rows never
-supervise, and they never break the feed either.
+"""The armed-rows feed (contract 03, ARM2 + ATT9). The harness's writers land one JSON row per armed todo in the armed directory
+(lib/progress/attention.py); the evaluator and the workbench app read them back. This is the read side: every row file in the directory,
+parsed, in (project, todo) order. A file that does not parse, or a row missing its join keys (project, todo), is skipped and counted, ATT9's
+consumer rule: such rows never supervise, and they never break the feed either.
 """
 
 import json

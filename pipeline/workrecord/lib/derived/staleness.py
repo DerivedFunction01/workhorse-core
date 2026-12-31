@@ -1,20 +1,6 @@
-"""Derived staleness: computed at read time, never stored
-over a ruling.
-
-Per entry: age_days, days_since_verified, drift (the main
-file's current hash differs from the recorded fingerprint),
-and a verdict from per-status thresholds. `implemented` and
-`abandoned` entries never stale-flag — their truth lives in
-production / history (subplan 09).
-
-Thresholds: defaults below; a project may override them with
-a `thresholds.json` beside its registry DB
-({"unexplored": {"unverified_days": 30}, ...}).
-
-This module is pure: same inputs → same report. Recording a
-stale-check run in history is the caller's business (wb does
-it via registry.record_stale_check; server GET feeds never
-write).
+"""Derived staleness: computed at read time, never stored over a ruling. Per entry: age_days, days_since_verified, drift (the main file's current hash differs from the recorded fingerprint), and a verdict from per-status thresholds. `implemented` and `abandoned` entries never stale-flag; their truth lives in production / history (subplan 09).
+Thresholds: defaults below; a project may override them with a `thresholds.json` beside its registry DB ({"unexplored": {"unverified_days": 30}, ...}).
+This module is pure: same inputs -> same report. Recording a stale-check run in history is the caller's business (wb does it via registry.record_stale_check; server GET feeds never write).
 """
 
 import json
@@ -98,8 +84,7 @@ def entry_staleness(entry: dict, *, now=None,
 
 
 def approval_coverage(entry: dict, latest_review_row) -> dict:
-    """Does the latest approval cover the CURRENT internal
-    state? Derived from the latest approve review row."""
+    """Does the latest approval cover the CURRENT internal state? Derived from the latest approve review row."""
     current_sha = state_sha256(entry.get("state_json") or {})
     out = {"approved": False, "covers_current": False,
            "approved_state_sha256": None,
@@ -159,18 +144,7 @@ def project_report(entries: list, latest_reviews: dict, *,
 
 
 # ----------------------------------------------------------------
-# Work staleness: open plans, bundles, and todos (the
-# stale-work-warnings plan). The same doctrine as entry
-# staleness above — derived at read time, never stored,
-# this module stays pure — with a different birthdate and
-# one configurable threshold: an item's age is whole days
-# from its birthdate; it flags only while it is OPEN work
-# and its age is strictly greater than the threshold (an
-# item exactly at the threshold is not yet stale). An item
-# with no readable birthdate gets age_days None and never
-# flags. Birthdates follow the repo's own conventions:
-# a todo's `created` frontmatter date; a plan's or
-# bundle's `<date>-` file/dir name prefix.
+# Work staleness: open plans, bundles, and todos (the stale-work-warnings plan). The same doctrine as entry staleness above, derived at read time, never stored, this module stays pure, with a different birthdate and one configurable threshold: an item's age is whole days from its birthdate; it flags only while it is OPEN work and its age is strictly greater than the threshold (an item exactly at the threshold is not yet stale). An item with no readable birthdate gets age_days None and never flags. Birthdates follow the repo's own conventions: a todo's `created` frontmatter date; a plan's or bundle's `<date>-` file/dir name prefix.
 # ----------------------------------------------------------------
 
 # Todo statuses that are still open work (bundles.TODO_
@@ -203,10 +177,7 @@ def _work_derived(born, is_open, threshold_days, today):
 
 def todo_staleness(todo: dict, *, threshold_days: int,
                    today=None) -> dict:
-    """The work-staleness block for one bundle todo: age
-    from its `created` frontmatter date; only the open
-    statuses (todo / doing / blocked) can flag — a done
-    todo is history and is allowed to be old."""
+    """The work-staleness block for one bundle todo: age from its `created` frontmatter date; only the open statuses (todo / doing / blocked) can flag; a done todo is history and is allowed to be old."""
     return _work_derived(
         parse_day(todo.get("created")),
         todo.get("status") in OPEN_TODO_STATUSES,
@@ -214,10 +185,7 @@ def todo_staleness(todo: dict, *, threshold_days: int,
 
 
 def _plan_birth_date(summary: dict):
-    """A plan summary's birthdate: the `<date>-` prefix of
-    its file name — or, for a bundle's plan.md, of the
-    bundle directory name that parents it. A leading
-    finished/ segment is filing location, not name."""
+    """A plan summary's birthdate: the `<date>-` prefix of its file name, or, for a bundle's plan.md, of the bundle directory name that parents it. A leading finished/ segment is filing location, not name."""
     parts = [p for p in (summary.get("path") or "").split("/")
              if p and p != "finished"]
     if not parts:
@@ -249,18 +217,8 @@ def plan_staleness(summary: dict, *, threshold_days: int,
 
 def bundle_staleness(bundle: dict, *, threshold_days: int,
                      today=None) -> dict:
-    """The work-staleness block for one bundle row: age
-    from the `<date>-` prefix of the bundle id.
-
-    Openness rule: a bundle is open work while it is
-    unarchived AND still carries open work of its own —
-    an open todo (a status in OPEN_TODO_STATUSES; for
-    valid todos exactly the set the bundle's served
-    open_count counts) OR a plan whose bucket is
-    non-terminal. A bundle whose todos are all done and
-    whose plan is terminal (or absent) is finished work
-    and never flags, however old; an archived bundle
-    never flags."""
+    """The work-staleness block for one bundle row: age from the `<date>-` prefix of the bundle id.
+    Openness rule: a bundle is open work while it is unarchived AND still carries open work of its own, an open todo (a status in OPEN_TODO_STATUSES; for valid todos exactly the set the bundle's served open_count counts) OR a plan whose bucket is non-terminal. A bundle whose todos are all done and whose plan is terminal (or absent) is finished work and never flags, however old; an archived bundle never flags."""
     plan = bundle.get("plan")
     plan_open = plan is not None and _plan_is_open(plan)
     todos_open = any(t.get("status") in OPEN_TODO_STATUSES

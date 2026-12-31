@@ -1,13 +1,6 @@
-"""Slug identity for file todos (the owner's
-naming ruling): the slug rule's accept/reject table, the
-legacy form's transition acceptance, name derivation,
-and the armed-name shapes the rule produces.
-
-Pre-ruling records (the `t-<token>` fixtures in
-test_bundles.py & friends) stay in the suite on purpose:
-they pin that a legacy-form record still parses, lists,
-and moves while a project awaits its rename pass.
-"""
+"""Slug identity for file todos (the owner's naming ruling): the slug rule's accept/reject table, the legacy form's transition acceptance, name derivation,
+and the armed-name shapes the rule produces. Pre-ruling records (the `t-<token>` fixtures in test_bundles.py & friends) stay in the suite on
+purpose: they pin that a legacy-form record still parses, lists, and moves while a project awaits its rename pass."""
 
 import sys
 import tempfile
@@ -157,9 +150,8 @@ class TestArmedNames(unittest.TestCase):
             entry.write_text(text, encoding="utf-8")
             self.assertEqual(
                 ps.parse_entry_todo_id(entry), "long-work")
-        # The row filename is never parsed back — the
-        # feed joins on the row's own fields, which
-        # carry the slug.
+        # The row filename is never parsed back; the feed joins
+        # on the row's own fields, which carry the slug.
         row = att.render_row("fixture-proj", todo,
                              source_class="fixture")
         self.assertEqual(row["todo"], "long-work")

@@ -1,13 +1,6 @@
-"""Goal contracts on wb bundles (goal-prompt
-contract plan, Step 4): a program's
-standing bundle carries the six-field contract
-(contract.md — four fields filled per program,
-three clauses verbatim from the template), and the
-doing transition's progress-check arming verifies
-completeness: an incomplete contract refuses the
-arm, naming the empty field. A bundle carrying no
-contract arms exactly as before.
-"""
+"""Goal contracts on wb bundles (goal-prompt contract plan, Step 4): a program's standing bundle carries the six-field contract (contract.md;
+four fields filled per program, three clauses verbatim from the template), and the doing transition's progress-check arming verifies completeness:
+an incomplete contract refuses the arm, naming the empty field. A bundle carrying no contract arms exactly as before."""
 
 import os
 import sys
@@ -33,9 +26,8 @@ FILLED = {
 
 
 class SeamCase(unittest.TestCase):
-    """A tmp workspace + tmp scheduler/armed dirs
-    under the env seams, with one fixture project
-    (the progress suites' shape)."""
+    """A tmp workspace + tmp scheduler/armed dirs under the env
+    seams, with one fixture project (the progress suites' shape)."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -147,10 +139,8 @@ class TestContractRecord(SeamCase):
 
 class TestArmingGate(SeamCase):
     def test_no_contract_arms_as_before(self):
-        # The behavioral pair's control: without a
-        # contract nothing changes — the doing move
-        # arms at the default and the progress check
-        # reads checkpoints as before.
+        # The behavioral pair's control: without a contract nothing changes; the doing move arms at the default and the progress
+        # check reads checkpoints as before.
         todo = bundle_mod.create_todo(
             self.plans, self.bundle, "Plain task")
         moved = bundle_mod.set_todo_status(
@@ -188,8 +178,7 @@ class TestArmingGate(SeamCase):
         self.assertIn("arming refused",
                       str(cm.exception))
         # The refusal is pre-write: the todo on disk
-        # is untouched — still todo, no progress
-        # fields stamped.
+        # is untouched; still todo, no progress fields stamped.
         on_disk = parser.list_todos(
             self.plans, bundle=self.bundle)[0]
         self.assertEqual(on_disk["status"], "todo")
@@ -209,7 +198,7 @@ class TestArmingGate(SeamCase):
             self):
         self.incomplete_contract(blank="Objective")
         # Creating unarmed, and arming's explicit
-        # opt-out, are not arms — neither is gated.
+        # opt-out, are not arms; neither is gated.
         todo = bundle_mod.create_todo(
             self.plans, self.bundle, "Quiet task")
         self.assertEqual(todo["status"], "todo")

@@ -1,22 +1,6 @@
-"""Step 3 gate tests: the plan parser against the REAL corpus
-(the founding plan, subplan 09, the v2 master plan, the
-older PowerBI/bootstrap shapes, the non-plans), plus the
-mermaid path on a corpus-shaped fixture (the live corpus
-contains no mermaid fence yet — recorded honestly in the
-progress tracker).
-
-The core invariant: parsing is LOSSLESS — header_raw +
-section raws reconstruct the source exactly, for every plan
-file in both .plans trees, so no step block (or anything
-else) can be silently dropped.
-
-The corpus lives outside this repo, so where it sits is an
-environment fact, not a tracked path: WB_LIVE_CORPUS names
-the directory containing the project checkouts, and the
-corpus locations derive from it below. With the variable
-unset (or not a directory), every corpus test skips and
-only the fixture tests run — a fresh clone is green with
-no corpus present.
+"""Step 3 gate tests: the plan parser against the REAL corpus (the founding plan, subplan 09, the v2 master plan, the older PowerBI/bootstrap shapes, the non-plans), plus the mermaid path on a corpus-shaped fixture (the live corpus contains no mermaid fence yet, recorded honestly in the progress tracker).
+The core invariant: parsing is LOSSLESS; header_raw plus section raws reconstruct the source exactly, for every plan file in both .plans trees, so no step block (or anything else) can be silently dropped.
+The corpus lives outside this repo, so where it sits is an environment fact, not a tracked path: WB_LIVE_CORPUS names the directory containing the project checkouts, and the corpus locations derive from it below. With the variable unset (or not a directory), every corpus test skips and only the fixture tests run; a fresh clone is green with no corpus present.
 """
 
 import os
@@ -38,12 +22,8 @@ requires_corpus = unittest.skipUnless(
 # .plans inside the corpus tree; derived, never hardcoded.
 _REPO_CHECKOUT = Path(__file__).resolve().parent.parent.parent.name
 
-# The companion project's checkout: its name may not appear
-# in a tracked file (the portability rule) — not even split
-# into fragments, since a split construction still tells a
-# reader the name. So the checkout is DISCOVERED, never
-# named: the corpus directory whose .plans holds both of
-# the founding-era plan files below.
+# The companion project's checkout: its name may not appear in a tracked file (the portability rule), not even split into fragments, since a split construction still tells a reader the name.
+# So the checkout is DISCOVERED, never named: the corpus directory whose .plans holds both of the founding-era plan files below.
 _COMPANION_MARKERS = (
     "2026-10-25-living-workbench-storyboard.md",
     "2026-10-25-rebuild-program.md",
@@ -221,10 +201,7 @@ CONFORMING_FIXTURE = (Path(__file__).resolve().parent.parent
 
 
 class TestConformingFixture(unittest.TestCase):
-    """The plan syntax standard's fully conforming fixture:
-    every element the standard names, asserted structurally.
-    Renderer-side proof lives in viewer/tools/test-math.ts
-    (same fixture)."""
+    """The plan syntax standard's fully conforming fixture: every element the standard names, asserted structurally. Renderer-side proof lives in viewer/tools/test-math.ts (same fixture)."""
 
     @classmethod
     def setUpClass(cls):
@@ -251,9 +228,7 @@ class TestConformingFixture(unittest.TestCase):
                          "build/plan-syntax")
 
     def test_step_blocks_extract(self):
-        # The lib-side step-block reader: the wb-step
-        # sentinel's fields, estimate included, in the
-        # frontier reader's dict shape.
+        # The lib-side step-block reader: the wb-step sentinel's fields, estimate included, in the frontier reader's dict shape.
         text = ("# P\n\n## Steps\n\n"
                 "### Step 1 — Only step\n\n"
                 "<!-- wb-step\nstep=1\ntodos=one|two\n"
@@ -270,10 +245,7 @@ class TestConformingFixture(unittest.TestCase):
         self.assertEqual(parser.extract_step_blocks(""), [])
 
     def test_first_duration_combined_form(self):
-        # A combined form (1h30m) reads its leading
-        # token at full length: the unit ends where
-        # no letter follows, so the hour token is
-        # not skipped for the trailing minutes.
+        # A combined form (1h30m) reads its leading token at full length: the unit ends where no letter follows, so the hour token is not skipped for the trailing minutes.
         self.assertEqual(
             parser.first_duration_minutes("1h30m"), 60)
         self.assertEqual(
@@ -419,9 +391,7 @@ SYNTAX_STANDARD = (VIEWER_PLANS
 
 
 class TestSubplans(unittest.TestCase):
-    """§21: the parent's `## Subplans` declaration joins the
-    payload, fence-aware, in declaration order. Absence is
-    an empty list, never an error."""
+    """§21: the parent's `## Subplans` declaration joins the payload, fence-aware, in declaration order. Absence is an empty list, never an error."""
 
     def test_declaring_plan_paths_in_order(self):
         doc = parser.parse_plan(DECLARING_PLAN,
@@ -460,10 +430,7 @@ class TestSubplans(unittest.TestCase):
         self.assertEqual(summaries[0]["subplans_count"], 3)
 
     def test_mixed_section_extracts_only_plan_files(self):
-        # Precision rule: a span declares only when it
-        # names a plan file (ends in .md). Prose bullets —
-        # backticked non-.md spans, plain text up to an
-        # em-dash — declare nothing.
+        # Precision rule: a span declares only when it names a plan file (ends in .md). Prose bullets, backticked non-.md spans and plain text up to a dash, declare nothing.
         doc = parser.parse_plan(MIXED_SUBPLANS_PLAN,
                                 path="mixed.md")
         self.assertEqual(doc["subplans"], ["real-child.md"])
@@ -476,11 +443,7 @@ class TestSubplans(unittest.TestCase):
 
 @requires_corpus
 class TestSubplanPrecisionCorpus(unittest.TestCase):
-    """The real-corpus pass over the viewer's own .plans/:
-    the plan syntax standard's `## Subplans` section is
-    prose about the format and must declare nothing, and
-    every declaration anywhere in the corpus names a
-    plan file."""
+    """The real-corpus pass over the viewer's own .plans/: the plan syntax standard's `## Subplans` section is prose about the format and must declare nothing, and every declaration anywhere in the corpus names a plan file."""
 
     def test_the_standard_declares_no_subplans(self):
         doc = parse(SYNTAX_STANDARD)

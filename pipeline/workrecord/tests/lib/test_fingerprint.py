@@ -1,9 +1,5 @@
-"""Project fingerprint tests (cache-refresh plan Step
-1): the fingerprint is a pure function of the corpus's
-stat shape — stable for an untouched tree, moved by an
-added file, a touched (mtime-bumped) file, or a manifest
-edit — and a project with no .plans/ fingerprints
-without raising.
+"""Project fingerprint tests (cache-refresh plan Step 1): the fingerprint is a pure function of the corpus's stat shape, stable for an untouched tree, moved by an added file, a touched (mtime-bumped) file, or a manifest edit.
+A project with no .plans/ fingerprints without raising.
 """
 
 import os

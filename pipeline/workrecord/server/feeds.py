@@ -1,17 +1,7 @@
-"""Feed builders: the read-side payload assembly.
-
-One slice of the companion server: entry detail and
-the entries, todos, plans, board, home,
-worktrees, and diff feeds. Pure reads over lib/ — a locked or broken
-project degrades only its own payload (common.degraded),
-never the request.
-
-Target-shape note (S8): the pinned module inserted its
-own sys.path entries and imported its siblings flat;
-here the package's __init__ owns the seams, siblings are
-relative imports, and lib/diffs — homed in
-pipeline/evaluation at S4 — comes through the evaluation
-package, the mega repo's cross-pipeline seam form.
+"""Feed builders: the read-side payload assembly. One slice of the companion server: entry detail and the entries, todos, plans, board, home, worktrees, and diff feeds.
+Pure reads over lib/, a locked or broken project degrades only its own payload (common.degraded), never the request. Target-shape note (S8): the pinned module inserted
+its own sys.path entries and imported its siblings flat; here the package's __init__ owns the seams, siblings are relative imports, and lib/diffs, homed in
+pipeline/evaluation at S4, comes through the evaluation package, the mega repo's cross-pipeline seam form.
 """
 
 import sys  # noqa: E402
@@ -39,18 +29,9 @@ from .common import (CFG, ApiError,  # noqa: E402
                      combined_fingerprint, degraded,
                      get_fingerprints, get_sweep, layout_of)
 
-# ----------------------------------------------------------------
-# Fingerprint-keyed feed caches (cache-refresh plan):
-# the file-derived per-project feeds (todos,
-# plans, board portions) serve from these keyed SWR
-# caches, fresh-tested against the project's sweep
-# fingerprint (common.get_fingerprints) instead of a
-# wall-clock TTL — an untouched corpus serves cache
-# indefinitely, and any write in it recomputes exactly
-# that project's feeds on the next read. A project the
-# sweep does not know (a unit-test fixture) has no
-# fingerprint and computes directly, uncached.
-# ----------------------------------------------------------------
+# Fingerprint-keyed feed caches (cache-refresh plan): the file-derived per-project feeds (todos, plans, board portions) serve from these keyed SWR caches, fresh-tested
+# against the project's sweep fingerprint (common.get_fingerprints) instead of a wall-clock TTL, an untouched corpus serves cache indefinitely, and any write in it
+# recomputes exactly that project's feeds on the next read. A project the sweep does not know (a unit-test fixture) has no fingerprint and computes directly, uncached.
 
 _todos_cache = feedcache.KeyedFeedCache()
 _plans_cache = feedcache.KeyedFeedCache()
@@ -75,24 +56,16 @@ def entry_detail(db_path, entry_id) -> dict:
     }
 
 
-# The segment feed's document classes: an entry's main
-# file segments only when it is a text document — a
-# rendered page (HTML) keeps the byte route, and its
-# stage never asks here.
+# The segment feed's document classes: an entry's main file segments only when it is a text document, a rendered page
+# (HTML) keeps the byte route, and its stage never asks here.
 _TEXT_MAIN_SUFFIXES = {".md", ".markdown", ".txt"}
 
 
 def entry_segments(db_path, entry_id) -> dict:
-    """The segment feed (math adoption): the entry's main
-    document as structured segments — text runs plus math
-    nodes carrying {source, display, valid}, segmented
-    server-side (lib.derived.segments). The byte route's
-    guards ride along (entry_bytes: containment, secret
-    refusal, size bound); refusals surface as FileError_
-    with their status, exactly as the entry file read's
-    do. A main file that is not a text document refuses
-    415 — the caller's stage falls back to the byte
-    route for the page itself."""
+    """The segment feed (math adoption): the entry's main document as structured segments, text runs plus math nodes carrying {source, display, valid}, segmented server-side
+    (lib.derived.segments). The byte route's guards ride along (entry_bytes: containment, secret refusal, size bound); refusals surface as FileError_ with their status, exactly as the
+    entry file read's do. A main file that is not a text document refuses 415, the caller's stage falls back to the byte route for the page itself.
+    """
     entry = reg.get_entry(db_path, entry_id)
     main = entry.get("main_file")
     if entry.get("source_kind") != "entry-dir" or not main:
@@ -118,11 +91,10 @@ def entry_segments(db_path, entry_id) -> dict:
 
 
 def entries_feed(project, *, archived: bool) -> dict:
-    """The one entries feed over the shared registry
-    (the unification): there is no collection
-    boundary — every kind serves in this one feed, kinds
-    riding as row labels; the export and the reconcile
-    block stay whole-store (entry dirs share one tree)."""
+    """The one entries feed over the shared registry (the unification): there is no collection boundary, every kind serves in
+    this one feed, kinds riding as row labels; the export and the reconcile block stay whole-store (entry dirs share one
+    tree).
+    """
     m = project.manifest
     base = {"slug": project.slug, "name": project.name,
             "degraded": False}
@@ -142,11 +114,8 @@ def entries_feed(project, *, archived: bool) -> dict:
                                        project=project.slug)
         entries = [e for e in data["entries"]
                    if bool(e["archived"]) == archived]
-        # Attribution anchor (§16): resolve each entry's
-        # plan_ref against the project's own plans corpus and
-        # serve the plan's disposition ready-made — the
-        # cleanup consumes plan_link.terminal, never a
-        # re-parse. One bundle census per feed build.
+        # Attribution anchor (§16): resolve each entry's plan_ref against the project's own plans corpus and serve the plan's
+        # disposition ready-made, the cleanup consumes plan_link.terminal, never a re-parse. One bundle census per feed build.
         if m.plans is not None and m.plans.is_dir() \
                 and any(e.get("plan_ref") for e in entries):
             bundles = bundle_parser.list_bundles(m.plans)
@@ -156,12 +125,9 @@ def entries_feed(project, *, archived: bool) -> dict:
                         bundle_parser.resolve_plan_link(
                             m.plans, e["plan_ref"],
                             bundles=bundles)
-        # Display hygiene: an absolute filesystem path
-        # stored as a plan_ref never reaches the client
-        # raw — the served display form is the path's
-        # basename (relative refs pass through unchanged).
-        # The stored value is untouched; resolution above
-        # already consumed the raw ref.
+        # Display hygiene: an absolute filesystem path stored as a plan_ref never reaches the client raw, the served display form
+        # is the path's basename (relative refs pass through unchanged). The stored value is untouched; resolution above already
+        # consumed the raw ref.
         for e in entries:
             ref = e.get("plan_ref")
             if ref and Path(ref).is_absolute():
@@ -189,10 +155,9 @@ def entries_feed(project, *, archived: bool) -> dict:
 
 def _attach_work_staleness(bundles,
                            threshold_days: int) -> list:
-    """Attach the lib/staleness work derivations in place:
-    `derived` on each bundle row, on its plan summary, and
-    on each of its todos (stale-work-warnings plan —
-    derived at read time, never stored)."""
+    """Attach the lib/staleness work derivations in place: `derived` on each bundle row, on its plan summary, and on each of
+    its todos (stale-work-warnings plan, derived at read time, never stored).
+    """
     for bundle in bundles:
         bundle["derived"] = staleness.bundle_staleness(
             bundle, threshold_days=threshold_days)
@@ -208,19 +173,10 @@ def _attach_work_staleness(bundles,
 
 
 def classification_feed(project) -> dict:
-    """GET /api/projects/<slug>/classification (harness
-    connector plan, Step 4): the todo/classification inputs
-    a venue-side consumer judges escalations against, as
-    ready state — backend-derived, never raw files for the
-    venue to parse. Per project: every todo across ACTIVE
-    bundles with its status and raw progress fields, the
-    opt-out derived explicitly, and the progress derivation
-    (lib/progress/report.py) for the armed set. The
-    armed-row half of "armed" (the attention row for the
-    todo) is the attention service's own state and stays
-    with the consumer, exactly as the home read joins the
-    two. (The scheduler-entry half is retired, Step 6.)
-    A project with no plans dir serves available False."""
+    """GET /api/projects/<slug>/classification (harness connector plan, Step 4): the todo/classification inputs a venue-side consumer judges escalations against, as ready state, backend-derived, never raw files for the venue to parse. Per project: every
+    todo across ACTIVE bundles with its status and raw progress fields, the opt-out derived explicitly, and the progress derivation (lib/progress/report.py) for the armed set. The armed-row half of "armed" (the attention row for the todo) is the
+    attention service's own state and stays with the consumer, exactly as the home read joins the two. (The scheduler-entry half is retired, Step 6.) A project with no plans dir serves available False.
+    """
     base = {"slug": project.slug, "name": project.name,
             "captured_at": now_iso()}
     m = project.manifest
@@ -252,10 +208,9 @@ def classification_feed(project) -> dict:
 
 
 def todos_feed(project, *, bundles=None) -> dict:
-    """The project's todos feed, fingerprint-cached (see
-    the cache note at the top of this module). A caller
-    passing a shared bundles parse (the board portion)
-    bypasses the cache and computes directly."""
+    """The project's todos feed, fingerprint-cached (see the cache note at the top of this module). A caller passing a shared
+    bundles parse (the board portion) bypasses the cache and computes directly.
+    """
     if bundles is not None:
         return _todos_feed_compute(project, bundles)
     fp = get_fingerprints().get(project.slug)
@@ -267,14 +222,10 @@ def todos_feed(project, *, bundles=None) -> dict:
 
 
 def _todos_feed_compute(project, bundles=None) -> dict:
-    """Todos read from bundle todo FILES (live-work spec
-    §3.7: file todos supersede the registry DB). The DB is
-    read ONLY as the §3.7 fallback — a project with DB
-    todos and no file todos shows its DB todos until they
-    are imported; the moment file todos exist they are the
-    source and the DB rows are not merged in. Invalid
-    front-matter todos stay in the list, flagged, and their
-    parser errors ride on the feed — never a silent skip."""
+    """Todos read from bundle todo FILES (live-work spec §3.7: file todos supersede the registry DB). The DB is read ONLY as the §3.7 fallback, a project with DB todos
+    and no file todos shows its DB todos until they are imported; the moment file todos exist they are the source and the DB rows are not merged in. Invalid
+    front-matter todos stay in the list, flagged, and their parser errors ride on the feed, never a silent skip.
+    """
     m = project.manifest
     base = {"slug": project.slug, "name": project.name,
             "degraded": False, "captured_at": now_iso(),
@@ -330,10 +281,9 @@ def _todos_feed_compute(project, bundles=None) -> dict:
 
 
 def plans_feed(project, *, bundles=None) -> dict:
-    """The project's plans feed, fingerprint-cached (see
-    the cache note at the top of this module). A caller
-    passing a shared bundles parse (the board portion)
-    bypasses the cache and computes directly."""
+    """The project's plans feed, fingerprint-cached (see the cache note at the top of this module). A caller passing a shared
+    bundles parse (the board portion) bypasses the cache and computes directly.
+    """
     if bundles is not None:
         return _plans_feed_compute(project, bundles)
     fp = get_fingerprints().get(project.slug)
@@ -370,28 +320,9 @@ def _plans_feed_compute(project, bundles=None) -> dict:
                          "plans": [], "bundles": []}, e)
 
 
-# ----------------------------------------------------------------
-# Plans feed bundle projection (heavy-feed batching
-# follow-up): the board-portion treatment
-# applied to the Plans section's own feed. A bundle's
-# todos ride the feed as CHECKLIST CARDS — the fields
-# the plan list and the reader's checklist strip render,
-# plus the served staleness derivation this feed is
-# contract for — never as full todo records: the raw
-# frontmatter
-# dict (`fields`) duplicates the parsed keys, and
-# `markdown` duplicates the whole todo file, so neither
-# rides. The todo body is rendered in exactly one
-# place, the Finished list's expander, so it rides only
-# on archived bundles' cards. Full todo records stay in
-# the Todos section feed; full plan records stay on the
-# plan detail route — the reader already loads its
-# document there. Plan summaries (and the feed's
-# standalone `plans` list) ride whole: they are small
-# and their questions are contract (plan-questions).
-# The projection copies — a caller-shared bundles list
-# (the board portion's) is never mutated.
-# ----------------------------------------------------------------
+# Plans feed bundle projection (heavy-feed batching follow-up): the board-portion treatment applied to the Plans section's own feed. A bundle's todos ride the feed as CHECKLIST CARDS, the fields the plan list and the reader's checklist strip render, plus the served staleness derivation this feed is contract for, never as
+# full todo records: the raw frontmatter dict (`fields`) duplicates the parsed keys, and `markdown` duplicates the whole todo file, so neither rides. The todo body is rendered in exactly one place, the Finished list's expander, so it rides only on archived bundles' cards. Full todo records stay in the Todos section feed;
+# full plan records stay on the plan detail route, the reader already loads its document there. Plan summaries (and the feed's standalone `plans` list) ride whole: they are small and their questions are contract (plan-questions). The projection copies, a caller-shared bundles list (the board portion's) is never mutated.
 
 _PLANS_TODO_KEYS = ("id", "title", "status", "valid",
                     "path", "bundle", "archived", "derived")
@@ -412,22 +343,9 @@ def _plans_bundle(bundle) -> dict:
     return out
 
 
-# ----------------------------------------------------------------
-# Board portions (heavy-feed batching): the board
-# screen is assembled client-side from ONE PORTION PER
-# PROJECT — the large-scale pattern of one API call per
-# portion instead of one monolith that re-derives every
-# project before its first byte. A portion carries CARD
-# PROJECTIONS (only the fields the board cards render;
-# bodies, raw markdown, and step lists stay in the section
-# feeds) and its DONE lanes are paginated: the response
-# carries the first page plus the lane totals, and further
-# pages ride the same endpoint via done_offset/done_limit.
-# Portions are fingerprint-cached per done-page (the
-# cache note at the top of this module), and one
-# project's degradation lands in its own portion's errors,
-# never in another portion's payload.
-# ----------------------------------------------------------------
+# Board portions (heavy-feed batching): the board screen is assembled client-side from ONE PORTION PER PROJECT, the large-scale pattern of one API call per portion instead of one monolith that re-derives every project before its first byte. A portion carries CARD
+# PROJECTIONS (only the fields the board cards render; bodies, raw markdown, and step lists stay in the section feeds) and its DONE lanes are paginated: the response carries the first page plus the lane totals, and further pages ride the same endpoint via
+# done_offset/done_limit. Portions are fingerprint-cached per done-page (the cache note at the top of this module), and one project's degradation lands in its own portion's errors, never in another portion's payload.
 
 _TODO_CARD_KEYS = ("id", "title", "status", "bundle",
                    "feature", "worktree", "path", "source",
@@ -460,27 +378,18 @@ def _page_arg(query, key, default):
 
 
 def _registry_state(project) -> str:
-    """The board cache's registry freshness signal: the
-    portion's review queue derives from the registry, NOT
-    from the .plans corpus the fingerprint covers, so a
-    registry write (a review, a status ruling — through
-    the viewer or the wb CLI) must move the board cache's
-    freshness signal or the queue would serve stale
-    indefinitely. The token itself is lib's (the store's
-    file layout is the registry module's private
-    business)."""
+    """The board cache's registry freshness signal: the portion's review queue derives from the registry, NOT from the .plans corpus the fingerprint covers, so a
+    registry write (a review, a status ruling, through the viewer or the wb CLI) must move the board cache's freshness signal or the queue would serve stale
+    indefinitely. The token itself is lib's (the store's file layout is the registry module's private business).
+    """
     return reg.registry_state_token(project.manifest.registry)
 
 
 def board_project_feed(project, query=None) -> dict:
-    """One project's board portion, fingerprint-cached
-    per normalized done-page (see the cache note at the
-    top of this module): the cache key carries the page
-    because the payload's done lanes are sliced by it,
-    plus the registry state (see _registry_state): a
-    registry write changes the key, so the next read
-    computes fresh on the request path rather than
-    serving the pre-review queue stale."""
+    """One project's board portion, fingerprint-cached per normalized done-page (see the cache note at the top of this module): the cache key carries the
+    page because the payload's done lanes are sliced by it, plus the registry state (see _registry_state): a registry write changes the key, so the next
+    read computes fresh on the request path rather than serving the pre-review queue stale.
+    """
     query = query or {}
     offset = max(0, _page_arg(query, "done_offset", 0))
     limit = _page_arg(query, "done_limit",
@@ -502,11 +411,8 @@ def _board_project_feed_compute(project, offset,
     errors = []
     lanes = {"todo": [], "doing": [], "blocked": [],
              "done": []}
-    # One bundle parse per portion, shared by the todos
-    # and plans feeds below (each used to parse the same
-    # tree for itself). A parse failure leaves shared
-    # None: each feed then re-derives — and degrades —
-    # exactly as it did before the dedupe.
+    # One bundle parse per portion, shared by the todos and plans feeds below (each used to parse the same tree for itself). A
+    # parse failure leaves shared None: each feed then re-derives, and degrades, exactly as it did before the dedupe.
     shared = None
     m = project.manifest
     if m.plans is not None and m.plans.is_dir():
@@ -565,25 +471,9 @@ def _board_project_feed_compute(project, offset,
     }
 
 
-# ----------------------------------------------------------------
-# Home feed cache (the repos-feed idiom, repos_feed.py):
-# the home derivation walks every swept project —
-# registry counts, plan summaries, git state — and
-# costs seconds (under load, tens of seconds), so it
-# is computed at most once per TTL window (repos_ttl_s,
-# the client's poll cadence), served stale past it
-# while one background thread refreshes, and only a
-# never-filled cache computes on the request path
-# (single-flighted). Writes that change what the feed
-# derives (registry curation, a guarded repo save)
-# invalidate — and the generation counter keeps a
-# payload computed across an invalidation from being
-# stored. The combined sweep fingerprint is a second,
-# external-write invalidation source: the payload also
-# records the fingerprint it was computed under, and a
-# read that finds it moved serves stale and refreshes
-# exactly as a TTL expiry does.
-# ----------------------------------------------------------------
+# Home feed cache (the repos-feed idiom, repos_feed.py): the home derivation walks every swept project, registry counts, plan summaries, git state, and costs seconds (under load, tens of seconds), so it is computed at most once per TTL window (repos_ttl_s, the client's poll cadence), served stale past
+# it while one background thread refreshes, and only a never-filled cache computes on the request path (single-flighted). Writes that change what the feed derives (registry curation, a guarded repo save) invalidate, and the generation counter keeps a payload computed across an invalidation from being
+# stored. The combined sweep fingerprint is a second, external-write invalidation source: the payload also records the fingerprint it was computed under, and a read that finds it moved serves stale and refreshes exactly as a TTL expiry does.
 
 _home_cache = {"at": 0.0, "result": None, "fp": None}
 _home_state_lock = threading.Lock()
@@ -647,14 +537,10 @@ def _home_kick_refresh() -> None:
 
 
 def home_feed() -> dict:
-    """GET /api/home: the cached home payload (see the
-    cache note above); captured_at is when the payload
-    was computed, not when it was served. Fresh means
-    BOTH inside the TTL and computed under the current
-    combined fingerprint (cache-refresh plan):
-    any project's corpus moving makes the payload stale
-    on the next read, however much TTL remains — it still
-    serves stale while the refresh runs behind it."""
+    """GET /api/home: the cached home payload (see the cache note above); captured_at is when the payload was computed, not when it was served. Fresh means
+    BOTH inside the TTL and computed under the current combined fingerprint (cache-refresh plan): any project's corpus moving makes the payload stale on the
+    next read, however much TTL remains, it still serves stale while the refresh runs behind it.
+    """
     cached = _home_cache["result"]
     if cached is not None:
         if time.monotonic() - _home_cache["at"] \
@@ -679,10 +565,9 @@ def home_feed() -> dict:
 
 
 def worktrees_feed(project) -> dict:
-    """GET /api/projects/<slug>/worktrees (repo-home §6):
-    the project's worktrees, derived read-only, each with
-    its active-plan resolution attached (§17 — resolved in
-    lib from that worktree's own .plans/)."""
+    """GET /api/projects/<slug>/worktrees (repo-home §6): the project's worktrees, derived read-only, each with its active-plan
+    resolution attached (§17, resolved in lib from that worktree's own .plans/).
+    """
     result = wt_mod.list_worktrees(
         project.root, plans_dir=project.manifest.plans,
         stale_days=CFG["worktree_stale_days"])
@@ -698,13 +583,10 @@ def worktrees_feed(project) -> dict:
 
 
 def diff_feed(project, query: dict) -> dict:
-    """GET /api/projects/<slug>/diff (repo-home §18.5,
-    B2): the anchored diff, structured by lib/diffs — this
-    layer only translates query params. `?peek=<path>`
-    answers the §18.4 peek for one untracked/ignored file
-    in the anchored worktree instead. Unanchored or
-    unknown requests are honest 4xx (DiffError carries
-    the status)."""
+    """GET /api/projects/<slug>/diff (repo-home §18.5, B2): the anchored diff, structured by lib/diffs, this layer only
+    translates query params. `?peek=<path>` answers the §18.4 peek for one untracked/ignored file in the anchored worktree
+    instead. Unanchored or unknown requests are honest 4xx (DiffError carries the status).
+    """
     plans_dir = project.manifest.plans
     try:
         if query.get("peek"):

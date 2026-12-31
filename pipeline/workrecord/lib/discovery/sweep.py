@@ -1,56 +1,6 @@
-"""The discovery sweep: walk the configured roots, find
-projects by their manifests.
-
-Mechanics (context/architecture.md): a directory containing
-the manifest file at its top level IS a project — record it
-and never descend into it. Pruned names are never entered.
-Depth is bounded under each root. No watcher: the sweep runs
-when called (server start, explicit rescan, CLI invocation)
-and callers may cache briefly.
-
-A manifest that fails to parse does not kill the sweep: it is
-reported in `errors` so the failure is visible (the /health
-habit — answer "why doesn't it see my repo?" from data).
-another workspace repo carries no manifest and is therefore invisible —
-excluded by design, not by a special case here.
-
-Project identity is the REPO, not the directory (repo-home
-§19 fallout): a linked git worktree carries the same tracked
-manifest as its main checkout, so directory-keyed discovery
-registered one repo twice under one slug and broke slug-keyed
-navigation. Candidates are therefore canonicalized by repo
-identity — the resolved git common dir for a checkout root —
-and each identity registers at most one project: the main
-checkout's. A linked worktree never registers separately; it
-stays visible through the main checkout's worktree
-derivations (lib/derived/worktrees.py). If only linked worktrees of
-a repo are discovered (the main checkout sits outside the
-sweep roots), the project still registers ONCE, rooted at
-the main checkout, whose manifest is loaded from disk; if
-the main checkout carries no manifest there, the identity
-registers nothing — never a duplicate, never a phantom.
-Non-git manifest dirs and manifests in a repo subdirectory
-(not a checkout root) keep the historical behavior: the
-directory itself is the project — unless a git checkout
-claims the same slug in the same sweep (the export
-exclusion below).
-
-Registration hygiene rules ride on top (export
-exclusion included): scratch never registers —
-a candidate under a temp root, or under a scratch-marked
-component (dot-directory, tmp / scratch name) below its
-sweep root, is pruned from the walk, so test fixtures
-living in scratch trees inside the workspace never appear
-as live projects; slugs are unique — standalone clones
-declaring the same slug fold into one project (the most
-recently active root wins, the folded roots ride as
-`also_at`), because slug-keyed navigation cannot address
-two peers; and a checkout outranks a directory copy of
-itself — a slug claimed by a git identity excludes
-directory-identity claimants of that slug entirely (an
-export copy never registers and never rides as
-`also_at`), while a directory-identity project still
-registers for any slug no checkout claims.
+"""The discovery sweep: walk the configured roots, find projects by their manifests. Mechanics (context/architecture.md): a directory containing the manifest file at its top level IS a project; record it and never descend into it. Pruned names are never entered. Depth is bounded under each root. No watcher: the sweep runs when called (server start, explicit rescan, CLI invocation) and callers may cache briefly. A manifest that fails to parse does not kill the sweep: it is reported in `errors` so the failure is visible (the /health habit, answer "why doesn't it see my repo?" from data). Another workspace repo carries no manifest and is therefore invisible, excluded by design, not by a special case here.
+Project identity is the REPO, not the directory (repo-home §19 fallout): a linked git worktree carries the same tracked manifest as its main checkout, so directory-keyed discovery registered one repo twice under one slug and broke slug-keyed navigation. Candidates are therefore canonicalized by repo identity, the resolved git common dir for a checkout root, and each identity registers at most one project: the main checkout's. A linked worktree never registers separately; it stays visible through the main checkout's worktree derivations (lib/derived/worktrees.py). If only linked worktrees of a repo are discovered (the main checkout sits outside the sweep roots), the project still registers ONCE, rooted at the main checkout, whose manifest is loaded from disk; if the main checkout carries no manifest there, the identity registers nothing, never a duplicate, never a phantom. Non-git manifest dirs and manifests in a repo subdirectory (not a checkout root) keep the historical behavior: the directory itself is the project, unless a git checkout claims the same slug in the same sweep (the export exclusion below).
+Registration hygiene rules ride on top (export exclusion included): scratch never registers, a candidate under a temp root, or under a scratch-marked component (dot-directory, tmp / scratch name) below its sweep root, is pruned from the walk, so test fixtures living in scratch trees inside the workspace never appear as live projects; slugs are unique, standalone clones declaring the same slug fold into one project (the most recently active root wins, the folded roots ride as `also_at`), because slug-keyed navigation cannot address two peers; and a checkout outranks a directory copy of itself, a slug claimed by a git identity excludes directory-identity claimants of that slug entirely (an export copy never registers and never rides as `also_at`), while a directory-identity project still registers for any slug no checkout claims.
 """
 
 import os
@@ -69,18 +19,7 @@ env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 def _is_scratch(here: Path, root: Path) -> bool:
-    """True when a walked directory is scratch relative
-    to its sweep root: carrying a scratch mark
-    (dot-directory, tmp / scratch name) in any component
-    BELOW the root, or sitting under a temp root BELOW
-    the root. Containment is judged root-relative on
-    purpose: a temp root that CONTAINS the sweep root
-    (a test suite sweeping its own fixture workspace
-    inside the system temp) convicts nothing — the
-    fixtures are that sweep's whole world — while a
-    temp root nested inside a live root (this box's
-    disk-backed gate scratch under the workspace) is
-    scratch inside it."""
+    """True when a walked directory is scratch relative to its sweep root: carrying a scratch mark (dot-directory, tmp / scratch name) in any component BELOW the root, or sitting under a temp root BELOW the root. Containment is judged root-relative on purpose: a temp root that CONTAINS the sweep root (a test suite sweeping its own fixture workspace inside the system temp) convicts nothing, the fixtures are that sweep's whole world, while a temp root nested inside a live root (this box's disk-backed gate scratch under the workspace) is scratch inside it."""
     try:
         rel = here.relative_to(root)
     except ValueError:
@@ -94,13 +33,7 @@ def _is_scratch(here: Path, root: Path) -> bool:
 
 _GIT_ENV = {**env.mapping(), "GIT_OPTIONAL_LOCKS": "0"}
 
-# "agents" rides with the rest: the runtime's per-agent
-# state forest under the workspace root (one UUID directory
-# per spawned agent, thousands and growing) can never hold
-# a workbench project, and walking it cost ~18k of ~21.7k
-# visited dirs in the default sweep — a 63.7 s replica
-# walk, and `wb progress` timing out on the real one.
-# Kept in step with server/config.py's "sweep_prune".
+# "agents" rides with the rest: the runtime's per-agent state forest under the workspace root (one UUID directory per spawned agent, thousands and growing) can never hold a workbench project, and walking it cost ~18k of ~21.7k visited dirs in the default sweep, a 63.7 s replica walk, and `wb progress` timing out on the real one. Kept in step with server/config.py's "sweep_prune".
 DEFAULT_PRUNE = (".git", ".venv", ".venv311", "node_modules",
                  "__pycache__", "var", ".artifacts", "agents")
 
@@ -108,10 +41,7 @@ DEFAULT_PRUNE = (".git", ".venv", ".venv311", "node_modules",
 @dataclass
 class Project:
     manifest: Manifest
-    # Roots folded into this project by the slug fold
-    # (standalone copies declaring the same slug): served
-    # on the home row so the fold is visible, never a
-    # second peer registration.
+    # Roots folded into this project by the slug fold (standalone copies declaring the same slug): served on the home row so the fold is visible, never a second peer registration.
     also_at: list = field(default_factory=list)
 
     @property
@@ -127,10 +57,7 @@ class Project:
         return self.manifest.root
 
     def sections(self) -> dict:
-        """Which viewer sections this project can feed.
-        Sections degrade independently: a missing DB file is
-        not an error, it is an absent section (the DB is
-        created by `wb init` / first `wb add`)."""
+        """Which viewer sections this project can feed. Sections degrade independently: a missing DB file is not an error, it is an absent section (the DB is created by `wb init` / first `wb add`)."""
         m = self.manifest
         return {
             "entries": m.registry is not None and m.registry.is_file(),
@@ -164,30 +91,13 @@ class SweepResult:
         }
 
 
-# Aggregate wall-clock budget for ONE sweep's git calls
-# (wedge fix): the per-call timeout bounds a
-# single child, but under a storage stall every call burns
-# its full timeout in sequence — three identity calls per
-# candidate times every candidate — and the sweep that
-# should take seconds runs for minutes while every caller
-# queues behind it (the capture: the sweep's
-# git child parked in select, the whole server behind the
-# compute lock). The healthy full sweep is ~1–3 s; the
-# budget sits an order above it. When it is exhausted,
-# remaining identity resolution degrades to directory
-# identity (the _git None path) instead of queueing.
+# Aggregate wall-clock budget for ONE sweep's git calls (wedge fix): the per-call timeout bounds a single child, but under a storage stall every call burns its full timeout in sequence, three identity calls per candidate times every candidate, and the sweep that should take seconds runs for minutes while every caller queues behind it (the capture: the sweep's git child parked in select, the whole server behind the compute lock).
+# The healthy full sweep is ~1-3 s; the budget sits an order above it. When it is exhausted, remaining identity resolution degrades to directory identity (the _git None path) instead of queueing.
 GIT_BUDGET_S = 20.0
 
 
 def _git(root, *args, deadline=None) -> str | None:
-    """One read-only git call (same posture as lib/worktrees:
-    GIT_OPTIONAL_LOCKS=0, nothing writes). None on any
-    failure — a non-git directory is a normal sweep input,
-    never an error. With a deadline (the sweep's aggregate
-    git budget), an exhausted budget returns None without
-    spawning, and the per-call timeout shrinks to whatever
-    budget remains, so one sweep's git work is bounded in
-    aggregate, not just per call."""
+    """One read-only git call (same posture as lib/worktrees: GIT_OPTIONAL_LOCKS=0, nothing writes). None on any failure; a non-git directory is a normal sweep input, never an error. With a deadline (the sweep's aggregate git budget), an exhausted budget returns None without spawning, and the per-call timeout shrinks to whatever budget remains, so one sweep's git work is bounded in aggregate, not just per call."""
     timeout = 5.0
     if deadline is not None:
         remaining = deadline - time.monotonic()
@@ -207,16 +117,7 @@ def _git(root, *args, deadline=None) -> str | None:
 
 
 def _repo_identity(root: Path, deadline=None):
-    """(common_dir, is_main) if `root` is the top level of a
-    git checkout, else None. The common dir is the repo's
-    identity: a linked worktree's resolves back to the main
-    checkout's .git, while its own git dir sits under
-    .git/worktrees/<name> — so git_dir == common_dir exactly
-    for the main checkout. A manifest dir that is merely
-    INSIDE a repo (show-toplevel != root) returns None and
-    keeps directory identity. An exhausted sweep budget
-    (deadline) lands on the same None: identity degrades to
-    the directory for this sweep only."""
+    """(common_dir, is_main) if `root` is the top level of a git checkout, else None. The common dir is the repo's identity: a linked worktree's resolves back to the main checkout's .git, while its own git dir sits under .git/worktrees/<name>, so git_dir == common_dir exactly for the main checkout. A manifest dir that is merely INSIDE a repo (show-toplevel != root) returns None and keeps directory identity. An exhausted sweep budget (deadline) lands on the same None: identity degrades to the directory for this sweep only."""
     top = _git(root, "rev-parse", "--show-toplevel",
                deadline=deadline)
     gitdir = _git(root, "rev-parse", "--absolute-git-dir",
@@ -249,11 +150,7 @@ def _main_checkout_root(root: Path, deadline=None) -> Path | None:
 
 def _canonicalize(candidates, manifest_name: str,
                   result: SweepResult, deadline=None) -> None:
-    """Collapse discovered manifests to one project per repo
-    identity (see module docstring). The main checkout's
-    manifest wins wherever it was discovered; worktree-only
-    identities fall back to loading the main checkout's
-    manifest from disk."""
+    """Collapse discovered manifests to one project per repo identity (see module docstring). The main checkout's manifest wins wherever it was discovered; worktree-only identities fall back to loading the main checkout's manifest from disk."""
     seen_roots = set()
     groups: dict = {}
     order: list = []
@@ -304,14 +201,7 @@ def _canonicalize(candidates, manifest_name: str,
             project = Project(manifest)
             result.projects.append(project)
             git_slugs.add(project.slug)
-    # Export exclusion: a directory-identity project whose
-    # slug a git identity claims in this same sweep is a
-    # copy of that checkout (an export tree carries the
-    # tracked manifest but is not the project) — drop it
-    # outright, before the fold, so it never registers and
-    # never rides on the checkout's `also_at`.
-    # Directory-identity projects whose slug no checkout
-    # claims are untouched.
+    # Export exclusion: a directory-identity project whose slug a git identity claims in this same sweep is a copy of that checkout (an export tree carries the tracked manifest but is not the project); drop it outright, before the fold, so it never registers and never rides on the checkout's `also_at`. Directory-identity projects whose slug no checkout claims are untouched.
     if dir_projects and git_slugs:
         excluded = {id(p) for p in dir_projects
                     if p.slug in git_slugs}
@@ -323,10 +213,7 @@ def _canonicalize(candidates, manifest_name: str,
 
 
 def _root_activity(root: Path) -> float:
-    """A root's last-activity stamp for the slug fold:
-    the newest of the manifest's mtime and the root's
-    .git mtime (clone and commit activity both land
-    there). 0.0 when nothing stats."""
+    """A root's last-activity stamp for the slug fold: the newest of the manifest's mtime and the root's .git mtime (clone and commit activity both land there). 0.0 when nothing stats."""
     newest = 0.0
     for path in (root / "workbench.yaml", root / ".git"):
         try:
@@ -337,41 +224,14 @@ def _root_activity(root: Path) -> float:
 
 
 def _carries_registry(project) -> bool:
-    """Whether a root carries its project's data of
-    record: the manifest declares a registry and the
-    registry file exists there. A fresh clone carries
-    the tracked manifest but no registry (it is local
-    working state, never tracked) until the project is
-    initialized in that copy."""
+    """Whether a root carries its project's data of record: the manifest declares a registry and the registry file exists there. A fresh clone carries the tracked manifest but no registry (it is local working state, never tracked) until the project is initialized in that copy."""
     registry = project.manifest.registry
     return registry is not None and Path(registry).is_file()
 
 
 def _fold_duplicate_slugs(result: SweepResult) -> None:
-    """One project per slug. Canonicalization keys on
-    repo identity, so standalone clones of one project
-    (each its own repo, each carrying a copy of the
-    tracked manifest) still register once per clone
-    under the same slug — and slug-keyed navigation
-    lands on whichever the enumeration met first. Fold
-    them: one root's project survives, and the folded
-    roots ride on it as `also_at` — visible, never
-    silent, never a second peer. The fold never deletes
-    anything; a copy's removal is its owning work's
-    act.
-
-    The survivor is the most recently active root
-    AMONG THE ROOTS THAT CARRY THE PROJECT'S REGISTRY —
-    a data-less copy never outranks the copy holding
-    the data of record. Activity alone elected a fresh
-    working clone over the main checkout:
-    the clone's live .git made it the winner while its
-    registry did not exist, so the project's entries
-    served as uninitialized and its doctor findings
-    flapped with the election as work alternated
-    between the trees. Activity still orders roots of
-    equal data standing (two initialized copies, or a
-    project with no registry anywhere)."""
+    """One project per slug. Canonicalization keys on repo identity, so standalone clones of one project (each its own repo, each carrying a copy of the tracked manifest) still register once per clone under the same slug, and slug-keyed navigation lands on whichever the enumeration met first. Fold them: one root's project survives, and the folded roots ride on it as `also_at`, visible, never silent, never a second peer. The fold never deletes anything; a copy's removal is its owning work's act.
+    The survivor is the most recently active root AMONG THE ROOTS THAT CARRY THE PROJECT'S REGISTRY: a data-less copy never outranks the copy holding the data of record. Activity alone elected a fresh working clone over the main checkout: the clone's live .git made it the winner while its registry did not exist, so the project's entries served as uninitialized and its doctor findings flapped with the election as work alternated between the trees. Activity still orders roots of equal data standing (two initialized copies, or a project with no registry anywhere)."""
     by_slug: dict = {}
     for project in result.projects:
         by_slug.setdefault(project.slug, []).append(project)
@@ -413,11 +273,7 @@ def sweep(roots, manifest_name: str = "workbench.yaml",
             here = Path(dirpath)
             depth = len(here.parts) - base
             if here != root and _is_scratch(here, root):
-                # Scratch trees inside a swept root
-                # (fixture checkouts under temp roots,
-                # hidden or tmp/scratch-named trees)
-                # never register: the walk prunes the
-                # whole subtree without descending.
+                # Scratch trees inside a swept root (fixture checkouts under temp roots, hidden or tmp/scratch-named trees) never register: the walk prunes the whole subtree without descending.
                 dirnames[:] = []
                 continue
             if manifest_name in filenames:

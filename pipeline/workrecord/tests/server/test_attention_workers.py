@@ -1,33 +1,6 @@
-"""B2 gate tests: the folded attention workers.
-
-server/attention_workers carries the sensing system's
-two supervised passes re-homed onto the B1 store
-(lib/attention): measure_pass (the capacity collector's
-pass, attention/capacity._capacity_pass) and digest_pass
-(the digest assembly pass, attention/server._digest_pass).
-Parity construction: one fixture state, built with the
-legacy writers over the attstore skeleton (production
-shapes, no live state file), is run both ways — the
-:8797 way (the legacy passes over a MemoryStore) and the
-workbench way (the B1 migration into a temp store + the
-new workers) — and the landed rows are diffed.
-
-Both digest passes and the folded measure pass run at
-one pinned now. The legacy capacity pass takes no now —
-it stamps its own wall clock — so goal_snapshot and
-digest_wb_snapshot, the two landed snapshots carrying
-the pass's own stamp, diff modulo their `at` stamps and
-exact in every measured field; every other snapshot
-diffs exact.
-
-Isolation: the supervision registry and the workbench
-goals file are env-pointed at temp files written by the
-driver, the panel and workbench URLs point at a dead
-port, the run records are fakes in a temp dir, and no
-live file is copied. The proof runs in a fresh
-interpreter (the test_attention_api form): the server
-package reads its config at import, so the fixture
-config must be installed before the import.
+"""B2 gate tests: the folded attention workers. server/attention_workers carries the sensing system's two supervised passes re-homed onto the B1 store (lib/attention): measure_pass (the capacity collector's pass, attention/capacity._capacity_pass) and digest_pass (the digest assembly pass, attention/server._digest_pass). Parity construction: one fixture state, built with the legacy writers over the attstore skeleton (production shapes, no live state file), is run both ways, the :8797 way (the legacy passes over a MemoryStore) and the workbench way (the B1 migration into a temp store plus the new workers), and the landed rows are diffed.
+Both digest passes and the folded measure pass run at one pinned now. The legacy capacity pass takes no now (it stamps its own wall clock), so goal_snapshot and digest_wb_snapshot, the two landed snapshots carrying the pass's own stamp, diff modulo their `at` stamps and exact in every measured field; every other snapshot diffs exact.
+Isolation: the supervision registry and the workbench goals file are env-pointed at temp files written by the driver, the panel and workbench URLs point at a dead port, the run records are fakes in a temp dir, and no live file is copied. The proof runs in a fresh interpreter (the test_attention_api form): the server package reads its config at import, so the fixture config must be installed before the import.
 """
 
 import json

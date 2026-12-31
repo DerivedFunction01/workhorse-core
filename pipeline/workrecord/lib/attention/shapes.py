@@ -1,12 +1,6 @@
 """Attention shapes and kv: single-row snapshots.
-
-One slice of lib/attention: the shapestore idiom inside
-the same DB - put_shape/get_shape for digest_assembly,
-presence, and every measure snapshot (one row per name,
-replaced per pass), owner_actions (append-only audit),
-and the kv table for the small dict/scalar keys.
-Payloads ride as JSON bytes; a bytes payload is stored
-verbatim and returned unparsed as payload_bytes only.
+One slice of lib/attention: the shapestore idiom inside the same DB, put_shape/get_shape for digest_assembly, presence, and every measure snapshot (one row per name, replaced per pass), owner_actions (append-only audit), and the kv table for the small dict/scalar keys.
+Payloads ride as JSON bytes; a bytes payload is stored verbatim and returned unparsed as payload_bytes only.
 """
 import json
 from pathlib import Path

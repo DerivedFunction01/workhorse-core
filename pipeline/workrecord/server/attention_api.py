@@ -1,62 +1,7 @@
-"""Attention API: the folded registry/freshness surface.
-
-One slice of the companion server (attention-system fold
-plan B2/B3): the handler registry + freshness API and
-the digest/glance reads, re-homed from the :8797
-attention service to the workbench, serving the same
-payload forms the :8797 service serves today:
-
-- GET  /api/v1/registries
-- GET  /api/v1/glance
-- GET  /api/v1/digest
-- GET  /api/v1/handlers/{handle}
-- POST /api/v1/presence                    {mode, expires_at, expectation}
-- POST /api/v1/presence-window             {windows: [{start, end}]}
-- POST /api/v1/handlers                    {handle, label, thread_id}
-- POST /api/v1/handlers/{handle}/freshness {verdict, binding_state,
-  bound_chat, seat_chat, last_evidence, declaration_age_days, cause}
-
-All store access goes through lib/attention — this
-module holds no SQL (the one-mutation-path rule, SPEC
-§1.1). Payload construction delegates to the attention
-read-model builders and the registry/freshness writers
-over a state view assembled from the store, so the
-served forms are the :8797 forms by construction; the
-writers' validation (the freshness vocabulary refusal
-included) is theirs, and their typed refusals cross
-this seam as ApiError with the status and field errors
-intact.
-
-The store itself never decodes on read (census B1):
-records ride as ISO strings. The builders, like the
-:8797 service's in-memory state, do datetime arithmetic
-over the record-level parts, so the assembled view
-restores datetimes there with the attstore load
-heuristic, replicated here at the serve seam only.
-Shape payloads are the exception: they round-trip in
-their stored JSON-native form, because the measure
-collectors build fresh snapshots from JSON sources
-and compare them against the stored ones — a decoded
-datetime on the stored side reads as change on every
-pass. Stamps nested inside a snapshot are the
-builders' own to parse (the _as_dt / _presence_expiry
-discipline, which takes both forms), with one
-convicted exception: the capacity snapshot's own
-top-level `at`, which its writer stamps as a datetime
-(`"at": now`) and build_staffing subtracts from `now`
-unparsed, exactly as the legacy in-memory state
-carried it — assemble_state restores that one field
-(see _SHAPE_AT_KEYS). Every other shape field keeps
-the stored form: the digest workbench snapshot's `at`
-included, since its own writer stamps the ISO string,
-and the goal snapshot's nested declaration stamps,
-which the goals collector compares against the goals
-file's strings.
-
-Mount point: server/serving.py build_mount registers
-ROUTES beside the message routes (the reply/body seam
-there); the route handlers below take plain values, so
-the table is also directly callable in tests.
+"""Attention API: the folded registry/freshness surface. One slice of the companion server (attention-system fold plan B2/B3): the handler registry + freshness API and the digest/glance reads, re-homed from the :8797 attention service to the workbench, serving the same payload forms the :8797 service serves today: GET /api/v1/registries; GET /api/v1/glance; GET /api/v1/digest; GET /api/v1/handlers/{handle}; POST /api/v1/presence {mode, expires_at, expectation}; POST /api/v1/presence-window {windows: [{start, end}]}; POST /api/v1/handlers {handle, label, thread_id}; POST /api/v1/handlers/{handle}/freshness {verdict, binding_state, bound_chat, seat_chat, last_evidence, declaration_age_days, cause}.
+All store access goes through lib/attention, this module holds no SQL (the one-mutation-path rule, SPEC §1.1). Payload construction delegates to the attention read-model builders and the registry/freshness writers over a state view assembled from the store, so the served forms are the :8797 forms by construction; the writers' validation (the freshness vocabulary refusal included) is theirs, and their typed refusals cross this seam as ApiError with the status and field errors intact.
+The store itself never decodes on read (census B1): records ride as ISO strings. The builders, like the :8797 service's in-memory state, do datetime arithmetic over the record-level parts, so the assembled view restores datetimes there with the attstore load heuristic, replicated here at the serve seam only. Shape payloads are the exception: they round-trip in their stored JSON-native form, because the measure collectors build fresh snapshots from JSON sources and compare them against the stored ones, so a decoded datetime on the stored side reads as change on every pass. Stamps nested inside a snapshot are the builders' own to parse (the _as_dt / _presence_expiry discipline, which takes both forms), with one convicted exception: the capacity snapshot's own top-level at, which its writer stamps as a datetime ('at': now) and build_staffing subtracts from now unparsed, exactly as the legacy in-memory state carried it; assemble_state restores that one field (see _SHAPE_AT_KEYS). Every other shape field keeps the stored form: the digest workbench snapshot's at included, since its own writer stamps the ISO string, and the goal snapshot's nested declaration stamps, which the goals collector compares against the goals file's strings.
+Mount point: server/serving.py build_mount registers ROUTES beside the message routes (the reply/body seam there); the route handlers below take plain values, so the table is also directly callable in tests.
 """
 
 from datetime import datetime
@@ -140,26 +85,16 @@ def _jsonable(value):
     return value
 
 
-# Shape payloads whose top-level `at` the assembly
-# restores as a datetime (see the module docstring):
-# the census of shape consumers found exactly one
-# field a builder treats as a datetime unparsed —
-# build_staffing's subtraction over the capacity
-# snapshot's `at`, the one flat snapshot whose writer
-# stamps a datetime object. The other flat snapshot,
-# digest_wb_snapshot, stamps its `at` as an ISO string
-# by construction and is read through _as_dt, so it is
-# deliberately not named here; the per-slug snapshots
-# carry no top-level `at` at all.
+# Shape payloads whose top-level `at` the assembly restores as a datetime (see the module docstring): the census of shape consumers found exactly one field a builder treats as a datetime unparsed,
+# build_staffing's subtraction over the capacity snapshot's `at`, the one flat snapshot whose writer stamps a datetime object. The other flat snapshot, digest_wb_snapshot, stamps its `at` as an ISO
+# string by construction and is read through _as_dt, so it is deliberately not named here; the per-slug snapshots carry no top-level `at` at all.
 _SHAPE_AT_KEYS = ("capacity_snapshot",)
 
 
 def _decode_shape_at(state: dict, name: str) -> None:
-    """Restore one shape payload's top-level `at` stamp
-    as a datetime, in place, when it carries the stored
-    ISO-string form. Any other payload — no `at`, a
-    non-string `at`, an unparseable one — is left in
-    its stored form."""
+    """Restore one shape payload's top-level `at` stamp as a datetime, in place, when it carries the stored ISO-string form.
+    Any other payload, no `at`, a non-string `at`, an unparseable one, is left in its stored form.
+    """
     payload = state.get(name)
     if not isinstance(payload, dict):
         return
@@ -172,12 +107,10 @@ def _decode_shape_at(state: dict, name: str) -> None:
 
 
 def assemble_state(db_path) -> dict:
-    """The state view the builders read, assembled from
-    the store in parts — handlers, freshness, status,
-    catalogs, programs, items (live and archived; the
-    builders filter), shapes, kv, and the owner-action
-    audit. Sends are excluded per plan A2: the view
-    carries the empty list the builders expect."""
+    """The state view the builders read, assembled from the store in parts, handlers, freshness, status, catalogs, programs,
+    items (live and archived; the builders filter), shapes, kv, and the owner-action audit. Sends are excluded per plan A2:
+    the view carries the empty list the builders expect.
+    """
     state = _state_defaults()
     state["handlers"] = att.list_handlers(db_path)
     state["handler_freshness"] = att.list_handler_freshness(db_path)
@@ -200,10 +133,8 @@ def assemble_state(db_path) -> dict:
         if row is not None:
             state[name] = row["payload"]
             if name == "presence":
-                # The declaration instant: the read
-                # model's schedule evaluation prices a
-                # no-expiry declaration from the store's
-                # own stamp for the record.
+                # The declaration instant: the read model's schedule evaluation prices a no-expiry declaration from the store's own stamp
+                # for the record.
                 state["presence_declared_at"] = row["stored_at"]
     # The presence window (the owner's instance data:
     # wall times + zone) rides beside the shapes; absent
@@ -216,10 +147,8 @@ def assemble_state(db_path) -> dict:
         if value is not None:
             state[key] = value
     state["sends"] = []
-    # The decode covers the record-level parts only;
-    # the shape payloads loaded above keep their stored
-    # JSON-native form (see the module docstring), apart
-    # from the one convicted stamp field, restored here.
+    # The decode covers the record-level parts only; the shape payloads loaded above keep their stored JSON-native form (see
+    # the module docstring), apart from the one convicted stamp field, restored here.
     shapes = {name: state.pop(name) for name in att.SHAPE_KEYS if name in state}
     state = _decode(state)
     state.update(shapes)
@@ -229,10 +158,9 @@ def assemble_state(db_path) -> dict:
 
 
 def _push_facts(state, now):
-    """The push facts the read routes serve: the digest
-    assembly's stored derivation when one has landed,
-    derived live only before the first assembly — the
-    :8797 digest route's own fallback discipline."""
+    """The push facts the read routes serve: the digest assembly's stored derivation when one has landed, derived live only
+    before the first assembly, the :8797 digest route's own fallback discipline.
+    """
     stored = (state.get("digest_assembly") or {}).get("push_facts")
     if stored is not None:
         return stored
@@ -248,10 +176,9 @@ def _api_error(exc: AppError) -> ApiError:
 
 
 def _now(now):
-    """A given instant, else the current one — from the
-    workrecord lib's homed now helper (lib.util now_iso,
-    the date family's 'now' home), parsed back to a
-    datetime for the builders."""
+    """A given instant, else the current one, from the workrecord lib's homed now helper (lib.util now_iso, the date family's
+    'now' home), parsed back to a datetime for the builders.
+    """
     return now if now is not None else util.parse_iso(util.now_iso())
 
 
@@ -275,10 +202,9 @@ def glance(db_path=None, *, now=None, settings=None) -> dict:
 
 
 def digest(db_path=None, *, now=None, settings=None) -> dict:
-    """GET /api/v1/digest: the stored digest_assembly
-    shape's payload when one has landed; before the
-    first assembly, built live by the same builder the
-    :8797 route falls back to."""
+    """GET /api/v1/digest: the stored digest_assembly shape's payload when one has landed; before the first assembly, built
+    live by the same builder the :8797 route falls back to.
+    """
     state = assemble_state(db_path or ATTN_DB)
     record = state.get("digest_assembly") or {}
     if record.get("payload"):
@@ -307,15 +233,10 @@ def handler_detail(handle, db_path=None, *, now=None, settings=None) -> dict:
 
 
 def set_presence(payload, db_path=None, *, now=None):
-    """POST /api/v1/presence {mode, expires_at,
-    expectation}: the owner's presence declaration, in
-    the :8797 route's form (200 with the served presence
-    view). The fold's route table carried the presence
-    reads and never this write, so no UI surface could
-    move the state — the seam (the attention writer over
-    the assembled state, the shape store under it)
-    existed; this is its mount. Validation refusals
-    cross as ApiError with the field errors intact."""
+    """POST /api/v1/presence {mode, expires_at, expectation}: the owner's presence declaration, in the :8797 route's form (200 with the served presence view). The fold's
+    route table carried the presence reads and never this write, so no UI surface could move the state, the seam (the attention writer over the assembled state, the shape
+    store under it) existed; this is its mount. Validation refusals cross as ApiError with the field errors intact.
+    """
     db_path = db_path or ATTN_DB
     now = _now(now)
     state = assemble_state(db_path)
@@ -329,13 +250,10 @@ def set_presence(payload, db_path=None, *, now=None):
 
 
 def set_presence_window(payload, db_path=None, *, now=None):
-    """POST /api/v1/presence-window {windows}: the
-    schedule write (the Settings editor's save) — the
-    away windows list stored as the presence_window
-    record, its zone riding through untouched (200 with
-    the served presence view, whose window face is the
-    stored schedule). Validation refusals cross as
-    ApiError with the field errors intact."""
+    """POST /api/v1/presence-window {windows}: the schedule write (the Settings editor's save), the away windows list stored as
+    the presence_window record, its zone riding through untouched (200 with the served presence view, whose window face is
+    the stored schedule). Validation refusals cross as ApiError with the field errors intact.
+    """
     db_path = db_path or ATTN_DB
     now = _now(now)
     state = assemble_state(db_path)
@@ -362,13 +280,10 @@ def register_handler(payload, db_path=None):
 
 
 def record_freshness(handle, payload, db_path=None, *, now=None):
-    """POST /api/v1/handlers/{handle}/freshness: the
-    composed verdict record, validated against the
-    served freshness registry's vocabularies (a verdict,
-    binding state, or cause outside it refuses, as does
-    retired-with-cause carrying no cause), stored
-    verbatim with last_reconcile_at stamped here. 201
-    with the :8797 acknowledgement form."""
+    """POST /api/v1/handlers/{handle}/freshness: the composed verdict record, validated against the served freshness registry's
+    vocabularies (a verdict, binding state, or cause outside it refuses, as does retired-with-cause carrying no cause),
+    stored verbatim with last_reconcile_at stamped here. 201 with the :8797 acknowledgement form.
+    """
     db_path = db_path or ATTN_DB
     now = _now(now)
     state = assemble_state(db_path)
@@ -382,14 +297,10 @@ def record_freshness(handle, payload, db_path=None, *, now=None):
 
 
 def agent_item_post(payload, db_path=None, *, now=None):
-    """POST /api/v1/agent/items: the agent item intake
-    the attention CLI posts to — the fold's own posting
-    seam (lib posting.post_item: the ingest's payload
-    form and handle + source_ref dedupe, unchanged),
-    stored in this serve's store. 201 with the stored
-    item. The route's absence after the client was
-    repointed at this serve left every CLI post at a
-    404; the seam existed, the mount did not."""
+    """POST /api/v1/agent/items: the agent item intake the attention CLI posts to, the fold's own posting seam (lib posting.post_item:
+    the ingest's payload form and handle + source_ref dedupe, unchanged), stored in this serve's store. 201 with the stored item. The
+    route's absence after the client was repointed at this serve left every CLI post at a 404; the seam existed, the mount did not.
+    """
     db_path = db_path or ATTN_DB
     try:
         item = att.post_item(db_path, payload, _now(now))
@@ -399,10 +310,9 @@ def agent_item_post(payload, db_path=None, *, now=None):
 
 
 def agent_item_resolve(item_id, payload, db_path=None):
-    """POST /api/v1/agent/items/{item_id}/resolve: mark
-    one item done through the same posting seam. 200
-    with the stored item; an item the store does not
-    hold answers 404."""
+    """POST /api/v1/agent/items/{item_id}/resolve: mark one item done through the same posting seam. 200 with the stored item;
+    an item the store does not hold answers 404.
+    """
     db_path = db_path or ATTN_DB
     if not att.resolve_item(db_path, item_id):
         raise ApiError(404, "No such item.")
@@ -428,22 +338,10 @@ ROUTES = (
 
 
 def mount(router, *, reply, body):
-    """Register the fold's routes on the workbench
-    router — the route list of record is ROUTES above.
-    Handlers take the request alone, except the payload
-    writes, which take the decoded body (and the
-    freshness write its path handle).
-
-    The handed-in reply is wrapped once, here: every
-    route's payload crosses _jsonable at this single
-    point before the shell serializes it. The builders'
-    payloads carry the datetimes assemble_state restores
-    (a catalog row's `at` stamp is the registries
-    specimen), and the shell's serializer is plain JSON
-    — a route answering unnormalized 500s on the wire
-    while its in-process form looks sound. No route can
-    skip the normalization, because no route touches
-    the raw reply."""
+    """Register the fold's routes on the workbench router, the route list of record is ROUTES above. Handlers take the request alone, except the payload writes, which take the decoded body (and the freshness write its path handle). The handed-in reply is
+    wrapped once, here: every route's payload crosses _jsonable at this single point before the shell serializes it. The builders' payloads carry the datetimes assemble_state restores (a catalog row's `at` stamp is the registries specimen), and the
+    shell's serializer is plain JSON, a route answering unnormalized 500s on the wire while its in-process form looks sound. No route can skip the normalization, because no route touches the raw reply.
+    """
 
     def serve_reply(status, payload):
         return reply(status, _jsonable(payload))

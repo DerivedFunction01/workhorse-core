@@ -1,17 +1,7 @@
-"""Projects feed: the unified project index and the
-Code facet's addressing (SPEC §21).
-
-The consolidation's server half: the index joins the
-manifest sweep with the census summaries through
-lib/derived/projects (the one identity derivation),
-and the Code routes resolve a canonical project id +
-an optional checkout (a census id of the project —
-its main checkout by default, or one of its linked
-worktrees) to the census record the repos derivations
-read. The derivations themselves stay in
-evaluation.repos / lib.writes.files / evaluation
-.datasets, exactly as the retired /api/repos family
-called them; only the addressing changed.
+"""Projects feed: the unified project index and the Code facet's addressing (SPEC §21). The consolidation's server half: the index joins the manifest sweep with the census summaries
+through lib/derived/projects (the one identity derivation), and the Code routes resolve a canonical project id + an optional checkout (a census id of the project, its main
+checkout by default, or one of its linked worktrees) to the census record the repos derivations read. The derivations themselves stay in evaluation.repos / lib.writes.files /
+evaluation .datasets, exactly as the retired /api/repos family called them; only the addressing changed.
 """
 
 import threading
@@ -26,10 +16,9 @@ from .common import CFG, ApiError, get_sweep  # noqa: E402
 
 
 def _scratch_roots() -> list:
-    """The resolved scratch roots the index excludes
-    (config repos_detail_scratch_roots — the same
-    configuration the retired detail scope read, now
-    applied at the index)."""
+    """The resolved scratch roots the index excludes (config repos_detail_scratch_roots, the same configuration the retired
+    detail scope read, now applied at the index).
+    """
     base = Path(CFG["workspace_root"])
     resolved = []
     for entry in CFG.get("repos_detail_scratch_roots") or []:
@@ -41,13 +30,10 @@ def _scratch_roots() -> list:
 
 
 def projects_index_feed() -> dict:
-    """GET /api/projects-index: every canonical project
-    once — adopted and repository-only — with its
-    checkouts, code summary, and tracking record, plus
-    the header exposure totals and the scratch
-    exclusion count. Built over the repos feed's
-    cached census payload, so the git fan-out is the
-    census's own, never a second one."""
+    """GET /api/projects-index: every canonical project once, adopted and repository-only, with its checkouts, code summary,
+    and tracking record, plus the header exposure totals and the scratch exclusion count. Built over the repos feed's cached
+    census payload, so the git fan-out is the census's own, never a second one.
+    """
     sweep = get_sweep()
     repos = repos_feed.repos_feed()
     registry = repo_state_mod.load_registry(
@@ -65,15 +51,10 @@ _root_map_lock = threading.Lock()
 
 
 def _main_id_by_root(census) -> dict:
-    """resolved root string -> main census record id,
-    built lazily per census state (keyed by the census
-    cache's stored timestamp, the _id_map memo's key
-    discipline): resolve_checkout used to Path-resolve
-    every census record's root on every call to find
-    the one main checkout under a swept project's
-    root; the map resolves each root once per census.
-    First record wins, in census order — the same
-    record the per-call loop's break settled on."""
+    """resolved root string -> main census record id, built lazily per census state (keyed by the census cache's stored timestamp, the _id_map memo's key discipline):
+    resolve_checkout used to Path-resolve every census record's root on every call to find the one main checkout under a swept project's root; the map resolves each
+    root once per census. First record wins, in census order, the same record the per-call loop's break settled on.
+    """
     at = repos_feed._census_cache["at"]
     with _root_map_lock:
         if _root_map_cache["map"] is not None \
@@ -90,17 +71,10 @@ def _main_id_by_root(census) -> dict:
 
 
 def resolve_checkout(project_id: str, checkout_id=None):
-    """Resolve (project_id, checkout) to the census
-    record the Code derivations read.
-
-    project_id is the canonical id: a manifest slug, or
-    a repository-only project's main census id. The
-    checkout defaults to the project's main checkout;
-    an explicit checkout must be the main or one of
-    its linked worktrees — anything else is a 400, an
-    unknown project a 404. Returns (record, main_id,
-    checkouts) where checkouts is the project's
-    [{id, root, is_worktree}] list, main first."""
+    """Resolve (project_id, checkout) to the census record the Code derivations read. project_id is the canonical id: a manifest slug, or a repository-only project's main census id.
+    The checkout defaults to the project's main checkout; an explicit checkout must be the main or one of its linked worktrees, anything else is a 400, an unknown project a 404.
+    Returns (record, main_id, checkouts) where checkouts is the project's [{id, root, is_worktree}] list, main first.
+    """
     census = repos_feed._census_cached()
     sweep = get_sweep()
     id_map = projects_mod.identity_map(

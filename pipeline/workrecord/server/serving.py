@@ -1,27 +1,7 @@
-"""The workbench viewer's serving shell, on the platform
-serving core (pipeline/platform/serving.py) — the one
-serving implementation for the whole mega app (owner
-ruling).
-
-This module is the shell the OI-3 unit template's run.py
-shape always pointed at: the single-instance lock, the
-stack-dump watchdog, bind-before-warm, the route table,
-and the message-maintenance loops. The feed and mutation
-logic lives in the sibling modules (feeds, repos_feed,
-messages_api, actions); the wire, the reply framing, and
-the containment are the core's.
-
-Startup order is the pinned server's (wedge fix):
-lock, watchdog, maintenance, bind — and only
-then the warm-up, on its own thread, so a storage stall
-during warm-up can never park the process before it
-answers. In the one-process form (the repo-root run.py),
-the maintenance loops ride as supervised workers beside
-the listeners: the core's supervisor owns their threads,
-and a loop fault surfaces instead of dying silently on a
-daemon thread. The passes themselves keep their own
-containment (they never raise), exactly as the pinned
-server ran them.
+"""The workbench viewer's serving shell, on the platform serving core (pipeline/platform/serving.py), the one serving implementation for the whole mega app (owner ruling). This module is the shell the OI-3 unit template's run.py shape always pointed at: the single-instance lock, the stack-dump
+watchdog, bind-before-warm, the route table, and the message-maintenance loops. The feed and mutation logic lives in the sibling modules (feeds, repos_feed, messages_api, actions); the wire, the reply framing, and the containment are the core's. Startup order is the pinned server's (wedge
+fix): lock, watchdog, maintenance, bind, and only then the warm-up, on its own thread, so a storage stall during warm-up can never park the process before it answers. In the one-process form (the repo-root run.py), the maintenance loops ride as supervised workers beside the listeners: the
+core's supervisor owns their threads, and a loop fault surfaces instead of dying silently on a daemon thread. The passes themselves keep their own containment (they never raise), exactly as the pinned server ran them.
 """
 
 import fcntl
@@ -127,18 +107,10 @@ def acquire_lock():
 
 
 def _warm_feeds() -> None:
-    """Fill the cached derivations (the sweep, the
-    repos census, home, and the assembled feeds
-    document) once at startup, off the request path
-    (the pinned server's docstring stands: binding
-    first costs a cold first request only — the feeds
-    document's assembly is the expensive one, so its
-    cold compute belongs here, not on the first
-    GET /api/feeds). When build_mount primed the
-    document cache from the persisted document, this
-    pass's build_feeds() serves the prime and the
-    reassembly runs on the cache's refresh thread
-    instead."""
+    """Fill the cached derivations (the sweep, the repos census, home, and the assembled feeds document) once at startup, off the request path (the pinned server's docstring stands: binding first
+    costs a cold first request only, the feeds document's assembly is the expensive one, so its cold compute belongs here, not on the first GET /api/feeds). When build_mount primed the document
+    cache from the persisted document, this pass's build_feeds() serves the prime and the reassembly runs on the cache's refresh thread instead.
+    """
     get_sweep()
     repos_feed()
     projects_index_feed()
@@ -167,16 +139,12 @@ def _notify_worker(stop):
 # ----------------------------------------------------------------
 
 def build_mount():
-    """Build this surface's mount and its supervised
-    workers; returns (mount, workers, host, port). Takes
-    the single-instance lock and starts the watchdog —
-    call once per process."""
+    """Build this surface's mount and its supervised workers; returns (mount, workers, host, port). Takes the single-instance
+    lock and starts the watchdog, call once per process.
+    """
     acquire_lock()
-    # stackdump-contract: v1 — the in-process watchdog
-    # supervises the sweep computation (get_sweep, the
-    # fill the health route reports on by peek), started
-    # before the bind so even a stall during warm-up is
-    # captured.
+    # stackdump-contract: v1, the in-process watchdog supervises the sweep computation (get_sweep, the fill the health route
+    # reports on by peek), started before the bind so even a stall during warm-up is captured.
     stackdump_mod.start_stackdump(
         lambda: get_sweep(), cfgmod.stackdump_path(CFG),
         server_name="workbench-viewer", cfg=CFG)
@@ -235,10 +203,8 @@ def build_mount():
 
     # -- the byte route -----------------------------------
     def raw(request):
-        # GET /raw/<slug>/entries/<id>/<path...> — an
-        # entry's file bytes served as a document (SPEC
-        # §7): the one route outside /api, answered in
-        # bytes, with plain-text errors.
+        # GET /raw/<slug>/entries/<id>/<path...>, an entry's file bytes served as a document (SPEC §7): the one route outside
+        # /api, answered in bytes, with plain-text errors.
         parts = request.parts
         if len(parts) < 5:
             raise ApiError(
@@ -267,16 +233,9 @@ def build_mount():
 
     # -- plain reads ---------------------------------------
     def health(request):
-        # The sweep serves by peek, never by compute:
-        # health is the route that must answer while
-        # everything else is still filling (a cold
-        # start's first sweep can take a minute, and
-        # get_sweep computes that fill on the caller's
-        # thread), so it reports the cache's warmth as
-        # data — sweep_warm, with zero counts while
-        # cold — and never queues behind the fill
-        # (the coupling ruling's health
-        # discipline, carried inside this process).
+        # The sweep serves by peek, never by compute: health is the route that must answer while everything else is still filling (a cold start's first sweep can take a
+        # minute, and get_sweep computes that fill on the caller's thread), so it reports the cache's warmth as data, sweep_warm, with zero counts while cold, and never
+        # queues behind the fill (the coupling ruling's health discipline, carried inside this process).
         result = peek_sweep()
         projects = len(result.projects) \
             if result is not None else 0
@@ -305,29 +264,9 @@ def build_mount():
         })
 
     def feeds_document(request):
-        # GET /api/feeds — the whole feeds document over
-        # HTTP: exactly what assemble.build_feeds builds
-        # (every route family's payload, from the same
-        # builders the routes serve). The serving shell's
-        # original topology injected this document as
-        # __WORKBENCH_FEEDS__; the published app's
-        # integration entry fetches it here and injects
-        # the same global before the app mounts, so both
-        # forms run the live adapter over the one shape.
-        # The body serves from assemble's document
-        # store: the serialized bytes the last assembly
-        # (or the startup prime) stored, returned
-        # verbatim through the core's Reply — the same
-        # raw-bytes seam the /raw route uses — with no
-        # serialization and no recompute on the request
-        # path. The read's one freshness act is the
-        # lazy kick: past the document's TTL it spawns
-        # the one background reassembly and still
-        # serves the stored bytes (assemble's
-        # kick_document_refresh). Only an empty store
-        # (a cold start whose warm-up has not landed
-        # yet) falls back to building on the request
-        # path, as the route always did.
+        # GET /api/feeds, the whole feeds document over HTTP: exactly what assemble.build_feeds builds (every route family's payload, from the same builders the routes serve). The serving shell's original topology injected this document as __WORKBENCH_FEEDS__; the published app's integration entry fetches it here and injects the same global
+        # before the app mounts, so both forms run the live adapter over the one shape. The body serves from assemble's document store: the serialized bytes the last assembly (or the startup prime) stored, returned verbatim through the core's Reply, the same raw-bytes seam the /raw route uses, with no serialization and no recompute on the
+        # request path. The read's one freshness act is the lazy kick: past the document's TTL it spawns the one background reassembly and still serves the stored bytes (assemble's kick_document_refresh). Only an empty store (a cold start whose warm-up has not landed yet) falls back to building on the request path, as the route always did.
         payload = feeds_payload_bytes()
         if payload is not None:
             kick_document_refresh()
@@ -337,13 +276,9 @@ def build_mount():
         return reply(200, build_feeds())
 
     def code_dispatch(request):
-        # The Code facet routes (SPEC §21): the project
-        # id itself may contain slashes (a repository-only
-        # project's census id), so the tail dispatches on
-        # its final segment, as the retired repos dispatch
-        # did. ?checkout=<census id> selects a linked
-        # worktree checkout; the default is the main
-        # checkout.
+        # The Code facet routes (SPEC §21): the project id itself may contain slashes (a repository-only project's census id), so
+        # the tail dispatches on its final segment, as the retired repos dispatch did. ?checkout=<census id> selects a linked
+        # worktree checkout; the default is the main checkout.
         parts = request.parts
         last = parts[-1]
         checkout = request.query.get("checkout") or None
@@ -689,54 +624,34 @@ def build_mount():
           lambda request: reply(200, goal_status(
               request.params["slug"], body(request))))
 
-    # -- attention (fold plan B3): the :8797 registry /
-    # freshness forms, served from the workbench
-    # attention store via server/attention_api (its
-    # ROUTES table is the route list of record).
+    # -- attention (fold plan B3): the :8797 registry / freshness forms, served from the workbench attention store via
+    # server/attention_api (its ROUTES table is the route list of record).
     attention_api.mount(r, reply=reply, body=body)
 
-    # -- work register (work-register plan S1):
-    # the register store's endpoint surface via
-    # server/register_api (its ROUTES table is the
-    # route list of record; its mount autoinits the
-    # store, plan §2.5).
+    # -- work register (work-register plan S1): the register store's endpoint surface via server/register_api (its ROUTES
+    # table is the route list of record; its mount autoinits the store, plan §2.5).
     register_api.mount(r, reply=reply, body=body)
 
-    # Prime the feeds document cache from the last
-    # persisted assembly BEFORE any warm-up: the first
-    # /api/feeds read then serves the persisted document
-    # through the cache's stale path, with a reassembly
-    # running behind it, instead of waiting on the cold
-    # assembly. No persisted document (or a corrupt one)
-    # primes nothing; the warm-up's cold compute stands.
+    # Prime the feeds document cache from the last persisted assembly BEFORE any warm-up: the first /api/feeds read then
+    # serves the persisted document through the cache's stale path, with a reassembly running behind it, instead of waiting on
+    # the cold assembly. No persisted document (or a corrupt one) primes nothing; the warm-up's cold compute stands.
     prime_document_cache()
-    # The census primes beside it, from the same
-    # shapes database: the warm-up's repos pass and
-    # the first per-repo resolve serve the persisted
-    # census through its stale path instead of paying
-    # the cold walk, and the refresh behind them may
-    # confirm it by the stat probe without re-walking
-    # (repos_feed's persistence note).
+    # The census primes beside it, from the same shapes database: the warm-up's repos pass and the first per-repo resolve
+    # serve the persisted census through its stale path instead of paying the cold walk, and the refresh behind them may
+    # confirm it by the stat probe without re-walking (repos_feed's persistence note).
     prime_census_cache()
 
-    # Bind BEFORE any warm-up: the cached derivations fill
-    # on this thread, off the request path. No freshness
-    # keeper starts here (the lazy restore):
-    # the document and census refresh on reads past
-    # their TTLs, kicked from the read paths themselves,
-    # so an unread serve does no discovery or assembly
-    # work at all.
+    # Bind BEFORE any warm-up: the cached derivations fill on this thread, off the request path. No freshness keeper starts
+    # here (the lazy restore): the document and census refresh on reads past their TTLs, kicked from the read paths
+    # themselves, so an unread serve does no discovery or assembly work at all.
     threading.Thread(target=_warm_feeds, name="workbench-warm",
                      daemon=True).start()
     workers = {"workbench-cleanup": _cleanup_worker}
     targets = cfgmod.notify_targets(CFG)
     if targets["webhook"] or targets["command"]:
         workers["workbench-notify"] = _notify_worker
-    # Attention (fold plan B2): the folded sensing
-    # system's supervised workers — the measure loop
-    # on its legacy capacity cadence and the digest
-    # loop in its save-epoch form, over the attention
-    # store at attention_store_path (attention_api's
+    # Attention (fold plan B2): the folded sensing system's supervised workers, the measure loop on its legacy capacity
+    # cadence and the digest loop in its save-epoch form, over the attention store at attention_store_path (attention_api's
     # ATTN_DB, the store the routes above serve).
     workers.update(attention_workers.workers())
     return mount, workers, CFG["host"], CFG["port"]

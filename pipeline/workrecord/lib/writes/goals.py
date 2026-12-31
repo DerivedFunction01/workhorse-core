@@ -1,80 +1,7 @@
-"""Goal records — contract 11's store, writer, and ping.
-
-A goal is a record plus its ping: this module is the
-record's one home in the pipeline. The work-record service
-owns the store (a single JSON file of goal records, every
-save riding the unified writer through lib.util's write
-seam — contract 15's stage-verify-rename protocol, so a
-denied or torn write leaves the prior store byte-identical).
-The workspace a goal shows the world (its GOAL.md, files/,
-hidden_files/) is a projection of the record, never its
-source; the binding migration of live goal state into this
-store is the cutover's business, not this module's.
-
-The record (stored form, one per goal):
-
-    slug             the goal's identity (kebab-case)
-    project          the swept project the goal belongs to
-    title            display title
-    short_objective  optional one-clause objective for
-                     condensed rows; absent, never invented
-    contract         the contract block, a FIELD of the
-                     record: objective / complete_when /
-                     blocked_only_when / continuation —
-                     all four non-empty at the writer (the
-                     bundle-contract gate's rule: an
-                     incomplete contract does not arm)
-    ping             {cadence_minutes, armed} — the record's
-                     own reminder; its scheduler entry is a
-                     projection of this block (see below)
-    posts            status posts in contract 03's wire
-                     form, oldest first, each stamped
-                     posted_at by this writer
-    created_at / updated_at
-
-Linkage is by reference only: the record names its project,
-and its posts carry contract 03 refs (plan + todo_ids) —
-bundles and todos themselves stay in their own stores
-(WR4: two stores stay two).
-
-The writer rules (contract 11 + its amendment):
-
-- A post asserting a blocked state (BLOCKED-OWNER /
-  BLOCKED-HARD) must carry its basis_citation (the owner's
-  message reference: thread + time); without it the post
-  is refused here, at the writer — it is not a renderable
-  state anywhere downstream. The verifying party's stamp
-  (verification: by + at) is applied by this writer when
-  the poster did not supply one, exactly as the amendment
-  places it: the citation is the poster's, the stamp is
-  the verifier's.
-- A terminal post (DONE / CLOSED — contract 06's terminal
-  flags) clears the sticky owner_waiting declaration and
-  retires the ping for good: the entry is deleted in the
-  same writer call, and a retired ping refuses re-arm.
-- Status codes are contract 06's closed set; anything
-  outside it is refused, never stored.
-
-The ping: on create (armed) and on every arm/disarm or
-cadence change, the record arms its own scheduler entry
-through the same writer path the progress schedules use
-(lib/progress/schedule.py's jobs-dir seam): one YAML file
-in the pipeline scheduling registry, contract 14's form,
-owner: goal:<slug>, running `wb goal-check <slug>` — a
-fixed command whose exit code is the whole verdict (0 on
-track / retired / gone, 3 stalled, the stall line as
-output). The entry carries no machine source stamp: that
-form names a todo, and a goal record has none to name —
-the goal-owned entries the registry already carries are
-the precedent (owner names the goal; the record is the
-truth; the entry is its projection, deleted by the same
-writer call that retires the ping). A sync failure never
-fails the record write it rides: the outcome rides the
-mutation's result, and reconciliation is a re-sync.
-
-The verdict mirrors the todo derivation (lib/progress):
-activity is the record's latest post (or its creation);
-two missed intervals at the record's cadence is a stall.
+"""Goal records: contract 11's store, writer, and ping. The store is a single JSON file of goal records, every save riding lib.util's write seam (contract 15's stage-verify-rename: a denied or torn write leaves the prior store byte-identical); the workspace a goal shows (GOAL.md, files/, hidden_files/) is a projection of the record, never its source. Record fields: slug (kebab-case identity), project, title, short_objective (optional; absent, never invented), contract
+{objective, complete_when, blocked_only_when, continuation, all four non-empty at the writer or the contract does not arm}, ping {cadence_minutes, armed}, posts (contract 03 wire form, oldest first, each stamped posted_at here), created_at, updated_at. Linkage is by reference only: posts carry contract 03 refs (plan plus todo_ids); bundles and todos stay in their own stores. A post asserting BLOCKED-OWNER or BLOCKED-HARD must carry its basis_citation (the owner's message
+reference: thread plus time) or it is refused here; this writer applies the verifying party's stamp (verification: by plus at) when the poster supplied none. A terminal post (DONE or CLOSED, contract 06 flags) clears the sticky owner_waiting declaration and retires the ping for good in the same call, and a retired ping refuses re-arm; status codes outside contract 06's closed set are refused. The ping arms its scheduler entry on create and on every arm, disarm, or cadence
+change, through lib/progress/schedule.py's jobs-dir seam: one YAML entry, contract 14's form, owner goal:<slug>, running `wb goal-check <slug>`, whose exit code is the whole verdict (0 on track, retired, or gone; 3 stalled, the stall line as output); the entry carries no machine source stamp. A sync failure never fails the record write; reconciliation is a re-sync. Activity is the latest post or creation, and two missed cadence intervals is a stall.
 """
 
 import json
@@ -246,12 +173,9 @@ def _validate_post(post, *, verified_by, now):
 # ----------------------------------------------------------------
 
 class GoalStore:
-    """The goal-record store over one JSON file. Reads
-    are fail-closed: a file that does not parse, or parses
-    to the wrong shape, raises GoalError rather than
-    serving a partial truth (the registry store's rule).
-    A missing file is an empty store — the honest absence
-    every fresh deployment starts from."""
+    """The goal-record store over one JSON file. Reads are fail-closed: a file that does not parse, or parses to the wrong shape, raises GoalError rather than serving
+    a partial truth (the registry store's rule). A missing file is an empty store - the honest absence every fresh deployment starts from.
+    """
 
     def __init__(self, path=None):
         self.path = Path(path) if path is not None \
@@ -305,12 +229,9 @@ class GoalStore:
         util_mod.write_text(self.path, text)
 
     def _mutate(self, slug, change, *, sync=True):
-        """Load, apply `change(record)` to the named
-        record, save, then bring the record's ping entry
-        in line with its post-write state. The entry sync
-        mirrors the progress schedules' posture: it never
-        fails the record write — its outcome rides the
-        returned dict as `ping_sync`."""
+        """Load, apply `change(record)` to the named record, save, then bring the record's ping entry in line with its post-write state. The entry sync mirrors the
+        progress schedules' posture: it never fails the record write - its outcome rides the returned dict as `ping_sync`.
+        """
         records = self._load()
         for record in records:
             if record.get("slug") == slug:
@@ -327,10 +248,9 @@ class GoalStore:
     def create(self, slug, project, title, contract, *,
                cadence_minutes=DEFAULT_CADENCE_MINUTES,
                armed=True, short_objective=None, now=None):
-        """Create a goal record and (when armed) arm its
-        ping in the same call: the record arms its own
-        schedule, as contract 11 places it. Returns the
-        mutation outcome ({record, ping_sync})."""
+        """Create a goal record and (when armed) arm its ping in the same call: the record arms its own schedule, as contract 11 places it. Returns the mutation outcome
+        ({record, ping_sync}).
+        """
         if not isinstance(slug, str) \
                 or not _SLUG_RE.match(slug):
             raise GoalError(
@@ -370,10 +290,9 @@ class GoalStore:
 
     def update_record(self, slug, *, title=None,
                       short_objective=None, contract=None):
-        """Field updates to the record itself (the ping
-        and posts have their own verbs). A contract given
-        here is validated whole — the four fields land
-        together or not at all."""
+        """Field updates to the record itself (the ping and posts have their own verbs). A contract given here is validated whole - the four fields land together or not at
+        all.
+        """
         def change(record):
             if title is not None:
                 record["title"] = _require_text(
@@ -389,10 +308,9 @@ class GoalStore:
 
     def post_status(self, slug, post, *,
                     verified_by=DEFAULT_VERIFIER, now=None):
-        """Append a status post under the writer rules.
-        A terminal post retires the ping in the same call
-        (the entry sync below deletes it): the record's
-        lifecycle and its schedule never diverge."""
+        """Append a status post under the writer rules. A terminal post retires the ping in the same call (the entry sync below deletes it): the record's lifecycle and its
+        schedule never diverge.
+        """
         stamp = now or util_mod.now_iso()
         normalized = _validate_post(
             post, verified_by=verified_by, now=stamp)
@@ -406,10 +324,8 @@ class GoalStore:
 
     def set_ping(self, slug, armed, *,
                  cadence_minutes=None):
-        """Arm or disarm the record's ping. Arming a
-        record whose latest post is terminal is refused:
-        a closed goal's ping is retired for good, never
-        re-armed by a toggle."""
+        """Arm or disarm the record's ping. Arming a record whose latest post is terminal is refused: a closed goal's ping is retired for good, never re-armed by a toggle.
+        """
         def change(record):
             if armed:
                 posts = record.get("posts") or []
@@ -477,10 +393,9 @@ def _ws_relative(path):
 
 
 def _live_jobs_dir():
-    """The live registry dir on THIS machine, from this
-    module's own location (the progress schedules' rule):
-    a seam-redirected workspace's jobs dir never compares
-    equal to it."""
+    """The live registry dir on THIS machine, from this module's own location (the progress schedules' rule): a seam-redirected workspace's jobs dir never compares
+    equal to it.
+    """
     return (REPO_ROOT.parent / "scheduling"
             / "jobs").resolve()
 
@@ -497,12 +412,9 @@ def _title_text(raw: str) -> str:
 
 
 def render_entry(record, repo_rel: str) -> str:
-    """One registry entry in the scheduler's strict YAML
-    subset (contract 14), rendered from the record. The
-    owner field names the goal; there is no machine
-    source stamp — that form names a todo, and the
-    record's writer and lifecycle are stated in the
-    classification and self-removal text instead."""
+    """One registry entry in the scheduler's strict YAML subset (contract 14), rendered from the record. The owner field names the goal; there is no machine source
+    stamp - that form names a todo, and the record's writer and lifecycle are stated in the classification and self-removal text instead.
+    """
     slug = record["slug"]
     eid = entry_id(slug)
     title = (f"Goal ping - "
@@ -537,11 +449,9 @@ def render_entry(record, repo_rel: str) -> str:
 
 
 def sync_goal_entry(store, record) -> dict:
-    """Bring one record's scheduler entry in line with
-    its ping state, through the progress schedules' jobs
-    dir seam. Never raises: the record is the truth and
-    the entry is derived state, so a sync failure rides
-    the result (the progress schedules' posture)."""
+    """Bring one record's scheduler entry in line with its ping state, through the progress schedules' jobs dir seam. Never raises: the record is the truth and the
+    entry is derived state, so a sync failure rides the result (the progress schedules' posture).
+    """
     try:
         return _sync_goal_entry(store, record)
     except Exception as e:  # noqa: BLE001 - rides the result
@@ -558,12 +468,8 @@ def _sync_goal_entry(store, record) -> dict:
     path = directory / f"{eid}.yaml"
     live = Path(directory).resolve() == _live_jobs_dir()
     if live and util_mod.under_temp_root(store.path):
-        # The leak this guards (the progress schedules'
-        # own): a fixture store arming into the LIVE
-        # registry leaves an entry whose store dies with
-        # the fixture. Fixture registries take fixture
-        # pings; the live registry takes only live-store
-        # records.
+        # The leak this guards (the progress schedules' own): a fixture store arming into the LIVE registry leaves an entry whose store dies with the fixture. Fixture
+        # registries take fixture pings; the live registry takes only live-store records.
         return {"action": "skipped",
                 "reason": "scratch store, live jobs dir"}
     if record["ping"].get("armed"):
@@ -589,12 +495,9 @@ def _sync_goal_entry(store, record) -> dict:
 # ----------------------------------------------------------------
 
 def last_activity(record):
-    """The record's activity instant: its latest post,
-    else its creation. (The deeper measure — the record's
-    bundles' checkpoint activity — is the evaluator's
-    business over contract 03's feeds; the ping's own
-    verdict reads the record, as the todo's reads its
-    file.)"""
+    """The record's activity instant: its latest post, else its creation. (The deeper measure - the record's bundles' checkpoint activity - is the evaluator's business
+    over contract 03's feeds; the ping's own verdict reads the record, as the todo's reads its file.)
+    """
     posts = record.get("posts") or []
     if posts:
         return util_mod.parse_instant(posts[-1].get("posted_at"))
@@ -602,11 +505,9 @@ def last_activity(record):
 
 
 def check_goal(store, slug, *, now=None):
-    """The goal ping's verdict: (exit_code, line). Exit 0
-    — on track, retired, or not found (a missing record
-    means an orphaned entry; pinging about it every
-    cadence would only spam). Exit 3 — stalled, with the
-    stall line the scheduler's failure report carries."""
+    """The goal ping's verdict: (exit_code, line). Exit 0 - on track, retired, or not found (a missing record means an orphaned entry; pinging about it every cadence
+    would only spam). Exit 3 - stalled, with the stall line the scheduler's failure report carries.
+    """
     record = store.get(slug)
     if record is None:
         return 0, (f"{slug}: not found — entry orphaned "
@@ -640,12 +541,9 @@ def check_goal(store, slug, *, now=None):
 # ----------------------------------------------------------------
 
 def serve_record(record) -> dict:
-    """One record in the shape the workbench app's
-    adapter consumes: the contract block camel-cased,
-    the ping carrying its entry id, the latest post in
-    contract 03's wire form with its postedAt stamp.
-    Served derivations are consumed as served — nothing
-    here re-derives what the record states."""
+    """One record in the shape the workbench app's adapter consumes: the contract block camel-cased, the ping carrying its entry id, the latest post in contract 03's
+    wire form with its postedAt stamp. Served derivations are consumed as served - nothing here re-derives what the record states.
+    """
     posts = record.get("posts") or []
     last = None
     if posts:

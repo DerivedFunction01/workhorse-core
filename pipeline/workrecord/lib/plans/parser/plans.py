@@ -1,12 +1,5 @@
-"""Plan parsing: the document builder and file access.
-
-One slice of lib/plans/parser (see the package
-docstring): parse_plan (the partition of source lines
-into header + sections with every structured view
-derived from it), the losslessness reconstruction, and
-the file-level access — list/load — plus apply_answers,
-the sentinel-answer composition.
-"""
+"""Plan parsing: the document builder and file access; one slice of lib/plans/parser (see the package docstring).
+parse_plan (the partition of source lines into header plus sections with every structured view derived from it), the losslessness reconstruction, and the file-level access (list/load), plus apply_answers, the sentinel-answer composition."""
 
 import hashlib
 import re
@@ -24,11 +17,8 @@ from .questions import _extract_questions
 
 def parse_plan(text: str, *, path: str = "") -> dict:
     lines = text.split("\n")
-    # Partition: header (everything before the first section
-    # heading) + sections. Every line lands exactly once, in
-    # order. The title H1 belongs to the header when it is the
-    # file's first non-blank line (the corpus shape); any
-    # later level<=2 heading opens a section.
+    # Partition: header (everything before the first section heading) plus sections; every line lands exactly once, in order.
+    # The title H1 belongs to the header when it is the file's first non-blank line (the corpus shape); any later level<=2 heading opens a section.
     first_content = next(
         (i for i, ln in enumerate(lines) if ln.strip()), None)
     header_lines = []
@@ -78,9 +68,7 @@ def parse_plan(text: str, *, path: str = "") -> dict:
                 for ln in body_lines):
             sec_steps = _extract_steps(body_lines)
             steps.extend(sec_steps)
-        # One questions section per plan: the first
-        # section matching the one heading rule is flagged
-        # and extracted from; a later match is ordinary.
+        # One questions section per plan: the first section matching the one heading rule is flagged and extracted from; a later match is ordinary.
         is_open_questions = False
         if not questions_section_seen \
                 and _is_questions_heading(sec["heading"]):
@@ -121,10 +109,7 @@ def parse_plan(text: str, *, path: str = "") -> dict:
             "is_critical_files": is_critical_files,
         }
         if sec_leftover_blocks is not None:
-            # The reader renders these in place of `blocks`
-            # when the Questions card shows, so a valid
-            # question renders once and nothing else in
-            # the section is dropped.
+            # The reader renders these in place of `blocks` when the Questions card shows, so a valid question renders once and nothing else in the section is dropped.
             out_section["leftover_blocks"] = \
                 sec_leftover_blocks
         out_sections.append(out_section)
@@ -154,9 +139,7 @@ def parse_plan(text: str, *, path: str = "") -> dict:
 
 
 def reconstruct(doc: dict) -> str:
-    """header_raw + section raws, in order — the losslessness
-    invariant: this must equal the source (modulo a trailing
-    newline)."""
+    """header_raw plus section raws, in order: the losslessness invariant, this must equal the source (modulo a trailing newline)."""
     parts = [doc["header_raw"]]
     parts.extend(s["raw"] for s in doc["sections"])
     return "\n".join(parts)
@@ -182,9 +165,7 @@ def _summary(doc: dict, rel: str, archived: bool,
 
 
 def list_plans(plans_dir) -> list:
-    """Summaries for a project's plans dir: top-level *.md
-    plus finished/*.md (archived). Other subdirectories are
-    working files, not plans, and are not listed."""
+    """Summaries for a project's plans dir: top-level *.md plus finished/*.md (archived); other subdirectories are working files, not plans, and are not listed."""
     plans_dir = Path(plans_dir)
     out = []
     if not plans_dir.is_dir():
@@ -222,15 +203,8 @@ def load_plan(plans_dir, rel: str) -> dict:
 
 
 def apply_answers(text: str, answers: dict) -> str:
-    """Compose a resolution into plan source: for each
-    {question id: answer}, fill the sentinel's `answer`
-    field and — for a task-list item — check its box.
-    Every other byte is preserved: the edit replaces whole
-    lines located by a fresh parse of the given text, and
-    split/join on "\\n" is the identity. Raises ValueError
-    naming the problem (unknown id, an answer the
-    question's type refuses, an empty answer) and changes
-    nothing — the caller writes only on success."""
+    """Compose a resolution into plan source: for each {question id: answer}, fill the sentinel's `answer` field and, for a task-list item, check its box; every other byte is preserved, the edit replacing whole lines located by a fresh parse of the given text, and split/join on "\\n" is the identity.
+    Raises ValueError naming the problem (unknown id, an answer the question's type refuses, an empty answer) and changes nothing; the caller writes only on success."""
     if not isinstance(answers, dict) or not answers:
         raise ValueError("answers must be a non-empty map "
                          "of question id to answer")

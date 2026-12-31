@@ -1,10 +1,5 @@
-"""Registry entries: reads, mutations, and history.
-
-One slice of lib/registry (see the package docstring):
-the entry CRUD path — add/set/set-status/supersede/
-verify/archive, entry state and reviews — plus the
-export-fold reconstruction (apply_export) whose writes
-live here so all SQL stays in the registry package.
+"""Registry entries: reads, mutations, and history. One slice of lib/registry (see the package docstring): the entry CRUD path - add/set/set-status/supersede/
+verify/archive, entry state and reviews - plus the export-fold reconstruction (apply_export) whose writes live here so all SQL stays in the registry package.
 """
 
 import json
@@ -72,11 +67,7 @@ def history_for(db_path, entry_id) -> list:
         conn.close()
 
 
-# ----------------------------------------------------------------
-# Entry mutations. `layout` is a (entries_dir, archive_dir) pair
-# of Paths for the filesystem side; mutations that only touch
-# the DB do not need it.
-# ----------------------------------------------------------------
+# Entry mutations. `layout` is a (entries_dir, archive_dir) pair of Paths for the filesystem side; mutations that only touch the DB do not need it.
 
 def _entry_dir_rel(layout, entry_id, archived, when=None):
     entries_dir, archive_dir = layout
@@ -249,10 +240,9 @@ def set_fields(db_path, entry_id, fields: dict, *, actor="cli",
 def set_status(db_path, entry_id, status, *, actor="cli",
                ruling=None, gate=None, expect_version=None,
                layout=None) -> dict:
-    """A RULED transition. canonical requires a ruling note;
-    hard-gate requires a ruling note AND a gate name. A
-    transition to canonical runs the uniformity validators
-    when a layout is available (the approve-path rule)."""
+    """A RULED transition. canonical requires a ruling note; hard-gate requires a ruling note AND a gate name. A transition to canonical runs the uniformity validators
+    when a layout is available (the approve-path rule).
+    """
     if status not in STATUSES:
         raise RegistryError(f"status must be one of {STATUSES}")
     if status == "canonical" and not ruling:
@@ -329,10 +319,9 @@ def supersede(db_path, old_id, new_id, *, actor="cli",
 
 def verify_entry(db_path, entry_id, *, actor="cli",
                  accept_drift=False) -> dict:
-    """Re-fingerprint the main file. If the hash drifted and
-    the caller does not accept the drift, refuse (nothing is
-    written). Otherwise stamp last_verified_at — the ONLY
-    thing that clears a stale flag."""
+    """Re-fingerprint the main file. If the hash drifted and the caller does not accept the drift, refuse (nothing is written). Otherwise stamp last_verified_at - the
+    ONLY thing that clears a stale flag.
+    """
     conn = connect(db_path)
     try:
         with _tx(conn):
@@ -368,14 +357,10 @@ def verify_entry(db_path, entry_id, *, actor="cli",
 
 def archive_entry(db_path, layout, entry_id, *, actor="cli",
                   resume=False) -> dict:
-    """Folder move + registry update as one operation. If the
-    DB half fails after the move, the row still points at the
-    old path and `wb validate` reports it; --resume completes
-    the row update without moving anything. Folder-less rows
-    (entry_dir NULL — artifact-slug / external sources never
-    had a folder) skip the move entirely and keep entry_dir
-    NULL; stamping the archive path onto them would invent a
-    folder that does not exist."""
+    """Folder move + registry update as one operation. If the DB half fails after the move, the row still points at the old path and `wb validate` reports it; --resume
+    completes the row update without moving anything. Folder-less rows (entry_dir NULL - artifact-slug / external sources never had a folder) skip the move entirely
+    and keep entry_dir NULL; stamping the archive path onto them would invent a folder that does not exist.
+    """
     entries_dir, archive_dir = layout
     conn = connect(db_path)
     try:
@@ -513,10 +498,9 @@ def set_state(db_path, entry_id, state: dict, *, actor="cli",
 def review_entry(db_path, entry_id, disposition, *,
                  actor="viewer", comment=None,
                  layout=None) -> dict:
-    """A review disposition: approve / needs-changes / stale,
-    with an optional comment — appended to the entry's history
-    as its review log. Approve runs the uniformity validators
-    and records the internal-state snapshot it covers."""
+    """A review disposition: approve / needs-changes / stale, with an optional comment - appended to the entry's history as its review log. Approve runs the uniformity
+    validators and records the internal-state snapshot it covers.
+    """
     if disposition not in REVIEW_DISPOSITIONS:
         raise RegistryError(
             f"disposition must be one of {REVIEW_DISPOSITIONS}")
@@ -585,10 +569,7 @@ def record_stale_check(db_path, summary: str, *, actor="stale-check"):
         conn.close()
 
 
-# ----------------------------------------------------------------
-# Rebuild support (export.py parses the file; the writes live
-# here so all SQL stays in this module).
-# ----------------------------------------------------------------
+# Rebuild support (export.py parses the file; the writes live here so all SQL stays in this module).
 
 def apply_export(db_path, data: dict):
     """Reconstruct a registry DB from an export document.

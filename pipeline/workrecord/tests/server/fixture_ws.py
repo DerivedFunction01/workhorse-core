@@ -1,33 +1,6 @@
-"""One fixture workspace for the server-half tests and
-proofs (S8): two manifest projects and one plain repo,
-built entirely through the pipeline's own writers (the
-registry, the bundle writer, the dispatch message
-store) so both the pinned server and this package read
-the same stores the same way.
-
-Layout under the given base:
-
-    ws/alpha/       git repo + manifest project: registry
-                    entries (one verified mockup, one
-                    reviewed needs-changes), a plan bundle
-                    with steps and todos (open, blocked,
-                    an armed doing todo with checkpoints),
-                    a finished bundle with done todos
-    ws/beta/        manifest only — no registry, no plans
-    ws/delta-repo/  a plain git repo (no manifest): a
-                    committed CSV dataset, a committed
-                    text file since modified, an
-                    untracked file
-    state/          the message store, seeded through
-                    dispatch.messages (a sent text
-                    annotation on alpha's plan, a draft,
-                    a done message, a plain owner note)
-    armed/, jobs/   the doing todo's two projections,
-                    landed by the harness's own writers
-                    through the contract 03 env seams
-
-Git commits use fixed author/committer dates so commit
-hashes are stable across builds.
+"""One fixture workspace for the server-half tests and proofs (S8): two manifest projects and one plain repo, built entirely through the pipeline's own writers (the registry, the bundle writer, the dispatch message store) so both the pinned server and this package read the same stores the same way.
+Layout under the given base: ws/alpha/ is a git repo plus manifest project (registry entries, one verified mockup and one reviewed needs-changes; a plan bundle with steps and todos, open, blocked, and an armed doing todo with checkpoints; a finished bundle with done todos); ws/beta/ is manifest only, no registry and no plans; ws/delta-repo/ is a plain git repo with no manifest (a committed CSV dataset, a committed text file since modified, an untracked file).
+state/ holds the message store, seeded through dispatch.messages (a sent text annotation on alpha's plan, a draft, a done message, a plain owner note); armed/ and jobs/ hold the doing todo's two projections, landed by the harness's own writers through the contract 03 env seams. Git commits use fixed author/committer dates so commit hashes are stable across builds.
 """
 
 import json
@@ -36,9 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-# The pipeline path seam (the message store lives in the
-# dispatch substrate): tests/server -> workrecord root ->
-# pipeline root.
+# The pipeline path seam (the message store lives in the dispatch substrate):
+# tests/server -> workrecord root -> pipeline root.
 _PIPELINE_ROOT = Path(__file__).resolve().parents[3]
 if str(_PIPELINE_ROOT) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_ROOT))
@@ -123,10 +95,8 @@ def _manifest(root: Path, name: str) -> None:
 
 
 def build_fixture_workspace(base: Path) -> dict:
-    # The fixture's configured agent author: the message
-    # store takes the agent author from the environment,
-    # so the fixture names its own rather than relying on
-    # a default in the store.
+    # The fixture's configured agent author: the message store takes the agent author from the environment,
+    # so the fixture names its own rather than relying on a default in the store.
     os.environ["DISPATCH_AGENT_AUTHOR"] = "Agent"
     base = Path(base)
     ws = base / "ws"
@@ -135,10 +105,8 @@ def build_fixture_workspace(base: Path) -> dict:
     jobs_dir = base / "jobs"
     for d in (ws, state, armed_dir, jobs_dir):
         d.mkdir(parents=True, exist_ok=True)
-    # The harness writers land their projections through
-    # the contract 03 sibling seams; point both at the
-    # fixture so nothing touches the pipeline's live
-    # registry or armed directory.
+    # The harness writers land their projections through the contract 03 sibling seams; point both at the
+    # fixture so nothing touches the pipeline's live registry or armed directory.
     saved_env = {k: os.environ.get(k) for k in
                  ("WB_ATTENTION_ARMED_DIR",
                   "WB_SCHEDULER_JOBS_DIR")}
@@ -192,10 +160,8 @@ def _build(base: Path, ws: Path, state: Path,
     stamp = {"created": "2026-10-25", "updated": "2026-10-25"}
     t_open = bundle_mod.create_todo(
         plans, "fixture-work", "Open thing", **stamp)
-    # The doing todo: cadence + arming stamp + checkpoints
-    # in the body. The writer syncs both projections in
-    # the same call — the armed row lands in the fixture's
-    # armed dir through the env seam set by the caller.
+    # The doing todo: cadence + arming stamp + checkpoints in the body. The writer syncs both projections in
+    # the same call: the armed row lands in the fixture's armed dir through the env seam set by the caller.
     t_doing = bundle_mod.create_todo(
         plans, "fixture-work", "Doing thing",
         status="doing", progress="30m",
@@ -292,11 +258,7 @@ def _build(base: Path, ws: Path, state: Path,
 
 
 def fixture_config(base: Path, state_dir: Path) -> Path:
-    """The viewer config both servers load for the
-    fixture: the workspace and roots pinned, the state
-    dir per-side (the repos feed keeps its registry +
-    history in state, and the message store lives there
-    too — each side gets its own copy of both)."""
+    """The viewer config both servers load for the fixture: the workspace and roots pinned, the state dir per-side (the repos feed keeps its registry and history in state, and the message store lives there too, so each side gets its own copy of both)."""
     import shutil
     state_dir = Path(state_dir)
     state_dir.mkdir(parents=True, exist_ok=True)

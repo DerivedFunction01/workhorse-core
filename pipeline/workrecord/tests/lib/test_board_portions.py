@@ -1,21 +1,6 @@
-"""Board portion gate tests: the board's per-project
-portion contract, driven through the server package in a
-subprocess against two fixture projects (heavy-feed
-batching; re-expressed at S8 — the pinned
-test drove the same assertions over real HTTP through
-run.py; the moved tree's serving process is S11's, so
-the portions are computed through the feeds module the
-process will serve, in a subprocess so the config loads
-exactly as it does at serve time).
-
-Proves: one portion per project instead of a board
-monolith; card projections carry only the fields the
-board cards render (no bodies, raw markdown, or step
-lists — those stay in the section feeds); the done lanes
-are paginated with their totals riding along while the
-open lanes serve whole; one project's portion never
-carries another project's cards; and the feeds module
-exposes no monolith board producer.
+"""Board portion gate tests: the board's per-project portion contract, driven through the server package in a subprocess against two fixture projects (heavy-feed batching; re-expressed at S8: the pinned test drove the same assertions over real HTTP through run.py; the moved tree's serving process is S11's, so portions are computed through the feeds module the process will serve, in a subprocess so the config loads exactly as at serve time).
+Proves: one portion per project instead of a board monolith; card projections carry only the fields the board cards render (no bodies, raw markdown, or step lists, which stay in the section feeds); done lanes are paginated with totals riding along while open lanes serve whole.
+One project's portion never carries another project's cards, and the feeds module exposes no monolith board producer.
 """
 
 import json
@@ -188,9 +173,7 @@ class BoardPortionCase(unittest.TestCase):
                 self.assertEqual(card["project"], "beta")
 
     def test_board_monolith_is_gone(self):
-        # The legacy board monolith was dropped (threadpool
-        # plan, step 6): portions are the only board
-        # surface the feeds module exposes.
+        # The legacy board monolith was dropped (threadpool plan, step 6): portions are the only board surface the feeds module exposes.
         self.assertEqual(self.out["board_functions"],
                          ["board_project_feed"])
 

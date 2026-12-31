@@ -1,20 +1,6 @@
-"""One-time migration: frozen attention-state.json -> attention.db.
-
-Run once at cutover:
-  python3 -m workrecord.lib.attention.migrate --source <frozen.json> --db <attention.db>
-
-This is a one-time tool, not a live code path: nothing in
-any serving path may import it, and it is deleted or
-moved to the archive with the frozen file after the run.
-Behaviour (census B1, Migration): refuse a non-empty
-target; read the source exactly once; apply the attstore
-empty_state merge + backfill discipline when the legacy
-attstore is importable (else a plain merge over the same
-top-level defaults); split items open->archived=0 /
-done->archived=1; skip sends + dispatch_failures and
-report their counts as archived-not-carried; verify
-per-table counts and the digest fingerprint, and on any
-mismatch abort with the DB removed.
+"""One-time migration: frozen attention-state.json -> attention.db. Run once at cutover: python3 -m workrecord.lib.attention.migrate --source <frozen.json> --db <attention.db>
+This is a one-time tool, not a live code path: nothing in any serving path may import it, and it is deleted or moved to the archive with the frozen file after the run.
+Behaviour (census B1, Migration): refuse a non-empty target; read the source exactly once; apply the attstore empty_state merge + backfill discipline when the legacy attstore is importable (else a plain merge over the same top-level defaults); split items open->archived=0 / done->archived=1; skip sends + dispatch_failures and report their counts as archived-not-carried; verify per-table counts and the digest fingerprint, and on any mismatch abort with the DB removed.
 """
 import argparse
 import hashlib

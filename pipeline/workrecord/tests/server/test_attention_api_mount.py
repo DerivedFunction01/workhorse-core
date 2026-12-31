@@ -1,36 +1,6 @@
-"""Mount-shell tests: the folded attention routes on
-the wire.
-
-test_attention_api proves the payload forms in-process,
-through attention_api's own _jsonable normalization.
-This suite proves the mounted form: the routes
-registered by attention_api.mount on the platform
-serving core, answered through the workbench shell's
-own reply seam (server/serving.build_mount's reply/body
-pair, rebuilt here in its exact form — build_mount
-itself takes the single-instance lock and starts the
-watchdog, so it cannot run in a test process).
-
-The specimen is the cutover defect: a live action_rules
-catalog row carries an `at` stamp; build_registries
-passes catalog rows through raw and assemble_state's
-decode restores the stamp as a datetime, so the payload
-is sound in-process but the shell's plain-JSON
-serializer throws on it — GET /api/v1/registries
-answered 500 on the wire while every in-process parity
-check passed. The fixture carries that row (a proposal
-action rule with an `at`), the specimen check pins that
-the unnormalized payload really carries the datetime,
-and the mounted checks dispatch through Router/Mount
-dispatch, so the reply serialization itself is under
-test.
-
-The routes' clock is pinned at the parity instant
-through the module's own _now seam, so the mounted
-registries body diffs exact against the :8797 form.
-The proof runs in a fresh interpreter (the
-test_attention_api form): the server package reads its
-config at import. Offline, isolated, temp-dir only.
+"""Mount-shell tests: the folded attention routes on the wire. test_attention_api proves the payload forms in-process through attention_api's own _jsonable normalization; this suite proves the mounted form: the routes registered by attention_api.mount on the platform serving core, answered through the workbench shell's own reply seam (server/serving.build_mount's reply/body pair, rebuilt here in its exact form, since build_mount itself takes the single-instance lock and starts the watchdog and cannot run in a test process).
+The specimen is the cutover defect: a live action_rules catalog row carries an `at` stamp; build_registries passes catalog rows through raw and assemble_state's decode restores the stamp as a datetime, so the payload is sound in-process but the shell's plain-JSON serializer throws on it, and GET /api/v1/registries answered 500 on the wire while every in-process parity check passed. The fixture carries that row (a proposal action rule with an `at`), the specimen check pins that the unnormalized payload really carries the datetime, and the mounted checks dispatch through Router/Mount dispatch, so the reply serialization itself is under test.
+The routes' clock is pinned at the parity instant through the module's own _now seam, so the mounted registries body diffs exact against the :8797 form. The proof runs in a fresh interpreter (the test_attention_api form): the server package reads its config at import. Offline, isolated, temp-dir only.
 """
 
 import json

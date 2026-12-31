@@ -1,17 +1,6 @@
-"""lib/derived/projects: the canonical project index
-(SPEC §21) — the sweep and the census joined into ONE
-identity space.
-
-Fixtures are plain dicts: sweep summary rows and
-census summaries in their served shapes. Cases pin
-the consolidation's rules: an adopted project and its
-census main checkout are one row keyed by slug; a
-linked worktree is a checkout, never a peer; a
-manifest-less main checkout is a repository-only row;
-scratch mains are excluded and counted; a missing
-registry row folds into its project by root, else
-stands as a missing row; exposure totals count
-canonical mains only.
+"""lib/derived/projects: the canonical project index (SPEC §21), the sweep and the census joined into ONE identity space. Fixtures are plain dicts: sweep summary rows and census summaries in their served shapes.
+Cases pin the consolidation's rules: an adopted project and its census main checkout are one row keyed by slug; a linked worktree is a checkout, never a peer; a manifest-less main checkout is a repository-only row; scratch mains are excluded and counted.
+A missing registry row folds into its project by root, else stands as a missing row; exposure totals count canonical mains only.
 """
 
 import unittest
@@ -100,10 +89,7 @@ class BuildIndexTests(unittest.TestCase):
         self.assertEqual(delta["membership"],
                          "repository-only")
         self.assertIsNone(delta["slug"])
-        # Exposure counts canonical mains only: the
-        # worktree's (clean) summary contributes
-        # nothing; delta's 3 unpushed + 3 dirty files
-        # and local-only publication are the totals.
+        # Exposure counts canonical mains only: the worktree's (clean) summary contributes nothing; delta's 3 unpushed plus 3 dirty files and local-only publication are the totals.
         exposure = index["exposure"]
         self.assertEqual(exposure["tracked"], 2)
         self.assertEqual(exposure["unpushed_commits"], 3)
@@ -148,10 +134,7 @@ class BuildIndexTests(unittest.TestCase):
         index = projects_mod.build_index(
             sweep, summaries, {}, [], CAPTURED)
         rows = {row["id"]: row for row in index["projects"]}
-        # The found alpha row stands (not missing); the
-        # duplicate missing summary for the same root
-        # does not create a second row. The truly gone
-        # repo stands as its own missing row.
+        # The found alpha row stands (not missing); the duplicate missing summary for the same root does not create a second row. The truly gone repo stands as its own missing row.
         self.assertIn("alpha", rows)
         self.assertFalse(rows["alpha"]["missing"])
         self.assertIn("gone", rows)

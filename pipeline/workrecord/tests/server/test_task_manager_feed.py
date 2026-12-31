@@ -1,18 +1,5 @@
-"""Task Manager feed tests: the load monitor's
-snapshot store serves the full shape while fresh, and
-honest absence (the stamp, stale: true, empty lists)
-once the snapshot is older than the staleness bound —
-and the same absence for a missing or unreadable
-store. Rows are never fabricated.
-
-The proof runs in a fresh interpreter (the neighbouring
-server suites' pattern: the server package reads its
-config at import, so this suite keeps its import in a
-subprocess and never binds a config in-process). The
-feed itself takes the store path and the judging
-instant as parameters, so the driver needs no fixture
-workspace — it writes the store JSON, calls the feed,
-and prints the served shape.
+"""Task Manager feed tests: the load monitor's snapshot store serves the full shape while fresh, and honest absence (the stamp, stale: true, empty lists) once the snapshot is older than the staleness bound, and the same absence for a missing or unreadable store. Rows are never fabricated.
+The proof runs in a fresh interpreter (the neighbouring server suites' pattern: the server package reads its config at import, so this suite keeps its import in a subprocess and never binds a config in-process). The feed itself takes the store path and the judging instant as parameters, so the driver needs no fixture workspace: it writes the store JSON, calls the feed, and prints the served shape.
 """
 
 import json

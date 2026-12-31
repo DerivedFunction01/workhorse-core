@@ -1,23 +1,6 @@
-"""wb plan-check: the plan-syntax gate over one plan
-file (coding_plan skill — a plan is unfinished until
-`wb plan-check` passes on it). One fixture plan per
-refusal class under tests/fixtures/plan-check/, each
-convicting exactly its class; the passing fixture
-asserts the frontier output at the lib level and,
-through the CLI, the exit codes (0 pass with the
-frontier, 3 refused with findings, 2 unreadable).
-The headline fixtures pin the estimate-discipline
-extension: a stated plan total over the computed
-critical path refuses (the serial-sum-with-fanout
-plan is the specimen), a stated total at or under
-it passes, and a pass prints the critical path.
-The formation fixtures pin the wall-clock class: a
-declared worktree or branch per row and a gate per
-item refuse, while the same bound stated as a
-prohibition in the Rulings passes.
-Fixtures are the tests' own — no live plan file is
-ever an input.
-"""
+"""wb plan-check: the plan-syntax gate over one plan file (coding_plan skill; a plan is unfinished until `wb plan-check` passes on it). One fixture plan per refusal class under tests/fixtures/plan-check/, each convicting exactly its class; the passing fixture asserts the frontier output at the lib level and, through the CLI,
+the exit codes (0 pass with the frontier, 3 refused with findings, 2 unreadable). The headline fixtures pin the estimate-discipline extension: a stated plan total over the computed critical path refuses (the serial-sum-with-fanout plan is the specimen), a stated total at or under it passes, and a pass prints
+the critical path. The formation fixtures pin the wall-clock class: a declared worktree or branch per row and a gate per item refuse, while the same bound stated as a prohibition in the Rulings passes. Fixtures are the tests' own; no live plan file is ever an input."""
 
 import subprocess
 import sys
@@ -102,9 +85,8 @@ class Refusals(unittest.TestCase):
         findings = self.assert_refused(
             "per-row-formation.md", "per-row formation",
             "per formation group")
-        # Both declaration surfaces convict: the step
-        # body's "worktree per row" and the fan-out
-        # value "per-row worktrees".
+        # Both declaration surfaces convict: the step body's "worktree
+        # per row" and the fan-out value "per-row worktrees".
         joined = "\n".join(findings)
         self.assertIn("worktree per", joined)
         self.assertIn("per-row worktree", joined)
@@ -121,13 +103,8 @@ class Refusals(unittest.TestCase):
             [], findings_of("bound-stated-in-rulings.md"))
 
     def test_described_anti_pattern_passes(self):
-        # A step that describes the refusal class —
-        # its title names what the class refuses, its
-        # body names the anti-patterns under the
-        # refusal — and a step stating the union bound
-        # in its own form (one union gate per waiting
-        # batch) make no finding: a description is not
-        # a declaration, and a batch is not a unit.
+        # A step that describes the refusal class; its title names what the class refuses, its body names the anti-patterns under the refusal; and a step stating the union
+        # bound in its own form (one union gate per waiting batch) make no finding: a description is not a declaration, and a batch is not a unit.
         self.assertEqual(
             [], findings_of("described-anti-pattern.md"))
 
@@ -149,9 +126,8 @@ class Passing(unittest.TestCase):
              (3, ["pp-gamma"], False)])
 
     def test_sibling_plan_resolves_an_edge(self):
-        # A prerequisite minted by a sibling plan in
-        # the same .plans dir resolves — the skill's
-        # "todo ids anywhere under the same goal".
+        # A prerequisite minted by a sibling plan in the same .plans
+        # dir resolves; the skill's "todo ids anywhere under the same goal".
         with tempfile.TemporaryDirectory() as tmp:
             plans = Path(tmp)
             (plans / "sibling.md").write_text(
@@ -212,14 +188,8 @@ class Cli(unittest.TestCase):
 
 
 class Headline(unittest.TestCase):
-    """The headline rule (supervision rules, estimates
-    passage): a plan's stated total is its wall-clock
-    — the critical path over the in-plan requires
-    graph at each step's est= — never the serial sum.
-    A stated total over the critical path refuses;
-    at or under it, and no stated total at all, pass.
-    The critical path itself is computed and reported
-    either way."""
+    """The headline rule (supervision rules, estimates passage): a plan's stated total is its wall-clock; the critical path over the in-plan requires graph at each step's est=; never the serial sum.
+    A stated total over the critical path refuses; at or under it, and no stated total at all, pass. The critical path itself is computed and reported either way."""
 
     def test_stated_total_over_critical_path_refused(self):
         findings = findings_of("stated-total-over.md")
@@ -233,9 +203,7 @@ class Headline(unittest.TestCase):
         self.assertIn("st-join (10m)", joined)
 
     def test_serial_sum_with_fanout_is_the_specimen(self):
-        # Stated 70m is exactly the serial sum
-        # (30 + 30 + 10) while steps 1-2 declare a
-        # fan-out: the wall-clock is 40m, so the
+        # Stated 70m is exactly the serial sum (30 + 30 + 10) while steps 1-2 declare a fan-out: the wall-clock is 40m, so the
         # headline refuses.
         findings = findings_of("stated-total-serial-sum.md")
         joined = "\n".join(findings)
@@ -261,9 +229,7 @@ class Headline(unittest.TestCase):
         self.assertEqual(result["findings"], [])
 
     def test_no_stated_total_passes_and_reports_path(self):
-        # The passing fixture states no total: no
-        # headline finding, and the critical path is
-        # still computed — 10m -> 20m down the
+        # The passing fixture states no total: no headline finding, and the critical path is still computed; 10m -> 20m down the
         # pp-alpha chain, 30m against a 35m serial sum.
         result = plan_check.check_plan_file(
             FIXTURES / "passing-plan.md")

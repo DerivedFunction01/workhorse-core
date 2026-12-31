@@ -1,105 +1,7 @@
-"""The timing report's read side (wb timing-ledger
-plan, Step 4): per plan and per step, estimate vs
-actual from the file store's transition ledger,
-rendered by the `wb todo timing` verb. Read-only —
-this module writes nothing, backfills nothing, and
-renders honest absence for a step or todo the record
-does not price or measure.
-
-Where the figures come from (the plan's Step 4 files
-line cites `lib/registry/todos.py` read side; Step
-1's census retired that surface — the DB todo tables
-have no production writers — so the report reads the
-FILE store, the ledger's actual home):
-  - bundles and todos: lib/plans/bundles.py
-    (list_bundles / parse_todo — front-matter est,
-    fanout_position, plan_step, worktree);
-  - transitions: lib/writes/transitions.py
-    (transitions_in over the todo's body), their
-    instants parsed by lib/util.py's parse_instant
-    (the shared tolerant parse — a stamp that does
-    not parse bounds nothing);
-  - step structure: lib/plans/parser
-    (extract_step_blocks for est= / position= /
-    todos=, parse_plan for step titles and the
-    closing est: lines; first_duration_minutes is
-    the house reading of an estimate — its first
-    duration token, the same reading plan-check
-    compares the two est surfaces by). The plan
-    text comes from the bundle's own plan.md when
-    it carries one; a bundle directory holding
-    only todos — the corpus's split form, its plan
-    file living in the seat's plan tree — is read
-    through the todos' shared `plan` front-matter
-    ref, the join the corpus itself records, when
-    every todo names the one readable file.
-
-Semantics (the plan's Rulings, implemented once here):
-  - A todo's actual span is its first doing
-    transition to its first terminal (done)
-    transition after it, over status transitions
-    only. A span still open (doing, never done) is
-    in flight and carries no actual.
-  - Blocked time inside a closed span is its own
-    figure beside the gross: the intervals the span
-    spent at status blocked. Net = gross - blocked
-    where both are known. A step's blocked figure
-    is the union of its todos' blocked intervals
-    inside the step's span (overlapping blockage
-    counted once); a step's gross is its todos'
-    earliest doing to latest done.
-  - Position: the block's position=, else the
-    step's todos' minted fanout_position when they
-    agree, else undeclared. For the wall-clock an
-    undeclared step prices in the serial band (the
-    conservative reading — it never invents
-    parallelism the plan did not declare).
-  - Plan wall-clock, the ruled form: serial-band
-    sum + longest branch + fan-in sum, over the
-    steps the record measures; the plain serial sum
-    of every step stands beside it. Steps without a
-    figure are excluded and counted, never zeroed.
-  - Editors are a step's transitions' actors, with
-    one exclusion: the transition helper records
-    the verb's own name as the actor when no caller
-    supplied an identity (Step 2), so a line whose
-    actor equals its verb names no editor.
-  - Backfilled events render marked: a transition
-    carrying a truthy `backfilled` key (with its
-    `source` when present) marks the figures its
-    span bounds. The form is Step 5's: a record in
-    the ledger's own shape plus `backfilled: true`
-    and a `source` naming the evidence the instant
-    was reconstructed from (a landing record, a run
-    record, a git commit, a store stamp), the
-    instant at exactly the precision that source
-    carries — a date-only stamp becomes a day-grain
-    instant, never a finer one.
-
-The price book (across one project's plans) groups
-priced, measured todos by KIND. The grouping rule,
-named: an item's kind is its minted fan-out
-position (serial / branch / fan-in; undeclared
-when the mint carried none). Titles present no
-recurring kind — the corpus's step and todo titles
-are unique prose in every project the census
-swept — so no title taxonomy is invented; the
-position is the kind the records themselves carry,
-and it is the axis the lazy shapes live on (branch
-work priced as if serial). The two lazy shapes:
-  - PRICED_AS_SERIAL_SUM: a branch step whose est
-    matches the sum of its items' ests (within
-    SERIAL_SUM_TOLERANCE) while the items' measured
-    spans overlapped — priced as a serial sum of
-    work the record shows ran in parallel.
-  - FAR_UNDER: a kind whose measured items land
-    consistently far under their price — at least
-    FAR_UNDER_MIN_ITEMS items, every one's actual
-    at most FAR_UNDER_RATIO of its est. (The plan's
-    Step 4 names the shape without a number; these
-    constants are the report's stated threshold,
-    printed with the book so the flag is auditable.)
-"""
+"""The timing report's read side (wb timing-ledger plan, Step 4): per plan and per step, estimate vs actual from the file store's transition ledger, rendered by the `wb todo timing` verb; read-only, this module writes nothing, backfills nothing, and renders honest absence for a step or todo the record does not price or measure. Sources (the plan's Step 4 files line cites `lib/registry/todos.py` read side, but Step 1's census retired that surface, the DB todo tables having no production writers, so the report reads the FILE store, the ledger's actual home): bundles and todos from lib/plans/bundles.py (list_bundles / parse_todo, front-matter est, fanout_position, plan_step, worktree); transitions from lib/writes/transitions.py (transitions_in over the todo's body), their instants parsed by lib/util.py's parse_instant (the shared tolerant parse, a stamp that does not parse bounding nothing); step structure from lib/plans/parser (extract_step_blocks for est= / position= / todos=, parse_plan for step titles and the closing est: lines, first_duration_minutes being the house reading of an estimate, its first duration token, the same reading plan-check compares the two est surfaces by); plan text comes from the bundle's own plan.md when it carries one, and a bundle directory holding only todos (the corpus's split form, its plan file living in the seat's plan tree) is read through the todos' shared `plan` front-matter ref, the join the corpus itself records, when every todo names the one readable file.
+Semantics (the plan's Rulings, implemented once here): a todo's actual span is its first doing transition to its first terminal (done) transition after it, over status transitions only, and a span still open (doing, never done) is in flight and carries no actual; blocked time inside a closed span is its own figure beside the gross (the intervals the span spent at status blocked), net = gross - blocked where both are known, a step's blocked figure is the union of its todos' blocked intervals inside the step's span (overlapping blockage counted once), and a step's gross is its todos' earliest doing to latest done.
+Position: the block's position=, else the step's todos' minted fanout_position when they agree, else undeclared, and for the wall-clock an undeclared step prices in the serial band (the conservative reading, never inventing parallelism the plan did not declare); plan wall-clock, the ruled form, is serial-band sum + longest branch + fan-in sum over the steps the record measures, with the plain serial sum of every step beside it, and steps without a figure are excluded and counted, never zeroed; editors are a step's transitions' actors, with one exclusion, the transition helper recording the verb's own name as the actor when no caller supplied an identity (Step 2), so a line whose actor equals its verb names no editor; backfilled events render marked, a transition carrying a truthy `backfilled` key (with its `source` when present) marking the figures its span bounds, in Step 5's form: a record in the ledger's own shape plus `backfilled: true` and a `source` naming the evidence the instant was reconstructed from (a landing record, a run record, a git commit, a store stamp), the instant at exactly the precision that source carries, a date-only stamp becoming a day-grain instant, never a finer one.
+The price book (across one project's plans) groups priced, measured todos by KIND, an item's kind being its minted fan-out position (serial / branch / fan-in, undeclared when the mint carried none); titles present no recurring kind (the corpus's step and todo titles are unique prose in every project the census swept), so no title taxonomy is invented, the position being the kind the records themselves carry and the axis the lazy shapes live on (branch work priced as if serial). The two lazy shapes: PRICED_AS_SERIAL_SUM, a branch step whose est matches the sum of its items' ests (within SERIAL_SUM_TOLERANCE) while the items' measured spans overlapped, priced as a serial sum of work the record shows ran in parallel; and FAR_UNDER, a kind whose measured items land consistently far under their price, at least FAR_UNDER_MIN_ITEMS items, every one's actual at most FAR_UNDER_RATIO of its est (the plan's Step 4 names the shape without a number; these constants are the report's stated threshold, printed with the book so the flag is auditable)."""
 
 import re
 from pathlib import Path
@@ -123,8 +25,7 @@ def _minutes(delta):
 
 
 def fmt_minutes(minutes):
-    """A duration in minutes → the report's text form
-    (45m, 1h35m, 2h); None renders as honest absence."""
+    """A duration in minutes to the report's text form (45m, 1h35m, 2h); None renders as honest absence."""
     if minutes is None:
         return "—"
     total = int(round(minutes))
@@ -137,19 +38,14 @@ def fmt_minutes(minutes):
 
 
 def est_minutes(raw):
-    """An est surface (block est=, a closing est:
-    line, a todo's minted est) → minutes by the
-    house reading, or None when it carries no
-    duration token."""
+    """An est surface (block est=, a closing est: line, a todo's minted est) to minutes by the house reading, or None when it carries no duration token."""
     if not raw:
         return None
     return first_duration_minutes(raw)
 
 
 def _status_moves(todo):
-    """A todo's status transitions as (instant,
-    record) pairs, in file order — the only
-    transitions that bound spans."""
+    """A todo's status transitions as (instant, record) pairs, in file order, the only transitions that bound spans."""
     moves = []
     for record in transitions_in(todo.get("body") or ""):
         if record.get("field") != "status":
@@ -161,8 +57,7 @@ def _status_moves(todo):
 
 
 def _marked(records):
-    """The backfill sources named on a set of
-    transitions: [] when none carries the marker."""
+    """The backfill sources named on a set of transitions: [] when none carries the marker."""
     sources = []
     for record in records:
         if record.get("backfilled"):
@@ -173,10 +68,7 @@ def _marked(records):
 
 
 def todo_timing(todo):
-    """One parsed todo (lib/plans/bundles.parse_todo's
-    dict) → its timing figures. Every figure is None
-    when the record does not hold it: no est, no
-    doing transition, or a span still open."""
+    """One parsed todo (lib/plans/bundles.parse_todo's dict) to its timing figures; every figure is None when the record does not hold it: no est, no doing transition, or a span still open."""
     moves = _status_moves(todo)
     start = end = None
     for at, record in moves:
@@ -236,8 +128,7 @@ def todo_timing(todo):
 
 
 def _merge_intervals(intervals):
-    """Overlapping (start, end) pairs merged, so a
-    union measure counts shared time once."""
+    """Overlapping (start, end) pairs merged, so a union measure counts shared time once."""
     merged = []
     for a, b in sorted(intervals):
         if merged and a <= merged[-1][1]:
@@ -259,12 +150,7 @@ def _step_position(block, items):
 
 
 def step_timing(block, title, items):
-    """One plan step: its wb-step block (or None), its
-    title, and its parsed todos → the step's figures,
-    with per-item figures for the todos that carry
-    their own est (the only item grain the records
-    declare — no enumeration grammar exists to read
-    finer)."""
+    """One plan step: its wb-step block (or None), its title, and its parsed todos to the step's figures, with per-item figures for the todos that carry their own est (the only item grain the records declare, no enumeration grammar existing to read finer)."""
     figures = [todo_timing(t) for t in items]
     est = est_minutes(block.get("est")) if block else None
     closed = [f for f in figures if f["gross"] is not None]
@@ -310,10 +196,7 @@ def step_timing(block, title, items):
 
 
 def _closing_est(step_doc):
-    """A parsed step's closing est: line → minutes,
-    the fallback surface when its block declares no
-    est= (the two surfaces plan-check keeps in
-    agreement)."""
+    """A parsed step's closing est: line to minutes, the fallback surface when its block declares no est= (the two surfaces plan-check keeps in agreement)."""
     if step_doc is None:
         return None
     for line in (step_doc.get("body") or "").splitlines():
@@ -324,13 +207,7 @@ def _closing_est(step_doc):
 
 
 def plan_timing(plans_dir, bundle_ref):
-    """One bundle's timing report, as data: the plan's
-    steps in declared order (blocks joined to the
-    bundle's todos by plan_step), the ruled wall-clock
-    and the serial sum for estimate and actual, and
-    the counts of what the record does not measure.
-    Raises ValueError naming the ref when no bundle
-    matches."""
+    """One bundle's timing report, as data: the plan's steps in declared order (blocks joined to the bundle's todos by plan_step), the ruled wall-clock and the serial sum for estimate and actual, and the counts of what the record does not measure; raises ValueError naming the ref when no bundle matches."""
     plans_dir = Path(plans_dir)
     bundle = None
     for candidate in list_bundles(plans_dir):
@@ -351,15 +228,8 @@ def plan_timing(plans_dir, bundle_ref):
         if candidate.is_file():
             plan_path = candidate
     if plan_path is None:
-        # The corpus's split form: a bundle holding
-        # only todos, its plan file outside the plans
-        # dir, joined by the todos' `plan` front-
-        # matter ref. Read the plan through the ref
-        # when the todos agree on the one file (a
-        # trailing #fragment locates a section, never
-        # a different plan, so it is stripped);
-        # disagreement or a missing file keeps the
-        # honest absence the empty text renders.
+        # The corpus's split form: a bundle holding only todos, its plan file outside the plans dir, joined by the todos' `plan` front-matter ref; read the plan through the ref when the todos agree on the one file (a trailing #fragment locates a section, never a different plan, so it is stripped).
+        # Disagreement or a missing file keeps the honest absence the empty text renders.
         refs = {t.get("plan") for t in bundle["todos"]
                 if t.get("plan")}
         if len(refs) == 1:
@@ -404,12 +274,7 @@ def plan_timing(plans_dir, bundle_ref):
 
 
 def _wall_clock(steps, key):
-    """The ruled wall-clock over one figure (est or
-    gross): serial-band sum + longest branch + fan-in
-    sum, beside the plain serial sum of every step.
-    Steps without the figure are excluded from both
-    and counted — the sums are over measured steps,
-    never silently completed with zeros."""
+    """The ruled wall-clock over one figure (est or gross): serial-band sum + longest branch + fan-in sum, beside the plain serial sum of every step; steps without the figure are excluded from both and counted, the sums being over measured steps, never silently completed with zeros."""
     bands = {"serial": [], "branch": [], "fan-in": []}
     unmeasured = 0
     for step in steps:
@@ -433,9 +298,7 @@ def _wall_clock(steps, key):
 
 
 def _overlapped(figures):
-    """True when a step's measured items ran
-    concurrently: their gross spans sum past the
-    step's own span, which serial work cannot do."""
+    """True when a step's measured items ran concurrently: their gross spans sum past the step's own span, which serial work cannot do."""
     closed = [f for f in figures if f["gross"] is not None]
     if len(closed) < 2:
         return False
@@ -445,13 +308,7 @@ def _overlapped(figures):
 
 
 def price_book(plans_dir):
-    """The ledger's price book over one project's
-    plans, as data: per kind (the grouping rule in
-    the module docstring), the distribution of
-    actual-vs-estimate over priced, measured todos;
-    and the two lazy shapes, flagged where they
-    occur — PRICED_AS_SERIAL_SUM per step,
-    FAR_UNDER per kind."""
+    """The ledger's price book over one project's plans, as data: per kind (the grouping rule in the module docstring), the distribution of actual-vs-estimate over priced, measured todos, and the two lazy shapes, flagged where they occur, PRICED_AS_SERIAL_SUM per step and FAR_UNDER per kind."""
     plans_dir = Path(plans_dir)
     kinds = {}
     serial_priced = []
@@ -465,10 +322,7 @@ def price_book(plans_dir):
                                    []).append(figures)
             if figures["gross"] is None \
                     or not figures["est"]:
-                # Unpriced, unmeasured, or priced at
-                # zero (no ratio exists): excluded
-                # from the distributions; a priced
-                # item is counted, never faked.
+                # Unpriced, unmeasured, or priced at zero (no ratio exists): excluded from the distributions; a priced item is counted, never faked.
                 if figures["est"] is not None:
                     unmeasured += 1
                 continue
@@ -538,9 +392,7 @@ def price_book(plans_dir):
 
 
 def _figures_text(figures):
-    """One line's figures: est / gross / blocked /
-    net, each absent as — when the record holds
-    none."""
+    """One line's figures: est / gross / blocked / net, each absent as a dash when the record holds none."""
     return (f"est {fmt_minutes(figures['est'])}  "
             f"actual {fmt_minutes(figures['gross'])}  "
             f"blocked {fmt_minutes(figures['blocked'])}  "
@@ -548,13 +400,7 @@ def _figures_text(figures):
 
 
 def render_plan(report):
-    """One plan's timing report as terminal text:
-    per step the figures, position, editors, and
-    worktree; per item (a step's est-carrying todos)
-    the same figures; then the ruled wall-clock
-    beside the serial sum, for estimate and actual.
-    Unmeasured steps render as absence and are
-    counted in the summary — never zeroed."""
+    """One plan's timing report as terminal text: per step the figures, position, editors, and worktree; per item (a step's est-carrying todos) the same figures; then the ruled wall-clock beside the serial sum, for estimate and actual; unmeasured steps render as absence and are counted in the summary, never zeroed."""
     lines = [f"timing: {report['bundle']} — "
              f"{report['title']}"]
     for step in report["steps"]:
@@ -610,10 +456,7 @@ def render_plan(report):
 
 
 def render_book(book):
-    """The price book as terminal text: per kind the
-    recorded distribution, the far-under flag with
-    its stated threshold, and the steps priced as a
-    serial sum of overlapped items."""
+    """The price book as terminal text: per kind the recorded distribution, the far-under flag with its stated threshold, and the steps priced as a serial sum of overlapped items."""
     lines = ["price book: priced, measured todos by "
              "kind (kind = minted fan-out position)"]
     if not book["kinds"]:

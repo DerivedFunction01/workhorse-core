@@ -1,10 +1,5 @@
-"""Owner attribution: schema v2, the three entry fields,
-and the set-owner / set-class mutations.
-
-The cleanup consumer's contract: owner_thread is the stable
-route to the owning thread, owner_label its display snapshot,
-deploy_class ('standard' | 'deployed') the mechanical
-exclusion — deployed entries are never stale by class.
+"""Owner attribution: schema v2, the three entry fields, and the set-owner / set-class mutations.
+The cleanup consumer's contract: owner_thread is the stable route to the owning thread, owner_label its display snapshot, deploy_class ('standard' | 'deployed') the mechanical exclusion; deployed entries are never stale by class.
 """
 
 import sqlite3
@@ -15,12 +10,8 @@ from pathlib import Path
 from lib import registry as reg
 from lib.registry import store as store_mod
 
-# Portability exceptions: the gate component's directives for this
-# file's synthetic plan-file fixture names — invented dates and
-# subjects, fed to the plan-link resolver as reference data — are
-# the directive lines in _PORTABILITY_DIRECTIVES (data: the gate
-# reads directive lines from the file's raw lines and matches them
-# exactly).
+# Portability exceptions: the gate component's directives for this file's synthetic plan-file fixture names (invented dates and subjects, fed to the plan-link resolver as reference data) are the directive lines in _PORTABILITY_DIRECTIVES.
+# Data: the gate reads directive lines from the file's raw lines and matches them exactly.
 _PORTABILITY_DIRECTIVES = """
 portability-exception: .plans/2026-01-03-flat-study.md — synthetic plan-file fixture name in resolver test data
 portability-exception: .plans/2026-01-02-widget-study/ — synthetic plan-bundle fixture name in resolver test data
@@ -144,9 +135,7 @@ if __name__ == "__main__":
 
 
 class TestPlanLink(unittest.TestCase):
-    """The plan anchor: resolve_plan_link against a plans
-    corpus with an active bundle, a finished flat plan, and
-    a missing ref."""
+    """The plan anchor: resolve_plan_link against a plans corpus with an active bundle, a finished flat plan, and a missing ref."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -188,13 +177,8 @@ class TestPlanLink(unittest.TestCase):
         self.assertTrue(link["found"])
 
     def test_root_relative_flat_plan_form(self):
-        # The corpus's written form: a registry entry's
-        # plan_ref spelled project-root-relative
-        # (`.plans/<file>.md`) must resolve to the plan
-        # at exactly that path — the resolver once
-        # matched only the plans-dir-relative spellings,
-        # so entry-plan-missing fired for every entry
-        # carrying the corpus form.
+        # The corpus's written form: a registry entry's plan_ref spelled project-root-relative (`.plans/<file>.md`) must resolve to the plan at exactly that path.
+        # The resolver once matched only the plans-dir-relative spellings, so entry-plan-missing fired for every entry carrying the corpus form.
         link = self.bp.resolve_plan_link(
             self.plans,
             ".plans/2026-01-03-flat-study.md")

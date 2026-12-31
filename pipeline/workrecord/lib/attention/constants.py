@@ -1,10 +1,5 @@
 """Attention store constants: schema, vocabularies, refusals.
-
-One slice of lib/attention (see the package docstring):
-the vocabulary every other attention submodule shares —
-item kinds, triage states, catalog kinds, shape/kv key
-lists, the v1 schema (PRAGMA user_version 1), and the
-typed refusals. Mirrors lib/registry/constants.py in form.
+One slice of lib/attention (see the package docstring): the vocabulary every other attention submodule shares, item kinds, triage states, catalog kinds, shape/kv key lists, the v1 schema (PRAGMA user_version 1), and the typed refusals. Mirrors lib/registry/constants.py in form.
 """
 
 SCHEMA_VERSION = 1

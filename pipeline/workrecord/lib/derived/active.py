@@ -1,30 +1,6 @@
-"""Active-plan resolution (repo-home spec §17).
-
-Activeness is PER-WORKTREE: the main checkout is simply
-the default worktree, and each worktree carries its own
-`.plans/` (untracked files do not cross worktrees), read
-here READ-ONLY for its bundles and its declaration.
-Todos never vote — activeness derives from bundles and
-plans only.
-
-Resolution order (deterministic, provenance shown):
-  1. Declared  — `.plans/active.yaml` in that worktree
-     ({bundle, plan?, since}) — a ruling; written only
-     through set_active()/clear_active() below (the `wb
-     activate` verb is the caller; the one mutation path).
-  2. Branch convention — the worktree's branch matches a
-     bundle (`build/<slug>` <-> bundle slug; D2 reused).
-  3. Unique in-progress plan — exactly one active bundle
-     carries a doing-status plan.
-  4. Recency — several in-progress: the most recently
-     modified plan file wins, labeled "by recency".
-  5. None — honest "no active plan"; nothing is guessed.
-
-The showcase holds ONE primary; other in-progress bundles
-in the same worktree list beneath it as "also in progress
-here" — multiplicity is surfaced, never hidden (§17.3).
-A plan-less bundle can be active (declared or by branch):
-its showcase is the bundle itself and its todos.
+"""Active-plan resolution (repo-home spec §17). Activeness is PER-WORKTREE: the main checkout is simply the default worktree, and each worktree carries its own `.plans/` (untracked files do not cross worktrees), read here READ-ONLY for its bundles and its declaration. Todos never vote; activeness derives from bundles and plans only.
+Resolution order (deterministic, provenance shown): 1. Declared, `.plans/active.yaml` in that worktree ({bundle, plan?, since}), a ruling written only through set_active()/clear_active() below (the `wb activate` verb is the caller; the one mutation path). 2. Branch convention, the worktree's branch matches a bundle (`build/<slug>` <-> bundle slug; D2 reused). 3. Unique in-progress plan, exactly one active bundle carries a doing-status plan. 4. Recency, several in-progress: the most recently modified plan file wins, labeled "by recency". 5. None, honest "no active plan"; nothing is guessed.
+The showcase holds ONE primary; other in-progress bundles in the same worktree list beneath it as "also in progress here", multiplicity is surfaced, never hidden (§17.3). A plan-less bundle can be active (declared or by branch): its showcase is the bundle itself and its todos.
 """
 
 # Portability exception (gate component directive):
@@ -48,17 +24,11 @@ class ActiveError(Exception):
 
 
 # ----------------------------------------------------------------
-# The declaration (§17.2 step 1): a tiny untracked yaml the
-# agent writes when work starts in a worktree. Parsed with
-# a flat `key: value` reader — the file carries exactly
-# three scalar keys by design, so no yaml dependency.
+# The declaration (§17.2 step 1): a tiny untracked yaml the agent writes when work starts in a worktree, parsed with a flat `key: value` reader; the file carries exactly three scalar keys by design, so no yaml dependency.
 # ----------------------------------------------------------------
 
 def read_declaration(plans_dir) -> dict | None:
-    """The parsed active.yaml, or None when absent. A
-    malformed file reads as a declaration with an `error`
-    field (honest degradation — the resolver reports it
-    and falls through, it never guesses silently)."""
+    """The parsed active.yaml, or None when absent. A malformed file reads as a declaration with an `error` field (honest degradation: the resolver reports it and falls through, it never guesses silently)."""
     path = Path(plans_dir) / DECLARATION_FILE
     if not path.is_file():
         return None
@@ -87,11 +57,7 @@ def read_declaration(plans_dir) -> dict | None:
 
 def set_active(plans_dir, bundle_ref, *, plan=None,
                since=None) -> dict:
-    """Write active.yaml for a bundle (resolved through
-    the bundle parser, so a declaration can only name a
-    bundle the feeds can see). `plan`, when given, is a
-    plans-dir-relative plan path inside that bundle.
-    `since` defaults to today."""
+    """Write active.yaml for a bundle (resolved through the bundle parser, so a declaration can only name a bundle the feeds can see). `plan`, when given, is a plans-dir-relative plan path inside that bundle. `since` defaults to today."""
     plans_dir = Path(plans_dir)
     bundle = _find_bundle(plans_dir, bundle_ref)
     if bundle is None:
@@ -177,11 +143,7 @@ def _result(source, bundle, *, also, declared=None,
 
 
 def resolve_active(plans_dir, *, branch=None) -> dict:
-    """The active plan of ONE worktree, from its own
-    .plans/ (read-only). `branch` is the worktree's branch
-    (step 2's signal); None for a detached/main-less read.
-    The result carries provenance (`source`) and every
-    other in-progress bundle (`also_in_progress`)."""
+    """The active plan of ONE worktree, from its own .plans/ (read-only). `branch` is the worktree's branch (step 2's signal); None for a detached/main-less read. The result carries provenance (`source`) and every other in-progress bundle (`also_in_progress`)."""
     plans_dir = Path(plans_dir)
     bundles = [b for b in bundle_parser.list_bundles(
         plans_dir) if not b["archived"]]
@@ -256,10 +218,7 @@ def _plans_rel(root, plans_abs):
 
 
 def active_by_worktree(root, plans_dir, worktrees) -> list:
-    """Resolve activeness for every worktree of a repo:
-    [{path, branch, is_main, active}] — each read from
-    THAT worktree's own .plans/ (§17.1). `worktrees` are
-    lib/worktrees entries (path/branch/is_main)."""
+    """Resolve activeness for every worktree of a repo: [{path, branch, is_main, active}], each read from THAT worktree's own .plans/ (§17.1). `worktrees` are lib/worktrees entries (path/branch/is_main)."""
     rel = _plans_rel(root, plans_dir) \
         if plans_dir is not None else Path(".plans")
     out = []

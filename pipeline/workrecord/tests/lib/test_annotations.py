@@ -1,7 +1,4 @@
-"""Re-location (spec §12, annotation plan Step 3): the
-pure algorithm over the SAME fixtures the client mirror
-runs (tests/fixtures/relocation.json), plus the plan
-scoping + pickup context against real fixture projects.
+"""Re-location (spec §12, annotation plan Step 3): the pure algorithm over the SAME fixtures the client mirror runs (tests/fixtures/relocation.json), plus plan scoping and pickup context against real fixture projects.
 """
 
 import json

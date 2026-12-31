@@ -1,14 +1,6 @@
-"""Retired progress schedules (supervision plan Step
-6): the scheduler-registry entry rendering is gone —
-arming a todo writes its attention armed row, and the
-tick's armed rows are the check now. What remains here
-is the removal path: every todo write deletes any
-lingering wb-progress entry, `wb progress
---sync-entries` deletes them all, and the doctor flags
-any entry still standing. `wb progress-check` renders
-the stall verdict as an exit code, unchanged. The todo
-file stays the record of truth.
-"""
+"""Retired progress schedules (supervision plan Step 6): the scheduler-registry entry rendering is gone; arming a todo writes its attention armed row, and the tick's armed rows
+are the check now. What remains here is the removal path: every todo write deletes any lingering wb-progress entry, `wb progress --sync-entries` deletes them all, and
+the doctor flags any entry still standing. `wb progress-check` renders the stall verdict as an exit code, unchanged. The todo file stays the record of truth."""
 
 import os
 import sys
@@ -34,9 +26,8 @@ ENTRY_ID = ps.entry_id("fixture-proj", TODO_ID)
 
 
 def entry_text(todo_id=TODO_ID, slug="fixture-proj"):
-    """A minimal wb-progress entry in the retired
-    format — hand-written, since render_entry is gone;
-    enough for parse_entry_todo_id and the doctor."""
+    """A minimal wb-progress entry in the retired format; hand-written, since
+    render_entry is gone; enough for parse_entry_todo_id and the doctor."""
     return (
         f"id: wb-progress-{slug}-{todo_id}\n"
         "kind: scripted\n"
@@ -66,9 +57,8 @@ def armed_todo(**over):
 
 
 class SeamCase(unittest.TestCase):
-    """A tmp workspace + tmp jobs dir under the env
-    seams (WB_WORKSPACE_ROOT / WB_SCHEDULER_JOBS_DIR),
-    with one fixture project inside the workspace."""
+    """A tmp workspace + tmp jobs dir under the env seams
+    (WB_WORKSPACE_ROOT / WB_SCHEDULER_JOBS_DIR), with one fixture project inside the workspace."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -113,10 +103,8 @@ class SeamCase(unittest.TestCase):
 
 class TestRetired(unittest.TestCase):
     def test_render_path_is_gone(self):
-        # The rendering is retired, not deprecated: no
-        # entry is ever written again, so the render
-        # entry point and its constants are removed
-        # outright rather than left as dead surface.
+        # The rendering is retired, not deprecated: no entry is ever written again, so the render entry point and its constants
+        # are removed outright rather than left as dead surface.
         self.assertFalse(hasattr(ps, "render_entry"))
         self.assertFalse(hasattr(ps, "CHECK_TIMEOUT_SECS"))
         self.assertFalse(hasattr(ps, "scheduled_ids"))
@@ -185,10 +173,8 @@ class TestSync(SeamCase):
 
 class TestWriters(SeamCase):
     def test_create_and_terminal_moves_write_no_entry(self):
-        # The retirement: arming writes the attention
-        # armed row, never a scheduler entry — the
-        # writer's progress_entry action is unchanged
-        # and no entry file appears at any move.
+        # The retirement: arming writes the attention armed row, never a scheduler entry; the writer's progress_entry action is
+        # unchanged and no entry file appears at any move.
         todo = self.make_armed()
         self.assertEqual(
             todo["progress_entry"]["action"], "unchanged")
@@ -231,11 +217,8 @@ class TestWriters(SeamCase):
                          [])
 
     def test_doing_move_without_flag_writes_no_entry(self):
-        # End to end through the writer:
-        # no --progress anywhere, and the doing move
-        # still arms the todo (15m) — but the arm now
-        # writes the attention row, not a scheduler
-        # entry.
+        # End to end through the writer: no --progress anywhere, and the doing move still arms the todo (15m); but the arm now
+        # writes the attention row, not a scheduler entry.
         bundle_mod.create_bundle(self.plans, "work",
                                  today="2026-11-01")
         todo = bundle_mod.create_todo(
@@ -286,21 +269,8 @@ class TestCheck(SeamCase):
         self.assertIn(todo["id"], line)
 
     def test_opt_out_gap_reads_opted_out_not_stalled(self):
-        # A tenant program's Step 3 shape
-        # as a fixture: an opted-out todo, deliberately
-        # held, with historical conforming checkpoints
-        # on file. The check once derived a verdict from
-        # those lines alone and read the gap past the
-        # last one as STALLED (exit 3) — a recorded hold
-        # escalated as a stall, repeatedly. The opt-out
-        # exempts the todo from measurement: the verdict
-        # names the opt-out at any read time, and the
-        # checkpoint lines — conforming or decoy — are
-        # not consulted at all. The body keeps the
-        # refresh-repo-finalization lines (conforming
-        # checkpoints to 05:05:28Z, plus the two 05:47
-        # decoys) that the old derivation read as
-        # 2 missed checks at 05:50Z.
+        # A tenant program's Step 3 shape as a fixture: an opted-out todo, deliberately held, with historical conforming checkpoints on file. The check once derived a verdict from those lines alone and read the gap past the last one as STALLED (exit 3); a recorded hold escalated as a stall, repeatedly. The opt-out
+        # exempts the todo from measurement: the verdict names the opt-out at any read time, and the checkpoint lines; conforming or decoy; are not consulted at all. The body keeps the refresh-repo-finalization lines (conforming checkpoints to 05:05:28Z, plus the two 05:47 decoys) that the old derivation read as 2 missed checks at 05:50Z.
         bundle_mod.create_bundle(self.plans, "work",
                                  today="2026-11-16")
         body = "\n\n".join([
@@ -341,15 +311,8 @@ class TestCheck(SeamCase):
         self.assertIn("opted out", line)
 
     def test_done_flip_checkpoint_is_not_a_stall(self):
-        # The refresh-step-6-verdict-v2 zombie stall
-        # as a fixture: a todo whose last
-        # conforming checkpoint is its done flip at
-        # 04:46:05Z, read at T + 3 cadences. The watch
-        # pinged the real todo STALLED in two consecutive
-        # passes on the flip's age alone. The check names
-        # the stop instead; the doing twin with identical
-        # stamps still reads STALLED — the cure does not
-        # blunt the true read.
+        # The refresh-step-6-verdict-v2 zombie stall as a fixture: a todo whose last conforming checkpoint is its done flip at 04:46:05Z, read at T + 3 cadences. The watch pinged the real todo STALLED
+        # in two consecutive passes on the flip's age alone. The check names the stop instead; the doing twin with identical stamps still reads STALLED; the cure does not blunt the true read.
         bundle_mod.create_bundle(self.plans, "work",
                                  today="2026-11-16")
         body = "\n\n".join([
@@ -368,11 +331,8 @@ class TestCheck(SeamCase):
             armed_at="2026-11-16T01:56:37+00:00",
             body=body, created="2026-11-16",
             updated="2026-11-16")
-        # The flip lands by direct file edit, keeping
-        # the cadence on file: the writers disarm on a
-        # done flip, but the parser admits the shape and
-        # external edits are a first-class write path —
-        # the derivation is the last line of defense.
+        # The flip lands by direct file edit, keeping the cadence on file: the writers disarm on a done flip, but the parser
+        # admits the shape and external edits are a first-class write path; the derivation is the last line of defense.
         path = self.plans / done["path"]
         path.write_text(
             path.read_text(encoding="utf-8").replace(
@@ -398,9 +358,8 @@ class TestCheck(SeamCase):
         self.assertIn("3 missed checks", line)
 
     def test_done_opt_out_reads_stopped_not_stalled(self):
-        # A done opt-out's check line: the stop status
-        # is named before the opt-out — finished work
-        # reads as finished, never as a stall.
+        # A done opt-out's check line: the stop status is named before
+        # the opt-out; finished work reads as finished, never as a stall.
         bundle_mod.create_bundle(self.plans, "work",
                                  today="2026-11-16")
         body = ("progress-checkpoint: "
@@ -426,10 +385,8 @@ class TestCheck(SeamCase):
         self.assertNotIn("STALLED", line)
 
     def test_opt_out_without_checkpoints_reads_opted_out(self):
-        # No checkpoints on file changes nothing: the
-        # opt-out is itself the verdict — the check does
-        # not fall back to a no-verdict line for want of
-        # lines it no longer derives from.
+        # No checkpoints on file changes nothing: the opt-out is itself the verdict; the check does not fall back to a no-verdict
+        # line for want of lines it no longer derives from.
         bundle_mod.create_bundle(self.plans, "work",
                                  today="2026-11-16")
         todo = bundle_mod.create_todo(
@@ -475,10 +432,8 @@ class TestCheck(SeamCase):
 
 class TestSyncAll(SeamCase):
     def test_sync_all_removes_every_entry(self):
-        # The retirement sweep: every wb-progress entry
-        # stands in the registry, armed todo or not, and
-        # the sweep deletes them all — nothing is ever
-        # written.
+        # The retirement sweep: every wb-progress entry stands in the registry, armed todo or not, and the sweep deletes them all
+        #; nothing is ever written.
         todo = self.make_armed()
         eid = ps.entry_id("fixture-proj", todo["id"])
         self.entry_path(eid).write_text(
@@ -509,16 +464,13 @@ class TestDoctor(SeamCase):
             [self.project()])
 
     def test_missing_entry_is_silent(self):
-        # An armed todo with no entry is the retired
-        # state, not drift: nothing is rendered any
-        # more, so absence convicts nothing.
+        # An armed todo with no entry is the retired state, not
+        # drift: nothing is rendered any more, so absence convicts nothing.
         self.make_armed()
         self.assertEqual(self.findings(), [])
 
     def test_lingering_entry_is_flagged(self):
-        # Any wb-progress entry still standing is
-        # drift, whatever its todo's state — the
-        # rendering is retired and the tick's armed
+        # Any wb-progress entry still standing is drift, whatever its todo's state; the rendering is retired and the tick's armed
         # rows are the check now.
         todo = self.make_armed()
         self.entry_path(ps.entry_id(
@@ -544,11 +496,8 @@ class TestDoctor(SeamCase):
                          "todo-progress-entry-lingering")
 
     def test_other_projects_entries_are_out_of_scope(self):
-        # A partial sweep must not call another
-        # project's entries lingering (regression: the
-        # first doctor wiring flagged every unswept
-        # project's live entries, breaking the
-        # clean-fixture doctor tests).
+        # A partial sweep must not call another project's entries lingering (regression: the first doctor wiring flagged every
+        # unswept project's live entries, breaking the clean-fixture doctor tests).
         other_id = ps.entry_id(
             "other-proj", "other-task")
         self.entry_path(other_id).write_text(
@@ -557,10 +506,8 @@ class TestDoctor(SeamCase):
         self.assertEqual(self.findings(), [])
 
     def test_unattributable_entry_is_silent(self):
-        # A wb-progress file whose argv does not parse
-        # as one of ours is not the doctor's to judge —
-        # the scheduler's own validation quarantines
-        # malformed entries.
+        # A wb-progress file whose argv does not parse as one of ours is not the doctor's to judge; the scheduler's own
+        # validation quarantines malformed entries.
         path = self.entry_path(ps.entry_id(
             "fixture-proj", "unreadable"))
         path.write_text("id: wb-progress-fixture-proj"
@@ -584,14 +531,8 @@ class TestDoctor(SeamCase):
 
 
 class TestTempGuard(unittest.TestCase):
-    """The leak guard: a scratch (temp-root) project's
-    sync never touches the LIVE jobs dir. The
-    incident: a suite arming fixture todos with no jobs
-    seam rendered ${WS}/tmp-gate/... entries into the
-    live registry; the fixture dirs died with their runs
-    and the entries crashed every cycle. The retirement
-    keeps the guard: the sync is removal-only, and the
-    removal itself is refused outside the seam."""
+    """The leak guard: a scratch (temp-root) project's sync never touches the LIVE jobs dir. The incident: a suite arming fixture todos with no jobs seam rendered ${WS}/tmp-gate/... entries into the live registry;
+    the fixture dirs died with their runs and the entries crashed every cycle. The retirement keeps the guard: the sync is removal-only, and the removal itself is refused outside the seam."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -617,10 +558,8 @@ class TestTempGuard(unittest.TestCase):
                 "archived": False}
 
     def test_sync_into_live_jobs_dir_is_refused(self):
-        # The incident's exact shape: the jobs dir IS
-        # this machine's real registry (resolved from
-        # the module's own location), the project is a
-        # temp fixture.
+        # The incident's exact shape: the jobs dir IS this machine's real registry (resolved from the module's own location), the
+        # project is a temp fixture.
         live = ps._live_jobs_dir()
         before = set(live.glob("*.yaml"))
         env = {"WB_SCHEDULER_JOBS_DIR": str(live)}
@@ -630,10 +569,8 @@ class TestTempGuard(unittest.TestCase):
         self.assertEqual(set(live.glob("*.yaml")), before)
 
     def test_sync_into_scratch_jobs_dir_removes_only(self):
-        # A scratch project against a scratch jobs dir
-        # passes the guards — and the sync is
-        # removal-only: it deletes a lingering entry
-        # and writes nothing.
+        # A scratch project against a scratch jobs dir passes the guards; and the sync is removal-only: it deletes a lingering
+        # entry and writes nothing.
         env = {"WB_SCHEDULER_JOBS_DIR":
                str(self.scratch_jobs)}
         with mock.patch.dict(os.environ, env):

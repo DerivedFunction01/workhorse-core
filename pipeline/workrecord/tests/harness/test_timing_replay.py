@@ -1,114 +1,6 @@
-"""Timing-ledger Step 5 (wb timing-ledger plan):
-the replay proof over a completed plan.
-
-The plan is the wall-clock-reduction plan (its
-slug is the fixture's SLUG) — eight steps, all
-done, executed the day before the ledger existed,
-so its todos carry no transitions and no
-minted est. This harness rebuilds its store in a
-tmp project in the serve tree's own shape — a
-bundle directory holding only todos under the
-project's .plans, the plan file in a SEPARATE tree
-(the seat's plan dir), joined only by the todos'
-`plan:` front-matter ref — with each todo's
-transitions reconstructed from the surviving
-evidence under the backfill-honesty ruling: every
-reconstructed line carries `backfilled: true` and
-a `source` naming its evidence, at exactly the
-precision that evidence carries.
-
-The backfill form (defined by this step): a record
-in the ledger's own shape — at, actor, verb,
-field, old, new — plus the two marker keys. A
-create line rides the front-matter `created:`
-stamp, which is date-only, so its instant is
-day-grain (midnight UTC on the plan day) and
-its source says so. A doing line is placed only where
-a recorded instant bounds the step's work
-independently of its completion (a build commit);
-a done line at the completion instant the record
-carries (a landing record's landed_at, a run
-record's finish, a commit, or the todo file's own
-mtime — the write that recorded done). Where no
-independent doing bound survives (steps 1, 7, 8),
-no doing line is reconstructed: the step renders
-no span, which is the honest rendering — a span
-needs two bounds, and one bound is not a span.
-
-Hand-computed from the evidence (plan day, UTC):
-
-  step 1 (est 60m) wc-measure: no doing bound;
-    done at the todo file's mtime 16:21:48 (the
-    write recording done; measurement.md itself
-    written 16:21:04) → no measured span
-  step 2 (est 40m) wc-verdict-fires: doing
-    18:33:04 (git c4d33a12, the build commit) →
-    done 18:36:12.526154 (landing record
-    99133339344e) = 188.53s ≈ 3.14m
-  step 3 (est 45m) wc-union-default: doing
-    16:49:24 (git 38a57d82, the contract half —
-    the step's first landed piece) → done
-    19:21:31.045447 (landing record e46a5d437c74)
-    = 9127.05s ≈ 152.12m
-  step 4 (est 20m) wc-double-run: doing 16:34:34
-    (git 3d2be92d, the gate-form conversion) →
-    done 16:44:55 (run record plancheck-gate-
-    20261126T164424Z, the green-path verification
-    fire's finish) = 621s = 10.35m
-  step 5 (est 40m) wc-landing-record: doing
-    17:04:56 (git cd973e01, the writer commit) →
-    done 17:22:03.944307 (landing record
-    99cd586f1737) = 1027.94s ≈ 17.13m
-  step 6 (est 35m) wc-plancheck-formations:
-    doing 16:24:35 (git 30cf0449, the refusal
-    class) → done 18:01:05.2578 (landing record
-    c27c2c92c2ef, the precision cure — the step's
-    final landing) = 5790.26s ≈ 96.50m
-  step 7 (est 35m) wc-overlap: no doing bound;
-    done at the todo file's mtime 19:29:19 →
-    no measured span
-  step 8 (est 30m) wc-spec-transfer: the starter
-    commit (19:30:22) and this repo's sync commit
-    (19:30:38) are one bound, not two → no doing;
-    done 19:30:38 (git 6cbf16b6) → no span
-
-  wall-clock est: every step priced, none
-    declaring a position (the blocks predate the
-    position grammar) → ruled = serial sum
-    60+40+45+20+40+35+35+30 = 305m (5h05m). The
-    plan header's stated Total of 170m is the
-    critical path over the requires graph
-    (60 + max(40,45,20,40,35) + 35 + 30) — a form
-    the ledger cannot reproduce without position
-    declarations; the account beside this test
-    names the gap.
-  wall-clock actual: ruled = serial sum over the
-    five measured steps ≈ 279.25m (4h39m), with
-    3 steps excluded as unmeasured.
-  blocked: no step's record carries a blocked
-    episode → a measured 0m on every span.
-  price book: no todo carries a minted est or
-    position → no priced items (honest absence).
-
-Overlap with the plan's own records, asserted
-below: each landing record's landed_at is its
-step's report end; step 5's record phases
-(formation→gate 13.6m, gate→landed 1.8m,
-formation→landed 15.5m) sit inside the report's
-17.13m step span, which opens 1m40s before the
-record's formation (the writer commit precedes
-the first gate fire); step 3's proof fire
-(union-gate, started 19:22:04) runs AFTER the
-step's done (the landing) — post-landing
-verification, outside the span; step 6's span
-covers both of its landings (first gate green
-16:30:30 through the cure's landed_at).
-
-All state lives in tmp dirs — the serve tree's
-records are read as evidence at authoring time
-and embedded here as constants; nothing live is
-touched or mutated.
-"""
+"""Timing-ledger Step 5 (wb timing-ledger plan): the replay proof over a completed plan. The plan is the wall-clock-reduction plan (its slug is the fixture's SLUG); eight steps, all done, executed the day before the ledger existed, so its todos carry no transitions and no minted est. This harness rebuilds its store in a tmp project in the serve tree's own shape; a bundle directory holding only todos under the project's .plans, the plan file in a SEPARATE tree (the seat's plan dir), joined only by the todos' `plan:` front-matter ref; with each todo's transitions reconstructed from the surviving evidence under the backfill-honesty ruling: every reconstructed line carries `backfilled: true` and a `source` naming its evidence, at exactly the precision that evidence carries. The backfill form (defined by this step): a record in the ledger's own shape; at, actor, verb, field, old, new; plus the two marker keys. A create line rides the front-matter `created:` stamp, which is date-only, so its instant is day-grain (midnight UTC on the plan day) and its source says so. A doing line is placed only where a recorded instant bounds the step's work independently of its completion (a build commit); a done line at the completion instant the record carries (a landing record's landed_at, a run record's finish, a commit, or the todo file's own mtime; the write that recorded done). Where no independent doing bound survives (steps 1,
+7, 8), no doing line is reconstructed: the step renders no span, which is the honest rendering; a span needs two bounds, and one bound is not a span. Hand-computed from the evidence (plan day, UTC): step 1 (est 60m) wc-measure: no doing bound; done at the todo file's mtime 16:21:48 (the write recording done; measurement.md itself written 16:21:04) → no measured span step 2 (est 40m) wc-verdict-fires: doing 18:33:04 (git c4d33a12, the build commit) → done 18:36:12.526154 (landing record 99133339344e) = 188.53s ≈ 3.14m step 3 (est 45m) wc-union-default: doing 16:49:24 (git 38a57d82, the contract half; the step's first landed piece) → done 19:21:31.045447 (landing record e46a5d437c74) = 9127.05s ≈ 152.12m step 4 (est 20m) wc-double-run: doing 16:34:34 (git 3d2be92d, the gate-form conversion) → done 16:44:55 (run record plancheck-gate- 20261126T164424Z, the green-path verification fire's finish) = 621s = 10.35m step 5 (est 40m) wc-landing-record: doing 17:04:56 (git cd973e01, the writer commit) → done 17:22:03.944307 (landing record 99cd586f1737) = 1027.94s ≈ 17.13m step 6 (est 35m) wc-plancheck-formations: doing 16:24:35 (git 30cf0449, the refusal class) → done 18:01:05.2578 (landing record c27c2c92c2ef, the precision cure; the step's final landing) = 5790.26s ≈ 96.50m step 7 (est 35m) wc-overlap: no doing bound; done at the todo file's mtime 19:29:19 → no measured span step 8 (est 30m) wc-spec-transfer: the starter commit (19:30:22) and this repo's sync commit (19:30:38) are one bound, not two → no doing; done
+19:30:38 (git 6cbf16b6) → no span wall-clock est: every step priced, none declaring a position (the blocks predate the position grammar) → ruled = serial sum 60+40+45+20+40+35+35+30 = 305m (5h05m). The plan header's stated Total of 170m is the critical path over the requires graph (60 + max(40,45,20,40,35) + 35 + 30); a form the ledger cannot reproduce without position declarations; the account beside this test names the gap. wall-clock actual: ruled = serial sum over the five measured steps ≈ 279.25m (4h39m), with 3 steps excluded as unmeasured. blocked: no step's record carries a blocked episode → a measured 0m on every span. price book: no todo carries a minted est or position → no priced items (honest absence). Overlap with the plan's own records, asserted below: each landing record's landed_at is its step's report end; step 5's record phases (formation→gate 13.6m, gate→landed 1.8m, formation→landed 15.5m) sit inside the report's 17.13m step span, which opens 1m40s before the record's formation (the writer commit precedes the first gate fire); step 3's proof fire (union-gate, started 19:22:04) runs AFTER the step's done (the landing); post-landing verification, outside the span; step 6's span covers both of its landings (first gate green 16:30:30 through the cure's landed_at). All state lives in tmp dirs; the serve tree's records are read as evidence at authoring time and embedded here as constants; nothing live is touched or mutated."""
 
 import subprocess
 import sys
@@ -156,10 +48,8 @@ class TestStepFigures(Store):
                 f"step {number}")
 
     def test_titles_join_through_the_plan_ref(self):
-        # The cure's proof: the bundle carries no
-        # plan.md, so titles exist only because the
-        # report read the plan through the todos'
-        # shared ref.
+        # The cure's proof: the bundle carries no plan.md, so titles exist only because the report read the plan through the
+        # todos' shared ref.
         self.assertEqual(
             self.steps[1]["title"],
             "Inventory the four sources; the "
@@ -198,9 +88,8 @@ class TestStepFigures(Store):
             self.steps[5]["backfilled"])
 
     def test_editors_are_the_transitions_actors(self):
-        # Step 2's build is the local-compute
-        # seat's (its landing record says so); the
-        # landing is the executor seat's.
+        # Step 2's build is the local-compute seat's (its landing
+        # record says so); the landing is the executor seat's.
         step = self.steps[2]
         self.assertEqual(
             step["editors"],
@@ -209,12 +98,8 @@ class TestStepFigures(Store):
 
 class TestWallClock(Store):
     def test_est_wall_clock_is_the_serial_sum(self):
-        # No step declares a position, so the ruled
-        # form prices every step in the serial band:
-        # ruled == serial sum == 305m — not the
-        # plan header's 170m critical-path total,
-        # which the requires graph carries and the
-        # position grammar cannot reproduce.
+        # No step declares a position, so the ruled form prices every step in the serial band: ruled == serial sum == 305m; not
+        # the plan header's 170m critical-path total, which the requires graph carries and the position grammar cannot reproduce.
         wall = self.report["wall_est"]
         self.assertEqual(wall["ruled"], 305.0)
         self.assertEqual(wall["serial_sum"], 305.0)
@@ -250,11 +135,8 @@ class TestRecordOverlap(Store):
                 parse_instant(landed_at), todo_id)
 
     def test_step5_span_contains_its_landing_phases(self):
-        # The landing record prices formation→
-        # landed at 15.5m (13.6 + 1.8); the report's
-        # step span opens at the writer commit,
-        # 1m40s before the record's formation, and
-        # closes at the same landed_at.
+        # The landing record prices formation→ landed at 15.5m (13.6 + 1.8); the report's step span opens at the writer commit,
+        # 1m40s before the record's formation, and closes at the same landed_at.
         figures = self.todo_figures("wc-landing-record")
         formation = parse_instant(
             "2026-11-26T17:06:36.358548+00:00")
@@ -266,9 +148,8 @@ class TestRecordOverlap(Store):
         self.assertGreater(figures["gross"], 15.5)
 
     def test_step3_proof_fire_is_post_landing(self):
-        # The union proof fire ran after the step's
-        # landing — verification of the landed form,
-        # outside the step's span.
+        # The union proof fire ran after the step's landing;
+        # verification of the landed form, outside the step's span.
         figures = self.todo_figures("wc-union-default")
         proof_start = parse_instant(
             "2026-11-26T19:22:04.798951+00:00")
@@ -314,9 +195,8 @@ class TestRender(Store):
         self.assertNotIn("actual 0m", self.text)
 
     def test_price_book_is_honest_absence(self):
-        # No todo in this pre-ledger plan carries a
-        # minted est or position, so the book has
-        # no priced items to distribute.
+        # No todo in this pre-ledger plan carries a minted est or
+        # position, so the book has no priced items to distribute.
         book = timing_mod.price_book(self.plans)
         self.assertEqual(book["kinds"], {})
         self.assertEqual(book["unmeasured_priced"], 0)
@@ -327,10 +207,8 @@ class TestRender(Store):
 
 
 class TestSplitStoreWithoutPlanFile(unittest.TestCase):
-    """The cure's honesty boundary: the same split
-    store with the plan file missing renders the
-    steps' estimates and titles as absence — the
-    join never invents a plan."""
+    """The cure's honesty boundary: the same split store with the plan file missing renders
+    the steps' estimates and titles as absence; the join never invents a plan."""
 
     def test_missing_plan_file_is_absence(self):
         tmp = tempfile.TemporaryDirectory()

@@ -1,12 +1,5 @@
-"""Repo-home spec §4: the workspace home feed.
-
-Fixture workspace with three projects: alpha (git repo,
-in-progress plan, registry todos, an unexplored entry to
-triage), beta (manifest only — sections unavailable, not
-degraded), gamma (corrupt registry file — its own row
-degrades, the feed survives). Proves row shape, counts,
-in-progress showcase selection (D1), sort order, and
-per-project containment.
+"""Repo-home spec §4: the workspace home feed. Fixture workspace with three projects: alpha (git repo, in-progress plan, registry todos, an unexplored entry to triage), beta (manifest only, sections unavailable, not degraded), gamma (corrupt registry file, its own row degrades, the feed survives).
+Proves row shape, counts, in-progress showcase selection (D1), sort order, and per-project containment.
 """
 
 import os
@@ -55,10 +48,7 @@ def make_alpha(ws) -> Path:
         "# Old plan\n\nStatus: done\nCreated: 2026-10-24\n",
         encoding="utf-8")
     git(root, "init", "-b", "main")
-    # Alpha is the fixture's ordinary headed repo: one
-    # commit, so `git.head` is a real sha. (Before the
-    # zero-commit fix this passed vacuously — head was
-    # the truthy zero hash of an unborn HEAD.)
+    # Alpha is the fixture's ordinary headed repo: one commit, so `git.head` is a real sha. (Before the zero-commit fix this passed vacuously, head was the truthy zero hash of an unborn HEAD.)
     git(root, "add", ".")
     git(root, "commit", "-m", "alpha base")
     return root

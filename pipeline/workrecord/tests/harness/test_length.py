@@ -1,10 +1,6 @@
-"""Tests for tools/length.py — the 800-line cap scanner.
-
-The scanner module lives outside the lib/ tree (it is a gate
-tool), so it is loaded by path. Fixtures are plain temp trees;
-find_over_cap takes an explicit path list, so no git repo is
-needed to exercise the counting and cap logic.
-"""
+"""Tests for tools/length.py; the 800-line cap scanner. The scanner module lives outside the lib/ tree (it is
+a gate tool), so it is loaded by path. Fixtures are plain temp trees; find_over_cap takes an
+explicit path list, so no git repo is needed to exercise the counting and cap logic."""
 
 import importlib.util
 import tempfile

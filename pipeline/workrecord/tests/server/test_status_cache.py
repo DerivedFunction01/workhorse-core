@@ -1,26 +1,6 @@
-"""The Code status serve's request-path caches:
-repo_status_feed serves a per-checkout
-TTL cache in the repos feed's idiom — a second status
-call within the TTL does not recompute the git
-derivation, and the registry invalidation busts the
-cache; _id_map is memoized on (sweep identity, census
-timestamp) — the identical map across calls, a
-recompute when the census timestamp moves;
-resolve_checkout answers through a resolved-root map
-keyed by the census state, with its main / worktree /
-unknown / foreign-checkout verdicts unchanged.
-
-The proof runs in a fresh interpreter (a driver script
-over the shared fixture workspace), the same way
-test_shape_persistence's census legs do: the server
-package reads its config at import, so the fixture
-config must be installed before the import — a
-subprocess keeps this suite's in-process server tests
-untouched by the second config. Every verdict is read
-off counts and identities the driver leaves behind —
-no wall clock, no thread waits: the TTL legs stay
-inside the default repos_ttl_s, and the census
-timestamp leg moves the stored timestamp by hand.
+"""The Code status serve's request-path caches: repo_status_feed serves a per-checkout TTL cache in the repos feed's idiom (a second status call within the TTL does not recompute the git derivation, and the registry invalidation busts the cache); _id_map is memoized on (sweep identity, census timestamp), the identical map across calls, with a recompute when the census timestamp moves; resolve_checkout answers through a resolved-root map keyed by the census state, with its main / worktree / unknown / foreign-checkout verdicts unchanged.
+The proof runs in a fresh interpreter (a driver script over the shared fixture workspace), the same way test_shape_persistence's census legs do: the server package reads its config at import, so the fixture config must be installed before the import, and a subprocess keeps this suite's in-process server tests untouched by the second config.
+Every verdict is read off counts and identities the driver leaves behind, with no wall clock and no thread waits: the TTL legs stay inside the default repos_ttl_s, and the census timestamp leg moves the stored timestamp by hand.
 """
 
 import json

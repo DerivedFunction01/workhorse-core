@@ -1,10 +1,5 @@
 """Attention store: connections, migration, transactions.
-
-One slice of lib/attention: opening the attention DB
-(WAL + busy_timeout, PRAGMA user_version migration), the
-one-transaction context, version-CAS check, and the JSON
-record helpers every mutation builds on. Form copied
-from lib/registry/store.py.
+One slice of lib/attention: opening the attention DB (WAL + busy_timeout, PRAGMA user_version migration), the one-transaction context, version-CAS check, and the JSON record helpers every mutation builds on. Form copied from lib/registry/store.py.
 """
 import json
 import sqlite3

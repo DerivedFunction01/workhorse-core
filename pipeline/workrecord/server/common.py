@@ -1,18 +1,7 @@
-"""Server-shared state and helpers.
-
-The seam every server module stands on: the loaded
-config, the process identity (version, start time,
-commit), the sweep cache with its project/layout/
-degraded helpers, and ApiError — the one refusal type
-the HTTP layer renders. Siblings import from here;
-nothing here imports a sibling (no cycles).
-
-Target-shape note (S8): the pinned module inserted its
-own sys.path entries and imported config flat; here the
-package's __init__ owns the seams and config is a
-sibling import. COMMIT resolves against the mega repo
-(the work-record root's second parent) instead of the
-pinned repo.
+"""Server-shared state and helpers. The seam every server module stands on: the loaded config, the process identity (version, start time, commit), the sweep cache with its
+project/layout/ degraded helpers, and ApiError, the one refusal type the HTTP layer renders. Siblings import from here; nothing here imports a sibling (no cycles).
+Target-shape note (S8): the pinned module inserted its own sys.path entries and imported config flat; here the package's __init__ owns the seams and config is a sibling
+import. COMMIT resolves against the mega repo (the work-record root's second parent) instead of the pinned repo.
 """
 
 import hashlib
@@ -78,11 +67,8 @@ def _sweep_store(result) -> None:
 def _sweep_refresh_background() -> None:
     global _sweep_refreshing
     try:
-        # A background recompute serializes with a cold
-        # compute on the same lock; its result stores
-        # whenever it lands (no invalidation generation
-        # exists for the sweep cache — a fresher sweep is
-        # a fresher sweep).
+        # A background recompute serializes with a cold compute on the same lock; its result stores whenever it lands (no
+        # invalidation generation exists for the sweep cache, a fresher sweep is a fresher sweep).
         with _sweep_compute_lock:
             _sweep_store(_compute_sweep())
     except Exception as e:
@@ -106,21 +92,10 @@ def _sweep_kick_refresh() -> None:
 
 
 def get_sweep(force: bool = False):
-    """The swept projects, TTL-cached, stale-while-
-    recompute (the repos feed's shape): within the TTL
-    the cached result serves as-is; past the TTL the
-    stale result serves while ONE background thread
-    recomputes; only a never-filled cache (or force)
-    computes on the caller's thread, single-flighted so
-    a burst of cold requests shares one walk.
-
-    The earlier shape computed inline past the
-    TTL behind the lock, so under a storage stall every
-    request queued behind one slow recompute while the
-    last good result sat in memory (the wedge capture:
-    handler threads parked at this lock for minutes).
-    Stale data here costs one cadence of discovery lag;
-    queueing cost the whole server."""
+    """The swept projects, TTL-cached, stale-while- recompute (the repos feed's shape): within the TTL the cached result serves as-is; past the TTL the stale result serves while ONE background thread recomputes; only a never-filled cache (or force)
+    computes on the caller's thread, single-flighted so a burst of cold requests shares one walk. The earlier shape computed inline past the TTL behind the lock, so under a storage stall every request queued behind one slow recompute while the
+    last good result sat in memory (the wedge capture: handler threads parked at this lock for minutes). Stale data here costs one cadence of discovery lag; queueing cost the whole server.
+    """
     ttl = CFG["sweep_ttl_s"]
     if not force:
         cached = _sweep_cache["result"]
@@ -143,23 +118,17 @@ def get_sweep(force: bool = False):
 
 
 def peek_sweep():
-    """The cached sweep result, or None when the cache
-    has never filled: a pure read of the cache — it
-    never computes, never kicks a background refresh,
-    and never takes the compute lock. For callers that
-    must answer whether or not the sweep has landed
-    (the health route: the process being up and bound
-    is the health fact, while the sweep's warmth is
-    data the route reports — not a precondition it
-    queues behind the first fill for)."""
+    """The cached sweep result, or None when the cache has never filled: a pure read of the cache, it never computes, never kicks a background refresh, and never takes
+    the compute lock. For callers that must answer whether or not the sweep has landed (the health route: the process being up and bound is the health fact, while
+    the sweep's warmth is data the route reports, not a precondition it queues behind the first fill for).
+    """
     return _sweep_cache["result"]
 
 
 def _compute_fingerprints(projects) -> dict:
-    """Per-project content fingerprints (lib/fingerprint):
-    one stat walk per project, fanned out over the feed
-    pool — stat calls are syscall-bound, so the pool's
-    threads genuinely help."""
+    """Per-project content fingerprints (lib/fingerprint): one stat walk per project, fanned out over the feed pool, stat calls
+    are syscall-bound, so the pool's threads genuinely help.
+    """
     pairs = fan_out(
         lambda p: (p.slug,
                    fingerprint_mod.project_fingerprint(
@@ -179,10 +148,9 @@ def _compute_fingerprints(projects) -> dict:
 
 
 def _fingerprints_fresh(result) -> bool:
-    """The cached fingerprint map is current when it was
-    computed from THIS sweep result (a re-discovery —
-    forced or TTL-expired — replaces the roots the walks
-    stand on) and is younger than the sweep cadence."""
+    """The cached fingerprint map is current when it was computed from THIS sweep result (a re-discovery, forced or
+    TTL-expired, replaces the roots the walks stand on) and is younger than the sweep cadence.
+    """
     return _fingerprint_cache["sweep"] is result \
         and time.monotonic() - _fingerprint_cache["at"] \
         < CFG["sweep_ttl_s"]
@@ -223,22 +191,10 @@ def _fingerprints_kick_refresh(result) -> None:
 
 
 def get_fingerprints() -> dict:
-    """{slug: fingerprint} for the currently swept
-    projects. Decoupled from the sweep compute (B5): the
-    walks stand on the last sweep's known project roots
-    and refresh on their own path — same cadence value as
-    the sweep TTL, but stale-while-recompute (the lazy
-    restore): a read past the cadence serves
-    the cached map and kicks ONE background refresh, so
-    no read ever waits on the stat walks; only a
-    never-filled cache computes on the caller's thread,
-    single-flighted under the fingerprint lock. A .plans
-    write moves the fingerprint at the refresh the first
-    stale read kicks — the bound every feed here already
-    carries — instead of inside the read that notices
-    it, which is what queued board and home reads behind
-    the walks (and behind an assembly's own fan-out
-    holding the same lock) under the burn."""
+    """{slug: fingerprint} for the currently swept projects. Decoupled from the sweep compute (B5): the walks stand on the last sweep's known project roots and refresh on their own path, same cadence value as the sweep TTL, but stale-while-recompute (the lazy restore):
+    a read past the cadence serves the cached map and kicks ONE background refresh, so no read ever waits on the stat walks; only a never-filled cache computes on the caller's thread, single-flighted under the fingerprint lock. A .plans write moves the fingerprint at
+    the refresh the first stale read kicks, the bound every feed here already carries, instead of inside the read that notices it, which is what queued board and home reads behind the walks (and behind an assembly's own fan-out holding the same lock) under the burn.
+    """
     result = get_sweep()
     if _fingerprints_fresh(result):
         return dict(_fingerprint_cache["map"])

@@ -1,10 +1,6 @@
-"""wb doctor plan-estimate family: the estimate
-grammar's refusals over fixture plan trees, the
-clean form, and the as-is (pre-amendment) discard.
-The family derives from the same lib functions the
-feeds use, so the fixtures plant the shapes those
-functions read (the harness doctor fixtures in
-test_doctor.py, imported here)."""
+"""wb doctor plan-estimate family: the estimate grammar's refusals over fixture plan trees, the clean form, and
+the as-is (pre-amendment) discard. The family derives from the same lib functions the feeds use, so
+the fixtures plant the shapes those functions read (the harness doctor fixtures in test_doctor.py, imported here)."""
 
 import sys
 import tempfile
@@ -76,11 +72,8 @@ class TestPlanEstimateChecks(unittest.TestCase):
         self.assertEqual(self.findings(), [])
 
     def test_estimate_step_without_est(self):
-        # Both of the step's estimate surfaces go:
-        # the block's est= and the closing est: line
-        # are the same estimate stated twice, and a
-        # step is estimateless only when neither
-        # survives.
+        # Both of the step's estimate surfaces go: the block's est= and the closing est: line are the same estimate stated twice,
+        # and a step is estimateless only when neither survives.
         write(self.plans / "2026-01-23-nostep.md",
               self.ESTIMATE_PLAN.replace(
                   "est=45m\n", "").replace(
@@ -91,9 +84,7 @@ class TestPlanEstimateChecks(unittest.TestCase):
               "2026-01-23-nostep.md step 2")])
 
     def test_estimate_step_without_block(self):
-        # The block goes, and the step's closing
-        # est: line with it — the line alone is an
-        # estimate surface, so a blockless step
+        # The block goes, and the step's closing est: line with it; the line alone is an estimate surface, so a blockless step
         # still carrying it is not estimateless.
         write(self.plans / "2026-01-23-noblock.md",
               self.ESTIMATE_PLAN.replace(
@@ -123,10 +114,8 @@ class TestPlanEstimateChecks(unittest.TestCase):
                       found[0]["detail"])
 
     def test_estimate_overrun_at_thirty_boundary(self):
-        # The threshold is thirty minutes: step 2's 45m
-        # estimate, justified in prose naming no class,
-        # is an unclassed overrun — under the old hour
-        # threshold it would have read clean.
+        # The threshold is thirty minutes: step 2's 45m estimate, justified in prose naming no class, is an unclassed overrun;
+        # under the old hour threshold it would have read clean.
         write(self.plans / "2026-01-23-boundary.md",
               self.ESTIMATE_PLAN.replace(
                   "A debugging step, under the hour.",
@@ -153,9 +142,8 @@ class TestPlanEstimateChecks(unittest.TestCase):
                       found[0]["detail"])
 
     def test_estimate_unparseable_value(self):
-        # Both surfaces carry the vague value: with
-        # either one left parseable, the step's
-        # estimate parses and no refusal fires.
+        # Both surfaces carry the vague value: with either one left
+        # parseable, the step's estimate parses and no refusal fires.
         write(self.plans / "2026-01-23-vague.md",
               self.ESTIMATE_PLAN.replace(
                   "est=15m", "est=soon").replace(
@@ -167,13 +155,8 @@ class TestPlanEstimateChecks(unittest.TestCase):
                       found[0]["detail"])
 
     def test_estimate_combined_form_overrun(self):
-        # A combined form (1h30m) reads at its true
-        # length (90 minutes, past the threshold):
-        # step 1's prose names no long-duration
-        # class, so the unclassed-overrun finding
-        # fires. Read at only its trailing token
-        # (30m) it would sit at the threshold and
-        # post nothing.
+        # A combined form (1h30m) reads at its true length (90 minutes, past the threshold): step 1's prose names no long-duration class,
+        # so the unclassed-overrun finding fires. Read at only its trailing token (30m) it would sit at the threshold and post nothing.
         write(self.plans / "2026-01-23-combined.md",
               self.ESTIMATE_PLAN.replace(
                   "est=15m", "est=1h30m").replace(
@@ -187,10 +170,8 @@ class TestPlanEstimateChecks(unittest.TestCase):
                       found[0]["detail"])
 
     def test_estimate_as_is_discarded(self):
-        # A pre-amendment corpus (registration: as-is)
-        # is flagged by the computation, not failed by
-        # it: a plan with no estimate discipline at all
-        # posts no plan-estimate findings.
+        # A pre-amendment corpus (registration: as-is) is flagged by the computation, not failed by it: a plan with no estimate
+        # discipline at all posts no plan-estimate findings.
         write(self.plans / "2026-01-23-legacy.md",
               "# Legacy\n\nStatus: draft\n\n"
               "## Steps\n\n### Step 1 — Old form\n\n"

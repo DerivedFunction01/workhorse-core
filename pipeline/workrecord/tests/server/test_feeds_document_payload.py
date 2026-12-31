@@ -1,31 +1,6 @@
-"""The feeds document's serving payload (assemble's
-document store + serving's /api/feeds route): the
-route serves the serialized bytes the last assembly
-stored — the very serialization the persist writes —
-with no serialization and no recompute on the request
-path. Freshness is the lazy TTL contract (the
-restore): a primed payload is stale by
-construction, so the first read serves it and kicks
-the one reassembly behind it; a read past the TTL
-does the same for a computed payload; inside the TTL
-a moved input changes nothing until the bound
-passes. The freshness-tick phases this suite used to
-pin are gone with the keeper they tested.
-
-Two drivers, both fresh interpreters over the shared
-fixture workspace (the persistence suite's pattern:
-the server package reads its config at import, so
-the fixture config must be installed before the
-import). The first drives assemble's store through
-compute, prime, and TTL expiry with an injected
-clock and a captured spawn (determinism directive:
-no wall clock, no real thread). The second builds
-the real mount — its store swapped for the same
-fakes — and dispatches GET /api/feeds through it:
-the warm-filled store serves with zero computes, a
-past-TTL read kicks exactly one reassembly and
-still serves the stored bytes, and an emptied store
-falls back to building on the request path.
+"""The feeds document's serving payload (assemble's document store plus serving's /api/feeds route): the route serves the serialized bytes the last assembly stored, the very serialization the persist writes, with no serialization and no recompute on the request path. Freshness is the lazy TTL contract (the restore): a primed payload is stale by construction, so the first read serves it and kicks the one reassembly behind it; a read past the TTL does the same for a computed payload; inside the TTL a moved input changes nothing until the bound passes. The freshness-tick phases this suite used to pin are gone with the keeper they tested.
+Two drivers, both fresh interpreters over the shared fixture workspace (the persistence suite's pattern: the server package reads its config at import, so the fixture config must be installed before the import).
+The first drives assemble's store through compute, prime, and TTL expiry with an injected clock and a captured spawn (determinism directive: no wall clock, no real thread). The second builds the real mount, its store swapped for the same fakes, and dispatches GET /api/feeds through it: the warm-filled store serves with zero computes, a past-TTL read kicks exactly one reassembly and still serves the stored bytes, and an emptied store falls back to building on the request path.
 """
 
 import json

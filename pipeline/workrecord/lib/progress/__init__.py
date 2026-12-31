@@ -1,15 +1,7 @@
-"""Derived progress and its scheduler entries.
-
-The package form of the former flat pair: the derived
-progress report (cadence, checkpoints, stall verdict —
-computed at read time, never stored) lives in
-report.py; the scheduler-registry entry removal path
-lives in schedule.py (the entry rendering is retired —
-Step 6 — the tick's armed rows are the check now).
-This __init__ re-exports both public surfaces so
-`import lib.progress` and every current importer keep
-working unchanged; entry importers name
-lib.progress.schedule directly.
+"""Derived progress and its scheduler entries. The package form of the former flat pair: the derived progress report (cadence, checkpoints, stall verdict -
+computed at read time, never stored) lives in report.py; the scheduler-registry entry removal path lives in schedule.py (the entry rendering is retired - Step 6
+- the tick's armed rows are the check now). This __init__ re-exports both public surfaces so `import lib.progress` and every current importer keep working
+unchanged; entry importers name lib.progress.schedule directly.
 """
 
 from .report import (CHECKPOINT_PREFIX,

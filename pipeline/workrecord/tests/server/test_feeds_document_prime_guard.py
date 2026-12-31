@@ -1,27 +1,6 @@
-"""The feeds document prime's size guard
-(assemble.prime_document_cache): a persisted
-document above the configured bound (config
-feeds_document_prime_max_bytes) is not primed —
-the prime's parse transient runs ~6x the payload's
-size, so an oversized persist (a 752 MB document
-persisted by a scope-uncured assembly)
-killed every restart before the service could
-assemble the document's successor. The refusal is
-read off the persisted payload's length (the shapes
-database row's, since the database became the
-persist), logs the refusal and the
-size, and the cold assembly stands; a document at
-or under the bound primes exactly as before.
-
-The proof runs in a fresh interpreter (a driver
-script over the shared fixture workspace), the same
-way the other document suites' do. The driver
-assembles once to learn the fixture document's real
-persisted size, then sets the bound one byte under
-it (the document is oversized: prime refuses,
-nothing is primed, the cold path assembles) and
-finally at it (the document primes, its payload
-served from the store).
+"""The feeds document prime's size guard (assemble.prime_document_cache): a persisted document above the configured bound (config feeds_document_prime_max_bytes) is not primed, because the prime's parse transient runs about 6x the payload's size, so an oversized persist (a 752 MB document persisted by a scope-uncured assembly) killed every restart before the service could assemble the document's successor. The refusal is read off the persisted payload's length (the shapes database row's, since the database became the persist), logs the refusal and the size, and the cold assembly stands; a document at or under the bound primes exactly as before.
+The proof runs in a fresh interpreter (a driver script over the shared fixture workspace), the same way the other document suites' do.
+The driver assembles once to learn the fixture document's real persisted size, then sets the bound one byte under it (the document is oversized: prime refuses, nothing is primed, the cold path assembles) and finally at it (the document primes, its payload served from the store).
 """
 
 import json

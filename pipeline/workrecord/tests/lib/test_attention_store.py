@@ -1,8 +1,4 @@
-"""B1 gate tests: the attention store.
-
-Fixtures are small synthetic records in the live file's
-shape (census B1) - never a copy of the live state file.
-Offline, isolated, temp-dir only.
+"""B1 gate tests: the attention store. Fixtures are small synthetic records in the live file's shape (census B1), never a copy of the live state file. Offline, isolated, temp-dir only.
 """
 import json
 import sqlite3
@@ -179,9 +175,7 @@ class TestMigration(Fixture):
 
     def test_fingerprint_mismatch_aborts_and_removes_db(self):
         state = sample_state()
-        # Corrupt the expected verification by removing the digest
-        # fingerprint check path is not reachable from shape alone;
-        # instead a duplicate owner_action id forces a write failure.
+        # Corrupt the expected verification: the digest fingerprint check path is not reachable from shape alone, so instead a duplicate owner_action id forces a write failure.
         state["owner_actions"] = [state["owner_actions"][0], state["owner_actions"][0]]
         with self.assertRaises(Exception):
             mig.migrate(self._source(state), self.db)

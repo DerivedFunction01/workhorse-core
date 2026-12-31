@@ -1,30 +1,6 @@
-"""The workspace home feed (repo-home spec §4).
-
-One row per swept project, assembled from the derivations
-that already exist — plans via the house parser, todos via
-the bundle parser, triage/stale via export + staleness,
-git via lib/worktrees, active plans via lib/active (§17)
-— each section contained per project: a locked registry
-or a broken repo degrades only its own fields (`degraded`
-+ `reasons`), never the feed.
-
-Todo counts read BUNDLE todo files (live-work-tracking
-spec §3.7: file todos supersede the registry DB), behind
-this same row shape. The registry table is read ONLY as
-the §3.7 fallback — a project with DB todos and no file
-todos shows its DB counts until imported; the moment
-file todos exist they are the source. (This closes the
-seam this module carried while Subplan 07 was landing.)
-
-Each worktree entry carries its own active-plan
-resolution (§17: per-worktree, from that worktree's own
-.plans/), and the row's `showcase` is the main worktree's
-resolution — the Overview's pinned primary.
-
-Sort (§4): projects with an in-progress plan first, then
-most recent activity, then name. Activity = the latest of
-plan mtimes, todo updates, and the main worktree's last
-commit.
+"""The workspace home feed (repo-home spec §4). One row per swept project, assembled from the derivations that already exist, plans via the house parser, todos via the bundle parser, triage/stale via export + staleness, git via lib/worktrees, active plans via lib/active (§17), each section contained per project: a locked registry or a broken repo degrades only its own fields (`degraded` + `reasons`), never the feed.
+Todo counts read BUNDLE todo files (live-work-tracking spec §3.7: file todos supersede the registry DB), behind this same row shape. The registry table is read ONLY as the §3.7 fallback: a project with DB todos and no file todos shows its DB counts until imported; the moment file todos exist they are the source. (This closes the seam this module carried while Subplan 07 was landing.)
+Each worktree entry carries its own active-plan resolution (§17: per-worktree, from that worktree's own .plans/), and the row's `showcase` is the main worktree's resolution, the Overview's pinned primary. Sort (§4): projects with an in-progress plan first, then most recent activity, then name. Activity = the latest of plan mtimes, todo updates, and the main worktree's last commit.
 """
 
 from datetime import datetime, timezone
@@ -88,10 +64,7 @@ def _plans_block(project):
 
 
 def _todos_block(project):
-    """Counts from bundle todo FILES (§3.7), with the
-    registry DB as the fallback for a project that has DB
-    todos and no file todos yet. Same precedence as the
-    server's todos feed — one read model, two surfaces."""
+    """Counts from bundle todo FILES (§3.7), with the registry DB as the fallback for a project that has DB todos and no file todos yet. Same precedence as the server's todos feed: one read model, two surfaces."""
     m = project.manifest
     if m.plans is not None and m.plans.is_dir():
         file_todos = []
@@ -252,12 +225,7 @@ def project_row(project, *, stale_days=14, now=None) -> dict:
 
 def home_feed(projects, *, stale_days=14, now=None,
               workers=1) -> dict:
-    """The home rows for a sweep result's projects, sorted
-    per §4. Sorting never raises: rows missing activity
-    sort last within their group. `workers > 1` computes
-    the rows on the fan_out pool (each row is contained
-    per project and built from pure reads); the sort
-    makes the output independent of compute order."""
+    """The home rows for a sweep result's projects, sorted per §4. Sorting never raises: rows missing activity sort last within their group. `workers > 1` computes the rows on the fan_out pool (each row is contained per project and built from pure reads); the sort makes the output independent of compute order."""
     rows = fan_out(
         lambda p: project_row(p, stale_days=stale_days,
                               now=now),

@@ -1,22 +1,5 @@
-"""The choice kit: spec handling for starter study
-artifacts (choice-kit plan).
-
-A kit artifact is a registry entry of kind "artifact" whose
-main file (index.html) is the shared kit runtime with one
-study's SPEC embedded as JSON, plus the spec itself kept
-beside it as spec.json — the editable source of truth.
-`wb artifact new` stamps an entry out from the template in
-templates/choice-kit/; `wb artifact build` re-renders
-index.html from spec.json after edits. Publishing the
-rendered page as a platform artifact is the agent's
-artifact-tool step; nothing here publishes.
-
-The spec's choices also derive a registry state_schema (in
-the validators' vocabulary) so answers given inside the
-viewer ride the existing review/set-state path. A `multi`
-choice has no registry field type — it is excluded from
-the schema and its answers travel in the copy payload only.
-
+"""The choice kit: spec handling for starter study artifacts (choice-kit plan). A kit artifact is a registry entry of kind "artifact" whose main file (index.html) is the shared kit runtime with one study's SPEC embedded as JSON, plus the spec itself kept beside it as spec.json, the editable source of truth. `wb artifact new` stamps an entry out from the template in templates/choice-kit/; `wb artifact build` re-renders index.html from spec.json after edits. Publishing the rendered page as a platform artifact is the agent's artifact-tool step; nothing here publishes.
+The spec's choices also derive a registry state_schema (in the validators' vocabulary) so answers given inside the viewer ride the existing review/set-state path. A `multi` choice has no registry field type; it is excluded from the schema and its answers travel in the copy payload only.
 Stdlib only, like the rest of lib/.
 """
 
@@ -39,16 +22,8 @@ _env_spec.loader.exec_module(env)
 SPEC_TYPES = ("toggle", "single", "multi", "slider",
               "input-text", "input-number")
 
-# The back control's target is deployment data, never a
-# tracked default (byte-route plan;
-# portability fix): the target is recorded
-# in the spec at stamp time, and the only default a
-# stamp applies comes from the environment override
-# (BACK_HREF_ENV) — a deployment points its kit pages
-# home by setting it. Tracked code carries no target of
-# its own: with no override set, a spec without its own
-# back keeps none, and the page renders no back control
-# (honest absence) rather than a target invented here.
+# The back control's target is deployment data, never a tracked default (byte-route plan; portability fix): the target is recorded in the spec at stamp time, and the only default a stamp applies comes from the environment override (BACK_HREF_ENV), a deployment points its kit pages home by setting it.
+# Tracked code carries no target of its own: with no override set, a spec without its own back keeps none, and the page renders no back control (honest absence) rather than a target invented here.
 DEFAULT_BACK_HREF = None
 DEFAULT_BACK_LABEL = "← Workbench"
 BACK_HREF_ENV = "WB_KIT_BACK_HREF"
@@ -70,8 +45,7 @@ def _is_number(value):
 
 
 def load_spec(path) -> dict:
-    """Read a spec JSON file. KitError on an unreadable
-    file or invalid JSON."""
+    """Read a spec JSON file. KitError on an unreadable file or invalid JSON."""
     try:
         with open(path, encoding="utf-8") as f:
             text = f.read()
@@ -86,12 +60,7 @@ def load_spec(path) -> dict:
 
 
 def validate_spec(spec) -> list:
-    """Spec problems as a list of strings (empty = valid).
-
-    Shape: an object with a slug-shaped `id` and a `title`;
-    `choices` a list whose ids are unique and slug-shaped
-    and whose types are all in SPEC_TYPES; `sections` a
-    list whose `controls` name declared choices only."""
+    """Spec problems as a list of strings (empty = valid). Shape: an object with a slug-shaped `id` and a `title`; `choices` a list whose ids are unique and slug-shaped and whose types are all in SPEC_TYPES; `sections` a list whose `controls` name declared choices only."""
     errors = []
     if not isinstance(spec, dict):
         return ["spec must be a JSON object"]
@@ -201,15 +170,7 @@ def validate_spec(spec) -> list:
 
 
 def demo_spec() -> dict:
-    """The scaffold spec: the fictional reading-app
-    settings study shipped as templates/choice-kit/
-    spec.demo.json (the demo file create_kit uses by
-    default). This in-code mirror exists for callers
-    without the template tree; a test pins the two
-    equal. It exercises every mechanism — one choice of
-    every type, inline linked controls, a place:
-    "section" choice, an fb-labelled section, and a
-    section image."""
+    """The scaffold spec: the fictional reading-app settings study shipped as templates/choice-kit/spec.demo.json (the demo file create_kit uses by default). This in-code mirror exists for callers without the template tree; a test pins the two equal. It exercises every mechanism: one choice of every type, inline linked controls, a place: "section" choice, an fb-labelled section, and a section image."""
     svg = (
         "data:image/svg+xml,%3Csvg "
         "xmlns='http://www.w3.org/2000/svg' width='320' "
@@ -323,11 +284,7 @@ def demo_spec() -> dict:
 
 
 def derive_state_schema(spec) -> dict:
-    """The spec's choices as a registry state_schema, in
-    the validators' vocabulary (toggle / select / text /
-    number). `multi` is excluded — it has no registry
-    field type. Raises KitError when the result would not
-    pass check_state_schema."""
+    """The spec's choices as a registry state_schema, in the validators' vocabulary (toggle / select / text / number). `multi` is excluded; it has no registry field type. Raises KitError when the result would not pass check_state_schema."""
     schema = {}
     for choice in spec.get("choices") or []:
         cid = choice.get("id")
@@ -382,14 +339,7 @@ def render_index(template_text, spec) -> str:
     return out
 
 
-# The shipped template is composed of section partials
-# in a fixed order (the file cap admits no single 988-line
-# file): kit-head.html (doctype, head, styles, <body>),
-# kit-spec.html (the embedded demo-spec block), and
-# kit.html itself (the runtime script and closing tags).
-# _read_template composes them in that order; a template
-# dir carrying only kit.html — test fixtures, older
-# stamps — reads as the single file it is.
+# The shipped template is composed of section partials in a fixed order (the file cap admits no single 988-line file): kit-head.html (doctype, head, styles, <body>), kit-spec.html (the embedded demo-spec block), and kit.html itself (the runtime script and closing tags). _read_template composes them in that order; a template dir carrying only kit.html, test fixtures, older stamps, reads as the single file it is.
 _TEMPLATE_PARTS = ("kit-head.html", "kit-spec.html",
                    "kit.html")
 
@@ -415,15 +365,7 @@ def _read_template(template_dir) -> str:
 
 
 def with_default_back(spec) -> dict:
-    """The spec with a back control stamped from the
-    environment when the spec declares none (byte-route
-    plan): the control's target is data recorded in the
-    spec at stamp time, and the only default is the
-    BACK_HREF_ENV override — tracked code carries no
-    target of its own. An explicit spec value — including
-    a deliberate custom target — is preserved verbatim,
-    and with no override set a spec without a back keeps
-    none: the page renders no back control."""
+    """The spec with a back control stamped from the environment when the spec declares none (byte-route plan): the control's target is data recorded in the spec at stamp time, and the only default is the BACK_HREF_ENV override; tracked code carries no target of its own. An explicit spec value, including a deliberate custom target, is preserved verbatim, and with no override set a spec without a back keeps none: the page renders no back control."""
     if spec.get("back"):
         return spec
     href = env.get(BACK_HREF_ENV) or DEFAULT_BACK_HREF
@@ -437,17 +379,8 @@ def create_kit(db_path, layout, slug, *, title=None,
                spec=None, template_dir, owner_thread=None,
                owner_label=None, plan_ref=None,
                deploy_class="standard") -> dict:
-    """Stamp out a kit artifact entry: register it (kind
-    "artifact", main_file index.html, derived
-    state_schema), render index.html from the template,
-    and keep spec.json beside it. An existing slug is
-    refused by add_entry and propagates.
-
-    The default spec is the template's spec.demo.json —
-    the one demo source, identical to the spec embedded
-    in kit.html as shipped; demo_spec() is its in-code
-    mirror (a test pins the two equal) and the fallback
-    when a template dir carries no demo file."""
+    """Stamp out a kit artifact entry: register it (kind "artifact", main_file index.html, derived state_schema), render index.html from the template, and keep spec.json beside it. An existing slug is refused by add_entry and propagates.
+    The default spec is the template's spec.demo.json, the one demo source, identical to the spec embedded in kit.html as shipped; demo_spec() is its in-code mirror (a test pins the two equal) and the fallback when a template dir carries no demo file."""
     if spec is None:
         demo_file = Path(template_dir) / "spec.demo.json"
         spec = load_spec(demo_file) \

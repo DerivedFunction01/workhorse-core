@@ -1,30 +1,7 @@
-"""Register API: the work register's endpoint surface
-(work-register plan §2/§4 S1).
-
-The register rides the workbench service on the
-attention fold's pattern: all store access goes
-through lib/register — this module holds no SQL — and
-the writer's typed refusals (RegisterError) cross the
-seam as ApiError with their status intact (400 invalid
-write, 404 missing row, 409 state conflict).
-
-- GET  /api/v1/register/programmes
-- POST /api/v1/register/programmes          {slug}
-- GET  /api/v1/register/items?program=&state=
-- GET  /api/v1/register/items/{id}
-- GET  /api/v1/register/items/{id}/events
-- POST /api/v1/register/items               {program, title, ...}
-- POST /api/v1/register/items/{id}/claim    {lane, checkpoint_due}
-- POST /api/v1/register/items/{id}/checkpoint {checkpoint_due, note}
-- POST /api/v1/register/items/{id}/transition {to, citation, ...}
-
-Every write body carries `actor` — the caller the
-audit events attribute the write to (the lane CLI's
-caller name rides it, S2). Autoinit (plan §2.5) is the
-store's own connect: init_store() runs at mount, so a
-service start creates/migrates the DB with no manual
-step, and a program's space auto-creates on its
-first discovery POST or first item write.
+"""Register API: the work register's endpoint surface (work-register plan §2/§4 S1). The register rides the workbench service on the attention fold's pattern: all store access goes through lib/register, this module holds no SQL, and the writer's typed refusals (RegisterError) cross the seam as ApiError with their
+status intact (400 invalid write, 404 missing row, 409 state conflict). - GET /api/v1/register/programmes - POST /api/v1/register/programmes {slug} - GET /api/v1/register/items?program=&state= - GET /api/v1/register/items/{id} - GET /api/v1/register/items/{id}/events - POST /api/v1/register/items {program, title,
+...} - POST /api/v1/register/items/{id}/claim {lane, checkpoint_due} - POST /api/v1/register/items/{id}/checkpoint {checkpoint_due, note} - POST /api/v1/register/items/{id}/transition {to, citation, ...} Every write body carries `actor`, the caller the audit events attribute the write to (the lane CLI's caller name
+rides it, S2). Autoinit (plan §2.5) is the store's own connect: init_store() runs at mount, so a service start creates/migrates the DB with no manual step, and a program's space auto-creates on its first discovery POST or first item write.
 """
 
 from lib import register as reg
@@ -123,11 +100,9 @@ def transition_item(item_id, payload, db_path=None):
 
 
 def mount(router, *, reply, body):
-    """Register the register's routes on the workbench
-    router and run boot autoinit — the route list of
-    record is ROUTES above. Handlers take the request
-    alone, except the payload writes, which take the
-    decoded body (and their path id)."""
+    """Register the register's routes on the workbench router and run boot autoinit, the route list of record is ROUTES above.
+    Handlers take the request alone, except the payload writes, which take the decoded body (and their path id).
+    """
     init_store()
 
     def serve_reply(status, payload):

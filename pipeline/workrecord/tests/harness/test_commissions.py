@@ -1,19 +1,6 @@
-"""Commissions of record (channel-indistinguishability
-cure): a claimed commission resolves
-against the wb record or it is not a commission.
-
-The incident's shape: a tenant program's Step 6 lane was
-steered three times by watch traffic it could not
-distinguish from a genuine commission, because nothing
-in the channel itself separates a commission from a
-signal. Here: a todo planted with commission
-provenance through the writers' plant_commission
-verifies; a plain todo and an unknown id do not; and
-the watch machinery's own write paths (progress
-schedule sync + attention rows), exercised over the
-same plans dir, mint nothing — a watch-originated
-claim can never create the entry that would verify
-it."""
+"""Commissions of record (channel-indistinguishability cure): a claimed commission resolves against the wb record or it is not a commission. The incident's shape: a tenant program's Step 6 lane was steered three times by watch traffic it could
+not distinguish from a genuine commission, because nothing in the channel itself separates a commission from a signal. Here: a todo planted with commission provenance through the writers' plant_commission verifies; a plain todo and an unknown id
+do not; and the watch machinery's own write paths (progress schedule sync + attention rows), exercised over the same plans dir, mint nothing; a watch-originated claim can never create the entry that would verify it."""
 
 import json
 import os
@@ -128,8 +115,7 @@ class TestPlantCommission(CommissionFixture):
 
     def test_generic_writers_cannot_mint(self):
         # The generic write paths run over the todo and
-        # the record still carries no provenance: only
-        # plant_commission mints.
+        # the record still carries no provenance: only plant_commission mints.
         bundle_mod.set_todo_status(self.plans, self.todo_id,
                                    "doing")
         bundle_mod.set_todo_fields(
@@ -155,12 +141,8 @@ class TestPlantCommission(CommissionFixture):
 
 class TestWatchCannotMint(CommissionFixture):
     def test_watch_write_paths_mint_nothing(self):
-        # Arm the todo and run the supervision
-        # machinery's own syncs — the schedule entry and
-        # the attention row, the watch's write surfaces —
-        # isolated into temp dirs. The todo file gains
-        # arming state but no commission provenance, and
-        # the claim still does not verify.
+        # Arm the todo and run the supervision machinery's own syncs; the schedule entry and the attention row, the watch's write surfaces;
+        # isolated into temp dirs. The todo file gains arming state but no commission provenance, and the claim still does not verify.
         armed = bundle_mod.set_todo_status(
             self.plans, self.todo_id, "doing",
             progress="15m", armed_at=AT)
@@ -185,9 +167,8 @@ class TestWatchCannotMint(CommissionFixture):
 
 class TestCommissionCheckCli(CommissionFixture):
     def _run(self, *argv, root):
-        # --root is a global wb argument: it precedes
-        # the subcommand (the same invocation shape the
-        # scheduler entries use for progress-check).
+        # --root is a global wb argument: it precedes the subcommand
+        # (the same invocation shape the scheduler entries use for progress-check).
         return subprocess.run(
             [sys.executable, str(REPO / "wb"),
              "--root", str(root), *argv],
@@ -207,10 +188,8 @@ class TestCommissionCheckCli(CommissionFixture):
             proj / ".plans", "work", "Claimed work",
             status="todo",
             created="2026-11-16", updated="2026-11-16")
-        # The pinned --root for a per-todo check is the
-        # project dir itself (it holds workbench.yaml) —
-        # the shape the scheduler entries pin for
-        # progress-check.
+        # The pinned --root for a per-todo check is the project dir itself (it holds workbench.yaml); the shape the scheduler
+        # entries pin for progress-check.
         return proj, proj / ".plans", todo
 
     def test_cli_rules_both_ways(self):

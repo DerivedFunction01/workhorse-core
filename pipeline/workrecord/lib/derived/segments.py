@@ -1,30 +1,6 @@
-"""Document segments: the served form of an entry's text
-document (the segment feed, math adoption round).
-
-The backend serves a markdown document as structured
-segments — blocks of text runs plus math nodes — so the
-frontend renders display-ready content and never parses
-(document segments contract: the math-component study,
-approved, form (b)). A math node carries
-{source, display, valid}: the TeX source as written, the
-display flag, and the served validity state. Validity is
-decided HERE, at serve time, by tex_valid below — the
-renderer's fallback is driven by this flag, never by a
-render outcome.
-
-Math syntax is the plan syntax standard, ported from the
-original viewer's extraction scanner (viewer client
-sections/plans/math.ts): `$...$` inline, `$$...$$`
-display, no other delimiter forms. Inline code spans and
-`\$` are never math, and the inline heuristic (no
-surrounding spaces inside the span, no digit right after
-the closing `$`) keeps prices like "$5 and $10" literal.
-
-Block grammar is deliberately small — ATX headings,
-paragraphs, fenced code, lists, and a standalone display
-equation (with its document-served equation number, a
-trailing `(n)`, riding the math block). Anything else
-folds into paragraph text; no source text is dropped.
+"""Document segments: the served form of an entry's text document (the segment feed, math adoption round). The backend serves a markdown document as structured segments, blocks of text runs plus math nodes, so the frontend renders display-ready content and never parses (document segments contract: the math-component study, approved, form (b)). A math node carries {source, display, valid}: the TeX source as written, the display flag, and the served validity state. Validity is decided HERE, at serve time, by tex_valid below; the renderer's fallback is driven by this flag, never by a render outcome.
+Math syntax is the plan syntax standard, ported from the original viewer's extraction scanner (viewer client sections/plans/math.ts): `$...$` inline, `$$...$$` display, no other delimiter forms. Inline code spans and `\$` are never math, and the inline heuristic (no surrounding spaces inside the span, no digit right after the closing `$`) keeps prices like "$5 and $10" literal.
+Block grammar is deliberately small: ATX headings, paragraphs, fenced code, lists, and a standalone display equation (with its document-served equation number, a trailing `(n)`, riding the math block). Anything else folds into paragraph text; no source text is dropped.
 """
 
 import re
@@ -45,11 +21,7 @@ def _skip_ws(text, i):
 
 
 def _consume_group(text, i):
-    """Consume one TeX argument at i: a balanced {...}
-    group, a [...] group (for \\sqrt's optional argument
-    the caller handles brackets itself), a \\command, or a
-    single character. Returns the index past it, or None
-    when no argument is present."""
+    """Consume one TeX argument at i: a balanced {...} group, a [...] group (for \\sqrt's optional argument the caller handles brackets itself), a \\command, or a single character. Returns the index past it, or None when no argument is present."""
     i = _skip_ws(text, i)
     if i >= len(text):
         return None
@@ -77,13 +49,7 @@ def _consume_group(text, i):
 
 
 def tex_valid(source) -> bool:
-    """The served validity rule: structural soundness of
-    the TeX source. Invalid when the source is empty,
-    braces are unbalanced, a \\begin/\\end environment is
-    unclosed or mismatched, or a command that requires
-    brace-group arguments (the \\frac family, \\sqrt) is
-    missing one. Anything else is served valid; the
-    renderer's own no-throw guard covers the residue."""
+    """The served validity rule: structural soundness of the TeX source. Invalid when the source is empty, braces are unbalanced, a \\begin/\\end environment is unclosed or mismatched, or a command that requires brace-group arguments (the \\frac family, \\sqrt) is missing one. Anything else is served valid; the renderer's own no-throw guard covers the residue."""
     text = source.strip()
     if not text:
         return False
@@ -148,10 +114,7 @@ def tex_valid(source) -> bool:
 # ----------------------------------------------------------------
 
 def segment_runs(text) -> list:
-    """Split one block's text into runs: text runs, code
-    runs (backtick spans), and math nodes. Mirrors the
-    original scanner's rules exactly, including the
-    inline-price heuristic."""
+    """Split one block's text into runs: text runs, code runs (backtick spans), and math nodes. Mirrors the original scanner's rules exactly, including the inline-price heuristic."""
     runs = []
     buf = []
 
@@ -231,11 +194,7 @@ _NUMBER_RE = re.compile(r"^\(\d+\)$")
 
 
 def _math_block(runs):
-    """A paragraph whose runs are a single display math
-    node (plus at most its `(n)` equation number as a
-    text run) is a math block: the number is document
-    content and rides the block, where the renderer
-    draws it in the display well's number slot."""
+    """A paragraph whose runs are a single display math node (plus at most its `(n)` equation number as a text run) is a math block: the number is document content and rides the block, where the renderer draws it in the display well's number slot."""
     nodes = [r for r in runs if r["type"] == "math"]
     texts = [r for r in runs if r["type"] == "text"]
     if len(nodes) != 1 or not nodes[0]["display"]:

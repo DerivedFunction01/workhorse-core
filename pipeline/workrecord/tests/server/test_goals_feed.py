@@ -1,21 +1,5 @@
-"""Goal-feed tests (contract 11): the assembly document
-serves the goal-record store's records in the adapter's
-shape, and an empty store reads honestly.
-
-The proof runs in a fresh interpreter (a driver script
-over the shared fixture workspace), the same way the
-app's validate-live harness consumes the document: the
-server package reads its config at import, so the
-fixture config must be installed before the import —
-a subprocess keeps this suite's in-process server tests
-untouched by the second config.
-
-The rehearsal loop, end to end: records are created
-through the store's own writer (which arms their ping
-entries into the fixture registry), a cited blocked
-post lands on one of them, and the assembled document
-then serves both records with the pair on the blocked
-post's face.
+"""Goal-feed tests (contract 11): the assembly document serves the goal-record store's records in the adapter's shape, and an empty store reads honestly. The proof runs in a fresh interpreter (a driver script over the shared fixture workspace), the same way the app's validate-live harness consumes the document: the server package reads its config at import, so the fixture config must be installed before the import, and a subprocess keeps this suite's in-process server tests untouched by the second config.
+The rehearsal loop, end to end: records are created through the store's own writer (which arms their ping entries into the fixture registry), a cited blocked post lands on one of them, and the assembled document then serves both records with the pair on the blocked post's face.
 """
 
 import json

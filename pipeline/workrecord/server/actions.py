@@ -1,17 +1,7 @@
-"""Mutation endpoints: entries, todos, plan resolves.
-
-One slice of the companion server: the thin callers
-over lib/ mutations (the one-mutation-path rule).
-Every mutation pairs with the entry-detail payload
-for its response and the shared post-mutation work
-(annotation sidecar, export regeneration, repos-cache
-invalidation).
-
-Target-shape note (S11): the pinned module imported its
-siblings flat (donor-style); here the package's __init__
-owns the seams, siblings are relative imports, and lib/
-comes through the sys.path seam the package installs —
-the same conversion the S8 feed modules carry.
+"""Mutation endpoints: entries, todos, plan resolves. One slice of the companion server: the thin callers over lib/ mutations (the one-mutation-path rule). Every mutation
+pairs with the entry-detail payload for its response and the shared post-mutation work (annotation sidecar, export regeneration, repos-cache invalidation). Target-shape
+note (S11): the pinned module imported its siblings flat (donor-style); here the package's __init__ owns the seams, siblings are relative imports, and lib/ comes through
+the sys.path seam the package installs, the same conversion the S8 feed modules carry.
 """
 
 from lib.writes import bundles as bundle_mod  # noqa: E402
@@ -118,16 +108,10 @@ def entry_action(project, entry_id, body: dict) -> dict:
 
 
 def todo_action(project, body: dict) -> dict:
-    """The server's todo mutations on bundle todo FILES,
-    through the same lib writers `wb todo` calls
-    (lib.writes.bundles — one mutation path; the server
-    holds no file-writing logic of its own). The retired
-    registry-DB todo verbs are gone: file todos are the
-    store (§3.7). Verbs: set-status (a status move, with
-    the writer's note / progress-cadence / worktree
-    passthrough),
-    set-fields (title / notes), create (a new todo in a
-    bundle)."""
+    """The server's todo mutations on bundle todo FILES, through the same lib writers `wb todo` calls (lib.writes.bundles, one mutation path; the server holds no
+    file-writing logic of its own). The retired registry-DB todo verbs are gone: file todos are the store (§3.7). Verbs: set-status (a status move, with the writer's
+    note / progress-cadence / worktree passthrough), set-fields (title / notes), create (a new todo in a bundle).
+    """
     m = project.manifest
     if m.plans is None or not m.plans.is_dir():
         raise ApiError(409, "project declares no plans dir "
@@ -173,15 +157,10 @@ def todo_action(project, body: dict) -> dict:
 
 
 def drain_action(project, body: dict) -> dict:
-    """POST /api/projects/<slug>/drain — one drain pass
-    (supervision plan Step 4): the attention tick hands
-    over its program declarations and lib/drain runs
-    the detector for this project — drained bundles
-    raise their registry tail sets through the writer
-    path, and a program that raised archives its
-    repo's worktrees through the trim lifecycle. The
-    computation and both acts are lib's; this layer
-    validates the request shape only."""
+    """POST /api/projects/<slug>/drain, one drain pass (supervision plan Step 4): the attention tick hands over its program declarations and lib/drain runs the detector
+    for this project, drained bundles raise their registry tail sets through the writer path, and a program that raised archives its repo's worktrees through the
+    trim lifecycle. The computation and both acts are lib's; this layer validates the request shape only.
+    """
     m = project.manifest
     if m.plans is None or not m.plans.is_dir():
         raise ApiError(409, "project declares no plans dir "
@@ -201,17 +180,10 @@ def drain_action(project, body: dict) -> dict:
 
 
 def plan_resolve(project, body: dict) -> dict:
-    """POST /api/projects/<slug>/plan/resolve — the
-    resolvable-questions write (plan syntax standard):
-    the owner answers a plan's sentinel questions and the
-    answers land in the plan file itself. The composition
-    is lib's (plan_parser.apply_answers — box checked,
-    answer filled, every other byte preserved); the write
-    is the guarded save (lib/files.guarded_save_file —
-    editing flag, sha compare-and-swap, atomic replace).
-    This layer validates the request shape and maps lib
-    outcomes to statuses; it holds no write logic of its
-    own and touches no registry."""
+    """POST /api/projects/<slug>/plan/resolve, the resolvable-questions write (plan syntax standard): the owner answers a plan's sentinel questions and the answers land in the plan file itself. The
+    composition is lib's (plan_parser.apply_answers, box checked, answer filled, every other byte preserved); the write is the guarded save (lib/files.guarded_save_file, editing flag, sha compare-and-swap,
+    atomic replace). This layer validates the request shape and maps lib outcomes to statuses; it holds no write logic of its own and touches no registry.
+    """
     m = project.manifest
     if m.plans is None or not m.plans.is_dir():
         raise ApiError(409, "project declares no plans dir")

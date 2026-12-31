@@ -1,10 +1,6 @@
-"""Plan grouping (§21), feed level: the bundles feed must
-carry each plan's `## Subplans` declaration so the client
-can derive groups. The family below exercises the named
-cases — declaring parent, finished child, missing child,
-self-declaration, two-parent child — on a scratch .plans
-tree. The derivation itself is client-side and pinned by
-viewer/tools/test-grouping.ts over the same family."""
+"""Plan grouping (§21), feed level: the bundles feed must carry each plan's `## Subplans` declaration so the client can derive groups. The family below exercises the named cases (declaring parent, finished child, missing child, self-declaration, two-parent child) on a scratch .plans tree.
+The derivation itself is client-side and pinned by viewer/tools/test-grouping.ts over the same family.
+"""
 
 import tempfile
 import unittest
@@ -98,9 +94,7 @@ class TestGroupingFeed(unittest.TestCase):
     def test_two_parents_declare_the_same_child(self):
         plan = self.by_plan_path["rival.md"]["plan"]
         self.assertEqual(plan["subplans"], ["child.md"])
-        # the child exists once in the resolution set; the
-        # client derivation nests it under the first
-        # declaring parent in feed order
+        # The child exists once in the resolution set; the client derivation nests it under the first declaring parent in feed order.
         self.assertIn("child.md", self.by_plan_path)
 
     def test_finished_child_resolves_with_its_path(self):

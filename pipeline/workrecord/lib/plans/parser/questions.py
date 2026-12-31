@@ -1,13 +1,5 @@
-"""Resolvable questions: the wb-question sentinel grammar.
-
-One slice of lib/plans/parser (see the package
-docstring): sentinel field validation against the plan
-syntax standard and the extraction of sentinel-bearing
-question items from an open-questions section — a valid
-question renders exactly once (in the Questions card);
-a broken one degrades to plain rendering plus a
-sentinel_errors entry.
-"""
+"""Resolvable questions: the wb-question sentinel grammar; one slice of lib/plans/parser (see the package docstring).
+Sentinel field validation against the plan syntax standard and the extraction of sentinel-bearing question items from an open-questions section: a valid question renders exactly once (in the Questions card), and a broken one degrades to plain rendering plus a sentinel_errors entry."""
 
 from .grammar import (_BULLET_RE, _FENCE_RE,
                       _NUMBERED_ITEM_RE, _QUESTION_FIELDS,
@@ -21,13 +13,8 @@ def _split_values(raw: str) -> list:
 
 def _validate_sentinel(fields: dict, *, item, seen_ids: set,
                        sentinel_line: int):
-    """Validate one sentinel's field map against the
-    grammar (plan syntax standard, Resolvable questions).
-    Returns (record | None, errors): every broken rule is
-    an error, and any error means no record — the question
-    degrades to plain rendering. `fields` maps key → value
-    with duplicates already collapsed to a marker error by
-    the caller via the `_dupes` key."""
+    """Validate one sentinel's field map against the grammar (plan syntax standard, Resolvable questions); returns (record | None, errors), every broken rule being an error, and any error meaning no record, so the question degrades to plain rendering.
+    `fields` maps key to value with duplicates already collapsed to a marker error by the caller via the `_dupes` key."""
     errors = []
 
     def err(reason):
@@ -127,25 +114,9 @@ def _validate_sentinel(fields: dict, *, item, seen_ids: set,
 
 def _extract_questions(body_lines, line_offset: int,
                        seen_ids: set):
-    """Sentinel-bearing questions of one open-questions
-    section (plan syntax standard, Resolvable questions).
-    An item is a task-list item in the canonical form;
-    numbered and plain-bullet items are the tolerated
-    legacy attachment. Items sit at the section's first
-    item's indentation — deeper list lines are the item's
-    own continuation and fold into its detail. Fenced
-    regions are examples: no items, no sentinels. A
-    sentinel validates the moment it closes; a valid one
-    appends its question record, a broken one appends
-    sentinel_errors and the question stays plain.
-    Returns (questions, sentinel_errors, covered):
-    covered is the set of absolute line numbers a valid
-    question item consumed — its first line, the detail
-    lines folded in before its sentinel, and the
-    sentinel's own lines. The caller renders everything
-    else in the section as leftover markdown, so a valid
-    question renders exactly once (in the Questions
-    card) and nothing else is dropped."""
+    """Sentinel-bearing questions of one open-questions section (plan syntax standard, Resolvable questions): an item is a task-list item in the canonical form, with numbered and plain-bullet items as the tolerated legacy attachment; items sit at the section's first item's indentation, deeper list lines being the item's own continuation and folding into its detail; fenced regions are examples, with no items and no sentinels; a sentinel validates the moment it closes, a valid one appending its question record and a broken one appending sentinel_errors while the question stays plain.
+    Returns (questions, sentinel_errors, covered): covered is the set of absolute line numbers a valid question item consumed, its first line, the detail lines folded in before its sentinel, and the sentinel's own lines.
+    The caller renders everything else in the section as leftover markdown, so a valid question renders exactly once (in the Questions card) and nothing else is dropped."""
     questions = []
     errors = []
     covered = set()

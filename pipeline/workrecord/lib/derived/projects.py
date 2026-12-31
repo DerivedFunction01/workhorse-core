@@ -1,32 +1,6 @@
-"""The canonical project index: ONE identity space over
-the manifest sweep and the git census (SPEC §3.1, §21).
-
-The sweep knows adopted projects (manifest slug, root,
-sections); the census knows every checkout (main +
-linked worktrees, by workspace-relative id). They are
-two enumerations of the same ground. This derivation
-joins them into the single list every surface reads:
-
-- a project is keyed by its manifest slug where a
-  manifest exists, else by its main checkout's census
-  id;
-- a linked worktree is a checkout of its project,
-  never a peer row;
-- a census main checkout with no manifest is a
-  repository-only project — same index, membership
-  named, work sections honestly absent;
-- checkouts under the scratch roots are excluded from
-  the rows and counted in the header;
-- a registry entry the census did not find rides as a
-  missing row (folded into its project when its root
-  names one).
-
-Pure: callers pass the sweep summary rows, the census
-summaries (evaluation.repos.repo_summary shapes, with
-registry entries attached by census id or not at all),
-the project-keyed registry, and the resolved scratch
-roots. The git work stays with the census; the sweep
-stays with discovery; this module only joins.
+"""The canonical project index: ONE identity space over the manifest sweep and the git census (SPEC §3.1, §21). The sweep knows adopted projects (manifest slug, root, sections); the census knows every checkout (main + linked worktrees, by workspace-relative id). They are two enumerations of the same ground. This derivation joins them into the single list every surface reads:
+- a project is keyed by its manifest slug where a manifest exists, else by its main checkout's census id; a linked worktree is a checkout of its project, never a peer row; a census main checkout with no manifest is a repository-only project, same index, membership named, work sections honestly absent; checkouts under the scratch roots are excluded from the rows and counted in the header; a registry entry the census did not find rides as a missing row (folded into its project when its root names one).
+Pure: callers pass the sweep summary rows, the census summaries (evaluation.repos.repo_summary shapes, with registry entries attached by census id or not at all), the project-keyed registry, and the resolved scratch roots. The git work stays with the census; the sweep stays with discovery; this module only joins.
 """
 
 from pathlib import Path
@@ -62,15 +36,7 @@ def _code_of(summary):
 
 
 def identity_map(sweep_projects, census_records) -> dict:
-    """census id -> canonical project id, for every
-    census record (mains and worktrees) and nothing
-    else. `census_records` are census-shaped dicts
-    carrying at least {id, root, is_worktree,
-    parent_id}; summaries of the same records serve
-    as well. A main checkout whose resolved root is a
-    swept project's root maps to that project's slug;
-    every other main maps to its own census id;
-    worktrees map through their parent."""
+    """census id -> canonical project id, for every census record (mains and worktrees) and nothing else. `census_records` are census-shaped dicts carrying at least {id, root, is_worktree, parent_id}; summaries of the same records serve as well. A main checkout whose resolved root is a swept project's root maps to that project's slug; every other main maps to its own census id; worktrees map through their parent."""
     by_root = {}
     for record in census_records:
         by_root.setdefault(_resolved(record["root"]),
@@ -94,16 +60,8 @@ def identity_map(sweep_projects, census_records) -> dict:
 
 def build_index(sweep_projects, repo_summaries, registry,
                 scratch_roots, captured_at) -> dict:
-    """The unified index payload (SPEC §21).
-
-    sweep_projects: sweep summary rows {slug, name,
-    root, sections, also_at}.
-    repo_summaries: census summaries (repo_summary
-    shapes); a summary with `missing: true` is a
-    registry row discovery did not find.
-    registry: {project_id: entry} — the project-keyed
-    tracking registry (post-migration keys).
-    scratch_roots: resolved absolute path strings.
+    """The unified index payload (SPEC §21). sweep_projects: sweep summary rows {slug, name, root, sections, also_at}. repo_summaries: census summaries (repo_summary shapes); a summary with `missing: true` is a registry row discovery did not find.
+    registry: {project_id: entry}, the project-keyed tracking registry (post-migration keys). scratch_roots: resolved absolute path strings.
     """
     census_records = [s for s in repo_summaries
                       if not s.get("missing")]

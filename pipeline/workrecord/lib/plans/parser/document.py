@@ -1,12 +1,5 @@
-"""Plan document model: blocks, fields, steps, sections.
-
-One slice of lib/plans/parser (see the package
-docstring): the lossless partition helpers — fenced-
-block splitting, header-field parsing, step extraction
-in both house shapes, the section predicates, and the
-structural extractions (open questions, subplans,
-critical files) that hang off them.
-"""
+"""Plan document model: blocks, fields, steps, sections; one slice of lib/plans/parser (see the package docstring).
+The lossless partition helpers: fenced-block splitting, header-field parsing, step extraction in both house shapes, the section predicates, and the structural extractions (open questions, subplans, critical files) that hang off them."""
 
 from .grammar import (_BACKTICK_RE, _BULLET_RE,
                       _CLASS_PHRASES, _DURATION_TOKEN_RE,
@@ -18,17 +11,14 @@ from .grammar import (_BACKTICK_RE, _BULLET_RE,
 
 
 def names_long_duration_class(text) -> bool:
-    """True when the text (an estimate's justification)
-    names one of the closed long-duration classes, by
-    any of its phrases, on whole normalized words."""
+    """True when the text (an estimate's justification) names one of the closed long-duration classes, by any of its phrases, on whole normalized words."""
     padded = f" {_normalize_words(text or '')} "
     return any(f" {phrase} " in padded
                for phrase in _CLASS_PHRASES)
 
 
 def first_duration_minutes(text):
-    """The first duration token in the text, in minutes
-    (float), or None when the text carries none."""
+    """The first duration token in the text, in minutes (float), or None when the text carries none."""
     m = _DURATION_TOKEN_RE.search(text or "")
     if m is None:
         return None
@@ -39,27 +29,9 @@ def first_duration_minutes(text):
 
 
 def extract_step_blocks(text):
-    """A plan's declared step blocks: the wb-step
-    sentinel comments, one key=value field per line —
-    step, todos (|-separated), requires (|-separated
-    prerequisite todos), est (the step's declared
-    estimate, the machine form of its closing est:
-    line, raw — None when the block declares none),
-    position (the step's fan-out position — serial,
-    branch, or fan-in; raw, None when undeclared;
-    plan-check validates a declared value against
-    grammar.FANOUT_POSITIONS and the timing ledger's
-    mint carries it into the todo's front-matter), and
-    exactly one of fanout / serial. `requires_present`
-    records whether the block carries a requires= field
-    at all: an empty requires and an undeclared one
-    both read as no prerequisites in `requires`, and
-    the plan-check gate (lib/plans/plan_check) refuses
-    the undeclared form, so the distinction is the
-    reader's to keep. The lib-side reader of the block
-    grammar; the attention measure's frontier reader
-    reads the same blocks service-side over the
-    workbench seam."""
+    """A plan's declared step blocks: the wb-step sentinel comments, one key=value field per line: step, todos (pipe-separated), requires (pipe-separated prerequisite todos), est (the step's declared estimate, the machine form of its closing est: line, raw, None when the block declares none), position (the step's fan-out position, serial, branch, or fan-in; raw, None when undeclared; plan-check validates a declared value against grammar.FANOUT_POSITIONS and the timing ledger's mint carries it into the todo's front-matter), and exactly one of fanout / serial.
+    `requires_present` records whether the block carries a requires= field at all: an empty requires and an undeclared one both read as no prerequisites in `requires`, and the plan-check gate (lib/plans/plan_check) refuses the undeclared form, so the distinction is the reader's to keep.
+    The lib-side reader of the block grammar; the attention measure's frontier reader reads the same blocks service-side over the workbench seam."""
     steps = []
     for match in _STEP_BLOCK_RE.finditer(text or ""):
         fields = {}
@@ -88,11 +60,7 @@ def extract_step_blocks(text):
     return steps
 
 def _split_fences(lines):
-    """Split a section's lines into blocks. Fenced code is its
-    own block; a mermaid fence is a diagram block (source
-    without the fence markers, raw with them). Everything
-    else accumulates into markdown blocks. Lossless: block
-    raws joined reproduce the input lines."""
+    """Split a section's lines into blocks: fenced code is its own block, a mermaid fence is a diagram block (source without the fence markers, raw with them), and everything else accumulates into markdown blocks; lossless, block raws joined reproduce the input lines."""
     blocks = []
     buf = []
 
@@ -175,10 +143,7 @@ def _step_from_lines(n, title, lines):
 
 
 def _extract_steps(section_lines):
-    """Steps inside one section's lines, or [] if the section
-    is not a steps region. A region starts at a bare `Steps:`
-    line; the section's own heading was already checked by
-    the caller for the heading-shaped variant."""
+    """Steps inside one section's lines, or [] if the section is not a steps region; a region starts at a bare `Steps:` line, and the section's own heading was already checked by the caller for the heading-shaped variant."""
     lines = section_lines
     start = None
     for i, line in enumerate(lines):
@@ -229,21 +194,13 @@ def _is_steps_heading(heading: str) -> bool:
 
 
 def _is_questions_heading(heading: str) -> bool:
-    """The one questions-section rule (plan syntax
-    standard): the normalized heading — the partition
-    already trimmed it; casefolded here — starts with
-    "open questions", so "Open questions for the owner"
-    is the questions section and "Plan open questions"
-    is not. The section flag and both extractions (sentinel
-    questions, task-list open questions) hang off this
-    predicate and no other."""
+    """The one questions-section rule (plan syntax standard): the normalized heading (the partition already trimmed it; casefolded here) starts with "open questions", so "Open questions for the owner" is the questions section and "Plan open questions" is not.
+    The section flag and both extractions (sentinel questions, task-list open questions) hang off this predicate and no other."""
     return heading.casefold().startswith("open questions")
 
 
 def _unfenced(lines):
-    """The lines outside fenced blocks: quoted examples in
-    a section (a fenced sample task list, say) are not the
-    section's own structure and must not be read as such."""
+    """The lines outside fenced blocks: quoted examples in a section (a fenced sample task list, say) are not the section's own structure and must not be read as such."""
     in_fence = False
     for line in lines:
         if _FENCE_RE.match(line):
@@ -254,11 +211,7 @@ def _unfenced(lines):
 
 
 def _extract_open_questions(body_lines):
-    """Task-list items of an `## Open questions` section
-    (plan syntax standard): one {text, checked} per item.
-    Indented continuation lines — the recommendation rides
-    on one — fold into the item's text; a section with no
-    task items yields [], never an error."""
+    """Task-list items of an `## Open questions` section (plan syntax standard): one {text, checked} per item; indented continuation lines (the recommendation rides on one) fold into the item's text, and a section with no task items yields [], never an error."""
     items = []
     current = None
     in_sentinel = False
@@ -281,20 +234,8 @@ def _extract_open_questions(body_lines):
 
 
 def _extract_subplans(body_lines):
-    """The declared list of a `## Subplans` section
-    (repo-home spec §21): one `.plans/`-relative path per
-    bullet, same discipline as Critical files — fence-aware,
-    the backticked span when the bullet carries one, else
-    the text up to the em-dash note. Declaration order is
-    preserved; the parent declares, children declare
-    nothing back.
-
-    Precision rule: a span counts as a declaration only
-    when it names a plan file — it ends in `.md`. A
-    section can also be prose ABOUT the format (the plan
-    syntax standard's own `## Subplans` section is exactly
-    that: rules bullets carrying backticked spans like
-    `.plans/` and `Parent:`), and prose declares nothing."""
+    """The declared list of a `## Subplans` section (repo-home spec section 21): one `.plans/`-relative path per bullet, same discipline as Critical files, fence-aware, the backticked span when the bullet carries one, else the text up to the em-dash note; declaration order is preserved, and the parent declares while children declare nothing back.
+    Precision rule: a span counts as a declaration only when it names a plan file, ending in `.md`; a section can also be prose about the format (the plan syntax standard's own `## Subplans` section is exactly that: rules bullets carrying backticked spans like `.plans/` and `Parent:`), and prose declares nothing."""
     paths = []
     for line in _unfenced(body_lines):
         m = _BULLET_RE.match(line)
@@ -312,9 +253,7 @@ def _extract_subplans(body_lines):
 
 
 def _extract_critical_files(body_lines):
-    """The path list of a `## Critical files` section: one
-    path per bullet — the backticked span when the bullet
-    carries one, else the text up to the em-dash note."""
+    """The path list of a `## Critical files` section: one path per bullet, the backticked span when the bullet carries one, else the text up to the em-dash note."""
     paths = []
     for line in _unfenced(body_lines):
         m = _BULLET_RE.match(line)

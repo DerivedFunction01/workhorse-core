@@ -1,22 +1,7 @@
-"""Message-store API: maintenance loops and endpoints.
-
-One slice of the companion server: the store handles
-(db path + cleanup policy from config), the cleanup
-and notify background loops, the annotation-anchor
-context join, the message endpoint functions, the
-outbox feed, the manual cleanup endpoint, and the
-effective-settings payload.
-
-Target-shape note (S8): the message store and notify
-were homed in the pipeline dispatch substrate at S6
-(plan §4.5) and come through the dispatch package; the
-annotation re-location is lib/annotations, landed with
-this step. The two background LOOPS and their starter
-(the pinned server process's maintenance threads) are
-not ported — the serving process that S11 stands up
-owns process machinery; the passes they ran
-(run_message_cleanup, fire_pending_notifications) are
-here, callable, unchanged.
+"""Message-store API: maintenance loops and endpoints. One slice of the companion server: the store handles (db path + cleanup policy from config), the cleanup and notify background loops, the annotation-anchor context join, the
+message endpoint functions, the outbox feed, the manual cleanup endpoint, and the effective-settings payload. Target-shape note (S8): the message store and notify were homed in the pipeline dispatch substrate at S6 (plan §4.5)
+and come through the dispatch package; the annotation re-location is lib/annotations, landed with this step. The two background LOOPS and their starter (the pinned server process's maintenance threads) are not ported, the serving
+process that S11 stands up owns process machinery; the passes they ran (run_message_cleanup, fire_pending_notifications) are here, callable, unchanged.
 """
 
 import sys
@@ -32,24 +17,18 @@ from lib.util import now_iso  # noqa: E402
 from .common import (CFG, ApiError, find_project,  # noqa: E402
                      get_sweep)
 
-# ================================================================
-# REPO-HOME ADDITIONS — BEGIN (repo-home spec §§5-7)
-# Everything in this block is additive: the message store
-# (lib/messages.py), its cleanup lifecycle, and the /api
-# namespace. All store access goes through lib/ — no SQL
-# here, per the one-mutation-path rule. The UI for these
-# endpoints is a later phase; this block is backend only.
-# ================================================================
+# REPO-HOME ADDITIONS, BEGIN (repo-home spec §§5-7) Everything in this block is additive: the message store
+# (lib/messages.py), its cleanup lifecycle, and the /api namespace. All store access goes through lib/, no SQL here, per
+# the one-mutation-path rule. The UI for these endpoints is a later phase; this block is backend only.
 
 MSG_DB = cfgmod.messages_db_path(CFG)
 MSG_POLICY = cfgmod.messages_policy(CFG)
 
 
 def run_message_cleanup(reason: str) -> dict:
-    """One cleanup pass over the viewer message store with
-    the sweep's current slugs as the known-project set.
-    Never raises: a cleanup failure must not block the
-    server (counts are logged either way)."""
+    """One cleanup pass over the viewer message store with the sweep's current slugs as the known-project set. Never raises: a
+    cleanup failure must not block the server (counts are logged either way).
+    """
     try:
         slugs = [p.slug for p in get_sweep().projects]
         counts = msg_mod.cleanup(MSG_DB, known_slugs=slugs,
@@ -64,13 +43,10 @@ def run_message_cleanup(reason: str) -> dict:
 
 
 def fire_pending_notifications() -> dict:
-    """One watcher-notify pass (spec §15.1): read outbox
-    rows past the store's notify checkpoint, fire the
-    configured targets for each, then advance the
-    checkpoint past the ATTEMPTED rows (notify is a
-    wake-up; the durable record is the outbox + the
-    messages). Never raises — a dead target is logged,
-    never a server failure."""
+    """One watcher-notify pass (spec §15.1): read outbox rows past the store's notify checkpoint, fire the configured targets
+    for each, then advance the checkpoint past the ATTEMPTED rows (notify is a wake-up; the durable record is the outbox +
+    the messages). Never raises, a dead target is logged, never a server failure.
+    """
     targets = cfgmod.notify_targets(CFG)
     if not targets["webhook"] and not targets["command"]:
         return {"events": 0, "results": []}
@@ -95,13 +71,10 @@ def fire_pending_notifications() -> dict:
 
 
 def with_anchor_context(message: dict) -> dict:
-    """Attach the derived anchor_context (§12/§13) to an
-    annotation message: lib re-location against the
-    target's CURRENT state, computed at read, never
-    stored. The project resolves from the sweep by the
-    message's project_slug; an unresolvable project still
-    yields a context (target_missing) — the annotation
-    itself is never dropped."""
+    """Attach the derived anchor_context (§12/§13) to an annotation message: lib re-location against the target's CURRENT
+    state, computed at read, never stored. The project resolves from the sweep by the message's project_slug; an
+    unresolvable project still yields a context (target_missing), the annotation itself is never dropped.
+    """
     if message.get("selection"):
         slug = message.get("project_slug")
         project = find_project(slug) if slug else None
@@ -112,10 +85,8 @@ def with_anchor_context(message: dict) -> dict:
 
 def messages_list(query: dict) -> dict:
     if query.get("pickup") == "1":
-        # Agent pickup (spec D3): the fetch acknowledges.
-        # The pickup payload IS the agent's work order, so
-        # each annotation rides with its anchor_context
-        # (§13: what it points at, re-located now).
+        # Agent pickup (spec D3): the fetch acknowledges. The pickup payload IS the agent's work order, so each annotation rides
+        # with its anchor_context (§13: what it points at, re-located now).
         picked = msg_mod.fetch_unacked(
             MSG_DB, query.get("project") or None)
         return {"messages": [with_anchor_context(m)
@@ -154,10 +125,9 @@ def message_create(body: dict) -> dict:
 
 
 def message_update_body(message_id: int, body: dict) -> dict:
-    """POST /api/messages/<id>/body: the annotation
-    composer's draft autosave (D7 — drafts are real
-    draft-state messages; lib update_draft is the one
-    path and refuses non-drafts)."""
+    """POST /api/messages/<id>/body: the annotation composer's draft autosave (D7, drafts are real draft-state messages; lib
+    update_draft is the one path and refuses non-drafts).
+    """
     if not isinstance(body.get("body"), str):
         raise ApiError(400, "draft body update needs a "
                             "string \"body\"")
@@ -233,11 +203,9 @@ def message_cleanup(body: dict) -> dict:
 
 
 def effective_settings() -> dict:
-    """GET /api/settings/effective: the seam's resolved
-    values, read-only (Settings → Workspace, spec §3).
-    Anything secret-shaped is excluded by key name — the
-    config carries no secrets today, and this keeps it
-    that way by construction."""
+    """GET /api/settings/effective: the seam's resolved values, read-only (Settings → Workspace, spec §3). Anything
+    secret-shaped is excluded by key name, the config carries no secrets today, and this keeps it that way by construction.
+    """
     hidden = ("secret", "token", "password", "key")
     shown = {k: v for k, v in CFG.items()
              if not any(h in k.lower() for h in hidden)}

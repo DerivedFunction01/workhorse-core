@@ -1,27 +1,7 @@
-"""The per-project registry store: schema, mutations, history.
-
-THE mutation path. The `wb` CLI and the companion server both
-write exclusively through the functions in this module; the
-server holds no SQL of its own. Modeled on the prototype's
-calendar store discipline (subplan 09): schema via
-`PRAGMA user_version`, WAL + busy_timeout on every connection,
-ONE short BEGIN IMMEDIATE per mutation, per-row `version`
-compare-and-swap — a stale version fails naming the newer
-state, never a silent overwrite. History is append-only and
-kept whole; "latest" is a derivation, not a destructive
-update. Every function takes an explicit db path so tests run
-on temp files.
-
-Ruled vs derived (the split is the design): `status` changes
-only through `set_status`/`supersede` carrying a ruling note.
-Staleness is computed elsewhere (lib/derived/staleness.py) and never
-written here.
-
-The module is a package now (800-line cap split):
-constants+errors, the store, entry CRUD + history, and
-todos live in the submodules; this __init__ re-exports
-the existing public surface so `import lib.registry`
-and every current importer keep working unchanged.
+"""The per-project registry store: schema, mutations, history. THE mutation path. The `wb` CLI and the companion server both write exclusively through the functions in this module; the server holds no SQL of its own. Modeled on the prototype's calendar store discipline (subplan 09): schema via
+`PRAGMA user_version`, WAL + busy_timeout on every connection, ONE short BEGIN IMMEDIATE per mutation, per-row `version` compare-and-swap - a stale version fails naming the newer state, never a silent overwrite. History is append-only and kept whole; "latest" is a derivation, not a
+destructive update. Every function takes an explicit db path so tests run on temp files. Ruled vs derived (the split is the design): `status` changes only through `set_status`/`supersede` carrying a ruling note. Staleness is computed elsewhere (lib/derived/staleness.py) and never written
+here. The module is a package now (800-line cap split): constants+errors, the store, entry CRUD + history, and todos live in the submodules; this __init__ re-exports the existing public surface so `import lib.registry` and every current importer keep working unchanged.
 """
 
 import json

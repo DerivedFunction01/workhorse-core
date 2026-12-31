@@ -1,29 +1,6 @@
-"""Cutover wiring tests: the folded workers in the
-workbench serve.
-
-server/attention_workers.workers() is the registration
-server/serving.build_mount merges into the workbench
-serve's supervised workers (the cutover wiring for
-fold plan B2): the measure loop on the legacy capacity
-cadence and the digest loop in the legacy save-epoch
-form, over the store at attention_store_path. The pins:
-
-- workers() names exactly the two folded workers,
-  under their legacy names;
-- build_mount's worker table carries both, beside the
-  workbench's own loops;
-- the measure loop passes immediately, then waits
-  max(60 s, capacity_collect_minutes) between passes;
-- the digest loop passes when the store epoch moves
-  and at the max-age bound, and only polls otherwise
-  (a pass is counted through the module's own seam);
-- store_epoch moves when a store write lands and is
-  stable when nothing writes.
-
-The proof runs in a fresh interpreter (the
-test_attention_api form): the server package reads its
-config at import, so the fixture config must be
-installed before the import. Offline, temp-dir only.
+"""Cutover wiring tests: the folded workers in the workbench serve. server/attention_workers.workers() is the registration server/serving.build_mount merges into the workbench serve's supervised workers (the cutover wiring for fold plan B2): the measure loop on the legacy capacity cadence and the digest loop in the legacy save-epoch form, over the store at attention_store_path.
+The pins: workers() names exactly the two folded workers under their legacy names; build_mount's worker table carries both beside the workbench's own loops; the measure loop passes immediately, then waits max(60 s, capacity_collect_minutes) between passes; the digest loop passes when the store epoch moves and at the max-age bound, and only polls otherwise (a pass is counted through the module's own seam); store_epoch moves when a store write lands and is stable when nothing writes.
+The proof runs in a fresh interpreter (the test_attention_api form): the server package reads its config at import, so the fixture config must be installed before the import. Offline, temp-dir only.
 """
 
 import json

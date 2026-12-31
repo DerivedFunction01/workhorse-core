@@ -1,12 +1,4 @@
-"""Step 2 gate tests: the registry store discipline.
-
-Proves (subplan 09 / founding plan Step 2 verify): a mutation
-commits atomically, a stale-version write fails naming the
-newer version, export → rebuild round-trips, a canonical
-transition without a ruling note is refused, the full mockup
-lifecycle walks, two projects stay isolated, the todo
-lifecycle walks, uniformity refuses canonical/approve, and
-approval binds to the state snapshot.
+"""Step 2 gate tests: the registry store discipline. Proves (subplan 09 / founding plan Step 2 verify): a mutation commits atomically, a stale-version write fails naming the newer version, export to rebuild round-trips, a canonical transition without a ruling note is refused, the full mockup lifecycle walks, two projects stay isolated, the todo lifecycle walks, uniformity refuses canonical/approve, and approval binds to the state snapshot.
 """
 
 import json
@@ -128,9 +120,7 @@ class TestLifecycle(Fixture):
         self.assertTrue(src.is_dir())
 
     def test_archive_unarchive_folderless_round_trip(self):
-        # Folder-less rows (artifact-slug / external sources)
-        # never had an entry dir: archive must not demand or
-        # invent one, and entry_dir stays NULL both ways.
+        # Folder-less rows (artifact-slug / external sources) never had an entry dir: archive must not demand or invent one, and entry_dir stays NULL both ways.
         e = self.add("slug-mock", source_kind="artifact-slug",
                      source_ref="slug-mock")
         self.assertIsNone(e["entry_dir"])
@@ -241,11 +231,7 @@ class TestUniformityGate(Fixture):
 
 
 class TestArtifactKind(Fixture):
-    """Kind artifact (Artifacts collection): the lifecycle
-    is kind-blind, but uniformity scopes per kind — the
-    design discipline does not bind a disposition sheet,
-    and question-completeness binds it instead (SPEC §10).
-    """
+    """Kind artifact (Artifacts collection): the lifecycle is kind-blind, but uniformity scopes per kind; the design discipline does not bind a disposition sheet, and question-completeness binds it instead (SPEC §10)."""
     PROSE_HTML = ("<html><body><p style='color: #cc0000'>"
                   "A long explanation, styled its own way."
                   "</p></body></html>\n")
@@ -409,9 +395,7 @@ class TestIsolation(unittest.TestCase):
 
 
 class TestStateToken(Fixture):
-    """The state token is the seam cache consumers key
-    on (the board feed's freshness signal): it must move
-    on any store write and hold still otherwise."""
+    """The state token is the seam cache consumers key on (the board feed's freshness signal): it must move on any store write and hold still otherwise."""
 
     def test_no_registry_is_the_empty_token(self):
         self.assertEqual(reg.registry_state_token(None), "")

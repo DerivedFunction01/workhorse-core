@@ -1,7 +1,4 @@
-"""Resolvable plan questions (plan syntax standard):
-sentinel extraction in lib/plans/parser.py and the
-apply_answers composition. Fixtures are synthetic; the
-live-corpus losslessness proof stays in test_plans.py."""
+"""Resolvable plan questions (plan syntax standard): sentinel extraction in lib/plans/parser.py and the apply_answers composition. Fixtures are synthetic; the live-corpus losslessness proof stays in test_plans.py."""
 
 import unittest
 
@@ -352,9 +349,7 @@ def leftover_text(section):
 
 
 class TestUnifiedGate(unittest.TestCase):
-    """One heading rule (the parser's predicate) drives
-    the section flag and both extractions; the first
-    matching section is the plan's questions section."""
+    """One heading rule (the parser's predicate) drives the section flag and both extractions; the first matching section is the plan's questions section."""
 
     def test_exact_heading_flags(self):
         doc = plan_parser.parse_plan(CHOICE_PLAN)
@@ -430,11 +425,8 @@ class TestUnifiedGate(unittest.TestCase):
 
 
 class TestLeftoverBlocks(unittest.TestCase):
-    """The flagged section's leftover blocks carry every
-    line no valid question consumed, so the reader can
-    render them in place of the section's blocks when
-    the Questions card shows — each question once, and
-    nothing else dropped."""
+    """The flagged section's leftover blocks carry every line no valid question consumed, so the reader can render them in place of the section's blocks when the Questions card shows.
+    Each question once, and nothing else dropped."""
 
     def test_covered_questions_leave_no_trace(self):
         doc = plan_parser.parse_plan(LEGACY_PLAN)

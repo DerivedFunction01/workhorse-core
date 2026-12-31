@@ -1,43 +1,6 @@
-"""Guard for the portability rule (AGENTS.md): tracked files
-never contain a personal name, another repo's name, or paths
-outside this repo, so a fresh clone works anywhere.
-
-Walks every tracked file (`git ls-files`), reads it as UTF-8
-(binary files that do not decode are skipped), and asserts
-none of the forbidden strings appear.
-
-Two pattern sources:
-
-- GENERIC shapes (below): path forms that are never portable.
-  They are assembled by concatenation on purpose: this file
-  is itself a tracked file scanned by its own test, so none
-  of them may appear here literally. The shapes are generic —
-  they name no person, project, or machine.
-- PERSONAL literals (a personal name, a hosting username,
-  sibling project names, the published artifact's slug) live
-  ONLY in an untracked denylist, in the layered form: the
-  ground at the repo's one home,
-  `pipeline/platform/state/denylist.txt`, or the file the
-  STARTER_DENYLIST_FILE env var names, unioned with the
-  repo layer beside the ground (`denylist.repo.txt`) on
-  read when present.
-  Matching is case-insensitive. A split construction is still
-  a leak — anyone reading the code learns the literal — so no
-  personal literal, whole or fragmented, belongs in a tracked
-  file. When no denylist is provisioned (a fresh clone
-  elsewhere), the personal leg is inert and the generic leg
-  still runs: the clone stays green, and on any machine where
-  the denylist exists the gate enforces it.
-
-One boundary: `viewer/vendor/` is pinned, unmodified
-third-party code — the same carve-out as node_modules and
-dist — so its files are excluded from the scan. Vendored
-bytes are never patched to satisfy this guard; the exclusion
-is the entire accommodation.
-
-Offender messages never echo the matched string: a finding
-names the file and which leg caught it, nothing more.
-"""
+"""Guard for the portability rule (AGENTS.md): tracked files never contain a personal name, another repo's name, or paths outside this repo, so a fresh clone works anywhere. Walks every tracked file (`git ls-files`), reads it as UTF-8 (binary files that do not decode are skipped), and asserts none of the forbidden strings appear. Two pattern sources: - GENERIC shapes (below): path forms that are never portable. They are assembled by concatenation on purpose: this file is itself a tracked file scanned by its own test, so none of them may appear here literally. The
+shapes are generic; they name no person, project, or machine. - PERSONAL literals (a personal name, a hosting username, sibling project names, the published artifact's slug) live ONLY in an untracked denylist, in the layered form: the ground at the repo's one home, `pipeline/platform/state/denylist.txt`, or the file the STARTER_DENYLIST_FILE env var names, unioned with the repo layer beside the ground (`denylist.repo.txt`) on read when present. Matching is case-insensitive. A split construction is still a leak; anyone reading the code learns the literal; so no personal literal, whole or fragmented, belongs in a tracked file.
+When no denylist is provisioned (a fresh clone elsewhere), the personal leg is inert and the generic leg still runs: the clone stays green, and on any machine where the denylist exists the gate enforces it. One boundary: `viewer/vendor/` is pinned, unmodified third-party code; the same carve-out as node_modules and dist; so its files are excluded from the scan. Vendored bytes are never patched to satisfy this guard; the exclusion is the entire accommodation. Offender messages never echo the matched string: a finding names the file and which leg caught it, nothing more."""
 
 import os
 import subprocess
@@ -59,10 +22,8 @@ DENYLIST_ENV = "STARTER_DENYLIST_FILE"
 
 
 def _default_denylists():
-    """The repo's denylist pair, resolved from this
-    package's root upward to the repo root (the first
-    ancestor carrying a .git entry): the ground at the
-    one home, and the repo layer beside it."""
+    """The repo's denylist pair, resolved from this package's root upward to the repo root (the first ancestor
+    carrying a .git entry): the ground at the one home, and the repo layer beside it."""
     here = ROOT
     while True:
         if (here / ".git").exists():
@@ -97,15 +58,8 @@ def _read_maybe(path):
 
 
 def load_denylist(path=None):
-    """Personal literals from the untracked denylist, or an
-    empty list when none is provisioned. One literal per
-    line; blank lines and #-comments are ignored. With no
-    explicit path, the ground (the STARTER_DENYLIST_FILE
-    env var, else the default of the _default_denylists
-    pair) unions with the repo layer beside it,
-    denylist.repo.txt, when present; an unreadable ground
-    provisions nothing, and an explicit path reads exactly
-    that one file."""
+    """Personal literals from the untracked denylist, or an empty list when none is provisioned. One literal per line; blank lines and #-comments are ignored. With no explicit path, the ground (the STARTER_DENYLIST_FILE env
+    var, else the default of the _default_denylists pair) unions with the repo layer beside it, denylist.repo.txt, when present; an unreadable ground provisions nothing, and an explicit path reads exactly that one file."""
     if path is not None:
         return _read_maybe(path) or []
     env = os.environ.get(DENYLIST_ENV)
@@ -121,9 +75,8 @@ def load_denylist(path=None):
 
 
 def scan(texts, generic, personal):
-    """Offender labels for a {name: text} mapping. Generic
-    patterns match literally; personal literals match
-    case-insensitively. Neither match is echoed."""
+    """Offender labels for a {name: text} mapping. Generic patterns match
+    literally; personal literals match case-insensitively. Neither match is echoed."""
     offenders = []
     lowered_personal = [p.lower() for p in personal]
     for name, text in texts.items():
@@ -184,9 +137,8 @@ class TestDenylistMechanism(unittest.TestCase):
                 load_denylist(Path(td) / "absent.txt"), [])
 
     def test_load_denylist_unions_layer_beside_ground(self):
-        # The layered form: with no explicit path, the
-        # env-named ground unions with the repo layer
-        # beside it (denylist.repo.txt) on read.
+        # The layered form: with no explicit path, the env-named ground
+        # unions with the repo layer beside it (denylist.repo.txt) on read.
         with tempfile.TemporaryDirectory() as td:
             ground = Path(td) / "denylist.txt"
             ground.write_text("foo-bar\n", encoding="utf-8")

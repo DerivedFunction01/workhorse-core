@@ -73,9 +73,7 @@ class TestValidators(unittest.TestCase):
 
 
 class TestQuestionSchema(unittest.TestCase):
-    """The question / recommended / option_notes field-spec
-    keys (kind-agnostic, SPEC §14.4): validity is
-    check_state_schema's job."""
+    """The question / recommended / option_notes field-spec keys (kind-agnostic, SPEC §14.4): validity is check_state_schema's job."""
 
     def test_recommended_outside_options_refused(self):
         self.assertIsNotNone(val.check_state_schema(

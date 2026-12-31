@@ -1,13 +1,6 @@
-"""Work-register store: connections, migration, transactions.
-
-The register (work-register plan §2) on the
-attention store's form: stdlib sqlite3, WAL +
-busy_timeout, PRAGMA user_version migration, one short
-BEGIN IMMEDIATE per mutation. The store autoinits
-(plan §2.5): opening with create=True makes the parent
-dir, the DB, and the schema when absent, and migrates
-when behind — a missing register is a boot state, not
-an installation task.
+"""Work-register store: connections, migration, transactions. The register (work-register plan §2) on the attention store's form: stdlib sqlite3, WAL +
+busy_timeout, PRAGMA user_version migration, one short BEGIN IMMEDIATE per mutation. The store autoinits (plan §2.5): opening with create=True makes the parent
+dir, the DB, and the schema when absent, and migrates when behind - a missing register is a boot state, not an installation task.
 """
 import json
 import sqlite3
@@ -63,10 +56,9 @@ CREATE INDEX idx_item_prereqs_prereq ON item_prereqs (prereq_id, item_id);
 
 
 class RegisterError(Exception):
-    """A register refusal with its wire status: 400 for a
-    malformed or invalid write, 404 for a missing row,
-    409 for a state conflict (a lost claim race, an
-    illegal transition)."""
+    """A register refusal with its wire status: 400 for a malformed or invalid write, 404 for a missing row, 409 for a state conflict (a lost claim race, an illegal
+    transition).
+    """
 
     def __init__(self, status, message):
         super().__init__(message)

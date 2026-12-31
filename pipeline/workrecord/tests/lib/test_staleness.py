@@ -125,10 +125,7 @@ class TestStaleness(unittest.TestCase):
 
 
 class TestWorkStaleness(unittest.TestCase):
-    """Work staleness (stale-work-warnings plan): open
-    plans/bundles/todos older than the threshold flag;
-    the boundary is strict; terminal/archived/missing-date
-    items never flag. TODAY is fixed so ages are exact."""
+    """Work staleness (stale-work-warnings plan): open plans/bundles/todos older than the threshold flag; the boundary is strict; terminal/archived/missing-date items never flag. TODAY is fixed so ages are exact."""
 
     TODAY = None  # set in setUp
 

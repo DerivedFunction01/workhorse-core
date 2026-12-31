@@ -1,16 +1,6 @@
-"""Drain detector tests (supervision plan Step 4):
-lib/drain.py — the drain computation, the tail raise
-through the writer path, and the archive act riding
-the existing trim lifecycle — plus the server's drain
-action shape.
-
-Isolation: every fixture lives in a temporary
-directory — hand-written todo files under a temp plans
-dir, real git repos under a temp workspace, the trim's
-archive/state roots pointed at temp dirs through the
-module's own parameters. Nothing here touches a live
-plans dir, a live worktree, or the live archive root.
-"""
+"""Drain detector tests (supervision plan Step 4): lib/drain.py; the drain computation, the tail raise through the writer path, and the archive act riding the existing trim lifecycle; plus
+the server's drain action shape. Isolation: every fixture lives in a temporary directory; hand-written todo files under a temp plans dir, real git repos under a temp workspace,
+the trim's archive/state roots pointed at temp dirs through the module's own parameters. Nothing here touches a live plans dir, a live worktree, or the live archive root."""
 
 import json
 import os
@@ -106,10 +96,8 @@ class DrainComputeTests(unittest.TestCase):
 
 
 def _init_repo(path):
-    """A throwaway git repo at `path`, so a drain pass's
-    main-checkout resolution lands on the fixture itself
-    and never on an ambient repo the temp dir might sit
-    inside."""
+    """A throwaway git repo at `path`, so a drain pass's main-checkout resolution lands on the
+    fixture itself and never on an ambient repo the temp dir might sit inside."""
     testsupport.synthetic_repo_at(path)
 
 
@@ -270,11 +258,8 @@ class TailRaiseTests(unittest.TestCase):
                 path.read_text(encoding="utf-8"))
 
 
-# ----------------------------------------------------------------
 # The archive act: real git fixture repos, the real trim
-# script, temp archive/state roots (the trim suite's own
-# isolation pattern).
-# ----------------------------------------------------------------
+# script, temp archive/state roots (the trim suite's own isolation pattern).
 
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "Fixture",
@@ -396,10 +381,8 @@ class ArchiveActTests(unittest.TestCase):
         self.assertEqual(len(_standing(self.repo)), 5)
 
 
-# The server package reads its config at import, so the
-# action surface is driven in a fresh interpreter with a
-# fixture config installed first (the server suites'
-# pattern) — the live viewer's config is never loaded.
+# The server package reads its config at import, so the action surface is driven in a fresh interpreter with a fixture
+# config installed first (the server suites' pattern); the live viewer's config is never loaded.
 
 WORKRECORD_ROOT = Path(__file__).resolve().parents[2]
 

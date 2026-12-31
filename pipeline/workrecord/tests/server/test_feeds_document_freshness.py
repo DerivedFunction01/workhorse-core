@@ -1,29 +1,6 @@
-"""The feeds document's lazy freshness contract (the
-restore): freshness is read-triggered and
-TTL-bound — there is no keeper thread, no fingerprint,
-and no cooldown machinery in assemble at all; with no
-reads, no reassembly is ever kicked however far past
-the TTL the clock runs; the route's kick
-(assemble.kick_document_refresh) fires exactly one
-background reassembly for a stale store and is a no-op
-for a cold or fresh one. The census the per-repo
-routes resolve through carries the same shape
-(repos_feed._census_cached): repeated resolves pay
-one walk, a new repo is invisible inside the TTL (the
-lazy bound), and a stale resolve serves the old
-census while the refresh lands it.
-
-This suite replaces the fingerprint-era freshness
-suite: its subject (the keeper tick, the cooldown,
-the census snapshot) was removed by the owner's
-ruling that continuous enumeration was the
-divergence. The old driver also proved its cadence
-by quiet-time convergence (a stability window over
-wall-clock sleeps); the contract here is pinned with
-fakes instead — an injected clock and a captured
-spawn for the document store, a synchronous thread
-stand-in for the census refresh — per the
-determinism directive.
+"""The feeds document's lazy freshness contract (the restore): freshness is read-triggered and TTL-bound, with no keeper thread, no fingerprint, and no cooldown machinery in assemble at all; with no reads, no reassembly is ever kicked however far past the TTL the clock runs; the route's kick (assemble.kick_document_refresh) fires exactly one background reassembly for a stale store and is a no-op for a cold or fresh one. The census the per-repo routes resolve through carries the same shape (repos_feed._census_cached): repeated resolves pay one walk, a new repo is invisible inside the TTL (the lazy bound), and a stale resolve serves the old census while the refresh lands it.
+This suite replaces the fingerprint-era freshness suite: its subject (the keeper tick, the cooldown, the census snapshot) was removed by the owner's ruling that continuous enumeration was the divergence.
+The old driver also proved its cadence by quiet-time convergence (a stability window over wall-clock sleeps); the contract here is pinned with fakes instead (an injected clock and a captured spawn for the document store, a synchronous thread stand-in for the census refresh), per the determinism directive.
 """
 
 import json

@@ -1,26 +1,7 @@
-"""Keyed stale-while-revalidate feed cache
-(cache-refresh plan).
-
-The feeds.py idiom (home/repos TTL caches), generalized
-from wall-clock to content: each entry is stored under a
-key WITH the fingerprint it was computed from. A read
-whose fingerprint matches serves the entry as-is; a
-mismatch serves the stale entry while ONE background
-thread per key recomputes; only a never-filled key
-computes on the request path (single-flighted per key).
-invalidate_all() clears every registered cache and bumps
-its generation, so a payload computed across an
-invalidation is never stored. Instances register
-themselves on construction; the module-level
-invalidate_all() is the refresh endpoint's one call.
-
-prime() is the cross-restart form of the same contract:
-a payload a previous process persisted enters the cache
-under a sentinel fingerprint no real fingerprint can
-equal, so it always reads as stale — the first get()
-serves it as-is and kicks a background refresh, and the
-cold compute never sits on the first request after a
-restart.
+"""Keyed stale-while-revalidate feed cache (cache-refresh plan). The feeds.py idiom (home/repos TTL caches), generalized from wall-clock to content: each entry is stored under a key WITH the fingerprint it was computed from. A read whose fingerprint matches serves the entry
+as-is; a mismatch serves the stale entry while ONE background thread per key recomputes; only a never-filled key computes on the request path (single-flighted per key). invalidate_all() clears every registered cache and bumps its generation, so a payload computed across an
+invalidation is never stored. Instances register themselves on construction; the module-level invalidate_all() is the refresh endpoint's one call. prime() is the cross-restart form of the same contract: a payload a previous process persisted enters the cache under a sentinel
+fingerprint no real fingerprint can equal, so it always reads as stale, the first get() serves it as-is and kicks a background refresh, and the cold compute never sits on the first request after a restart.
 """
 
 import sys
@@ -60,14 +41,10 @@ class KeyedFeedCache:
         _register(self)
 
     def prime(self, key, result) -> None:
-        """Store `result` under `key` as a stale entry
-        (see _STALE_FINGERPRINT): the next get() serves
-        it through the fingerprint-mismatch path and
-        kicks a background refresh — how a payload
-        persisted by a previous process enters the
-        cache at startup. Priming never displaces a
-        live entry: a key the cache already serves
-        keeps its computed value."""
+        """Store `result` under `key` as a stale entry (see _STALE_FINGERPRINT): the next get() serves it through the
+        fingerprint-mismatch path and kicks a background refresh, how a payload persisted by a previous process enters the cache
+        at startup. Priming never displaces a live entry: a key the cache already serves keeps its computed value.
+        """
         with self._state:
             if key not in self._entries:
                 self._entries[key] = {

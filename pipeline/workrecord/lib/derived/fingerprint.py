@@ -1,17 +1,5 @@
-"""Per-project content fingerprint (cache-refresh plan): a sha256 over the stat shape of the file
-corpus a project's file-derived feeds are built from —
-every file under the project's `.plans/` tree plus its
-`workbench.yaml` manifest.
-
-Stat-only (relpath, size, mtime_ns per file, sorted by
-relpath): no file is ever opened, so the walk stays
-cheap enough to ride the discovery sweep. Any write in
-the corpus — a todo move, a plan edit, a new bundle —
-moves a size or an mtime and so moves the fingerprint;
-an untouched corpus fingerprints identically forever,
-which is what lets the server's keyed feed caches serve
-without a TTL. A missing `.plans/` (or manifest) is not
-an error: the fingerprint covers whatever exists.
+"""Per-project content fingerprint (cache-refresh plan): a sha256 over the stat shape of the file corpus a project's file-derived feeds are built from, every file under the project's `.plans/` tree plus its `workbench.yaml` manifest.
+Stat-only (relpath, size, mtime_ns per file, sorted by relpath): no file is ever opened, so the walk stays cheap enough to ride the discovery sweep. Any write in the corpus, a todo move, a plan edit, a new bundle, moves a size or an mtime and so moves the fingerprint; an untouched corpus fingerprints identically forever, which is what lets the server's keyed feed caches serve without a TTL. A missing `.plans/` (or manifest) is not an error: the fingerprint covers whatever exists.
 """
 
 import hashlib

@@ -51,15 +51,7 @@ _GLOBAL_SELECTORS = (
 
 
 def _apply_argv_contract(p):
-    """The unified argv contract over the whole parser
-    tree: abbreviations off at every level (BT9), and
-    the global selectors declared on every verb as well
-    as before it — a selector is a declared flag
-    wherever it stands, so `wb add <slug> --project x`
-    parses (the selector is a declaration, not a
-    positional guess). A verb that already declares a
-    selector (the sweep verbs' repeatable --root) keeps
-    its own declaration."""
+    """The unified argv contract over the whole parser tree: abbreviations off at every level (BT9), and the global selectors declared on every verb as well as before it, since a selector is a declared flag wherever it stands, so `wb add <slug> --project x` parses (the selector is a declaration, not a positional guess). A verb that already declares a selector (the sweep verbs' repeatable --root) keeps its own declaration."""
     tree = []
     stack = [p]
     while stack:

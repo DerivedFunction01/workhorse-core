@@ -1,36 +1,6 @@
-"""The feeds document's cross-restart persistence
-(assemble._persist_document / prime_document_cache
-over assemble._DocumentStore.prime): every successful
-assembly persists itself — payload bytes, assembly
-instant, source fingerprint — into the shapes
-database (server/shapestore), and a fresh process
-primes its document store from that row, so the
-first read after a restart serves the last assembly
-stale-while-recompute instead of waiting on the cold
-assembly. The pre-database persisted file
-(feeds_document_file) stands as the prime's
-one-transition fallback: a state dir whose last
-assembly predates the database primes from the file.
-A missing source primes nothing; a corrupt one logs,
-primes nothing, and raises nothing — the cold
-compute path stands.
-
-The proof runs in a fresh interpreter (a driver
-script over the shared fixture workspace), the same
-way test_feeds_document_cache's does: the server
-package reads its config at import, so the fixture
-config must be installed before the import. A
-restart is simulated by swapping in a fresh document
-store (a new process's store is empty by
-construction); the priming phase's refresh compute
-blocks on events, so the served-stale assertions are
-deterministic — no read can race the reassembly it
-is served ahead of, and the refresh's landing is
-awaited on its own event, never polled for. (The
-fingerprint era's settle loop is gone with the
-fingerprint: a TTL cannot be moved by the assembly's
-own writes, so the first build's count is already
-final.)
+"""The feeds document's cross-restart persistence (assemble._persist_document / prime_document_cache over assemble._DocumentStore.prime): every successful assembly persists itself (payload bytes, assembly instant, source fingerprint) into the shapes database (server/shapestore), and a fresh process primes its document store from that row, so the first read after a restart serves the last assembly stale-while-recompute instead of waiting on the cold assembly. The pre-database persisted file (feeds_document_file) stands as the prime's one-transition fallback: a state dir whose last assembly predates the database primes from the file. A missing source primes nothing; a corrupt one logs, primes nothing, and raises nothing, so the cold compute path stands.
+The proof runs in a fresh interpreter (a driver script over the shared fixture workspace), the same way test_feeds_document_cache's does: the server package reads its config at import, so the fixture config must be installed before the import. A restart is simulated by swapping in a fresh document store (a new process's store is empty by construction).
+The priming phase's refresh compute blocks on events, so the served-stale assertions are deterministic: no read can race the reassembly it is served ahead of, and the refresh's landing is awaited on its own event, never polled for. (The fingerprint era's settle loop is gone with the fingerprint: a TTL cannot be moved by the assembly's own writes, so the first build's count is already final.)
 """
 
 import json

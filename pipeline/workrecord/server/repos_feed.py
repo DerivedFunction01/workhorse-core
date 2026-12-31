@@ -1,15 +1,7 @@
-"""Repos feed: the cross-repo census and datasets.
-
-One slice of the companion server: the repos feed
-derivation behind its TTL cache (background refresh,
-write invalidation by generation), the per-repo status
-feed, and the dataset console schema/rows/stats feeds.
-
-Target-shape note (S8): the derivations (repos,
-repo_state, datasets) were homed in pipeline/evaluation
-at S4 and come through the evaluation package; siblings
-are relative imports; the package's __init__ owns the
-path seams the pinned module inserted for itself.
+"""Repos feed: the cross-repo census and datasets. One slice of the companion server: the repos feed derivation behind its TTL cache (background refresh,
+write invalidation by generation), the per-repo status feed, and the dataset console schema/rows/stats feeds. Target-shape note (S8): the derivations
+(repos, repo_state, datasets) were homed in pipeline/evaluation at S4 and come through the evaluation package; siblings are relative imports; the
+package's __init__ owns the path seams the pinned module inserted for itself.
 """
 
 import hashlib
@@ -32,11 +24,9 @@ from lib.util import fan_out, now_iso  # noqa: E402
 from .common import CFG, ApiError, get_sweep  # noqa: E402
 from lib.derived import projects as projects_mod  # noqa: E402
 
-# ----------------------------------------------------------------
 # Repos (absorption plan, steps 2-7): census, status, tree,
 # peek/save, registry, history — every derivation in lib/;
 # this layer only resolves ids and shapes payloads.
-# ----------------------------------------------------------------
 
 def _census(deadline=None) -> dict:
     """id -> census record, freshly walked. Callers
@@ -50,52 +40,9 @@ def _census(deadline=None) -> dict:
     return {r["id"]: r for r in records}
 
 
-# ----------------------------------------------------------------
-# Census cache (the lazy restore)
-#
-# The walk is the discovery cost: seconds even in its
-# fast form, and it used to run fresh inside every
-# consumer — the repos feed's compute, the feeds
-# assembly, and (the named defect) EVERY per-repo
-# route through _repo_or_404, which paid a full
-# uncached walk to resolve one id. The cache holds
-# the last walked census in the repos feed's own TTL
-# idiom (the feed cache below): within repos_ttl_s it
-# serves as-is; past the TTL it serves stale while
-# ONE background thread re-walks; only a never-filled
-# cache walks on the caller's thread, single-flighted
-# so a burst of cold reads shares one walk. Discovery
-# freshness is the TTL bound: a repo created on disk
-# appears at the next refresh past the TTL, and the
-# refresh endpoint's repos invalidation does not bust
-# the census — a registry curation changes no repo's
-# existence.
-#
-# Persistence (the owner's database ruling):
-# every walk also persists its census to
-# the shapes database (server/shapestore) — the
-# record set, the walk instant, and a stat
-# fingerprint of the census's own footprint — and
-# prime_census_cache() at startup installs the
-# persisted census marked stale, so a restart's
-# first per-repo resolve serves it while the refresh
-# re-walks behind it: the cold walk, like the
-# document's cold assembly, never sits on a request
-# path after the first successful walk. The refresh
-# behind a prime always re-walks — no fingerprint
-# skips it. Two probes were priced and neither
-# earned the skip: a workspace-wide scandir skeleton
-# fingerprint measured SLOWER than the walk itself
-# on the real tree (7.9s against the walk's
-# 4.2–6.5s, warm, this box), and the footprint
-# fingerprint below, though genuinely cheap, covers
-# the census's footprint rather than the workspace —
-# a repo appearing two levels under a recordless
-# directory would pass it unseen, so it is stored on
-# the row as the census's change signal, not trusted
-# as a freshness gate. Freshness stays the TTL's and
-# the walk's word, exactly as before the ruling.
-# ----------------------------------------------------------------
+# Census cache (the lazy restore): the walk is the discovery cost, seconds even in its fast form, and it used to run fresh inside every consumer, the repos feed's compute, the feeds assembly, and (the named defect) EVERY per-repo route through _repo_or_404, which paid a full uncached walk to resolve one id. The cache holds the last walked census in the repos feed's own TTL idiom (the feed cache below): within repos_ttl_s it serves as-is; past the TTL it serves stale while ONE background thread re-walks; only a never-filled cache walks on the caller's thread, single-flighted so a burst of cold reads shares one walk. Discovery freshness is the TTL bound: a repo created on disk appears at the next refresh past the TTL, and the refresh endpoint's repos invalidation does not bust the census, since a registry curation changes no repo's existence.
+# Persistence (the owner's database ruling): every walk also persists its census to the shapes database (server/shapestore), the record set, the walk instant, and a stat fingerprint of the census's own footprint, and prime_census_cache() at startup installs the persisted census marked stale, so a restart's first per-repo resolve serves it while the refresh re-walks behind it: the cold walk, like the document's cold assembly, never sits on a request path after the first successful walk. The refresh behind a prime always re-walks; no fingerprint skips it.
+# Two probes were priced and neither earned the skip: a workspace-wide scandir skeleton fingerprint measured SLOWER than the walk itself on the real tree (7.9s against the walk's 4.2-6.5s, warm, this box), and the footprint fingerprint above, though genuinely cheap, covers the census's footprint rather than the workspace, so a repo appearing two levels under a recordless directory would pass it unseen; it is stored on the row as the census's change signal, not trusted as a freshness gate. Freshness stays the TTL's and the walk's word, exactly as before the ruling.
 
 _census_cache = {"at": 0.0, "result": None}
 _census_state_lock = threading.Lock()
@@ -111,16 +58,10 @@ def _census_store(result) -> None:
 
 
 def _census_fingerprint(result) -> str:
-    """A stat fingerprint of a census's own
-    footprint: each record's `.git` marker (kind,
-    mtime, size by lstat) and each directory that
-    directly holds a record (mtime by lstat), hashed
-    in sorted order. Priced on the real tree at
-    ~0.02s for ~890 records — it stats only what the
-    census already found, never walks. Stored on the
-    persisted row as the census's change signal; see
-    the persistence note above for why it does not
-    gate the re-walk."""
+    """A stat fingerprint of a census's own footprint: each record's `.git` marker (kind, mtime, size by lstat) and each directory that directly holds a record (mtime by
+    lstat), hashed in sorted order. Priced on the real tree at ~0.02s for ~890 records, it stats only what the census already found, never walks. Stored on the
+    persisted row as the census's change signal; see the persistence note above for why it does not gate the re-walk.
+    """
     lines = []
     parents = set()
     for repo_id in sorted(result):
@@ -146,16 +87,10 @@ def _census_fingerprint(result) -> str:
 
 
 def _persist_census(result) -> None:
-    """Persist a walked census to the shapes database
-    (see the persistence note above): the record set
-    as canonical JSON (records in id order, keys
-    sorted — the bytes are a contract the prime
-    parses back), the walk instant, and the census's
-    footprint fingerprint. Contained exactly as the
-    document's persist is: a failure logs and never
-    propagates; the census serves from memory
-    regardless, and only the next restart's prime is
-    lost."""
+    """Persist a walked census to the shapes database (see the persistence note above): the record set as canonical JSON (records in id order, keys sorted, the bytes are
+    a contract the prime parses back), the walk instant, and the census's footprint fingerprint. Contained exactly as the document's persist is: a failure logs and
+    never propagates; the census serves from memory regardless, and only the next restart's prime is lost.
+    """
     try:
         payload = json.dumps(
             [result[k] for k in sorted(result)],
@@ -172,17 +107,10 @@ def _persist_census(result) -> None:
 
 
 def prime_census_cache() -> bool:
-    """Prime the census cache from the shapes
-    database's persisted census, if one stands and
-    parses (serving calls this at startup, beside the
-    document prime). The primed census installs
-    marked stale — its timestamp backdated past the
-    TTL — so the first read serves it while the
-    refresh re-walks behind it. Priming never
-    displaces a filled cache. A missing or corrupt
-    row primes nothing and raises nothing: the cold
-    walk stands. Returns whether a census was
-    primed."""
+    """Prime the census cache from the shapes database's persisted census, if one stands and parses (serving calls this at startup, beside the document prime).
+    The primed census installs marked stale, its timestamp backdated past the TTL, so the first read serves it while the refresh re-walks behind it. Priming
+    never displaces a filled cache. A missing or corrupt row primes nothing and raises nothing: the cold walk stands. Returns whether a census was primed.
+    """
     try:
         row = shapestore.open_store(CFG).get(
             shapestore.CENSUS)
@@ -238,11 +166,9 @@ def _census_kick_refresh() -> None:
 
 
 def _census_cached() -> dict:
-    """id -> census record, from the shared census
-    cache (see the cache note above): the one
-    enumeration every consumer reads — the repos
-    feed's compute, the feeds assembly, and the
-    per-repo routes."""
+    """id -> census record, from the shared census cache (see the cache note above): the one enumeration every consumer reads,
+    the repos feed's compute, the feeds assembly, and the per-repo routes.
+    """
     cached = _census_cache["result"]
     if cached is not None:
         if time.monotonic() - _census_cache["at"] \
@@ -273,18 +199,10 @@ _id_map_lock = threading.Lock()
 
 
 def _id_map() -> dict:
-    """census id -> canonical project id (SPEC §21),
-    from the sweep and the shared census cache — the
-    one identity map every registry/history touch in
-    this module folds through. Memoized on (the sweep
-    result's identity, the census cache's stored
-    timestamp): the derivation Path-resolves every
-    census root (~seconds over the real census), and
-    neither input can change without one of those two
-    moving — a sweep recompute replaces the result
-    object, a census refresh re-stores its timestamp —
-    so the memoized map is the map a fresh derivation
-    would return, until one does."""
+    """census id -> canonical project id (SPEC §21), from the sweep and the shared census cache, the one identity map every registry/history touch in this module folds through. Memoized on (the
+    sweep result's identity, the census cache's stored timestamp): the derivation Path-resolves every census root (~seconds over the real census), and neither input can change without one of
+    those two moving, a sweep recompute replaces the result object, a census refresh re-stores its timestamp, so the memoized map is the map a fresh derivation would return, until one does.
+    """
     sweep = get_sweep()
     census = _census_cached()
     key = (id(sweep), _census_cache["at"])
@@ -308,34 +226,19 @@ def _repos_history_path():
 
 
 def _compute_repos_feed() -> dict:
-    """The /api/repos derivation itself: every discovered
-    repo's summary with its registry entry attached;
-    registry entries that discovery did not find ride as
-    missing rows. Serves record history, as the reference
-    did. Expensive — a git fan-out per repo — so the
-    request path goes through the cache below, never
-    straight here. The summary pass runs under ONE
-    aggregate deadline (lib/repos CENSUS_BUDGET_S): under
-    a storage stall, per-call timeouts alone let ~20
-    repos × a dozen calls burn minutes in sequence; at
-    the deadline the remaining repos degrade to their
-    error shape and the payload still lands, with the
-    stale payload serving meanwhile (wedge fix).
-    The census itself comes from the
-    shared census cache (_census_cached): the walk is
-    that cache's to refresh, never this pass's."""
+    """The /api/repos derivation itself: every discovered repo's summary with its registry entry attached; registry entries that discovery did not find ride as missing rows. Serves record history, as the reference did. Expensive, a git fan-out per repo, so the request path goes through
+    the cache below, never straight here. The summary pass runs under ONE aggregate deadline (lib/repos CENSUS_BUDGET_S): under a storage stall, per-call timeouts alone let ~20 repos × a dozen calls burn minutes in sequence; at the deadline the remaining repos degrade to their error
+    shape and the payload still lands, with the stale payload serving meanwhile (wedge fix). The census itself comes from the shared census cache (_census_cached): the walk is that cache's to refresh, never this pass's.
+    """
     deadline = time.monotonic() + repos_mod.CENSUS_BUDGET_S
     census = _census_cached()
     data = repo_state_mod.load_registry(_repos_registry_path())
     data, changed = repo_state_mod.reconcile(
         data, list(census.values()),
         healthy_scan=len(census) > 0, now=now_iso())
-    # The consolidation fold (SPEC §21): registry and
-    # history keys migrate once from census ids to
-    # canonical project ids. Reconcile runs first in
-    # census-id space (it is discovery's own fold);
-    # migration then renames what reconcile settled,
-    # and is a no-op once every key is project-keyed.
+    # The consolidation fold (SPEC §21): registry and history keys migrate once from census ids to canonical project ids.
+    # Reconcile runs first in census-id space (it is discovery's own fold); migration then renames what reconcile settled, and
+    # is a no-op once every key is project-keyed.
     sweep = get_sweep()
     id_map = projects_mod.identity_map(
         sweep.summary()["projects"], list(census.values()))
@@ -347,10 +250,8 @@ def _compute_repos_feed() -> dict:
     if changed:
         repo_state_mod.save_registry(_repos_registry_path(),
                                      data)
-    # The summaries are a per-repo git fan-out — computed
-    # on the pool (fan_out preserves census order); the
-    # registry attach and the history recording stay
-    # serial, in the original iteration order.
+    # The summaries are a per-repo git fan-out, computed on the pool (fan_out preserves census order); the registry attach and
+    # the history recording stay serial, in the original iteration order.
     records = list(census.values())
 
     def _summary(record):
@@ -382,24 +283,9 @@ def _compute_repos_feed() -> dict:
     return {"repos": summaries, "captured_at": now_iso()}
 
 
-# ----------------------------------------------------------------
-# Repos feed cache
-#
-# The derivation fans out git subprocesses per repo and
-# costs seconds even warm (measured 7.2 s cold, 1.2 s warm
-# over ~20 repos), so the request path serves the last
-# computed payload: within repos_ttl_s as-is; past the TTL
-# the stale payload while ONE background thread recomputes;
-# and only a never-filled cache computes on the request
-# path, single-flighted so a burst of cold requests shares
-# one derivation. main() warms the cache in a thread at
-# startup, so the first open after a restart does not pay
-# the cold cost either. Writes that change what the feed
-# derives (registry curation, a guarded repo save)
-# invalidate the cache — a save must never look unstuck
-# for a TTL — and the generation counter keeps a payload
-# computed across an invalidation from being stored.
-# ----------------------------------------------------------------
+# Repos feed cache The derivation fans out git subprocesses per repo and costs seconds even warm (measured 7.2 s cold, 1.2 s warm over ~20 repos), so the request path serves the last computed payload: within repos_ttl_s as-is; past the TTL the stale payload while ONE background
+# thread recomputes; and only a never-filled cache computes on the request path, single-flighted so a burst of cold requests shares one derivation. main() warms the cache in a thread at startup, so the first open after a restart does not pay the cold cost either. Writes that change
+# what the feed derives (registry curation, a guarded repo save) invalidate the cache, a save must never look unstuck for a TTL, and the generation counter keeps a payload computed across an invalidation from being stored.
 
 _repos_cache = {"at": 0.0, "result": None}
 _repos_state_lock = threading.Lock()
@@ -474,12 +360,10 @@ def repos_feed() -> dict:
 
 
 def _compute_repo_status_feed(record) -> dict:
-    """One checkout's full status with its project's
-    registry entry; the compute records history under
-    the canonical project id (SPEC §21). Expensive —
-    the full git derivation, fresh — so the request
-    path goes through the cache below, never straight
-    here."""
+    """One checkout's full status with its project's registry entry; the compute records history under the canonical project id
+    (SPEC §21). Expensive, the full git derivation, fresh, so the request path goes through the cache below, never straight
+    here.
+    """
     status = repos_mod.repo_status(record)
     data = repo_state_mod.load_registry(_repos_registry_path())
     project_id = _id_map().get(record["id"], record["id"])
@@ -490,26 +374,9 @@ def _compute_repo_status_feed(record) -> dict:
     return status
 
 
-# ----------------------------------------------------------------
-# Per-checkout status cache
-#
-# The Code status serve paid the full derivation on
-# EVERY request (measured: the status route was the
-# slow tail of the projects surface), so the request
-# path serves the last computed payload per checkout,
-# in the repos feed cache's idiom above: within
-# repos_ttl_s as-is; past the TTL the stale payload
-# while ONE background thread recomputes that
-# checkout; only a never-filled entry computes on the
-# request path, single-flighted under the compute
-# lock so a burst of cold requests shares one
-# derivation. History recording rides the compute,
-# exactly as the repos feed's does — a cached serve
-# records nothing. Registry saves invalidate through
-# _repos_invalidate_cache (which clears this cache
-# too), and the generation counter keeps a payload
-# computed across an invalidation from being stored.
-# ----------------------------------------------------------------
+# Per-checkout status cache The Code status serve paid the full derivation on EVERY request (measured: the status route was the slow tail of the projects surface), so the request path serves the last computed payload per checkout, in the repos feed cache's idiom above: within repos_ttl_s
+# as-is; past the TTL the stale payload while ONE background thread recomputes that checkout; only a never-filled entry computes on the request path, single-flighted under the compute lock so a burst of cold requests shares one derivation. History recording rides the compute, exactly as the
+# repos feed's does, a cached serve records nothing. Registry saves invalidate through _repos_invalidate_cache (which clears this cache too), and the generation counter keeps a payload computed across an invalidation from being stored.
 
 _status_cache = {}
 _status_state_lock = threading.Lock()
@@ -559,10 +426,9 @@ def _status_kick_refresh(record) -> None:
 
 
 def repo_status_feed(record) -> dict:
-    """GET one checkout's full status: the cached
-    payload (see the cache note above); the derivation
-    and its history recording happen per compute, not
-    per request."""
+    """GET one checkout's full status: the cached payload (see the cache note above); the derivation and its history recording
+    happen per compute, not per request.
+    """
     record_id = record["id"]
     with _status_state_lock:
         entry = _status_cache.get(record_id)
@@ -587,10 +453,9 @@ def repo_status_feed(record) -> dict:
 
 
 def _dataset_call(fn, *args, **kwargs):
-    """One dataset derivation with the house error shape:
-    lib/files refusals keep their status; dataset
-    refusals are 400 with the module's renderable
-    message."""
+    """One dataset derivation with the house error shape: lib/files refusals keep their status; dataset refusals are 400 with
+    the module's renderable message.
+    """
     try:
         return fn(*args, **kwargs)
     except files_mod.FileError_ as e:

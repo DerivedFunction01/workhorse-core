@@ -1,17 +1,6 @@
-"""Timing-ledger Step 2 (wb timing-ledger plan): the
-file store's transition ledger.
-
-Every censused file writer appends exactly one
-transition line through the one helper
-(lib/writes/transitions.py), in the same write as the
-mutation it records; the todo front-matter gains `est`
-and `fanout_position` as additive fields a pre-change
-file never needed; and the transitions block survives
-the fields editor and the rename driver verbatim —
-including the rename's corpus rewrite, which must
-never falsify a transition's recorded `old` value.
-All state lives in tmp dirs — no live store touched.
-"""
+"""Timing-ledger Step 2 (wb timing-ledger plan): the file store's transition ledger. Every censused file writer appends exactly one transition line through the one helper (lib/writes/transitions.py), in the same write
+as the mutation it records; the todo front-matter gains `est` and `fanout_position` as additive fields a pre-change file never needed; and the transitions block survives the fields editor and
+the rename driver verbatim; including the rename's corpus rewrite, which must never falsify a transition's recorded `old` value. All state lives in tmp dirs; no live store touched."""
 
 import json
 import sys
@@ -303,7 +292,7 @@ class TestRename(unittest.TestCase):
             self.assertEqual(len(records), 1)
             self.assertEqual(records[0]["verb"], "rename")
             self.assertEqual(records[0]["field"], "id")
-            # The recorded old token stands verbatim —
+            # The recorded old token stands verbatim;
             # the corpus rewrite did not falsify it.
             self.assertEqual(records[0]["old"], legacy)
             self.assertEqual(records[0]["new"], name)
@@ -397,10 +386,8 @@ class TestBundleWrites(Fixture):
 
 
 class MarkedTransitionTests(unittest.TestCase):
-    """The marked (backfilled) form: the helper emits it
-    only when a writer supplies the keys, it round-trips
-    through the reader intact, and an unmarked line is
-    byte-identical to the pre-change form."""
+    """The marked (backfilled) form: the helper emits it only when a writer supplies the keys, it
+    round-trips through the reader intact, and an unmarked line is byte-identical to the pre-change form."""
 
     def test_marked_line_matches_fixture_construction(self):
         line = tr.transition_line(

@@ -1,16 +1,7 @@
-"""Entry file peek + the guarded save — the server's one
-filesystem write path, with the git viewer's v2.1 mechanics
-(subplan 09): editing behind a config flag (default OFF),
-secret-shaped paths refused before existence is checked,
-binary/oversized refused, symlinks refused (tested on the
-raw path components, not the resolved path), sha-checked
-saves (stale → conflict, nothing written), atomic replace
-with mode preserved, one-generation backup, and every save
-audit-landed in the entry's history (actor=viewer).
-
-Paths are confined to the entry's own directory: the viewer
-edits a mockup's files and its config, nothing else in the
-project tree.
+"""Entry file peek + the guarded save - the server's one filesystem write path, with the git viewer's v2.1 mechanics (subplan 09): editing behind a config flag (default
+OFF), secret-shaped paths refused before existence is checked, binary/oversized refused, symlinks refused (tested on the raw path components, not the resolved path),
+sha-checked saves (stale → conflict, nothing written), atomic replace with mode preserved, one-generation backup, and every save audit-landed in the entry's history
+(actor=viewer). Paths are confined to the entry's own directory: the viewer edits a mockup's files and its config, nothing else in the project tree.
 """
 
 import fnmatch
@@ -111,19 +102,10 @@ def list_entry_files(entry: dict) -> list:
 
 
 def entry_bytes(entry: dict, rel_raw: str):
-    """The raw byte-route read of an entry's own file: the
-    file's bytes verbatim, for serving as a real document
-    (byte-route plan). The bridge carries JSON
-    only, so a rendered artifact page cannot ride it — the
-    companion server serves the bytes directly and the
-    viewer's frame loads them as a document, scripts and
-    relative assets intact. Guards mirror the other entry
-    reads: containment via resolve_in_entry, secret-shaped
-    paths refused (403) before existence is revealed, and
-    RAW_MAX_BYTES as a payload bound (413). No decoding,
-    no caps on lines, no content cut. Returns
-    (raw_bytes, content_type) with the type guessed from
-    the file extension."""
+    """The raw byte-route read of an entry's own file: the file's bytes verbatim, for serving as a real document (byte-route plan). The bridge carries JSON only, so a rendered artifact page cannot ride it - the companion server
+    serves the bytes directly and the viewer's frame loads them as a document, scripts and relative assets intact. Guards mirror the other entry reads: containment via resolve_in_entry, secret-shaped paths refused (403)
+    before existence is revealed, and RAW_MAX_BYTES as a payload bound (413). No decoding, no caps on lines, no content cut. Returns (raw_bytes, content_type) with the type guessed from the file extension.
+    """
     target, rel = resolve_in_entry(entry, rel_raw)
     if is_secret(rel):
         raise FileError_(403, "secret-shaped path is never "
@@ -183,12 +165,9 @@ def peek_file(entry: dict, rel_raw: str, *,
 
 
 def _write_atomically(target: Path, new_raw: bytes) -> None:
-    """Replace target with new_raw, mode preserved — the
-    write act itself is the unified writer's staged
-    protocol (contract 15), reached through the harness's
-    one write seam; the guarded save's sha compare-and-
-    swap above it is unchanged, so a stale save is still
-    refused whole before any write is attempted."""
+    """Replace target with new_raw, mode preserved - the write act itself is the unified writer's staged protocol (contract 15), reached through the harness's one
+    write seam; the guarded save's sha compare-and- swap above it is unchanged, so a stale save is still refused whole before any write is attempted.
+    """
     mode = stat.S_IMODE(target.stat().st_mode)
     from ..util import staged_write_bytes
     staged_write_bytes(target, new_raw)
@@ -211,12 +190,9 @@ def _check_content(content, base_sha256) -> bytes:
 
 def _check_target(root: Path, rel_raw, base_sha256: str,
                   new_raw: bytes) -> tuple:
-    """The guarded save's target discipline, shared by the
-    entry save and the confined-file save: confinement,
-    secret refusal (before existence), symlink refusal,
-    binary/oversize refusal, and the sha compare-and-swap
-    (stale → 409, nothing written). Returns (target, rel,
-    sha_before)."""
+    """The guarded save's target discipline, shared by the entry save and the confined-file save: confinement, secret refusal (before existence), symlink refusal,
+    binary/oversize refusal, and the sha compare-and-swap (stale → 409, nothing written). Returns (target, rel, sha_before).
+    """
     rel = Path(rel_raw or "")
     if rel.is_absolute() or not str(rel):
         raise FileError_(400, "path must be root-relative")
@@ -250,13 +226,10 @@ def guarded_save_file(root, rel_raw: str, content,
                       base_sha256, *, editing_enabled: bool,
                       backup_root: Path,
                       backup_key: str) -> dict:
-    """The guarded save for a confined text file that is
-    not a registry entry (plan files are the caller): the
-    entry save's exact discipline — editing flag, secret /
-    symlink / binary refusals, edit caps, sha
-    compare-and-swap, one-generation backup, atomic
-    replace — minus the registry history append (there is
-    no entry to land it on; the file is the record)."""
+    """The guarded save for a confined text file that is not a registry entry (plan files are the caller): the entry save's exact discipline - editing flag, secret /
+    symlink / binary refusals, edit caps, sha compare-and-swap, one-generation backup, atomic replace - minus the registry history append (there is no entry to land
+    it on; the file is the record).
+    """
     if not editing_enabled:
         raise FileError_(
             403, "file editing is disabled (server config "
@@ -339,21 +312,9 @@ def save_file(db_path, entry: dict, rel_raw: str, content,
             "backup": str(backup)}
 
 
-# ----------------------------------------------------------------
-# Repo scope (absorption plan, Steps 4 + 6)
-#
-# The same peek/save discipline generalized from an entry's
-# directory to any browsed repo root — the git repo viewer's
-# semantics, re-derived in house idioms (FileError_ results,
-# the module's one secret policy and caps, the atomic-write
-# helper). Two deliberate differences from the entry scope,
-# both inherited from the reference behavior this replaces:
-# the escape check runs BEFORE the secret refusal (a path
-# that escapes is refused as an escape, whatever its name),
-# and a secret-shaped file, once explicitly revealed, is
-# editable — its save then requires confirm_secret, where
-# the entry scope refuses secret saves outright.
-# ----------------------------------------------------------------
+# Repo scope (absorption plan, Steps 4 + 6) The same peek/save discipline generalized from an entry's directory to any browsed repo root - the git repo viewer's semantics, re-derived in house idioms (FileError_ results, the
+# module's one secret policy and caps, the atomic-write helper). Two deliberate differences from the entry scope, both inherited from the reference behavior this replaces: the escape check runs BEFORE the secret refusal (a path
+# that escapes is refused as an escape, whatever its name), and a secret-shaped file, once explicitly revealed, is editable - its save then requires confirm_secret, where the entry scope refuses secret saves outright.
 
 _GIT_ENV = {**env.mapping(), "GIT_OPTIONAL_LOCKS": "0"}
 
@@ -372,13 +333,10 @@ def resolve_in_repo(root, rel_raw: str):
 
 
 def _repo_diff(root: Path, rel: Path):
-    """The file's diff against HEAD (working state), or
-    None — an unchanged file, an untracked file, a repo
-    with no commits yet, and a git failure all read as no
-    diff; a state, never an error. Read-only by
-    construction (GIT_OPTIONAL_LOCKS=0, --no-ext-diff),
-    capped at the peek byte cap. (A local git call rather
-    than lib/diffs: that module imports this one.)"""
+    """The file's diff against HEAD (working state), or None - an unchanged file, an untracked file, a repo with no commits yet, and a git failure all read as no diff;
+    a state, never an error. Read-only by construction (GIT_OPTIONAL_LOCKS=0, --no-ext-diff), capped at the peek byte cap. (A local git call rather than lib/diffs:
+    that module imports this one.)
+    """
     try:
         out = subprocess.run(
             ["git", "-C", str(root), "diff", "--no-ext-diff",
@@ -395,15 +353,10 @@ def _repo_diff(root: Path, rel: Path):
 
 
 def _dataset_descriptor(root, rel: Path):
-    """The peek's dataset descriptor for a dataset-like
-    file (datasets plan, step 3): {"kind"} plus the table
-    names for the database kinds, whose peek is a picker.
-    None when the file is not dataset-like, is
-    secret-shaped (a secret-shaped dataset is never
-    tabled), DuckDB is unavailable (the dataset view
-    degrades to text/metadata), or the schema read fails.
-    Single-relation kinds never open the file here —
-    classification is by suffix alone."""
+    """The peek's dataset descriptor for a dataset-like file (datasets plan, step 3): {"kind"} plus the table names for the database kinds, whose peek is a picker.
+    None when the file is not dataset-like, is secret-shaped (a secret-shaped dataset is never tabled), DuckDB is unavailable (the dataset view degrades to
+    text/metadata), or the schema read fails. Single-relation kinds never open the file here - classification is by suffix alone.
+    """
     if is_secret(rel):
         return None
     import sys
@@ -429,17 +382,10 @@ def _dataset_descriptor(root, rel: Path):
 def repo_peek(root, rel_raw: str, *, reveal: bool = False,
               editing_enabled: bool = False,
               with_diff: bool = True) -> dict:
-    """Peek one file in a browsed repo: content under the
-    peek caps, binary as metadata only, secret-shaped
-    withheld by default (before existence, so the answer
-    is the same either way) and returned flagged when
-    revealed, the file's sha256, its editability verdict,
-    and its diff against HEAD. with_diff=False skips the
-    per-file git-diff subprocess and records diff None —
-    exactly what an unchanged or untracked file's peek
-    carries — for callers that batch the dirty set per
-    repo (the feeds assembly) and only pay the subprocess
-    for files that can have a diff."""
+    """Peek one file in a browsed repo: content under the peek caps, binary as metadata only, secret-shaped withheld by default (before existence, so the answer is the same either way) and returned
+    flagged when revealed, the file's sha256, its editability verdict, and its diff against HEAD. with_diff=False skips the per-file git-diff subprocess and records diff None - exactly what an
+    unchanged or untracked file's peek carries - for callers that batch the dirty set per repo (the feeds assembly) and only pay the subprocess for files that can have a diff.
+    """
     target, rel = resolve_in_repo(root, rel_raw)
     secret = is_secret(rel)
     if secret and not reveal:
@@ -502,17 +448,10 @@ def repo_save(root, rel_raw: str, content, base_sha256, *,
               editing_enabled: bool,
               confirm_secret: bool = False,
               backup_dir, audit_log) -> dict:
-    """The guarded save for a file in a browsed repo — the
-    reference gate set, in order: editing flag; content
-    validity and caps; resolved containment in the repo
-    root; secret-shaped refused before existence unless
-    confirm_secret (every other gate still applies with
-    it); symlink components refused on the raw path;
-    existence; binary and over-cap refused; sha
-    compare-and-swap (stale → 409, nothing written).
-    Success: one-generation backup under backup_dir,
-    atomic replace with mode preserved, one audit line
-    appended to audit_log."""
+    """The guarded save for a file in a browsed repo - the reference gate set, in order: editing flag; content validity and caps; resolved containment in the repo root; secret-shaped refused
+    before existence unless confirm_secret (every other gate still applies with it); symlink components refused on the raw path; existence; binary and over-cap refused; sha
+    compare-and-swap (stale → 409, nothing written). Success: one-generation backup under backup_dir, atomic replace with mode preserved, one audit line appended to audit_log.
+    """
     if not editing_enabled:
         raise FileError_(
             403, "file editing is disabled (server config "

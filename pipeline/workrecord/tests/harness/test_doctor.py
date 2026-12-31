@@ -1,8 +1,6 @@
-"""wb doctor: the consistency checks over fixture plan
-trees and registries, the run-state diff, and the digest
-posting decisions (wb-doctor plan, steps 1-3). Every check
-derives from the lib functions the feeds use, so the
-fixtures plant the same shapes those functions read."""
+"""wb doctor: the consistency checks over fixture plan trees and registries, the run-state diff, and
+the digest posting decisions (wb-doctor plan, steps 1-3). Every check derives from the lib functions
+the feeds use, so the fixtures plant the same shapes those functions read."""
 
 import os
 import sys
@@ -21,12 +19,8 @@ from lib import registry as reg
 from lib.discovery.manifest import Manifest
 from lib.discovery.sweep import Project
 
-# Portability exceptions: the gate component's directives for this
-# file's synthetic plan-file fixture names — invented dates and
-# subjects, fed to the doctor checks as todo/plan data — are the
-# directive lines in _PORTABILITY_DIRECTIVES (data: the gate reads
-# directive lines from the file's raw lines and matches them
-# exactly).
+# Portability exceptions: the gate component's directives for this file's synthetic plan-file fixture names; invented dates and subjects, fed to the doctor checks as
+# todo/plan data; are the directive lines in _PORTABILITY_DIRECTIVES (data: the gate reads directive lines from the file's raw lines and matches them exactly).
 _PORTABILITY_DIRECTIVES = """
 portability-exception: .plans/ghost.md — synthetic plan-file fixture name in doctor test data
 portability-exception: .plans/2026-01-10-old.md — synthetic plan-file fixture name in doctor test data
@@ -164,7 +158,7 @@ class TestPlanTodoChecks(unittest.TestCase):
 
     def test_todo_with_no_plan_reference(self):
         # The ruling: a todo may be a task without a plan
-        # file — no plan reference, no finding.
+        # file; no plan reference, no finding.
         bundle = self.plans / "2026-01-09-work"
         write(bundle / "plan.md", "# Work\n\nStatus: draft\n")
         write(bundle / "todos" / "a.md",
@@ -173,8 +167,7 @@ class TestPlanTodoChecks(unittest.TestCase):
 
     def test_todo_plan_resolved_under_finished(self):
         # Closeout moved the named flat plan under
-        # finished/; the reference as written still
-        # resolves.
+        # finished/; the reference as written still resolves.
         write(self.plans / "finished" / "2026-01-10-old.md",
               "# Old\n\nStatus: complete\n")
         bundle = self.plans / "2026-01-11-work"
@@ -196,9 +189,8 @@ class TestPlanTodoChecks(unittest.TestCase):
         self.assertEqual(self.findings(), [])
 
     def test_todo_bundle_relative_plan_reference(self):
-        # The harness spelling: a bundle todo names its
-        # own bundle's plan by bare filename, and the
-        # plan.md sits beside the todos/ folder.
+        # The harness spelling: a bundle todo names its own bundle's plan
+        # by bare filename, and the plan.md sits beside the todos/ folder.
         bundle = self.plans / "2026-01-13-work"
         write(bundle / "plan.md", "# Work\n\nStatus: draft\n")
         write(bundle / "todos" / "a.md",
@@ -206,9 +198,8 @@ class TestPlanTodoChecks(unittest.TestCase):
         self.assertEqual(self.findings(), [])
 
     def test_todo_bundle_relative_plan_under_finished(self):
-        # The same spelling after the whole bundle moved
-        # to finished/: the todo's own location carries
-        # the move, so the reference still resolves.
+        # The same spelling after the whole bundle moved to finished/: the
+        # todo's own location carries the move, so the reference still resolves.
         bundle = self.plans / "finished" / "2026-01-13-work"
         write(bundle / "plan.md",
               "# Work\n\nStatus: complete\n")
@@ -218,9 +209,8 @@ class TestPlanTodoChecks(unittest.TestCase):
         self.assertEqual(self.findings(), [])
 
     def test_todo_bundle_relative_plan_absent(self):
-        # A bundle with no plan.md at all: a todo still
-        # declaring one names a plan that exists in no
-        # form — the finding fires.
+        # A bundle with no plan.md at all: a todo still declaring one
+        # names a plan that exists in no form; the finding fires.
         bundle = self.plans / "2026-01-13-work"
         write(bundle / "todos" / "a.md",
               todo_text("t-AAAAAAAAAA", plan="plan.md"))
@@ -230,9 +220,8 @@ class TestPlanTodoChecks(unittest.TestCase):
 
     def test_todo_bare_filename_that_is_not_the_bundle_plan(
             self):
-        # Bundle-relative resolution is not a free pass
-        # for any bare name: a filename that is not in
-        # the bundle (nor anywhere else) still fires.
+        # Bundle-relative resolution is not a free pass for any bare name: a
+        # filename that is not in the bundle (nor anywhere else) still fires.
         bundle = self.plans / "2026-01-13-work"
         write(bundle / "plan.md", "# Work\n\nStatus: draft\n")
         write(bundle / "todos" / "a.md",
@@ -288,9 +277,8 @@ class TestPlanTodoChecks(unittest.TestCase):
         self.assertEqual(self.checks(), [])
 
     def test_progress_opt_out_archived_is_not_orphan(self):
-        # An opted-out todo archived by a plain bundle
-        # move carries its off marker with it; the
-        # orphan check governs cadences only.
+        # An opted-out todo archived by a plain bundle move carries its
+        # off marker with it; the orphan check governs cadences only.
         bundle = self.plans / "finished" / "2026-01-04-old"
         self._progress_todo(
             bundle, "a.md", status="doing",
@@ -322,11 +310,8 @@ class TestPlanTodoChecks(unittest.TestCase):
               "finished/2026-01-04-old/todos/a.md")])
 
     def test_progress_blocked_armed_is_not_an_orphan(self):
-        # The orphan check governs the plan's stated
-        # states — terminal (done) or archived. Blocked
-        # is open work (the staleness module's
-        # OPEN_TODO_STATUSES), not a terminal state, so
-        # it stays out of this check's scope.
+        # The orphan check governs the plan's stated states; terminal (done) or archived. Blocked is open work (the staleness
+        # module's OPEN_TODO_STATUSES), not a terminal state, so it stays out of this check's scope.
         bundle = self.plans / "2026-01-04-work"
         self._progress_todo(
             bundle, "a.md", status="blocked",
@@ -352,9 +337,8 @@ class TestPlanTodoChecks(unittest.TestCase):
 
     def test_handoff_declaring_complete_is_not_a_closeout(
             self):
-        # A run record narrates finished work: its
-        # "complete" in the active tree is the run's
-        # outcome, not a filing contradiction.
+        # A run record narrates finished work: its "complete" in the
+        # active tree is the run's outcome, not a filing contradiction.
         write(self.plans / "2026-01-14-run.handoff.md",
               "# Run\n\nStatus: complete\n\nDid things.\n")
         self.assertEqual(self.findings(), [])
@@ -380,9 +364,8 @@ class TestPlanTodoChecks(unittest.TestCase):
         self.assertEqual(self.findings(), [])
 
     def test_report_declaring_a_status_is_checked(self):
-        # The genre name alone does not exempt: a report
-        # that declares a work state has opted into plan
-        # discipline and is checked like any plan.
+        # The genre name alone does not exempt: a report that declares a work
+        # state has opted into plan discipline and is checked like any plan.
         write(self.plans / "2026-01-16-behavior-sweep.md",
               "# Sweep\n\nStatus: banana\n")
         self.assertEqual(
@@ -396,9 +379,8 @@ class TestPlanTodoChecks(unittest.TestCase):
         self.assertEqual(self.findings(), [])
 
     def test_determination_doc_is_not_a_plan_file(self):
-        # A determination / living-reference document
-        # stays in force with its declared status,
-        # outside the work-state vocabulary.
+        # A determination / living-reference document stays in force
+        # with its declared status, outside the work-state vocabulary.
         write(self.plans / "2026-01-18-determination.md",
               "# Determination: widgets\n\n"
               "Status: determination — awaiting a ruling\n")
@@ -408,10 +390,8 @@ class TestPlanTodoChecks(unittest.TestCase):
         self.assertEqual(self.findings(), [])
 
     def test_finished_off_vocabulary_still_closeout(self):
-        # The exception shape: a finished plan file
-        # declaring an off-vocabulary status is a filing
-        # contradiction (and a status finding) in a
-        # normally-registered project.
+        # The exception shape: a finished plan file declaring an off-vocabulary status is a filing contradiction (and a status
+        # finding) in a normally-registered project.
         write(self.plans / "finished"
               / "2026-01-20-vocabulary.md",
               "# Vocabulary\n\nStatus: planned,\n")
@@ -438,9 +418,7 @@ class TestPlanTodoChecks(unittest.TestCase):
             [])
 
     def test_as_is_closeout_contradiction_still_fires(self):
-        # The posture downgrades plan-status and
-        # plan-estimate: the exception file's exact
-        # shape still produces its plan-closeout
+        # The posture downgrades plan-status and plan-estimate: the exception file's exact shape still produces its plan-closeout
         # finding, alone.
         write(self.plans / "finished"
               / "2026-01-20-vocabulary.md",
@@ -567,14 +545,12 @@ class TestRegistryChecks(unittest.TestCase):
 
 
 class TestRunPost(unittest.TestCase):
-    """The diff + digest decisions (step 3) against a
-    scratch message store: baseline posts the full set,
-    unchanged posts nothing, a swap names new + resolved."""
+    """The diff + digest decisions (step 3) against a scratch message store: baseline
+    posts the full set, unchanged posts nothing, a swap names new + resolved."""
 
     def setUp(self):
-        # The fixture's configured agent author: the doctor
-        # posts under the deployment's configured author
-        # (DISPATCH_AGENT_AUTHOR), so the harness names one.
+        # The fixture's configured agent author: the doctor posts under the
+        # deployment's configured author (DISPATCH_AGENT_AUTHOR), so the harness names one.
         self._old_agent_author = os.environ.get(
             "DISPATCH_AGENT_AUTHOR")
         os.environ["DISPATCH_AGENT_AUTHOR"] = "Agent"
@@ -638,10 +614,8 @@ class TestRunPost(unittest.TestCase):
         self.assertEqual(len(self.outbox()), 1)
 
     def test_state_save_failure_still_posts(self):
-        # The digest posts before the state save; a failed
-        # save (a transient write denial in this
-        # environment) must not crash the run or lose the
-        # digest — the worst case is a repeated diff.
+        # The digest posts before the state save; a failed save (a transient write denial in this environment) must not crash the
+        # run or lose the digest; the worst case is a repeated diff.
         with mock.patch.object(
                 doctor, "save_state",
                 side_effect=OSError(

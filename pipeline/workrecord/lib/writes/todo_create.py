@@ -34,24 +34,16 @@ _FRONT_MATTER_ORDER = ("id", "legacy_id", "title",
                        "created", "updated",
                        "progress_check", "progress_armed")
 
-# The fan-out positions a step's record may carry
-# (timing-ledger plan): serial prefix, fan-out branch,
-# fan-in. The set's one home is the plan grammar
-# (lib/plans/parser/grammar.FANOUT_POSITIONS, imported
-# above and re-exported here for this module's existing
-# importers): the grammar validates the same set on the
-# wb-step block's position= field; the writer refuses
-# anything else at the mint, like every other field
-# rule here.
+# The fan-out positions a step's record may carry (timing-ledger plan): serial prefix, fan-out branch, fan-in. The set's one home is the plan grammar
+# (lib/plans/parser/grammar.FANOUT_POSITIONS, imported above and re-exported here for this module's existing importers): the grammar validates the same set on the
+# wb-step block's position= field; the writer refuses anything else at the mint, like every other field rule here.
 
 
 def _check_progress(progress, status, *,
                     no_progress=False):
-    """Validate an arming request: a cadence the parser
-    accepts, never armed onto a status whose move would
-    disarm it in the same write, and never combined
-    with the opt-out — a move declares a cadence, the
-    opt-out, or neither (the automatic default)."""
+    """Validate an arming request: a cadence the parser accepts, never armed onto a status whose move would disarm it in the same write, and never combined with the
+    opt-out - a move declares a cadence, the opt-out, or neither (the automatic default).
+    """
     if no_progress and progress is not None:
         raise BundleError(
             "conflicting progress options: pass a "
@@ -97,13 +89,10 @@ def _bundle_feature(bundle_dir: Path):
 
 
 def _step_block(bundle_dir: Path, plan, step: int):
-    """The bundle plan's wb-step block for one step
-    number, or None (timing-ledger Step 3, the
-    mint-time read). The plan file is the bundle's own
-    plan.md unless the mint names another plan. A
-    bundle without that file, or a plan whose blocks
-    name no such step, mints exactly as before — the
-    carried fields stay absent rather than guessed."""
+    """The bundle plan's wb-step block for one step number, or None (timing-ledger Step 3, the mint-time read). The plan file is the bundle's own plan.md unless the
+    mint names another plan. A bundle without that file, or a plan whose blocks name no such step, mints exactly as before - the carried fields stay absent rather
+    than guessed.
+    """
     plan_file = bundle_dir / (plan or "plan.md")
     if not plan_file.is_file():
         return None
@@ -127,44 +116,9 @@ def create_todo(plans_dir, bundle_ref, title, *, step=None,
                 fanout_position: str = None,
                 actor: str = None,
                 verb: str = "create") -> dict:
-    """Write one todo file into a bundle's todos/ dir,
-    with complete §3.2 front-matter. The todo's name —
-    its id, a GitHub-like slug — is assigned here: an
-    explicit `name` is validated against the slug rule
-    and refused when it collides with any name in the
-    project; without one, the name derives from the
-    title (slugified, suffixed until free). Uniqueness
-    is project-wide (the namespace every lookup
-    resolves in). The file is `<name>.md`. Refuses a
-    duplicate title in the bundle. Defaults: plan → the
-    bundle's plan.md when it has one; feature → the
-    bundle plan's Feature header when it declares one.
-    Progress schedules: `progress` arms at creation
-    with that cadence; `no_progress` records the
-    explicit opt-out; and a todo created straight into
-    `doing` with neither is armed at the default
-    cadence — monitored by default, like the doing
-    move in set_todo_status.
-
-    Timing ledger (Step 2): `est` and `fanout_position`
-    are additive front-matter — carried when a caller
-    supplies them, absent otherwise, and a file without
-    them reads exactly as before. The creation itself
-    is recorded as the body's first transition line
-    through the one helper (lib/writes/transitions.py),
-    in the same write as the file. `verb` names the
-    creating path (the drain's tail raise and the DB
-    import mint through here and say so); `actor` is
-    the caller identity when one is supplied — none
-    is today, so the helper records the verb's name.
-
-    Mint-time carrying (Step 3): when `step` is given
-    and the caller left `est` or `fanout_position`
-    open, the bundle plan's wb-step block for that
-    step fills them (its est= and position=) — the
-    `wb todo new --step N` path, whose verb passes no
-    figures of its own, mints a todo carrying
-    everything the timing report traces against.
+    """Write one todo file into a bundle's todos/ dir, with complete section 3.2 front-matter. The name (its id, a GitHub-like slug) is assigned here: an explicit `name` is validated against the slug rule and refused on any project-wide collision; without one it derives from the title (slugified, suffixed until free). Uniqueness is project-wide, the namespace every lookup resolves in, and the file is `<name>.md`. A duplicate
+    title in the bundle is refused. Defaults: plan is the bundle's plan.md when it has one; feature is the bundle plan's Feature header when it declares one. `progress` arms at creation with that cadence, `no_progress` records the opt-out, and a todo created straight into `doing` with neither is armed at the default cadence. `est` and `fanout_position` are additive front-matter, carried when supplied and absent otherwise.
+    Creation is recorded as the body's first transition line through lib/writes/transitions.py, in the same write. `verb` names the creating path; `actor` is the caller identity when supplied (none is today, so the verb's name is recorded). When `step` is given and the caller left `est` or `fanout_position` open, the bundle plan's wb-step block for that step fills them from its est= and position=.
     """
     if not title or not title.strip() \
             or "\n" in title:
@@ -234,15 +188,9 @@ def create_todo(plans_dir, bundle_ref, title, *, step=None,
         feature = _bundle_feature(bundle_dir)
     if step is not None and (est is None
                              or fanout_position is None):
-        # Mint-time carrying (timing-ledger Step 3):
-        # the step's wb-step block in the bundle's plan
-        # declares the estimate and the fan-out
-        # position the minted todo is traced against.
-        # An explicit est= / fanout_position= from the
-        # caller wins; the block fills only what the
-        # caller left open — and the minted figure is
-        # immutable from here (a re-price is a new plan
-        # or a named amendment, never an edit).
+        # Mint-time carrying (timing-ledger Step 3): the step's wb-step block in the bundle's plan declares the estimate and the fan-out position the minted todo is
+        # traced against. An explicit est= / fanout_position= from the caller wins; the block fills only what the caller left open - and the minted figure is immutable
+        # from here (a re-price is a new plan or a named amendment, never an edit).
         block = _step_block(bundle_dir, plan, step)
         if block is not None:
             if est is None:
@@ -297,11 +245,8 @@ def create_todo(plans_dir, bundle_ref, title, *, step=None,
         todo_path.read_text(encoding="utf-8"), path=rel)
     result["bundle"] = bundle_dir.name
     result["file"] = str(todo_path)
-    # Any lingering scheduler entry for the armed todo
-    # is removed in the same call
-    # (lib/progress/schedule.py — the rendering is
-    # retired, so the sync only deletes); its outcome
-    # never fails this write.
+    # Any lingering scheduler entry for the armed todo is removed in the same call (lib/progress/schedule.py - the rendering is retired, so the sync only deletes);
+    # its outcome never fails this write.
     result["progress_entry"] = \
         progress_schedule_mod.sync_todo(plans_dir, result)
     # The same arming writes the todo's owner-attention

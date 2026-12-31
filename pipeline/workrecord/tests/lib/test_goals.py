@@ -1,12 +1,5 @@
-"""Goal-record store tests (contract 11): the store and
-its writer rules, the ping entry the record arms about
-itself (validated through the pipeline scheduling
-registry's own loader), the goal-check verdict, and the
-served projection the feeds document carries.
-
-Everything stands on fixture state: the store lives in a
-temp dir and the jobs dir seam points at a temp registry,
-so no test touches the live store or the live registry.
+"""Goal-record store tests (contract 11): the store and its writer rules, the ping entry the record arms about itself (validated through the pipeline scheduling registry's own loader), the goal-check verdict, and the served projection the feeds document carries.
+Everything stands on fixture state: the store lives in a temp dir and the jobs dir seam points at a temp registry, so no test touches the live store or the live registry.
 """
 
 import importlib.util
@@ -174,9 +167,7 @@ class TestEntryForm(GoalCase):
                        "lifetime: until_complete",
                        "- goal-check", "- fixture-goal"):
             self.assertIn(needle, text)
-        # No admission field family (amendment 3), and no
-        # machine source stamp: that form names a todo,
-        # which a goal record has none of.
+        # No admission field family (amendment 3), and no machine source stamp: that form names a todo, which a goal record has none of.
         self.assertNotIn("migrated", text)
         self.assertNotIn("source:", text)
 

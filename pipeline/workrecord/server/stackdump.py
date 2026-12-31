@@ -1,30 +1,7 @@
-"""Wedge stack-dump instrumentation (stackdump-contract: v1).
-
-The canonical contract lives in the starter SPEC
-(`stackdump-contract: v1`); this module is the workbench
-viewer's conformance. An in-process watchdog thread checks
-the server's own health computation on a cadence; when a
-check lags past the threshold, the watchdog writes every
-Python thread's stack (faulthandler form — thread names and
-frames, never locals or request data) to the dump file, so
-the next wedge names its own root cause before the external
-repair ladder's restart destroys the evidence.
-
-Shape rules (the contract's bounded-by-construction clause):
-
-- The health check runs on a worker thread the watchdog
-  supervises by deadline; the watchdog never calls the check
-  inline, so a parked check cannot park the watchdog.
-- The internal check calls the health computation directly
-  (the same get_sweep() the /api/health handler serves) —
-  never an HTTP self-call, which would measure the acceptor
-  instead of the handlers.
-- Dumps write through a handle opened at startup, under no
-  lock shared with request handling; the size cap is
-  enforced by close-and-truncate on the watchdog's own
-  schedule, never with a lock a handler could hold.
-- Diagnostic only: this module never restarts, kills, or
-  mutates anything outside its own dump file.
+"""Wedge stack-dump instrumentation (stackdump-contract: v1). The canonical contract lives in the starter SPEC (`stackdump-contract: v1`); this module is the workbench viewer's conformance. An in-process watchdog thread checks the server's own health computation on a cadence; when a check lags past the threshold, the watchdog
+writes every Python thread's stack (faulthandler form, thread names and frames, never locals or request data) to the dump file, so the next wedge names its own root cause before the external repair ladder's restart destroys the evidence. Shape rules (the contract's bounded-by-construction clause): - The health check runs on
+a worker thread the watchdog supervises by deadline; the watchdog never calls the check inline, so a parked check cannot park the watchdog. - The internal check calls the health computation directly (the same get_sweep() the /api/health handler serves), never an HTTP self-call, which would measure the acceptor instead of the
+handlers. - Dumps write through a handle opened at startup, under no lock shared with request handling; the size cap is enforced by close-and-truncate on the watchdog's own schedule, never with a lock a handler could hold. - Diagnostic only: this module never restarts, kills, or mutates anything outside its own dump file.
 """
 
 import faulthandler
@@ -40,15 +17,9 @@ _ACTIVE = None
 
 
 class StackDumpWatchdog:
-    """Supervises `check` (a zero-arg callable) by deadline.
-
-    Every `cadence_s`, a fresh worker thread runs the check;
-    the watchdog waits `threshold_s` for it. A check still
-    running at the deadline is a lag event: the watchdog
-    dumps all thread stacks, then abandons the worker (a
-    daemon thread; its late result is discarded). While the
-    lag persists, dumps repeat at most once per `repeat_s`;
-    the first completed check ends the event.
+    """Supervises `check` (a zero-arg callable) by deadline. Every `cadence_s`, a fresh worker thread runs the check; the watchdog waits `threshold_s` for it. A check
+    still running at the deadline is a lag event: the watchdog dumps all thread stacks, then abandons the worker (a daemon thread; its late result is discarded).
+    While the lag persists, dumps repeat at most once per `repeat_s`; the first completed check ends the event.
     """
 
     def __init__(self, check, dump_path, *, server_name,
@@ -63,10 +34,8 @@ class StackDumpWatchdog:
         self._repeat_s = float(repeat_s)
         self._max_bytes = int(max_bytes)
         self._now = now or time.monotonic
-        # Wall-clock source for the dump timestamps (ISO);
-        # kept separate from the decision clock above —
-        # dump headers record real time even when _now is a
-        # test double.
+        # Wall-clock source for the dump timestamps (ISO); kept separate from the decision clock above, dump headers record real
+        # time even when _now is a test double.
         self._wall = time.time
         self._fh = None
         self._size = 0
@@ -103,12 +72,9 @@ class StackDumpWatchdog:
     # -- the supervision loop -------------------------------
 
     def _run(self):
-        # The cadence wait comes FIRST: step() itself blocks
-        # up to the threshold supervising its check, so a
-        # loop that steps before waiting has no idle gap at
-        # startup — and a test that widens the cadence after
-        # start() parks this loop before its first step,
-        # which is what makes manual step() driving exact.
+        # The cadence wait comes FIRST: step() itself blocks up to the threshold supervising its check, so a loop that steps
+        # before waiting has no idle gap at startup, and a test that widens the cadence after start() parks this loop before its
+        # first step, which is what makes manual step() driving exact.
         while not self._stop.is_set():
             self._stop.wait(self._cadence_s)
             if self._stop.is_set():
@@ -116,10 +82,9 @@ class StackDumpWatchdog:
             self.step()
 
     def step(self):
-        """One supervise cycle: run the check under its
-        deadline; dump on lag (repeat-capped); a completed
-        check clears the lag event. Public so tests can drive
-        the loop deterministically without real cadences."""
+        """One supervise cycle: run the check under its deadline; dump on lag (repeat-capped); a completed check clears the lag
+        event. Public so tests can drive the loop deterministically without real cadences.
+        """
         done = threading.Event()
         box = {}
 
@@ -142,11 +107,8 @@ class StackDumpWatchdog:
         if self._lag_since is None:
             self._lag_since = started
         lag_s = self._now() - self._lag_since
-        # The repeat window is measured on the monotonic
-        # clock at full precision — never on the wall clock:
-        # whole-second resolution here would read a 0.3 s
-        # gap as a full second at a boundary and defeat a
-        # sub-second window outright (pinned by the repeat
+        # The repeat window is measured on the monotonic clock at full precision, never on the wall clock: whole-second resolution
+        # here would read a 0.3 s gap as a full second at a boundary and defeat a sub-second window outright (pinned by the repeat
         # test's deterministic clock).
         if self._last_dump_mono is None \
                 or self._now() - self._last_dump_mono \
@@ -177,12 +139,10 @@ class StackDumpWatchdog:
         self._last_dump_mono = self._now()
 
     def _enforce_cap(self):
-        """Aggregate size cap: a file at/over the cap is
-        truncated (with a marker) before the next dump, so a
-        long wedge cannot fill the disk the recovery ladder
-        needs. Close/write/reopen on the watchdog thread —
-        no lock is taken, so nothing here can park behind a
-        wedged handler."""
+        """Aggregate size cap: a file at/over the cap is truncated (with a marker) before the next dump, so a long wedge cannot
+        fill the disk the recovery ladder needs. Close/write/reopen on the watchdog thread, no lock is taken, so nothing here
+        can park behind a wedged handler.
+        """
         if self._size < self._max_bytes:
             return
         stamp = datetime.fromtimestamp(

@@ -1,8 +1,5 @@
-"""The lib/derived/home.py todo seam, closed (live-work-tracking
-spec §3.7): home todo counts read BUNDLE todo files; the
-registry DB is only the fallback for a project with DB
-todos and no file todos. Plus the §17 showcase riding on
-the home row, and `wb activate` over the CLI.
+"""The lib/derived/home.py todo seam, closed (live-work-tracking spec §3.7): home todo counts read BUNDLE todo files; the registry DB is only the fallback for a project with DB todos and no file todos.
+Plus the §17 showcase riding on the home row, and `wb activate` over the CLI.
 """
 
 import json
@@ -72,13 +69,8 @@ class HomeTodoSeamCase(unittest.TestCase):
         ws = Path(testsupport.scratch_dir('wb-home-todo-'))
         self.addCleanup(testsupport.release, ws)
         make_project(ws, with_bundles=with_bundles)
-        # The fixture workspace is not a git repo. Pin git
-        # discovery at its boundary in both modules whose
-        # subprocess env is captured at import (the sweep's
-        # and the worktree derivation's): when the temp
-        # root sits inside an enclosing worktree, unpinned
-        # discovery climbs into it and the row picks up
-        # the enclosing repo's worktrees.
+        # The fixture workspace is not a git repo. Pin git discovery at its boundary in both modules whose subprocess env is captured at import (the sweep's and the worktree derivation's):
+        # when the temp root sits inside an enclosing worktree, unpinned discovery climbs into it and the row picks up the enclosing repo's worktrees.
         ceiling = {"GIT_CEILING_DIRECTORIES":
                    str(ws.resolve())}
         with unittest.mock.patch.dict(sweep_mod._GIT_ENV,
@@ -106,9 +98,7 @@ class HomeTodoSeamCase(unittest.TestCase):
                          {"todo": 2})
 
     def test_showcase_rides_the_row(self):
-        # The fixture is not a git repo: no worktree list,
-        # but the checkout is the default worktree (§17.1)
-        # and its showcase still resolves.
+        # The fixture is not a git repo: no worktree list, but the checkout is the default worktree (§17.1) and its showcase still resolves.
         row = self.row_for(with_bundles=True)
         self.assertEqual(row["worktrees"], [])
         showcase = row["showcase"]

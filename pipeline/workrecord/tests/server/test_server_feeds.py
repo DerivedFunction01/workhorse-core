@@ -1,11 +1,4 @@
-"""Server-half tests (S8): the ported feeds over the
-fixture workspace (tests/server/fixture_ws), the armed
-feed, the status vocabulary, and the assembly document
-the live adapter consumes.
-
-The fixture config is installed through WB_VIEWER_CONFIG
-before the server package imports — the package reads
-its config at import, exactly as the pinned server did.
+"""Server-half tests (S8): the ported feeds over the fixture workspace (tests/server/fixture_ws), the armed feed, the status vocabulary, and the assembly document the live adapter consumes. The fixture config is installed through WB_VIEWER_CONFIG before the server package imports, since the package reads its config at import, exactly as the pinned server did.
 """
 
 import json
@@ -249,9 +242,8 @@ class ServerFeedsTest(unittest.TestCase):
         self.assertEqual(done["state"], "done")
 
     def test_outbox_events_and_drafts(self):
-        # The outbox route is the watcher's event stream
-        # (spec section 15.1); drafts surface through the
-        # messages list's state filter.
+        # The outbox route is the watcher's event stream (spec section 15.1);
+        # drafts surface through the messages list's state filter.
         feed = self.messages_api.outbox_feed({})
         self.assertTrue(feed["events"])
         self.assertEqual(feed["last_id"],
@@ -273,14 +265,12 @@ class ServerFeedsTest(unittest.TestCase):
                     "statusVocabulary", "goals",
                     "goalsSource"):
             self.assertIn(key, doc)
-        # The consolidation (SPEC §21): the document
-        # carries no repo blocks — Code detail serves
-        # on demand through the project-scoped routes.
+        # The consolidation (SPEC 21): the document carries no repo blocks;
+        # Code detail serves on demand through the project-scoped routes.
         self.assertNotIn("repos", doc)
         self.assertNotIn("repoDetails", doc)
-        # No pipeline goal-record store exists yet; the
-        # document says so on its face instead of serving
-        # invented records.
+        # No pipeline goal-record store exists yet; the document says so on its face
+        # instead of serving invented records.
         self.assertEqual(doc["goals"], [])
         self.assertIn("goal", doc["goalsSource"].lower())
         alpha = doc["projectFeeds"]["alpha"]
@@ -303,12 +293,8 @@ class ServerFeedsTest(unittest.TestCase):
                           "generality":
                               "deployment-specific",
                           "use_case": "work-tracking"})
-        # The unified index (SPEC §21): delta-repo is a
-        # plain census repo (no manifest) — it rides
-        # the index as a repository-only project with
-        # its code summary on the row, and its dataset
-        # still serves through the dataset derivation
-        # the Code routes use on demand.
+        # The unified index (SPEC 21): delta-repo is a plain census repo (no manifest), riding the index as a repository-only project
+        # with its code summary on the row, and its dataset still serves through the dataset derivation the Code routes use on demand.
         index_rows = {row["id"]: row
                       for row in doc["projectsIndex"]["projects"]}
         self.assertIn("delta-repo", index_rows)

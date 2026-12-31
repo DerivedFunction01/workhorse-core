@@ -1,22 +1,6 @@
-"""Worktree + git-state derivations (repo-home spec §6).
-
-Derivation only, and read-only by construction: every git
-invocation runs with GIT_OPTIONAL_LOCKS=0 and no command
-writes (no index updates, no worktree create/remove/prune —
-the viewer NEVER manages worktrees, §6). A locked, missing,
-or mid-rebase worktree degrades its own entry only; the
-other worktrees of the same repo still derive.
-
-Attribution (decision D2): branch naming convention first
-(the label IS the branch name, e.g. `build/05-shell`); a
-plan whose header carries a `worktree: <branch>` line
-overrides with an explicit plan link — plans are read with
-the house parser, nothing new is parsed here.
-
-The stale flag ("likely done") is DERIVED, never ruled:
-branch merged into its base OR head commit untouched for
-stale_days. It is computed for non-main worktrees only —
-the main checkout is the repo itself, not a work stream.
+"""Worktree + git-state derivations (repo-home spec §6). Derivation only, and read-only by construction: every git invocation runs with GIT_OPTIONAL_LOCKS=0 and no command writes (no index updates, no worktree create/remove/prune; the viewer NEVER manages worktrees, §6). A locked, missing, or mid-rebase worktree degrades its own entry only; the other worktrees of the same repo still derive.
+Attribution (decision D2): branch naming convention first (the label IS the branch name, e.g. `build/05-shell`); a plan whose header carries a `worktree: <branch>` line overrides with an explicit plan link; plans are read with the house parser, nothing new is parsed here.
+The stale flag ("likely done") is DERIVED, never ruled: branch merged into its base OR head commit untouched for stale_days. It is computed for non-main worktrees only; the main checkout is the repo itself, not a work stream.
 """
 
 import os
@@ -85,10 +69,7 @@ def _git_ok(cwd, *args) -> bool:
 
 
 def plan_worktree_links(plans_dir) -> dict:
-    """{branch: plan rel-path} from `worktree:` header lines
-    in the project's top-level plans (D2 override). A plan
-    that fails to parse contributes no link, never an
-    error — links are an override, not a gate."""
+    """{branch: plan rel-path} from `worktree:` header lines in the project's top-level plans (D2 override). A plan that fails to parse contributes no link, never an error; links are an override, not a gate."""
     links = {}
     if not plans_dir or not Path(plans_dir).is_dir():
         return links
@@ -107,17 +88,8 @@ def plan_worktree_links(plans_dir) -> dict:
 
 
 def _porcelain(root) -> list:
-    """Raw `worktree list --porcelain -z` entries:
-    {path, head, branch|None, bare}.
-
-    The -z form is load-bearing: in the line form a
-    worktree path is not a line-safe value — a path
-    carrying a newline or tab splits its record across
-    lines (and some git builds C-quote such paths), so
-    the entry's path — and every derivation keyed on
-    it — comes out corrupted. NUL-terminated records
-    are never quoted and never split: the path parses
-    whole, whatever it contains."""
+    """Raw `worktree list --porcelain -z` entries: {path, head, branch|None, bare}.
+    The -z form is load-bearing: in the line form a worktree path is not a line-safe value; a path carrying a newline or tab splits its record across lines (and some git builds C-quote such paths), so the entry's path, and every derivation keyed on it, comes out corrupted. NUL-terminated records are never quoted and never split: the path parses whole, whatever it contains."""
     raw = _git(root, "worktree", "list", "--porcelain",
                "-z")
     entries, cur = [], None
@@ -138,19 +110,8 @@ def _porcelain(root) -> list:
 
 
 def _base_ref(path, branch, main_branch):
-    """(base_ref, base_name) for ahead/behind + merged.
-    base_ref None when the worktree IS the base.
-
-    The order is the W-C2 order (evaluation/diffs
-    _base_branch, the same derivation): the base-branch
-    check first — the main worktree's base is itself,
-    never its upstream — then the branch's upstream when
-    set, then the LOCAL main branch, and origin/HEAD
-    only when no local main is known. Preferring
-    origin/HEAD over local main measured ahead/behind
-    against origin/main, so under local/origin
-    divergence every lane worktree's behind-count
-    inflated by the whole divergence."""
+    """(base_ref, base_name) for ahead/behind + merged. base_ref None when the worktree IS the base.
+    The order is the W-C2 order (evaluation/diffs _base_branch, the same derivation): the base-branch check first, the main worktree's base is itself, never its upstream, then the branch's upstream when set, then the LOCAL main branch, and origin/HEAD only when no local main is known. Preferring origin/HEAD over local main measured ahead/behind against origin/main, so under local/origin divergence every lane worktree's behind-count inflated by the whole divergence."""
     if branch is None or branch == main_branch:
         return None, main_branch
     try:
@@ -178,10 +139,7 @@ def _derive_one(root, raw, *, main_branch, links, stale_days,
                 now) -> dict:
     path = raw["path"]
     branch = raw["branch"]
-    # An unborn HEAD (a repo with no commits yet) reads
-    # back as the zero hash in porcelain — a first-class
-    # state: head is null and the entry carries the
-    # marker, never a degradation.
+    # An unborn HEAD (a repo with no commits yet) reads back as the zero hash in porcelain, a first-class state: head is null and the entry carries the marker, never a degradation.
     no_commits = not raw["head"] \
         or set(raw["head"]) == {"0"}
     entry = {

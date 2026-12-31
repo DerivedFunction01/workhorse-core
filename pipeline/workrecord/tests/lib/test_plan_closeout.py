@@ -1,19 +1,6 @@
-"""Plan closeout enforcement (plan syntax standard,
-Closeout section): the bundles feed flags a plan file
-whose declared Status contradicts its filing location.
-Exactly two contradictions flag — an active plan
-declaring complete, and a finished plan declaring
-anything other than complete or superseded — each as ONE
-bundle error naming the fix. A plan with no Status
-header declares nothing and never flags; bundle
-directories are not plan files and never flag.
-
-The fixture matrix runs on a scratch .plans tree; the
-real-corpus pass runs the same feed over this repo's own
-.plans/ (after the closeout sweep) and requires
-zero flags. The real-corpus pass is a live-corpus test,
-gated on WB_LIVE_CORPUS like the plan-parser corpus
-tests: a fresh clone with no corpus present skips it.
+"""Plan closeout enforcement (plan syntax standard, Closeout section): the bundles feed flags a plan file whose declared Status contradicts its filing location. Exactly two contradictions flag, an active plan declaring complete and a finished plan declaring anything other than complete or superseded, each as ONE bundle error naming the fix.
+A plan with no Status header declares nothing and never flags; bundle directories are not plan files and never flag. The fixture matrix runs on a scratch .plans tree; the real-corpus pass runs the same feed over this repo's own .plans/ (after the closeout sweep) and requires zero flags.
+The real-corpus pass is a live-corpus test, gated on WB_LIVE_CORPUS like the plan-parser corpus tests: a fresh clone with no corpus present skips it.
 """
 
 import os
@@ -177,9 +164,7 @@ class TestCloseoutFeed(unittest.TestCase):
               "error": finished_msg("in progress")}])
 
     def test_finished_without_status_header_no_flag(self):
-        # the build program's run-record shape: filed
-        # under finished/ carrying no Status header —
-        # it declares nothing and must not flag.
+        # The build program's run-record shape: filed under finished/ carrying no Status header, it declares nothing and must not flag.
         self.assertEqual(self.errors("run-record.md"), [])
 
     def test_bundle_directory_no_flag(self):
@@ -187,19 +172,13 @@ class TestCloseoutFeed(unittest.TestCase):
             self.errors("2026-10-25-bundle"), [])
 
     def test_bundle_directory_with_plan_file_no_flag(self):
-        # Bundle directories draw no closeout flag even
-        # when they carry a plan.md: their state rides
-        # their todos, never the plan-file filing rule.
+        # Bundle directories draw no closeout flag even when they carry a plan.md: their state rides their todos, never the plan-file filing rule.
         self.assertEqual(
             self.errors("2026-10-25-planned-bundle"), [])
 
 
-# The real-corpus pass is gated exactly like the
-# plan-parser corpus tests: WB_LIVE_CORPUS names the
-# directory containing the project checkouts, and with it
-# unset (or not a directory) the pass skips. This repo's
-# own checkout directory name is derived from this file's
-# location, never hardcoded.
+# The real-corpus pass is gated exactly like the plan-parser corpus tests: WB_LIVE_CORPUS names the directory containing the project checkouts, and with it unset (or not a directory) the pass skips.
+# This repo's own checkout directory name is derived from this file's location, never hardcoded.
 CORPUS_ENV = "WB_LIVE_CORPUS"
 _raw_corpus = os.environ.get(CORPUS_ENV)
 CORPUS = Path(_raw_corpus) if _raw_corpus else None
@@ -225,10 +204,7 @@ class TestRealCorpusCloseout(unittest.TestCase):
         self.assertEqual(flagged, [])
 
     def test_the_pass_covers_the_swept_corpus(self):
-        # Guard against a vacuous pass: the swept corpus
-        # is really there — the finished archive holds
-        # the closed plans, the run record among them,
-        # and it carries no error at all.
+        # Guard against a vacuous pass: the swept corpus is really there, the finished archive holds the closed plans, the run record among them, and it carries no error at all.
         feed = bundles.list_bundles(REAL_PLANS)
         finished = [b for b in feed if b["archived"]]
         self.assertGreaterEqual(len(finished), 17)

@@ -1,14 +1,6 @@
-"""Owner-attention armed rows (staffing-absorption
-plan, Arming; commission from main): the todo
-`doing` transition that arms a
-progress schedule also writes the work item's row for
-the attention evaluator, a terminal move retires it,
-and the declared opt-out writes no row.
-lib/progress/attention.py is the mechanism; the todo
-file stays the record of truth and the row is derived
-state, exactly like the scheduler entry it rides
-beside.
-"""
+"""Owner-attention armed rows (staffing-absorption plan, Arming; commission from main): the todo `doing` transition that arms a progress schedule also writes the work
+item's row for the attention evaluator, a terminal move retires it, and the declared opt-out writes no row. lib/progress/attention.py is the mechanism;
+the todo file stays the record of truth and the row is derived state, exactly like the scheduler entry it rides beside."""
 
 import json
 import os
@@ -46,9 +38,8 @@ def armed_todo(**over):
 
 
 class SeamCase(unittest.TestCase):
-    """A tmp workspace + tmp armed dir under the env
-    seams, with one fixture project inside the
-    workspace (the progress-schedule suite's shape)."""
+    """A tmp workspace + tmp armed dir under the env seams,
+    with one fixture project inside the workspace (the progress-schedule suite's shape)."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -151,10 +142,8 @@ class TestSync(SeamCase):
         self.assertEqual(row["cadence_minutes"], 120)
 
     def test_armed_dir_defaults_to_the_pipeline_own(self):
-        # Target form (S4): the armed directory is the
-        # pipeline's own — beside the work-record service
-        # — not a sibling repo's runtime state, so with
-        # no env seam set it resolves unconditionally.
+        # Target form (S4): the armed directory is the pipeline's own; beside the work-record service; not a sibling repo's
+        # runtime state, so with no env seam set it resolves unconditionally.
         env = dict(os.environ)
         env.pop("WB_ATTENTION_ARMED_DIR", None)
         with mock.patch.dict(os.environ, env, clear=True):
@@ -163,9 +152,8 @@ class TestSync(SeamCase):
                 att.REPO_ROOT / "armed")
 
     def test_sync_into_live_armed_dir_is_refused(self):
-        # The leak guard, mirrored from the scheduler
-        # seam: a temp fixture's sync never writes into
-        # this machine's real armed dir.
+        # The leak guard, mirrored from the scheduler seam: a temp
+        # fixture's sync never writes into this machine's real armed dir.
         live = att._live_armed_dir()
         before = set(live.glob("*.json")) \
             if live.is_dir() else set()
@@ -193,10 +181,8 @@ class TestWriters(SeamCase):
         self.assertFalse(self.row_path(rid).exists())
 
     def test_doing_move_without_flag_writes_row(self):
-        # The commission's proof shape, end to end: no
-        # --progress anywhere — the doing move arms at
-        # the 15-minute default and writes the row with
-        # that cadence; the done move retires it.
+        # The commission's proof shape, end to end: no --progress anywhere; the doing move arms at the 15-minute default and
+        # writes the row with that cadence; the done move retires it.
         bundle_mod.create_bundle(self.plans, "work",
                                  today="2026-11-01")
         todo = bundle_mod.create_todo(
@@ -243,12 +229,8 @@ class TestWriters(SeamCase):
 
 
 class TestSlugForm(SeamCase):
-    """The row id's slug is the manifest's declared
-    slug, never the project root's directory name: the
-    two diverge on real roots (a repo dir renamed after
-    its manifest), and a row keyed by the directory name
-    reads as a ghost to sync_all's removal leg — the
-    reconcile would delete the live row it just wrote."""
+    """The row id's slug is the manifest's declared slug, never the project root's directory name: the two diverge on real roots (a repo dir renamed after its
+    manifest), and a row keyed by the directory name reads as a ghost to sync_all's removal leg; the reconcile would delete the live row it just wrote."""
 
     def setUp(self):
         super().setUp()

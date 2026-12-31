@@ -1,11 +1,6 @@
-"""The validator registry (the ALL_SCANNERS shape, at
-workbench scale): small validator functions collected in one
-ALL_VALIDATORS tuple; `wb validate` runs them and reports
-named findings. A finding is {validator, entry, message}.
-
-Uniformity is part of this registry, and the canonical /
-approve paths run the uniformity subset — a non-uniform
-mockup cannot be approved by accident (subplan 09).
+"""The validator registry (the ALL_SCANNERS shape, at workbench scale): small validator functions collected in one ALL_VALIDATORS tuple; `wb validate` runs them
+and reports named findings. A finding is {validator, entry, message}. Uniformity is part of this registry, and the canonical / approve paths run the uniformity
+subset - a non-uniform mockup cannot be approved by accident (subplan 09).
 """
 
 import json
@@ -31,15 +26,10 @@ def _finding(validator, entry_id, message):
 # ----------------------------------------------------------------
 
 def check_state_schema(schema):
-    """None if well-formed, else a problem string. Schema
-    shape: {field: {"type": toggle|select|text|number,
-    "options": [...] (select), "default": ...}}. Three
-    optional, kind-agnostic keys ride on any field spec:
-    "question" (the prompt text), "recommended" (one of the
-    field's options for a select, a boolean for a toggle,
-    a value of the field's type otherwise), and
-    "option_notes" (a map from option value to explanation
-    text)."""
+    """None if well-formed, else a problem string. Schema shape: {field: {"type": toggle|select|text|number, "options": [...] (select), "default": ...}}. Three
+    optional, kind-agnostic keys ride on any field spec: "question" (the prompt text), "recommended" (one of the field's options for a select, a boolean for a
+    toggle, a value of the field's type otherwise), and "option_notes" (a map from option value to explanation text).
+    """
     if not isinstance(schema, dict):
         return "schema must be an object of field specs"
     for name, spec in schema.items():
@@ -108,12 +98,9 @@ def check_state_values(schema, state):
 # ----------------------------------------------------------------
 
 def _question_completeness(entry_id, schema) -> list:
-    """Question-completeness (SPEC §10, kind artifact): a
-    field that declares a question must carry a
-    recommendation — the answer act rules against the
-    marked default. Recommendation VALIDITY (in-options
-    etc.) is check_state_schema's job; this checks
-    presence."""
+    """Question-completeness (SPEC §10, kind artifact): a field that declares a question must carry a recommendation - the answer act rules against the marked default.
+    Recommendation VALIDITY (in-options etc.) is check_state_schema's job; this checks presence.
+    """
     findings = []
     if not isinstance(schema, dict):
         return findings
@@ -128,13 +115,10 @@ def _question_completeness(entry_id, schema) -> list:
 
 
 def uniformity_findings_for(entry: dict, layout) -> list:
-    """Uniformity findings for ONE entry, scoped per kind
-    (SPEC §10): the design kinds run the design discipline;
-    kind artifact runs question-completeness instead and
-    skips the design discipline, keeping the schema and
-    presence checks. layout is the (entries_dir,
-    archive_dir) pair (unused except for shape parity with
-    project validation)."""
+    """Uniformity findings for ONE entry, scoped per kind (SPEC §10): the design kinds run the design discipline; kind artifact runs question-completeness instead and
+    skips the design discipline, keeping the schema and presence checks. layout is the (entries_dir, archive_dir) pair (unused except for shape parity with project
+    validation).
+    """
     findings = []
     eid = entry["id"]
     is_artifact = entry.get("kind") == "artifact"
@@ -179,12 +163,10 @@ def uniformity_findings_for(entry: dict, layout) -> list:
 
 
 def _html_discipline(entry_id, text: str) -> list:
-    """The mechanically checkable slice of the mockup
-    uniformity discipline for HTML mocks: hardcoded hex colors
-    outside a token-definition block are a finding (tokens are
-    defined in one :root{...} block or a <style data-tokens>
-    block; everything else must reference tokens). Prose and
-    taste remain human review — not everything is a regex."""
+    """The mechanically checkable slice of the mockup uniformity discipline for HTML mocks: hardcoded hex colors outside a token-definition block are a finding (tokens
+    are defined in one :root{...} block or a <style data-tokens> block; everything else must reference tokens). Prose and taste remain human review - not everything
+    is a regex.
+    """
     findings = []
     token_spans = []
     for m in re.finditer(r":root\s*\{[^}]*\}", text, re.S):
@@ -354,10 +336,9 @@ def validate_project(db_path, layout) -> list:
 
 
 def reconcile(db_path, layout) -> dict:
-    """Serve-time reconciliation (viewer banners): folders
-    with no row, rows whose folder is gone. Guarded: a scan
-    that fails reports status 'unknown', never mass-flags
-    (the git viewer's prune-guard lesson)."""
+    """Serve-time reconciliation (viewer banners): folders with no row, rows whose folder is gone. Guarded: a scan that fails reports status 'unknown', never
+    mass-flags (the git viewer's prune-guard lesson).
+    """
     try:
         findings = validate_project(db_path, layout)
     except Exception as e:

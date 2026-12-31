@@ -47,39 +47,10 @@ def set_todo_status(plans_dir, todo_id, status, *,
                     armed_at: str = None,
                     worktree: str = None,
                     actor: str = None) -> dict:
-    """Move one todo's status (todo|doing|blocked|done
-    only — anything else refused), stamping `updated:`.
-    An optional note is appended to the body (deploy
-    records and blocker reasons live there). The rewrite
-    is surgical: front-matter lines keep their order and
-    unknown fields, the body is preserved verbatim.
-
-    Progress schedules: arming is AUTOMATIC on a move
-    to `doing` — a todo that declares neither a cadence
-    nor the opt-out is armed at the default cadence in
-    the same write, so work never runs unmonitored for
-    want of a flag. `progress` (a cadence) overrides:
-    it arms or re-arms at that cadence, stamping
-    `progress_armed:` from `armed_at` or now. An
-    existing cadence or opt-out rides through a doing
-    move untouched; `no_progress` writes the opt-out
-    (progress_check: off, no armed stamp), disarming a
-    live schedule. A move to a stop status
-    (done/blocked) clears both progress fields in the
-    same write. Arming onto a stop status is refused.
-
-    Worktree at activation (timing-ledger Step 3): a
-    caller that knows the acting worktree — the CLI's
-    --worktree, the server action's worktree field —
-    passes it, and the move stamps the front-matter
-    `worktree:` field (replacing any earlier stamp)
-    and carries the worktree on the move's transition
-    line, in the same write. Editor identity (the
-    transition's actor) and the worktree are
-    independent fields: N editors over M worktrees,
-    and a step's record names the one worktree it ran
-    in beside the editors who acted on it. A caller
-    supplying none leaves both untouched."""
+    """Move one todo's status (todo, doing, blocked, or done only; anything else is refused), stamping `updated:`. An optional note is appended to the body. The rewrite is surgical: front-matter order and unknown fields are kept, and the body is preserved verbatim. Arming is automatic on a move to `doing`: a todo declaring neither a cadence nor the opt-out is armed at the default cadence in the same
+    write. `progress` overrides, arming or re-arming at that cadence and stamping `progress_armed:` from `armed_at` or now; an existing cadence or opt-out rides through a doing move untouched; `no_progress` writes the opt-out (progress_check: off, no armed stamp), disarming a live schedule. A move to a stop status (done or blocked) clears both progress fields in the same write, and arming onto a stop
+    status is refused. A caller that knows the acting worktree (the CLI's --worktree, the server action's worktree field) passes it, and the move stamps the `worktree:` field, replacing any earlier stamp, and carries it on the move's transition line in the same write; editor identity (the actor) and worktree are independent fields, and a caller supplying neither leaves both untouched.
+    """
     if status not in TODO_STATUSES:
         raise BundleError(
             f"todo status must be one of {TODO_STATUSES}, "
@@ -123,11 +94,8 @@ def set_todo_status(plans_dir, todo_id, status, *,
             arm_value = \
                 bundle_parser.PROGRESS_DEFAULT_CADENCE
     if arm_value is not None:
-        # This move arms (a fresh arm or an explicit
-        # re-arm): a contract-carrying bundle arms
-        # only under a complete contract. A move whose
-        # existing cadence rides through is not an arm
-        # and is not gated.
+        # This move arms (a fresh arm or an explicit re-arm): a contract-carrying bundle arms only under a complete contract. A move whose existing cadence rides through
+        # is not an arm and is not gated.
         _check_contract_gate(plans_dir, bundle_dir)
     new_lines = []
     seen = set()
@@ -184,11 +152,8 @@ def set_todo_status(plans_dir, todo_id, status, *,
         body = body.rstrip("\n")
         body = (body + "\n\n" if body else "") \
             + note.strip("\n") + "\n"
-    # The move itself is the ledger's transition
-    # (timing-ledger Step 2): appended through the one
-    # helper into the body's transitions block, in this
-    # same write. No caller supplies an actor today, so
-    # the helper records the verb's name.
+    # The move itself is the ledger's transition (timing-ledger Step 2): appended through the one helper into the body's transitions block, in this same write. No
+    # caller supplies an actor today, so the helper records the verb's name.
     body = append_transition(
         body, verb="set-status", actor=actor,
         field="status", old=fields.get("status"),
@@ -203,11 +168,8 @@ def set_todo_status(plans_dir, todo_id, status, *,
     result["bundle"] = bundle_dir.name
     result["archived"] = archived
     result["file"] = str(todo_path)
-    # Any lingering scheduler entry for the armed todo
-    # is removed in the same call
-    # (lib/progress/schedule.py — the rendering is
-    # retired, so the sync only deletes); its outcome
-    # never fails this write.
+    # Any lingering scheduler entry for the armed todo is removed in the same call (lib/progress/schedule.py - the rendering is retired, so the sync only deletes);
+    # its outcome never fails this write.
     result["progress_entry"] = \
         progress_schedule_mod.sync_todo(plans_dir, result)
     # The same transition writes or retires the todo's
@@ -224,20 +186,10 @@ _CHECKPOINT_LINE = "progress-checkpoint: "
 def set_todo_fields(plans_dir, todo_id, *, title=None,
                     notes=None, today: str = None,
                     actor: str = None) -> dict:
-    """Edit one todo's title and/or notes (the viewer's
-    title+notes save). Surgical, in set_todo_status's
-    style: the title front-matter line is replaced in
-    place, every other front-matter line rides verbatim,
-    and `updated:` is stamped. The notes are the body's
-    non-checkpoint lines: checkpoint lines
-    (`progress-checkpoint: ...`) are record lines, not
-    notes, and are preserved verbatim after the new
-    notes — the feed projection splits them back out.
-    The transitions block (timing-ledger Step 2) is a
-    record of the same kind: its lines are preserved
-    verbatim on the same terms, and this edit appends
-    its own transition through the one helper, in this
-    same write."""
+    """Edit one todo's title and/or notes (the viewer's title+notes save). Surgical, in set_todo_status's style: the title front-matter line is replaced in place, every other front-matter line rides verbatim, and `updated:` is
+    stamped. The notes are the body's non-checkpoint lines: checkpoint lines (`progress-checkpoint: ...`) are record lines, not notes, and are preserved verbatim after the new notes - the feed projection splits them back out. The
+    transitions block (timing-ledger Step 2) is a record of the same kind: its lines are preserved verbatim on the same terms, and this edit appends its own transition through the one helper, in this same write.
+    """
     plans_dir = Path(plans_dir)
     found = _find_todo_file(plans_dir, todo_id)
     if found is None:
@@ -305,21 +257,11 @@ def set_todo_fields(plans_dir, todo_id, *, title=None,
     return result
 
 
-# ----------------------------------------------------------------
-# Commissions of record (channel-indistinguishability
-# cure)
-# ----------------------------------------------------------------
+# Commissions of record (channel-indistinguishability cure)
 
-# The front-matter keys that make a todo a commission
-# of record. They are planted ONLY by plant_commission
-# below: no other writer in this module accepts or sets
-# them (create_todo has no such parameter; the surgical
-# editors ride unknown lines verbatim but never create
-# them), and the supervision machinery (progress
-# schedule + attention rows) writes no todo files at
-# all — so a claim arriving on a chat channel, however
-# often repeated, can never mint the entry that would
-# verify it. The read side is lib/plans/commissions.py.
+# The front-matter keys that make a todo a commission of record. They are planted ONLY by plant_commission below: no other writer in this module accepts or sets them (create_todo has
+# no such parameter; the surgical editors ride unknown lines verbatim but never create them), and the supervision machinery (progress schedule + attention rows) writes no todo files at
+# all - so a claim arriving on a chat channel, however often repeated, can never mint the entry that would verify it. The read side is lib/plans/commissions.py.
 COMMISSION_FIELDS = ("commissioned_by", "commissioned_at")
 
 
@@ -328,21 +270,10 @@ def plant_commission(plans_dir, todo_id, *,
                      commissioned_at: str = None,
                      today: str = None,
                      actor: str = None) -> dict:
-    """Plant commission provenance on one todo: the
-    write that makes it a commission of record.
-
-    Stamps `commissioned_by:` and `commissioned_at:`
-    front-matter (the provenance shape goals'
-    owner_waiting already uses: who, and when) plus
-    `updated:`, surgically — every other front-matter
-    line and the body ride verbatim. Refused, with a
-    reason: an unknown todo; an archived todo (a closed
-    record takes no new direction — commission a fresh
-    todo); a todo already carrying commission
-    provenance (provenance is planted once; a
-    re-commission is a new todo, not an overwrite); an
-    empty commissioned_by; a commissioned_at that is
-    not an ISO-8601 instant."""
+    """Plant commission provenance on one todo: the write that makes it a commission of record. Stamps `commissioned_by:` and `commissioned_at:` front-matter (the provenance shape goals' owner_waiting already uses: who, and
+    when) plus `updated:`, surgically - every other front-matter line and the body ride verbatim. Refused, with a reason: an unknown todo; an archived todo (a closed record takes no new direction - commission a fresh todo); a
+    todo already carrying commission provenance (provenance is planted once; a re-commission is a new todo, not an overwrite); an empty commissioned_by; a commissioned_at that is not an ISO-8601 instant.
+    """
     if not str(commissioned_by or "").strip():
         raise BundleError("commissioned_by must not be empty")
     commissioned_by = str(commissioned_by).strip()

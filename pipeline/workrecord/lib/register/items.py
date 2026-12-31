@@ -1,30 +1,7 @@
-"""Work-register writer and reads (work-register
-plan §2.2/§2.3).
-
-One mutation path: every write runs in one BEGIN
-IMMEDIATE transaction through this module, validates
-its transition against the state vocabulary, and
-appends its audit event in the same transaction —
-current state is the items row, never re-derived from
-the events log.
-
-States: ready, claimed, doing, blocked_verified, done,
-deferred, dropped. `blocked_verified` requires a cited
-owner message: the transition refuses without a
-non-empty citation, mechanically.
-
-Claim is an atomic compare-and-swap on state='ready'
-with the prerequisite guard inside the same
-transaction: two lanes claiming one row cannot both
-win, and a row whose prereqs are not all `done` cannot
-be claimed at all. Readiness is computed, not stored:
-an item is `claimable` when its state is ready and
-every prereq is done. Succession is the same
-computation run at close time — when an item lands
-`done`, each dependent that becomes claimable in that
-moment gains a `ready` audit event in the same
-transaction, so the flip is on the record without a
-stored pre-ready state the vocabulary does not carry.
+"""Work-register writer and reads (work-register plan §2.2/§2.3). One mutation path: every write runs in one BEGIN IMMEDIATE transaction through this module, validates its transition against the state vocabulary, and appends its audit event in the same transaction - current state is the items
+row, never re-derived from the events log. States: ready, claimed, doing, blocked_verified, done, deferred, dropped. `blocked_verified` requires a cited owner message: the transition refuses without a non-empty citation, mechanically. Claim is an atomic compare-and-swap on state='ready' with
+the prerequisite guard inside the same transaction: two lanes claiming one row cannot both win, and a row whose prereqs are not all `done` cannot be claimed at all. Readiness is computed, not stored: an item is `claimable` when its state is ready and every prereq is done. Succession is the
+same computation run at close time - when an item lands `done`, each dependent that becomes claimable in that moment gains a `ready` audit event in the same transaction, so the flip is on the record without a stored pre-ready state the vocabulary does not carry.
 """
 import json
 import uuid
@@ -93,10 +70,9 @@ def _event(conn, item_id, kind, actor, detail=None):
 
 
 def ensure_programme(db_path, slug, actor=""):
-    """A program's register space (plan §2.5): created
-    on first discovery, idempotent — the space existing
-    is a row in programs, and every write path ensures
-    its own program before writing under it."""
+    """A program's register space (plan §2.5): created on first discovery, idempotent - the space existing is a row in programs, and every write path ensures its own
+    program before writing under it.
+    """
     if not slug:
         raise RegisterError(400, "programme slug is required")
     conn = connect(db_path)
@@ -114,10 +90,9 @@ def ensure_programme(db_path, slug, actor=""):
 
 
 def create_item(db_path, payload, actor=""):
-    """Create one item in `ready`. An explicit id is
-    honoured (the seeding form, R-CORPUS-1 and kin) and
-    refuses on collision; without one the writer mints
-    reg-<uuid8>. Prereqs must name existing items."""
+    """Create one item in `ready`. An explicit id is honoured (the seeding form, R-CORPUS-1 and kin) and refuses on collision; without one the writer mints
+    reg-<uuid8>. Prereqs must name existing items.
+    """
     programme = payload.get("programme")
     title = payload.get("title")
     if not programme:
@@ -170,10 +145,9 @@ def create_item(db_path, payload, actor=""):
 
 
 def claim(db_path, item_id, lane, actor="", checkpoint_due=None):
-    """The claim CAS: one winner per row. Refuses 409
-    when the row is not ready or its prereqs are unmet —
-    the loser of a race and the early lane read the same
-    refusal."""
+    """The claim CAS: one winner per row. Refuses 409 when the row is not ready or its prereqs are unmet - the loser of a race and the early lane read the same
+    refusal.
+    """
     if not lane:
         raise RegisterError(400, "claim requires a lane")
     conn = connect(db_path)
@@ -227,11 +201,9 @@ def checkpoint(db_path, item_id, actor="", checkpoint_due=None,
 
 def transition(db_path, item_id, to_state, actor="", citation=None,
                evidence_ref=None, detail=None):
-    """A validated lifecycle move (see TRANSITIONS).
-    blocked_verified requires `citation` — the cited
-    owner message, presence-checked here, carried on
-    the audit event. done stamps closed_at and runs
-    succession in the same transaction."""
+    """A validated lifecycle move (see TRANSITIONS). blocked_verified requires `citation` - the cited owner message, presence-checked here, carried on the audit event.
+    done stamps closed_at and runs succession in the same transaction.
+    """
     if to_state not in STATES:
         raise RegisterError(400, f"unknown state: {to_state}")
     if to_state == "blocked_verified" and not (citation or "").strip():
@@ -330,11 +302,9 @@ def list_events(db_path, item_id):
 
 
 def list_programmes(db_path):
-    """Every discovered program with its register
-    counts (open / ready / doing headline + the full
-    state split) — the roll-up read S7 prints and the
-    denominator source S3 measures against. A program
-    with no rows yet counts zero; it does not vanish."""
+    """Every discovered program with its register counts (open / ready / doing headline + the full state split) - the roll-up read S7 prints and the denominator source
+    S3 measures against. A program with no rows yet counts zero; it does not vanish.
+    """
     conn = connect(db_path)
     try:
         programmes = []

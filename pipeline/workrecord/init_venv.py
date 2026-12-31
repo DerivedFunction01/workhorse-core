@@ -1,20 +1,6 @@
 #!/usr/bin/env python3
-"""Create this package's virtualenv and install its
-declared dependencies — a thin config caller over the
-pipeline gate's one venv bootstrap (pipeline/gate/
-venvbuild.py, plan §4.16).
-
-The config is this package's, unchanged from the bootstrap
-it replaces: a uv-managed CPython 3.11 venv at .venv/,
-built by uv (never system python — system-site installs do
-not survive VM replacement, and a missing system package
-is a sign the launch path is wrong, not something to
-repair in place). lib/ and server/ are stdlib-only, so
-requirements.txt installs the one ruled dependency today;
-the venv exists so the interpreter is pinned and the
-launch path is uniform (systemd unit, watchdog, tests all
-go through .venv/bin/python).
-
+"""Create this package's virtualenv and install its declared dependencies: a thin config caller over the pipeline gate's one venv bootstrap (pipeline/gate/venvbuild.py, plan 4.16). The config is unchanged from the bootstrap it replaces: a uv-managed CPython 3.11 venv at .venv/, built by uv (never system python: system-site installs do not survive VM replacement, and a missing system package is a sign the launch path is wrong, not something to repair in place).
+lib/ and server/ are stdlib-only, so requirements.txt installs the one ruled dependency today; the venv exists so the interpreter is pinned and the launch path is uniform (systemd unit, watchdog, tests all go through .venv/bin/python).
 Usage:  python3 init_venv.py [--recreate]
 """
 

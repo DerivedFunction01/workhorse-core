@@ -1,9 +1,5 @@
-"""Registry constants, field tuples, schema, and errors.
-
-One slice of lib/registry (see the package docstring):
-the vocabulary every other registry submodule shares —
-statuses, kinds, the entry/todo field tuples, the v1
-schema, the slug rule, and the typed refusals.
+"""Registry constants, field tuples, schema, and errors. One slice of lib/registry (see the package docstring): the vocabulary every other registry submodule
+shares - statuses, kinds, the entry/todo field tuples, the v1 schema, the slug rule, and the typed refusals.
 """
 
 import re

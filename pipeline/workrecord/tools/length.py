@@ -1,22 +1,7 @@
 #!/usr/bin/env python3
-"""File-length scanner: the 800-line cap (context/code-standards.md).
-
-Any in-scope source file over MAX_LINES is a finding. At the cap
-the promotion rule applies: the file becomes a same-named module
-folder whose files split by intent, each leaf at or under the cap
-with headroom (splits target 780).
-
-Scope: tracked and unignored untracked source files — .py, .ts,
-.tsx, .js, .mjs — enumerated through git so worktrees and fresh
-clones see the same set. Excluded: the vendored SDK tree
-(viewer/vendor/**, pinned third-party), dependency and build
-output (node_modules, .bun-cache, dist segments), and the
-builder-generated viewer/server/.generated/**.
-
-Line count is the splitlines count of the UTF-8 text, matching the
-sister repos' length scanner. Unreadable or non-UTF-8 files are
-skipped, never findings.
-
+"""File-length scanner: the 800-line cap (context/code-standards.md). Any in-scope source file over MAX_LINES is a finding; at the cap the promotion rule applies: the file becomes a same-named module folder whose files split by intent, each leaf at or under the cap with headroom (splits target 780).
+Scope: tracked and unignored untracked source files (.py, .ts, .tsx, .js, .mjs), enumerated through git so worktrees and fresh clones see the same set. Excluded: the vendored SDK tree (viewer/vendor/**, pinned third-party), dependency and build output (node_modules, .bun-cache, dist segments), and the builder-generated viewer/server/.generated/**.
+Line count is the splitlines count of the UTF-8 text, matching the sister repos' length scanner. Unreadable or non-UTF-8 files are skipped, never findings.
     python3 tools/length.py [root]   # exit 0 = clean, 1 = findings
 """
 

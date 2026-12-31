@@ -1,10 +1,5 @@
-"""Repo-home spec §17: active-plan resolution.
-
-Per-worktree, deterministic, provenance shown: declared
-(active.yaml) > branch convention > unique in-progress >
-recency (labeled) > honest none. Todos never vote. Each
-worktree resolves from its OWN .plans/ — proven with a
-real git repo + linked worktree whose .plans/ differ.
+"""Repo-home spec §17: active-plan resolution, per-worktree, deterministic, provenance shown: declared (active.yaml) > branch convention > unique in-progress > recency (labeled) > honest none; todos never vote.
+Each worktree resolves from its OWN .plans/, proven with a real git repo plus a linked worktree whose .plans/ differ.
 """
 
 import os

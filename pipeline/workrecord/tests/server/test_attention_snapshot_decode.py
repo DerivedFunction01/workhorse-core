@@ -1,33 +1,6 @@
-"""Specimen test: the capacity snapshot's `at` stamp in
-the assembled state view.
-
-The cutover Stage 5(d) conviction: over the live store
-the folded digest pass silently landed nothing, because
-services/measure/staffing.build_staffing subtracts the
-capacity snapshot's top-level `at` from `now` unparsed —
-in the legacy in-memory state that field is the datetime
-its writer stamped (`"at": now`), while the fold's
-assemble_state served the shape payloads JSON-native
-(the goal_snapshot compare discipline), so the stored
-ISO string reached the subtraction and every digest
-pass raised TypeError inside its containment.
-
-The B2 parity fixture never convicted this: its panel
-is a dead port, so no capacity snapshot ever landed in
-its store and build_staffing always took the unavailable
-path. This specimen seeds the snapshot directly into a
-migrated store, in the live store form (an ISO-string
-`at` over two sessions), and pins both sides of the
-assembly seam: the capacity `at` arrives as a datetime
-(build_staffing builds, digest_pass lands a fresh
-assembly), and the goal snapshot's nested declaration
-stamps stay strings (the compare discipline the
-JSON-native round-trip exists for).
-
-Isolation, in the sibling driver form: a fresh
-interpreter, env-pointed config/registry/goals, dead
-panel and workbench ports, fake run records, no live
-file copied.
+"""Specimen test: the capacity snapshot's `at` stamp in the assembled state view. The cutover Stage 5(d) conviction: over the live store the folded digest pass silently landed nothing, because services/measure/staffing.build_staffing subtracts the capacity snapshot's top-level `at` from `now` unparsed; in the legacy in-memory state that field is the datetime its writer stamped ("at": now), while the fold's assemble_state served the shape payloads JSON-native (the goal_snapshot compare discipline), so the stored ISO string reached the subtraction and every digest pass raised TypeError inside its containment.
+The B2 parity fixture never convicted this: its panel is a dead port, so no capacity snapshot ever landed in its store and build_staffing always took the unavailable path. This specimen seeds the snapshot directly into a migrated store, in the live store form (an ISO-string `at` over two sessions), and pins both sides of the assembly seam: the capacity `at` arrives as a datetime (build_staffing builds, digest_pass lands a fresh assembly), and the goal snapshot's nested declaration stamps stay strings (the compare discipline the JSON-native round-trip exists for).
+Isolation, in the sibling driver form: a fresh interpreter, env-pointed config/registry/goals, dead panel and workbench ports, fake run records, no live file copied.
 """
 
 import json

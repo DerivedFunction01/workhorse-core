@@ -1,26 +1,6 @@
-"""The health route's discipline (GET /api/health):
-health never computes. The route serves the sweep
-cache by peek (common.peek_sweep) — while the cache
-has never filled it answers 200 anyway, reporting
-the sweep's warmth as data (sweep_warm: false, zero
-counts) instead of queueing behind the first fill;
-once a result is cached it serves exactly the body
-it always served, plus the sweep_warm field.
-
-One driver, a fresh interpreter over the shared
-fixture workspace (the payload suite's pattern: the
-server package reads its config at import, so the
-fixture config must be installed before the import).
-The driver replaces the sweep compute with a
-counting stub that parks inside the call, holding
-the compute lock — the cold start's fill genuinely
-in flight and never landing. Against the pre-cure
-route (health calling get_sweep) the cold dispatch
-below parks behind that lock and the driver times
-out: that hang is the defect this suite pins. With
-the cure, health answers from the peek while the
-fill is still parked, and no dispatch — cold, warm,
-or stale — ever spends a compute.
+"""The health route's discipline (GET /api/health): health never computes. The route serves the sweep cache by peek (common.peek_sweep): while the cache has never filled it answers 200 anyway, reporting the sweep's warmth as data (sweep_warm: false, zero counts) instead of queueing behind the first fill; once a result is cached it serves exactly the body it always served, plus the sweep_warm field.
+One driver, a fresh interpreter over the shared fixture workspace (the payload suite's pattern: the server package reads its config at import, so the fixture config must be installed before the import). The driver replaces the sweep compute with a counting stub that parks inside the call, holding the compute lock, so the cold start's fill is genuinely in flight and never lands. Against the pre-cure route (health calling get_sweep) the cold dispatch below parks behind that lock and the driver times out: that hang is the defect this suite pins.
+With the cure, health answers from the peek while the fill is still parked, and no dispatch, cold, warm, or stale, ever spends a compute.
 """
 
 import json
@@ -187,9 +167,8 @@ class ServerHealthTest(unittest.TestCase):
             self.result["peek_cold_no_compute"])
 
     def test_cold_health_answers_without_the_fill(self):
-        # The fill was genuinely in flight (parked
-        # inside the compute, holding the lock) when
-        # health was dispatched — and health answered.
+        # The fill was genuinely in flight (parked inside the compute, holding the lock)
+        # when health was dispatched, and health answered.
         self.assertTrue(
             self.result["warm_fill_in_flight"])
         self.assertEqual(self.result["cold_status"],

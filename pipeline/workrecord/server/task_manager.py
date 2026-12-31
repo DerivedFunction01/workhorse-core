@@ -1,19 +1,7 @@
-"""The Task Manager feed: the load monitor's snapshot
-store, served ready for the workbench section.
-
-The sampler is the scheduler-side load monitor; it
-writes the snapshot store (pipeline/scheduling/state/
-load-monitor-snapshot.json, resolved through the paths
-foundation like every cross-package value). This feed
-only reads that store — the request path never samples
-/proc, so the page's cost is constant while the box is
-overloaded.
-
-Staleness is honest absence: a snapshot older than
-STALE_AFTER_S (or a store missing, unreadable, or
-carrying no parseable stamp) serves its stamp (or
-null), stale: true, and empty lists — never the old
-rows presented as current, and never fabricated rows.
+"""The Task Manager feed: the load monitor's snapshot store, served ready for the workbench section. The sampler is the scheduler-side load monitor; it writes the snapshot store
+(pipeline/scheduling/state/ load-monitor-snapshot.json, resolved through the paths foundation like every cross-package value). This feed only reads that store, the request path never samples
+/proc, so the page's cost is constant while the box is overloaded. Staleness is honest absence: a snapshot older than STALE_AFTER_S (or a store missing, unreadable, or carrying no parseable
+stamp) serves its stamp (or null), stale: true, and empty lists, never the old rows presented as current, and never fabricated rows.
 """
 
 import json
@@ -40,20 +28,9 @@ def _absent(stamp) -> dict:
 
 
 def task_manager_feed(path=None, now=None) -> dict:
-    """The served Task Manager shape over the snapshot
-    store at `path` (the monitor's store unless one is
-    named — the tests name a fixture store), judged
-    against `now` (the current instant unless one is
-    named).
-
-    Fresh: {stamp, stale: false, load, cpus, mem,
-    processes, venues, jobs} with the process rows and
-    venues exactly as stored. `jobs` is empty: the
-    scheduler's running-job view (its serving api's
-    jobs_list) stands on the coupled process's engine,
-    which this surface does not hold, and no second
-    scheduler-state reader is built here — the list
-    fills when that view is exposed to this surface.
+    """The served Task Manager shape over the snapshot store at `path` (the monitor's store unless one is named, the tests name a fixture store), judged against `now` (the current instant unless one is named). Fresh: {stamp,
+    stale: false, load, cpus, mem, processes, venues, jobs} with the process rows and venues exactly as stored. `jobs` is empty: the scheduler's running-job view (its serving api's jobs_list) stands on the coupled
+    process's engine, which this surface does not hold, and no second scheduler-state reader is built here, the list fills when that view is exposed to this surface.
     """
     path = Path(path) if path is not None \
         else snapshot_path()

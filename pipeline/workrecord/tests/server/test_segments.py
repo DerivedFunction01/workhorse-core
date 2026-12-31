@@ -1,20 +1,5 @@
-"""The segment feed (math adoption): the pure segmenter
-over a fixture document, and the entry_segments feed
-over a fixture registry — fixtures only, never live
-files. The fixture document is fictional field-note
-content in the math study's form: prose with inline
-math, a numbered display equation, a malformed pair,
-prices the inline heuristic must keep literal, a code
-span and a fence the scanner must not reach into.
-
-The feed half runs in a fresh interpreter (the payload
-suite's pattern: the server package reads its config
-at import, so the fixture config must be installed
-before the import). Run in-process, its import of
-server.feeds bound the package's config to this
-fixture for every later suite in the process — under
-full discovery test_server_feeds then swept the dead
-fixture root and failed in setUpClass.
+"""The segment feed (math adoption): the pure segmenter over a fixture document, and the entry_segments feed over a fixture registry, fixtures only, never live files. The fixture document is fictional field-note content in the math study's form: prose with inline math, a numbered display equation, a malformed pair, prices the inline heuristic must keep literal, a code span and a fence the scanner must not reach into.
+The feed half runs in a fresh interpreter (the payload suite's pattern: the server package reads its config at import, so the fixture config must be installed before the import). Run in-process, its import of server.feeds bound the package's config to this fixture for every later suite in the process, and under full discovery test_server_feeds then swept the dead fixture root and failed in setUpClass.
 """
 
 import json
@@ -261,13 +246,7 @@ def _run_driver(driver):
 
 
 class EntrySegmentsFeedTest(unittest.TestCase):
-    """The feed over a fixture registry built through
-    the registry's own writer (reg.add_entry), in a temp
-    dir — the same construction fixture_ws uses. The
-    probes run in the driver above: a fresh interpreter
-    with the fixture config installed before the server
-    import, so no config binding leaks into this
-    process."""
+    """The feed over a fixture registry built through the registry's own writer (reg.add_entry), in a temp dir, the same construction fixture_ws uses. The probes run in the driver above: a fresh interpreter with the fixture config installed before the server import, so no config binding leaks into this process."""
 
     @classmethod
     def setUpClass(cls):

@@ -27,10 +27,7 @@ def git(cwd, *args):
 
 
 def make_repo(root: Path, name="Repo", slug="repo"):
-    """A git repo carrying a committed manifest. The
-    manifest is TRACKED, so a linked worktree checks out the
-    same file under the same slug — the live duplicate-slug
-    shape."""
+    """A git repo carrying a committed manifest. The manifest is TRACKED, so a linked worktree checks out the same file under the same slug, the live duplicate-slug shape."""
     root.mkdir(parents=True, exist_ok=True)
     git(root, "init", "-b", "main")
     (root / "workbench.yaml").write_text(
@@ -216,9 +213,7 @@ class TestSweep(unittest.TestCase):
 
 
 class TestSweepWorktreeDedupe(unittest.TestCase):
-    """Repo identity, not directory identity: a linked
-    worktree carrying the same tracked manifest must not
-    register as a second project under the same slug."""
+    """Repo identity, not directory identity: a linked worktree carrying the same tracked manifest must not register as a second project under the same slug."""
 
     def test_repo_plus_linked_worktree_is_one_project(self):
         with tempfile.TemporaryDirectory() as td:
@@ -287,9 +282,7 @@ class TestSweepWorktreeDedupe(unittest.TestCase):
 
 
 class TestSweepHygiene(unittest.TestCase):
-    """Registration hygiene: scratch trees
-    inside a swept root never register, and standalone
-    clones declaring one slug fold into one project."""
+    """Registration hygiene: scratch trees inside a swept root never register, and standalone clones declaring one slug fold into one project."""
 
     def test_scratch_trees_never_register(self):
         with tempfile.TemporaryDirectory() as td:
@@ -332,15 +325,8 @@ class TestSweepHygiene(unittest.TestCase):
             self.assertIs(by, project)
 
     def test_registry_carrying_clone_wins_the_fold(self):
-        # The live shape this pins: a fresh working
-        # clone (the tracked manifest, no registry —
-        # registry state is never tracked) is MORE
-        # recently active than the checkout carrying
-        # the project's registry. The data-carrying
-        # root wins: electing the data-less clone
-        # served the project's entries as
-        # uninitialized and flapped its doctor
-        # findings with the election.
+        # The live shape this pins: a fresh working clone (the tracked manifest, no registry, since registry state is never tracked) is MORE recently active than the checkout carrying the project's registry.
+        # The data-carrying root wins: electing the data-less clone served the project's entries as uninitialized and flapped its doctor findings with the election.
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)
             carrier = make_repo(ws / "copy-carrier",
@@ -390,13 +376,8 @@ class TestSweepHygiene(unittest.TestCase):
 
 
 class TestSweepExportExclusion(unittest.TestCase):
-    """Export exclusion: a directory-identity
-    copy of a project (an export tree carries the tracked
-    manifest but is not a git checkout) never registers
-    when a git checkout claims the same slug in the same
-    sweep — it neither wins the slug nor folds into the
-    checkout's `also_at`. A directory-identity project
-    whose slug no checkout claims registers as before."""
+    """Export exclusion: a directory-identity copy of a project (an export tree carries the tracked manifest but is not a git checkout) never registers when a git checkout claims the same slug in the same sweep; it neither wins the slug nor folds into the checkout's `also_at`.
+    A directory-identity project whose slug no checkout claims registers as before."""
 
     def _export_copy(self, ws, dirname="proj-export",
                      slug="proj"):
@@ -413,9 +394,7 @@ class TestSweepExportExclusion(unittest.TestCase):
             export = self._export_copy(ws)
             old_t = 1_700_000_000
             new_t = old_t + 10_000
-            # the checkout is the OLDER root, the export
-            # the most recently touched — under the plain
-            # slug fold the export would win the slug
+            # The checkout is the OLDER root, the export the most recently touched; under the plain slug fold the export would win the slug.
             os.utime(repo / "workbench.yaml", (old_t, old_t))
             os.utime(repo / ".git", (old_t, old_t))
             os.utime(export / "workbench.yaml",
@@ -464,12 +443,8 @@ class TestSweepExportExclusion(unittest.TestCase):
 
 
 class TestSweepGitBudget(unittest.TestCase):
-    """The sweep's aggregate git budget (wedge fix):
-    under a storage stall every git child
-    burns its per-call timeout in sequence, so the bound
-    that matters is the sweep's total. A parked git must
-    degrade identity resolution (directory identity), not
-    queue the sweep — and a healthy tree is untouched."""
+    """The sweep's aggregate git budget (wedge fix): under a storage stall every git child burns its per-call timeout in sequence, so the bound that matters is the sweep's total.
+    A parked git must degrade identity resolution (directory identity), not queue the sweep, and a healthy tree is untouched."""
 
     def test_parked_git_bounds_the_sweep(self):
         with tempfile.TemporaryDirectory() as td:
@@ -478,9 +453,7 @@ class TestSweepGitBudget(unittest.TestCase):
             write_project(ws / "beta")
 
             def parked_run(*a, **kw):
-                # Every git call parks past its (budget-
-                # clamped) timeout and is killed there —
-                # the storage-stall shape.
+                # Every git call parks past its (budget-clamped) timeout and is killed there, the storage-stall shape.
                 time.sleep(kw["timeout"] + 0.05)
                 raise subprocess.TimeoutExpired(
                     cmd=a[0], timeout=kw["timeout"])

@@ -1,18 +1,7 @@
-"""The generated registry.json: a canonical fold of the DB,
-and the rebuild path back.
-
-The DB is the truth; the export is a deterministic function
-of it (sorted keys, canonical JSON) — the diffable review
-surface and the viewer's serve input. It carries a
-`_generated` header saying so. Derived staleness is computed
-at export time and stamped with its computation time; ruled
-content is a pure fold, so export → rebuild → export returns
-the ruled sections byte-identical (the test proves it with a
-fixed clock).
-
-Every mutation caller (wb verbs, server endpoints) pairs its
-lib/ mutation with regenerate() — regeneration is a pure
-read-fold, safe to repeat, never a second source of truth.
+"""The generated registry.json: a canonical fold of the DB, and the rebuild path back. The DB is the truth; the export is a deterministic function of it (sorted keys, canonical JSON)
+- the diffable review surface and the viewer's serve input. It carries a `_generated` header saying so. Derived staleness is computed at export time and stamped with its
+computation time; ruled content is a pure fold, so export → rebuild → export returns the ruled sections byte-identical (the test proves it with a fixed clock). Every mutation
+caller (wb verbs, server endpoints) pairs its lib/ mutation with regenerate() - regeneration is a pure read-fold, safe to repeat, never a second source of truth.
 """
 
 import json

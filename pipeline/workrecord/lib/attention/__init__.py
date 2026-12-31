@@ -1,15 +1,6 @@
 """The attention store: items, handlers, freshness, catalogs, shapes.
-
-THE mutation path for the folded attention dataset
-(plan B1). Schema version 1 (PRAGMA user_version),
-stdlib sqlite3, WAL + busy_timeout, one short
-BEGIN IMMEDIATE per mutation, per-row version
-compare-and-swap - the lib/registry form. The CLI and
-the server both call lib/; the server holds no SQL.
-
-The one-time migration entry point (migrate.py) is
-deliberately NOT re-exported here: no serving path
-imports it.
+THE mutation path for the folded attention dataset (plan B1): schema version 1 (PRAGMA user_version), stdlib sqlite3, WAL + busy_timeout, one short BEGIN IMMEDIATE per mutation, per-row version compare-and-swap, the lib/registry form. The CLI and the server both call lib/; the server holds no SQL.
+The one-time migration entry point (migrate.py) is deliberately NOT re-exported here: no serving path imports it.
 """
 from .catalogs import (get_catalog_row, get_programme, list_catalog,
                        list_programmes, put_catalog_row, put_programme,

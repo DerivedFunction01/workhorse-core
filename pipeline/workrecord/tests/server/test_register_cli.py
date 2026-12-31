@@ -1,16 +1,5 @@
-"""S2 gate tests: the lane CLI over the live endpoint.
-
-The register routes mount on the platform serving core
-in build_mount's reply/body form (the
-test_attention_api_mount shell), served by a real
-Listener on an ephemeral port, and the verbs run as
-the actual `reglane` script in subprocesses — the
-plan's S2 gate in its exact shape: two concurrent
-claims on one row, exactly one wins; disjoint rows
-both win. Plus the CLI's own contract: caller
-attribution rides the audit, an unattributed call
-refuses, checkpoint/close move the row. Offline,
-isolated, temp-dir only.
+"""S2 gate tests: the lane CLI over the live endpoint. The register routes mount on the platform serving core in build_mount's reply/body form (the test_attention_api_mount shell), served by a real Listener on an ephemeral port, and the verbs run as the actual `reglane` script in subprocesses: the plan's S2 gate in its exact shape, two concurrent claims on one row with exactly one winner, and disjoint rows both winning.
+Plus the CLI's own contract: caller attribution rides the audit, an unattributed call refuses, checkpoint/close move the row. Offline, isolated, temp-dir only.
 """
 import json
 import os
@@ -23,9 +12,8 @@ from pathlib import Path
 from server import register_api, serving as shell
 from server.common import MAX_BODY, ApiError
 
-# The platform serving core, reached through the
-# workbench shell's own import (a bare `platform`
-# import names the stdlib module instead).
+# The platform serving core, reached through the workbench shell's own import
+# (a bare `platform` import names the stdlib module instead).
 core = shell.serving
 
 ROOT = Path(__file__).resolve().parents[2]

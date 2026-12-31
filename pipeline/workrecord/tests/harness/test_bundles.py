@@ -1,10 +1,6 @@
-"""Live-work-tracking spec §3 tests: the bundle parser
-(lib/plans/bundles.py) and the bundle/todo writers
-(lib/writes/bundles.py) — bundle + todo creation with both
-refusals, status moves, id uniqueness/ordering, invalid
-front-matter surfacing as per-item errors, and the
-DB-todo import (§3.7) against a temp registry fixture
-(mock data only)."""
+"""Live-work-tracking spec §3 tests: the bundle parser (lib/plans/bundles.py) and the bundle/todo writers (lib/writes/bundles.py); bundle +
+todo creation with both refusals, status moves, id uniqueness/ordering, invalid front-matter surfacing as per-item errors,
+and the DB-todo import (§3.7) against a temp registry fixture (mock data only)."""
 
 import tempfile
 import unittest
@@ -299,9 +295,8 @@ class TestWriters(Fixture):
                 self.plans, "b1", f"Item {i}")
             ids.append(todo["id"])
         self.assertEqual(ids, ["item-0", "item-1", "item-2"])
-        # The same title in another bundle suffixes: names
-        # are unique across the whole project, the
-        # namespace every lookup resolves in.
+        # The same title in another bundle suffixes: names are unique
+        # across the whole project, the namespace every lookup resolves in.
         other = bundle_mod.create_todo(self.plans, "b2",
                                        "Item 0")
         self.assertEqual(other["id"], "item-0-2")
@@ -391,9 +386,8 @@ class TestWriters(Fixture):
                          Path(todo["file"]).read_text())
 
     def test_doing_move_auto_arms_at_default(self):
-        # The core auto-arm case: a plain
-        # move to doing, no progress argument anywhere,
-        # arms the schedule at the default cadence.
+        # The core auto-arm case: a plain move to doing, no
+        # progress argument anywhere, arms the schedule at the default cadence.
         bundle_mod.create_bundle(self.plans, "b1",
                                  today="2026-10-25")
         todo = bundle_mod.create_todo(self.plans, "b1",
@@ -595,7 +589,7 @@ class TestImport(Fixture):
         self.assertEqual(len(todos), 3)
         for t in todos:
             self.assertTrue(t["valid"], t["errors"])
-        # the file todos keep the DB ids as their names —
+        # the file todos keep the DB ids as their names;
         # registry ids already satisfy the slug rule
         self.assertEqual({t["id"] for t in todos},
                          {"mock-done", "mock-open",

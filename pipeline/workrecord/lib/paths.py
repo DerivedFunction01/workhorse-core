@@ -1,11 +1,5 @@
-"""Lib-area path resolver: the work-record foundation,
-restated for the lib package.
-
-Derives from pipeline/workrecord/paths.py (the foundation)
-— loaded by path, the tree's standing seam, so this module
-resolves identically however lib was entered. The
-foundation owns every derivation; this module only names
-what the lib area consumes.
+"""Lib-area path resolver: the work-record foundation, restated for the lib package.
+Derives from pipeline/workrecord/paths.py (the foundation), loaded by path, the tree's standing seam, so this module resolves identically however lib was entered. The foundation owns every derivation; this module only names what the lib area consumes.
 """
 import importlib.util
 from pathlib import Path

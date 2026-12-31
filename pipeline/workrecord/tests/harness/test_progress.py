@@ -1,9 +1,6 @@
-"""Progress derivation tests (progress-schedules plan,
-step 2): lib/progress.py reads the arming fields the
-writers plant (lib/writes/bundles.py) and the checkpoint lines
-in todo bodies, and derives missed checks + the stall
-verdict at read time — plus the `wb progress` JSON the
-platform driver consumes."""
+"""Progress derivation tests (progress-schedules plan, step 2): lib/progress.py reads the arming fields the writers plant
+(lib/writes/bundles.py) and the checkpoint lines in todo bodies, and derives missed checks + the stall
+verdict at read time; plus the `wb progress` JSON the platform driver consumes."""
 
 import json
 import os
@@ -74,14 +71,8 @@ class TestTodoProgress(unittest.TestCase):
         self.assertTrue(block["stalled"])
 
     def test_done_todo_is_never_stalled(self):
-        # The zombie-stall cure: the
-        # derivation reads status before age. A done
-        # todo's missed count stays the factual age of
-        # its record, but the verdict never fires — its
-        # last checkpoint being its done flip is its
-        # history, not a stall (refresh-step-6-verdict-v2,
-        # pinged STALLED in two watch passes after it
-        # flipped done).
+        # The zombie-stall cure: the derivation reads status before age. A done todo's missed count stays the factual age of its record, but the verdict never
+        # fires; its last checkpoint being its done flip is its history, not a stall (refresh-step-6-verdict-v2, pinged STALLED in two watch passes after it flipped done).
         block = progress.todo_progress(
             armed_todo(
                 status="done",
@@ -146,12 +137,8 @@ class TestTodoProgress(unittest.TestCase):
         self.assertFalse(block["stalled"])
 
     def test_invalid_cadence_is_not_armed(self):
-        # Cured semantics: an unparseable
-        # cadence is not arming — the same predicate
-        # schedule.is_armed uses. The old block (interval
-        # None, missed None, never stalled) was the
-        # vacuous-verdict shape behind the
-        # refresh-repo-finalization divergence.
+        # Cured semantics: an unparseable cadence is not arming; the same predicate schedule.is_armed uses. The old
+        # block (interval None, missed None, never stalled) was the vacuous-verdict shape behind the refresh-repo-finalization divergence.
         self.assertIsNone(progress.todo_progress(
             armed_todo(progress_check="whenever"), now=NOW))
 
@@ -193,10 +180,8 @@ class TestProjectProgress(unittest.TestCase):
 
     def test_done_armed_todo_does_not_count_as_stalled(
             self):
-        # The served measure's summary counts verdicts,
-        # and a done todo carries none: two armed todos
-        # past the threshold, one doing and one done,
-        # read armed 2 / stalled 1.
+        # The served measure's summary counts verdicts, and a done todo carries none: two armed todos past the threshold, one
+        # doing and one done, read armed 2 / stalled 1.
         bundle_mod.create_bundle(self.plans, "work",
                                  today="2026-10-30")
         bundle_mod.create_todo(
@@ -209,12 +194,8 @@ class TestProjectProgress(unittest.TestCase):
             status="doing", progress="30m",
             armed_at="2026-10-30T09:00:00+00:00",
             created="2026-10-30", updated="2026-10-30")
-        # The done-with-cadence shape arrives by direct
-        # file edit (the writers disarm on the flip:
-        # create refuses to arm a done todo and
-        # set_todo_status strips the cadence) — the
-        # parser admits it, so the derivation must rule
-        # on it. Flip the status in the file itself.
+        # The done-with-cadence shape arrives by direct file edit (the writers disarm on the flip: create refuses to arm a done todo and
+        # set_todo_status strips the cadence); the parser admits it, so the derivation must rule on it. Flip the status in the file itself.
         path = self.plans / finished["path"]
         path.write_text(
             path.read_text(encoding="utf-8").replace(
@@ -247,14 +228,8 @@ class TestProjectProgress(unittest.TestCase):
 
 
 class TestMeasureFreshness(unittest.TestCase):
-    """The stale-measure cure: a served
-    measure carries its freshness block, and
-    measure_freshness re-rules it against the cited
-    todo files. The incident's shape: a measure drawn
-    at 23:00Z over a lane whose records then advanced
-    to 01:12Z must rule VOID when a consumer re-checks
-    it at 04:45Z; the same measure over records that
-    did not advance rules CURRENT."""
+    """The stale-measure cure: a served measure carries its freshness block, and measure_freshness re-rules it against the cited todo files. The incident's shape: a measure drawn at 23:00Z over a
+    lane whose records then advanced to 01:12Z must rule VOID when a consumer re-checks it at 04:45Z; the same measure over records that did not advance rules CURRENT."""
 
     AS_OF = datetime(2026, 10, 30, 23, 0,
                      tzinfo=timezone.utc)

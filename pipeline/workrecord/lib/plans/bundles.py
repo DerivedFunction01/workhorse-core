@@ -1,38 +1,7 @@
-"""The bundle parser: `.plans/` directories (bundles),
-their plan.md files, and their todo files → structured
-results. Part of the plans parser family (lib/plans/);
-the plan.md inside a bundle is parsed by the house plan
-parser (parser.py) — this module adds the bundle/todo
-layer from the live-work-tracking spec §3.
-
-Layout (§3.1): a bundle is a directory `<date>-<slug>`
-under .plans/ holding an optional plan.md and a todos/
-directory of one file per todo. Legacy flat plans
-(top-level *.md, plus finished/*.md) remain first-class:
-list_bundles() enumerates them as one-file bundles.
-finished/ holds whole bundles (and flat plans) that are
-done — they enumerate with archived=True.
-
-A directory under .plans/ counts as a bundle only when it
-carries bundle content (a plan.md or a todos/ dir), so
-plain working directories stay invisible, as before.
-
-Todo front-matter (§3.2) is the contract. Validation is
-honest-feed style: a todo with missing/invalid
-front-matter still appears in the result, flagged
-valid=False with structured `errors` on THAT item (and
-aggregated on its bundle) — never a silent skip, never
-a crash of other items. Unknown front-matter fields are
-preserved in `fields` (lossless, like the plan parser).
-
-A flat plan whose declared Status contradicts its filing
-location — `complete` while still active, or anything but
-`complete`/`superseded` under finished/ — carries the
-same treatment: one `closeout:` bundle error naming the
-fix (the plan syntax standard's Closeout section, enforced
-by `_closeout_error`). Bundle directories are not plan
-files and are never closeout-checked.
-"""
+"""The bundle parser: `.plans/` directories (bundles), their plan.md files, and their todo files to structured results; part of the plans parser family (lib/plans/), with plan.md parsed by the house plan parser (parser.py), this module adding the bundle/todo layer from the live-work-tracking spec section 3.
+Layout (section 3.1): a bundle is a directory `<date>-<slug>` under .plans/ holding an optional plan.md and a todos/ directory of one file per todo; legacy flat plans (top-level *.md, plus finished/*.md) remain first-class and list_bundles() enumerates them as one-file bundles; finished/ holds whole bundles and flat plans that are done, enumerating with archived=True; a directory counts as a bundle only when it carries bundle content (a plan.md or a todos/ dir), so plain working directories stay invisible.
+Todo front-matter (section 3.2) is the contract; validation is honest-feed style: a todo with missing or invalid front-matter still appears, flagged valid=False with structured `errors` on that item and aggregated on its bundle, never a silent skip or a crash of other items, and unknown front-matter fields are preserved in `fields` (lossless, like the plan parser).
+A flat plan whose declared Status contradicts its filing location (`complete` while still active, or anything but `complete`/`superseded` under finished/) gets the same treatment: one `closeout:` bundle error naming the fix (the plan syntax standard's Closeout section, enforced by `_closeout_error`); bundle directories are not plan files and are never closeout-checked."""
 
 import re
 from datetime import date, datetime, timedelta
@@ -41,45 +10,25 @@ from pathlib import Path
 from .parser import declared_status, parse_plan, status_bucket
 
 TODO_STATUSES = ("todo", "doing", "blocked", "done")
-# The stop statuses: done is the vocabulary's terminal
-# status (there is no "closed" todo status — a file
-# declaring one parses invalid), blocked a declared
-# pause. Work at a stop status cannot stall and carries
-# no progress schedule; lib/progress derives its stall
-# verdicts and its schedule entries against this one
-# set, homed here with the vocabulary it subsets.
+# The stop statuses: done is the vocabulary's terminal status (there is no "closed" todo status; a file declaring one parses invalid), blocked a declared pause.
+# Work at a stop status cannot stall and carries no progress schedule; lib/progress derives its stall verdicts and its schedule entries against this one set, homed here with the vocabulary it subsets.
 TODO_STOP_STATUSES = ("done", "blocked")
 REQUIRED_TODO_FIELDS = ("id", "title", "status",
                         "created", "updated")
 
-# A todo's name is its id: a GitHub-like slug (the
-# owner's naming ruling — todos carry
-# descriptive names like `venue-runner`, not opaque
-# tokens). The rule mirrors repository-name rules,
-# adapted to the charset the store's filenames, entry
-# names, and argv already carry: lowercase letters,
-# digits, and single hyphens between them; 1–100
-# characters; never starting or ending on a hyphen.
-# This is the one definition — the writers refuse
-# anything else at creation, the parser flags it, and
-# the rename driver derives names that satisfy it.
+# A todo's name is its id: a GitHub-like slug (the owner's naming ruling; todos carry descriptive names like `venue-runner`, not opaque tokens), mirroring repository-name rules adapted to the charset the store's filenames, entry names, and argv already carry.
+# The rule: lowercase letters, digits, and single hyphens between them; 1 to 100 characters; never starting or ending on a hyphen.
+# This is the one definition: the writers refuse anything else at creation, the parser flags it, and the rename driver derives names that satisfy it.
 TODO_SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 TODO_NAME_MAX = 100
 
-# The pre-ruling id form: `t-` + a timestamp-ordered
-# Crockford token, minted by the retired generator.
-# Records still carrying it are pre-migration records:
-# the parser accepts the form (flagging nothing — the
-# rename driver and the doctor count them), and a
-# migrated record keeps its old token in its
-# `legacy_id` field as data, never as a lookup path.
+# The pre-ruling id form: `t-` plus a timestamp-ordered Crockford token, minted by the retired generator; records still carrying it are pre-migration records.
+# The parser accepts the form (flagging nothing; the rename driver and the doctor count them), and a migrated record keeps its old token in its `legacy_id` field as data, never as a lookup path.
 TODO_LEGACY_ID_RE = re.compile(r"^t-[0-9A-HJKMNP-TV-Z]+$")
 
 
 def check_todo_name(name):
-    """The slug rule as a verdict: None when `name` is
-    a valid todo name, else the refusal text (the same
-    text the writers raise and the parser flags)."""
+    """The slug rule as a verdict: None when `name` is a valid todo name, else the refusal text (the same text the writers raise and the parser flags)."""
     if not name or not isinstance(name, str):
         return "a todo name must be a non-empty string"
     if len(name) > TODO_NAME_MAX:
@@ -94,9 +43,7 @@ def check_todo_name(name):
 
 
 def id_form(todo_id):
-    """Which naming form a stored id is in: "slug" (the
-    current rule), "legacy" (the retired generator's
-    form), or None (neither — a malformed id)."""
+    """Which naming form a stored id is in: "slug" (the current rule), "legacy" (the retired generator's form), or None (neither, a malformed id)."""
     if not todo_id:
         return None
     if TODO_LEGACY_ID_RE.match(todo_id):
@@ -120,11 +67,8 @@ def _valid_date(value: str) -> bool:
 
 
 def parse_cadence(value):
-    """A progress-check cadence (`30m`, `2h`) → a
-    timedelta, or None when the value is not a cadence.
-    The one definition of the format: the writers refuse
-    anything else, the parser flags it, and the progress
-    derivation consumes exactly this."""
+    """A progress-check cadence (`30m`, `2h`) to a timedelta, or None when the value is not a cadence.
+    The one definition of the format: the writers refuse anything else, the parser flags it, and the progress derivation consumes exactly this."""
     m = _CADENCE_RE.match((value or "").strip())
     if not m or int(m.group(1)) < 1:
         return None
@@ -134,37 +78,16 @@ def parse_cadence(value):
     return timedelta(minutes=amount)
 
 
-# The progress_check field's two non-cadence states. A
-# todo whose progress_check is PROGRESS_OPT_OUT has
-# explicitly opted out of monitoring (the writer's
-# --no-progress): no schedule, no stall derivation, and
-# the doctor stays silent about it. A doing todo that
-# declares neither a cadence nor the opt-out is armed
-# by the writer at PROGRESS_DEFAULT_CADENCE on the
-# doing move — arming is automatic, so monitored work
-# never depends on someone remembering a flag. The
-# default is 15m (the owner's ruling: the
-# shorter interval catches dead or erroring work a lot
-# earlier); an explicit cadence remains the override,
-# and no cadence runs longer than 30m by convention.
+# The progress_check field's two non-cadence states: PROGRESS_OPT_OUT means explicitly opted out of monitoring (the writer's --no-progress): no schedule, no stall derivation, and the doctor stays silent about it.
+# A doing todo that declares neither a cadence nor the opt-out is armed by the writer at PROGRESS_DEFAULT_CADENCE on the doing move; arming is automatic, so monitored work never depends on someone remembering a flag.
+# The default is 15m (the owner's ruling: the shorter interval catches dead or erroring work a lot earlier); an explicit cadence remains the override, and no cadence runs longer than 30m by convention.
 PROGRESS_OPT_OUT = "off"
 PROGRESS_DEFAULT_CADENCE = "15m"
 
 
-# The goal contract (goal-prompt contract plan):
-# a program's standing bundle may carry
-# a contract — contract.md in the bundle directory —
-# as a field block. Four fields are filled per
-# program (Program, Objective, Complete when,
-# Work record); the other three are the template's
-# verbatim clauses everywhere — handwritten variants
-# are a defect. The template text below is the plan's
-# fixed text; the starter repo's supervision rules
-# carry the same text as the generic home. The doing
-# transition's arming gate (lib/writes/bundles.py) verifies
-# completeness on any bundle carrying a contract and
-# refuses to arm an incomplete record, naming the
-# empty field.
+# The goal contract (goal-prompt contract plan): a program's standing bundle may carry a contract, contract.md in the bundle directory, as a field block; four fields are filled per program (Program, Objective, Complete when, Work record) and the other three are the template's verbatim clauses everywhere, handwritten variants being a defect.
+# The template text below is the plan's fixed text; the starter repo's supervision rules carry the same text as the generic home.
+# The doing transition's arming gate (lib/writes/bundles.py) verifies completeness on any bundle carrying a contract and refuses to arm an incomplete record, naming the empty field.
 CONTRACT_FILE = "contract.md"
 CONTRACT_FIELDS = (
     "Programme", "Objective", "Complete when",
@@ -204,9 +127,7 @@ _CONTRACT_LINE_RE = re.compile(
 
 def render_contract(programme, objective, complete_when,
                     work_record) -> str:
-    """The contract block as file text: the four
-    per-program fields filled, the three fixed
-    clauses verbatim from CONTRACT_FIXED."""
+    """The contract block as file text: the four per-program fields filled, the three fixed clauses verbatim from CONTRACT_FIXED."""
     filled = {
         "Programme": programme,
         "Objective": objective,
@@ -222,11 +143,7 @@ def render_contract(programme, objective, complete_when,
 
 
 def parse_contract(bundle_dir):
-    """A bundle's goal contract, or None when the
-    bundle carries none. Returns the field values
-    plus the completeness verdict the arming gate
-    consumes: `missing` names every field that is
-    absent or empty, in template order."""
+    """A bundle's goal contract, or None when the bundle carries none; returns the field values plus the completeness verdict the arming gate consumes: `missing` names every field that is absent or empty, in template order."""
     path = Path(bundle_dir) / CONTRACT_FILE
     if not path.is_file():
         return None
@@ -255,18 +172,13 @@ def _valid_instant(value: str) -> bool:
 
 
 def bundle_slug(bundle_id: str) -> str:
-    """The slug part of a bundle id: the directory name
-    minus its `<date>-` prefix (the whole name when it
-    carries no date prefix)."""
+    """The slug part of a bundle id: the directory name minus its `<date>-` prefix (the whole name when it carries no date prefix)."""
     m = _BUNDLE_DATE_RE.match(bundle_id or "")
     return m.group(1) if m else (bundle_id or "")
 
 
 def split_front_matter(text: str):
-    """Split a todo file into (fields, body, fm_lines).
-    fields maps key → raw string value (first colon splits;
-    unknown keys preserved). Returns (None, text, []) when
-    there is no front-matter block at all."""
+    """Split a todo file into (fields, body, fm_lines): fields maps key to raw string value (first colon splits; unknown keys preserved); returns (None, text, []) when there is no front-matter block at all."""
     lines = text.split("\n")
     if not lines or lines[0].strip() != "---":
         return None, text, []
@@ -288,10 +200,7 @@ def split_front_matter(text: str):
 
 
 def parse_todo(text: str, *, path: str = "") -> dict:
-    """Parse + validate one todo file (§3.2). Always
-    returns a result dict; problems land in `errors` and
-    flip `valid` to False — the raw fields and body are
-    still carried, so nothing is silently dropped."""
+    """Parse and validate one todo file (section 3.2); always returns a result dict, problems landing in `errors` and flipping `valid` to False, with the raw fields and body still carried so nothing is silently dropped."""
     errors = []
     fields, body, _ = split_front_matter(text)
     if fields is None:
@@ -467,15 +376,8 @@ def _read_bundle(bundle_dir: Path, rel_prefix: str,
 
 
 def _closeout_error(status_raw, archived: bool):
-    """The plan-closeout contradiction (plan syntax
-    standard, Closeout section): a plan file's declared
-    Status and its filing location must agree. Returns
-    the error text naming the fix, or None when they
-    agree — and None when the plan declares nothing
-    (no Status header: no flag; the degraded treatment
-    covers it). Plan files only: bundle directories
-    carry no plan file, and their state rides their
-    todos, so they are never checked here."""
+    """The plan-closeout contradiction (plan syntax standard, Closeout section): a plan file's declared Status and its filing location must agree; returns the error text naming the fix, or None when they agree, and None when the plan declares nothing (no Status header: no flag; the degraded treatment covers it).
+    Plan files only: bundle directories carry no plan file, and their state rides their todos, so they are never checked here."""
     declared = declared_status(status_raw)
     if declared is None:
         return None
@@ -519,10 +421,7 @@ def _flat_bundle(plan_path: Path, rel: str,
 
 
 def list_bundles(plans_dir) -> list:
-    """Enumerate a repo's .plans/: bundle directories AND
-    legacy flat plans, active and finished/. Sorted by
-    path for stable output. A missing plans dir reads as
-    an empty list."""
+    """Enumerate a repo's .plans/: bundle directories and legacy flat plans, active and finished/, sorted by path for stable output; a missing plans dir reads as an empty list."""
     plans_dir = Path(plans_dir)
     out = []
     if not plans_dir.is_dir():
@@ -546,11 +445,7 @@ def list_bundles(plans_dir) -> list:
 
 
 def list_todos(plans_dir, *, bundle=None, status=None) -> list:
-    """Every todo across a repo's bundles (the same read
-    the server will call — no second read path). `bundle`
-    filters by bundle id or slug; `status` by todo status.
-    Invalid todos are included, flagged, unless a status
-    filter excludes them."""
+    """Every todo across a repo's bundles (the same read the server will call, no second read path): `bundle` filters by bundle id or slug, `status` by todo status; invalid todos are included, flagged, unless a status filter excludes them."""
     out = []
     for b in list_bundles(plans_dir):
         if bundle is not None and bundle not in (b["id"],
@@ -564,8 +459,7 @@ def list_todos(plans_dir, *, bundle=None, status=None) -> list:
 
 
 def all_todo_ids(plans_dir) -> set:
-    """Every todo id in the repo (valid or not) — the
-    collision-check set for id generation (§3.4)."""
+    """Every todo id in the repo (valid or not), the collision-check set for id generation (section 3.4)."""
     ids = set()
     for b in list_bundles(plans_dir):
         for t in b["todos"]:
@@ -583,35 +477,16 @@ PLAN_TERMINAL_WORDS = ("complete", "completed", "done",
 
 
 def resolve_plan_link(plans_dir, plan_ref, *, bundles=None):
-    """Resolve an entry's plan_ref against a project's plans
-    dir — the attribution anchor. A ref resolves in the
-    forms the corpus writes it (the same forms the doctor's
-    todo check documents): plans-dir-relative, or
-    project-root-relative with a leading `.plans/` — the
-    prefix is a spelling of the same anchor, stripped
-    before matching — and a trailing `#fragment` locates a
-    section inside the plan, never a different plan, so
-    it is stripped too. Candidates: each base spelling,
-    minus a trailing .md, minus a bundle's trailing /plan.
-    Matched against each bundle's id, slug, and plan path,
-    active and finished alike.
-
-    Returns {"ref", "found", "bundle_id", "path", "archived",
-    "status", "terminal"}: status is the plan's declared
-    status word (declared_status), terminal True when that
-    word is a finished-work word OR the plan sits in
-    finished/. found False — with the rest None/False — when
-    no plan matches: a broken anchor, never a disposition."""
+    """Resolve an entry's plan_ref against a project's plans dir, the attribution anchor, in the forms the corpus writes it (the same forms the doctor's todo check documents): plans-dir-relative, or project-root-relative with a leading `.plans/` (a spelling of the same anchor, stripped before matching); a trailing `#fragment` locates a section inside the plan, never a different plan, so it is stripped too; candidates are each base spelling minus a trailing .md and minus a bundle's trailing /plan, matched against each bundle's id, slug, and plan path, active and finished alike.
+    Returns {"ref", "found", "bundle_id", "path", "archived", "status", "terminal"}: status is the plan's declared status word (declared_status), terminal True when that word is a finished-work word or the plan sits in finished/.
+    found False, with the rest None/False, when no plan matches: a broken anchor, never a disposition."""
     miss = {"ref": plan_ref, "found": False,
             "bundle_id": None, "path": None, "archived": False,
             "status": None, "terminal": False}
     if not plan_ref or plans_dir is None:
         return miss
     ref = str(plan_ref).strip()
-    # A `#fragment` qualifies where in the plan, not
-    # which plan — the corpus's spec-extraction refs
-    # carry one per inventory item; the anchor is the
-    # plan in front of it.
+    # A `#fragment` qualifies where in the plan, not which plan; the corpus's spec-extraction refs carry one per inventory item, and the anchor is the plan in front of it.
     ref = ref.split("#", 1)[0].strip()
     bases = {ref}
     if ref.startswith(".plans/"):

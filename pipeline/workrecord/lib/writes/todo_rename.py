@@ -1,46 +1,7 @@
-"""The todo rename driver: legacy ids → GitHub-like
-names (the owner's naming ruling).
-
-The one migration path from the retired generator's
-`t-<token>` ids to slug names. For one project (one
-plans dir) it:
-
-- plans a name for every todo still carrying a legacy
-  id — derived from its title by the writers' own
-  derivation (lib/bundles.py: derive_todo_name), in
-  deterministic scan order, against the project's whole
-  name set (existing slug names are pre-claimed; a
-  shared title suffixes `-2`, `-3`, … — every
-  resolution is reported, none is silent);
-- rewrites each renamed todo's file in place: the
-  `id:` line takes the name, a `legacy_id:` line
-  records the old token directly beneath it (the old
-  id kept as data — the audit/reversibility join for
-  anything that ever referenced it — and never again
-  a lookup path), and the file itself renames to
-  `<name>.md`;
-- re-points references: every other mention of a
-  renamed token in the project's Markdown corpus
-  (plan files, flat plans, todo bodies — including
-  the renamed todos' own bodies) is rewritten to the
-  name. The `legacy_id:` lines themselves are never
-  rewritten: they are the record of the old token;
-- re-points derived state: an armed renamed todo's
-  scheduler entry is deleted under its old name and
-  not re-created (the rendering is retired, Step 6);
-  its attention row is deleted under its old name and
-  re-synced under the new one, through the same sync
-  functions the writers use.
-
-Dry-run by default: the full plan and counts are
-computed and nothing is written. `apply=True` performs
-it. What cannot be renamed is named in the report, not
-skipped silently: a todo with no readable id, two
-todos sharing one legacy id, a target filename that
-already exists, and corpus mentions of legacy tokens
-that belong to no todo in this project (cross-project
-mentions and historical references — left untouched,
-listed under `unresolved_references`).
+"""The todo rename driver: legacy ids to GitHub-like names (the owner's naming ruling), the one migration path from the retired generator's `t-<token>` ids to slug names. For one project (one plans dir) it plans a name for every todo still carrying a legacy id, derived from its title by the writers' own derivation (lib/bundles.py: derive_todo_name) in deterministic scan order against the project's whole name set, with
+existing slug names pre-claimed and a shared title suffixed -2, -3, and so on; every resolution is reported, none silent. It rewrites each renamed todo's file in place: the `id:` line takes the name, a `legacy_id:` line directly beneath records the old token (kept as data, the audit and reversibility join, and never again a lookup path), and the file renames to `<name>.md`. Every other mention of a renamed token in the
+project's Markdown corpus (plan files, flat plans, todo bodies) is rewritten to the name; `legacy_id:` lines themselves are never rewritten. Derived state is re-pointed: an armed renamed todo's scheduler entry is deleted under its old name and not re-created (rendering retired, Step 6), and its attention row is deleted under the old name and re-synced under the new one, through the writers' own sync functions. Dry-run
+by default: the full plan and counts are computed and nothing is written; apply=True performs it. What cannot be renamed is named in the report, not skipped silently: a todo with no readable id, two todos sharing one legacy id, a target filename that already exists, and corpus mentions of legacy tokens belonging to no todo in this project (left untouched, listed under `unresolved_references`).
 """
 
 import os
@@ -135,15 +96,10 @@ def plan_renames(plans_dir) -> dict:
 
 
 def _repoint_text(text: str, mapping: dict):
-    """(new_text, replacements): every mapped legacy
-    token in `text` rewritten to its name, line-wise.
-    Three lines are never rewritten: the `id:` line
-    (the rewrite pass owns it — counting it
-    would also inflate the reference count), the
-    `legacy_id:` line (the record of the old token),
-    and transition lines (timing-ledger Step 2: a
-    transition records the old token as its `old`
-    value — rewriting it would falsify the ledger)."""
+    """(new_text, replacements): every mapped legacy token in `text` rewritten to its name, line-wise. Three lines are never rewritten: the `id:` line (the rewrite
+    pass owns it - counting it would also inflate the reference count), the `legacy_id:` line (the record of the old token), and transition lines (timing-ledger
+    Step 2: a transition records the old token as its `old` value - rewriting it would falsify the ledger).
+    """
     if not mapping:
         return text, 0
     total = 0
@@ -200,12 +156,9 @@ def _count_references(plans_dir: Path, mapping: dict):
 
 
 def _leftover_references(plans_dir: Path, mapping: dict):
-    """Legacy-form tokens still mentioned in the corpus
-    after the rename that belong to no renamed todo:
-    {token: [relpaths]}. `legacy_id:` lines excluded —
-    they are records, not references; transition lines
-    excluded on the same ground (their `old` value is
-    the record of the token the todo carried)."""
+    """Legacy-form tokens still mentioned in the corpus after the rename that belong to no renamed todo: {token: [relpaths]}. `legacy_id:` lines excluded - they are
+    records, not references; transition lines excluded on the same ground (their `old` value is the record of the token the todo carried).
+    """
     leftovers = {}
     for path in _corpus_files(plans_dir):
         try:
@@ -227,15 +180,10 @@ def _leftover_references(plans_dir: Path, mapping: dict):
 
 
 def _rewrite_todo_file(path: Path, todo, name: str):
-    """The todo file's new text: `id:` takes the name,
-    `legacy_id:` records the old token beneath it (an
-    existing legacy_id line is kept, never duplicated),
-    everything else byte-identical — except the one
-    addition the timing ledger requires (Step 2): the
-    rename's own transition, appended to the body's
-    transitions block through the one helper, in this
-    same write. No caller supplies an actor, so the
-    helper records the verb's name."""
+    """The todo file's new text: `id:` takes the name, `legacy_id:` records the old token beneath it (an existing legacy_id line is kept, never duplicated), everything
+    else byte-identical - except the one addition the timing ledger requires (Step 2): the rename's own transition, appended to the body's transitions block through
+    the one helper, in this same write. No caller supplies an actor, so the helper records the verb's name.
+    """
     text = path.read_text(encoding="utf-8")
     fields, body, fm_lines = \
         bundle_parser.split_front_matter(text)
@@ -266,12 +214,9 @@ def _rewrite_todo_file(path: Path, todo, name: str):
 def rename_todos(plans_dir, *, apply: bool = False,
                  jobs_directory=None,
                  armed_directory=None) -> dict:
-    """Plan (and with apply=True, perform) one project's
-    rename pass. Derived-state directories default to
-    the progress seams' own resolution
-    (lib/progress/schedule.py's jobs dir,
-    lib/progress/attention.py's armed dir); an explicit
-    directory overrides — the rehearsal seam."""
+    """Plan (and with apply=True, perform) one project's rename pass. Derived-state directories default to the progress seams' own resolution
+    (lib/progress/schedule.py's jobs dir, lib/progress/attention.py's armed dir); an explicit directory overrides - the rehearsal seam.
+    """
     plans_dir = Path(plans_dir)
     plan = plan_renames(plans_dir)
     mapping = plan["mapping"]
@@ -350,13 +295,8 @@ def rename_todos(plans_dir, *, apply: bool = False,
     report["unresolved_references"] = \
         _leftover_references(plans_dir, done)
 
-    # Derived state: drop each renamed armed todo's
-    # entry/row under its old name, then re-sync the
-    # renamed todo's attention row under its new one.
-    # The scheduler entry is NOT re-synced: the
-    # rendering is retired (Step 6), so no entry is
-    # ever written under the new name — entries_written
-    # stays empty by design.
+    # Derived state: drop each renamed armed todo's entry/row under its old name, then re-sync the renamed todo's attention row under its new one. The scheduler entry
+    # is NOT re-synced: the rendering is retired (Step 6), so no entry is ever written under the new name - entries_written stays empty by design.
     root = schedule_mod._project_root(plans_dir)
     if root is None:
         report["derived_skipped"] = \
@@ -369,11 +309,8 @@ def rename_todos(plans_dir, *, apply: bool = False,
     adir = Path(armed_directory) \
         if armed_directory is not None \
         else attention_mod.armed_dir()
-    # The sync functions resolve their directories
-    # through the env seams; explicit directory
-    # arguments steer those seams for this pass (and
-    # are restored after), so a rehearsal's syncs land
-    # in the rehearsal's dirs, never the live ones.
+    # The sync functions resolve their directories through the env seams; explicit directory arguments steer those seams for this pass (and are restored after), so a
+    # rehearsal's syncs land in the rehearsal's dirs, never the live ones.
     seam_env = {}
     if jobs_directory is not None:
         seam_env["WB_SCHEDULER_JOBS_DIR"] = \

@@ -1,10 +1,5 @@
 """Attention handlers: handler rows, status, freshness.
-
-One slice of lib/attention: the data layer for the B3
-handler registry + freshness API - handlers,
-handler_status (dict by handle), handler_freshness
-(dict by handle), and the freshness registry vocabulary
-(carried as a shape row named 'freshness').
+One slice of lib/attention: the data layer for the B3 handler registry + freshness API, handlers, handler_status (dict by handle), handler_freshness (dict by handle), and the freshness registry vocabulary (carried as a shape row named 'freshness').
 """
 from pathlib import Path
 

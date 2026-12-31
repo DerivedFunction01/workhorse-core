@@ -10,10 +10,9 @@ from .. import feeds
 from ..common import ApiError
 
 def status_vocabulary() -> list:
-    """Contract 06's status rows, from the folded
-    attention store's catalogs (lib/attention catalogs:
-    the stored status_codes rows, the seed rows when
-    the store carries none)."""
+    """Contract 06's status rows, from the folded attention store's catalogs (lib/attention catalogs: the stored status_codes
+    rows, the seed rows when the store carries none).
+    """
     from lib import attention as att
 
     from ..attention_api import ATTN_DB
@@ -77,12 +76,10 @@ def _project_document(project) -> dict:
 
 
 def _projects_document(sweep) -> dict:
-    """The sweep summary's shape, plus each project's
-    manifest block: the pinned HTTP surface never served
-    the manifest contents (the summary carries sections
-    only), but the adapter's Project shape reads them —
-    they ride the document from the in-process Manifest
-    object, declared strings as written (WR3)."""
+    """The sweep summary's shape, plus each project's manifest block: the pinned HTTP surface never served the manifest
+    contents (the summary carries sections only), but the adapter's Project shape reads them, they ride the document from
+    the in-process Manifest object, declared strings as written (WR3).
+    """
     rows = []
     by_slug = {p.slug: p for p in sweep.projects}
     for row in sweep.summary()["projects"]:

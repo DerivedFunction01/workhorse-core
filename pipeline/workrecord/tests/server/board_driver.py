@@ -1,9 +1,4 @@
-"""Board-portion driver for tests/lib/test_board_portions:
-runs in a subprocess with WB_VIEWER_CONFIG pointed at the
-test's fixture config, computes the board portions and
-the todos feed through the server package, and writes
-them as one JSON document.
-
+"""Board-portion driver for tests/lib/test_board_portions: runs in a subprocess with WB_VIEWER_CONFIG pointed at the test's fixture config, computes the board portions and the todos feed through the server package, and writes them as one JSON document.
 Usage: board_driver.py <out.json>
 """
 

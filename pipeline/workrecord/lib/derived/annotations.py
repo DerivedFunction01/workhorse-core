@@ -1,36 +1,6 @@
-"""Annotation re-location (repo-home spec §12): given a
-stored selection payload and the CURRENT anchor target,
-find the quoted passage again — or say honestly that it
-moved.
-
-One algorithm, two implementations: this lib side feeds
-agent pickup context (server pickup attaches
-`anchor_context`); the client mirrors it over the rendered
-DOM for highlight rendering. Both are tested against the
-same fixtures. The rules (annotation plan, design §):
-
-  1. Normalize: collapse every whitespace run (spaces,
-     newlines, NBSP) to a single space and trim — in the
-     stored quote/prefix/suffix and in the searched text.
-     Matching is case-sensitive after normalization.
-  2. Scope: search only inside the enclosing component
-     (the structural derivation of sections/plans/
-     anchors.ts, mirrored here against the parser's
-     document model: section by heading slug, step block
-     by number, table/diagram by index within section).
-  3. Zero quote occurrences in scope -> orphan.
-  4. Disambiguate by context score (prefix+suffix >
-     prefix-only > suffix-only > bare). A unique best
-     score wins; a tie -> ambiguous. Never guess.
-  5. If the component id itself is absent (renamed or
-     removed), widen ONCE to the whole document; a unique
-     match there still locates, flagged component_missing.
-  6. Re-location is a derivation at read time, never
-     stored back (ruled-vs-derived discipline).
-
-No writes anywhere in this module. A missing plan/entry
-is `target_missing`, distinct from orphan: the target is
-gone, not the passage.
+"""Annotation re-location (repo-home spec §12): given a stored selection payload and the CURRENT anchor target, find the quoted passage again, or say honestly that it moved. One algorithm, two implementations: this lib side feeds agent pickup context (server pickup attaches `anchor_context`); the client mirrors it over the rendered DOM for highlight rendering. Both are tested against the same fixtures.
+Rules (annotation plan, design §): 1. Normalize: collapse every whitespace run (spaces, newlines, NBSP) to a single space and trim, in the stored quote/prefix/suffix and in the searched text; matching is case-sensitive after normalization. 2. Scope: search only inside the enclosing component (the structural derivation of sections/plans/anchors.ts, mirrored here against the parser's document model: section by heading slug, step block by number, table/diagram by index within section). 3. Zero quote occurrences in scope -> orphan. 4. Disambiguate by context score (prefix+suffix > prefix-only > suffix-only > bare); a unique best score wins, a tie -> ambiguous; never guess. 5. If the component id itself is absent (renamed or removed), widen ONCE to the whole document; a unique match there still locates, flagged component_missing. 6. Re-location is a derivation at read time, never stored back (ruled-vs-derived discipline).
+No writes anywhere in this module. A missing plan/entry is `target_missing`, distinct from orphan: the target is gone, not the passage.
 """
 
 import re
@@ -44,10 +14,7 @@ _NON_SLUG = re.compile(r"[^a-z0-9]+")
 
 
 def normalize(text) -> str:
-    """Collapse every whitespace run to one space; trim.
-    (Python's \\s on str covers NBSP and the Unicode space
-    family, matching the client's /\\s+/ on the same text.)
-    """
+    """Collapse every whitespace run to one space; trim. (Python's \\s on str covers NBSP and the Unicode space family, matching the client's /\\s+/ on the same text.)"""
     return _WS_RUN.sub(" ", text or "").strip()
 
 
@@ -59,11 +26,7 @@ def slugify(text: str) -> str:
 
 
 def _normalize_with_map(text: str):
-    """Normalized text + a source-offset map: map[i] is
-    the source index at which normalized char i begins
-    (a collapsed whitespace run maps to its first char).
-    Lets a normalized match span project back onto the
-    raw source for excerpts."""
+    """Normalized text + a source-offset map: map[i] is the source index at which normalized char i begins (a collapsed whitespace run maps to its first char). Lets a normalized match span project back onto the raw source for excerpts."""
     out = []
     src = []
     pending = None  # source index of a pending space
@@ -91,10 +54,7 @@ def _occurrences(haystack: str, needle: str):
 
 
 def relocate(source_text: str, selection: dict) -> dict:
-    """The pure algorithm over ONE text (the scoped
-    region). Returns {status, span, component_missing}
-    with span = (start, end) offsets into the RAW
-    source_text when located, else None."""
+    """The pure algorithm over ONE text (the scoped region). Returns {status, span, component_missing} with span = (start, end) offsets into the RAW source_text when located, else None."""
     quote = normalize(selection.get("quote"))
     if not quote:
         return {"status": "orphan", "span": None,
@@ -108,12 +68,7 @@ def relocate(source_text: str, selection: dict) -> dict:
                 "component_missing": False}
 
     def score(at):
-        # Context match tolerates the single separator
-        # space normalization leaves at the boundary: the
-        # stored context is end-trimmed by normalize(),
-        # so one leading/trailing space is stripped from
-        # the source side before the exact comparison
-        # (the client mirror applies the identical rule).
+        # Context match tolerates the single separator space normalization leaves at the boundary: the stored context is end-trimmed by normalize(), so one leading/trailing space is stripped from the source side before the exact comparison (the client mirror applies the identical rule).
         end = at + len(quote)
         before = norm[:at]
         if before.endswith(" "):
@@ -139,9 +94,7 @@ def relocate(source_text: str, selection: dict) -> dict:
 
 
 def excerpt(source_text: str, span, *, context_lines=2) -> str:
-    """The located passage with its surrounding lines
-    from the raw source (the pickup work order's
-    evidence)."""
+    """The located passage with its surrounding lines from the raw source (the pickup work order's evidence)."""
     if span is None:
         return ""
     start, end = span
@@ -163,8 +116,7 @@ def excerpt(source_text: str, span, *, context_lines=2) -> str:
 
 
 # ----------------------------------------------------------------
-# Plan scoping: component id -> the source region it
-# denotes (mirrors anchors.ts against the parser model)
+# Plan scoping: component id -> the source region it denotes (mirrors anchors.ts against the parser model)
 # ----------------------------------------------------------------
 
 def _section_by_slug(doc, slug):
@@ -175,10 +127,7 @@ def _section_by_slug(doc, slug):
 
 
 def _scope_text(doc, component_id):
-    """(region_text, section, step) for the component,
-    or None when the component id denotes nothing in
-    this document (renamed/removed — the caller widens
-    to the whole document once)."""
+    """(region_text, section, step) for the component, or None when the component id denotes nothing in this document (renamed/removed; the caller widens to the whole document once)."""
     if not component_id or not component_id.startswith(
             "plans/"):
         return None
@@ -220,11 +169,7 @@ def _scope_text(doc, component_id):
                     return (diagrams[idx - 1]["raw"], sec,
                             None)
                 return None
-            # A table lives inside a markdown block; the
-            # source cannot isolate one rendered table
-            # from its block mates 1:1, so the scope is
-            # the section raw (still scoped; context
-            # disambiguation keeps it honest).
+            # A table lives inside a markdown block; the source cannot isolate one rendered table from its block mates 1:1, so the scope is the section raw (still scoped; context disambiguation keeps it honest).
             return sec["raw"], sec, None
     return None
 
@@ -237,10 +182,7 @@ def _steps_section(doc):
 
 
 def _step_at(doc, region_text, span):
-    """The step whose raw region (inside the searched
-    region — a steps section searched whole for table
-    scopes, or the whole document after a widen) contains
-    the span, if any."""
+    """The step whose raw region (inside the searched region, a steps section searched whole for table scopes, or the whole document after a widen) contains the span, if any."""
     cursor = 0
     for step in doc["steps"]:
         at = region_text.find(step["raw"], cursor)
@@ -257,10 +199,7 @@ def _step_at(doc, region_text, span):
 # ----------------------------------------------------------------
 
 def resolve_context(project, message) -> dict | None:
-    """The anchor_context for one message, or None when
-    the message carries no selection (not an annotation
-    root). `project` is the sweep project (duck-typed:
-    .manifest with .plans/.registry paths). Read-only."""
+    """The anchor_context for one message, or None when the message carries no selection (not an annotation root). `project` is the sweep project (duck-typed: .manifest with .plans/.registry paths). Read-only."""
     selection = message.get("selection")
     if not selection:
         return None
@@ -348,13 +287,7 @@ def _component_context(project, message, selection) -> dict:
 
 
 def _component_present(entry, selection) -> bool:
-    """Component presence, as far as lib can know it: the
-    entry's main file, when it lives in the repo
-    (entry-dir source), is scanned for the component's
-    data-anchor id. An entry held by reference has no
-    file to scan — the entry's existence is all lib can
-    attest, and the drill-in's own render makes the
-    final call client-side."""
+    """Component presence, as far as lib can know it: the entry's main file, when it lives in the repo (entry-dir source), is scanned for the component's data-anchor id. An entry held by reference has no file to scan; the entry's existence is all lib can attest, and the drill-in's own render makes the final call client-side."""
     component_id = selection.get("component_id") or ""
     entry_dir = entry.get("entry_dir")
     main_file = entry.get("main_file")

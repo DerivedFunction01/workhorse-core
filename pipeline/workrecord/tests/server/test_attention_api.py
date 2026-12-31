@@ -1,29 +1,6 @@
-"""B3 gate tests: the folded attention API surface.
-
-server/attention_api serves the :8797 payload forms
-from the workbench attention store (lib/attention).
-Parity construction: one fixture state, built with the
-legacy writers over the attstore skeleton (production
-shapes, no live state file), is served two ways — the
-:8797 way (AttentionStateStore.load_state + the
-read-model builders, exactly as attention/server.py's
-routes call them) and the workbench way (the B1
-migration into a temp store + attention_api) — and the
-served payloads are diffed.
-
-One known delta, by B1 store design: catalog rows list
-in id order from the store (list_catalog ORDER BY id)
-where the file state lists them in seed order, so the
-registries diff canonicalizes the catalog arrays by
-their id field on both sides; every row's content and
-every other payload field diff exact.
-
-The proof runs in a fresh interpreter (a driver script,
-the test_feeds_document_cache form): the server package
-reads its config at import, so the fixture config must
-be installed before the import — a subprocess keeps
-this suite's in-process server tests untouched by the
-second config. Offline, isolated, temp-dir only.
+"""B3 gate tests: the folded attention API surface. server/attention_api serves the :8797 payload forms from the workbench attention store (lib/attention). Parity construction: one fixture state, built with the legacy writers over the attstore skeleton (production shapes, no live state file), is served two ways, the :8797 way (AttentionStateStore.load_state plus the read-model builders, exactly as attention/server.py's routes call them) and the workbench way (the B1 migration into a temp store plus attention_api), and the served payloads are diffed.
+One known delta, by B1 store design: catalog rows list in id order from the store (list_catalog ORDER BY id) where the file state lists them in seed order, so the registries diff canonicalizes the catalog arrays by their id field on both sides; every row's content and every other payload field diff exact.
+The proof runs in a fresh interpreter (a driver script, the test_feeds_document_cache form): the server package reads its config at import, so the fixture config must be installed before the import, and a subprocess keeps this suite's in-process server tests untouched by the second config. Offline, isolated, temp-dir only.
 """
 
 import json

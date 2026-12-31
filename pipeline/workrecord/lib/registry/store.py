@@ -1,9 +1,5 @@
-"""Registry store: connections, migration, transactions.
-
-One slice of lib/registry (see the package docstring):
-opening a registry DB (WAL + busy_timeout, PRAGMA
-user_version migration), the one-transaction context,
-and the row/history helpers every mutation builds on.
+"""Registry store: connections, migration, transactions. One slice of lib/registry (see the package docstring): opening a registry DB (WAL + busy_timeout, PRAGMA
+user_version migration), the one-transaction context, and the row/history helpers every mutation builds on.
 """
 
 import hashlib
@@ -33,15 +29,10 @@ def connect(db_path, *, busy_timeout_ms: int = 5000,
 
 
 def registry_state_token(db_path) -> str:
-    """A stat-shape hash of the store's files: the DB,
-    its WAL, and the generated export beside it. Consumers
-    that cache derivations over the registry key on this
-    token instead of statting the store's files
-    themselves — which files make up the store is this
-    module's private business. No registry (None) reads
-    as the empty token; files that do not exist yet are
-    skipped, and any write to any of the three moves
-    the token."""
+    """A stat-shape hash of the store's files: the DB, its WAL, and the generated export beside it. Consumers that cache derivations over the registry key on this
+    token instead of statting the store's files themselves - which files make up the store is this module's private business. No registry (None) reads as the empty
+    token; files that do not exist yet are skipped, and any write to any of the three moves the token.
+    """
     if db_path is None:
         return ""
     db_path = Path(db_path)

@@ -1,54 +1,7 @@
-"""Owner-attention armed rows for progress schedules.
-
-The staffing-absorption link (owner-attention plan,
-section Arming; commission from main): the harness
-already arms a
-todo's progress schedule at its `doing` transition —
-this module extends that same transition so the armed
-work item is also visible to owner-attention's
-supervision evaluator from the moment work starts.
-
-- `sync_todo` runs at the end of the harness's todo
-  writers (lib/writes/bundles.py — the one mutation path, so
-  the CLI and the server get it alike), beside the
-  scheduler-entry sync. Armed todo (a cadence in
-  `progress_check` — the declared opt-out writes no
-  row) → its row exists, rendered from its current
-  state. Disarmed, terminal, or archived → its row is
-  gone.
-- The row is one JSON file per armed work item in the
-  pipeline's own armed directory (beside this service;
-  runtime state, never tracked). Its evaluator
-  supervises armed rows; this module is only the
-  write/retire link.
-- `sync_all` reconciles the whole directory against
-  the swept armed set (it rides `wb progress
-  --sync-entries` beside the scheduler reconcile).
-
-Row shape (coordinated with the attention thread,
-which owns the registry build): handle, program,
-project, todo, title, bundle, cadence,
-cadence_minutes, armed_at, status, and a source stamp
-(writer + source class, the schedule entry's stamp
-form). `program` and `project` are the todo's
-project slug. `handle` is the work item's own handle —
-its todo id: harness todos record no posting lane, and
-the harness does not guess a lane from a project
-(several posting handles share one project).
-
-Location seam: the armed dir is the pipeline's own
-armed directory (this service's root), overridable by
-the WB_ATTENTION_ARMED_DIR env var. The temp-root
-leak guard mirrors the scheduler seam: a scratch
-(temp-root) project's sync never writes into the LIVE
-armed dir, and its rows carry the fixture source class
-wherever they do land. A sync failure NEVER fails the
-todo write it rides: the outcome rides the writer's
-result dict as `attention_row`. Writes ride the
-unified writer through the harness's one write seam
-(lib.util.write_text) — the row stages and renames
-over its target (contract 15); the cross-repo file
-drop this module used to perform is retired.
+"""Owner-attention armed rows for progress schedules. `sync_todo` runs at the end of the harness's todo writers (lib/writes/bundles.py, the one mutation path for CLI and server alike), beside the scheduler-entry sync: an armed todo (a cadence in `progress_check`; the opt-out writes no row) has a row rendered from
+its current state, and a disarmed, terminal, or archived todo has none. `sync_all` reconciles the directory against the swept armed set (riding `wb progress --sync-entries`). Each row is one JSON file per armed item in the pipeline's own armed directory (runtime state, never tracked), holding handle, program,
+project, todo, title, bundle, cadence, cadence_minutes, armed_at, status, and a source stamp (writer plus source class); program and project are the project slug, and handle is the todo id, because todos record no posting lane and none is guessed from a project. The dir is overridable by WB_ATTENTION_ARMED_DIR,
+and a scratch temp-root project's sync never writes into the live dir (its rows carry the fixture source class). A sync failure never fails the todo write: the outcome rides the result dict as `attention_row`. Writes go through lib.util.write_text, staging and renaming over the target.
 """
 
 import json
@@ -72,10 +25,9 @@ ROW_PREFIX = "wb-armed-"
 
 
 def armed_dir():
-    """The pipeline's own armed-rows dir. The env
-    override names the dir directly; it is created on
-    first write, since the armed dir is this link's own
-    runtime directory."""
+    """The pipeline's own armed-rows dir. The env override names the dir directly; it is created on first write, since the armed dir is this link's own runtime
+    directory.
+    """
     override = env.get("WB_ATTENTION_ARMED_DIR")
     if override:
         return Path(override)
@@ -98,18 +50,10 @@ def row_id(project_slug: str, todo_id: str) -> str:
 
 
 def _project_slug(root) -> str:
-    """The project's canonical slug: its manifest's
-    declared slug — the identity the sweep's Project
-    carries and sync_all keys its wanted set by. The
-    root's directory name is the fallback only, for a
-    root whose manifest cannot be read. The two must
-    never diverge in the rows this module writes: a row
-    keyed by the directory name while sync_all wants
-    the manifest slug reads as a ghost to the removal
-    leg, and the reconcile deletes the live row it just
-    wrote (the specimen root's case: directory
-    specimen-user-lifecycle, manifest slug
-    specimen-user)."""
+    """The project's canonical slug: its manifest's declared slug, the identity the sweep's Project carries and sync_all keys its wanted set by; the root's directory name is the fallback only,
+    for a root whose manifest cannot be read. The two must never diverge in the rows this module writes: a row keyed by the directory name while sync_all wants the manifest slug reads as a
+    ghost to the removal leg, and the reconcile deletes the live row it just wrote (for example, a root whose directory name differs from its manifest slug, such as a suffixed directory name).
+    """
     try:
         from ..discovery.manifest import load_manifest
         return load_manifest(root / "workbench.yaml").slug
@@ -119,11 +63,9 @@ def _project_slug(root) -> str:
 
 def render_row(project_slug: str, todo,
                source_class: str = "project") -> dict:
-    """One armed work item's registry row, as data.
-    The cadence is the todo's declared cadence — the
-    writers arm a doing todo at the 15-minute default
-    when it declares none, so an armed todo always
-    carries one."""
+    """One armed work item's registry row, as data. The cadence is the todo's declared cadence - the writers arm a doing todo at the 15-minute default when it declares
+    none, so an armed todo always carries one.
+    """
     cadence = todo.get("progress_check")
     delta = bundle_parser.parse_cadence(cadence)
     return {
@@ -169,11 +111,8 @@ def _sync_todo(plans_dir, todo) -> dict:
                 "reason": "project root not found"}
     if util_mod.under_temp_root(root) \
             and _dir_live(directory):
-        # The scheduler seam's leak, mirrored: a test
-        # run arms a fixture todo while the armed dir
-        # resolves to the LIVE directory (no seam set);
-        # the fixture's tempdir dies with the run and
-        # the row would supervise work that never was.
+        # The scheduler seam's leak, mirrored: a test run arms a fixture todo while the armed dir resolves to the LIVE directory (no seam set); the fixture's tempdir dies
+        # with the run and the row would supervise work that never was.
         return {"action": "skipped",
                 "reason": "scratch project, live armed dir"}
     slug = _project_slug(root)
@@ -196,11 +135,9 @@ def _sync_todo(plans_dir, todo) -> dict:
 
 
 def sync_todo(plans_dir, todo) -> dict:
-    """Bring one todo's attention row in line with its
-    post-write state. Never raises: the todo file is
-    the record of truth and the row is derived state,
-    so a sync failure rides the result, it never fails
-    the write."""
+    """Bring one todo's attention row in line with its post-write state. Never raises: the todo file is the record of truth and the row is derived state, so a sync
+    failure rides the result, it never fails the write.
+    """
     try:
         return _sync_todo(plans_dir, todo)
     except Exception as e:
@@ -208,11 +145,9 @@ def sync_todo(plans_dir, todo) -> dict:
 
 
 def sync_all(projects) -> dict:
-    """Reconcile the armed dir against the swept armed
-    set: write or refresh every armed todo's row and
-    delete every wb-armed row whose todo is gone,
-    terminal, disarmed, or archived. `projects` are
-    sweep project objects (slug + manifest.plans)."""
+    """Reconcile the armed dir against the swept armed set: write or refresh every armed todo's row and delete every wb-armed row whose todo is gone, terminal,
+    disarmed, or archived. `projects` are sweep project objects (slug + manifest.plans).
+    """
     directory = armed_dir()
     wanted = {}
     for project in projects:

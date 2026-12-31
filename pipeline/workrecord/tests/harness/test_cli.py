@@ -1,7 +1,6 @@
-"""Step 2 gate tests: the `wb` CLI walk — the full lifecycle
-from the CLI alone (subplan 09 Step 6 verify), for two
-fixture projects with no cross-talk; a canonical transition
-without --ruling is refused with a nonzero exit."""
+"""Step 2 gate tests: the `wb` CLI walk; the full lifecycle from
+the CLI alone (subplan 09 Step 6 verify), for two fixture projects with
+no cross-talk; a canonical transition without --ruling is refused with a nonzero exit."""
 
 import json
 import os

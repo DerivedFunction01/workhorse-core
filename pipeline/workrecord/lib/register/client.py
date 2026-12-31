@@ -1,14 +1,6 @@
-"""Work-register endpoint client (work-register plan
-§4 S2).
-
-The lane CLI and the scheduler-side consumers (the
-gap-overview register source, the hourly roll-up) talk
-to the register only through here: urllib over the
-workbench endpoint, on the attention client's form.
-The caller is attributed like the ops tokens: the
-REGISTER_CALLER env names it, a caller the CLI passes
-explicitly wins over the env, and an unattributed
-write is refused here before it is sent — the audit
+"""Work-register endpoint client (work-register plan §4 S2). The lane CLI and the scheduler-side consumers (the gap-overview register source, the hourly roll-up)
+talk to the register only through here: urllib over the workbench endpoint, on the attention client's form. The caller is attributed like the ops tokens: the
+REGISTER_CALLER env names it, a caller the CLI passes explicitly wins over the env, and an unattributed write is refused here before it is sent - the audit
 events carry the actor the caller claimed.
 """
 import json

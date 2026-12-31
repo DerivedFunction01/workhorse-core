@@ -1,8 +1,5 @@
-"""Raw byte-route read tests (byte-route plan, Step 1):
-entry_bytes serves an entry file's bytes verbatim with a
-guessed content type — the read behind GET /raw/... The
-guards are the entry reads' guards: containment, secret
-refusal before existence, and the payload bound."""
+"""Raw byte-route read tests (byte-route plan, Step 1): entry_bytes serves an entry file's bytes verbatim with a guessed content type, the read behind GET /raw/...
+The guards are the entry reads' guards: containment, secret refusal before existence, and the payload bound."""
 
 import tempfile
 import unittest

@@ -1,16 +1,7 @@
-"""Bundle + file-todo mutations (live-work-tracking
-spec §3.4): the ONE write path for bundles and todo
-files. The `wb` CLI calls these functions; the server
-will call the same ones — no second path, and file
-writes never happen anywhere else in lib/ for todos.
-
-Reads live in the plans parser family
-(lib/plans/bundles.py) — writers scan through it, so a
-write can never disagree with what the feeds will read.
-
-Front-matter is written in the §3.2 field order, with
-optional fields (feature / plan / plan_step / worktree)
-present only when set — present-or-omitted exactly.
+"""Bundle + file-todo mutations (live-work-tracking spec §3.4): the ONE write path for bundles and todo files. The `wb` CLI calls these functions; the server will
+call the same ones - no second path, and file writes never happen anywhere else in lib/ for todos. Reads live in the plans parser family (lib/plans/bundles.py)
+- writers scan through it, so a write can never disagree with what the feeds will read. Front-matter is written in the §3.2 field order, with optional fields
+(feature / plan / plan_step / worktree) present only when set - present-or-omitted exactly.
 """
 
 import re
@@ -72,17 +63,10 @@ from .todo_edit import (  # noqa: F401
 def import_db_todos(plans_dir, db_path, *,
                     bundle_slug: str = "project-zero-starter",
                     today: str = None) -> dict:
-    """Import a project's registry-DB todos into a
-    starter bundle of file todos, through the SAME
-    writer as `wb todo new` (create_bundle/create_todo
-    above — not a second path). DB rows are read only
-    (lib.registry.list_todos) and never altered. Titles
-    already present in the starter bundle are skipped,
-    so a re-run imports nothing twice. The file todo
-    keeps the DB row's id as its name when that id
-    satisfies the slug rule and is free in the project
-    (DB ids are caller-chosen slugs already); otherwise
-    the name derives from the title."""
+    """Import a project's registry-DB todos into a starter bundle of file todos, through the SAME writer as `wb todo new` (create_bundle/create_todo above - not a second path). DB rows are
+    read only (lib.registry.list_todos) and never altered. Titles already present in the starter bundle are skipped, so a re-run imports nothing twice. The file todo keeps the DB row's id
+    as its name when that id satisfies the slug rule and is free in the project (DB ids are caller-chosen slugs already); otherwise the name derives from the title.
+    """
     plans_dir = Path(plans_dir)
     db_todos = reg.list_todos(db_path)
     bundle_dir = find_bundle_dir(plans_dir, bundle_slug)

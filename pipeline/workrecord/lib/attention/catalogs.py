@@ -1,19 +1,6 @@
 """Attention catalogs: reference rows and programs.
-
-One slice of lib/attention: rules, status_codes, fields,
-wait_classes, templates, item_kinds, action_rules, and
-programs - all in the catalogs table keyed by
-(kind, id). Stored rows are operator data: put replaces
-one row, replace_catalog replaces one kind whole, and
-nothing here re-seeds over stored rows.
-
-This module is also the vocabulary's home for consumers
-that used to read the seed state out of the retired
-file store (the workbench feeds document's status
-vocabulary): `status_codes` serves the stored rows,
-falling back to the seed rows only when the store
-carries none — the seed file stays the provenance for a
-fresh store (census B1), never a live read path.
+One slice of lib/attention: rules, status_codes, fields, wait_classes, templates, item_kinds, action_rules, and programs, all in the catalogs table keyed by (kind, id). Stored rows are operator data: put replaces one row, replace_catalog replaces one kind whole, and nothing here re-seeds over stored rows.
+This module is also the vocabulary's home for consumers that used to read the seed state out of the retired file store (the workbench feeds document's status vocabulary): `status_codes` serves the stored rows, falling back to the seed rows only when the store carries none; the seed file stays the provenance for a fresh store (census B1), never a live read path.
 """
 import json
 from pathlib import Path
