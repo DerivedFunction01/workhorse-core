@@ -168,10 +168,10 @@ if (Test-Path -LiteralPath $Secrets) {
 Write-Host "running in-distro setup..."
 Invoke-Native "wsl.exe" @("-d", $Distro, "-u", "root", "--exec", "mkdir", "-p", "/tmp/venue-setup")
 Assert-Native "staging dir"
-# Payload staged from this script's folder, copied byte-exact through the
+# Payload staged from the distro folder (this script's parent), copied byte-exact through the
 # host mount by wsl.exe: no shell on either side re-encodes it.
 foreach ($f in @("setup-in-distro.sh")) {
-  $src = ConvertTo-WslPath (Join-Path $Here $f)
+  $src = ConvertTo-WslPath (Join-Path (Split-Path $Here -Parent) $f)
   Invoke-Native "wsl.exe" @("-d", $Distro, "-u", "root", "--exec", "cp", $src, "/tmp/venue-setup/$f")
   Assert-Native "staging $f"
 }
