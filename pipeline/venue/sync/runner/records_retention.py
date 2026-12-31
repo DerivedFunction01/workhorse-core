@@ -14,8 +14,8 @@ records are never assembled here.
 """
 
 import time
-from datetime import datetime, timezone
 
+from . import foundation
 from .records_shards import TERMINAL_STATES
 
 RETENTION_MAX_AGE_DAYS = 30
@@ -28,15 +28,9 @@ def _stamp_epoch(finished_at, started_at) -> "float | None":
     """A row's retention stamp as epoch seconds: its
     finish stamp, else its start stamp, else None."""
     for value in (finished_at, started_at):
-        if not value:
-            continue
-        try:
-            when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        except ValueError:
-            continue
-        if when.tzinfo is None:
-            when = when.replace(tzinfo=timezone.utc)
-        return when.timestamp()
+        epoch = foundation.epoch(value)
+        if epoch is not None:
+            return epoch
     return None
 
 

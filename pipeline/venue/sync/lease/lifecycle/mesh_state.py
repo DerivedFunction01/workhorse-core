@@ -9,15 +9,15 @@ import json
 import urllib.request
 from datetime import timezone
 
+from ..core import foundation
+
 _API_BASE = "https://api.tailscale.com/api/v2"
 _ON_MESH_WITHIN_S = 600
 
 
 def _parse_ts(value):
-    from datetime import datetime
-
     try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        parsed = foundation.parse_dt(str(value).replace("Z", "+00:00"))
     except (TypeError, ValueError):
         return None
     if parsed.tzinfo is None:

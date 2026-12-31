@@ -240,7 +240,7 @@ def _remote_part_hashes(session: str, names: list, mkdir_dir: str = "") -> dict:
             # Step 5 form): its staging parent must exist
             "for name in NAMES:\n"
             "    d = os.path.dirname(name)\n"
-            "    if d:\n"
+            "    if d:" "\n"
             "        os.makedirs(os.path.join(BASE, d), exist_ok=True)\n"
             "out = {}\n"
             "for name in NAMES:\n"

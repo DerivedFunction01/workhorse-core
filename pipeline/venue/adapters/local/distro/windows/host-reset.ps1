@@ -1,6 +1,6 @@
-# venue-reset.ps1 - the manual hard reset of the local venue: a full
+# host-reset.ps1 - the manual hard reset of the local venue: a full
 # power cut of the distro and a clean start, for the wedge no service
-# restart cures. The PowerShell form of venue-reset.sh, run entirely
+# restart cures. The PowerShell form of host-reset.sh, run entirely
 # from Windows: the terminate is issued to wsl.exe here, and the start
 # is venue-up.ps1 beside this script. The keeper carries the automatic
 # form (it terminates and restarts the distro itself when a door
