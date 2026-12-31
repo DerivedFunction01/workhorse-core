@@ -371,6 +371,15 @@ def adopt_orphan(colab, repo: Path, session: str, deadline=None, hours: float | 
     if entry is None:
         return {"action": "adopt-absent", "session": session}
     census = orphans.derive_orphan(repo, entry, evidence_session=evidence_session)
+    if not census.get("shape_evidenced") and not census.get("shape") and shape is None:
+        # Server-evidence tier: a tree with none of the session's
+        # local evidence derives nothing, so the server's own
+        # assignments record prices the shape before ambiguity.
+        server = orphans.server_assignment_shape(repo, entry)
+        if server and server.get("shape"):
+            census = {**census, "shape": server["shape"], "shape_spec": server.get("shape_spec"), "shape_evidenced": True}
+        elif server and server.get("shape_class") and not entry.get("shape_class"):
+            census = orphans.derive_orphan(repo, {**entry, "shape_class": server["shape_class"]}, evidence_session=evidence_session)
     evidenced_deadline = orphans._dt_or_none(census.get("derived_deadline"))
 
     # Shape resolution (owner ruling on the plan's open

@@ -240,6 +240,49 @@ def derive_orphan(repo: Path, live_entry: dict, evidence_session: str | None = N
     }
 
 
+def server_assignment_shape(repo: Path, entry: dict) -> dict | None:
+    """The server's shape evidence for one live entry: the
+    assignments read matched on its endpoint, composed into a
+    catalog shape or the class alone; None when unreadable."""
+    session = entry.get("session")
+    endpoints = [entry.get("endpoint"), sessions.session_endpoint(session)]
+    binding = foundation.load_json(sessions.local_sessions_path(), {})
+    if isinstance(binding, dict) and isinstance(binding.get(session), dict):
+        endpoints.append(binding[session].get("endpoint"))
+    endpoints = [e for e in endpoints if e]
+    if not endpoints:
+        return None
+    rows = sessions.assignments_list(timeout=45)
+    if not rows:
+        return None
+    row = next((r for r in rows if any(sessions.endpoints_match(r.get("endpoint"), e) for e in endpoints)), None)
+    if row is None:
+        return None
+    cls = row.get("shape_class")
+    if cls not in ("high_ram", "standard"):
+        return None
+    high_mem = cls == "high_ram"
+    acc = str(row.get("accelerator") or "").strip()
+    if acc and acc.upper() not in ("NONE", "CPU"):
+        entries = catalog.catalog_shapes(repo)
+        gpu = next((e.get("gpu") for e in entries.values() if e.get("gpu") and e["gpu"].lower() == acc.lower()), None)
+        tpu = None
+        if gpu is None:
+            tpu = next((e.get("tpu") for e in entries.values() if e.get("tpu") and e["tpu"].lower() == acc.lower()), None)
+        if gpu is None and tpu is None:
+            return {"shape_class": cls}
+        spec = {"gpu": gpu, "tpu": tpu, "high_mem": high_mem}
+        shape_id = catalog.shape_id_for(gpu, tpu, high_mem)
+        if shape_id not in entries:
+            return {"shape_class": cls}
+        return {"shape": shape_id, "shape_spec": spec}
+    spec = {"gpu": None, "tpu": None, "high_mem": high_mem}
+    shape_id = catalog.shape_id_for(None, None, high_mem)
+    if shape_id not in catalog.catalog_shapes(repo):
+        return {"shape_class": cls}
+    return {"shape": shape_id, "shape_spec": spec}
+
+
 # --- Nameless assignments: the endpoint-keyed census ----------------------------
 #
 # Local why: an assignment whose name is lost server-side is
