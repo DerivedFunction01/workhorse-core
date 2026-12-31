@@ -18,7 +18,10 @@ $Here = $PSScriptRoot
 $Distro = if ($env:VENUE_DISTRO) { $env:VENUE_DISTRO } else { "venue-ubuntu" }
 $InstallDir = if ($env:VENUE_INSTALL_DIR) { $env:VENUE_INSTALL_DIR } else { Join-Path $env:USERPROFILE "venue-distro" }
 $ControlDir = if ($env:VENUE_CONTROL_DIR) { $env:VENUE_CONTROL_DIR } else { Join-Path $InstallDir "control" }
-$Stamp = Join-Path $ControlDir "health.json"
+$StampPath = Join-Path $ControlDir "health.json"
+# Named apart from the $stamp objects the acts read: PowerShell
+# variables are case-insensitive, and a $stamp assignment would
+# silently replace this path for every later read.
 $Pwsh = (Get-Process -Id $PID).Path
 $script:Failed = 0
 $script:Log = @()
@@ -36,7 +39,7 @@ function Read-Stamp {
   # never surfaces as an absent or empty stamp.
   for ($i = 0; $i -lt 5; $i++) {
     try {
-      $raw = [System.IO.File]::ReadAllText($Stamp)
+      $raw = [System.IO.File]::ReadAllText($StampPath)
       if ($raw.Trim() -ne "") { return $raw | ConvertFrom-Json }
     } catch { }
     Start-Sleep -Milliseconds 400
