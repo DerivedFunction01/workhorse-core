@@ -75,11 +75,20 @@ def cmd_todo_file_set(args):
         progress=args.progress,
         no_progress=args.no_progress,
         worktree=args.worktree)
-    _print({k: result[k] for k in
-            ("id", "title", "status", "worktree", "updated",
-             "progress_check", "progress_armed",
-             "progress_entry", "attention_row",
-             "bundle", "file")})
+    shown = {k: result[k] for k in
+             ("id", "title", "status", "worktree", "updated",
+              "progress_check", "progress_armed",
+              "progress_entry", "attention_row",
+              "bundle", "file")}
+    if args.land_commit is not None \
+            or args.land_target is not None:
+        stamped = bundle_mod.set_todo_fields(
+            ctx.plans_dir, args.id,
+            land_commit=args.land_commit,
+            land_target=args.land_target)
+        shown["land_commit"] = stamped.get("land_commit")
+        shown["land_target"] = stamped.get("land_target")
+    _print(shown)
     return 0
 
 

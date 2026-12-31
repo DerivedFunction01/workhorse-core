@@ -133,12 +133,17 @@ def todo_action(project, body: dict) -> dict:
                 raise ApiError(400, "set-fields needs a "
                                     "todo id")
             if body.get("title") is None \
-                    and body.get("notes") is None:
+                    and body.get("notes") is None \
+                    and body.get("land_commit") is None \
+                    and body.get("land_target") is None:
                 raise ApiError(400, "set-fields needs a "
-                                    "title or notes")
+                                    "title, notes, or "
+                                    "landing field")
             todo = bundle_mod.set_todo_fields(
                 m.plans, body["id"], title=body.get("title"),
-                notes=body.get("notes"))
+                notes=body.get("notes"),
+                land_commit=body.get("land_commit"),
+                land_target=body.get("land_target"))
         elif verb == "create":
             if not body.get("bundle") \
                     or not body.get("title"):

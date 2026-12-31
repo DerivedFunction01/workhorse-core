@@ -3,6 +3,7 @@ planting — split from bundles.py along the edit seam;
 lib.writes.bundles re-exports this surface.
 """
 
+import subprocess
 from pathlib import Path
 
 from ..plans import bundles as bundle_parser
@@ -183,10 +184,62 @@ def set_todo_status(plans_dir, todo_id, status, *,
 _CHECKPOINT_LINE = "progress-checkpoint: "
 
 
+# ----------------------------------------------------------------
+# Landing stamps (read by the sweep's unlanded leg)
+# ----------------------------------------------------------------
+
+# The front-matter keys a landing seat stamps in the
+# landing act: the commit the todo's work landed as,
+# and the ref it landed on (absent reads as origin/main
+# at the consumer). The surgical editors ride these
+# lines verbatim like any other; set_todo_fields is the
+# one writer that creates or replaces them, and it
+# validates at write time — the sha must resolve to a
+# commit in the bundle's repo and the target to a ref
+# there — so a stamp naming nothing real is refused
+# here, never discovered by the sweep.
+LAND_FIELDS = ("land-commit", "land-target")
+
+
+def _git_out(plans_dir, *args):
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(plans_dir), *args],
+            capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    return out.stdout.strip()
+
+
+def _validate_land_commit(plans_dir, value):
+    value = str(value or "").strip()
+    sha = _git_out(plans_dir, "rev-parse", "--verify",
+                   f"{value}^{{commit}}") if value else None
+    if not sha:
+        raise BundleError(
+            f"land-commit {value!r} does not resolve to "
+            f"a commit in this repo")
+    return sha
+
+
+def _validate_land_target(plans_dir, value):
+    value = str(value or "").strip()
+    if not value or _git_out(
+            plans_dir, "rev-parse", "--verify",
+            f"{value}^{{commit}}") is None:
+        raise BundleError(
+            f"land-target {value!r} does not resolve to "
+            f"a ref in this repo")
+    return value
+
+
 def set_todo_fields(plans_dir, todo_id, *, title=None,
-                    notes=None, today: str = None,
+                    notes=None, land_commit=None,
+                    land_target=None, today: str = None,
                     actor: str = None) -> dict:
-    """Edit one todo's title and/or notes (the viewer's title+notes save). Surgical, in set_todo_status's style: the title front-matter line is replaced in place, every other front-matter line rides verbatim, and `updated:` is
+    """Edit one todo's title and/or notes (the viewer's title+notes save), or stamp its landing fields (land-commit / land-target, validated against the bundle's repo at write time). Surgical, in set_todo_status's style: the title front-matter line is replaced in place, every other front-matter line rides verbatim, and `updated:` is
     stamped. The notes are the body's non-checkpoint lines: checkpoint lines (`progress-checkpoint: ...`) are record lines, not notes, and are preserved verbatim after the new notes - the feed projection splits them back out. The
     transitions block (timing-ledger Step 2) is a record of the same kind: its lines are preserved verbatim on the same terms, and this edit appends its own transition through the one helper, in this same write.
     """
@@ -206,6 +259,12 @@ def set_todo_fields(plans_dir, todo_id, *, title=None,
         if not str(title).strip():
             raise BundleError("title must not be empty")
         title = str(title).strip()
+    if land_commit is not None:
+        land_commit = _validate_land_commit(
+            plans_dir, land_commit)
+    if land_target is not None:
+        land_target = _validate_land_target(
+            plans_dir, land_target)
     today = today or _today()
     new_lines = []
     seen = set()
@@ -215,6 +274,14 @@ def set_todo_fields(plans_dir, todo_id, *, title=None,
         if key == "title" and title is not None:
             new_lines.append(f"title: {title}")
             seen.add("title")
+        elif key == "land-commit" \
+                and land_commit is not None:
+            new_lines.append(f"land-commit: {land_commit}")
+            seen.add("land-commit")
+        elif key == "land-target" \
+                and land_target is not None:
+            new_lines.append(f"land-target: {land_target}")
+            seen.add("land-target")
         elif key == "updated":
             new_lines.append(f"updated: {today}")
             seen.add("updated")
@@ -222,6 +289,12 @@ def set_todo_fields(plans_dir, todo_id, *, title=None,
             new_lines.append(line)
     if title is not None and "title" not in seen:
         new_lines.append(f"title: {title}")
+    if land_commit is not None \
+            and "land-commit" not in seen:
+        new_lines.append(f"land-commit: {land_commit}")
+    if land_target is not None \
+            and "land-target" not in seen:
+        new_lines.append(f"land-target: {land_target}")
     if "updated" not in seen:
         new_lines.append(f"updated: {today}")
     if notes is not None:
@@ -240,6 +313,10 @@ def set_todo_fields(plans_dir, todo_id, *, title=None,
         old_value, new_value = fields.get("title"), title
     if notes is not None:
         changed.append("notes")
+    if land_commit is not None:
+        changed.append("land-commit")
+    if land_target is not None:
+        changed.append("land-target")
     body = append_transition(
         body, verb="set-fields", actor=actor,
         field="+".join(changed) if changed else "fields",

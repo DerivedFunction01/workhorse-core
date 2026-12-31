@@ -308,6 +308,19 @@ def build_parser():
                          "the move's transition line "
                          "(timing ledger — the activation "
                          "move names it)")
+    st.add_argument("--land-commit",
+                    help="stamp the todo's land-commit "
+                         "field with this commit: the "
+                         "landing act's stamp, validated "
+                         "against the bundle's repo at "
+                         "write time (the sweep's "
+                         "unlanded leg reads it)")
+    st.add_argument("--land-target",
+                    help="stamp the todo's land-target "
+                         "field with this ref (default "
+                         "at the reader: origin/main); "
+                         "must resolve in the bundle's "
+                         "repo")
     st.set_defaults(fn=cmd_todo_file_set)
 
     lt = tsub.add_parser("list")

@@ -269,6 +269,8 @@ def parse_todo(text: str, *, path: str = "") -> dict:
         "plan": fields.get("plan") or None,
         "plan_step": plan_step,
         "worktree": fields.get("worktree") or None,
+        "land_commit": fields.get("land-commit") or None,
+        "land_target": fields.get("land-target") or None,
         "est": fields.get("est") or None,
         "fanout_position":
             fields.get("fanout_position") or None,
@@ -293,7 +295,8 @@ def _parse_todo_path(todo_path: Path, rel: str) -> dict:
             "id": None, "id_form": None, "legacy_id": None,
             "title": None, "status": None,
             "feature": None, "plan": None, "plan_step": None,
-            "worktree": None, "est": None,
+            "worktree": None, "land_commit": None,
+            "land_target": None, "est": None,
             "fanout_position": None,
             "progress_check": None, "progress_armed": None,
             "created": None,
