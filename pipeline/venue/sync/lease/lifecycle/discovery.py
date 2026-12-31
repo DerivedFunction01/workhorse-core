@@ -162,16 +162,6 @@ def match_device(devices, node_name, tag=None):
     return None
 
 
-def _match_by_address(devices, address):
-    """The device record carrying one address — the
-    pre-migration bridge: a target with no planted node
-    name is found by the address it stands on today."""
-    for device in devices or []:
-        if address in (device.get("addresses") or []):
-            return device
-    return None
-
-
 def device_state(device, now_dt):
     """A matched record's connected face: "fresh" when
     seen within the mesh bound, "stale" when older —
@@ -211,25 +201,11 @@ def _node_address(device, target):
     return fallback
 
 
-def configured_dest(target):
-    """The standing configured destination, parsed: the
-    pre-migration bridge and the fallback while the
-    field stands (step 5 deletes it)."""
-    dest = target.get("fwd_dest") if isinstance(target, dict) else None
-    if isinstance(dest, list) and len(dest) == 2 and dest[0]:
-        try:
-            return str(dest[0]), int(dest[1])
-        except (TypeError, ValueError):
-            return None
-    return None
-
-
 def _dest_port(target):
     """The destination port a resolution carries: the
-    standing field's port while it stands, else the
-    node's SSH port (the funnel backend's form)."""
-    dest = configured_dest(target)
-    return dest[1] if dest is not None else 22
+    node's SSH port. The target's own port field is the
+    forwarder's local listen port, never this."""
+    return 22
 
 
 # --- the discovery cache ----------------------------------------------
@@ -351,10 +327,6 @@ def resolve(target_id, target, now_dt=None, fetch=None,
     if node_name:
         device = match_device(devices, node_name, target.get("tag"))
     if device is None:
-        bridge = configured_dest(target)
-        if bridge is not None:
-            device = _match_by_address(devices, bridge[0])
-    if device is None:
         return {"state": "absent", "address": None, "port": None,
                 "name": node_name, "created": None,
                 "resolved_at": now.isoformat(), "device_id": None,
@@ -376,13 +348,13 @@ def resolve(target_id, target, now_dt=None, fetch=None,
 
 def dest_for(target, target_id=None, repo=None, cache_dir=None,
              fetch=None, now_dt=None):
-    """The CONNECT destination for one target: a migrated
-    target resolves or returns None (no silent fallback);
-    an unmigrated target keeps its configured destination."""
+    """The CONNECT destination for one target: the
+    discovery resolution for its node, or None — a
+    target resolves or stands unresolved."""
     if not isinstance(target, dict):
         return None
     if not target.get("node_name"):
-        return configured_dest(target)
+        return None
     res = resolve(target_id or target.get("session") or "local",
                   target, now_dt=now_dt, fetch=fetch,
                   repo=repo, cache_dir=cache_dir)

@@ -8,7 +8,20 @@ import stat
 import threading
 from pathlib import Path
 
+import pytest
+
 from unit_harness import lease, repo  # noqa: F401
+
+
+@pytest.fixture(autouse=True)
+def _dest_stub(monkeypatch):
+    """The refresh specimens price candidates against a
+    fixture destination carried on the target; discovery
+    resolution is the discovery suite's subject, stubbed
+    here at the local_venue seam."""
+    monkeypatch.setattr(
+        lease.local_venue, "_dest_for",
+        lambda target: target.get("_dest"))
 
 CAND = "http://new:new@proxy.invalid"
 STALE = "http://old:old@proxy.invalid"
@@ -21,13 +34,13 @@ def _fwd_target(pin):
         "user": "agent",
         "start": ["/bin/true"],
         "fwd_pin": str(pin),
-        "fwd_dest": ["10.0.0.9", 22],
+        "_dest": ("10.0.0.9", 22),
     }
 
 
 def _tailnet_target(pin):
     target = _fwd_target(pin)
-    target["fwd_dest"] = ["198.51.100.9", 22]
+    target["_dest"] = ("198.51.100.9", 22)
     target["overlay_network"] = "198.51.100.0/24"
     return target
 

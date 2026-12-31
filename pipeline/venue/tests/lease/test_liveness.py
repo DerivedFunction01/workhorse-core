@@ -425,7 +425,7 @@ def _fwd_state(**over):
 
 def _fwd_fx(tmp_path, state):
     """A local record whose target is a forwarder — the lease
-    config names fwd_pin/fwd_dest — with the forwarder's
+    config names fwd_pin — with the forwarder's
     """
     fx = Fixture(tmp_path)
     fx.record(venue="local", host=None, shape="local", last_pulse_result="failed")
@@ -437,7 +437,7 @@ def _fwd_fx(tmp_path, state):
     (cfg_dir / "lease.json").write_text(json.dumps({
         "venue_targets": {"local": {
             "host": "127.0.0.1", "port": 2222, "user": "agent", "session": SESSION,
-            "fwd_pin": str(pin), "fwd_dest": ["10.0.0.9", 22],
+            "fwd_pin": str(pin),
         }},
         "venue_shapes": {"local": [{"id": "local", "label": "Local machine"}]},
     }))

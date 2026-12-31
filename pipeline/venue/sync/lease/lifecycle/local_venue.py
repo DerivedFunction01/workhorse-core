@@ -118,11 +118,10 @@ def _fwd_pin_path(target: dict) -> Path | None:
     return Path(pin) if isinstance(pin, str) and pin else None
 
 
-def _fwd_dest(target: dict) -> tuple[str, int] | None:
+def _dest_for(target: dict) -> tuple[str, int] | None:
     """The forwarder's CONNECT destination for a target:
     the discovery resolver's current address for the
-    target's node (discovery.dest_for) — a migrated
-    """
+    target's node (discovery.dest_for), or None."""
     return discovery.dest_for(target)
 
 
@@ -220,7 +219,7 @@ def refresh_pin(target: dict, env: dict | None = None, peer_dests: tuple = ()) -
     The candidate is first rewritten onto the target's route
     """
     pin = _fwd_pin_path(target)
-    dest = _fwd_dest(target)
+    dest = _dest_for(target)
     if pin is None or dest is None:
         return False
     offered = (env_home.mapping() if env is None else env).get("HTTPS_PROXY", "")
@@ -302,7 +301,7 @@ def ensure_transport(target: dict | None) -> bool:
     """
     if not target:
         return False
-    fwd = _fwd_pin_path(target) is not None and _fwd_dest(target) is not None
+    fwd = _fwd_pin_path(target) is not None and _dest_for(target) is not None
     managed = target.get("host") in _LOOPBACK_HOSTS
     if fwd:
         # Restock first, from this process's own credential:
@@ -436,7 +435,7 @@ def _mesh_face(repo: Path, tid: str | None, target: dict, now: datetime) -> dict
         if isinstance(entry, dict):
             last_seen = entry.get("last_seen")
         return {"state": state, "last_seen": last_seen}
-    dest = _fwd_dest(target)
+    dest = _dest_for(target)
     tailnet_ip = dest[0] if dest else None
     if not tailnet_ip:
         host = target.get("host")

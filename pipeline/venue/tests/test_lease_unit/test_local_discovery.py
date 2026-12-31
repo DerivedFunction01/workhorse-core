@@ -80,11 +80,10 @@ def test_name_only_matching_before_migration(repo):
     assert res["address"] == "100.64.0.9"
 
 
-def test_unmigrated_target_keeps_the_configured_dest(repo):
+def test_target_without_a_node_name_resolves_nothing(repo):
     d = _discovery()
-    target = {"host": "127.0.0.1", "user": "agent",
-              "fwd_dest": ["100.64.0.9", 22]}
-    assert d.dest_for(target) == ("100.64.0.9", 22)
+    target = {"host": "127.0.0.1", "user": "agent"}
+    assert d.dest_for(target) is None
 
 
 def test_resolution_writes_the_cache_and_serves_it(repo):
@@ -226,23 +225,21 @@ def test_mesh_face_for_a_migrated_target(repo, monkeypatch):
     assert face["state"] == "off-mesh"
 
 
-def test_fwd_dest_for_a_migrated_target_resolves(repo, monkeypatch):
+def test_dest_for_a_migrated_target_resolves(repo, monkeypatch):
     lv = lease.local_venue
     d = _discovery()
     monkeypatch.setattr(
         d, "device_list", lambda fetch=None: [_device(ip="100.64.0.9")])
-    assert lv._fwd_dest(_migrated()) == ("100.64.0.9", 22)
+    assert lv._dest_for(_migrated()) == ("100.64.0.9", 22)
     monkeypatch.setattr(d, "device_list", lambda fetch=None: [])
     d.invalidate("venue-node", repo=None)
-    assert lv._fwd_dest(_migrated()) is None
+    assert lv._dest_for(_migrated()) is None
 
 
-def test_route_check_defect_face(repo, monkeypatch):
+def test_route_check_discovery_face(repo, monkeypatch):
     from module_loader import load_module
 
     rc = load_module("route_check_spec", CHECKOUT / "var" / "route-check.py")
-    assert rc.hand_set_dest({"fwd_dest": ["100.64.0.9", 22]}) is True
-    assert rc.hand_set_dest({"node_name": "venue-node"}) is False
     assert rc.discovery_face("venue-node", {"node_name": None}) is None
     d = _discovery()
     monkeypatch.setattr(d, "cache_read", lambda *a, **k: None)

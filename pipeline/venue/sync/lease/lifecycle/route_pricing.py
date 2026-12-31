@@ -64,7 +64,7 @@ def _priced_credential(local_venue, target, env):
     caller's offered credential rewritten onto the
     """
     offered = (env_home.mapping() if env is None else env).get("HTTPS_PROXY", "")
-    dest = local_venue._fwd_dest(target)
+    dest = local_venue._dest_for(target)
     if offered and dest is not None:
         candidate = local_venue._route_candidate(
             offered, dest, target.get("overlay_network"))
@@ -82,7 +82,7 @@ def classify_route(target, peer_dests=(), env=None):
     """
     from . import local_venue
 
-    dest = local_venue._fwd_dest(target)
+    dest = local_venue._dest_for(target)
     if dest is None:
         return "unknown"
     if local_venue._tunnel_banner_ok(target):
