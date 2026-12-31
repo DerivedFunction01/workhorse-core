@@ -13,6 +13,23 @@ set -euo pipefail
 DISTRO="${VENUE_DISTRO:-venue-ubuntu}"
 REINSTALL="${VENUE_REINSTALL:-0}"
 INSTALL_DIR="${VENUE_INSTALL_DIR:-$HOME/venue-distro}"
+# INSTALL_DIR names a host location. Under WSL bash a Windows-form
+# string is a relative literal path here, so convert it once, at
+# the top, to the form every consumer below can read.
+case "$(uname -r)" in
+  *[Mm]icrosoft*|*WSL*)
+    case "$INSTALL_DIR" in
+      [A-Za-z]:\\*|[A-Za-z]:/*)
+        INSTALL_DIR="$(wslpath -u "$INSTALL_DIR")"
+        ;;
+      /*) ;;
+      *)
+        echo "refusing: VENUE_INSTALL_DIR '$INSTALL_DIR' is a relative path from WSL bash; use the drive-letter form" >&2
+        exit 2
+        ;;
+    esac
+    ;;
+esac
 VHD_CAP="${VENUE_VHD_CAP_GB:-64G}"
 IMAGE_URL="${VENUE_IMAGE_URL:-https://cloud-images.ubuntu.com/wsl/releases/24.04/current/ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
