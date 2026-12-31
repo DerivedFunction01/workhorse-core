@@ -560,6 +560,10 @@
    "bytes": 272,
    "lines": 6
   },
+  "pipeline/gate/tests/fixtures/denylist/denylist-boundary.txt": {
+   "bytes": 13,
+   "lines": 1
+  },
   "pipeline/gate/tests/fixtures/denylist/denylist.txt": {
    "bytes": 387,
    "lines": 8
@@ -694,7 +698,7 @@
   }
  },
  "kind": "fixture-population-budget",
- "reason": "Venue suite harness cure (8c9b9124b7): the two venue fixture modules record their grown faces \u2014 env_fixtures.py plants the dummy venue ssh wiring pair and the VENUE_CALLER claim the dispatch harness now requires, and repo_fixture.py plants the repos registry with per-caller results defaults (write_results_registry, its bare origin now born through testsupport's home verb); this manifest update records that deliberate growth. Perf-shapes scanner fixtures (this change): four specimen files under pipeline/gate/tests/fixtures/perfshapes/ \u2014 one convicted and one clean specimen per language form for the repoperfshapes leg's tests; their recorded faces are their authored sizes.",
+ "reason": "Venue suite harness cure (8c9b9124b7): the two venue fixture modules record their grown faces \u2014 env_fixtures.py plants the dummy venue ssh wiring pair and the VENUE_CALLER claim the dispatch harness now requires, and repo_fixture.py plants the repos registry with per-caller results defaults (write_results_registry, its bare origin now born through testsupport's home verb); this manifest update records that deliberate growth. Perf-shapes scanner fixtures (this change): four specimen files under pipeline/gate/tests/fixtures/perfshapes/ \u2014 one convicted and one clean specimen per language form for the repoperfshapes leg's tests; their recorded faces are their authored sizes. Denylist boundary-class specimens (this change): one provisioned-list fixture under pipeline/gate/tests/fixtures/denylist/ — the boundary-marked list the portability leg\u2019s boundary test provisions from; its recorded face is its authored size.",
  "roots": [
   "contracts/persona/persona.json",
   "contracts/fixtures",
