@@ -13,6 +13,7 @@ may touch it. These pins drive sweep.py against a stub
 foundation rooted in a tmp dir, test_claims' loader shape.
 """
 
+import importlib.util
 import json
 import os
 import subprocess as sp
@@ -95,6 +96,14 @@ def load_sweep(runs: Path, var: Path, live: set):
     foundation.json_object_from_output = _json_object_from_output
     foundation.colab = None
     foundation.lease = _Lease(live)
+    # claims.py imports env from the foundation since the
+    # decomposition; the stub plants the real env module.
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     sys.modules["runner_sweep_unit.foundation"] = foundation
     load_module("runner_sweep_unit.records", REPO / "sync" / "runner" / "records.py", register=True)
     load_module("runner_sweep_unit.claims", REPO / "sync" / "runner" / "claims.py", register=True)

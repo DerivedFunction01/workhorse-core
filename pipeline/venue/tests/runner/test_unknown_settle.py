@@ -12,6 +12,7 @@ extends once with a stamped new deadline, and the second
 deadline dead-letters — no record waits a third window.
 """
 
+import importlib.util
 import sys
 import types
 from datetime import datetime, timezone
@@ -56,6 +57,14 @@ def _load(tmp_path):
     sys.modules["runner_us_unit.foundation"] = foundation
     outcome = types.ModuleType("runner_us_unit.outcome")
     outcome.classify_outcome = lambda rec: None
+    # records_face imports TERMINAL_STATES from outcome since
+    # the decomposition; the stub carries the real constant.
+    _outcome_spec = importlib.util.spec_from_file_location(
+        "runner_us_outcome_real", str(REPO / "sync" / "runner" / "outcome.py")
+    )
+    _outcome_real = importlib.util.module_from_spec(_outcome_spec)
+    _outcome_spec.loader.exec_module(_outcome_real)
+    outcome.TERMINAL_STATES = _outcome_real.TERMINAL_STATES
     sys.modules["runner_us_unit.outcome"] = outcome
     records = load_module(
         "runner_us_unit.records", REPO / "sync" / "runner" / "records.py", register=True

@@ -22,11 +22,9 @@ The specimens:
   evidence string each raise before any write.
 """
 
-import json
-
 import pytest
 
-from results_branch_support import load_pkg
+from results_branch_support import load_pkg, read_rec
 
 STARTED = "2026-12-12T00:00:00+00:00"
 FINISHED = "2026-12-12T01:00:00+00:00"
@@ -50,7 +48,9 @@ def _failed_record(tmp_path, mods):
 
 
 def _standing(tmp_path):
-    return json.loads((tmp_path / "runs" / "corr-run.json").read_text())
+    # The record stands in the run-record store; the per-run
+    # JSON tree this read addressed retired at the cutover.
+    return read_rec(tmp_path, "corr-run")
 
 
 def test_correction_lands_with_its_evidence_on_the_face(tmp_path):
