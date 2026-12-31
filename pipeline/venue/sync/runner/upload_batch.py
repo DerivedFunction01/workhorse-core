@@ -6,6 +6,7 @@ The fork, decided on the tree's evidence: the plain
 """
 
 import hashlib
+import json
 import sys
 import os
 import subprocess
@@ -20,33 +21,25 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+SLOT_PROBE_RUNNER = REPO / "sync" / "runner" / "remote" / "slot_probe.py"
+
+
 def read_slots(session, tag, phase, slots, heartbeat=None):
     """One probe exec reading every named slot's size
     and SHA-256 — the verify probe's model pointed at
     the window's leg list instead of one slot. Returns
+    the readings dict, or None on any channel failure.
+    The exec rides the checked-in parameterized probe
+    runner (venue-refresh Step 12): the slot list rides
+    --env, never a generated script under var/.
     """
-    script = REPO / "var" / f"upload-probe-{tag}-batch-{phase}.py"
-    script.parent.mkdir(parents=True, exist_ok=True)
-    script.write_text(
-        "import hashlib, json, os\n"
-        f"SLOTS = {list(slots)!r}\n"
-        "out = {}\n"
-        "for p in SLOTS:\n"
-        "    if os.path.exists(p):\n"
-        "        h = hashlib.sha256()\n"
-        "        with open(p, 'rb') as fh:\n"
-        "            while c := fh.read(1024 * 1024):\n"
-        "                h.update(c)\n"
-        "        out[p] = {'size': os.path.getsize(p), 'sha256': h.hexdigest()}\n"
-        "    else:\n"
-        "        out[p] = {'size': None, 'sha256': None}\n"
-        "print(json.dumps(out))\n"
-    )
     if heartbeat is not None:
         heartbeat()
     timeout = int(env.get("VENUE_RUN_PROBE_TIMEOUT_S", "300"))
     try:
-        r = colab("exec", "-s", session, "--timeout", "120", "-f", str(script), timeout=timeout)
+        r = colab("exec", "-s", session, "--timeout", "120",
+                  "--env", f"VENUE_SLOTS={json.dumps(list(slots))}",
+                  "-f", str(SLOT_PROBE_RUNNER), timeout=timeout)
     except subprocess.TimeoutExpired:
         return None
     if r.returncode != 0:
@@ -144,7 +137,7 @@ class WindowBatch:
                         first_error = _verify_error(leg["dest_name"], reading, leg["size"], leg["sha"])
             return first_error
         for leg in self._pending:
-            outcome, error, detail = probe_slot(self.session, leg["probe"], leg["dest_name"], leg["size"], leg["sha"], leg["window_started"], leg["budget_s"], beat)
+            outcome, error, detail = probe_slot(self.session, leg["probe"], leg["dest_name"], leg["size"], leg["sha"], leg["window_started"], leg["budget_s"], beat, slot=leg["slot"])
             if outcome == "match":
                 lease.append_launch_outcome(REPO, self.session, "probe", True, leg["dest_name"])
                 continue

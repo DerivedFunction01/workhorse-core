@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 from ..core import foundation, callers, records
+from . import cli_lifecycle
 import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "env.py"))
@@ -47,9 +48,6 @@ def generate_session_name(repo: Path, colab=None) -> str:
     return records.naming.generate_name(_taken_session_names(repo, colab))
 
 
-_SESSION_READ_ATTEMPTS = 3
-_SESSION_READ_BACKOFF_S = (2, 5)
-
 # The reap pass runs on the hook's fixed budget (420 s) and repeats
 # every couple of minutes, so its classifications take a smaller
 # read budget than the interactive paths: a stall classifies
@@ -58,41 +56,27 @@ _REAP_READ_TIMEOUT_S = 45
 
 
 def _read_sessions_text(colab, diag: dict | None = None, attempts: int | None = None, timeout: int = 120) -> str | None:
-    """One retried raw sessions listing: the listing text on
-    success, None when every attempt failed (an exception, an
-    empty answer) or the CLI's auth prompt answered instead. The
-    """
-    last_error = "no-attempt"
-    tries = attempts if attempts is not None else _SESSION_READ_ATTEMPTS
-    for attempt in range(tries):
-        if attempt:
-            time.sleep(_SESSION_READ_BACKOFF_S[min(attempt - 1, len(_SESSION_READ_BACKOFF_S) - 1)])
-        damaged_entry = binding_damaged()
-        try:
-            out = colab("sessions", timeout=timeout).stdout
-        except Exception as exc:  # noqa: BLE001
-            last_error = f"{type(exc).__name__}: {exc}"[:120] if str(exc) else type(exc).__name__
-            continue
-        if damaged_entry:
-            # The store was damaged when this attempt dialed:
-            # whatever the CLI printed is its empty-store view,
-            # not a listing — discard it. The dial itself gave
-            last_error = "binding-damaged"
-            continue
-        if out and "Enter the authorization code" in out:
-            # The CLI's interactive login prompt is not a session list: it
-            # once read as "absent" here and a live lease's record
-            # was deleted under it. The bin/venue-run guard now stops the
-            if diag is not None:
-                diag.update({"attempts": attempt + 1, "read_error": "auth-prompt"})
-            return None
-        if not out or not out.strip():
-            last_error = "empty-output"
-            continue
-        return out
+    """The session census in listing-text form (venue-refresh
+    Step 16): the names on the google-colab-cli's own session
+    state, as a JSON list — the carrier's census, not a dialed
+    `colab sessions` listing. None when the CLI state is
+    unreadable or damaged (unknown, never absent: a lease
+    record once vanished under a listing read as empty).
+    The attempts/timeout parameters stand for the callers
+    that pass their read budgets; a local state read has no
+    channel to retry against."""
+    if binding_damaged():
+        if diag is not None:
+            diag.update({"attempts": 1, "read_error": "binding-damaged"})
+        return None
+    names = cli_lifecycle.census_names()
+    if names is None:
+        if diag is not None:
+            diag.update({"attempts": 1, "read_error": "census-unreadable"})
+        return None
     if diag is not None:
-        diag.update({"attempts": tries, "read_error": last_error})
-    return None
+        diag.update({"attempts": 1})
+    return json.dumps(names)
 
 
 def session_state(colab, session: str, diag: dict | None = None, attempts: int | None = None, timeout: int = 120) -> str:
@@ -322,9 +306,8 @@ def live_sessions(colab, repo: Path, text: str | None = None) -> list[dict] | No
     it carries them, else from the local binding. None when the
     """
     if text is None:
-        try:
-            out = colab("sessions", timeout=120).stdout
-        except Exception:  # noqa: BLE001
+        out = _read_sessions_text(colab)
+        if out is None:
             return None
     else:
         out = text

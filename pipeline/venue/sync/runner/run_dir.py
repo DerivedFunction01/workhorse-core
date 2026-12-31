@@ -5,6 +5,7 @@
 ensure_run_subdirs wrappers).
 """
 
+import json
 import os
 import sys
 import subprocess
@@ -44,22 +45,27 @@ def _run_dir_stall_error(names: str, elapsed_s: float, budget_s: float) -> str:
     )
 
 
+MKDIR_RUNNER = REPO / "sync" / "runner" / "remote" / "mkdirs.py"
+
+
+def _mkdirs_exec(session: str, rels: list[str], mode: str, timeout: float):
+    """One exec of the checked-in parameterized run-dir
+    runner (venue-refresh Step 12): the run's directories
+    and the mode ride --env, never a generated script."""
+    return colab(
+        "exec", "-s", session, "--timeout", "120",
+        "--env", f"VENUE_RELS={json.dumps(rels)}",
+        "--env", f"VENUE_MODE={mode}",
+        "-f", str(MKDIR_RUNNER), timeout=max(1.0, timeout))
+
+
 def _remote_dirs_exist(session: str, run_id: str, rels: list[str], tag: str, timeout: float) -> bool:
     """Read back whether every directory the create was
     asked for already stands on the session: a create
     attempt whose answer was lost may have landed far-side
     """
-    script = REPO / "var" / f"{tag}-exists-{run_id}.py"
-    script.parent.mkdir(parents=True, exist_ok=True)
-    script.write_text(
-        "import json, os\n"
-        "n = os.getcwd\n"
-        "BASE = '/content' if n() == '/content' else n()\n"
-        f"rels = {rels!r}\n"
-        "print(json.dumps({'exists': all(os.path.isdir(os.path.join(BASE, rel)) for rel in rels)}))\n"
-    )
     try:
-        r = colab("exec", "-s", session, "--timeout", "120", "-f", str(script), timeout=max(1.0, timeout))
+        r = _mkdirs_exec(session, rels, "exists", timeout)
     except subprocess.TimeoutExpired:
         return False
     if r.returncode != 0:
@@ -77,17 +83,6 @@ def _ensure_remote_dirs(session: str, run_id: str, rels: list[str], tag: str, he
     that does not exist fails on the far side (the
     """
     names = ", ".join(rels)
-    script = REPO / "var" / f"{tag}-{run_id}.py"
-    script.parent.mkdir(parents=True, exist_ok=True)
-    script.write_text(
-        "import json, os\n"
-        "n = os.getcwd\n"
-        "BASE = '/content' if n() == '/content' else n()\n"
-        + "".join(
-            f"os.makedirs(os.path.join(BASE, {rel!r}), exist_ok=True)\n" for rel in rels
-        )
-        + "print(json.dumps({'ok': True}))\n"
-    )
     attempts = max(1, int(env.get("VENUE_RUN_DIR_ATTEMPTS", "3")))
     backoff = float(env.get("VENUE_RUN_DIR_BACKOFF_S", "10"))
     budget_s = run_dir_phase_budget_s()
@@ -105,7 +100,7 @@ def _ensure_remote_dirs(session: str, run_id: str, rels: list[str], tag: str, he
         attempt_timeout = run_dir_attempt_timeout_s(
             time.monotonic() - phase_started, RUN_DIR_ATTEMPT_TIMEOUT_S)
         try:
-            r = colab("exec", "-s", session, "--timeout", "120", "-f", str(script), timeout=attempt_timeout)
+            r = _mkdirs_exec(session, rels, "create", attempt_timeout)
         except subprocess.TimeoutExpired:
             error = f"run dir: creating {names} timed out"
             r = None
