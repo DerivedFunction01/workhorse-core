@@ -194,7 +194,7 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
                 "reason": "the CLI session census is unreadable; no session was created on unknown state"}
     if created["action"] == "create-failed":
         return {"action": "create-failed", "error": created.get("error", "")}
-    if r.returncode == 0 and gate.session_gate_policy(repo)["enabled"]:
+    if gate.session_gate_policy(repo)["enabled"]:
         # Post-start shape assertion: the shape the CLI was
         # handed is not proof of the shape the server assigned
         # (a Standard session bound under a
