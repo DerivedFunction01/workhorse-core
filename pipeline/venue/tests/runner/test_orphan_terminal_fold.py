@@ -180,3 +180,37 @@ def test_carried_finished_at_survives_a_default_transition(tmp_path):
     rec = _plant(mods, finished_at=SUPPLIED)
     records.mark_terminal(rec, "failed", error="boom")
     assert _standing(mods)["finished_at"] == SUPPLIED
+
+
+def test_same_state_rewrite_without_finished_at_keeps_the_stamp(tmp_path):
+    mods = _load(tmp_path)
+    records = mods["records"]
+    rec = _plant(mods)
+    records.mark_terminal(rec, "failed", error="boom")
+    delivery_copy = _standing(mods)
+    del delivery_copy["finished_at"]
+    delivery_copy["closure_note"] = "closed by venue-runner: delivered"
+    records.save_record(delivery_copy)
+    assert _standing(mods)["finished_at"] == NOW
+
+
+def test_same_state_rewrite_with_null_finished_at_keeps_the_stamp(tmp_path):
+    mods = _load(tmp_path)
+    records = mods["records"]
+    rec = _plant(mods)
+    records.mark_terminal(rec, "failed", error="boom")
+    delivery_copy = _standing(mods)
+    delivery_copy["finished_at"] = None
+    records.save_record(delivery_copy)
+    assert _standing(mods)["finished_at"] == NOW
+
+
+def test_same_state_rewrite_carrying_a_stamp_wins(tmp_path):
+    mods = _load(tmp_path)
+    records = mods["records"]
+    rec = _plant(mods)
+    records.mark_terminal(rec, "failed", error="boom")
+    rewrite = _standing(mods)
+    rewrite["finished_at"] = SUPPLIED
+    records.save_record(rewrite)
+    assert _standing(mods)["finished_at"] == SUPPLIED

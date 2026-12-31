@@ -227,9 +227,8 @@ def _tx(conn):
 
 
 def _flatten(rec):
-    """Split a record dict into (column values, child
-    rows, list rows, residue rows); any value whose type
-    misses its flattened form falls to the residue."""
+    """Split a record dict into (column values, child rows, list
+    rows, residue rows); any value whose type misses its flattened form falls to the residue."""
     cols = {"run_id": rec["run_id"]}
     nulls = []
     children, lists, residue = [], [], []
@@ -397,12 +396,14 @@ class Store:
         return _assemble(row, children, lists, residue)
 
     def _guard(self, standing, rec):
-        """The terminal guard, on the records layer's
-        forms: a standing terminal pair is never rewound
-        except on its named allowances."""
+        """The terminal guard: a standing terminal pair is
+        never rewound except on its named allowances, and a
+        write omitting the standing finished_at inherits it."""
         if standing is None \
                 or standing.get("state") not in TERMINAL_STATES:
             return
+        if standing.get("finished_at") and not rec.get("finished_at"):
+            rec["finished_at"] = standing["finished_at"]
         if rec.get("state") == standing.get("state"):
             return
         if rec.get("resumed") is True \
@@ -419,9 +420,8 @@ class Store:
             "terminal pair")
 
     def _write(self, conn, rec, *, guard=True):
-        """Flatten and upsert one record inside conn's
-        transaction, with its save event: a whole-record
-        replace, so an uncarried scalar is cleared."""
+        """Flatten and upsert one record inside conn's transaction,
+        with its save event: a whole-record replace; an uncarried scalar is cleared."""
         if guard:
             self._guard(self._fetch(conn, rec["run_id"]), rec)
         cols, children, lists, residue = _flatten(rec)
