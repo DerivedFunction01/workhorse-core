@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from ..core import foundation, catalog, records, spend
 from ..access import gate as _mod_gate, grants
-from . import sessions, keepalive
+from . import sessions, keepalive, cli_lifecycle
 
 # Renewal: a window may outlive several sessions. The renewal
 # kit's install rides the same stall-prone file channel as the
@@ -186,11 +186,9 @@ def _renew_fresh_session(colab, repo: Path, cfg: dict, rec: dict, now_dt: dateti
     # earlier renewal suffixes stripped), so a lease's sessions
     base = records.naming.lineage(rec["session"])
     new_session = f"{base}-r{int(now_dt.timestamp())}"
-    try:
-        r = colab(*(["new", "-s", new_session] + catalog._session_shape_args(shape)), timeout=600)
-    except Exception:  # noqa: BLE001
-        return None
-    if r.returncode != 0 and "already" not in (r.stdout + r.stderr):
+    created = cli_lifecycle.acquire_or_adopt(
+        colab, new_session, catalog._session_shape_args(shape), timeout=600, adopt=False)
+    if created["action"] != "created":
         return None
     old_session = rec["session"]
     _swap_session(colab, repo, rec, new_session, now_dt.isoformat(), now_dt)

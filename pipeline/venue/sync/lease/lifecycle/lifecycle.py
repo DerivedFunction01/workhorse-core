@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from ..core import foundation, catalog, callers, records, spend
 from ..access import gate, access, grants
-from ..sessions import sessions, keepalive, renewal, health, provisioning, identity, load
+from ..sessions import sessions, keepalive, renewal, health, provisioning, identity, load, cli_lifecycle
 from ..state import orphans
 from . import local_venue
 from .bindprobe import bind_probe, pin_refusal
@@ -187,10 +187,13 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
             refusal["bind_probe_failures"] = probe_failures
         return refusal
     session = sessions.generate_session_name(repo, colab)
-    args = ["new", "-s", session] + catalog._session_shape_args(shape)
-    r = colab(*args, timeout=600)
-    if r.returncode != 0 and "already" not in (r.stdout + r.stderr):
-        return {"action": "create-failed", "error": (r.stderr or r.stdout).strip()[-300:]}
+    created = cli_lifecycle.acquire_or_adopt(
+        colab, session, catalog._session_shape_args(shape), timeout=600, adopt=False)
+    if created["action"] == "census-unknown":
+        return {"action": "acquire-unknown", "session": session,
+                "reason": "the CLI session census is unreadable; no session was created on unknown state"}
+    if created["action"] == "create-failed":
+        return {"action": "create-failed", "error": created.get("error", "")}
     if r.returncode == 0 and gate.session_gate_policy(repo)["enabled"]:
         # Post-start shape assertion: the shape the CLI was
         # handed is not proof of the shape the server assigned
