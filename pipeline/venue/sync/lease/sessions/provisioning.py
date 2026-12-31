@@ -4,12 +4,21 @@ every Playwright e2e leg on a new session fails at launch with
 a missing shared library until someone provisions the session
 """
 
+import importlib.util as _ilu
 import json
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
 from ..core import foundation
+
+# The paths spine (paths.py at the package root) owns
+# the root derivation; bound by path — the bootstrap form.
+_paths_spec = _ilu.spec_from_file_location(
+    "venue_paths", Path(__file__).resolve().parent.parent.parent.parent / "paths.py"
+)
+_paths = _ilu.module_from_spec(_paths_spec)
+_paths_spec.loader.exec_module(_paths)
 
 PROVISION_UPLOAD_TIMEOUT_S = 30
 PROVISION_LAUNCH_TIMEOUT_S = 90
@@ -28,7 +37,7 @@ def pre_claim_plant_refusal(local_path) -> "str | None":
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
-        "venue_git_identity", Path(__file__).resolve().parents[2] / "git_identity.py")
+        "venue_git_identity", _paths.GIT_IDENTITY)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     health = mod.plant_health(local_path)

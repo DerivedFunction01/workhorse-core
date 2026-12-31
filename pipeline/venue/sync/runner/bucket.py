@@ -14,6 +14,8 @@ import hashlib
 import json
 import math
 
+from . import foundation
+
 ROUTE_KIND = "bucket"
 
 # The record format's object names, one per run prefix:
@@ -241,12 +243,7 @@ def stamp_completion(backend, prefix, marker) -> dict:
 
 def _epoch_of(stamp):
     """An ISO stamp's epoch, or None when unparseable."""
-    from datetime import datetime
-
-    try:
-        return datetime.fromisoformat(str(stamp)).timestamp()
-    except (TypeError, ValueError):
-        return None
+    return foundation.epoch(stamp)
 
 
 def _read_catalog(backend, prefix):
