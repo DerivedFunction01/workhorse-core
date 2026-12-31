@@ -34,6 +34,12 @@ def pull_outputs(rec: dict, job: dict, session: str, remote_out: str, reader_sta
     Runs at every checkpoint cadence while the job runs — the
     manifest's checkpoint_pull_seconds is a pull cadence, not
     """
+    if results_route(rec) == "bucket":
+        # Pull is retired for bucket-declared Colab runs
+        # (venue-refresh Step 5): the route refuses the
+        # pull leg — the run settles from its bucket
+        # marker, never from a download.
+        return rec.get("pulled", [])
     pulled_now = []
     stats = (reader_state or {}).get("outputs") or {}
     stored = rec.setdefault("output_stats", {})
@@ -310,6 +316,16 @@ def finalize_run(rec: dict, job: dict, session: str, remote_out: str, reader_sta
     --poll: final pull, the payload's own exit code, the terminal
     record + its one outbox event. Returns (exit_code, result).
     """
+    if results_route(rec) == "bucket":
+        # The bucket form's finalize is the collector's
+        # bucket settle (records_collector.settle_from_
+        # bucket via execute_poll's bucket path); a pull
+        # finalize on a bucket-declared run is a refused
+        # leg, named on the result.
+        return 2, {
+            "run_id": rec["run_id"], "state": "failed",
+            "error": "pull refused: this run declared the bucket route — its completion settles from the bucket-side marker, and no pull leg rides it",
+        }
     if results_route(rec) == "branch":
         # The results-branch form (owner ruling):
         # the run's outputs return on its home repo's results

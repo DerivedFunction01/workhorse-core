@@ -262,10 +262,18 @@ def prepare_branch(session: str, transport: dict, clone_url: str, dest: str, run
     except subprocess.TimeoutExpired:
         out = ""
     head = None
+    fetch_info = {}
     for line in out.splitlines():
         parts = line.split()
         if len(parts) > 3 and parts[:3] == ["base", "clone", "at"]:
             head = parts[3]
+            # The clone line's fetch stamps (venue-refresh
+            # Step 2): "attempts N bytes B" ride its tail.
+            for key, token in (("fetch_attempts", "attempts"), ("fetch_bytes", "bytes")):
+                if token in parts:
+                    idx = parts.index(token)
+                    if idx + 1 < len(parts) and parts[idx + 1].isdigit():
+                        fetch_info[key] = int(parts[idx + 1])
     if head is None:
         lease.append_launch_outcome(REPO, session, "branch", False, transport["branch"])
         return f"branch transport: fetch of {transport['branch']} ({transport['repo']}) did not land: {out.strip()[-300:]}", {}
@@ -273,7 +281,7 @@ def prepare_branch(session: str, transport: dict, clone_url: str, dest: str, run
         lease.append_launch_outcome(REPO, session, "branch", False, transport["branch"])
         return f"branch transport: base clone HEAD {head} != announced sha {transport['sha']} for {transport['branch']} ({transport['repo']})", {}
     lease.append_launch_outcome(REPO, session, "branch", True, transport["branch"])
-    return None, {"dest": dest, "head": head}
+    return None, {"dest": dest, "head": head, **fetch_info}
 
 
 def stamp_transport(rec, job) -> "dict | None":
@@ -285,7 +293,17 @@ def stamp_transport(rec, job) -> "dict | None":
     if transport is not None:
         rec["transport"] = {**transport, "bytes_moved": 0, "fetch_bytes": None}
     else:
-        rec["transport"] = {"kind": "bundle", "bytes_moved": 0}
+        declared = job.get("transport")
+        if isinstance(declared, dict) and declared.get("kind") == "bundle":
+            # The declared channel exception, stamped with
+            # its reason (transport_error already refused
+            # an unstated one at preflight).
+            rec["transport"] = {"kind": "bundle", "bytes_moved": 0, "source": "declared-exception", "reason": declared.get("reason")}
+        else:
+            # No declaration: the bundle path stands only
+            # as the uncommitted-tree fallback — a committed
+            # tree declares branch (the default form).
+            rec["transport"] = {"kind": "bundle", "bytes_moved": 0}
     return transport
 
 
@@ -298,13 +316,23 @@ def resolve_branch_ctx(transport, seed_ctx) -> "tuple[str | None, dict | None]":
         return None, None
     if seed_ctx is not None:
         return "branch transport: the run declares both a bundle seed (--seed) and branch transport; name one transport", None
-    from .foundation import repo_registry
+    from .foundation import git_identity, repo_registry
 
     try:
         registry = repo_registry.load_local_registry(REPO)
         _repo_id, entry = repo_registry.get_entry(registry, transport["repo"])
     except ValueError as exc:
         return f"branch transport: {exc}", None
+    if entry.get("local_path"):
+        # Plant health before claim (venue-refresh Step 2):
+        # an unhealthy identity plant refuses here, naming
+        # its state, instead of failing as transport later.
+        health = git_identity.plant_health(entry["local_path"])
+        if not health["healthy"]:
+            return (
+                f"branch transport: plant health at {entry['local_path']} stands "
+                f"{health['state']} — the claim refuses until the plant is healthy"
+            ), None
     return None, {"clone_url": entry["clone_url"], "dest": entry["dest"]}
 
 
@@ -329,6 +357,9 @@ def drive_branch_window(session, rec, transport, branch_ctx, run_id, heartbeat=N
     if err is not None:
         return err
     rec["transport"].update(dest=info["dest"], head=info["head"])
+    for key in ("fetch_attempts", "fetch_bytes"):
+        if info.get(key) is not None:
+            rec["transport"][key] = info[key]
     rec["transport"]["bytes_moved"] = rec["transport"].get("bytes_moved", 0) + (REPO / "sync" / "base_clone.sh").stat().st_size
     return None
 

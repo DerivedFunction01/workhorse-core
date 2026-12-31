@@ -20,6 +20,27 @@ RETRY_AFTER_S = 1800
 REMOTE_VERDICT = "/content/provision-verdict.json"
 
 
+def pre_claim_plant_refusal(local_path) -> "str | None":
+    """The pre-claim plant verdict (venue-refresh Step 2):
+    an unhealthy git-identity plant at the source checkout
+    refuses before claim, naming its state — never as a
+    transport failure after launch. None when healthy."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "venue_git_identity", Path(__file__).resolve().parents[2] / "git_identity.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    health = mod.plant_health(local_path)
+    if health["healthy"]:
+        return None
+    return (
+        f"plant health: the git identity plant at {local_path} stands "
+        f"{health['state']} — the claim refuses until the plant is healthy "
+        "(a complete repo-local user.name + user.email pair at the checkout)"
+    )
+
+
 def _enabled(repo: Path) -> bool:
     """Provisioning is on unless the lease config's
     provisioning block explicitly disables it — the seam a

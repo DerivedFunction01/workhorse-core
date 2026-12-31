@@ -21,9 +21,61 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+def _bucket_poll_and_finalize(rec, job, run_id, usage_before):
+    """The bucket rendezvous' poll (venue-refresh Step
+    5, challenge surviving form): completion, progress,
+    and death detection read the bucket on the standing
+    cadence — a direct marker get per pass, the
+    heartbeat read feeding the write-off clock — and
+    no per-run polling rides venue execs. The record
+    settles from the bucket-side marker alone."""
+    from . import bucket as _bucket_mod
+    from .records_collector import bucket_heartbeat_stale, settle_from_bucket
+
+    deadline = time.time() + timeout_s_of(job)
+    cadence = job.get("checkpoint_pull_seconds", 300)
+    backend = _bucket_mod.load_backend()
+    marker = None
+    while time.time() < deadline:
+        marker = settle_from_bucket(rec, backend=backend)
+        if marker is not None:
+            break
+        if bucket_heartbeat_stale(rec, backend):
+            mark_terminal(
+                rec, "failed",
+                error="bucket rendezvous: the run's heartbeat is stale past the write-off clock and no marker stands — the run is written off on the bucket face")
+            break
+        time.sleep(cadence)
+    if marker is None and rec.get("state") not in ("failed", "complete"):
+        mark_terminal(
+            rec, "failed",
+            error="bucket rendezvous: no completion marker stood within the job's timeout — the run is written off on the bucket face")
+    if marker is not None:
+        exit_code = marker.get("exit_code")
+        state = "complete" if exit_code == 0 else "failed"
+        mark_terminal(rec, state, exit_code=exit_code, finished_at=marker.get("finished_at"))
+    result = {"run_id": run_id, "state": rec.get("state"), "route": "bucket"}
+    if rec.get("route_degradation"):
+        result["route_degradation"] = rec["route_degradation"]
+    stamp_consumption(
+        rec,
+        f"closed by venue-runner: {result['state']} verdict settled from the "
+        f"bucket-side marker alone, delivered to the launching caller "
+        f"({rec.get('caller')}) at the foreground poll",
+        collector=rec.get("caller"))
+    print(json.dumps(result, indent=2))
+    return 0 if result["state"] == "complete" else 1
+
+
 def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_before):
     """Poll the launched job to its verdict and finalize
     it; see the module docstring."""
+    if results_route(rec) == "bucket":
+        # Bucket-declared Colab runs settle from the
+        # bucket side: the through-session completion
+        # poll does not run for them (deleted, not
+        # dual-run), and no pull leg rides them.
+        return _bucket_poll_and_finalize(rec, job, run_id, usage_before)
     deadline = time.time() + timeout_s_of(job)
     cadence = job.get("checkpoint_pull_seconds", 300)
     # A checkpoint poll that outlives its subprocess timeout

@@ -60,26 +60,49 @@ fi
 if [ ! -d "$DEST/.git" ]; then
   git clone "$URL" "$DEST"
 fi
+# Measured fetch retry (venue-refresh Step 2): a fetch that
+# does not land retries with backoff (5s, 15s; 3 attempts),
+# and the clone line stamps the attempt count and the pack
+# bytes the clone holds, so the run record can carry both.
+FETCH_ATTEMPTS=0
+fetch_with_retry() {
+  local attempt=1
+  while true; do
+    if git -C "$DEST" fetch origin "$1"; then
+      FETCH_ATTEMPTS=$attempt
+      return 0
+    fi
+    if [ "$attempt" -ge 3 ]; then
+      echo "base_clone: fetch of $1 failed after $attempt attempts" >&2
+      exit 4
+    fi
+    sleep $(( attempt == 1 ? 5 : 15 ))
+    attempt=$((attempt + 1))
+  done
+}
+fetch_bytes() {
+  git -C "$DEST" count-objects -v | awk '/^size-pack:/ {print $2 * 1024}'
+}
 if [ -n "$BRANCH" ]; then
   # Branch transport: the fetched branch tip IS the tree under test — the
   # branch is transport only, never a landing, so the clone detaches at
   # the tip and any local state from a previous pin is discarded by the
   # reset, exactly as the main pin below discards a diverged snapshot.
-  git -C "$DEST" fetch origin "$BRANCH"
+  fetch_with_retry "$BRANCH"
   TIP="$(git -C "$DEST" rev-parse FETCH_HEAD)"
   if [ -n "$SHA" ] && [ "$TIP" != "$SHA" ]; then
     echo "base_clone: branch $BRANCH tip $TIP != announced sha $SHA; refusing" >&2; exit 3
   fi
   git -C "$DEST" checkout -q --detach "$TIP"
   git -C "$DEST" reset --hard "$TIP"
-  echo "base clone at $(git -C "$DEST" rev-parse HEAD) tree $(git -C "$DEST" rev-parse 'HEAD^{tree}')"
+  echo "base clone at $(git -C "$DEST" rev-parse HEAD) tree $(git -C "$DEST" rev-parse 'HEAD^{tree}') attempts $FETCH_ATTEMPTS bytes $(fetch_bytes)"
   exit 0
 fi
-git -C "$DEST" fetch origin main
+fetch_with_retry main
 git -C "$DEST" checkout main
 # The clone is a scratch substrate whose only job is to sit at the origin
 # tip before a snapshot apply; a previous apply leaves local main on a
 # snapshot commit that diverges once origin moves, so pin by reset —
 # a fast-forward merge fatals on that divergence and strands the clone.
 git -C "$DEST" reset --hard origin/main
-echo "base clone at $(git -C "$DEST" rev-parse HEAD) tree $(git -C "$DEST" rev-parse 'HEAD^{tree}')"
+echo "base clone at $(git -C "$DEST" rev-parse HEAD) tree $(git -C "$DEST" rev-parse 'HEAD^{tree}') attempts $FETCH_ATTEMPTS bytes $(fetch_bytes)"

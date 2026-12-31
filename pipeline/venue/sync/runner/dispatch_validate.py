@@ -63,6 +63,9 @@ def admission(ns):
     _payload_refusal = ns["payload_refusal_for_uploads"](job, ns["manifest_base"](job, repo))
     if _payload_refusal:
         return f"job {job_name}: {_payload_refusal}"
+    _channel_refusal = ns["channel_form_refusal"](job)
+    if _channel_refusal:
+        return f"job {job_name}: {_channel_refusal}"
     script_bytes = None
     sealed_upload_bytes: dict = {}
     if seal_entry is not None and isinstance(script, str) and script:

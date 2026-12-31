@@ -16,6 +16,20 @@ _PAYLOAD_KINDS = ("origin",)
 _ROUTING_KEYS = ("route", "partition")
 
 _ORIGIN_FIELDS = ("repo", "branch", "path")
+_BUCKET_FIELDS = ("bucket", "path")
+
+
+def _bucket_adapter_present() -> bool:
+    """Whether a bucket backend stands registered and
+    available. The core names only the generic route
+    kind; every provider fact lives behind bucket.py's
+    adapter seam."""
+    try:
+        from . import bucket as _bucket_mod
+
+        return _bucket_mod.load_backend() is not None
+    except Exception:  # noqa: BLE001 — an unformable adapter is an absent one
+        return False
 
 
 def _upload_basenames(job) -> set:
@@ -56,9 +70,9 @@ def payload_error(job) -> "str | None":
         if not isinstance(source, dict):
             return f"manifest payload leg {name!r} must be a source object, got {type(source).__name__}"
         kind = source.get("kind")
-        if kind not in _PAYLOAD_KINDS:
-            return f"manifest payload leg {name!r} kind {kind!r} is not a declared source (only 'origin' is)"
-        fields = _ORIGIN_FIELDS
+        if kind not in _PAYLOAD_KINDS and kind != "bucket":
+            return f"manifest payload leg {name!r} kind {kind!r} is not a declared source (only 'origin', and 'bucket' when a bucket adapter stands)"
+        fields = _BUCKET_FIELDS if kind == "bucket" else _ORIGIN_FIELDS
         for field in fields:
             value = source.get(field)
             if value is None:
@@ -82,7 +96,7 @@ def parse_payload_sources(job) -> dict:
         if name not in basenames or not isinstance(source, dict):
             continue
         kind = source.get("kind")
-        fields = {"origin": _ORIGIN_FIELDS}.get(kind)
+        fields = {"origin": _ORIGIN_FIELDS, "bucket": _BUCKET_FIELDS}.get(kind)
         if fields is None:
             continue
         values = {field: source.get(field) for field in fields}
@@ -105,6 +119,11 @@ def payload_fire_error(job, *, repo, repo_registry) -> "str | None":
     sources = parse_payload_sources(job)
     if not sources:
         return None
+    if any(s["kind"] == "bucket" for s in sources.values()) and not _bucket_adapter_present():
+        # A bucket-declared leg with no adapter standing
+        # is a route refusal for that leg only — the
+        # runner itself runs whole without the adapter.
+        return "payload: a leg declares the bucket route but no bucket adapter is available on this machine — the leg refuses; the runner's other routes stand"
     registry = None
     for name, source in sources.items():
         if source["kind"] != "origin":
@@ -127,7 +146,7 @@ def payload_leg_face(name, source, info=None) -> dict:
     (clone-origin) and the source it rode from,
     """
     face = {"name": name, "form": f"clone-{source['kind']}"}
-    for field in ("repo", "branch", "path"):
+    for field in ("repo", "branch", "path", "bucket"):
         if field in source:
             face[field] = source[field]
     if info:
