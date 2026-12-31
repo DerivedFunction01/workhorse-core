@@ -617,10 +617,10 @@ class SampleStore:
         self._staged_write(path, b"".join(lines))
         return path
 
-    def last_two(self, venue: str) -> list:
-        """The venue's last two samples, oldest first; fewer
-        when the store holds fewer, [] when it holds none.
-        Malformed lines are skipped."""
+    def history(self, venue: str) -> list:
+        """The venue's full sample history, oldest first;
+        [] when the store holds none. Malformed lines are
+        skipped."""
         path = self.path_for(str(venue))
         if not path.exists():
             return []
@@ -633,4 +633,10 @@ class SampleStore:
                 samples.append(json.loads(line))
             except ValueError:
                 continue
-        return samples[-2:]
+        return samples
+
+    def last_two(self, venue: str) -> list:
+        """The venue's last two samples, oldest first; fewer
+        when the store holds fewer, [] when it holds none.
+        Malformed lines are skipped."""
+        return self.history(venue)[-2:]

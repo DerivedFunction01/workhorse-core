@@ -425,3 +425,57 @@ def write_state(state: dict, var_dir) -> Path:
     target = var_dir / f"venue-state-{state['venue']}.json"
     staged_write(target, (json.dumps(state, indent=2) + "\n").encode())
     return target
+
+
+def derive_state(var_dir, venue, records_by_run_id=None):
+    """The venue's state face, derived at read time
+    (register V-3): the classifier run over the sample
+    store's last two samples for the venue, with the disk
+    block and the backoff stamp composed in — the same
+    face write_state used to maintain as a file, computed
+    by the reader instead. Returns None when the store
+    holds no sample for the venue (a Colab session's face
+    is the lease lifecycle's own projection and never
+    stands in this store). Records default to the records
+    store's read per sampled run id; a record that cannot
+    be read prices as an empty record, never a failure."""
+    from . import venue_sample as sample_mod
+
+    store = sample_mod.SampleStore(root=var_dir)
+    history = store.history(str(venue))
+    if not history:
+        return None
+    sample = history[-1]
+    prev_sample = history[-2] if len(history) > 1 else None
+    if records_by_run_id is None:
+        records_by_run_id = {}
+        first_seen = {}
+        for entry in history:
+            for job in entry.get("jobs", []):
+                run_id = job.get("run_id")
+                if run_id is not None and run_id not in first_seen:
+                    first_seen[run_id] = entry.get("at")
+        for job in sample.get("jobs", []):
+            run_id = job.get("run_id")
+            if run_id is None:
+                continue
+            rec = {}
+            try:
+                from .records import load_run_record
+
+                rec = dict(load_run_record(run_id) or {})
+            except Exception:  # noqa: BLE001 — a record read never blinds the face
+                rec = {}
+            if first_seen.get(run_id) is not None:
+                rec.setdefault("first_seen_at", first_seen[run_id])
+            records_by_run_id[run_id] = rec
+    state = classify(prev_sample, sample, records_by_run_id)
+    thresholds = sample_mod.load_disk_thresholds(var_dir).get(str(venue))
+    block = sample_mod.disk_block(sample, thresholds)
+    if block is not None:
+        state["disk"] = block
+    stamp = store.load_backoff(str(venue))
+    if stamp is not None:
+        state["read_interval_s"] = stamp.get("interval_s")
+        state["next_read_at"] = stamp.get("next_read_at")
+    return state
