@@ -143,7 +143,7 @@ def envelope_seams(g) -> dict:
         "ssh": g["_ssh"],
         "launch_step": g["_launch_step"],
         "wait": g["_wait"],
-        "caller_env": os.environ.get("VENUE_CALLER"),
+        "caller_env": env.get("VENUE_CALLER"),
     }
 
 
@@ -165,7 +165,7 @@ def shard_seams(g) -> dict:
         "venue_fragility": g["venue_fragility"],
         "failure_history": lambda job, venue: g["store_failure_history"](job=job, venue=venue),
         "now": g["now"],
-        "caller_env": os.environ.get("VENUE_CALLER"),
+        "caller_env": env.get("VENUE_CALLER"),
     })
 
 

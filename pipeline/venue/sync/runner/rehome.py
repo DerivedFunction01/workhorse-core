@@ -10,6 +10,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
+_env_spec.loader.exec_module(env)
+
 _KIND_FIELDS = ("union", "shards", "envelope", "payload")
 
 
@@ -116,8 +123,8 @@ def refire(repo: Path, scratch: str, caller: "str | None", daemonize: bool) -> i
         argv += ["--caller", caller]
     if daemonize:
         argv.append("--daemonize")
-    env = dict(os.environ, VENUE_REHOMED="1")
-    return subprocess.run(argv, env=env).returncode
+    child_env = dict(env.mapping(), VENUE_REHOMED="1")
+    return subprocess.run(argv, env=child_env).returncode
 
 
 def attempt(repo: Path, from_kind: str, argv: list, *, script_bytes, seal_job) -> int:
