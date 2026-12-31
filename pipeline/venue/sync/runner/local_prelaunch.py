@@ -29,11 +29,39 @@ def transport_conflict(job_name, seed, resume_id, transport_decl):
     return None
 
 
+def stamp_tenancy(rec, facts):
+    """Stamp the run's measured tenancy (venue-refresh
+    Step 14): when the facts carry the job's declared
+    footprint and a host probe (the host's cores and
+    memory, read at placement time), the record gains
+    {slots, caps, host} — slots from placement's measured
+    formula, caps for the launch's systemd-run scope.
+    Absent either input the stamp is skipped, never
+    fabricated."""
+    footprint = facts.get("footprint")
+    probe = facts.get("host_probe")
+    if not isinstance(footprint, dict) or not isinstance(probe, dict):
+        return
+    from . import placement
+
+    slots = placement.measured_slots(
+        host_cores=probe.get("nproc"),
+        host_mem_bytes=probe.get("mem_total_bytes"),
+        footprint=footprint)
+    rec["tenancy"] = {
+        "slots": slots,
+        "caps": placement.resource_caps(footprint),
+        "host_cores": probe.get("nproc"),
+        "host_mem_bytes": probe.get("mem_total_bytes"),
+    }
+
+
 def run_prelaunch(rec, facts, seams):
     """The staging windows, in launch order: the branch
     drive first (a resumed run keeps its standing clone,
     so the drive is a fresh birth's alone), then the seed
     """
+    stamp_tenancy(rec, facts)
     transport_decl = facts["transport_decl"]
     if transport_decl is not None and transport_decl.get("kind") == "branch" and facts["resume_rec"] is None:
         error = seams["drive_branch"](rec, transport_decl, facts["target"], seams["make_adapter"]())

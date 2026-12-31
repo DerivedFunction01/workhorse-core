@@ -5,6 +5,7 @@ bin/venue-run along the launch seam; the entry keeps its
 own _ssh / _launch_step bindings over these, resolved
 """
 
+import shlex
 import subprocess
 import time
 
@@ -20,6 +21,29 @@ def ssh(repo, venue, target: dict, remote: str, input_bytes: bytes | None = None
     return subprocess.run(
         venue.ssh_args(repo, target) + [remote],
         input=input_bytes, capture_output=True, timeout=timeout)
+
+
+def scoped_remote(remote: str, caps: dict, run_id: str) -> str:
+    """Wrap one local launch's remote command in its
+    systemd-run scope (venue-refresh Step 14): the caps
+    dict (placement.resource_caps' form) becomes -p
+    properties on a per-run transient scope, so an
+    over-claiming job dies at its own ceiling instead of
+    taking the host. An empty caps dict leaves the
+    command unwrapped."""
+    if not caps:
+        return remote
+    props = []
+    for key in ("MemoryMax", "MemorySwapMax", "CPUQuota"):
+        if key in caps:
+            props += ["-p", f"{key}={caps[key]}"]
+    unit = f"venue-{run_id}".replace("_", "-")
+    return (
+        "systemd-run --scope --quiet "
+        f"--unit={shlex.quote(unit)} "
+        + " ".join(shlex.quote(p) for p in props)
+        + f" -- bash -c {shlex.quote(remote)}"
+    )
 
 
 def launch_step(step, setup_failure, attempts: int = LAUNCH_ATTEMPTS,
