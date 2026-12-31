@@ -1,17 +1,5 @@
-"""The serve split (owner ruling: process
-boundaries follow coupling): run.py's `serve` assembles
-exactly the scheduling surface — the attention surface
-folded into the workbench (attention-system fold plan),
-so no :8797 mount or attention worker stands in the
-coupled process — and never loads the split surfaces'
-mounts; `serve-workbench` runs the workbench's own
-standalone entry and `serve-venue` the lease panel's,
-each loading nothing else's mount.
-
-The builders are stubbed at run.py's own seams (the
-module loaders and the surfaces' build_mount functions),
-so the pin is composition — which mounts, on which
-ports, with which workers — not the surfaces' internals.
+"""The serve split (owner ruling: process boundaries follow coupling): run.py's `serve` assembles exactly the scheduling surface (the attention surface folded into the workbench under the attention-system fold plan, so no :8797 mount or attention worker stands in the coupled process) and never loads the split surfaces' mounts; `serve-workbench` runs the workbench's own standalone entry and `serve-venue` the lease panel's, each loading nothing else's mount.
+The builders are stubbed at run.py's own seams (the module loaders and the surfaces' build_mount functions), so the pin is composition: which mounts, on which ports, with which workers, not the surfaces' internals.
 """
 
 import importlib.util

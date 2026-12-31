@@ -1,67 +1,8 @@
 #!/usr/bin/env python3
-"""Stale-mockup census — the scripted leg of the stale-mockup-cleanup job.
-
-Censuses every workbench project registry (a workspace directory holding
-both workbench.yaml and workbench/registry.db), classifies each mockup
-mechanically from the registry's own recorded fields, and speaks only
-when there is something to say:
-
-- Only kind=mockup entries are candidates. Everything else — including
-  deployed/live artifacts — is excluded deterministically, no judgment.
-- STALE-SUPERSEDED: superseded_by names an entry that exists in the
-  same registry (the successor is the evidence).
-- STALE-IMPLEMENTED: status=implemented with a spec_ref or ruling on
-  record (the owning project's recorded landing is the evidence).
-- KEEP: unexplored / canonical / deferred / hard-gate with no
-  superseded_by — live or undecided, never touched.
-- UNRESOLVED: abandoned (a terminal ruling outside the stale classes),
-  an unknown status, a dangling superseded_by, or an implemented claim
-  with no landing reference on record. Unresolved items are never
-  removed.
-- CANDIDATE (proposed, never confirmed by status alone): a KEEP entry
-  tied to a plan whose lifecycle status is complete proposes
-  candidate-implemented; tied to a superseded plan proposes
-  candidate-superseded. The tie is the entry's plan_ref resolving to a
-  plan under the project's .plans/ with a parseable Status line (the
-  plan is the attribution anchor — thread/repo derive through it —
-  commissioned in the workbench thread; refs that do not resolve to a
-  lifecycle plan, such as inventory handoffs, are not ties). Status
-  alone proposes: candidates are escalated to the agent, who confirms
-  with landing/successor evidence and records the outcome in the
-  registry — only then does an item enter the stale path. Candidates
-  are never removed by this leg.
-
-The same-state skip keys on the disposition-relevant inputs, not on
-the census alone (owner's edge-case ruling): a mockup goes
-stale because of state outside the census — a landing in its owning
-repo, a successor appearing, its attribution record arriving. So each
-project carries a digest over its census rows, its per-entry
-attribution data, and its owning repo's git HEAD. When a project's
-digest moves, that project's KEEP mockups are escalated as RECHECK
-items for the agent to re-judge against the repo's current state.
-And unresolved residue defeats the skip outright: while any unresolved
-item exists, every run escalates it — sameness never suppresses the
-agent. (The scheduler's outbox coalesces to one pending ping per job,
-so a standing residue cannot pile up duplicate pings.)
-
-Removals: registry entries are archived through the harness's one
-mutation path (wb archive), and only once workbench attribution is
-live — detected mechanically: a candidate entry carrying attribution
-(an attribution column on entries, or attribution keys in state_json).
-Until then the leg runs census-and-report: stale items are printed as
-report lines and nothing is removed.
-
-State (state/mockup-census/last.json, under this repo's gitignored
-state/) records the buckets, the per-project digests, the stale,
-unresolved, and candidate sets each run. A run with no removals, no
-new stale items, no unresolved residue, no new candidates, no changed
-project digest, and no errors prints nothing and exits 0 — no report,
-no agent.
-
-Exit codes: 0 = resolved or quiet; 3 = unresolved residue or RECHECK
-items (agent escalation); 1 = census error (agent escalation).
-Stdlib only; every path derives from this script's own location.
-"""
+"""Stale-mockup census, the scripted leg of the stale-mockup-cleanup job. Censuses every workbench project registry (a workspace directory holding both workbench.yaml and workbench/registry.db), classifies each mockup mechanically from the registry's own recorded fields, and speaks only when there is something to say. Only kind=mockup entries are candidates; everything else, including deployed/live artifacts, is excluded deterministically, no judgment. STALE-SUPERSEDED: superseded_by names an entry that exists in the same registry (the successor is the evidence). STALE-IMPLEMENTED: status=implemented with a spec_ref or ruling on record (the owning project's recorded landing is the evidence). KEEP: unexplored / canonical / deferred / hard-gate with no superseded_by, live or undecided, never touched. UNRESOLVED: abandoned (a terminal ruling outside the stale classes), an unknown status, a dangling superseded_by, or an implemented claim with no landing reference on record; unresolved items are never removed. CANDIDATE (proposed, never confirmed by status alone): a KEEP entry tied to a plan whose lifecycle status is complete proposes candidate-implemented; tied to a superseded plan proposes candidate-superseded. The tie is the entry's plan_ref resolving to a plan under the project's .plans/ with a parseable Status line (the plan is the attribution anchor, thread/repo derive through it; refs that do not resolve to a lifecycle plan, such as inventory handoffs, are not ties). Status alone proposes: candidates are escalated to the agent, who confirms with landing/successor evidence and records the outcome in the registry; only then does an item enter the stale path, and candidates are never removed by this leg.
+The same-state skip keys on the disposition-relevant inputs, not on the census alone: a mockup goes stale because of state outside the census (a landing in its owning repo, a successor appearing, its attribution record arriving). So each project carries a digest over its census rows, its per-entry attribution data, and its owning repo's git HEAD; when a project's digest moves, that project's KEEP mockups are escalated as RECHECK items for the agent to re-judge against the repo's current state. And unresolved residue defeats the skip outright: while any unresolved item exists, every run escalates it, and sameness never suppresses the agent. (The scheduler's outbox coalesces to one pending ping per job, so a standing residue cannot pile up duplicate pings.)
+Removals: registry entries are archived through the harness's one mutation path (wb archive), and only once workbench attribution is live, detected mechanically: a candidate entry carrying attribution (an attribution column on entries, or attribution keys in state_json). Until then the leg runs census-and-report: stale items are printed as report lines and nothing is removed. State (state/mockup-census/last.json, under this repo's gitignored state/) records the buckets, the per-project digests, the stale, unresolved, and candidate sets each run. A run with no removals, no new stale items, no unresolved residue, no new candidates, no changed project digest, and no errors prints nothing and exits 0, no report, no agent.
+Exit codes: 0 = resolved or quiet; 3 = unresolved residue or RECHECK items (agent escalation); 1 = census error (agent escalation). Stdlib only; every path derives from this script's own location."""
 import hashlib
 import json
 import os
@@ -144,10 +85,7 @@ def _plan_status_from_file(path):
 
 
 def resolve_plan_status(proj, plan_ref):
-    """The lifecycle status of the plan an entry is tied to, or '' when
-    the ref is not a tie: no ref, an anchor-only ref, a path that does
-    not resolve under the project's .plans/, or a document with no
-    lifecycle Status (e.g. an inventory handoff)."""
+    """The lifecycle status of the plan an entry is tied to, or '' when the ref is not a tie: no ref, an anchor-only ref, a path that does not resolve under the project's .plans/, or a document with no lifecycle Status (e.g. an inventory handoff)."""
     if not plan_ref:
         return ""
     rel = plan_ref.split("#", 1)[0].strip()
@@ -191,12 +129,7 @@ def entry_attribution(row, columns):
 
 
 def census_project(name, proj, db_path):
-    """Returns (items, attribution_live) or raises on a broken registry.
-
-    Each item is (project, row dict, registry id set, attribution blob,
-    plan status) — the plan status of the entry's tied plan, '' when
-    the entry has no lifecycle-plan tie.
-    """
+    """Returns (items, attribution_live) or raises on a broken registry. Each item is (project, row dict, registry id set, attribution blob, plan status), the plan status of the entry's tied plan, '' when the entry has no lifecycle-plan tie."""
     con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     try:
         con.row_factory = sqlite3.Row
@@ -226,10 +159,7 @@ def census_project(name, proj, db_path):
 
 
 def classify(row, ids, plan_status=""):
-    """One entry -> (bucket, evidence). Buckets: excluded, done, keep,
-    stale-superseded, stale-implemented, unresolved, and the proposed
-    candidate-implemented / candidate-superseded (a tied plan's
-    lifecycle status proposing over a keep — evidence must confirm)."""
+    """One entry -> (bucket, evidence). Buckets: excluded, done, keep, stale-superseded, stale-implemented, unresolved, and the proposed candidate-implemented / candidate-superseded (a tied plan's lifecycle status proposing over a keep; evidence must confirm)."""
     if row["kind"] != "mockup":
         return "excluded", "not a mockup"
     if row["archived"]:

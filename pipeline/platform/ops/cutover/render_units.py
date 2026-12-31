@@ -1,25 +1,8 @@
 #!/usr/bin/env python3
-"""Render systemd units from their templates and verify
-the renders (freeze steps 8 + the rollback's renders).
-
-One mechanism for every unit the freeze touches: the ONE
-mega unit the run.py serving build lands (its template is
-a freeze input — this script consumes it by path, exactly
-like the existing four), and the four originals' units
-whose renders are the rollback's way back.
-
-Spec (JSON): [{"template": path, "out": filename,
-"values": {"ROOT": ..., "PYTHON": ..., "HOME": ...,
-"PORT": ...}}, ...]. Substitution is @KEY@ for each
-value key; a render that still carries an @TOKEN@ after
-substitution fails. Every render must pass
-`systemd-analyze verify` (with the host's unrelated-unit
-complaints filtered by name: only lines naming the
-rendered file count against it).
-
-Rendered units are machine-local artefacts, never
-tracked. This script writes renders only — installing
-them is the runbook's act, never the script's.
+"""Render systemd units from their templates and verify the renders (freeze steps 8 + the rollback's renders). One mechanism for every unit the freeze touches: the ONE mega unit the run.py serving build lands (its template is a freeze input; this script consumes it by path, exactly like the existing four), and the four originals' units whose renders are the rollback's way back.
+Spec (JSON): [{"template": path, "out": filename, "values": {"ROOT": ..., "PYTHON": ..., "HOME": ..., "PORT": ...}}, ...]. Substitution is @KEY@ for each value key; a render that still carries an @TOKEN@ after substitution fails.
+Every render must pass `systemd-analyze verify`, with the host's unrelated-unit complaints filtered by name: only lines naming the rendered file count against it.
+Rendered units are machine-local artefacts, never tracked. This script writes renders only; installing them is the runbook's act, never the script's.
 """
 
 import json
@@ -79,11 +62,9 @@ uargv = _load_argv()
 from types import SimpleNamespace  # noqa: E402
 
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): both value forms
-# are one flag, unknown flags and surplus positionals
-# refuse at exit 2, and help is generated from this
-# declaration.
+# The declared surface, parsed by the unified argv module
+# (pipeline/platform/argv.py): both value forms are one flag, unknown
+# flags and surplus positionals refuse at exit 2, and help is generated from this declaration.
 DECL = {
     "name": "render-units",
     "flags": {

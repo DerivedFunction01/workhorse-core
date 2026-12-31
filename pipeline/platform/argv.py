@@ -1,82 +1,7 @@
-"""The unified argument parser — the contract home.
-
-Every operator entry point in the tree parses its argv
-through this module (the D2 contract of the unified-argv
-program): a tool declares its surface once, as data —
-its name, its verbs, each verb's flags and positionals,
-its mutually exclusive mode groups — and this module
-parses argv against that declaration. No per-tool local
-parsing survives beside it; the gate's argv-idioms leg
-stands to this module as the writer-uniqueness leg
-stands to pipeline/platform/writer.py, its pattern of
-record: one homed module, consumers declaring only
-their own surface, protocol tests at the home.
-
-The contract, stated once here and nowhere else:
-
-- `--flag value` and `--flag=value` are the same flag.
-- An unknown flag, an unknown verb, or a surplus
-  positional is a loud refusal — a UsageError the caller
-  turns into exit 2 — never silently dropped.
-- A value flag missing its value is a usage error,
-  never a traceback; a value flag never consumes a
-  flag-shaped token in the space form (the `=` form's
-  value is explicit and taken literally).
-- Flag order never changes semantics: verbs and flags
-  are recognised by declaration, not position. (Tools
-  whose positional order is itself semantic declare
-  their positionals explicitly; it is flag order that
-  is free.)
-- Safety flags fail closed: a boolean flag given a
-  value (`--dry-run=x`), or any near-miss token, is a
-  refusal, not the live default.
-- A repeated scalar flag is last-wins; a repeatable
-  flag accumulates in order.
-- Abbreviations are never accepted: a flag token
-  matches a declared name exactly, or it is unknown.
-- Help text is generated from the same declaration the
-  parser consumes, so documentation cannot drift from
-  behaviour. `--help` / `-h` before the `--` separator
-  yields the generated help and nothing else runs.
-- One exit vocabulary: 0 success, 1 operational
-  failure, 2 usage. Declared domain verdict codes ride
-  the declaration's "verdict_codes" and are the caller's
-  business; parsing itself only ever produces 0 or 2.
-
-A declaration is plain data (the JSON shape the bash
-and JS adapters consume identically):
-
-    {
-      "name": "tool-name",
-      "summary": "one line",
-      "flags": {"caller": {"takes_value": true,
-                           "help": "..."}},
-      "positionals": [{"name": "session",
-                       "required": true}],
-      "verbs": {"acquire": {"flags": {...},
-                            "positionals": [...],
-                            "mode_groups": [...]}},
-      "mode_groups": [{"name": "mode",
-                       "flags": ["wait", "poll"],
-                       "required": false}],
-      "verdict_codes": {"findings": 3}
-    }
-
-A flag spec's keys: takes_value (default False),
-required, repeatable, safety, default, choices (a list
-of permitted values), short (a single character), help.
-A positional spec's keys: name, required, variadic
-(only the last positional may be variadic), help.
-
-The bash adapter (argv.sh, beside this module) and the
-JS adapter (tools/argv.mjs) implement the same contract
-over the same declarations; the shared fixture corpus
-(argv_fixtures.json) holds all three to it.
-
-Parse-only mode is the program's proof instrument:
-parse_only validates an argv against a declaration and
-reports the outcome without executing anything, and
-dummy() drives it across a declaration's whole surface.
+"""The unified argument parser, the contract home (the D2 contract of the unified-argv program): every operator entry point parses argv through this module; a tool declares its surface once, as data (its name, its verbs, each verb's flags and positionals, its mutually exclusive mode groups) and this module parses argv against that declaration; no per-tool local parsing survives beside it.
+Contract: `--flag value` and `--flag=value` are the same flag; an unknown flag, an unknown verb, or a surplus positional is a loud refusal (a UsageError the caller turns into exit 2), never silently dropped; a value flag missing its value is a usage error, never a traceback, and never consumes a flag-shaped token in the space form (the `=` form's value is explicit and taken literally); flag order never changes semantics (tools whose positional order is itself semantic declare their positionals explicitly); safety flags fail closed: a boolean flag given a value (`--dry-run=x`) or any near-miss token is a refusal, not the live default; a repeated scalar flag is last-wins, a repeatable flag accumulates in order; abbreviations are never accepted: a flag token matches a declared name exactly, or it is unknown.
+Help text is generated from the same declaration the parser consumes, so documentation cannot drift from behaviour; `--help` / `-h` before the `--` separator yields the generated help and nothing else runs. One exit vocabulary: 0 success, 1 operational failure, 2 usage; declared domain verdict codes ride the declaration's "verdict_codes" and are the caller's business; parsing itself only ever produces 0 or 2. A declaration is plain data (the JSON shape the bash and JS adapters consume identically): {"name": "tool-name", "summary": "one line", "flags": {"caller": {"takes_value": true, "help": "..."}}, "positionals": [{"name": "session", "required": true}], "verbs": {"acquire": {"flags": {...}, "positionals": [...], "mode_groups": [...]}}, "mode_groups": [{"name": "mode", "flags": ["wait", "poll"], "required": false}], "verdict_codes": {"findings": 3}}. A flag spec's keys: takes_value (default False), required, repeatable, safety, default, choices (a list of permitted values), short (a single character), help. A positional spec's keys: name, required, variadic (only the last positional may be variadic), help.
+The bash adapter (argv.sh, beside this module) and the JS adapter (tools/argv.mjs) implement the same contract over the same declarations; the shared fixture corpus (argv_fixtures.json) holds all three to it. Parse-only mode is the program's proof instrument: parse_only validates an argv against a declaration and reports the outcome without executing anything, and dummy() drives it across a declaration's whole surface.
 """
 
 import json
@@ -152,8 +77,7 @@ def _check_mode_groups(groups, flags, where):
 def validate_declaration(decl):
     """Raise DeclarationError unless decl is a well-formed
     surface declaration. A flag name carries one shape
-    across every scope that declares it, so the verb
-    pre-scan's union is never ambiguous."""
+    across every scope that declares it, so the verb pre-scan's union is never ambiguous."""
     if not isinstance(decl, dict) or not decl.get("name"):
         raise DeclarationError("declaration needs a name")
     shapes = {}
@@ -236,8 +160,7 @@ def _find_verb(decl, head):
 def parse(decl, argv):
     """Parse argv (no program name) against decl.
     Returns {"verb", "flags", "positionals", "present"}
-    — or {"help": text} when help was requested.
-    Raises UsageError on any refusal."""
+    or {"help": text} when help was requested. Raises UsageError on any refusal."""
     validate_declaration(decl)
     argv = list(argv)
     if "--" in argv:
@@ -494,11 +417,8 @@ def parse_only(decl, argv):
 
 
 def _scope_cases(decl, verb, vspec):
-    """The dummy battery for one scope: the minimal valid
-    invocation, each flag in both forms, and the refusal
-    forms — each tagged with its expected outcome. A
-    verb tool's top level has no valid verb-less
-    invocation: its battery is the refusal and the help."""
+    """The dummy battery for one scope: the minimal valid invocation, each flag in both forms, and the refusal forms, each tagged with its expected outcome.
+    A verb tool's top level has no valid verb-less invocation: its battery is the refusal and the help."""
     if verb is None and decl.get("verbs"):
         return [{"argv": [], "expect_ok": False},
                 {"argv": ["--help"], "expect_ok": True}]
@@ -544,11 +464,8 @@ def _scope_cases(decl, verb, vspec):
 
 
 def dummy(decl):
-    """Drive parse_only across the declaration's whole
-    surface — the top level and every verb — and report
-    each case with whether the outcome matched its
-    expectation. The dummy runner of the proof method:
-    parse-only invocations, nothing executes."""
+    """Drive parse_only across the declaration's whole surface, the top level and every verb, and report each case with whether the outcome matched its expectation.
+    The dummy runner of the proof method: parse-only invocations, nothing executes."""
     validate_declaration(decl)
     scopes = [(None, decl)]
     for verb, vspec in decl.get("verbs", {}).items():
@@ -570,11 +487,7 @@ def dummy(decl):
 def main(argv):
     """argv.py <declaration.json> dummy | <argv...>
 
-    dummy runs the parse-only battery over the
-    declaration and exits 0 when every case matches;
-    any other argument list is parsed (parse-only) and
-    its outcome printed as JSON, exiting with the
-    outcome's exit code."""
+    dummy runs the parse-only battery over the declaration and exits 0 when every case matches; any other argument list is parsed (parse-only) and its outcome printed as JSON, exiting with the outcome's exit code."""
     if len(argv) < 2:
         print("usage: argv.py <declaration.json> dummy|<argv...>",
               file=sys.stderr)

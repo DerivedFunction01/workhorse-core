@@ -60,9 +60,8 @@ class TickLoopTests(unittest.TestCase):
         clock, engine, err = self._run(
             [RuntimeError("boom"), RuntimeError("bang"), 0.0,
              KeyboardInterrupt()])
-        # Failures sleep 2s then 4s (tick_secs * 2**failures);
-        # the recovered tick resets the count and the plain
-        # cadence sleep of 1s follows.
+        # Failures sleep 2s then 4s (tick_secs * 2**failures); the recovered tick resets the count
+        # and the plain cadence sleep of 1s follows.
         self.assertEqual([round(s, 6) for s in engine.starts],
                          [0, 2, 6, 7])
         self.assertEqual([round(s, 6) for s in clock.sleeps],

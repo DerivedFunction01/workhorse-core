@@ -1,15 +1,5 @@
-"""The health probe's per-unit form (the survival
-build): --unit probes only the surfaces the
-named systemd unit serves, and its verdict carries the
-unit name, so a per-unit watchdog ladder confirms
-against its own unit's surfaces — never through another
-unit's. The whole-fleet form (no argument) keeps the
-original conjunctive verdict and shape.
-
-The probe's transport is stubbed at the module's own
-_get seam with fixture payloads in each surface's served
-shape, so the pin is the mapping and the verdict form —
-no live server, no timing.
+"""The health probe's per-unit form (the survival build): --unit probes only the surfaces the named systemd unit serves, and its verdict carries the unit name, so a per-unit watchdog ladder confirms against its own unit's surfaces, never another unit's. The whole-fleet form (no argument) keeps the original conjunctive verdict and shape.
+The probe's transport is stubbed at the module's own _get seam with fixture payloads in each surface's served shape, so the pin is the mapping and the verdict form: no live server, no timing.
 """
 
 import contextlib
@@ -34,11 +24,7 @@ def _load_healthcheck():
 
 
 def _stub_scheduler_config(module, port):
-    """Point the module's paths spine at a fixture
-    scheduling config carrying `port` (or at a missing
-    file when port is None), and clear the SCHEDULER_PORT
-    override, so the port the probe uses can only have
-    come from the config. Returns a cleanup callable."""
+    """Point the module's paths spine at a fixture scheduling config carrying `port` (or at a missing file when port is None), and clear the SCHEDULER_PORT override, so the port the probe uses can only have come from the config. Returns a cleanup callable."""
     saved_env = os.environ.pop("SCHEDULER_PORT", None)
     if port is None:
         config_path = "/nonexistent/scheduling-config.json"
@@ -92,10 +78,7 @@ class PerUnitMappingTests(unittest.TestCase):
         self.healthcheck._get = _fixture_get(FIXTURES)
 
     def test_workhorse_probes_only_scheduling(self):
-        # The attention surface folded into the
-        # workbench: the core unit serves the
-        # scheduling surface alone, and no :8797 probe
-        # stands in any form.
+        # The attention surface folded into the workbench: the core unit serves the scheduling surface alone, and no :8797 probe stands in any form.
         code, verdict = _run(
             self.healthcheck, ["--unit", "core"])
         self.assertEqual(code, 0)
@@ -124,11 +107,7 @@ class PerUnitMappingTests(unittest.TestCase):
             ["lease-panel"])
 
     def test_wake_poller_probes_through_core(self):
-        # The poller serves no surfaces of its own; its
-        # descriptor declares core as its probe unit, so
-        # the per-unit form answers for it under its own
-        # name — never an unknown-unit refusal (the
-        # wake-poller ladder's standing escalation).
+        # The poller serves no surfaces of its own; its descriptor declares core as its probe unit, so the per-unit form answers for it under its own name, never an unknown-unit refusal (the wake-poller ladder's standing escalation).
         code, verdict = _run(
             self.healthcheck, ["--unit", "wake-poller"])
         self.assertEqual(code, 0)
@@ -192,11 +171,7 @@ class PerUnitVerdictTests(unittest.TestCase):
 
 
 class SchedulerPortResolutionTests(unittest.TestCase):
-    """The scheduling port's one source of truth is the
-    scheduling live config (the keeper defect: a stale
-    8906 default probed a silent port while the serve
-    answered on the config's 8796, and the ladder read a
-    healthy serve as down)."""
+    """The scheduling port's one source of truth is the scheduling live config (the keeper defect: a stale 8906 default probed a silent port while the serve answered on the config's 8796, and the ladder read a healthy serve as down)."""
 
     def setUp(self):
         self.healthcheck = _load_healthcheck()
@@ -230,9 +205,7 @@ class SchedulerPortResolutionTests(unittest.TestCase):
                       verdict["surfaces"][0]["url"])
 
     def test_an_unresolvable_port_is_a_down_verdict(self):
-        # No override and no readable config: the surface
-        # reads down naming the cause — never a probe of a
-        # guessed port.
+        # No override and no readable config: the surface reads down naming the cause, never a probe of a guessed port.
         self.addCleanup(
             _stub_scheduler_config(self.healthcheck, None))
         self.healthcheck._get = _fixture_get({})

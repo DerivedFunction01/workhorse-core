@@ -1,20 +1,6 @@
 #!/usr/bin/env python3
-"""The keeper setup tool: it makes the agent's half of
-applying the routine manifest mechanical. The manifest
-(harness/<id>/keeper/routines.json) declares the
-routines; this tool validates it, plans the routines-
-tool actions against the recorded setup state
-(pipeline/platform/var/keeper/state.json, untracked),
-compares a live routine against the declaration, and
-doctors a finished setup. It names no harness in code:
-the harness id is an argument, and every value it
-records (routine ids, URLs, the owner zone) is setup
-state, never tracked data.
-
-The routine set is the addendum's: a stall-watch
-event_source routine (the main wake — zero tokens while
-the published status file is fresh and clear) and a
-scheduled keeper that is only a daily backstop.
+"""The keeper setup tool: it makes the agent's half of applying the routine manifest mechanical. The manifest (harness/<id>/keeper/routines.json) declares the routines; this tool validates it, plans the routines-tool actions against the recorded setup state (pipeline/platform/var/keeper/state.json, untracked), compares a live routine against the declaration, and doctors a finished setup. It names no harness in code: the harness id is an argument, and every value it records (routine ids, URLs, the owner zone) is setup state, never tracked data.
+The routine set is the addendum's: a stall-watch event_source routine (the main wake, zero tokens while the published status file is fresh and clear) and a scheduled keeper that is only a daily backstop.
 """
 
 import hashlib
@@ -66,11 +52,9 @@ def _load_argv():
 uargv = _load_argv()
 from types import SimpleNamespace  # noqa: E402
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): both value forms
-# are one flag, unknown flags, unknown verbs and
-# surplus positionals refuse at exit 2, and help is
-# generated from this declaration.
+# The declared surface, parsed by the unified argv module
+# (pipeline/platform/argv.py): both value forms are one flag, unknown flags,
+# unknown verbs and surplus positionals refuse at exit 2, and help is generated from this declaration.
 DECL = {
     "name": "keeper_setup",
     "flags": {
@@ -103,8 +87,7 @@ DECL = {
 def _parse(argv):
     """Parse through the unified argv module: returns
     (args, verb, None) on success, (None, None,
-    exit_code) after printing the refusal or the
-    help."""
+    exit_code) after printing the refusal or the help."""
     outcome = uargv.parse_only(
         DECL, sys.argv[1:] if argv is None else argv)
     if not outcome["ok"]:
@@ -143,9 +126,7 @@ def _expand(field, low, high):
 def convert_cron(cron, from_zone, to_zone, on_date):
     """A schedule trigger's cron re-expressed in another
     zone for the given date. Exact for daily and weekly
-    forms (the forms the manifest uses); any other form
-    is returned unchanged and the caller must not treat
-    the result as converted."""
+    forms (the forms the manifest uses); any other form is returned unchanged and the caller must not treat the result as converted."""
     fields = cron.split()
     if len(fields) != 5:
         return cron, False
@@ -215,8 +196,7 @@ class KeeperSetup:
     def routine_args(self, routine, owner_tz, on_date=None):
         """The exact routines-tool arguments for one
         routine: the manifest form, with the schedule
-        converted to the owner zone and the prompt's
-        <root> substituted from the live checkout."""
+        converted to the owner zone and the prompt's <root> substituted from the live checkout."""
         on_date = on_date or date.today()
         trigger = dict(routine["trigger"])
         if trigger.get("kind") == "schedule":

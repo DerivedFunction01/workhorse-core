@@ -1,45 +1,6 @@
-"""Durable serve boot record: one appended record per
-serve startup, in the scheduler's state home
-(`<home>/state/serve-boots.json`, the stateio JSON form
-every scheduler store uses — no second store).
-
-Why this exists (the silent-death class):
-core.service found down with ExecMainStatus=0
-leaves nothing the serve itself wrote that can say
-when it had started, from what code, how long
-startup took, or that it had ever become ready — the
-serve's log carries startup banners only and the journal
-keeps only the current boot. Each boot now leaves its own
-record, and a new boot appends: the previous boot's
-record is left intact, so a death is diagnosable from the
-record set the serve itself left behind (the next boot's
-record proves the return; the gap between one boot's
-record and the next is the outage).
-
-A record carries: `instance` (a per-process id, minted
-at open), `boot_id` (the kernel boot id, the
-restart-reconcile machinery's own source — several serve
-instances share one kernel boot across restarts),
-`entry` (which serve entry opened it), `pid`,
-`started_at`, the code stamp (`head` / `tree` of the
-checkout the serve booted from, None when git cannot say
-— the stamp never blocks startup), and the ready stamp:
-`ready_at` with `startup_latency_s`, the seconds from
-process start to health-ready. Health-ready is defined
-at the wiring point: the listeners are bound (a
-Listener's socket binds at construction) and the serve
-loop is about to start, so a client answer is a thread
-start away.
-
-Writes ride dispatch.stateio (the platform staged
-writer), so a crash mid-write leaves the previous good
-file. A record file that exists but cannot be parsed is
-moved aside (`.corrupt-<instance>`), never silently
-discarded and never a startup refusal: the boot record
-is observability, and observability must not be able to
-down the serve it observes. Callers still wrap the call
-and continue without a record on any other failure.
-"""
+"""Durable serve boot record: one appended record per serve startup, in the scheduler state home (`<home>/state/serve-boots.json`, the stateio JSON form every scheduler store uses; no second store). Each boot leaves its own record and a new boot appends, leaving the previous record intact, so a silent death is diagnosable from the record set the serve itself left (the gap between one boot record and the next is the outage).
+A record carries: `instance` (a per-process id, minted at open), `boot_id` (the kernel boot id, the restart-reconcile machinery source; several serve instances share one kernel boot across restarts), `entry` (which serve entry opened it), `pid`, `started_at`, the code stamp (`head` / `tree` of the checkout the serve booted from, None when git cannot say; the stamp never blocks startup), and the ready stamp: `ready_at` with `startup_latency_s`, the seconds from process start to health-ready (listeners bound at construction and the serve loop about to start).
+Writes ride dispatch.stateio (the platform staged writer), so a crash mid-write leaves the previous good file. A record file that exists but cannot be parsed is moved aside (`.corrupt-<instance>`), never silently discarded and never a startup refusal; callers still wrap the call and continue without a record on any other failure. The boot record is observability, and observability must not be able to down the serve it observes."""
 import os
 import sys
 import subprocess
@@ -113,9 +74,7 @@ def _read_boots(path, aside_stamp):
 def open_boot(path, *, entry, repo_root, now=None, boot_id=None,
               instance=None, pid=None, stamp=None):
     """Append this process's boot record and return it.
-    `now`, `boot_id`, `instance`, `pid` and `stamp` (the
-    (head, tree) code stamp) are injectable for tests;
-    the defaults read the live machine."""
+    `now`, `boot_id`, `instance`, `pid` and `stamp` (the (head, tree) code stamp) are injectable for tests; the defaults read the live machine."""
     now = now or datetime.now(timezone.utc)
     instance = instance or uuid.uuid4().hex
     head, tree = stamp if stamp is not None else code_stamp(repo_root)
@@ -138,11 +97,8 @@ def open_boot(path, *, entry, repo_root, now=None, boot_id=None,
 
 def stamp_ready(path, instance, *, started_monotonic, now=None,
                 monotonic=None):
-    """Stamp the boot record `instance` health-ready:
-    ready_at plus startup_latency_s measured from
-    `started_monotonic` (the wiring point's process-start
-    monotonic stamp). Returns False — and writes nothing
-    — when no such record stands."""
+    """Stamp the boot record `instance` health-ready: ready_at plus startup_latency_s measured from `started_monotonic` (the wiring point's process-start monotonic stamp).
+    Returns False, and writes nothing, when no such record stands."""
     now = now or datetime.now(timezone.utc)
     monotonic = time.monotonic() if monotonic is None else monotonic
     boots = _read_boots(path, instance)

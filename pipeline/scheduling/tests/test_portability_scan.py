@@ -116,9 +116,8 @@ class DenylistTests(unittest.TestCase):
                          ("denylist/personal-literal", "a.md", 2))
 
     def test_layer_beside_ground_unions_on_read(self):
-        # The layered form: a literal carried only by the
-        # repo layer (denylist.repo.txt beside the resolved
-        # ground) convicts exactly like a ground literal.
+        # The layered form: a literal carried only by the repo layer (denylist.repo.txt beside the resolved ground)
+        # convicts exactly like a ground literal.
         tmp = testsupport.scratch_dir()
         self.addCleanup(testsupport.release, tmp)
         self._root_with(tmp, f"carries {FAKE_LITERAL} here\n")
@@ -138,9 +137,8 @@ class DenylistTests(unittest.TestCase):
                          ("denylist/personal-literal", "a.md", 1))
 
     def test_layer_does_not_rescue_unreadable_ground(self):
-        # A set-but-unreadable ground is a NOTICE with no
-        # fallthrough: a layer sitting beside where the
-        # ground would resolve never rescues it.
+        # A set-but-unreadable ground is a NOTICE with no fallthrough:
+        # a layer sitting beside where the ground would resolve never rescues it.
         tmp = testsupport.scratch_dir()
         self.addCleanup(testsupport.release, tmp)
         self._root_with(tmp, f"carries {FAKE_LITERAL} here\n")

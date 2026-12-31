@@ -1,16 +1,6 @@
 #!/usr/bin/env python3
-"""The keeper routine manifest's shared read: the
-declared routines for a harness live at
-harness/<id>/keeper/routines.json with their prompts
-beside them, and the behavior fingerprint is computed
-from tracked data alone — the enabled descriptor set,
-the manifest's declared keeper actuator, the routine
-set with its prompt hashes, the escalation paths, and
-the poller cadence. Account-specific values (routine
-ids, URLs, secrets, zones, live repo paths) are setup
-state under pipeline/platform/var/keeper/ and never
-enter the fingerprint, so two correctly set-up accounts
-report the same value.
+"""The keeper routine manifest's shared read: the declared routines for a harness live at harness/<id>/keeper/routines.json with their prompts beside them, and the behavior fingerprint is computed from tracked data alone: the enabled descriptor set, the manifest's declared keeper actuator, the routine set with its prompt hashes, the escalation paths, and the poller cadence.
+Account-specific values (routine ids, URLs, secrets, zones, live repo paths) are setup state under pipeline/platform/var/keeper/ and never enter the fingerprint, so two correctly set-up accounts report the same value.
 """
 
 import hashlib

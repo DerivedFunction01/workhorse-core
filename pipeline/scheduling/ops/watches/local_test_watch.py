@@ -1,96 +1,8 @@
 #!/usr/bin/env python3
-"""Local execution watcher: deterministic detection of code
-running on this machine's local CPUs.
-
-The venue rule: while the high-RAM compute fleet is live,
-NO checks or code run locally — the fleet is paid capacity
-and local runs are both slower and a discipline leak (owner
-ruling, tightening the original watcher). The
-watcher samples running processes each cycle (argv, cwd,
-pid/ppid via /proc — reads only) and works in two modes:
-
-- Normal mode (no fleet session live): the original
-  matcher — a test-runner process whose cwd sits inside
-  the workspace flags on sight, with the narrow drafting
-  pre-check exemption (one test file plus a name filter;
-  pytest <= 5 named node ids from one file, or one file
-  plus -k). check.py and package-test runs always flag.
-- Strict mode (at least one venue-liveness entry stands
-  in the registry — a live fleet session): the exemption
-  is SUSPENDED, and the trigger broadens to any local
-  check/code execution from a workspace repo — test
-  runners and gates, dev/backend servers, and experiment
-  scripts (a Python/Node/shell interpreter running a
-  script file). The attention CLI's status transport
-  (pipeline/attention/cli.py post status / post item)
-  never flags either: it is the prescribed status-posting
-  surface every lane drives — supervision machinery, not
-  a check or code execution (the watch flagged a lane's
-  status posts as local execution; the exemption is keyed
-  on the resolved script identity
-  plus the transport verb pair, so the CLI's other verbs
-  classify normally). Managed infrastructure never flags:
-  automation surfaces matched by resolved script identity
-  — a real file under any workspace repo's ops/ or bin/,
-  or a repo's named service surface (watchdog, healthcheck, autorepair, linkprobe, install-unit, deploy) script (the
-  scripted legs, this watcher, and the other repos'
-  surfaces the scheduler's legs invoke, by job argv or by
-  a relative invocation from the repo root) — and the
-  deployment's service patterns (untracked routes file:
-  the long-running servers, the fleet machinery), matched
-  against the argv as invoked and as resolved, are
-  excluded. Ancestry is NOT the discriminator: agent work
-  routed through the server's
-  ops channel runs as server children too, and must
-  still flag.
-
-Warnings fire on FIRST SIGHTING: a new episode prints its
-warning line in the same cycle, naming the owning thread
-for the repo (untracked routes file) — no waiting on
-downstream classification. When a route and a connector
-token are configured, the warning is also sent directly
-to the owning thread via the harness connector
-(envelope-deduped per episode), and a copy is sent to
-the main destination the routes file declares under its
-`main` key. Every first sighting (both modes) also
-raises a DEFECT item on the attention surface and opens
-an entry in the disposition record — the enforcement
-half lives in local_test_defects.py: the item names the
-program, the process, and the venue state at flag
-time, and it clears only by a disposition recorded
-through this watcher's `disposition` verb (reason,
-actor, stamp in the record), never by an ack or by the
-episode ending. Before any of that, a first sighting is
-consulted against the scheduler ledger (local_test_ledger.py):
-a process covered by a kind-'op' ledger entry whose target runs
-the automation surface (ops/ or bin/ script) is recorded as
-ops-route and never warned; an ad-hoc sched-exec command flags
-normally; an unreadable ledger leaves the warning standing. A reappearing episode whose signature
-carries a closed, reasoned disposition is the same
-explained process: it raises nothing and prints one
-line saying so. A failed or unconfigured item post never
-fails the cycle — the printed line is the record, with
-the defect item's outcome on it, so a silent drop is
-visible on the line itself. (Attention fold A4: the
-bridge chat_send copies to the owning thread and to main
-are retired; the defect item and the disposition entry
-are the sighting's only outputs.)
-
-Episode discipline: state/local-test-watch.json holds the
-active episode signatures (cwd + argv). A finding prints
-once per episode per signature; repeat sightings of a
-continuing episode stay silent; an episode closes when
-its signature is absent from a sample, so a later
-reappearance reports as a new episode. No state file:
-current matches report as new episodes (a lost state
-file must not swallow a live violation). The load average
-rides along as context and never gates a finding.
-
-Exit codes: 0 = sampled (silent or findings printed);
-3 = /proc could not be listed at all (loud, by design).
-Stdlib only; paths derive from this file's location.
-Tests inject fixture process lists; production reads /proc.
-"""
+"""Local execution watcher: deterministic detection of code running on this machine's local CPUs. The venue rule: while the high-RAM compute fleet is live, NO checks or code run locally; the fleet is paid capacity and local runs are both slower and a discipline leak. The watcher samples running processes each cycle (argv, cwd, pid/ppid via /proc, reads only) and works in two modes.
+Normal mode (no fleet session live): the original matcher, a test-runner process whose cwd sits inside the workspace flags on sight, with the narrow drafting pre-check exemption (one test file plus a name filter; pytest <= 5 named node ids from one file, or one file plus -k). check.py and package-test runs always flag. Strict mode (at least one venue-liveness entry stands in the registry, a live fleet session): the exemption is SUSPENDED, and the trigger broadens to any local check/code execution from a workspace repo: test runners and gates, dev/backend servers, and experiment scripts (a Python/Node/shell interpreter running a script file). The attention CLI's status transport (pipeline/attention/cli.py post status / post item) never flags either: it is the prescribed status-posting surface every lane drives, supervision machinery, not a check or code execution, and the exemption is keyed on the resolved script identity plus the transport verb pair, so the CLI's other verbs classify normally. Managed infrastructure never flags: automation surfaces matched by resolved script identity (a real file under any workspace repo's ops/ or bin/, or a repo's named service surface (watchdog, healthcheck, autorepair, linkprobe, install-unit, deploy) script, the scripted legs and the other repos' surfaces the scheduler's legs invoke, by job argv or by a relative invocation from the repo root) and the deployment's service patterns (untracked routes file: the long-running servers, the fleet machinery), matched against the argv as invoked and as resolved, are excluded. Ancestry is NOT the discriminator: agent work routed through the server's ops channel runs as server children too, and must still flag.
+Warnings fire on FIRST SIGHTING: a new episode prints its warning line in the same cycle, naming the owning thread for the repo (untracked routes file), no waiting on downstream classification. When a route and a connector token are configured, the warning is also sent directly to the owning thread via the harness connector (envelope-deduped per episode), and a copy is sent to the main destination the routes file declares under its `main` key. Every first sighting (both modes) also raises a DEFECT item on the attention surface and opens an entry in the disposition record (the enforcement half lives in local_test_defects.py): the item names the program, the process, and the venue state at flag time, and it clears only by a disposition recorded through this watcher's `disposition` verb (reason, actor, stamp in the record), never by an ack or by the episode ending. Before any of that, a first sighting is consulted against the scheduler ledger (local_test_ledger.py): a process covered by a kind-'op' ledger entry whose target runs the automation surface (ops/ or bin/ script) is recorded as ops-route and never warned; an ad-hoc sched-exec command flags normally; an unreadable ledger leaves the warning standing. A reappearing episode whose signature carries a closed, reasoned disposition is the same explained process: it raises nothing and prints one line saying so. A failed or unconfigured item post never fails the cycle: the printed line is the record, with the defect item's outcome on it, so a silent drop is visible on the line itself. (Attention fold A4: the bridge chat_send copies to the owning thread and to main are retired; the defect item and the disposition entry are the sighting's only outputs.)
+Episode discipline: state/local-test-watch.json holds the active episode signatures (cwd + argv). A finding prints once per episode per signature; repeat sightings of a continuing episode stay silent; an episode closes when its signature is absent from a sample, so a later reappearance reports as a new episode. No state file: current matches report as new episodes (a lost state file must not swallow a live violation). The load average rides along as context and never gates a finding. Exit codes: 0 = sampled (silent or findings printed); 3 = /proc could not be listed at all (loud, by design). Stdlib only; paths derive from this file's location. Tests inject fixture process lists; production reads /proc."""
 import hashlib
 import json
 import os
@@ -253,12 +165,7 @@ def narrow_precheck(runner, argv, idx):
 
 
 def locate(argv, cwd, workspace):
-    """(effective cwd, derived?) — the process's cwd when
-    readable; otherwise, for a process whose cwd does not
-    cross the mount boundary into the server's context
-    (agent-sandbox processes: cmdline readable, cwd link
-    empty), the location implied by the first absolute
-    workspace path in argv (usually the script being run).
+    """(effective cwd, derived?): the process's cwd when readable; otherwise, for a process whose cwd does not cross the mount boundary into the server's context (agent-sandbox processes: cmdline readable, cwd link empty), the location implied by the first absolute workspace path in argv (usually the script being run).
     None when neither source locates the process."""
     if cwd:
         return cwd, False
@@ -350,14 +257,9 @@ def classify_strict(argv, cwd, workspace, service_patterns=()):
     if cwd != workspace and not cwd.startswith(workspace + os.sep):
         return None
     joined = " ".join(argv)
-    # Service patterns match the argv as invoked AND as
-    # resolved: a relative invocation from the repo root
-    # (bash sync/make_snapshot_bundle.sh from the
-    # venue-runner cwd — the runner's own seeding mechanic)
-    # carries no repo segment in its raw argv, so the
-    # pattern venue-runner/sync/ only matches the resolved
-    # path (a pattern for the absolute shape alone misses
-    # the relative one and fires on it).
+    # Service patterns match the argv as invoked AND as resolved: a relative invocation from the repo root (bash sync/make_snapshot_bundle.sh from the
+    # venue-runner cwd, the runner's own seeding mechanic) carries no repo segment in its raw argv, so the pattern venue-runner/sync/ only matches the
+    # resolved path (a pattern for the absolute shape alone misses the relative one and fires on it).
     haystacks = [joined]
     for token in _surface_scripts(argv):
         path = token
@@ -440,20 +342,8 @@ def _surface_scripts(argv):
 
 
 def _is_infra_path(path):
-    """Resolved script identity -> automation surface, for
-    any workspace repo: a real file under an ops/ or bin/
-    directory anywhere in the repo's tree (depth-independent:
-    a repo nested in a larger tree — the mega repo's
-    pipeline/scheduling — carries its surface deeper than a
-    standalone repo does), or a repo's named service surface (watchdog, healthcheck, autorepair, linkprobe, install-unit, deploy) script
-    wherever it lives in that repo (server/healthcheck.py
-    is the standing specimen). The scheduler's legs run
-    other repos' ops and health surfaces as machinery —
-    the workbench app's ops/doctor.sh, the venue runner's ops/
-    mirror_transient.py, the workbench app's server/
-    healthcheck.py are standing specimens of surfaces that
-    would otherwise flag as task scripts; the cross-repo
-    case is covered."""
+    """Resolved script identity -> automation surface, for any workspace repo: a real file under an ops/ or bin/ directory anywhere in the repo's tree (depth-independent: a repo nested in a larger tree, the mega repo's pipeline/scheduling, carries its surface deeper than a standalone repo does), or a repo's named service surface (watchdog, healthcheck, autorepair, linkprobe, install-unit, deploy) script wherever it lives in that repo (server/healthcheck.py is the standing specimen).
+    The scheduler's legs run other repos' ops and health surfaces as machinery (the workbench app's ops/doctor.sh, the venue runner's ops/mirror_transient.py, the workbench app's server/healthcheck.py are standing specimens of surfaces that would otherwise flag as task scripts); the cross-repo case is covered."""
     if not os.path.isfile(path):
         return False
     rel = os.path.relpath(path, WORKSPACE)
@@ -469,15 +359,8 @@ def _is_infra_path(path):
 
 
 def is_infrastructure(argv, cwd=None):
-    """The workspace's own automation surface: any argv
-    running a script under a workspace repo's ops/ or bin/,
-    or a repo's named service surface (watchdog, healthcheck, autorepair, linkprobe, install-unit, deploy) — matched by
-    RESOLVED script identity, so a relative invocation from
-    the repo root (an agent running a leg by hand, this
-    watcher included) is the same surface as the absolute
-    job argv. Agent work never lives there; agent work
-    routed through the server's ops channel keeps its own
-    argv and still flags."""
+    """The workspace's own automation surface: any argv running a script under a workspace repo's ops/ or bin/, or a repo's named service surface (watchdog, healthcheck, autorepair, linkprobe, install-unit, deploy), matched by RESOLVED script identity, so a relative invocation from the repo root (an agent running a leg by hand, this watcher included) is the same surface as the absolute job argv.
+    Agent work never lives there; agent work routed through the server's ops channel keeps its own argv and still flags."""
     joined = " ".join(argv)
     if (REPO + "/ops/") in joined or (REPO + "/bin/") in joined:
         return True
@@ -493,14 +376,8 @@ def is_infrastructure(argv, cwd=None):
 
 
 def is_attention_transport(argv, cwd=None):
-    """The attention CLI's status transport: the
-    prescribed status-posting surface every lane drives —
-    pipeline/attention/cli.py post status / post item.
-    Supervision machinery, not a check or code execution;
-    never flags. Matched on the script's resolved identity
-    (the attention package's cli.py) plus the transport
-    verb pair, so the CLI's other verbs and any other
-    package's cli.py classify normally."""
+    """The attention CLI's status transport: the prescribed status-posting surface every lane drives, pipeline/attention/cli.py post status / post item. Supervision machinery, not a check or code execution; never flags.
+    Matched on the script's resolved identity (the attention package's cli.py) plus the transport verb pair, so the CLI's other verbs and any other package's cli.py classify normally."""
     found = interpreter_script(argv)
     if found is not None:
         idx, script = found
@@ -579,13 +456,7 @@ def save_state(episodes):
 def run(proc_root, workspace, procs=None, load=None, at=None,
         live_count=None, routes=None,
         item_poster=None, dispositions=None, ledger_lookup=None):
-    """One cycle: returns (exit_code, report_lines).
-
-    `item_poster` is the defect-item seam (a callable
-    (payload, at), or None when unconfigured) and
-    `dispositions` the disposition record dict; both
-    default to the module's live state in production and
-    are injected as fakes/scratch in tests."""
+    """One cycle: returns (exit_code, report_lines). `item_poster` is the defect-item seam (a callable (payload, at), or None when unconfigured) and `dispositions` the disposition record dict; both default to the module's live state in production and are injected as fakes/scratch in tests."""
     if procs is None:
         try:
             procs = sample_processes(proc_root)
@@ -676,12 +547,8 @@ class _Args:
 
 
 def disposition_main(result):
-    """The disposition verb: `disposition <sig> --reason
-    <text> --actor <handle>` — the one act that closes a
-    defect episode, writing the reason into the record
-    and marking the attention item done when the store
-    seam is configured. Exit 0 = recorded; 2 = refused
-    (unknown signature, empty reason or actor)."""
+    """The disposition verb: `disposition <sig> --reason <text> --actor <handle>`, the one act that closes a defect episode, writing the reason into the record and marking the attention item done when the store seam is configured.
+    Exit 0 = recorded; 2 = refused (unknown signature, empty reason or actor)."""
     args = _Args()
     args.signature = result["positionals"]["signature"]
     args.reason = result["flags"]["reason"]

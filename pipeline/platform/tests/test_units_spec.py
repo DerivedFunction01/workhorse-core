@@ -1,24 +1,5 @@
-"""The unit render set's coverage (the survival build):
-ops/units-spec.json is the render set of
-record for install-units.sh, and it must cover every
-unit template the platform carries — a template with no
-spec entry is a unit nothing re-renders after a VM
-replacement, which is the defect the survival build
-closes. The spec's value seams must also match each
-template's tokens exactly: a seam the template does not
-carry is dead weight, and a token with no seam fails
-the render at install time, on the ladder's cadence,
-instead of here.
-
-The set's shape (extended by the watchdog actuation
-cure): the three fleet services, and per
-fleet unit a watchdog driver pair — a oneshot ladder
-service (enable:false; its timer is the enablement)
-and the timer that starts it. A timer entry's unit key
-is its installed stem plus "-timer" (the installed
-name itself is the service's name with .timer), so
-every key stays unique while the pairing stays
-readable from the spec alone.
+"""The unit render set's coverage (the survival build): ops/units-spec.json is the render set of record for install-units.sh and must cover every unit template the platform carries: a template with no spec entry is a unit nothing re-renders after a VM replacement, which is the defect the survival build closes. The spec's value seams must also match each template's tokens exactly: a seam the template does not carry is dead weight, and a token with no seam fails the render at install time, on the ladder's cadence, instead of here.
+The set's shape (extended by the watchdog actuation cure): the three fleet services, and per fleet unit a watchdog driver pair: a oneshot ladder service (enable:false; its timer is the enablement) and the timer that starts it. A timer entry's unit key is its installed stem plus "-timer" (the installed name itself is the service's name with .timer), so every key stays unique while the pairing stays readable from the spec alone.
 """
 
 import json
@@ -55,9 +36,7 @@ class RenderSetCoverageTests(unittest.TestCase):
             self.assertEqual(
                 entry["out"] + ".tmpl", entry["template"])
             if entry["out"].endswith(".timer"):
-                # A timer's key is its installed stem
-                # plus "-timer"; the installed name is
-                # the paired service's name with .timer.
+                # A timer's key is its installed stem plus "-timer"; the installed name is the paired service's name with .timer.
                 self.assertEqual(
                     entry["unit"],
                     entry["out"][:-len(".timer")] + "-timer")
@@ -70,9 +49,7 @@ class RenderSetCoverageTests(unittest.TestCase):
         for unit in FLEET_UNITS:
             service = spec[f"{unit}-watchdog"]
             timer = spec[f"{unit}-watchdog-timer"]
-            # The ladder service is never enabled in its
-            # own right (no [Install] in its template);
-            # the timer carries the enablement.
+            # The ladder service is never enabled in its own right (no [Install] in its template); the timer carries the enablement.
             self.assertIs(service.get("enable"), False)
             self.assertNotIn("enable", timer)
             self.assertEqual(
@@ -111,19 +88,13 @@ class RenderSetCoverageTests(unittest.TestCase):
                 entry["template"])
 
     def test_the_installer_reads_the_spec(self):
-        # The spec is the render set of record, not a
-        # second table the installer keeps privately:
-        # install-units.sh must name it.
+        # The spec is the render set of record, not a second table the installer keeps privately: install-units.sh must name it.
         script = (OPS_DIR / "install-units.sh").read_text(
             encoding="utf-8")
         self.assertIn("units-spec.json", script)
 
     def test_the_installer_scratches_under_the_var_dir(self):
-        # The installer is the boot guarantee's
-        # classifier: its render scratch lives under the
-        # platform var dir, never the shared tmpfs — a
-        # full /tmp leaves every unit unclassifiable
-        # while the services run healthy.
+        # The installer is the boot guarantee's classifier: its render scratch lives under the platform var dir, never the shared tmpfs: a full /tmp leaves every unit unclassifiable while the services run healthy.
         script = (OPS_DIR / "install-units.sh").read_text(
             encoding="utf-8")
         self.assertIn('SCRATCH_HOME="$OPS_DIR/../var/tmp"',

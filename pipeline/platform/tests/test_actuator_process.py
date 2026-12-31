@@ -1,12 +1,5 @@
-"""The process actuator (keeper bootstrap GB-4):
-actuators/process.sh + supervise.sh supervise a fake
-service in a scratch root — start and active, crash and
-relaunch, burst exhaustion writing the failed marker,
-stop killing the whole process group, and a stale
-pidfile whose pid now belongs to another program
-reading not-active. No process outlives the class: the
-teardown stops every unit it started and reaps the
-decoys it spawned.
+"""The process actuator (keeper bootstrap GB-4): actuators/process.sh + supervise.sh supervise a fake service in a scratch root: start and active, crash and relaunch, burst exhaustion writing the failed marker, stop killing the whole process group, and a stale pidfile whose pid belongs to another program reading not-active.
+No process outlives the class: teardown stops every unit it started and reaps the decoys it spawned.
 """
 
 import json
@@ -171,9 +164,7 @@ class ProcessActuatorTests(unittest.TestCase):
 
 
 def _alive(pid):
-    # A zombie is not alive: its supervisor parent is
-    # gone and the orphan may linger unreaped in this
-    # sandbox, so the /proc state is the verdict.
+    # A zombie is not alive: its supervisor parent is gone and the orphan may linger unreaped in this sandbox, so the /proc state is the verdict.
     try:
         with open(f"/proc/{pid}/stat", encoding="utf-8") as fh:
             state = fh.read().rsplit(")", 1)[1].split()[0]

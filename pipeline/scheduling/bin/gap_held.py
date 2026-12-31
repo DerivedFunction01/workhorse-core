@@ -1,46 +1,8 @@
 #!/usr/bin/env python3
-"""The held face of the gap measures: a held run's hold
-block and its admission reading, beside bin/gap-overview's
-frozen-evidence and husk faces (held-state plan,
-Decision 4, row 8).
-
-A held record stands in none of the overview's standing
-populations: it is not live (it holds no tenancy and no
-tree), it is not terminal, and its evidence clock is not
-the measure — a driven hold is touched by its driver's
-child on every re-read, an undriven one reads stale on
-the collector's own face, and neither reading is this
-measure's to make. The frozen-evidence flag therefore
-never sets on it, and the husk join never sees it: the
-sampler verdicts the husk face joins are verdicts over
-sampled jobs, and a held run is never sampled. Its entry
-carries the husk face as an honest absence (no verdict,
-no ripening) so the runs section's shape stays uniform.
-
-What the entry carries instead is the hold face — the
-record's hold block entire, in the plan's operative
-fields — and admission_open: whether the hold's target
-reading would admit now, read at overview time from the
-sampler's venue-state face at the hold's state key, in
-step 1's saturation terms (held.saturation_reading's
-own test, priced here through its home,
-venue_actuate): a fresh file whose state reads
-saturated closes admission; a stale, absent, or
-unreadable file admits — a measure's silence is not a
-verdict, the predicate's standing failure face. The
-reading is advisory: the admission fire re-reads the
-predicate at fire time, and the fire-time reading
-governs (Decision 3, exit A). The entry also carries
-the record's own timeout_s — the terminal bound the
-driver prices against the hold's age (Decision 3,
-exit C), the record's field as it stands, never a
-default composed here.
-
-The freshness bound is loaded from its home in the
-venue tree, never restated here; a tree without the
-home (the scheduling tree standing alone) computes no
-reading — admission_open stands None, an honest
-absence, never a fabricated verdict.
+"""Held face of the gap measures: a held run's hold block and admission reading, beside bin/gap-overview's frozen-evidence and husk faces (held-state plan, Decision 4, row 8).
+A held record is in no standing population: not live (no tenancy, no tree), not terminal, and its evidence clock is not the measure. Frozen-evidence never sets on it and the husk join never sees it (a held run is never sampled); its entry carries the husk face as an honest absence (no verdict, no ripening).
+The entry carries the hold block entire in the plan's operative fields, and admission_open: whether the hold's target reading would admit now, read at overview time from the sampler's venue-state face at the hold's state key in step 1 saturation terms (held.saturation_reading, priced through venue_actuate). Fresh and saturated closes; stale, absent, or unreadable admits. The reading is advisory: the fire re-reads at fire time and that reading governs (Decision 3, exit A). It also carries the record's own timeout_s as it stands, never a default (Decision 3, exit C).
+The freshness bound loads from its home in the venue tree, never restated; a tree without the home computes no reading and admission_open stands None, never a fabricated verdict.
 """
 
 import json
@@ -50,10 +12,7 @@ HERE = Path(__file__).resolve()
 SCHED_ROOT = HERE.parents[1]  # pipeline/scheduling
 PIPELINE_ROOT = HERE.parents[2]  # pipeline
 
-# The parse intent's home for this cluster is the
-# workrecord lib's util — the same seam bin/gap-overview
-# and bin/gap_husk bind, loaded the same way; never
-# copied here.
+# Parse intent's home is the workrecord lib's util, the seam bin/gap-overview and bin/gap_husk bind; never copied here.
 import importlib.util as _importlib_util
 import sys as _sys
 import types as _types
@@ -77,13 +36,8 @@ parse_iso = _util.parse_instant
 
 
 def _venue_actuate():
-    """venue_actuate loaded from its home under the
-    synthetic venue_runner package — the seam
-    bin/gap_husk's bound loader stands on, shared with
-    it: the package gap_husk minted at its own load is
-    reused, never re-minted. None when the venue tree
-    does not stand beside this one, or its actuate leaf
-    does not load: no home, no reading."""
+    """venue_actuate loaded from its home under the synthetic venue_runner package, the seam bin/gap_husk's bound loader uses; a package gap_husk minted is reused, never re-minted.
+    None when the venue tree does not stand beside this one or its actuate leaf does not load: no home, no reading."""
     runner = PIPELINE_ROOT / "venue" / "sync" / "runner"
     if not (runner / "venue_actuate.py").is_file():
         return None
@@ -110,11 +64,7 @@ def _venue_actuate():
 
 _ACTUATE = _venue_actuate()
 
-# The hold block's operative fields, the plan's
-# Decision 2 set: the target and the face it stands on,
-# the state file's key, the reading entire at the
-# block's head, its stamps and counters, the latest
-# re-read, and the exit slot.
+# The hold block's operative fields (plan Decision 2): target, face, state key, reading at the block's head, stamps, counters, latest re-read, exit slot.
 HOLD_KEYS = (
     "target",
     "face",
@@ -133,14 +83,8 @@ HOLD_KEYS = (
 
 
 def admission_open(rec, venue_var, now):
-    """Whether the hold's target reading would admit
-    now: the venue-state face at the hold's state key,
-    read at overview time, priced in step 1's
-    saturation terms — fresh and saturated closes,
-    every other standing (drained, stale, absent,
-    unreadable) admits. None when no reading can be
-    composed: no hold block, no state key on it, or no
-    venue home to price the face with."""
+    """Whether the hold's target reading would admit now: venue-state face at the hold's state key, read at overview time in step 1 saturation terms; fresh and saturated closes, every other standing (drained, stale, absent, unreadable) admits.
+    None when no reading can be composed: no hold block, no state key, or no venue home to price the face with."""
     hold = rec.get("hold")
     if not isinstance(hold, dict):
         return None
@@ -156,12 +100,7 @@ def admission_open(rec, venue_var, now):
 
 
 def entry(rec, caller, programme, venue_var, now):
-    """One overview runs-section entry for a held run,
-    in the standing shape — the record's evidence face
-    as the overview carries it, frozen_evidence never
-    set, the husk face an honest absence — with the
-    hold face, its admission reading, and the record's
-    own timeout_s joined."""
+    """One overview runs-section entry for a held run, in the standing shape: evidence face as the overview carries it, frozen_evidence never set, husk face an honest absence, with the hold face, its admission reading, and the record's timeout_s joined."""
     evidence = parse_iso(rec.get("last_evidence_at"))
     evidence_age = (
         int((now - evidence).total_seconds())

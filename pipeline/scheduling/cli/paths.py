@@ -1,12 +1,5 @@
-"""CLI-area path resolver: the scheduling foundation,
-restated for the sched CLI.
-
-Derives from pipeline/scheduling/paths.py (the foundation)
-— loaded by path, the tree's standing seam, so this module
-resolves identically however the CLI was entered. The
-foundation owns every derivation; this module only names
-what the CLI area consumes, under the CLI's standing names
-(ROOT is the scheduling package root).
+"""CLI-area path resolver: the scheduling foundation restated for the sched CLI. Derives from pipeline/scheduling/paths.py, loaded by path, so this module resolves identically however the CLI was entered.
+The foundation owns every derivation; this module only names what the CLI area consumes, under the CLI's standing names (ROOT is the scheduling package root).
 """
 import importlib.util
 import os

@@ -1,109 +1,8 @@
 #!/usr/bin/env python3
-"""Publish proof — the served-data proof for a published
-platform artifact (contract 09 rebuild, design section 4).
-
-The proof exercises the PUBLISHED artifact's own action
-channel, per app, and cross-checks what comes back against
-direct reads of the same backends. It never takes a verdict
-from the backends directly: a backend read is evidence, the
-artifact's served payload is the thing judged. This is the
-mechanism whose absence let the mock-fed v37 embed pass a
-bundle-hash check while its apps never reached a server.
-
-Per app, four assertions (the design's five, with the
-honest-unreachable leg separated — see below):
-
-  1. bridge liveness — the app's health/overview action
-     returns through the artifact's bridge with a real
-     HTTP status and the bridge envelope's error null.
-  2. live markers — the served payload carries values only
-     a live backend produces now: the scheduler overview's
-     served_at inside a freshness window and its registry
-     totals; the workbench feeds/projects carrying the live
-     project set; the runner's records carrying venue
-     "colab"; the attention glance/today served shapes.
-  3. cross-check equality — stable identity sets/counts in
-     the served payload equal a direct backend read of the
-     same surface (runner session ids + CU balance vs
-     /api/state; scheduler job count vs /api/v1/jobs;
-     workbench project slugs vs the direct read; attention
-     counts vs the direct glance/today). Direct reads are
-     taken before and after the artifact call; equality
-     with either discharges the check, so a value that
-     legitimately moves mid-proof does not flake it.
-  4. seed/mock absence — the served payload contains none
-     of the SEED_MARKERS below. The marker list is data,
-     harvested from the apps' own mock/seed sources (the
-     runner seed leases and display names in
-     apps/runner/frontend/src/venue, the 412 CU seed
-     opening balance, the workbench seed project slugs in
-     apps/workbench/frontend/src/lib/seed.ts, the
-     scheduler mock seed ids in
-     apps/scheduler/frontend/src/mock/seeds.ts, the
-     attention seed item titles/ids from the dropped
-     standalone app's seed — standing as data below). A marker
-     hit means the artifact is serving compiled-in seed
-     data, whatever its bundle hash says. For workbench
-     the scan is structural — the seed slugs are checked
-     against the served PROJECT SET, not the raw feeds
-     text: the live 58 MB document legitimately quotes
-     the seed source itself inside repo diffs (the mega
-     repo is one of its own projects), so a raw substring
-     scan false-fires on live data, while the mock-fed
-     form serves the seed projects AS the project set,
-     which the structural check catches exactly.
-
-  5. the honest-unreachable leg (--leg dead-port) — run
-     against a staging publish whose bridge config points
-     the runner at a dead port: the proof passes only when
-     the artifact surfaces the bridge's status 0 with a
-     null payload and the unreachable sentence, and NO
-     fabricated data. This leg runs at rebuild acceptance,
-     not per publish; it is a named, separately-invoked
-     mode of this script.
-
-Channels (how the proof reaches the artifact's actions):
-
-  --channel http --base-url URL — POST {action, args} to
-  URL/actions, the serving-shape protocol (the step-3
-  local serve speaks it; a published space whose actions
-  endpoint is directly fetchable would too). This is the
-  only channel that attempts the workbench getFeeds
-  document end-to-end: the document is ~58 MB.
-
-  --channel bridge --bridge-dir DIR — the file bridge for
-  artifacts reachable only through the platform's action
-  tooling: the proof writes requests/<n>.json and waits
-  for results/<n>.json, serviced by the publish-act agent
-  through the artifact action tools. The workbench leg on
-  this channel proves health + the live project set; the
-  58 MB feeds document is NOT hauled over the tool bridge
-  (its result would not survive the tool channel) — the
-  report names the substitution, and the feeds assertions
-  run on the http channel in the prep verification and in
-  the acceptance drive.
-
-  --channel static --mirror DIR — a static artifact has
-  no action channel: assertions 1 and 3 fail by
-  construction, and assertion 4 scans the files the
-  artifact serves (the mirror's entry document + assets,
-  which a static publish serves byte-for-byte). This is
-  the channel the deliberately mock-fed staging publish
-  is proved against.
-
-Report: JSON at --report, shape {artifact_slug,
-artifact_version, channel, proved_at, apps: {<app>:
-{verdict, assertions: {...}}}, verdict}. The cutover
-preflight's published-surface check consumes exactly this
-shape: per-app verdicts all pass, artifact_version equal
-to the freeze record's live_version, proved_at after the
-recorded publish instant.
-
-Exit 0 = the proof passes; 1 = it fails (the report says
-where); 2 = usage error (channel unreachable, bridge
-timeout, unreadable mirror). Read-only against the
-backends; the only writes are the report and the bridge
-request files.
+"""Publish proof: the served-data proof for a published platform artifact (contract 09 rebuild, design section 4). The proof exercises the PUBLISHED artifact's own action channel, per app, and cross-checks what comes back against direct reads of the same backends. It never takes a verdict from the backends directly: a backend read is evidence, the artifact's served payload is the thing judged.
+Per app, four assertions: 1. bridge liveness (the app's health/overview action returns through the artifact's bridge with a real HTTP status and the bridge envelope's error null); 2. live markers (the served payload carries values only a live backend produces now: the scheduler overview's served_at inside a freshness window and its registry totals; the workbench feeds/projects carrying the live project set; the runner's records carrying venue "colab"; the attention glance/today served shapes); 3. cross-check equality (stable identity sets/counts in the served payload equal a direct backend read of the same surface: runner session ids + CU balance vs /api/state; scheduler job count vs /api/v1/jobs; workbench project slugs vs the direct read; attention counts vs the direct glance/today; direct reads are taken before and after the artifact call, and equality with either discharges the check, so a value that legitimately moves mid-proof does not flake it); 4. seed/mock absence (the served payload contains none of the SEED_MARKERS below, data harvested from the apps' own mock/seed sources: the runner seed leases and display names in apps/runner/frontend/src/venue, the 412 CU seed opening balance, the workbench seed project slugs in apps/workbench/frontend/src/lib/seed.ts, the scheduler mock seed ids in apps/scheduler/frontend/src/mock/seeds.ts, the attention seed item titles/ids from the dropped standalone app's seed; a marker hit means the artifact is serving compiled-in seed data, whatever its bundle hash says; for workbench the scan is structural, the seed slugs checked against the served PROJECT SET, not the raw feeds text, since the live 58 MB document legitimately quotes the seed source itself inside repo diffs, while the mock-fed form serves the seed projects AS the project set, which the structural check catches exactly).
+5. the honest-unreachable leg (--leg dead-port), run against a staging publish whose bridge config points the runner at a dead port: the proof passes only when the artifact surfaces the bridge's status 0 with a null payload and the unreachable sentence, and NO fabricated data; this leg runs at rebuild acceptance, not per publish, as a named, separately-invoked mode of this script. Channels: --channel http --base-url URL (POST {action, args} to URL/actions, the serving-shape protocol; the only channel that attempts the workbench getFeeds document end-to-end, the document is ~58 MB); --channel bridge --bridge-dir DIR (the file bridge for artifacts reachable only through the platform's action tooling: the proof writes requests/<n>.json and waits for results/<n>.json, serviced by the publish-act agent through the artifact action tools; the workbench leg on this channel proves health + the live project set, the 58 MB feeds document is NOT hauled over the tool bridge, the report names the substitution, and the feeds assertions run on the http channel in the prep verification and in the acceptance drive); --channel static --mirror DIR (a static artifact has no action channel: assertions 1 and 3 fail by construction, and assertion 4 scans the files the artifact serves, the mirror's entry document + assets, which a static publish serves byte-for-byte; this is the channel the deliberately mock-fed staging publish is proved against).
+Report: JSON at --report, shape {artifact_slug, artifact_version, channel, proved_at, apps: {<app>: {verdict, assertions: {...}}}, verdict}; the cutover preflight's published-surface check consumes exactly this shape (per-app verdicts all pass, artifact_version equal to the freeze record's live_version, proved_at after the recorded publish instant). Exit 0 = the proof passes; 1 = it fails (the report says where); 2 = usage error (channel unreachable, bridge timeout, unreadable mirror). Read-only against the backends; the only writes are the report and the bridge request files.
 """
 
 import importlib.util as _importlib_util
@@ -141,13 +40,8 @@ DECLARATION = {
     },
 }
 
-# ------------------------------------------------------------------
-# Seed markers (assertion 4) — data, harvested from the apps'
-# mock/seed sources as the module docstring records. Substring
-# markers are matched against the JSON-serialized served
-# payload for the app; the runner balance marker is structural
-# (the seed opening balance as the served budget balance).
-# ------------------------------------------------------------------
+# Seed markers (assertion 4): data, harvested from the apps' mock/seed sources as the module docstring records. Substring markers are matched against the JSON-serialized served payload for the app;
+# the runner balance marker is structural (the seed opening balance as the served budget balance).
 
 SEED_MARKERS = {
     "runner": [
@@ -168,11 +62,8 @@ SEED_MARKERS = {
 
 RUNNER_SEED_BALANCE_CU = 412
 
-# The direct backend reads (the BACKENDS map and the
-# bracketed before/after read) live in backends.py,
-# extracted along this file's own seam: the scheduler
-# entry's port resolution stands there, and this file
-# stands at the file cap.
+# The direct backend reads (the BACKENDS map and the bracketed before/after read) live in backends.py,
+# extracted along this file's own seam: the scheduler entry's port resolution stands there, and this file stands at the file cap.
 _bs = _importlib_util.spec_from_file_location(
     "platform_backends", Path(__file__).parent / "backends.py")
 _backends = _importlib_util.module_from_spec(_bs)
@@ -315,8 +206,7 @@ def _liveness(reply_data):
 def _project_slugs(node, depth=0):
     """Project slug set from a projects payload in any of the
     shapes the backend serves it: a bare list, {projects:
-    [...]}, or the feeds document whose projects member is
-    itself {projects: [...], errors: [...]}."""
+    [...]}, or the feeds document whose projects member is itself {projects: [...], errors: [...]}."""
     if isinstance(node, list):
         return {p.get("slug") for p in node if isinstance(p, dict)}
     if isinstance(node, dict) and depth < 3:
@@ -331,10 +221,7 @@ def _marker_scan(app, payload_text):
     return hits
 
 
-# ------------------------------------------------------------------
-# Per-app legs. Each returns (verdict, assertions dict, served
-# payload text for the marker scan).
-# ------------------------------------------------------------------
+# Per-app legs. Each returns (verdict, assertions dict, served payload text for the marker scan).
 
 def _fail_all(reason):
     return {name: {"pass": False, "detail": reason}
@@ -362,8 +249,7 @@ def leg_workbench(channel):
     if feeds_reply and feeds_reply["ok"]:
         # Only the feeds document's projects member joins
         # the marker scan (see the module docstring: the
-        # document's diff payloads legitimately quote the
-        # seed source on live data).
+        # document's diff payloads legitimately quote the seed source on live data).
         freply = _bridge_reply(feeds_reply["data"])
         if freply and isinstance(freply.get("payload"), dict):
             served.append(json.dumps(
@@ -657,8 +543,7 @@ LEGS = {
 def leg_dead_port(channel):
     """Assertion 5: against a staging publish whose runner
     bridge points at a dead port, the artifact must surface
-    status 0, a null payload, and the unreachable sentence —
-    and no data."""
+    status 0, a null payload, and the unreachable sentence, and no data."""
     state = channel.call("getState", {})
     if not state["ok"]:
         return "fail", {"honest_unreachable": {

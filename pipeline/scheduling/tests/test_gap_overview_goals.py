@@ -1,23 +1,6 @@
-"""Pins for bin/gap-overview: the goal face
-(bin/gap_goals.py).
-
-The specimen is the decision-layer defect, fictionalized:
-a programme goal named its next phase in its own record
-and the work stood invisible — first with no todo armed
-under it at all, then with a todo registered (an armed
-row written at its cadence) that never transitioned to
-doing, which the todo measure counted as armed coverage
-and read no further. The face's two legs pin against
-both forms: an armed row in a non-doing status, past
-one cadence since it armed and carrying no stop line,
-flags as unarmed open work; and a goal record carrying
-open work (its latest post's ongoing list, a standing
-owner_waiting) with no live row standing under it —
-no doing armed todo and no claimed/doing register row
-among the ids its own refs name — measures as unarmed
-open work in the coverage, flagged past two missed
-intervals at the record's ping cadence.
-"""
+"""Pins for bin/gap-overview: the goal face (bin/gap_goals.py). The specimen is the decision-layer defect, fictionalized: a programme goal named its next phase in its own record and the work stood invisible, first with no todo armed under it at all, then with a todo registered (an armed row written at its cadence) that never transitioned to doing, which the todo measure counted as armed coverage and read no further.
+The face's two legs pin against both forms: an armed row in a non-doing status, past one cadence since it armed and carrying no stop line, flags as unarmed open work;
+and a goal record carrying open work (its latest post's ongoing list, a standing owner_waiting) with no live row standing under it, no doing armed todo and no claimed/doing register row among the ids its own refs name, measures as unarmed open work in the coverage, flagged past two missed intervals at the record's ping cadence."""
 
 import json
 import os

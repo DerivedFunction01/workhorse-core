@@ -86,9 +86,8 @@ class RegistryTests(unittest.TestCase):
         self.assertTrue(any("refire_on_interrupt" in e for e in errors))
 
     def test_rejects_migration_field_family(self):
-        # Contract 14 (amendment 3): the family does not exist
-        # in this format — an entry carrying one is
-        # unknown-field invalid, like any unlisted field.
+        # Contract 14 (amendment 3): the family does not exist in this format;
+        # an entry carrying one is unknown-field invalid, like any unlisted field.
         for field in ("migrated: true", "migrated_at: 2026-11-08",
                       "migration_note: x", "proof_pending: true"):
             text = scripted_yaml("job-a", "/bin/true") + field + "\n"
@@ -158,9 +157,8 @@ class RegistryTests(unittest.TestCase):
 
 
 class MachineSourceCase(unittest.TestCase):
-    """The machine-form source stamp (wb-progress family):
-    provenance for writer-rendered entries, distinct from the
-    adoption form, with the fixture hold-out at load."""
+    """The machine-form source stamp (wb-progress family): provenance for writer-rendered entries,
+    distinct from the adoption form, with the fixture hold-out at load."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir()

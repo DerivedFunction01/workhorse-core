@@ -1,17 +1,6 @@
-"""The harness connector clients' service URL resolution
-(bin/harness and ops/bridge/connector_client.py): the
-scheduler port comes from the scheduling live config —
-SCHEDULER_PORT override first, the client's own URL env
-above all — never a standing literal. An unresolvable
-port refuses named at call time instead of dialing a
-guessed port; the shadow/ferry paths that never dial
-the URL are unaffected.
-
-Each client is loaded from a fixture copy in a scratch
-scheduling tree whose config.json carries a fictional
-port, so the URL a client computes can only have come
-from that config or the env. No live server anywhere.
-"""
+"""The harness connector clients' service URL resolution (bin/harness and ops/bridge/connector_client.py): the scheduler port comes from the scheduling live config (SCHEDULER_PORT override first, the client's own URL env above all), never a standing literal.
+An unresolvable port refuses named at call time instead of dialing a guessed port; the shadow/ferry paths that never dial the URL are unaffected.
+Each client is loaded from a fixture copy in a scratch scheduling tree whose config.json carries a fictional port, so the URL a client computes can only have come from that config or the env. No live server anywhere."""
 import importlib.util
 import json
 import os

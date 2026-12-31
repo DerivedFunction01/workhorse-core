@@ -1,18 +1,5 @@
-"""Pins for the overview's attendant face
-(bin/gap_attendant.py): a run family's standing
-attendant read from the run records' own collector
-stamps — the registration surface the machinery
-already carries (records.stamp_collector: collector_at
-and the collector's caller-claim name) — composed per
-family (caller, collector) at the family's freshest
-stamp, fresh inside the records layer's own bound
-(records.COLLECTOR_STALE_S), and joined to each run
-entry whose record names that collector. A record
-naming no collector carries no attendant key, and a
-terminal record feeds no family. Production shapes:
-the run record's collector stamps as the runner's
-verbs and poll loops write them. Fictional callers
-and drivers throughout."""
+"""Pins for the overview's attendant face (bin/gap_attendant.py): a run family's standing attendant read from the run records' own collector stamps, the registration surface the machinery already carries (records.stamp_collector: collector_at and the collector's caller-claim name), composed per family (caller, collector) at the family's freshest stamp, fresh inside the records layer's own bound (records.COLLECTOR_STALE_S), and joined to each run entry whose record names that collector.
+A record naming no collector carries no attendant key, and a terminal record feeds no family. Production shapes: the run record's collector stamps as the runner's verbs and poll loops write them. Fictional callers and drivers throughout."""
 
 import json
 import os
@@ -49,9 +36,7 @@ class GapOverviewAttendantCase(unittest.TestCase):
             record.update(fields)
             records.append(record)
 
-        # One family, two carriers: the older carrier's
-        # own stamp is an hour old, its sibling's is
-        # seconds old — the family face is the freshest.
+        # One family, two carriers: the older carrier's own stamp is an hour old, its sibling's is seconds old: the family face is the freshest.
         run("att-old", "polling", collector="driver-a",
             collector_at="2026-11-28T11:00:00+00:00")
         run("att-young", "polling", collector="driver-a",
@@ -175,8 +160,7 @@ class GapOverviewAttendantCase(unittest.TestCase):
         )
 
     def test_bound_is_the_records_home_value(self):
-        # The leaf loads its bound from its home —
-        # records.COLLECTOR_STALE_S in the venue runner —
+        # The leaf loads its bound from its home, records.COLLECTOR_STALE_S in the venue runner,
         # and this pin convicts any drift.
         self.assertEqual(MOD._attendant.STALE_S, 600)
 

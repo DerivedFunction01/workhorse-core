@@ -1,15 +1,6 @@
-"""Specimens for the gap overview's owner-presence
-face: the face reads the attention store's presence
-record (and its presence_window record, the owner's
-instance data) and prices them through the attention
-read model itself — a standing manual declaration
-reads manual, a lapsed one hands the state to the
-schedule, and an unreadable store reads None
-(measure_attention flags that store in the same pass).
-The fixtures run in a fixed -05:00 frame, the owner's
-December frame; the zone's name is instance data and
-never appears here.
-"""
+"""Specimens for the gap overview's owner-presence face: the face reads the attention store's presence record (and its presence_window record, the owner's instance data) and prices them through the attention read model itself.
+A standing manual declaration reads manual, a lapsed one hands the state to the schedule, and an unreadable store reads None (measure_attention flags that store in the same pass).
+The fixtures run in a fixed -05:00 frame, the owner's December frame; the zone's name is instance data and never appears here."""
 
 import importlib.util
 import json

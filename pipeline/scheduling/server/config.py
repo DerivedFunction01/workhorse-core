@@ -16,10 +16,7 @@ env_home = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
 def _root_list(value):
-    """Coerce an extra-write-roots value: a list of paths, or
-    one os.pathsep-joined string (the env layer's form). Each
-    entry is ~-expanded; the resolved roots themselves are
-    realpath'd by the writer at resolve time."""
+    """Coerce an extra-write-roots value: a list of paths, or one os.pathsep-joined string (the env layer form). Each entry is ~-expanded; the resolved roots themselves are realpath'd by the writer at resolve time."""
     if isinstance(value, str):
         parts = [p for p in value.split(os.pathsep) if p]
     elif isinstance(value, (list, tuple)):
@@ -37,12 +34,8 @@ KEYS = {
     "port": (8796, "SCHEDULER_PORT", int),
     "home": (None, "SCHEDULER_HOME", str),
     "workspace_root": (None, "SCHEDULER_WORKSPACE_ROOT", str),
-    # Extra roots the /ops writer may write under, beside the
-    # workspace root (contract 15's server-configured
-    # allowance). The default — derived in resolve() when no
-    # layer sets the key — is exactly the venue funnel's
-    # credential directory under the server's home; a caller
-    # can never name a root in a request.
+    # Extra roots the /ops writer may write under, beside the workspace root (contract 15 server-configured allowance).
+    # The default, derived in resolve() when no layer sets the key, is exactly the venue funnel credential directory under the server home; a caller can never name a root in a request.
     "ops_extra_write_roots": (None, "SCHEDULER_OPS_EXTRA_WRITE_ROOTS", _root_list),
     "tick_secs": (20, "SCHEDULER_TICK_SECS", int),
     "default_timezone": ("UTC", "SCHEDULER_DEFAULT_TIMEZONE", str),
@@ -52,19 +45,12 @@ KEYS = {
     "git_ssh_identity_file": (None, "SCHEDULER_GIT_SSH_IDENTITY_FILE", str),
     "git_ssh_known_hosts_file": (None, "SCHEDULER_GIT_SSH_KNOWN_HOSTS_FILE", str),
     "workbench_base_url": ("http://127.0.0.1:8902", "SCHEDULER_WORKBENCH_BASE_URL", str),
-    # Stack-dump watchdog (stackdump-contract: v1 — the starter
-    # SPEC's canonical text): the internal health check's cadence
-    # and lag threshold, the dump repeat discipline, and the dump
-    # file's aggregate size cap. Contract defaults are the shipped
-    # values.
+    # Stack-dump watchdog (stackdump-contract v1, the starter SPEC canonical text): the internal health check cadence and lag threshold, the dump repeat discipline, and the dump file aggregate size cap. Contract defaults are the shipped values.
     "stackdump_cadence_s": (5.0, "SCHEDULER_STACKDUMP_CADENCE_S", float),
     "stackdump_threshold_s": (15.0, "SCHEDULER_STACKDUMP_THRESHOLD_S", float),
     "stackdump_repeat_s": (60.0, "SCHEDULER_STACKDUMP_REPEAT_S", float),
     "stackdump_max_bytes": (16 * 1024 * 1024, "SCHEDULER_STACKDUMP_MAX_BYTES", int),
-    # The connector caller registry (hashes + scopes only) lives
-    # in the config file's `connector` object; it is read fresh
-    # from the file by server/serving/connector.py on every call, so it
-    # has no env layer and its resolved value here is a marker.
+    # The connector caller registry (hashes and scopes only) lives in the config file `connector` object; it is read fresh from the file by server/serving/connector.py on every call, so it has no env layer and its resolved value here is a marker.
     "connector": (None, None, lambda v: v),
 }
 
@@ -82,14 +68,8 @@ def example_config_path():
 
 
 def require_live_config(path):
-    """The live config is the server's home contract (contract
-    04): it exists, untracked, provisioned from the shipped
-    example, and it carries what the code defaults must never
-    invent — the connector caller registry's home and the
-    machine-local values. A server that starts without one
-    would silently run on built-in defaults with an empty
-    token registry, so absence is a startup refusal, never a
-    default. Returns the path when present."""
+    """The live config is the server home contract (contract 04): it exists, untracked, provisioned from the shipped example, and carries what the code defaults must never invent: the connector caller registry home and the machine-local values.
+    A server that starts without one would silently run on built-in defaults with an empty token registry, so absence is a startup refusal, never a default. Returns the path when present."""
     if not os.path.exists(path):
         raise ConfigError(
             f"live config absent at {path}: provision it from "
@@ -157,9 +137,7 @@ def resolve(path=None, env=None):
 
 
 def anchors(values):
-    """Path anchors for registry entries (portability rule: tracked
-    files never carry absolute or outside-repo paths; entries write
-    ${REPO}, ${WS} and ${HOME} and the server expands them here).
+    """Path anchors for registry entries (portability rule: tracked files never carry absolute or outside-repo paths; entries write ${REPO}, ${WS} and ${HOME} and the server expands them here).
     HOME is the directory above the workspace root."""
     return {
         "REPO": values["home"],

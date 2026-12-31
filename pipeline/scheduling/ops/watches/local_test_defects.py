@@ -1,62 +1,8 @@
 #!/usr/bin/env python3
-"""Local-test watcher — defect routing and the disposition
-record (the enforcement half of local_test_watch.py).
-
-Detection alone pooled findings in the scheduler outbox,
-acked unseen (audit S-5) — a flag explained in a relay
-note was closed with its reason nowhere on record (the
-program flags). This module is the
-consumer the watcher was missing, kept mechanical: fixed
-branches on recorded fields, no content judgment.
-
-Three pieces:
-
-- The DEFECT item: on a first sighting the watcher posts
-  one item per episode to the attention surface (the
-  consumed supervision surface; the card watch's cadence
-  adapter writing the same store is the precedent) through
-  the attention package's own ingest validation, over the
-  migrated store the attention service serves. The item is
-  posted under the registered `main` handle, carries
-  kind=defect, names the program (repo root segment),
-  the process (kind, runner, argv, cwd), and the venue
-  state at flag time (mode, live session count, load,
-  first-seen stamp) in its title, and carries the defect
-  routing pair (the scheduler platform; the owning thread
-  the routes file names). `clears_at_source` is False: the
-  item does not evaporate when the process exits — it
-  clears by a recorded disposition (below), never by an
-  ack or by the episode ending.
-- The disposition record: one entry per episode signature
-  in the watcher's own state file (untracked, named in
-  the job entry's state_paths). An entry is born `open`
-  when its defect is raised, with the finding and the
-  raise's item outcome. It closes only through the watcher's
-  `disposition` verb, which writes the reason, the actor,
-  and the stamp into the record. A reappearing episode
-  whose signature carries a closed entry with a reason is
-  the same explained process: no new defect item, no new
-  sends — one printed line per episode says so. An entry
-  still open explains nothing: a reappearance re-raises.
-- The store seam: the production poster resolves the
-  folded attention store (env seam, else the workbench
-  store home, pipeline/workrecord/state/attention.db)
-  and returns None when no store file stands there —
-  the watcher then reports the item outcome as
-  unconfigured on its printed line, exactly as an
-  unconfigured connector route reports print-only.
-  Tests inject fake posters and scratch stores;
-  production writes the live store only through this
-  seam — the workbench store's posting seam
-  (lib/attention posting: the ingest validation over a
-  state view assembled from the store, the one item
-  row written back).
-
-Stdlib only in this module's own code; the attention
-package imports ride the poster's call, lazily, so a
-tree without the attention package still runs the
-watcher's detection and print cycle.
-"""
+"""Local-test watcher: defect routing and the disposition record (the enforcement half of local_test_watch.py). Detection alone pooled findings in the scheduler outbox, acked unseen; this module is the consumer the watcher was missing, kept mechanical: fixed branches on recorded fields, no content judgment.
+The DEFECT item: on a first sighting the watcher posts one item per episode to the attention surface through the attention package's own ingest validation, over the migrated store the attention service serves. The item is posted under the registered `main` handle, carries kind=defect, names the program (repo root segment), the process (kind, runner, argv, cwd), and the venue state at flag time (mode, live session count, load, first-seen stamp) in its title, and carries the defect routing pair (the scheduler platform; the owning thread the routes file names). `clears_at_source` is False: the item does not evaporate when the process exits; it clears by a recorded disposition, never by an ack or by the episode ending.
+The disposition record: one entry per episode signature in the watcher's own state file (untracked, named in the job entry's state_paths). An entry is born `open` when its defect is raised, with the finding and the raise's item outcome. It closes only through the watcher's `disposition` verb, which writes the reason, the actor, and the stamp into the record. A reappearing episode whose signature carries a closed entry with a reason is the same explained process: no new defect item, no new sends, one printed line per episode says so. An entry still open explains nothing: a reappearance re-raises.
+The store seam: the production poster resolves the folded attention store (env seam, else the workbench store home, pipeline/workrecord/state/attention.db) and returns None when no store file stands there; the watcher then reports the item outcome as unconfigured on its printed line. Tests inject fake posters and scratch stores; production writes the live store only through this seam (lib/attention posting: the ingest validation over a state view assembled from the store, the one item row written back). Stdlib only in this module's own code; the attention package imports ride the poster's call, lazily, so a tree without the attention package still runs the watcher's detection and print cycle."""
 import json
 import os
 import sys
@@ -134,10 +80,7 @@ def load_dispositions(path):
 
 
 def _ops_paths():
-    """The ops tree's paths spine (ops/paths.py), loaded by
-    file location — this module is itself loaded by file
-    location (by the local-test watch), so the spine rides
-    the same pattern from this file's parent directory."""
+    """The ops tree's paths spine (ops/paths.py), loaded by file location: this module is itself loaded by file location (by the local-test watch), so the spine rides the same pattern from this file's parent directory."""
     import importlib.util
     spec = importlib.util.spec_from_file_location(
         "ops_paths",
@@ -158,10 +101,7 @@ def save_dispositions(path, record):
 
 
 def is_explained(record, sig):
-    """True only for a closed entry carrying a reason —
-    the mechanical measure that clears a signature. An
-    open entry, a missing entry, or a reasonless close
-    explains nothing."""
+    """True only for a closed entry carrying a reason, the mechanical measure that clears a signature. An open entry, a missing entry, or a reasonless close explains nothing."""
     entry = (record.get("dispositions") or {}).get(sig) or {}
     if entry.get("status") != "closed":
         return False
@@ -195,11 +135,7 @@ def open_entry(record, sig, finding, programme, at, outcomes):
 
 
 def record_disposition(path, sig, reason, actor, at):
-    """The disposition act: close one signature's entry
-    with its reason, actor, and stamp. Refuses an unknown
-    signature, an empty reason, or an empty actor — a
-    disposition that names nothing records nothing.
-    Returns (ok, detail)."""
+    """The disposition act: close one signature's entry with its reason, actor, and stamp. Refuses an unknown signature, an empty reason, or an empty actor: a disposition that names nothing records nothing. Returns (ok, detail)."""
     if not (reason or "").strip():
         return False, "a disposition carries its reason"
     if not (actor or "").strip():
@@ -222,12 +158,7 @@ def record_disposition(path, sig, reason, actor, at):
 # -- the attention store seam -------------------------------
 
 def attention_store_path(scheduling_root):
-    """The folded attention store: the env seam when
-    set, else the workbench store home beside the
-    scheduling root (pipeline/workrecord/state/
-    attention.db). The env seam's name predates the
-    fold; what it names is the store file, in whichever
-    form stands there."""
+    """The folded attention store: the env seam when set, else the workbench store home beside the scheduling root (pipeline/workrecord/state/attention.db). The env seam's name predates the fold; what it names is the store file, in whichever form stands there."""
     env = env_home.get(ATTENTION_STATE_ENV)
     if env:
         return env
@@ -245,10 +176,7 @@ def _parse_stamp(at):
 
 
 def _load_posting(scheduling_root):
-    """The workbench store's posting seam (lib/attention
-    posting), loaded the specimen-watcher's lib form:
-    the workrecord root goes on sys.path for the import
-    and comes off again."""
+    """The workbench store's posting seam (lib/attention posting), loaded the specimen-watcher's lib form: the workrecord root goes on sys.path for the import and comes off again."""
     pipeline_root = os.path.dirname(scheduling_root)
     workrecord_root = os.path.join(pipeline_root, "workrecord")
     sys.path.insert(0, workrecord_root)
@@ -260,14 +188,8 @@ def _load_posting(scheduling_root):
 
 
 def default_item_poster(scheduling_root):
-    """A poster(payload, at) over the live attention
-    store, or None when no store file stands at the
-    resolved path (unconfigured — the watcher reports
-    the outcome on its line and never fails the cycle).
-    The write is the posting seam's: one ingest-validated
-    upsert, the dedupe the ingest's own, keyed on handle
-    + source_ref, so a re-raise updates the one item and
-    reopens it if it was triaged done."""
+    """A poster(payload, at) over the live attention store, or None when no store file stands at the resolved path (unconfigured: the watcher reports the outcome on its line and never fails the cycle).
+    The write is the posting seam's: one ingest-validated upsert, the dedupe the ingest's own, keyed on handle + source_ref, so a re-raise updates the one item and reopens it if it was triaged done."""
     path = attention_store_path(scheduling_root)
     if not os.path.isfile(path):
         return None
@@ -281,10 +203,7 @@ def default_item_poster(scheduling_root):
 
 
 def default_item_resolver(scheduling_root):
-    """A resolver(sig) that marks the signature's defect
-    item done in the live store (the disposition verb's
-    second half), or None when unconfigured. A missing
-    item resolves to False, never an exception."""
+    """A resolver(sig) that marks the signature's defect item done in the live store (the disposition verb's second half), or None when unconfigured. A missing item resolves to False, never an exception."""
     path = attention_store_path(scheduling_root)
     if not os.path.isfile(path):
         return None

@@ -1,17 +1,5 @@
-"""Due calculation. All durable state is UTC instants (spec
-Rulings); timezones exist only here, where a wall-clock cadence is
-parsed into grid instants.
-
-Grids:
-- interval: the grid is anchored at the entry's first persisted
-  next_due; advancing adds whole intervals, so a long run cannot
-  drift the schedule.
-- daily / weekly: grid points are local dates at HH:MM in the
-  entry's timezone. A wall time inside the spring-forward gap fires
-  at the first valid instant after the gap (EC-2); the fall-back
-  repeated hour yields one date, one fire, at its first occurrence
-  (EC-3).
-"""
+"""Due calculation. All durable state is UTC instants (spec Rulings); timezones exist only here, where a wall-clock cadence is parsed into grid instants.
+Interval: the grid is anchored at the entry's first persisted next_due; advancing adds whole intervals, so a long run cannot drift the schedule. Daily / weekly: grid points are local dates at HH:MM in the entry timezone; a wall time inside the spring-forward gap fires at the first valid instant after the gap (EC-2), and the fall-back repeated hour yields one date, one fire, at its first occurrence (EC-3)."""
 import re
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -92,11 +80,7 @@ def first_point_at_or_after(cadence, tz_name, instant):
 
 
 def advance(cadence, tz_name, next_due, now):
-    """Given a persisted next_due <= now, return
-    (latest_missed_point, collapsed_count, new_next_due) where
-    new_next_due is the first grid point strictly after `now`.
-    collapsed_count counts every missed point including the one
-    that will fire."""
+    """Given a persisted next_due <= now, return (latest_missed_point, collapsed_count, new_next_due), where new_next_due is the first grid point strictly after `now`. collapsed_count counts every missed point including the one that will fire."""
     tz = ZoneInfo(tz_name)
     if cadence["type"] == "interval":
         step = parse_every(cadence["every"])

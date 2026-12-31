@@ -1,55 +1,8 @@
 #!/usr/bin/env python3
-"""Write-denial flap probe: can this process class write, by every
-mechanism real work depends on?
-
-The sandbox write-denial flap is wave-like at minute scale and
-discriminates by write mechanism: Python open/write is denied
-first and most reliably, shell redirection fails in stronger
-waves, a SQLite WAL open dies with a disk I/O error, git
-loose-object writes fail, and rename-over / unlink have succeeded
-in every probe to date. A single-mechanism canary therefore
-cannot answer for the others — this probe runs the full matrix
-against its own scratch tree and reports per-mechanism verdicts.
-
-Matrix (each step read-back verified, so a truncate-without-
-content reads as denied, never as success):
-  python_write_new   open('w') on a new file + fsync
-  python_overwrite   open('w') on an existing file + fsync
-  shell_redirection  bash printf > file
-  git_object_write   git hash-object -w in a scratch repo
-  sqlite_row_write   scratch DB: WAL mode, insert a row, commit,
-                     read it back (the shape that fails on the
-                     scheduler ledger from a denied class)
-  rename_over        rename staging over target (create, write,
-                     and rename reported separately in detail)
-  unlink             create + unlink + verify gone
-
-Core mechanisms (the ones runner records, commits, and ledgers
-depend on): the first five. Exit code: 0 = no core mechanism
-denied (verdict "down"); 3 = at least one core mechanism denied
-(verdict "mixed", or "up" when every core mechanism is denied);
-4 = inconclusive (a core mechanism errored without a denial —
-e.g. git missing — or the scratch tree is unreachable).
-
-State: the probe maintains state/flap-state.json (its own member
-state, recorded in the job entry's state_paths): the current
-verdict, since when, the last sample time, and the latest
-per-mechanism map. The write is staged + rename-over; if the
-staging write is itself denied, the recorded state simply ages
-and readers judge staleness by the sample time — the state file
-can never be torn by the flap it describes. On a verdict change
-the probe prints a TRANSITION line before its JSON sample, which
-is what the job entry's report rule turns into a ping.
-
-Hosting matters: this probe only tells the truth when the
-process running it sits in the denied class (an agent-class
-process). Spawned from a never-denied class (the scheduler
-server's children, the service plane) it reports "down" forever;
-Step 1 of the plan records the per-class evidence.
-
-Stdlib only; no imports from server/ (ops scripts stand alone).
-Paths derive from this file's location.
-"""
+"""Write-denial flap probe: can this process class write, by every mechanism real work depends on? The flap is wave-like at minute scale and discriminates by mechanism: Python open/write is denied first and most reliably, shell redirection fails in stronger waves, a SQLite WAL open dies with a disk I/O error, git loose-object writes fail, and rename-over / unlink have succeeded in every probe to date, so a single-mechanism canary cannot answer for the others.
+Matrix, each step read-back verified so a truncate-without-content reads as denied, never as success: python_write_new (open('w') on a new file + fsync), python_overwrite (open('w') on an existing file + fsync), shell_redirection (bash printf > file), git_object_write (git hash-object -w in a scratch repo), sqlite_row_write (scratch DB: WAL mode, insert, commit, read back), rename_over (create, write, and rename reported separately), unlink (create + unlink + verify gone). The first five are the core mechanisms runner records, commits, and ledgers depend on. Exit 0 = no core mechanism denied (verdict "down"); 3 = at least one core denied ("mixed", or "up" when every core mechanism is denied); 4 = inconclusive (a core mechanism errored without a denial, or the scratch tree is unreachable).
+State: state/flap-state.json (the probe's own member state) holds the current verdict, since when, the last sample time, and the per-mechanism map. The write is staged + rename-over; if the staging write is itself denied, the recorded state simply ages and readers judge staleness by the sample time, so the state file can never be torn by the flap it describes. On a verdict change the probe prints a TRANSITION line before its JSON sample, which the job entry's report rule turns into a ping.
+Hosting matters: the probe tells the truth only when the process running it sits in the denied class (an agent-class process); spawned from a never-denied class (the scheduler server's children, the service plane) it reports "down" forever. Stdlib only; no imports from server/ (ops scripts stand alone); paths derive from this file's location."""
 import json
 import os
 import sqlite3

@@ -1,12 +1,4 @@
-"""P2 gate tests: the deployment/release record.
-
-Proves (plan §6 P2 done-evidence, fixture form): a recorded
-deploy resolves to its exact commit; an artifact with no
-resolving entry reads undeployed, never deployed; a failed
-result is history, not a deployment; writes ride the
-unified writer and land in the pipeline ledger as `op`
-events carrying the acting caller.
-"""
+"""P2 gate tests: the deployment/release record. Proves (plan §6 P2 done-evidence, fixture form): a recorded deploy resolves to its exact commit; an artifact with no resolving entry reads undeployed, never deployed; a failed result is history, not a deployment; writes ride the unified writer and land in the pipeline ledger as `op` events carrying the acting caller."""
 
 import importlib.util
 import os

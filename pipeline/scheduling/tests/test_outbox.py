@@ -35,10 +35,8 @@ class OutboxTests(unittest.TestCase):
         self.assertTrue(second["due"].startswith("2026-10-31T12:15"))
 
     def test_cross_process_visibility(self):
-        # The outbox file is shared across processes (server,
-        # bin/sched, a drill): a second instance must see the
-        # first instance's writes, and an ack through one must
-        # never be resurrected by the other's next save.
+        # The outbox file is shared across processes (server, bin/sched, a drill): a second instance must see the first instance's writes,
+        # and an ack through one must never be resurrected by the other's next save.
         other = Outbox(self.tmp, self.ledger)
         ping, _ = self.outbox.add_or_coalesce("job-a", T0, "agent-due", now=T0)
         self.assertEqual([p["id"] for p in other.pending()], [ping["id"]])

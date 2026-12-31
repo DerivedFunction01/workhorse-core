@@ -1,31 +1,6 @@
-"""The connector-token command: mint, re-issue, or revoke a
-token caller — one registry (contract 01) serving both
-authenticated surfaces, /tools and /ops (§10.1). The raw
-token prints once here; only its SHA-256 reaches the live
-config, written through the /ops endpoint and read fresh
-per call, so changes are immediate. Re-issuing a name mints
-a fresh token and replaces its hash — the old token stops
-verifying the moment the write lands.
-
-Bootstrap: the write that creates the FIRST token cannot
-itself be authenticated. When the acting caller holds no
-token and the server refuses the write as unauthenticated
-(or is unreachable — the quiesced freeze state), this verb
-falls back to a direct staged write of the live config it
-already read from disk, through the platform writer. A
-refusal presented WITH a token never falls back: an
-authenticated refusal is an answer, not a bootstrap.
-
-Store mirror: the unified registry store (pipeline/
-registry) carries the same token-caller map as one of its
-sections, and other consumers authenticate against the
-store. After a write lands — by either path — this verb
-mirrors the config's connector.callers into the store's
-token_callers through the store's own staged writer, and
-reports success only once the mirror lands. A mirror
-failure fails the verb: the config has landed, the store
-is out of sync, and the message says so — provisioning
-never completes half-synced in silence."""
+"""Connector-token: mint, re-issue, or revoke a token caller; one registry (contract 01) serves both authenticated surfaces, /tools and /ops (§10.1). The raw token prints once here; only its SHA-256 reaches the live config, written through /ops and read fresh per call, so changes are immediate. Re-issuing mints a fresh token and replaces its hash; the old token stops verifying when the write lands.
+Bootstrap: the write creating the FIRST token cannot itself be authenticated. When the acting caller holds no token and the server refuses as unauthenticated (or is unreachable), this verb falls back to a direct staged write of the live config through the platform writer. A refusal presented WITH a token never falls back: an authenticated refusal is an answer, not a bootstrap.
+Store mirror: after a write lands by either path, this verb mirrors the config's connector.callers into the unified registry store's token_callers (pipeline/registry) through the store's staged writer, and reports success only once the mirror lands. A mirror failure fails the verb and says the store is out of sync; provisioning never completes half-synced in silence."""
 import copy
 import hashlib
 import importlib.util
@@ -102,11 +77,7 @@ def _direct_write(config_path, config):
 
 
 def _load_registry():
-    """Load the unified registry package (pipeline/registry)
-    by path under a private package name — the tree's
-    standing cross-package seam, with no collision against
-    any `registry` name the embedding already holds.
-    Returns the package's (config, store) modules."""
+    """Load the unified registry package (pipeline/registry) by path under a private package name, with no collision against any `registry` name the embedding holds. Returns its (config, store) modules."""
     pkg_dir = os.path.join(_paths.PIPELINE_ROOT, "registry")
     name = "pipeline_registry"
     pkg = sys.modules.get(name)
@@ -122,13 +93,8 @@ def _load_registry():
 
 
 def _sync_registry_store(config):
-    """Mirror a just-written live config's connector
-    callers into the unified registry store's token_callers
-    section — wholesale equality, through the store's own
-    staged writer (Registry.save). Returns 0 on success;
-    on any failure, prints the out-of-sync warning and
-    returns 1: the config has landed, the store has not,
-    and the verb must not report success over that gap."""
+    """Mirror a just-written live config's connector callers into the unified registry store's token_callers, wholesale equality, through the store's staged writer (Registry.save). Returns 0 on success.
+    On failure, prints the out-of-sync warning and returns 1: the config has landed, the store has not, and the verb must not report success over that gap."""
     try:
         reg_config, reg_store = _load_registry()
         values, _sources = reg_config.resolve_config()
@@ -149,10 +115,7 @@ def _sync_registry_store(config):
 
 
 def cmd_connector_token(argv):
-    """Mint, re-issue, or revoke a token caller
-    (server/serving/connector.py): the raw token prints once here;
-    only its SHA-256 reaches the live config, read fresh per
-    call, so changes are immediate."""
+    """Mint, re-issue, or revoke a token caller (server/serving/connector.py): the raw token prints once here; only its SHA-256 reaches the live config, read fresh per call, so changes are immediate."""
     result, code = parse_decl(TOKEN_DECL, argv)
     if result is None:
         return code
@@ -194,10 +157,7 @@ def cmd_connector_token(argv):
             report = _direct_write(config_path, config)
         if report != 0:
             return report
-    # The config has landed, by either path. The token-home
-    # save rides next, then the registry store mirror;
-    # success is reported only once the mirror lands, so a
-    # mint or revoke never completes half-synced.
+    # Config has landed by either path. Token-home save next, then the registry store mirror; success is reported only once the mirror lands, so a mint or revoke never completes half-synced.
     saved_path = None
     if not revoke and save_client:
         saved_path = store_ops_token(name, token)

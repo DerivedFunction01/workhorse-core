@@ -174,10 +174,8 @@ class StrictMatcherCase(unittest.TestCase):
             patterns=["workbench-viewer/run.py"]))
 
     def test_service_pattern_matches_resolved_relative_path(self):
-        # The runner's seeding mechanic invoked relatively
-        # from its own repo root: the raw argv carries no
-        # repo segment, so the pattern can only match the
-        # resolved path (the refire specimen).
+        # The runner's seeding mechanic invoked relatively from its own repo root: the raw argv carries no repo segment,
+        # so the pattern can only match the resolved path (the refire specimen).
         self.assertIsNone(self.strict(
             ["bash", "sync/make_snapshot_bundle.sh"],
             cwd="ws/venue-runner",
@@ -194,11 +192,8 @@ class StrictMatcherCase(unittest.TestCase):
         self.assertEqual(finding["kind"], "script")
 
     def test_attention_status_transport_never_flags(self):
-        # The false positives: a lane's
-        # prescribed status posts (00:12:39Z / 00:12:46Z)
-        # flagged as local execution while the fleet was
-        # up. The status transport is supervision
-        # machinery, not a check or code execution.
+        # False positives pinned: a lane's prescribed status posts (00:12:39Z / 00:12:46Z) flagged as local execution while the fleet was up.
+        # The status transport is supervision machinery, not a check or code execution.
         argv = ["python3",
                 "ws/specimen-repo/pipeline/attention/cli.py",
                 "post", "status", "--code", "WORKING",
@@ -210,8 +205,7 @@ class StrictMatcherCase(unittest.TestCase):
             argv, cwd="ws/specimen-repo"))
 
     def test_attention_cli_other_verbs_still_flag(self):
-        # The exemption is the transport verb pair, not
-        # the CLI: the same cli.py under another verb pair
+        # The exemption is the transport verb pair, not the CLI: the same cli.py under another verb pair
         # is an ordinary script execution and flags.
         finding = self.strict(
             ["python3",
@@ -222,9 +216,8 @@ class StrictMatcherCase(unittest.TestCase):
         self.assertEqual(finding["kind"], "script")
 
     def test_other_packages_cli_post_status_still_flags(self):
-        # Identity, not the verb pair alone: another
-        # package's cli.py posting "status" is not the
-        # attention transport.
+        # Identity, not the verb pair alone: another package's cli.py posting "status"
+        # is not the attention transport.
         finding = self.strict(
             ["python3", "ws/other-repo/tools/cli.py",
              "post", "status"],
@@ -253,19 +246,11 @@ class StrictCycleCase(unittest.TestCase):
         watch.WORKSPACE = self.old_ws
 
     def fake_workspace(self):
-        """A seeded workspace mirroring the production shapes
-        the cross-repo pins exercise: sibling repos carrying
-        their ops/ surfaces and named service scripts, so
-        identity resolution runs the same path without
-        reading the live tree. (The real-tree version of
-        these pins failed the venue gate: off the home
-        machine the sibling repos do not exist, and the
-        identity exemption requires real files. Suites seed
-        their own fixtures.)"""
+        """A seeded workspace mirroring the production shapes the cross-repo pins exercise: sibling repos carrying their ops/ surfaces and named service scripts, so identity resolution runs the same path without reading the live tree.
+        Suites seed their own fixtures: the real-tree version failed the venue gate, since off the home machine the sibling repos do not exist and the identity exemption requires real files."""
         ws = os.path.join(self.tmp, "ws")
-        # _is_infra_path anchors at the module WORKSPACE, so
-        # the fake tree must BE the watcher's workspace for
-        # the pass (restored in tearDown).
+        # _is_infra_path anchors at the module WORKSPACE, so the fake tree must BE the watcher's workspace
+        # for the pass (restored in tearDown).
         watch.WORKSPACE = ws
         for rel in (
                 "workbench-viewer/ops/doctor.sh",
@@ -315,18 +300,8 @@ class StrictCycleCase(unittest.TestCase):
         self.assertIn("thread=unmapped", lines[0])
 
     def test_automation_surface_never_flags_in_strict_mode(self):
-        # The scheduler system's own legs run scripts under
-        # the repo's ops/ — infrastructure by job argv
-        # (absolute) and by relative invocation from the
-        # repo root alike (an agent running a leg by hand;
-        # the self-flag of this watcher was the false
-        # positive this pins). Seeded fake tree in
-        # the mega shape — the scheduling package nested at
-        # pipeline/scheduling inside its repo — because
-        # resolution is by script identity on disk and the
-        # identity rule is depth-independent: the mega
-        # nesting is exactly what the pre-cure depth-2 rule
-        # missed on the venue gate.
+        # The scheduler system's own legs run scripts under the repo's ops/: infrastructure by job argv (absolute) and by relative invocation from the repo root alike (an agent running a leg by hand; this watcher's self-flag was the false positive pinned here).
+        # Seeded fake tree in the mega shape (the scheduling package nested at pipeline/scheduling inside its repo), because resolution is by script identity on disk and the identity rule is depth-independent: the mega nesting is exactly what the pre-cure depth-2 rule missed on the venue gate.
         ws = self.fake_workspace()
         sched = os.path.join(
             ws, "specimen-repo", "pipeline", "scheduling")
@@ -352,13 +327,7 @@ class StrictCycleCase(unittest.TestCase):
         self.assertIn("kind=script", lines[0])
 
     def test_cross_repo_infrastructure_never_flags(self):
-        # The scheduler's legs run other repos' automation
-        # surfaces: another repo's ops/ script by absolute
-        # path from the scheduler cwd (doctor.sh), another
-        # repo's ops/ script by relative path from its own
-        # repo root (mirror_transient.py), and a repo's
-        # healthcheck surface outside ops/ (server/
-        # healthcheck.py) — the false-positive class.
+        # The scheduler's legs run other repos' automation surfaces: another repo's ops/ script by absolute path from the scheduler cwd (doctor.sh), another repo's ops/ script by relative path from its own repo root (mirror_transient.py), and a repo's healthcheck surface outside ops/ (server/healthcheck.py): the false-positive class.
         # Seeded fake tree, resolved by identity.
         ws = self.fake_workspace()
         sched = os.path.join(ws, "scheduler")
@@ -372,22 +341,16 @@ class StrictCycleCase(unittest.TestCase):
                   "restore"], sched),
                 ([wbv + "/.venv/bin/python",
                   wbv + "/server/healthcheck.py"], sched),
-                # The viewer's watchdog execs its repair
-                # surface: the exec'd argv shows only
-                # server/autorepair.py from the scheduler
-                # cwd.
+                # The viewer's watchdog execs its repair surface: the exec'd argv shows only
+                # server/autorepair.py from the scheduler cwd.
                 ([wbv + "/.venv/bin/python",
                   wbv + "/server/autorepair.py"], sched),
                 # The healthcheck chain's link probe, same
                 # server/ machinery family.
                 ([wbv + "/.venv/bin/python",
                   wbv + "/server/linkprobe.py"], sched),
-                # The panel's venue machinery: the systemd
-                # unit installer with the absolute script
-                # path from the ui cwd, the deploy script
-                # likewise,
-                # and the installer invoked relatively from
-                # the repo root.
+                # The panel's venue machinery: the systemd unit installer with the absolute script path from the ui cwd, the deploy script likewise,
+                # and the installer invoked relatively from the repo root.
                 (["bash", colab + "/ui/install-unit.sh"],
                  colab + "/ui"),
                 (["bash", colab + "/ui/deploy.sh"],
@@ -400,10 +363,8 @@ class StrictCycleCase(unittest.TestCase):
             self.assertEqual(lines, [], argv)
 
     def test_cross_repo_task_script_still_flags(self):
-        # The negative control: another repo's gate script
-        # is task work, not infrastructure — the cross-repo
-        # exemption covers ops//bin/ and the named health
-        # surfaces only.
+        # The negative control: another repo's gate script is task work, not infrastructure;
+        # the cross-repo exemption covers ops//bin/ and the named health surfaces only.
         ws = self.fake_workspace()
         spec_repo = os.path.join(ws, "specimen-repo")
         procs = [(["python3", spec_repo + "/check.py"], spec_repo)]
@@ -414,9 +375,8 @@ class StrictCycleCase(unittest.TestCase):
         self.assertIn("kind=test", lines[0])
 
     def test_snapshot_bundle_relative_shape_never_flags(self):
-        # Run-level pin of the 14:45 refire: the seeding
-        # mechanic invoked relatively from the venue-runner
-        # cwd, with the live routes pattern in force.
+        # Run-level pin of the 14:45 refire: the seeding mechanic invoked relatively from the venue-runner cwd,
+        # with the live routes pattern in force.
         ws = self.fake_workspace()
         colab = os.path.join(ws, "venue-runner")
         routes = dict(ROUTES)
@@ -460,9 +420,8 @@ ROUTES_MAIN = {"threads": {SCHED: {"chat_id": "chat-x",
 
 
 class DefectRoutingCase(unittest.TestCase):
-    """The enforcement cure: a first sighting raises a
-    defect item and opens a disposition
-    entry; a recorded disposition is the only clear."""
+    """The enforcement cure: a first sighting raises a defect item and opens a disposition entry;
+    a recorded disposition is the only clear."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir()
@@ -613,13 +572,8 @@ class DefectRoutingCase(unittest.TestCase):
 
 
 class DefectStorePosterCase(unittest.TestCase):
-    """The production poster seam over a scratch attention
-    store: ingest validation, dedupe, and the disposition
-    verb's resolve — never the live store. The scratch
-    store is the folded form (lib/attention over a temp
-    attention.db), seeded by the one-time migration of a
-    fixture state carrying the one registered handler the
-    poster posts under."""
+    """The production poster seam over a scratch attention store: ingest validation, dedupe, and the disposition verb's resolve; never the live store.
+    The scratch store is the folded form (lib/attention over a temp attention.db), seeded by the one-time migration of a fixture state carrying the one registered handler the poster posts under."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir()

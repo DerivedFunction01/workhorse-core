@@ -1,17 +1,6 @@
-"""Venue-form trim specimens (owner ruling:
-the same trim system maintains the local venues' disk
-under the identical rules, and no state exempts a
-surface). The fixture builds a fake venue home — run
-trees, clones, bundles — and runs
-ops/worktree_trim_venue.sh against it: caps bind every
-surface, dirty clones auto-commit in place before
-ranking (the commit covers the index too), a failed
-auto-commit is reported by name and its clone still
-ranks and cuts, live and unmeasurable trees cut like
-any other, and the pass ends with every population at
-cap (exit 3 only when a cut itself is refused after
-retries).
-"""
+"""Venue-form trim specimens (owner ruling: the same trim system maintains the local venues' disk under the identical rules, and no state exempts a surface).
+The fixture builds a fake venue home (run trees, clones, bundles) and runs ops/worktree_trim_venue.sh against it: caps bind every surface, dirty clones auto-commit in place before ranking (the commit covers the index too), a failed auto-commit is reported by name and its clone still ranks and cuts, live and unmeasurable trees cut like any other.
+The pass ends with every population at cap (exit 3 only when a cut itself is refused after retries)."""
 
 import os
 import re
@@ -57,11 +46,8 @@ class VenueFixture(unittest.TestCase):
         d = self.home / "runs" / name
         d.mkdir(parents=True)
         (d / "log.txt").write_text("run\n")
-        # The tree's files carry the tree's era, as a
-        # real run's do — the trim ranks run trees by
-        # the newest mtime in their top two levels, so
-        # a fixture whose files keep wall-clock mtimes
-        # would rank on the wrong signal entirely.
+        # The tree's files carry the tree's era, as a real run's do: the trim ranks run trees by the newest mtime in their top two levels.
+        # A fixture whose files keep wall-clock mtimes would rank on the wrong signal entirely.
         os.utime(d / "log.txt", (epoch, epoch))
         os.utime(d, (epoch, epoch))
         return d
@@ -69,9 +55,7 @@ class VenueFixture(unittest.TestCase):
     def make_sized_run_tree(self, name, epoch, size):
         d = self.home / "runs" / name
         d.mkdir(parents=True)
-        # Sparse: du -sb reports apparent size, so the
-        # fixture's byte total is exact without writing
-        # real payload.
+        # Sparse: du -sb reports apparent size, so the fixture's byte total is exact without writing real payload.
         with open(d / "payload.bin", "wb") as fh:
             fh.truncate(size)
         os.utime(d / "payload.bin", (epoch, epoch))
@@ -131,11 +115,8 @@ class TestVenueTrim(VenueFixture):
             self.assertTrue((self.home / "runs" / name).exists())
 
     def test_run_tree_fresh_content_outranks_newer_root(self):
-        # The d1g7 shape: a tree whose root mtime froze
-        # near launch while its job keeps writing inside
-        # a shard subdirectory ranks by that fresh
-        # content, not by the root — the count cut takes
-        # the tree whose ACTIVITY is oldest.
+        # The d1g7 shape: a tree whose root mtime froze near launch while its job keeps writing inside a shard subdirectory ranks by that fresh content, not by the root.
+        # The count cut takes the tree whose ACTIVITY is oldest.
         busy = self.make_run_tree("run-busy", NOW - 50000)
         shard = busy / "shard-00"
         shard.mkdir()
@@ -153,10 +134,7 @@ class TestVenueTrim(VenueFixture):
         self.assertTrue(young.exists())
 
     def test_live_run_tree_is_cut_by_the_count_leg(self):
-        # root.pid names a live process: no state
-        # exempts a surface — the live tree ranks by
-        # activity like any other and, as the oldest,
-        # is the count leg's first cut.
+        # root.pid names a live process: no state exempts a surface; the live tree ranks by activity like any other and, as the oldest, is the count leg's first cut.
         sleeper = subprocess.Popen(["sleep", "120"])
         self.addCleanup(sleeper.kill)
         live = self.make_run_tree("run-live", NOW - 50000)
@@ -192,12 +170,8 @@ class TestVenueTrim(VenueFixture):
             _git(b, "status", "--porcelain", env=self.env).stdout, "")
 
     def test_staged_clone_autocommits_its_index(self):
-        # The auto-commit covers the whole working
-        # state, index included: a clone whose index
-        # already carries staged changes when the pass
-        # arrives is committed whole — the staged
-        # content lands in the trim's commit like the
-        # rest, and the clone ranks clean.
+        # The auto-commit covers the whole working state, index included: a clone whose index already carries staged changes when the pass arrives is committed whole.
+        # The staged content lands in the trim's commit like the rest, and the clone ranks clean.
         b = self.make_clone("clone-b", NOW - 40000)
         head_before = _git(b, "rev-parse", "HEAD",
                            env=self.env).stdout.strip()
@@ -230,20 +204,14 @@ class TestVenueTrim(VenueFixture):
                  env=self.env).stdout, "detached work\n")
 
     def test_autocommit_failure_clone_still_ranks_and_cuts(self):
-        # The failed commit is named, and the cap still
-        # binds: the uncommittable clone is the oldest,
-        # so the cut takes it like any other and the
-        # pass ends at cap, green.
+        # The failed commit is named, and the cap still binds: the uncommittable clone is the oldest, so the cut takes it like any other and the pass ends at cap, green.
         a = self.make_clone("clone-a", NOW - 40000)
         b = self.make_clone("clone-b", NOW - 50000)
         (b / "f.txt").write_text("unpreservable\n")
         bare = {k: v for k, v in os.environ.items()
                 if not k.startswith("GIT_")}
-        # The global scope is pinned to an empty file:
-        # a host can resolve a global config outside
-        # $HOME (the passwd-home / XDG route) carrying an
-        # identity, which would defeat the no-identity
-        # condition no matter where HOME points.
+        # The global scope is pinned to an empty file: a host can resolve a global config outside $HOME (the passwd-home / XDG route) carrying an identity.
+        # That would defeat the no-identity condition no matter where HOME points.
         empty_global = self.home / "empty-gitconfig"
         empty_global.write_text("")
         bare.update({
@@ -280,9 +248,7 @@ class TestVenueTrim(VenueFixture):
         self.assertTrue(main.exists())
 
     def test_every_bundle_is_cut_young_and_old(self):
-        # A bundle is never a preservation claim and
-        # carries no grace: the census's bundles are
-        # all cut, whatever their age.
+        # A bundle is never a preservation claim and carries no grace: the census's bundles are all cut, whatever their age.
         old = self.home / "transport-old.bundle"
         old.write_bytes(b"bundle\n")
         os.utime(old, (NOW - 90000, NOW - 90000))
@@ -297,16 +263,8 @@ class TestVenueTrim(VenueFixture):
         self.assertFalse(young.exists())
 
     def test_census_walk_timeout_skips_legs_and_partials(self):
-        # The whole-home census walks are bounded
-        # (the unbounded form let one wedged walk
-        # consume a run's entire window: the
-        # 2026-12-28 21:50Z run died at its limit
-        # with no output). The seam prices the bound
-        # at a fraction of a second over a home too
-        # wide to enumerate inside it: each census
-        # leg is skipped whole — no cuts from a
-        # partial census — the skip is named, and
-        # the pass closes partial.
+        # The whole-home census walks are bounded (the unbounded form let one wedged walk consume a run's entire window: a run died at its limit with no output).
+        # The seam prices the bound at a fraction of a second over a home too wide to enumerate inside it: each census leg is skipped whole (no cuts from a partial census), the skip is named, and the pass closes partial.
         clone = self.make_clone("clone-a", NOW - 9000)
         bundle = self.home / "transport.bundle"
         bundle.write_bytes(b"bundle\n")
@@ -325,18 +283,8 @@ class TestVenueTrim(VenueFixture):
         self.assertNotIn("BUNDLE-CUT", out.stdout)
 
     def test_census_walk_partial_error_proceeds_with_its_list(self):
-        # A census walk that runs to completion with
-        # a non-zero return — find exits 1 when an
-        # entry vanishes mid-descent, and the home
-        # mutates under the walk — still printed the
-        # population it read: both census legs
-        # proceed with their lists, the clone stands
-        # measured, the bundle is cut, no skip is
-        # named, and the pass closes clean. The find
-        # stub in the home's bin dir (the family's
-        # stub form) delegates to the real find and
-        # exits 1 on the two census walks only,
-        # discriminating on their -name patterns.
+        # A census walk that runs to completion with a non-zero return (find exits 1 when an entry vanishes mid-descent, and the home mutates under the walk) still printed the population it read: both census legs proceed with their lists, the clone stands measured, the bundle is cut, no skip is named, and the pass closes clean.
+        # The find stub in the home's bin dir (the family's stub form) delegates to the real find and exits 1 on the two census walks only, discriminating on their -name patterns.
         stub = self.home / ".local" / "bin"
         stub.mkdir(parents=True)
         find = stub / "find"
@@ -389,13 +337,8 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
             self.assertTrue((self.home / "runs" / name).exists())
 
     def test_live_run_tree_is_cut_by_the_byte_leg(self):
-        # The store is over its byte budget and the
-        # tree whose bytes cover the excess is a live
-        # run in its merge phase (old root, fresh shard
-        # content, root.pid alive). No state exempts a
-        # surface: the leg cuts by rank — the dead tree
-        # first, then the live one — and ends at
-        # budget, green.
+        # The store is over its byte budget and the tree whose bytes cover the excess is a live run in its merge phase (old root, fresh shard content, root.pid alive).
+        # No state exempts a surface: the leg cuts by rank, the dead tree first, then the live one, and ends at budget, green.
         sleeper = subprocess.Popen(["sleep", "120"])
         self.addCleanup(sleeper.kill)
         live = self.make_sized_run_tree("run-live", NOW - 50000, 900_000)
@@ -418,10 +361,7 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
         self.assertLessEqual(int(fields["after"]), 450000)
 
     def test_cut_refused_after_retries_is_the_one_partial(self):
-        # An rm stub that refuses run-1 outright: the
-        # cut retries in-pass, still fails, and that
-        # raw act failure — the only one left — ends
-        # the pass at exit 3 with the tree named.
+        # An rm stub that refuses run-1 outright: the cut retries in-pass, still fails, and that raw act failure, the only one left, ends the pass at exit 3 with the tree named.
         stub = self.home / ".local" / "bin"
         stub.mkdir(parents=True)
         rm = stub / "rm"
@@ -451,11 +391,8 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
         return du
 
     def test_run_bytes_measure_failure_cuts_the_tree(self):
-        # A du that fails everywhere: no tree can be
-        # measured, so no tree's bytes can be priced —
-        # every tree is cut as unmeasured and the pass
-        # ends green with the store empty. There is no
-        # carry state: the venue form keeps none.
+        # A du that fails everywhere: no tree can be measured, so no tree's bytes can be priced; every tree is cut as unmeasured and the pass ends green with the store empty.
+        # There is no carry state: the venue form keeps none.
         self._du_stub("#!/bin/bash\nexit 1\n")
         self.make_sized_run_tree("run-0", NOW - 50000, 200_000)
         self.make_sized_run_tree("run-1", NOW - 40000, 200_000)
@@ -470,11 +407,8 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
             (self.home / ".worktree-trim-venue-run-bytes").exists())
 
     def test_run_bytes_one_tree_unmeasured_subset_still_enforced(self):
-        # du fails for run-bad only: the measured
-        # subset is still totalled and enforced (the
-        # oldest measured tree is cut to budget), and
-        # the unmeasured tree is cut in the same walk —
-        # the pass ends at budget, green.
+        # du fails for run-bad only: the measured subset is still totalled and enforced (the oldest measured tree is cut to budget), and the unmeasured tree is cut in the same walk.
+        # The pass ends at budget, green.
         self._du_stub(
             "#!/bin/bash\n"
             "for a in \"$@\"; do case \"$a\" in *run-bad*) exit 1;;"
@@ -498,11 +432,8 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
         self.assertLessEqual(int(fields["after"]), 450000)
 
     def test_run_bytes_born_tree_named_and_counted(self):
-        # A du stub with a side effect: measuring
-        # run-0 births run-born mid-pass. The born
-        # tree is measured, named, and its bytes land
-        # in the after figure — not silently absorbed
-        # into a re-measure.
+        # A du stub with a side effect: measuring run-0 births run-born mid-pass.
+        # The born tree is measured, named, and its bytes land in the after figure, not silently absorbed into a re-measure.
         runs = self.home / "runs"
         self._du_stub(
             "#!/bin/bash\n"
@@ -530,10 +461,7 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
                          int(m.group(2)))
 
     def test_run_bytes_source_has_no_whole_store_measure(self):
-        # The old form's two holes are gone from the
-        # script itself: no whole-store measure to
-        # time out, and no skip line that lets a pass
-        # exit green with the budget unmeasured.
+        # The old form's two holes are gone from the script itself: no whole-store measure to time out, and no skip line that lets a pass exit green with the budget unmeasured.
         src = SCRIPT.read_text()
         self.assertNotIn('du_bytes "$runs_dir"', src)
         self.assertNotIn("skipped=measure-timeout", src)
@@ -554,10 +482,8 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
         self.assertLessEqual(int(fields["after"]), 650000)
 
     def test_cache_playwright_builds_are_candidates_newest_too(self):
-        # The ms-playwright store enters as its builds,
-        # each a candidate like any other store: at a
-        # budget neither build fits, both cut, newest
-        # included — no build is kept by form.
+        # The ms-playwright store enters as its builds, each a candidate like any other store: at a budget neither build fits, both cut, newest included.
+        # No build is kept by form.
         pw = self.home / ".cache" / "ms-playwright"
         old = self.make_cache_store("chromium-1000", NOW - 50000,
                                     300_000, parent=pw)
@@ -572,11 +498,8 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
         self.assertFalse(new.exists())
 
     def test_cache_active_store_is_cut_like_any_other(self):
-        # A store written seconds ago is in-flight
-        # provisioning on the old form's reading; no
-        # state exempts a surface, so it ranks by its
-        # content age and cuts when the budget needs
-        # it — here it is the only store, and it goes.
+        # A store written seconds ago is in-flight provisioning on the old form's reading; no state exempts a surface, so it ranks by its content age and cuts when the budget needs it.
+        # Here it is the only store, and it goes.
         active = self.make_cache_store("cache-active", NOW - 10, 500_000)
         out = self.run_venue({"WT_TRIM_VENUE_CACHE_BYTES": "100000"})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
@@ -588,9 +511,8 @@ class TestVenueTrimBytesAndCaches(VenueFixture):
 
 
 class TestNoProtectedRoots(VenueFixture):
-    """There are no protected roots: a clone or a bundle
-    standing where a standing service lives is a census
-    member like any other, and the caps bind it."""
+    """There are no protected roots: a clone or bundle standing where a standing service lives is a census member like any other.
+    The caps bind it."""
 
     def test_broker_home_clone_cuts_like_any_other(self):
         broker = self.make_clone("venue-broker", NOW - 50000)

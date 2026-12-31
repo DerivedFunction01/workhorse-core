@@ -1,45 +1,8 @@
 #!/usr/bin/env python3
-"""The platform health probe: every surface answers on
-its own port, or the verdict names the silent ones.
-
-Surfaces and their health shapes (each surface's own):
-  scheduling  GET /health        -> 200, {"status": "ok",
-                                  "state_error": null, ...}
-  workbench   GET /api/health    -> 200, {"ok": true, ...}
-  lease panel GET /api/outbox    -> 200, {"events": [...], ...}
-
-The attention surface is not probed here: it folded
-into the workbench (attention-system fold plan), so
-its health is the workbench surface's verdict on
-:8902 — there is no :8797 surface to probe.
-
-Two forms. The whole-fleet form (no argument) is the
-original conjunctive verdict: exit 0 iff every surface
-answers. The per-unit form (--unit <name>) probes only
-the surfaces the named systemd unit serves — core
-(scheduling, the coupled process),
-workbench (workbench), venue (lease panel) — and its
-verdict carries the unit name; it is the form the
-per-unit watchdog ladders confirm against, so one
-unit's outage is never read through another unit's
-surfaces. A unit that serves no surfaces of its own
-(the poller form) declares its probe in its registry
-descriptor (health.unit naming the unit whose surfaces
-stand for it) and is probed through those surfaces
-under its own name.
-
-Bounded (a per-surface timeout, a small total budget),
-read-only, and quiet on success beyond the verdict line.
-Exit 0 iff every probed surface answers; the verdict is
-one JSON object on stdout either way. Ports and hosts
-come from the surfaces' own env seams where they have
-them, with WORKHORSE_HEALTH_TIMEOUT_S as the probe
-budget. The scheduling surface's port has one source of
-truth — the scheduling live config — with SCHEDULER_PORT
-as an explicit override; there is no default port here,
-so a stale literal can never stand in for the config: an
-unresolvable port is a down verdict naming the cause,
-never a probe of a guessed port.
+"""The platform health probe: every surface answers on its own port, or the verdict names the silent ones. Surfaces and their health shapes (each surface's own): scheduling GET /health -> 200, {"status": "ok", "state_error": null, ...}; workbench GET /api/health -> 200, {"ok": true, ...}; lease panel GET /api/outbox -> 200, {"events": [...], ...}. The attention surface is not probed here: it folded into the workbench (attention-system fold plan), so its health is the workbench surface's verdict on :8902; there is no :8797 surface to probe.
+Two forms. The whole-fleet form (no argument) is the original conjunctive verdict: exit 0 iff every surface answers. The per-unit form (--unit <name>) probes only the surfaces the named systemd unit serves (core: scheduling, the coupled process; workbench: workbench; venue: lease panel) and its verdict carries the unit name; it is the form the per-unit watchdog ladders confirm against, so one unit's outage is never read through another unit's surfaces. A unit that serves no surfaces of its own (the poller form) declares its probe in its registry descriptor (health.unit naming the unit whose surfaces stand for it) and is probed through those surfaces under its own name.
+Bounded (a per-surface timeout, a small total budget), read-only, and quiet on success beyond the verdict line. Exit 0 iff every probed surface answers; the verdict is one JSON object on stdout either way. Ports and hosts come from the surfaces' own env seams where they have them, with WORKHORSE_HEALTH_TIMEOUT_S as the probe budget.
+The scheduling surface's port has one source of truth, the scheduling live config, with SCHEDULER_PORT as an explicit override; there is no default port here, so a stale literal can never stand in for the config: an unresolvable port is a down verdict naming the cause, never a probe of a guessed port.
 """
 
 import json
@@ -67,13 +30,8 @@ def _load_unitreg():
     return module
 
 
-# Which surfaces each supervised unit serves (the serve
-# split: process boundaries follow coupling) is registry
-# data now: the descriptors under registry.d/ name each
-# service's surfaces, so a new service is probed by
-# adding a descriptor, never by editing this file. The
-# built-in table stands only as the fallback for a tree
-# whose registry cannot be read.
+# Which surfaces each supervised unit serves (the serve split: process boundaries follow coupling) is registry data now: the descriptors under registry.d/ name each service's surfaces,
+# so a new service is probed by adding a descriptor, never by editing this file. The built-in table stands only as the fallback for a tree whose registry cannot be read.
 _FALLBACK_SURFACES = {
     "core": ({"name": "scheduling", "path": "/health",
               "expect": "status-ok",
@@ -100,12 +58,8 @@ def _registry_surfaces():
                        key=lambda item: item.get("order", 0)):
         if desc.get("kind") == "service" and desc.get("surfaces"):
             surfaces[desc["id"]] = tuple(desc["surfaces"])
-    # A unit that serves no surfaces of its own (the
-    # poller form) declares its probe through its
-    # descriptor's health.unit: it is probed through
-    # that unit's surfaces, under its own name, so a
-    # per-unit verdict for it is a real verdict — never
-    # an unknown-unit refusal.
+    # A unit that serves no surfaces of its own (the poller form) declares its probe through its descriptor's health.unit: it is probed through that unit's surfaces, under its own name,
+    # so a per-unit verdict for it is a real verdict, never an unknown-unit refusal.
     for desc in registry.values():
         health = desc.get("health") or {}
         target = health.get("unit")
@@ -156,8 +110,7 @@ def _probe(name, url, healthy):
 def _scheduler_port():
     """The scheduling surface's port: the SCHEDULER_PORT
     override when set, else the scheduling live config's
-    port (the one source of truth — the same config the
-    serve binds). None when neither yields a port."""
+    port (the one source of truth, the same config the serve binds). None when neither yields a port."""
     env_port = env.get("SCHEDULER_PORT")
     if env_port:
         try:
@@ -189,8 +142,7 @@ def _surface_url(surface):
 def _surfaces():
     # UNIT_SURFACE_DEFS is built in descriptor order
     # (core, workbench, venue), so the whole-fleet form
-    # probes in the standing surface order: scheduling,
-    # workbench, lease-panel.
+    # probes in the standing surface order: scheduling, workbench, lease-panel.
     surfaces = []
     seen = set()
     for defs in UNIT_SURFACE_DEFS.values():
@@ -247,11 +199,9 @@ uargv = _load_argv()
 from types import SimpleNamespace  # noqa: E402
 
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): both value forms
-# are one flag, unknown flags and surplus positionals
-# refuse at exit 2, and help is generated from this
-# declaration.
+# The declared surface, parsed by the unified argv module
+# (pipeline/platform/argv.py): both value forms are one flag, unknown
+# flags and surplus positionals refuse at exit 2, and help is generated from this declaration.
 DECL = {
     "name": "healthcheck",
     "flags": {

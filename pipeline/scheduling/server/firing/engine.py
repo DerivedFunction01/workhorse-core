@@ -1,23 +1,7 @@
-"""The engine: rescans the registry every tick, fires due entries,
-and applies the report rules. Semantics per spec Steps 3–4 and
-EC-1–EC-11:
-
-- a fired grid point is consumed (next_due advanced and persisted)
-  BEFORE the run starts, so a crash or a backward clock jump can
-  delay but never duplicate a run (EC-4) — the one exception is a
-  job that declares refire_on_interrupt: when its latest fire
-  stands marked interrupted (the restart-reconcile terminal, the
-  proof the run died with its serve), the engine fires a fresh
-  due at once, once per interrupted due per engine lifetime;
-- missed points collapse to the latest, with the count ledgered
-  (EC-1); a still-running entry skips its point (no self-overlap);
-- entries due on the same tick are dispatched in entry-id order,
-  each execution in its own thread so one long job cannot block
-  the cadence of the others (isolation);
-- a registry that fails to parse keeps the last-good registry
-  running and escalates once per distinct error (EC-9);
-- corrupt durable state is fail-safe: no firing at all (EC-10).
-"""
+"""The engine: rescans the registry every tick, fires due entries, and applies the report rules. Semantics per spec Steps 3-4 and EC-1 to EC-11.
+A fired grid point is consumed (next_due advanced and persisted) BEFORE the run starts, so a crash or a backward clock jump can delay but never duplicate a run (EC-4); the one exception is a job that declares refire_on_interrupt: when its latest fire stands marked interrupted (the restart-reconcile terminal, the proof the run died with its serve), the engine fires a fresh due at once, once per interrupted due per engine lifetime.
+Missed points collapse to the latest, with the count ledgered (EC-1); a still-running entry skips its point (no self-overlap). Entries due on the same tick are dispatched in entry-id order, each execution in its own thread so one long job cannot block the cadence of the others (isolation).
+A registry that fails to parse keeps the last-good registry running and escalates once per distinct error (EC-9); corrupt durable state is fail-safe: no firing at all (EC-10)."""
 import os
 import threading
 from datetime import datetime, timezone
@@ -60,12 +44,7 @@ class Engine:
         self._lock_path = os.path.join(self.state_dir, "server.lock")
         self._lock_held = False
         self._last_prune_day = None
-        # Stack-dump watchdog (stackdump-contract: v1): the
-        # checker thread exercises this engine's health_data —
-        # the computation the HTTP health route serves — so a
-        # dump names a stalled health path, not a stalled tick.
-        # Constructed here, started by the serve entry point
-        # (start_stackdump); test engines never start it.
+        # Stack-dump watchdog (stackdump-contract v1): the checker thread exercises this engine's health_data, the computation the HTTP health route serves, so a dump names a stalled health path, not a stalled tick. Constructed here, started by the serve entry point (start_stackdump); test engines never start it.
         self.stackdump = stackdump_mod.StackDumpWatchdog(
             name="scheduler",
             health=self.health_data,
@@ -102,10 +81,7 @@ class Engine:
                 pid = None  # stale or unreadable lock: take over
             if pid is not None:
                 raise LockError(f"another scheduler instance holds the lock (pid {pid})")
-            # O_TRUNC matters: a shorter pid written over a
-            # longer stale one would otherwise leave trailing
-            # digits, corrupting the pid for every later
-            # reader of the lock file.
+            # O_TRUNC matters: a shorter pid written over a longer stale one would otherwise leave trailing digits, corrupting the pid for every later reader of the lock file.
             fd = os.open(self._lock_path,
                          os.O_CREAT | os.O_WRONLY | os.O_TRUNC)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -181,12 +157,7 @@ class Engine:
                 changed = True
             self.ledger.record("entry_removed", job_id=job_id)
         for job_id, entry in entries.items():
-            # Presence in the registry is admission (contract
-            # 13): an entry stands here only by being written
-            # through the one writer path, so every entry in
-            # the rescan seeds its due. The pinned engine's
-            # migrated-only clause is deliberately not carried
-            # (amendment 3) — the field does not exist here.
+            # Presence in the registry is admission (contract 13): an entry stands here only by being written through the one writer path, so every entry in the rescan seeds its due. The pinned engine migrated-only clause is deliberately not carried (amendment 3): the field does not exist here.
             if job_id not in self._next_due:
                 self._next_due[job_id] = self._initial_due(entry, now)
                 changed = True
@@ -196,16 +167,8 @@ class Engine:
     # ---------------------------------------------------------- firing
 
     def _interrupted_refire_due(self, entry):
-        """The interrupted due a refire_on_interrupt job is
-        owed a recovery fire for, or None. The condition is
-        the interrupted terminal itself: the job's latest
-        fire event is the restart-reconcile mark (the proof
-        the run died with its serve — a fire merely started
-        and not yet reconciled never qualifies, so EC-4's
-        no-duplicate rule is untouched), nothing has started
-        since, and this engine has not already recovered
-        that due. A recovery run killed by a later boot is
-        recovered by that boot's engine in the same way."""
+        """The interrupted due a refire_on_interrupt job is owed a recovery fire for, or None. The condition is the interrupted terminal itself: the job latest fire event is the restart-reconcile mark (the proof the run died with its serve; a fire merely started and not yet reconciled never qualifies, so EC-4 no-duplicate rule is untouched), nothing has started since, and this engine has not already recovered that due.
+        A recovery run killed by a later boot is recovered by that boot engine in the same way."""
         events = self.ledger.query(
             job_id=entry.id, kinds=["run_started", "run", "interrupted"],
             limit=4)
@@ -220,10 +183,7 @@ class Engine:
         return due
 
     def _maybe_refire_interrupted(self, entry, job_id, now):
-        """Make an interrupted refire_on_interrupt job due
-        at once, through the ordinary fire path below: the
-        recovery fire is a new due, consumed and advanced
-        like any other."""
+        """Make an interrupted refire_on_interrupt job due at once, through the ordinary fire path below: the recovery fire is a new due, consumed and advanced like any other."""
         if entry.kind != "scripted" or not entry.refire_on_interrupt:
             return
         interrupted_due = self._interrupted_refire_due(entry)
@@ -280,15 +240,7 @@ class Engine:
 
     def _execute(self, entry, due, collapsed):
         try:
-            # The fired record: a run stands in the ledger
-            # from the moment it starts, carrying its budget,
-            # so a serve that dies mid-run leaves a
-            # non-terminal record the restart-reconcile sweep
-            # can mark interrupted — instead of a fire that
-            # vanishes with the process, its only trace the
-            # consumed next_due. The completion "run" record
-            # below is the same fire's terminal event; the
-            # sweep pairs the two on (job_id, due).
+            # The fired record: a run stands in the ledger from the moment it starts, carrying its budget, so a serve that dies mid-run leaves a non-terminal record the restart-reconcile sweep can mark interrupted, instead of a fire that vanishes with the process, its only trace the consumed next_due. The completion "run" record below is the same fire terminal event; the sweep pairs the two on (job_id, due).
             self.ledger.record(
                 "run_started", job_id=entry.id, due=iso(due),
                 timeout_secs=entry.timeout_secs, collapsed=collapsed,
@@ -302,12 +254,7 @@ class Engine:
             )
             self._apply_report_rules(entry, due, result)
             if result.detached and result.proc is not None:
-                # Trusted timeout (EC-5): the record above is
-                # terminal, but the process lives on detached.
-                # Hold this execution thread on the handle —
-                # unsignalled, unbounded — so _running keeps
-                # naming the job and its later points skip as
-                # overlap (EC-1) until the process exits itself.
+                # Trusted timeout (EC-5): the record above is terminal, but the process lives on detached. Hold this execution thread on the handle, unsignalled and unbounded, so _running keeps naming the job and its later points skip as overlap (EC-1) until the process exits itself.
                 try:
                     result.proc.wait()
                 except (OSError, ValueError):

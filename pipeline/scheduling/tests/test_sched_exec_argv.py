@@ -1,13 +1,6 @@
-"""sched exec argv handling (cli.ops_cmds.cmd_exec): the
-client's own flags live before the "--" separator; everything
-after it is the delivered argv and must pass verbatim.
-Regression for the whole-argv flag-scan defect: a flag scan
-stripped a discrete "--caller <value>" pair belonging to the
-inner command (runner fires lost their caller and the runner
-refused the manifest's unregistered fallback). Ported from
-the original scheduler repo's tests/test_sched_exec_argv.py;
-the harness patches cli.ops_cmds._ops_post instead of loading
-bin/sched."""
+"""sched exec argv handling (cli.ops_cmds.cmd_exec): the client's own flags live before the "--" separator; everything after it is the delivered argv and must pass verbatim.
+Regression for the whole-argv flag-scan defect: a flag scan stripped a discrete "--caller <value>" pair belonging to the inner command (runner fires lost their caller and the runner refused the manifest's unregistered fallback).
+Ported from the original scheduler repo's tests/test_sched_exec_argv.py; the harness patches cli.ops_cmds._ops_post instead of loading bin/sched."""
 import os
 import sys
 import unittest

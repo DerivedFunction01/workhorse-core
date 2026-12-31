@@ -1,26 +1,8 @@
 #!/usr/bin/env python3
-"""Per-item wake minter for the connector bridge queue —
-the scheduling entry.
-
-The minter itself is the pipeline dispatch substrate's
-(`dispatch.wake`, contract 05): it reads the bridge queue,
-resolves each item's target from the routing data it is
-handed, and plants one wake ping per item in the outbox,
-plus the bridge-drain episode escalation. This entry
-keeps what is scheduling-side: deriving the queue, state,
-and owners-config paths from its own location, and
-parsing the owners config (the registry YAML subset is
-this package's) into the resolved routing data the
-minter consumes — owners (caller -> chat id) and the
-drain home chat.
-
-Output alphabet (the entry's report rule keys on it): a
-quiet pass prints nothing; each mint prints one WAKE
-line; each unresolvable item prints one UNRESOLVED line;
-an escalation mint prints one DRAIN line.
-
-Stdlib only; paths derived from this file's location.
-"""
+"""Per-item wake minter for the connector bridge queue (scheduling entry). The minter is dispatch.wake (contract 05): reads the queue, resolves each item's target, plants one wake ping per item in the outbox, plus the bridge-drain episode escalation.
+This entry derives the queue, state, and owners-config paths from its own location and parses the owners config (the registry YAML subset is this package's) into the routing data the minter consumes: owners (caller -> chat id) and the drain home chat.
+Output alphabet (the entry's report rule keys on it): a quiet pass prints nothing; each mint prints one WAKE line; each unresolvable item prints one UNRESOLVED line; an escalation mint prints one DRAIN line.
+Stdlib only; paths derived from this file's location."""
 import os
 import sys
 from datetime import datetime, timezone
@@ -55,11 +37,8 @@ DRAIN_BODY = wake.DRAIN_BODY
 
 
 def load_owners(path):
-    """caller -> chat id from the live owners config, in the
-    registry YAML subset (block mappings only). A missing or
-    malformed config resolves nobody — read-tool items go
-    unresolved (a chat_send falls back to its own target
-    only when no drain home is configured either)."""
+    """caller -> chat id from the live owners config, in the registry YAML subset (block mappings only).
+    A missing or malformed config resolves nobody: read-tool items go unresolved (a chat_send falls back to its own target only when no drain home is configured either)."""
     try:
         with open(path, encoding="utf-8") as fh:
             config = registry.parse_yaml(fh.read(), path)
@@ -77,17 +56,9 @@ def load_owners(path):
 
 
 def load_drain_chat(path):
-    """The drain home chat from the live owners config (the
-    `drain` mapping's chat), or None when unconfigured. The
-    escalation ping carries it as detail.target_chat — the
-    same addressing the per-item wakes use — because the
-    executor must be a full agent surface: worker-class
-    runtimes hold only the read half of the chat namespace
-    (no send function even after the namespace loads), so an
-    unaddressed drain ping claimed by such a worker stalls
-    every chat_send item behind a correctly-kept discipline.
-    The configured home is a thread whose agent carries the
-    send function (proven on the F5 proof drain)."""
+    """The drain home chat from the live owners config (the `drain` mapping's chat), or None when unconfigured.
+    The escalation ping carries it as detail.target_chat, the same addressing the per-item wakes use, because the executor must be a full agent surface: worker-class runtimes hold only the read half of the chat namespace (no send function even after the namespace loads), so an unaddressed drain ping claimed by such a worker stalls every chat_send item.
+    The configured home is a thread whose agent carries the send function."""
     try:
         with open(path, encoding="utf-8") as fh:
             config = registry.parse_yaml(fh.read(), path)

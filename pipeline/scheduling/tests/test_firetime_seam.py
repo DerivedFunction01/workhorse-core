@@ -1,24 +1,6 @@
-"""The fire-time config seam (contract 09): a config block's
-saved knobs reach the fired job's environment.
-
-Covered by layer:
-- the mapping's declaration — a knob's optional `env` field,
-  validated beside the block schema in registry.py, served
-  beside the value by configblocks.view_of, and preserved by
-  the guarded save's block rewrite;
-- the resolver — registry.config_env maps a block to exactly
-  the declared variables, and to {} for an entry with no
-  block or no declared variable (such an entry fires with
-  exactly today's environment);
-- the delivery — executor._build_env applies the mapping
-  over the inherited environment, and an engine fire carries
-  a value saved after the previous fire, with no restart;
-- the consumption — ops/watches/storage_watch.py reads its home
-  tiers from the variables the landed storage-watch block
-  declares, falling back to the compiled constants when
-  they are absent: the watch's verdict flips at the saved
-  threshold, not the compiled one.
-"""
+"""The fire-time config seam (contract 09): a config block's saved knobs reach the fired job's environment.
+Covered by layer: the mapping's declaration (a knob's optional `env` field, validated beside the block schema in registry.py, served beside the value by configblocks.view_of, preserved by the guarded save's block rewrite); the resolver (registry.config_env maps a block to exactly the declared variables, and to {} for an entry with no block or no declared variable, which fires with exactly today's environment);
+the delivery (executor._build_env applies the mapping over the inherited environment, and an engine fire carries a value saved after the previous fire, with no restart); and the consumption (ops/watches/storage_watch.py reads its home tiers from the variables the landed storage-watch block declares, falling back to the compiled constants when absent: the watch's verdict flips at the saved threshold, not the compiled one)."""
 import importlib.machinery
 import importlib.util
 import io
@@ -102,9 +84,8 @@ class DeclarationTests(unittest.TestCase):
             self.assertTrue(any("env" in e for e in errors), errors)
 
     def _landed_entries(self):
-        # The tracked fleet, seeded into a fixture home (the
-        # bodies its entries reference are instance data and
-        # are stubbed by the seed) — never the live registry.
+        # The tracked fleet, seeded into a fixture home (the bodies its entries reference are instance data and
+        # are stubbed by the seed): never the live registry.
         tmp = testsupport.scratch_dir()
         self.addCleanup(testsupport.release, tmp)
         seed_tracked_fleet(tmp, PKG_ROOT)
@@ -113,14 +94,8 @@ class DeclarationTests(unittest.TestCase):
 
     def test_landed_blocks_declare_the_scripts_variables(self):
         entries, errors = self._landed_entries()
-        # The tracked fleet loads with no refusal: the
-        # agent-admission census's one finding
-        # (declaration-reconcile, no designated executor)
-        # is resolved by retiring that entry to its external
-        # cron twin. Every tracked entry loads, and the
-        # knob-bearing specimens (the tracked storage
-        # watch and the seeded specimen entry) load with
-        # them.
+        # The tracked fleet loads with no refusal: the agent-admission census's one finding (declaration-reconcile, no designated executor)
+        # is resolved by retiring that entry to its external cron twin. Every tracked entry loads, and the knob-bearing specimens (the tracked storage watch and the seeded specimen entry) load with them.
         self.assertEqual(errors, [])
         self.assertEqual(
             registry.config_env(entries["storage-watch"]),
@@ -245,8 +220,7 @@ class StorageWatchTierTests(unittest.TestCase):
 
 
 class StorageWatchVerdictTests(unittest.TestCase):
-    """Behavioral: the same free-space drop is silent under the
-    compiled tiers and a LOW report under the saved tiers the
+    """Behavioral: the same free-space drop is silent under the compiled tiers and a LOW report under the saved tiers the
     engine would deliver (low 70 / critical 55 GB)."""
 
     def setUp(self):
@@ -293,11 +267,8 @@ class StorageWatchVerdictTests(unittest.TestCase):
 
 
 class EngineFireTests(unittest.TestCase):
-    """End-to-end through a real engine fire of the real
-    storage_watch.py: a config saved between two fires of the
-    same engine instance governs the second fire — the drop
-    that was healthy under the entry's starting tiers reports
-    CRITICAL at the saved ones, with no restart anywhere."""
+    """End-to-end through a real engine fire of the real storage_watch.py: a config saved between two fires of the same engine instance
+    governs the second fire: the drop that was healthy under the entry's starting tiers reports CRITICAL at the saved ones, with no restart anywhere."""
 
     def test_saved_tiers_govern_the_next_fire(self):
         base = testsupport.scratch_dir(root=os.path.expanduser("~"))
@@ -310,19 +281,13 @@ class EngineFireTests(unittest.TestCase):
                     os.path.join(root, "storage_watch.py"))
         shutil.copy(os.path.join(PKG_ROOT, "ops", "paths.py"),
                     os.path.join(root, "paths.py"))
-        # The flat copies' env loaders climb from the copy's
-        # own location: paths.py one level, the watch two.
-        # The home stands two levels below the fixture base,
-        # so both landings are inside the fixture tree.
+        # The flat copies' env loaders climb from the copy's own location: paths.py one level, the watch two. The home stands two levels
+        # below the fixture base, so both landings are inside the fixture tree.
         for landing in (os.path.join(root, "..", "env.py"),
                         os.path.join(root, "..", "..", "env.py")):
             shutil.copy(os.path.join(PKG_ROOT, "env.py"), landing)
-        # The fired watch's free-space reading enters as a
-        # fixture through its env seam (STORAGE_WATCH_FREE_BYTES),
-        # never from the host's disk: 450 GB is the regime a live
-        # reading cannot calibrate against (the knob ceiling is
-        # 500), and the tiers below straddle the fixture on both
-        # sides — starting tiers below it, saved tiers above it.
+        # The fired watch's free-space reading enters as a fixture through its env seam (STORAGE_WATCH_FREE_BYTES), never from the host's disk:
+        # 450 GB is the regime a live reading cannot calibrate against (the knob ceiling is 500), and the tiers below straddle the fixture on both sides: starting tiers below it, saved tiers above it.
         free_gb = 450
         low0, crit0 = free_gb - 5, free_gb - 10
         block = (
@@ -374,8 +339,7 @@ class EngineFireTests(unittest.TestCase):
             self.assertEqual(len(runs), 1)
             self.assertEqual(runs[0]["status"], "ok")
             self.assertNotIn("STORAGE", runs[0]["stdout_tail"])
-            # Save tiers above the actual free space, then fire
-            # the same engine again: the saved critical tier is
+            # Save tiers above the actual free space, then fire the same engine again: the saved critical tier is
             # what the run crosses.
             low1, crit1 = free_gb + 20, free_gb + 10
             code, payload = configblocks.save_config(
@@ -397,8 +361,7 @@ class EngineFireTests(unittest.TestCase):
 
 
 class MemoryWatchdogDeliveryTests(unittest.TestCase):
-    """The memory watchdog's record side: its block declares
-    the variables its check script already takes, and a fire
+    """The memory watchdog's record side: its block declares the variables its check script already takes, and a fire
     delivers the saved values to the process."""
 
     def test_fire_delivers_the_saved_topic_thresholds(self):
@@ -454,12 +417,8 @@ HARNESS_SPEC.loader.exec_module(harness_client)
 
 
 class HarnessTransportResolutionTests(unittest.TestCase):
-    """bin/harness resolves its bridge-send transport from
-    the pipeline registry (contract 01): a dumb machine's
-    webhook and stdout transports resolve as registered, a
-    cli transport's argv and credential_env come from its
-    registration, and an unregistered harness resolves to
-    None — the fail-closed send gate."""
+    """bin/harness resolves its bridge-send transport from the pipeline registry (contract 01): a dumb machine's webhook and stdout transports resolve as registered, a cli transport's argv and credential_env come from its
+    registration, and an unregistered harness resolves to None, the fail-closed send gate."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir()

@@ -99,12 +99,7 @@ def main(argv=None):
         print(f"scheduler: {exc}", file=sys.stderr)
         return 2
     engine.start_stackdump()
-    # The durable boot record (bootrecord.py): opened
-    # only once the lock is held, so a refused second
-    # instance never records a boot; stamped ready once
-    # the server is started. A record failure prints and
-    # the serve proceeds unrecorded — observability must
-    # never down the serve it observes.
+    # The durable boot record (bootrecord.py): opened only once the lock is held, so a refused second instance never records a boot; stamped ready once the server is started. A record failure prints and the serve proceeds unrecorded: observability must never down the serve it observes.
     boot = None
     try:
         boot = bootrecord.open_boot(

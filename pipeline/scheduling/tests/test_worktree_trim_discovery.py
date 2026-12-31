@@ -1,14 +1,6 @@
 """Discovery-population tests for the worktree trim job.
-
-The pass population is derived from the workspace
-itself (ops/trim/trim_discovery.sh): every checkout,
-with standalone clones grouped by origin alongside
-their principal. These fixtures build a principal and
-clones of one shared origin, a nested clone, and a
-no-origin repo, and run the trim with WORKTREE_TRIM_REPOS
-unset so discovery — not the configured set — enumerates
-the population.
-"""
+The pass population is derived from the workspace itself (ops/trim/trim_discovery.sh): every checkout, with standalone clones grouped by origin alongside their principal.
+These fixtures build a principal and clones of one shared origin, a nested clone, and a no-origin repo, and run the trim with WORKTREE_TRIM_REPOS unset so discovery, not the configured set, enumerates the population."""
 
 import os
 import subprocess
@@ -88,15 +80,8 @@ class TestDiscoveryCensus(DiscoveryFixture):
 
 
 class TestWalkExclusions(DiscoveryFixture):
-    # The walk-exclusion set (owner ruling — the
-    # walk-exclusion ruling): the census activity
-    # read never descends into generated content,
-    # so a touch
-    # inside it does not rank a tree — and the
-    # untracked register adds instance names to the
-    # same read. The exclusion prunes reads only:
-    # both trees are discovered, censused, and cut
-    # on their real activity.
+    # The walk-exclusion set (owner ruling): the census activity read never descends into generated content, so a touch inside it does not rank a tree; and the untracked register adds instance names to the same read.
+    # The exclusion prunes reads only: both trees are discovered, censused, and cut on their real activity.
 
     def _two_trees(self, recent_dir):
         a = self.add_tree("repo-a-a-wt", "feat/a",
@@ -119,9 +104,8 @@ class TestWalkExclusions(DiscoveryFixture):
         self.assertFalse(b.exists())
 
     def test_deep_touch_still_ranks_a_tree(self):
-        # The batched read still finds a touch deep in
-        # one top-level directory: batching bounds the
-        # read's cost, not its reach.
+        # The batched read still finds a touch deep in one top-level directory:
+        # batching bounds the read's cost, not its reach.
         a = self.add_tree("repo-a-a-wt", "feat/a",
                           [("a.txt", "a\n")], NOW - 8000)
         b = self.add_tree("repo-a-b-wt", "feat/b",
@@ -138,11 +122,8 @@ class TestWalkExclusions(DiscoveryFixture):
         self.assertFalse(a.exists())
 
     def test_unreadable_batch_never_aborts_the_census(self):
-        # One unreadable directory batch contributes
-        # nothing and the census completes on the
-        # readable batches: the tree ranks by its
-        # readable activity and is cut behind its
-        # rival, and the pass ends whole.
+        # One unreadable directory batch contributes nothing and the census completes on the readable batches: the tree ranks by its readable activity and is cut behind its rival,
+        # and the pass ends whole.
         a = self.add_tree("repo-a-a-wt", "feat/a",
                           [("a.txt", "a\n")], NOW - 8000)
         b = self.add_tree("repo-a-b-wt", "feat/b",
@@ -236,20 +217,13 @@ class TestDiscoveryBranchCap(DiscoveryFixture):
                                  [("a.txt", "a\n")], NOW - 1000)
         clone_b = self.add_clone("clone-b", "feat/b",
                                  [("b.txt", "b\n")], NOW - 1000)
-        # 12 landing-verified local branches across the
-        # group's three stores — at each store's main tip
-        # (the verified form the cap may take under
-        # the verified-landing rule; the pre-cure fixture staged
-        # unlanded branches, which the cap no longer takes
-        # from any store)
+        # 12 landing-verified local branches across the group's three stores, at each store's main tip (the verified form the cap may take under the verified-landing rule;
+        # the pre-cure fixture staged unlanded branches, which the cap no longer takes from any store)
         for i in range(4):
             _git(self.main, "branch", f"feat/p{i}", "main",
                  env=self.env)
-        # a clone of this fixture's bare origin carries
-        # no local main on every git configuration (the
-        # origin's HEAD is unborn where init.defaultBranch
-        # is unset): plant it from origin/main so each
-        # store's derived base is main, as on the fleet
+        # a clone of this fixture's bare origin carries no local main on every git configuration (the origin's HEAD is unborn where init.defaultBranch is unset): plant it from origin/main
+        # so each store's derived base is main, as on the fleet
         for clone in (clone_a, clone_b):
             _git(clone, "branch", "-f", "main", "origin/main",
                  env=self.env)
@@ -264,11 +238,8 @@ class TestDiscoveryBranchCap(DiscoveryFixture):
         caps = [ln for ln in out.stdout.splitlines()
                 if ln.startswith("BRANCH-CAP repo=repo-a side=local")]
         self.assertEqual(len(caps), 1, out.stdout)
-        # population across the three stores: 3x main +
-        # feat/a + feat/b + 12 staged = 17; cap 10 -> the
-        # 7 oldest selectable are archived. Every staged
-        # tip ties at the shared main tip, so the ranking
-        # walks by name across the stores.
+        # population across the three stores: 3x main + feat/a + feat/b + 12 staged = 17; cap 10 -> the 7 oldest selectable are archived.
+        # Every staged tip ties at the shared main tip, so the ranking walks by name across the stores.
         self.assertIn("archived=7", caps[0])
         # the first excess went, from the clones' stores
         self.assertFalse(_git(clone_a, "show-ref", "--verify",
@@ -297,12 +268,8 @@ def _delete_object(repo, sha):
 
 class TestFsEscalation(DiscoveryFixture):
     def test_damaged_clone_escalates_to_fs_move(self):
-        # The clone's store cannot serve its bundle (a
-        # blob object is deleted): the archive act
-        # escalates in the same pass to a whole-clone
-        # move into the package, recorded in the
-        # manifest, the ARCHIVED line, and the ledger
-        # form — the tree does not stand as a refusal.
+        # The clone's store cannot serve its bundle (a blob object is deleted): the archive act escalates in the same pass to a whole-clone move into the package, recorded in the manifest, the ARCHIVED line, and the ledger form;
+        # the tree does not stand as a refusal.
         old = self.add_clone("clone-old", "feat/old",
                              [("o.txt", "o\n")], NOW - 9000)
         self.add_clone("clone-new", "feat/new",
@@ -330,10 +297,8 @@ class TestFsEscalation(DiscoveryFixture):
         self.assertIn("POPULATION repo=repo-a", out.stdout)
 
     def test_preserved_clone_escalates_to_fs_remove(self):
-        # Every tip of the clone already stands in the
-        # principal (its branches sit at the base tip),
-        # so the filesystem disposition is removal: the
-        # package holds the manifest alone.
+        # Every tip of the clone already stands in the principal (its branches sit at the base tip), so the filesystem disposition is removal:
+        # the package holds the manifest alone.
         plain = self.ws / "clone-plain"
         _git(self.ws, "clone", "--branch", "main",
              str(self.origin), str(plain), env=self.env)
@@ -359,20 +324,8 @@ class TestFsEscalation(DiscoveryFixture):
                       (pkgs[0] / "manifest.txt").read_text())
 
     def test_failed_store_escalates_preserved_copies(self):
-        # The principal's cap execution fails on the git
-        # path (damaged store): its selected copies whose
-        # tips stand on origin are deleted on that
-        # preservation as fs dispositions, and the one
-        # copy preserved nowhere stands, named. The
-        # selected copies are landing-verified, so their
-        # bundles pack main's history and meet the
-        # deleted blob head-on: b-p0/b-p1 stand at main's
-        # tip and are pushed; b-p2 is a landed branch at
-        # a distinct older tip (its tree standing, taken
-        # through its disposition), pushed nowhere — a
-        # tip-equal b-p2 would read as preserved, since
-        # its tip is the base's own tip and stands on
-        # origin as main's head.
+        # The principal's cap execution fails on the git path (damaged store): its selected copies whose tips stand on origin are deleted on that preservation as fs dispositions, and the one copy preserved nowhere stands, named.
+        # The selected copies are landing-verified, so their bundles pack main's history and meet the deleted blob head-on: b-p0/b-p1 stand at main's tip and are pushed; b-p2 is a landed branch at a distinct older tip (its tree standing, taken through its disposition), pushed nowhere; a tip-equal b-p2 would read as preserved, since its tip is the base's own tip and stands on origin as main's head.
         blob = _git(self.main, "rev-parse", "HEAD:base.txt",
                     env=self.env).stdout.strip()
         self.add_landed_tree("repo-a-bp2-wt", "b-p2",
@@ -406,11 +359,7 @@ class TestFsEscalation(DiscoveryFixture):
         self.assertIn("POPULATION repo=repo-a", out.stdout)
 
     def test_cap_phase_short_circuits_sibling_stores(self):
-        # The principal's store is damaged (the base
-        # blob is deleted, so its cap bundle cannot be
-        # created): the first store's execution fails on
-        # the git path, the sibling store is skipped by
-        # name instead of re-walking the same history,
+        # The principal's store is damaged (the base blob is deleted, so its cap bundle cannot be created): the first store's execution fails on the git path, the sibling store is skipped by name instead of re-walking the same history,
         # and the pass still prints its population proof.
         blob = _git(self.main, "rev-parse", "HEAD:base.txt",
                     env=self.env).stdout.strip()
@@ -434,19 +383,8 @@ class TestFsEscalation(DiscoveryFixture):
         self.assertIn("POPULATION repo=repo-a", out.stdout)
 
     def test_cap_bundle_for_contained_branch_restores_tip(self):
-        # The cap's archive subject under the
-        # verified-landing rule is a contained branch:
-        # its merge-base with the standing base is its
-        # own tip, so the bundle carries the tip's
-        # history whole (no prerequisite line) and the
-        # tip restores from it in the principal. The
-        # pre-cure form of this specimen archived an
-        # UNLANDED branch and pinned the bundle's delta
-        # header (the branch's merge-base as a
-        # prerequisite — the form that priced a large
-        # store's unlanded cut); that excess is no longer
-        # cap material, so the delta form no longer
-        # arises for cap bundles.
+        # The cap's archive subject under the verified-landing rule is a contained branch: its merge-base with the standing base is its own tip, so the bundle carries the tip's history whole (no prerequisite line) and the tip restores from it in the principal.
+        # The pre-cure form archived an UNLANDED branch and pinned the bundle's delta header (the branch's merge-base as a prerequisite, the form that priced a large store's unlanded cut); that excess is no longer cap material, so the delta form no longer arises for cap bundles.
         self.add_landed_tree("repo-a-bdelta-wt", "b-delta",
                              [("d.txt", "d\n")], NOW - 9000)
         (self.main / "post.txt").write_text("post\n")
@@ -479,17 +417,8 @@ class TestFsEscalation(DiscoveryFixture):
 
 
 class TestDiscoveryWalkTimeout(DiscoveryFixture):
-    """A timed-out discovery walk still groups what it read.
-
-    Regression pin for the 2026-12-28 live failures: the
-    step-3 timeout form capped the walk at a price the
-    healthy estate cannot meet and let find block-buffer
-    its output to the file, so the kill discarded the
-    whole population and the pass failed vacuous
-    (pass-failed reason=discovery, twice). The cured form
-    streams line-buffered under a priced cap: the skip is
-    logged and the partial population groups.
-    """
+    """A timed-out discovery walk still groups what it read. Regression pin for the earlier live failures: the step-3 timeout form capped the walk at a price the healthy estate cannot meet and let find block-buffer its output to the file, so the kill discarded the whole population and the pass failed vacuous (pass-failed reason=discovery, twice).
+    The cured form streams line-buffered under a priced cap: the skip is logged and the partial population groups."""
 
     def run_discover(self, extra_env=None):
         harness = (

@@ -24,10 +24,8 @@ def make_home(root):
 
 
 def tracked_job_files(pkg_root):
-    """The tracked registry fleet, from git's own index — the
-    expectation derives from the tracked set itself, so
-    provisioned per-deployment entries (machine progress arms,
-    liveness entries) never enter it, in any checkout."""
+    """The tracked registry fleet, from git's own index: the expectation derives from the tracked set itself, so provisioned
+    per-deployment entries (machine progress arms, liveness entries) never enter it, in any checkout."""
     out = subprocess.run(
         ["git", "-C", pkg_root, "ls-files", "--", "jobs"],
         capture_output=True, text=True, check=True).stdout
@@ -38,11 +36,8 @@ def tracked_job_files(pkg_root):
 
 
 def seed_tracked_fleet(root, pkg_root):
-    """Build a fixture home carrying the tracked fleet: copy
-    each tracked entry into root/jobs and stub every body it
-    references (bodies are per-deployment instance data,
-    untracked by design; validation needs the files to exist).
-    Returns the sorted tracked entry ids."""
+    """Build a fixture home carrying the tracked fleet: copy each tracked entry into root/jobs and stub every body it references (bodies are
+    per-deployment instance data, untracked by design; validation needs the files to exist). Returns the sorted tracked entry ids."""
     make_home(root)
     ids = []
     for rel in tracked_job_files(pkg_root):
@@ -121,12 +116,8 @@ def write_entry(root, job_id, text):
     return path
 
 
-# A specimen knob-bearing entry: the config-block shape
-# (two integer knobs carrying env names, no constraints)
-# in generic form. The deployment's own knob-bearing
-# instance entry lives in the untracked overlay, so the
-# landed-fleet tests seed this specimen into the fixture
-# home instead of reading instance data.
+# A specimen knob-bearing entry: the config-block shape (two integer knobs carrying env names, no constraints) in generic form. The
+# deployment's own instance entry lives in the untracked overlay, so landed-fleet tests seed this specimen instead of reading instance data.
 SPECIMEN_KNOB_ENTRY = """\
 id: specimen-knob-watchdog
 title: Specimen knob watchdog

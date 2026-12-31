@@ -1,13 +1,5 @@
-"""The card-watch cadence groundwork (permission-card plan,
-Step 5): the registry entry's form, the dedicated caller's
-provisioning shape, and the scope-refusal pin — the caller
-holds read scope only, reads the card sources, and every
-resolving or mutating attempt is refused before performing.
-
-Deterministic throughout: fixture tokens in temp homes, the
-shipped fake bridge transport and fake clock for the source
-seam, injected core runners for the exit alphabet. No live
-server, no wall clock, no timing assertions."""
+"""The card-watch cadence groundwork (permission-card plan, Step 5): the registry entry's form, the dedicated caller's provisioning shape, and the scope-refusal pin: the caller holds read scope only, reads the card sources, and every resolving or mutating attempt is refused before performing.
+Deterministic throughout: fixture tokens in temp homes, the shipped fake bridge transport and fake clock for the source seam, injected core runners for the exit alphabet. No live server, no wall clock, no timing assertions."""
 import contextlib
 import hashlib
 import io
@@ -129,11 +121,8 @@ class CallerProvisioningTest(unittest.TestCase):
 
 
 class ScopeRefusalTest(unittest.TestCase):
-    """The hard-stop pin: authenticated as the card-watch
-    caller, the card source read performs; everything that
-    would resolve, send, mutate, or fulfill is refused
-    before performing — and nothing but the one read ever
-    reaches the bridge queue."""
+    """The hard-stop pin: authenticated as the card-watch caller, the card source read performs; everything that would resolve, send,
+    mutate, or fulfill is refused before performing, and nothing but the one read ever reaches the bridge queue."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir()
@@ -166,9 +155,8 @@ class ScopeRefusalTest(unittest.TestCase):
         self.assertEqual(record["caller"], "card-watch")
 
     def test_history_read_is_read_scoped_when_the_extension_lands(self):
-        # Step 1's bridge extension: the moment the tool
-        # exists on the surface, the provisioning already
-        # covers it — at read scope, like the list read.
+        # Step 1's bridge extension: the moment the tool exists on the surface, the provisioning already
+        # covers it, at read scope, like the list read.
         scopes = connector.tool_scopes()
         if "permissions_history" in scopes:
             self.assertEqual(scopes["permissions_history"], "read")

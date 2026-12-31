@@ -1,20 +1,6 @@
-"""Direct backend reads for the publish proof
-(publish_proof.py): the BACKENDS map, the JSON read, and
-the bracketed before/after read the proof's cross-checks
-consume. Extracted from publish_proof.py along its own
-seam when the scheduler entry's resolution landed here
-(the proof file stands at the file cap, so the resolved
-form could not grow it).
-
-The scheduler surface's port has one source of truth —
-the scheduling live config — with SCHEDULER_PORT as an
-explicit override: the health probe's resolution
-(healthcheck.py, this package's owner of it), reused
-here by a by-path load, never a second copy. An
-unresolvable port leaves the entry None and the read
-refuses named, never probes a guessed port. The other
-surfaces' ports are those surfaces' own loopback homes,
-not the scheduler's to resolve.
+"""Direct backend reads for the publish proof (publish_proof.py): the BACKENDS map, the JSON read, and the bracketed before/after read the proof's cross-checks consume. Extracted from publish_proof.py along its own seam when the scheduler entry's resolution landed here (the proof file stands at the file cap, so the resolved form could not grow it).
+The scheduler surface's port has one source of truth, the scheduling live config, with SCHEDULER_PORT as an explicit override: the health probe's resolution (healthcheck.py, this package's owner of it), reused here by a by-path load, never a second copy.
+An unresolvable port leaves the entry None and the read refuses named, never probes a guessed port. The other surfaces' ports are those surfaces' own loopback homes, not the scheduler's to resolve.
 """
 
 import importlib.util as _importlib_util

@@ -47,12 +47,8 @@ CREATE TABLE shapes (
 
 
 def build_attention_db(path):
-    """A production-shape attention store: items as rows
-    with their records, waits and source health in kv,
-    the digest assembly as a shape whose payload unwraps
-    to the digest (sections carrying past-carried and
-    future-carried; past-uncarried stands past due in the
-    store but is carried by no digest section)."""
+    """A production-shape attention store: items as rows with their records, waits and source health in kv; the digest assembly's payload
+    unwraps to the digest (sections carry past-carried and future-carried; past-uncarried stands past due, carried by no digest section)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path))
     try:
@@ -143,10 +139,8 @@ CREATE TABLE events (
 
 
 def build_register_db(path):
-    """A production-shape register: one program the
-    armed coverage does not know, carrying a stale
-    claimable row, a fresh one, a prereq-blocked one, an
-    overdue claimed row, and a done row."""
+    """A production-shape register: one program the armed coverage does not know, carrying a stale claimable row, a fresh one,
+    a prereq-blocked one, an overdue claimed row, and a done row."""
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path))
     try:
@@ -190,10 +184,8 @@ def build_register_db(path):
         conn.close()
 
 
-# The runs store's side tables, in the production DDL of
-# venue/sync/runner/records_store.py (the runs table
-# itself is created per fixture from the records' scalar
-# keys, typed as the store's column lists type them).
+# The runs store's side tables, in the production DDL of venue/sync/runner/records_store.py (the runs table itself is created per fixture
+# from the records' scalar keys, typed as the store's column lists type them).
 RUNS_SIDE_SCHEMA = """
 CREATE TABLE run_children (
   run_id TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL,
@@ -209,10 +201,8 @@ CREATE TABLE run_residue (
 );
 """
 
-# The store's nested-shape homes (records_store's
-# CHILD_KINDS / LIST_KINDS): a dict under a child kind
-# rides the child table, a list under a list kind the
-# list table, and every other non-scalar the residue.
+# The store's nested-shape homes (records_store's CHILD_KINDS / LIST_KINDS): a dict under a child kind rides the child table, a list
+# under a list kind the list table, and every other non-scalar the residue.
 RUNS_CHILD_KINDS = (
     "transport", "measured_shape", "output_stats",
     "pull_failures", "bind_probe", "results", "placement",
@@ -228,11 +218,8 @@ RUNS_LIST_KINDS = (
 
 
 def build_runs_db(path, records):
-    """A production-shape runs store: each record
-    flattened as the store flattens it — scalars to typed
-    columns (an explicit None rides null_keys), a dict
-    under a child kind to child rows, a list under a list
-    kind to list rows, anything else to a residue row."""
+    """A production-shape runs store: each record flattened as the store flattens it: scalars to typed columns (an explicit None rides
+    null_keys), a dict under a child kind to child rows, a list under a list kind to list rows, anything else to a residue row."""
     path.parent.mkdir(parents=True, exist_ok=True)
     columns = {}
 
@@ -312,12 +299,8 @@ def build_runs_db(path, records):
 
 
 def stage_runs(store_path, records):
-    """(Re)build the runs store at store_path from the
-    record dicts: the population is staged whole each
-    time (delete + recreate), so a test that stages
-    again between passes replaces the population
-    entire — the store form of rewriting the per-run
-    files."""
+    """(Re)build the runs store at store_path from the record dicts: the population is staged whole each time (delete + recreate), so
+    restaging between passes replaces the population entire, the store form of rewriting the per-run files."""
     store_path = Path(store_path)
     if store_path.exists():
         store_path.unlink()

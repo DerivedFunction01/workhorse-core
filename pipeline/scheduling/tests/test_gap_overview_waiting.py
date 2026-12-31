@@ -1,16 +1,5 @@
-"""Pins for bin/gap-overview: the waiting-work face
-(bin/gap_waiting.py).
-
-The specimen is the idle-venue defect, fictionalized:
-idle live venues standing while programme work stood
-pending-unfired in the programmes' own records, and
-the measure reporting no waiting work because it read
-only the runner's queue face. The face prices three
-components per programme — held run records (the
-queue face, kept), claimable register rows, and armed
-work standing with no live run of its own — and names
-the idle live sessions beside the total.
-"""
+"""Pins for bin/gap-overview: the waiting-work face (bin/gap_waiting.py). The specimen is the idle-venue defect, fictionalized: idle live venues standing while programme work stood pending-unfired in the programmes' own records, and the measure reporting no waiting work because it read only the runner's queue face.
+The face prices three components per programme: held run records (the queue face, kept), claimable register rows, and armed work standing with no live run of its own, and names the idle live sessions beside the total."""
 
 import json
 import os
@@ -206,10 +195,8 @@ class GapOverviewWaitingCase(unittest.TestCase):
         )
 
     def test_pending_unfired_work_prices_as_waiting(self):
-        """No live run anywhere: the armed programme's
-        work is pending-unfired, the register's claimable
-        rows wait, the held run waits — and the idle live
-        session stands named beside the total."""
+        """No live run anywhere: the armed programme's work is pending-unfired, the register's claimable
+        rows wait, the held run waits, and the idle live session stands named beside the total."""
         self._build(with_live_run=False)
         self.assertEqual(MOD.main(["--once"]), 0)
         face = self.overview()["waiting_work"]
@@ -235,10 +222,8 @@ class GapOverviewWaitingCase(unittest.TestCase):
         self.assertNotIn("handover", sessions)
 
     def test_live_run_clears_the_unfired_leg_only(self):
-        """A programme with a run in flight has its
-        placement in hand: its armed work no longer
-        prices as pending-unfired, while the register
-        and held legs stand untouched."""
+        """A programme with a run in flight has its placement in hand: its armed work no longer
+        prices as pending-unfired, while the register and held legs stand untouched."""
         self._build(with_live_run=True)
         self.assertEqual(MOD.main(["--once"]), 0)
         face = self.overview()["waiting_work"]

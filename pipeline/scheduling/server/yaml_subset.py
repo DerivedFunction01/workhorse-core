@@ -1,16 +1,5 @@
-"""The registry's strict YAML subset (spec Q1).
-
-Entries are hand-edited for years, so the format is YAML —
-but the stdlib has no YAML parser, so this module carries
-a small strict one limited to the schema's flat shapes:
-nested maps by two-space indentation, lists of scalars
-(`- item` lines or a flow `[a, b]`), and scalar values
-(bare, single- or double-quoted, integers, booleans,
-null). A mapping key stands bare (ended at the first
-colon) or quoted — a quoted key may carry a colon of its
-own, the form a lane caller (program:lane) is keyed by.
-Anything outside the subset is an error, never a guess.
-"""
+"""The registry's strict YAML subset (spec Q1). Entries are hand-edited for years, so the format is YAML, but the stdlib has no YAML parser, so this module carries a small strict one limited to the schema's flat shapes: nested maps by two-space indentation, lists of scalars (`- item` lines or a flow `[a, b]`), and scalar values (bare, single- or double-quoted, integers, booleans, null).
+A mapping key stands bare (ended at the first colon) or quoted: a quoted key may carry a colon of its own, the form a lane caller (program:lane) is keyed by. Anything outside the subset is an error, never a guess."""
 import re
 
 
@@ -69,13 +58,7 @@ def _scalar(text, where):
 
 
 def _split_key(text, where, line_no):
-    """(key, rest) for one mapping line. A bare key ends
-    at the first colon; a quoted key ends at its closing
-    quote and the colon follows it — the form a key
-    carrying a colon of its own must take (a lane caller
-    in the caller registry's program:lane grammar,
-    routed exactly by the restart-reconcile owners
-    config)."""
+    """(key, rest) for one mapping line. A bare key ends at the first colon; a quoted key ends at its closing quote and the colon follows it: the form a key carrying a colon of its own must take (a lane caller in the caller registry program:lane grammar, routed exactly by the restart-reconcile owners config)."""
     if text[:1] in ("'", '"'):
         quote = text[0]
         i = 1

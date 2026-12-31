@@ -1,33 +1,7 @@
 #!/usr/bin/env python3
-"""The zero-token stall watch's box-side sweep (keeper
-bootstrap GB-9, in the addendum's form). Each pass is a
-plain script — no agent tokens: it collects the box's
-progress facts into status.json (heartbeat_at; per-unit
-last_progress_at and active; todo counts; needs_agent
-plus a reason), and publishes the file when the
-status-publish binding is enabled in the untracked
-keeper state (var/keeper/publish.json names the target
-repo checkout generically — the live path is setup
-state, never tracked data). A server-side event_source
-routine polls the published file and wakes an agent
-only on a stale heartbeat or a needs_agent transition;
-this sweep is what keeps that file honest.
-
-Modes:
-  (default)          one collect + write + publish pass
-  --from-bootstrap N record bootstrap's exit N as an
-                     escalation in this pass (bootstrap
-                     --wake drives this form)
-  --wake             run bootstrap.py, then a pass that
-                     records its exit the same way
-
-needs_agent rules, all file facts: an enabled unit
-whose supervisor pidfile is missing under the process
-actuator (unit-down), a unit log stale beyond
---stale-s (unit-stale), a flag file at
-var/keeper/needs-agent.json carrying a reason (a
-conflict another pass could not resolve), or a
-bootstrap exit of 1 or 3 recorded for this pass.
+"""The zero-token stall watch's box-side sweep (keeper bootstrap GB-9, in the addendum's form). Each pass is a plain script, no agent tokens: it collects the box's progress facts into status.json (heartbeat_at; per-unit last_progress_at and active; todo counts; needs_agent plus a reason), and publishes the file when the status-publish binding is enabled in the untracked keeper state (var/keeper/publish.json names the target repo checkout generically; the live path is setup state, never tracked data). A server-side event_source routine polls the published file and wakes an agent only on a stale heartbeat or a needs_agent transition; this sweep is what keeps that file honest.
+Modes: (default) one collect + write + publish pass; --from-bootstrap N record bootstrap's exit N as an escalation in this pass (bootstrap --wake drives this form); --wake run bootstrap.py, then a pass that records its exit the same way.
+needs_agent rules, all file facts: an enabled unit whose supervisor pidfile is missing under the process actuator (unit-down), a unit log stale beyond --stale-s (unit-stale), a flag file at var/keeper/needs-agent.json carrying a reason (a conflict another pass could not resolve), or a bootstrap exit of 1 or 3 recorded for this pass.
 """
 
 import json
@@ -82,11 +56,9 @@ def _load_argv():
 uargv = _load_argv()
 from types import SimpleNamespace  # noqa: E402
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): both value forms
-# are one flag, unknown flags and surplus positionals
-# refuse at exit 2, and help is generated from this
-# declaration.
+# The declared surface, parsed by the unified argv module
+# (pipeline/platform/argv.py): both value forms are one flag, unknown
+# flags and surplus positionals refuse at exit 2, and help is generated from this declaration.
 DECL = {
     "name": "status_sweep",
     "flags": {
@@ -103,8 +75,7 @@ DECL = {
 def _parse(argv):
     """Parse through the unified argv module: returns
     (args, verb, None) on success, (None, None,
-    exit_code) after printing the refusal or the
-    help."""
+    exit_code) after printing the refusal or the help."""
     outcome = uargv.parse_only(
         DECL, sys.argv[1:] if argv is None else argv)
     if not outcome["ok"]:
@@ -208,9 +179,7 @@ def collect(root, stale_s=DEFAULT_STALE_S, bootstrap_exit=None,
 def publish(root, status):
     """Publish status.json through the untracked binding.
     Returns a word: disabled, unconfigured, published, or
-    failed. The binding (var/keeper/publish.json) names
-    the target repo checkout and remote; it is enabled
-    only when setup enabled it."""
+    failed. The binding (var/keeper/publish.json) names the target repo checkout and remote; it is enabled only when setup enabled it."""
     root = Path(root)
     keeper = root / "pipeline" / "platform" / "var" / "keeper"
     config = _read_json(keeper / "publish.json")

@@ -1,8 +1,5 @@
-"""Pins for bin/gap-overview, the scripted no-progress
-overview: fixture stores in a scratch tree, fixed clock —
-the flagged set, the declared-stop intake, the terminal
-candidates, and the expectation check across two passes.
-"""
+"""Pins for bin/gap-overview, the scripted no-progress overview: fixture stores in a scratch tree, fixed clock.
+The flagged set, the declared-stop intake, the terminal candidates, and the expectation check across two passes."""
 
 import json
 import os
@@ -289,10 +286,8 @@ class GapOverviewCase(unittest.TestCase):
                 "lanes_stopped": 1,
             },
         )
-        # The armed program's own intake is undisturbed.
-        # (The base fixture's fourth row is armed done
-        # over the still-doing fresh todo: the file
-        # governs the doing count, so it counts.)
+        # The armed program's own intake is undisturbed. (The base fixture's fourth row is armed done over the still-doing fresh todo:
+        # the file governs the doing count, so it counts.)
         self.assertEqual(
             ov["coverage"]["proj"],
             {"armed": 4, "doing": 4, "flagged": 1, "active_runs": 2},
@@ -333,11 +328,8 @@ class GapOverviewCase(unittest.TestCase):
         self.assertEqual(ov["expectations"]["persisting"], [])
 
     def test_transition_records_move_the_progress_basis(self):
-        # A lane whose progress-checkpoint lines stand in
-        # prose form (no leading instant) still records
-        # its acts in the file's machine transition log;
-        # the basis is the newest transition, never the
-        # frozen armed_at.
+        # A lane whose progress-checkpoint lines stand in prose form (no leading instant) still records its acts in the file's machine
+        # transition log; the basis is the newest transition, never the frozen armed_at.
         todos = self.root / ".plans" / "bundle-a" / "todos"
         transition = (
             'transition: {{"at": "{at}", "actor": "set-status", '
@@ -433,11 +425,8 @@ class GapOverviewCase(unittest.TestCase):
         self.assertEqual(run["first_flagged_at"], NOW1)
 
     def test_coverage_doing_reads_the_todo_file_over_the_row(self):
-        # A row armed as doing whose todo file has since
-        # completed is not doing work: the file governs
-        # the coverage count over the row's arming-time
-        # snapshot. A row whose todo file cannot speak
-        # (absent file) keeps the row's own status.
+        # A row armed as doing whose todo file has since completed is not doing work: the file governs the coverage count over the row's
+        # arming-time snapshot. A row whose todo file cannot speak (absent file) keeps the row's own status.
         write(
             self.root / ".plans" / "bundle-a" / "todos" / "finished.md",
             "status: done\n"
@@ -579,13 +568,8 @@ class GapOverviewCase(unittest.TestCase):
         )
 
     def test_reconcile_pings_age_against_the_ack_bound(self):
-        # The account that follows a planted reconcile
-        # ping is measured: an unacked agent-due ping
-        # carrying the reconcile body flags past the
-        # one-hour bound with its age and target; acked,
-        # young, and non-reconcile pings do not flag,
-        # and the summary carries the whole unacked
-        # population.
+        # The account that follows a planted reconcile ping is measured: an unacked agent-due ping carrying the reconcile body flags past
+        # the one-hour bound with its age and target; acked, young, and non-reconcile pings do not flag, and the summary carries the whole unacked population.
         def ping(pid, created, state, body="bodies/restart-reconcile.md",
                  kind="agent-due", detail=None):
             return {

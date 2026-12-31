@@ -1,7 +1,5 @@
-"""The S8 pipeline-side serving (contract 09, pipeline-serving
-section): the classification axis, the entry config blocks and
-their guarded save, the acked-pings window (G5), and the job
-detail projections — each against fixture stores only."""
+"""The S8 pipeline-side serving (contract 09, pipeline-serving section): the classification axis, the entry config blocks and their guarded save, the acked-pings window (G5), and the job detail projections,
+each against fixture stores only."""
 import json
 import os
 import tempfile
@@ -345,9 +343,8 @@ class DetailProjectionTests(ServingBase):
 
 
 class HttpRouteTests(ServingBase):
-    """The two new routes on the wire: GET /api/v1/pings/recent
-    and POST /api/v1/jobs/<id>/config, against a fixture server
-    on an ephemeral port."""
+    """The two new routes on the wire: GET /api/v1/pings/recent and POST /api/v1/jobs/<id>/config,
+    against a fixture server on an ephemeral port."""
 
     def setUp(self):
         super().setUp()
@@ -442,16 +439,8 @@ LIVENESS_FIXTURE = (
 
 
 class LandedRegistryTests(unittest.TestCase):
-    """The landed fleet itself, seeded into a fixture home:
-    the registry loads but for the one agent-admission
-    refusal the census found, every entry classifies, and the
-    knob-bearing entries serve the blocks contract 09's
-    amendment evidenced (the tracked storage watch, and a
-    seeded specimen standing for the overlay's instance
-    entry of the same shape). The fleet expectation derives from
-    the tracked set (git's index) — provisioned per-deployment
-    entries are untracked and never enter, and the bodies the
-    entries reference are instance data, stubbed by the seed."""
+    """The landed fleet itself, seeded into a fixture home: the registry loads but for the one agent-admission refusal the census found, every entry classifies, and the knob-bearing entries serve the blocks contract 09's amendment evidenced (the tracked storage watch, and a seeded specimen standing for the overlay's instance entry of the same shape).
+    The fleet expectation derives from the tracked set (git's index): provisioned per-deployment entries are untracked and never enter, and the bodies the entries reference are instance data, stubbed by the seed."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir()
@@ -461,13 +450,8 @@ class LandedRegistryTests(unittest.TestCase):
             os.path.join(self.tmp, "jobs"), self.tmp)
 
     def test_registry_loads_clean(self):
-        # The tracked fleet loads clean: the one refusal
-        # the agent-admission census found
-        # (declaration-reconcile, an agent job with no
-        # designated executing surface) is resolved by
-        # retiring that entry to its external cron twin, so
-        # no tracked entry stands refused and every
-        # tracked entry stands loaded.
+        # The tracked fleet loads clean: the one refusal the agent-admission census found (declaration-reconcile, an agent job with no designated executing surface) is resolved by retiring that entry to its external cron twin,
+        # so no tracked entry stands refused and every tracked entry stands loaded.
         self.assertEqual(self.errors, [])
         self.assertEqual(sorted(self.entries), self.tracked_ids)
 
@@ -487,11 +471,8 @@ class LandedRegistryTests(unittest.TestCase):
         self.assertEqual(view["constraints"][0]["kind"], "lt")
 
     def test_specimen_knob_block(self):
-        # The knob-bearing shape's second specimen: the
-        # deployment's own knob-bearing instance entry
-        # lives in the untracked overlay, so the fixture
-        # home gains the specimen entry (same block shape,
-        # generic values) and the view is read from it.
+        # The knob-bearing shape's second specimen: the deployment's own knob-bearing instance entry lives in the untracked overlay, so the fixture home gains the specimen entry (same block shape, generic values)
+        # and the view is read from it.
         seed_specimen_knob_entry(self.tmp)
         entries, errors = registry.load_dir(
             os.path.join(self.tmp, "jobs"), self.tmp)
@@ -510,9 +491,7 @@ class LandedRegistryTests(unittest.TestCase):
              "use_case": "file-survival"})
 
     def test_liveness_entry_projects_self_removal(self):
-        # Liveness entries are machine-written per live lease —
-        # provisioned, never tracked — so the projection is
-        # pinned on a seeded fixture entry of the same form:
+        # Liveness entries are machine-written per live lease, provisioned, never tracked, so the projection is pinned on a seeded fixture entry of the same form:
         # load must carry its self_removal through.
         with tempfile.TemporaryDirectory() as tmp:
             make_home(tmp)

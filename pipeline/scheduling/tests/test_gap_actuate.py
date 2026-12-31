@@ -1,15 +1,6 @@
-"""Pins for bin/gap-actuate, the scripted actuation leg:
-faked stores and a fake venue-run — shadow mode issuing
-nothing while recording the would-be actuations, the live
-re-placement firing once and naming both ids, the
-successor-standing dedup, the refusal recording, the
-sampler-staleness item's shape, and the self-collect
-delivery with its consume marking. The held case pins
-the driver's plan (held-state plan, step 4; the live
-flip): the directive each held face plans, in the bound's
-order, would-issue in shadow and issued in live, and the
-dedup against the admissions state.
-"""
+"""Pins for bin/gap-actuate, the scripted actuation leg: faked stores and a fake venue-run.
+Shadow mode issuing nothing while recording the would-be actuations, the live re-placement firing once and naming both ids, the successor-standing dedup, the refusal recording, the sampler-staleness item's shape, and the self-collect delivery with its consume marking.
+The held case pins the driver's plan (held-state plan, step 4; the live flip): the directive each held face plans, in the bound's order, would-issue in shadow and issued in live, and the dedup against the admissions state."""
 
 import importlib.util
 import json
@@ -52,13 +43,8 @@ def overview(runs_extra=()):
             "last_evidence_at": "2026-11-28T11:43:20+00:00",
             "evidence_age_s": 1000,
             "frozen_evidence": True,
-            # The candidacy cure's corroboration: the
-            # frozen clock alone no longer fires — this
-            # candidate also stands husk-ripened on a
-            # process-face wedged verdict, so the fire
-            # pins below keep pinning the fire form.
-            # The frozen-only candidate's evidence-only
-            # pins live in test_gap_actuate_candidacy.py.
+            # The candidacy cure's corroboration: the frozen clock alone no longer fires: this candidate also stands husk-ripened on a process-face
+            # wedged verdict, so the fire pins below keep pinning the fire form. The frozen-only candidate's evidence-only pins live in test_gap_actuate_candidacy.py.
             "verdict": "wedged",
             "verdict_session": "teal",
             "verdict_age_s": 3600,
@@ -270,10 +256,8 @@ class GapActuateCase(unittest.TestCase):
         self.assertEqual(self.state()["replacements"], {})
 
     def test_fire_budget_defers_and_still_writes_the_record(self):
-        # A spent fire budget defers the candidate to the
-        # next pass: no fire is issued, and the pass record
-        # still lands (the pre-cure pass died at the job's
-        # timeout bound before its record write).
+        # A spent fire budget defers the candidate to the next pass: no fire is issued, and the pass record still lands (the pre-cure pass
+        # died at the job's timeout bound before its record write).
         os.environ["GAP_ACTUATE_FIRE_BUDGET_S"] = "-1"
         self.assertEqual(MOD.main(["--once", "--mode", "live"]), 0)
         record = self.record()
@@ -309,13 +293,8 @@ class GapActuateCase(unittest.TestCase):
         )
 
     def test_gone_session_in_overview_posts_no_staleness_item(self):
-        # The cured overview's shape for a terminal
-        # session: state "gone", an ancient sample age
-        # riding the entry, and sampler_stale False —
-        # the flag is scoped to carried sessions at the
-        # predicate, so the leg posts nothing for it,
-        # while the live session's stale item posts
-        # exactly as it always has.
+        # The cured overview's shape for a terminal session: state "gone", an ancient sample age riding the entry, and sampler_stale False:
+        # the flag is scoped to carried sessions at the predicate, so the leg posts nothing for it, while the live session's stale item posts exactly as it always has.
         data = overview()
         data["sessions"].append(
             {
@@ -469,10 +448,8 @@ def held_overview(runs):
 
 def held_entry(run_id, *, target, held_at, admission_open,
                timeout_s=18000, held_count=1):
-    """One overview runs-section entry in bin/gap_held.py's
-    shape: the standing entry fields, the hold block in
-    held.compose_hold's form, the admission reading, and
-    the record's own timeout_s."""
+    """One overview runs-section entry in bin/gap_held.py's shape: the standing entry fields, the hold block in
+    held.compose_hold's form, the admission reading, and the record's own timeout_s."""
     return {
         "run_id": run_id,
         "job": "gate-job",
@@ -518,15 +495,8 @@ def held_entry(run_id, *, target, held_at, admission_open,
 
 
 class GapActuateHeldCase(unittest.TestCase):
-    """The driver's plan (held-state plan, step 4;
-    Decision 3; the live flip): plan_admissions beside
-    plan_replacements — an open reading plans admit, a
-    refusal-grade target verdict plans replace, a
-    bound-crossed hold plans terminal, an aged hold on
-    a still-saturated target with an admitting
-    alternative plans replace, and a held run never enters
-    the replacement plan. Shadow journals would-issue; live
-    issues the planned fires and writes the dedup state."""
+    """The driver's plan (held-state plan, step 4; Decision 3; the live flip): plan_admissions beside plan_replacements: an open reading plans admit, a refusal-grade target verdict plans replace, a bound-crossed hold plans terminal, an aged hold on a still-saturated target with an admitting alternative plans replace, and a held run never enters the replacement plan.
+    Shadow journals would-issue; live issues the planned fires and writes the dedup state."""
 
     def setUp(self):
         self.tmp = Path(testsupport.scratch_dir())

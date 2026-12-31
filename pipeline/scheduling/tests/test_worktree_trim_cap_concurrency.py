@@ -1,31 +1,6 @@
-"""Branch-cap archive concurrency specimens for the
-worktree trim, sharing the fixture harness in
-test_worktree_trim.py.
-
-The pre-cure cap phase wrote its bundle through one
-fixed temp path in the archive directory and renamed it
-over the standing bundle, and rewrote the manifest in
-place — all without a lock. The archive path is a
-function of date+repo only, so an hourly pass and a deep
-pass over the same repo collided on it: one pass could
-rename a half-written bundle over the other's, or
-replace the standing bundle with a union computed from
-a stale read, losing the other pass's just-archived tips
-— and the archive is a source of record, the only copy
-of capped tips.
-
-The cure: each pass bundles its own excess alone, staged
-in a per-pass ref namespace, to a per-pass staged file
-in the archive directory, and verifies it there; the
-union with the standing archive happens under a
-per-archive-directory flock — standing bundle and staged
-bundle fetched in, union written to a fresh temp file,
-verified, renamed over, manifest rewritten the same way
-inside the same lock. A staged file is removed once
-merged; on failure it is left in place and named in the
-BRANCH-CAP-FAIL line, and the standing archive stands
-untouched.
-"""
+"""Branch-cap archive concurrency specimens for the worktree trim, sharing the fixture harness in test_worktree_trim.py.
+The pre-cure cap phase wrote its bundle through one fixed temp path in the archive directory and renamed it over the standing bundle, and rewrote the manifest in place, all without a lock. The archive path is a function of date+repo only, so an hourly pass and a deep pass over the same repo collided on it: one pass could rename a half-written bundle over the other's, or replace the standing bundle with a union computed from a stale read, losing the other pass's just-archived tips; and the archive is a source of record, the only copy of capped tips.
+The cure: each pass bundles its own excess alone, staged in a per-pass ref namespace, to a per-pass staged file in the archive directory, and verifies it there; the union with the standing archive happens under a per-archive-directory flock (standing bundle and staged bundle fetched in, union written to a fresh temp file, verified, renamed over, manifest rewritten the same way inside the same lock). A staged file is removed once merged; on failure it is left in place and named in the BRANCH-CAP-FAIL line, and the standing archive stands untouched."""
 
 import subprocess
 import threading
@@ -38,17 +13,8 @@ from tests.test_worktree_trim import NOW, TRIM, Fixture, _env, _git
 
 class TestBranchCapConcurrency(Fixture):
     def add_landed(self, branch, epoch):
-        """A landed branch with its worktree standing:
-        the sweep keeps it (checked out) and the cap
-        phase alone may take it, through its tree's
-        disposition — the landing-verified excess
-        material. (The pre-cure fixture's unlanded
-        orphans are no longer cap material under the
-        verified-landing rule.) The standing
-        trees also pin the fixture's shape: the
-        worktree cap is raised in these tests so the
-        tree leg never cuts a tree out from under the
-        branch legs."""
+        """A landed branch with its worktree standing: the sweep keeps it (checked out) and the cap phase alone may take it, through its tree's disposition, the landing-verified excess material.
+        The standing trees also pin the fixture's shape: the worktree cap is raised in these tests so the tree leg never cuts a tree out from under the branch legs. (The pre-cure fixture's unlanded orphans are no longer cap material under the verified-landing rule.)"""
         return self.add_landed_tree(
             f"repo-a-{branch.replace('/', '-')}-wt", branch,
             [(f"{branch.replace('/', '-')}.txt", "x\n")], epoch)
@@ -103,24 +69,8 @@ class TestBranchCapConcurrency(Fixture):
             text=True, env=env)
 
     def test_concurrent_cap_passes_union_the_archive(self):
-        # two passes over the same repo at the same time,
-        # with different caps, so their excess sets overlap
-        # without being equal. Whatever the interleaving,
-        # the standing archive ends as a verified set:
-        # the earlier pass's tips still in it, every tip
-        # either pass deleted recoverable from it, the
-        # manifest rowing exactly the set's heads, and
-        # no staged file left behind by a merged pass.
-        # (A pass may still end partial on a drain race —
-        # two drains pushing the same origin delete — which
-        # is the queue's standing behaviour, not the
-        # archive's; the settle pass below discharges what
-        # a raced drain kept.) Only main is pushed: the
-        # excess branches' origin copies would stand
-        # checkout-blocked behind their local trees and
-        # are not this specimen's subject — the archive
-        # race is local, and the deletion invariant below
-        # is read against the sides as they stood.
+        # two passes over the same repo at the same time, with different caps, so their excess sets overlap without being equal. Whatever the interleaving, the standing archive ends as a verified set: the earlier pass's tips still in it, every tip either pass deleted recoverable from it, the manifest rowing exactly the set's heads, and no staged file left behind by a merged pass.
+        # (A pass may still end partial on a drain race, two drains pushing the same origin delete, which is the queue's standing behaviour, not the archive's; the settle pass below discharges what a raced drain kept.) Only main is pushed: the excess branches' origin copies would stand checkout-blocked behind their local trees and are not this specimen's subject; the archive race is local, and the deletion invariant below is read against the sides as they stood.
         self.add_origin()
         first = [f"feat/c{i:02d}" for i in range(12)]
         for i, name in enumerate(first):
@@ -164,11 +114,8 @@ class TestBranchCapConcurrency(Fixture):
         # the union never clobbers: the first pass's
         # archived tips survive the concurrent merges
         self.assertTrue(standing <= heads)
-        # archive-before-delete, under concurrency: any
-        # branch a pass deleted has its tip in the
-        # standing bundle (deletions here are local —
-        # the branches were never pushed; the origin
-        # side holds main alone throughout)
+        # archive-before-delete, under concurrency: any branch a pass deleted has its tip in the standing bundle
+        # (deletions here are local, the branches were never pushed; the origin side holds main alone throughout)
         local_now = self.local_branches()
         self.assertEqual(self.remote_branch_names(), {"main"})
         for name, sha in tips.items():
@@ -187,19 +134,8 @@ class TestBranchCapConcurrency(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_corrupt_staged_bundle_leaves_standing_archive(self):
-        # a staged bundle corrupted after its creation —
-        # garbage hammered over its head for as long as the
-        # pass runs, so whatever the pass reads, at the
-        # staged verify or at the merge fetch, is garbage —
-        # fails the pass's archive step: the standing bundle
-        # and manifest stand byte-identical, no ref is
-        # deleted on either side, nothing is queued, and
-        # the corrupt staged file is left in place, named
-        # in the BRANCH-CAP-FAIL line as the pass's only
-        # copy of its excess. (The excess branches'
-        # holding trees are disposition-archived before
-        # the bundle step — the tree act is not the ref
-        # act; every ref stands.)
+        # a staged bundle corrupted after its creation (garbage hammered over its head for as long as the pass runs, so whatever the pass reads, at the staged verify or at the merge fetch, is garbage) fails the pass's archive step: the standing bundle and manifest stand byte-identical, no ref is deleted on either side, nothing is queued,
+        # and the corrupt staged file is left in place, named in the BRANCH-CAP-FAIL line as the pass's only copy of its excess. (The excess branches' holding trees are disposition-archived before the bundle step, the tree act is not the ref act; every ref stands.)
         self.add_origin()
         names = [f"feat/g{i:02d}" for i in range(12)]
         for i, name in enumerate(names):

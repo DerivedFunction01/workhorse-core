@@ -3,14 +3,8 @@ import unittest
 
 class StandaloneLoadCase(unittest.TestCase):
     def test_ledger_loads_in_a_clean_interpreter(self):
-        # The job runs the watch as a bare script; the
-        # suite's own package context masked a loader
-        # failure there once (the ledger's
-        # util load died on util's relative import and
-        # the watch job failed at startup while the
-        # package gate stood green). This pin loads the
-        # ledger exactly as the job's context does — a
-        # clean interpreter, a flat spec load by path.
+        # The job runs the watch as a bare script; the suite's package context masked a loader failure there once (the ledger's util load died on util's relative import and the watch job failed at startup while the package gate stood green).
+        # This pin loads the ledger exactly as the job's context does: a clean interpreter, a flat spec load by path.
         import subprocess
         import sys
         from pathlib import Path

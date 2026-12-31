@@ -1,47 +1,8 @@
 #!/usr/bin/env python3
-"""File-registry checker (file-registry contract v1).
-
-After a restart, walk the registry of must-exist files,
-restore the ones with a restore source, and flag the rest
-to their owners — so a loss is reported at the restart
-that reveals it, by the file's own name. The contract's
-full text lives with the starter kit (SPEC.md,
-`file-registry: v1`); this checker implements it for the
-scheduler's domain and never extends the format.
-
-Manifest: registry/file-registry.yaml (untracked live
-data; the tracked specimen is
-examples/file-registry/example-file-registry.yaml). Roots are
-declared once in the manifest's `roots:` map; entry paths
-are relative to their root anchor, or globs. Presence is
-evaluated exactly: missing fails every rule; zero bytes
-fails `non-empty` and `sha256`; a digest mismatch fails
-`sha256`. Restore classes: tracked (the file's bytes from
-its repo's HEAD), generated (re-run the declared
-generator), backup (copy the declared backup back — a
-backup that itself fails presence flags, never chains),
-flag-only (never written, ever). A restored file is
-re-checked; a restore that does not satisfy the rule is
-flagged, not restored. For a glob entry, a backup restore
-copies from the same relative path under the backup
-directory (the v1 reading for globs; single-path entries
-are the unambiguous case).
-
-Trigger and report: the pass runs on a cadence; the boot
-identity (/proc/sys/kernel/random/boot_id, the restart
-detector's source) is compared with the recorded one. The
-evaluation is the same code path on every pass — boot,
-interval, or manual (--report-always additionally forces
-the report). One findings-first report prints when there
-is something to report (any flag or restore) AND the boot
-changed or the findings differ from the last reported
-set; a clean or unchanged pass is silent.
-
-Exit codes: 0 = pass completed (any verdicts);
-3 = the manifest or the boot-id source is unreadable or
-invalid — loud, never a silent no-op.
-Stdlib only; paths derive from this file's location.
-"""
+"""File-registry checker (file-registry contract v1). After a restart, walk the registry of must-exist files, restore the ones with a restore source, and flag the rest to their owners, so a loss is reported at the restart that reveals it, by the file's own name. The contract's full text lives with the starter kit (SPEC.md, `file-registry: v1`); this checker implements it for the scheduler's domain and never extends the format.
+Manifest: registry/file-registry.yaml (untracked live data; the tracked specimen is examples/file-registry/example-file-registry.yaml). Roots are declared once in the manifest's `roots:` map; entry paths are relative to their root anchor, or globs. Presence is evaluated exactly: missing fails every rule; zero bytes fails `non-empty` and `sha256`; a digest mismatch fails `sha256`. Restore classes: tracked (the file's bytes from its repo's HEAD), generated (re-run the declared generator), backup (copy the declared backup back; a backup that itself fails presence flags, never chains), flag-only (never written, ever). A restored file is re-checked; a restore that does not satisfy the rule is flagged, not restored. For a glob entry, a backup restore copies from the same relative path under the backup directory (the v1 reading for globs; single-path entries are the unambiguous case).
+Trigger and report: the pass runs on a cadence; the boot identity (/proc/sys/kernel/random/boot_id, the restart detector's source) is compared with the recorded one, and the evaluation is the same code path on every pass, boot, interval, or manual (--report-always additionally forces the report). One findings-first report prints when there is something to report (any flag or restore) AND the boot changed or the findings differ from the last reported set; a clean or unchanged pass is silent.
+Exit codes: 0 = pass completed (any verdicts); 3 = the manifest or the boot-id source is unreadable or invalid (loud, never a silent no-op). Stdlib only; paths derive from this file's location."""
 import glob as glob_mod
 import hashlib
 import json
@@ -94,12 +55,8 @@ class ManifestError(Exception):
 
 
 # ------------------------------------------------------------ manifest YAML
-# The manifest subset: indentation maps, lists of maps,
-# scalar lists, quoted/plain scalars, booleans, comments.
-# (The registry's job-entry parser excludes lists of maps
-# by design; the file-registry format requires them, so
-# the checker carries its own reader for the contract's
-# format. Unknown top-level keys are ignored.)
+# The manifest subset: indentation maps, lists of maps, scalar lists, quoted/plain scalars, booleans, comments. (The registry's job-entry parser
+# excludes lists of maps by design; the file-registry format requires them, so the checker carries its own reader. Unknown top-level keys are ignored.)
 
 def _scalar(text):
     text = text.strip()
@@ -267,13 +224,8 @@ def check_presence(path, entry):
 # ------------------------------------------------------------ restore
 
 def _load_writer():
-    """The pipeline's unified writer (contract 15), loaded
-    by path from the paths spine's PLATFORM_WRITER value —
-    the liveness entry's standing pattern for cross-pipeline
-    loads. None when the ops tree runs standalone, outside
-    the mega repo, where _staged_write performs the same
-    protocol inline: the protocol, not the module, is the
-    invariant."""
+    """The pipeline's unified writer (contract 15), loaded by path from the paths spine's PLATFORM_WRITER value, the liveness entry's standing pattern for cross-pipeline loads.
+    None when the ops tree runs standalone, outside the mega repo, where _staged_write performs the same protocol inline: the protocol, not the module, is the invariant."""
     cand = paths.PLATFORM_WRITER
     if not os.path.isfile(cand):
         return None
@@ -285,12 +237,8 @@ def _load_writer():
 
 
 def _staged_write(path, data):
-    """Write bytes through the unified writer's protocol
-    (stage to a fresh sibling, fsync, read-back compare,
-    rename over — contract 15), so a restore never opens a
-    target for truncate-write and a denied or torn write
-    leaves the standing file byte-identical. Standalone
-    (no pipeline), the same staging is performed locally."""
+    """Write bytes through the unified writer's protocol (stage to a fresh sibling, fsync, read-back compare, rename over, contract 15), so a restore never opens a target for truncate-write and a denied or torn write leaves the standing file byte-identical.
+    Standalone (no pipeline), the same staging is performed locally."""
     writer = _load_writer()
     if writer is not None:
         writer.staged_write(path, data)

@@ -1,12 +1,4 @@
-"""The keeper setup tool (keeper bootstrap GB-8): plan
-against empty state creates, matching state plans
-nothing, a changed prompt plans an update, cron zone
-conversion is exact across a DST change, compare ignores
-account-specific fields, and the tracked fingerprint
-matches the tracked data. Everything runs in a scratch
-root: state writes land under the scratch var/, never
-the live tree.
-"""
+"""The keeper setup tool (keeper bootstrap GB-8): plan against empty state creates, matching state plans nothing, a changed prompt plans an update, cron zone conversion is exact across a DST change, compare ignores account-specific fields, and the tracked fingerprint matches the tracked data. Everything runs in a scratch root: state writes land under the scratch var/, never the live tree."""
 
 import importlib.util
 import json
@@ -22,10 +14,7 @@ REPO = OPS_DIR.parents[2]
 
 
 def _keeper_harnesses():
-    # The subject harnesses are those whose tracked binding
-    # declares the keeper driver and whose declared keeper
-    # tree stands; their ids are read from the bindings,
-    # never named here.
+    # The subject harnesses are those whose tracked binding declares the keeper driver and whose declared keeper tree stands; their ids are read from the bindings, never named here.
     found = []
     for binding in sorted((REPO / "harness").glob("*/binding.json")):
         data = json.loads(binding.read_text(encoding="utf-8"))
@@ -134,9 +123,7 @@ class KeeperSetupTests(unittest.TestCase):
 
 class CronConversionTests(unittest.TestCase):
     def test_daily_conversion_across_dst(self):
-        # 03:17 UTC is 22:17 EST the day before in January
-        # and 23:17 EDT the day before in July: the
-        # conversion must follow the DST change.
+        # 03:17 UTC is 22:17 EST the day before in January and 23:17 EDT the day before in July: the conversion must follow the DST change.
         winter, exact = convert("17 3 * * *", date(2026, 1, 15))
         summer, _ = convert("17 3 * * *", date(2026, 7, 15))
         self.assertTrue(exact)

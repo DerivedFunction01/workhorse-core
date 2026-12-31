@@ -1,12 +1,6 @@
-"""Drain re-verification and cap landing-rule
-specimens for the worktree trim, sharing the fixture
-harness in test_worktree_trim.py.
-
-Split from test_worktree_trim_sweep.py under the line
-cap: the branch-sweep and cap-ranking specimens stay
-there; the drain's guarded-queue re-verification and
-the cap's verified-landing candidacy rule live here.
-"""
+"""Drain re-verification and cap landing-rule specimens for the worktree trim, sharing the fixture harness in test_worktree_trim.py.
+Split from test_worktree_trim_sweep.py under the line cap: the branch-sweep and cap-ranking specimens stay there;
+the drain's guarded-queue re-verification and the cap's verified-landing candidacy rule live here."""
 
 import subprocess
 import unittest
@@ -20,13 +14,8 @@ BRANCHCAP = (Path(__file__).resolve().parents[1]
 
 
 class TestDrainReverify(Fixture):
-    """Drain re-verification: a guarded queue
-    charge carries the tip its containment verdict was
-    computed against; at discharge the LIVE tip governs.
-    A branch that advanced to unlanded work after its
-    verdict survives with a BRANCH-DRAIN-SKIP naming both
-    tips; one that advanced within main is deleted, and
-    the record carries the tip actually deleted."""
+    """Drain re-verification: a guarded queue charge carries the tip its containment verdict was computed against; at discharge the LIVE tip governs.
+    A branch that advanced to unlanded work after its verdict survives with a BRANCH-DRAIN-SKIP naming both tips; one that advanced within main is deleted, and the record carries the tip actually deleted."""
 
     def seed_queue(self, *lines):
         state = self.ws / "state"
@@ -49,9 +38,8 @@ class TestDrainReverify(Fixture):
                     env=self.env).stdout.strip()
 
     def grow_tip(self, branch, fname, push):
-        """Advance a branch by one unlanded commit grown
-        in a scratch tree (removed after); returns the
-        new tip."""
+        """Advance a branch by one unlanded commit grown in a scratch tree (removed after);
+        returns the new tip."""
         tree = self.ws / f"repo-a-{branch.replace('/', '-')}-move"
         _git(self.main, "worktree", "add", str(tree), branch,
              env=self.env)
@@ -69,9 +57,8 @@ class TestDrainReverify(Fixture):
         return tip
 
     def write_sibling_manifest(self, branch, path, head):
-        """A dead archive's sibling manifest: the crash
-        window the seed phase charges, carrying the
-        head the branch trim is evaluated against."""
+        """A dead archive's sibling manifest: the crash window the seed phase charges,
+        carrying the head the branch trim is evaluated against."""
         cap = self.ws / "worktree-archive" / "2026-01-01"
         cap.mkdir(parents=True, exist_ok=True)
         (cap / f"{self.slug}__gone.manifest.txt").write_text(
@@ -80,10 +67,8 @@ class TestDrainReverify(Fixture):
             f"expiry_epoch={NOW + HOUR}\n")
 
     def test_origin_tip_moved_uncontained_survives(self):
-        # (a) the charge was enqueued against the old,
-        # contained tip; the branch then advanced to
-        # unlanded work. The drain re-evaluates the live
-        # tip, keeps the branch, and drops the charge.
+        # (a) the charge was enqueued against the old, contained tip; the branch then advanced to unlanded work.
+        # The drain re-evaluates the live tip, keeps the branch, and drops the charge.
         self.add_origin()
         evaluated = self.add_contained("feat/mv", "mv.txt")
         self.seed_queue(f"feat/mv\t{evaluated}\tsweep")
@@ -101,11 +86,8 @@ class TestDrainReverify(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_origin_tip_moved_contained_trims_at_live_sha(self):
-        # (b) the branch advanced — to the base's own tip,
-        # still contained. (At census the sweep spares it
-        # as tip-equal; the standing queue charge still
-        # governs the drain.) The drain re-verifies the
-        # live tip, deletes, and records the LIVE sha.
+        # (b) the branch advanced, to the base's own tip, still contained. (At census the sweep spares it as tip-equal; the standing queue charge still governs the drain.)
+        # The drain re-verifies the live tip, deletes, and records the LIVE sha.
         self.add_origin()
         evaluated = self.add_contained("feat/mv2", "mv2.txt")
         self.seed_queue(f"feat/mv2\t{evaluated}\tsweep")
@@ -126,10 +108,8 @@ class TestDrainReverify(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_origin_tip_unchanged_trims_at_evaluated_sha(self):
-        # (c) no movement: the drain deletes as before,
-        # and both the result line and the ledger carry
-        # the evaluated tip — the pass record now states
-        # what it evaluated.
+        # (c) no movement: the drain deletes as before, and both the result line and the ledger carry the evaluated tip;
+        # the pass record now states what it evaluated.
         self.add_origin()
         evaluated = self.add_contained("feat/still", "still.txt")
         self.seed_queue(f"feat/still\t{evaluated}\tsweep")
@@ -148,11 +128,8 @@ class TestDrainReverify(Fixture):
             f"scope=origin sha={evaluated}", ledger)
 
     def test_local_seed_tip_moved_uncontained_survives(self):
-        # (d) the local path, reached through the seed: a
-        # dead archive's manifest charges the branch trim
-        # against its recorded head; the branch has since
-        # moved to unlanded work, so the local delete
-        # re-evaluates and keeps it.
+        # (d) the local path, reached through the seed: a dead archive's manifest charges the branch trim against its recorded head; the branch has since moved to unlanded work,
+        # so the local delete re-evaluates and keeps it.
         path = self.add_landed_tree(
             "repo-a-sd-wt", "feat/sd", [("sd.txt", "x\n")],
             NOW - 4000)
@@ -172,11 +149,8 @@ class TestDrainReverify(Fixture):
         self.assertTrue(self.branch_exists("feat/sd"))
 
     def test_local_seed_tip_moved_contained_trims_at_live_sha(self):
-        # (d2) the seed charge, the branch moved within
-        # main (re-pointed at the base's advanced tip):
-        # re-evaluation finds the live tip contained, the
-        # delete proceeds, and the record carries the
-        # live sha — not the manifest's stale head.
+        # (d2) the seed charge, the branch moved within main (re-pointed at the base's advanced tip): re-evaluation finds the live tip contained, the delete proceeds,
+        # and the record carries the live sha, not the manifest's stale head.
         path = self.add_landed_tree(
             "repo-a-sc-wt", "feat/sc", [("sc.txt", "x\n")],
             NOW - 4000)
@@ -200,21 +174,8 @@ class TestDrainReverify(Fixture):
 
 
 class TestBranchCapLandingRule(Fixture):
-    """The verified-landing rule for the cap phase:
-    cap selection may take only a
-    branch whose landing is verified — its tip contained
-    in the side's base, the same containment the sweep
-    computes. An unlanded branch is never cap-selected,
-    never dispositioned, never charged for origin
-    deletion, however old its tip or however far the
-    population stands over the cap; when the unlanded
-    population alone exceeds the cap, the side reports
-    BRANCH-CAP-OVER and names the unlanded survivors
-    (BRANCH-CAP-KEPT reason=unlanded), and the pass ends
-    partial. The pre-cure phase ranked the whole
-    surviving population by tip activity alone and cut
-    in-flight branches at their live tips (the
-    step11-decision-classes class of loss)."""
+    """The verified-landing rule for the cap phase: cap selection may take only a branch whose landing is verified, its tip contained in the side's base, the same containment the sweep computes. An unlanded branch is never cap-selected, never dispositioned, never charged for origin deletion, however old its tip or however far the population stands over the cap; when the unlanded population alone exceeds the cap, the side reports BRANCH-CAP-OVER and names the unlanded survivors (BRANCH-CAP-KEPT reason=unlanded), and the pass ends partial.
+    The pre-cure phase ranked the whole surviving population by tip activity alone and cut in-flight branches at their live tips (the step11-decision-classes class of loss)."""
 
     def add_orphan(self, branch, epoch):
         """An unlanded branch with no standing worktree."""
@@ -226,12 +187,8 @@ class TestBranchCapLandingRule(Fixture):
         return path
 
     def add_tip_equal(self, branch):
-        """A branch standing at main's tip exactly:
-        landing verified by position (its tip IS the
-        base's tip), so the sweep spares it as tip-equal
-        and the cap phase may still take it — the
-        verified excess these specimens bind the
-        population with."""
+        """A branch standing at main's tip exactly: landing verified by position (its tip IS the base's tip), so the sweep spares it as tip-equal and the cap phase may still take it;
+        the verified excess these specimens bind the population with."""
         _git(self.main, "branch", branch, "main", env=self.env)
 
     def local_branches(self):
@@ -241,16 +198,8 @@ class TestBranchCapLandingRule(Fixture):
         return set(out.split())
 
     def test_in_flight_branch_survives_cap_pass(self):
-        # (1) the in-flight branch: unlanded work, its
-        # worktree standing, the OLDEST tip in the
-        # population — the pre-cure phase took it first,
-        # through its tree's disposition, and archived
-        # and deleted it at its live tip. Under the rule
-        # it is not cap material: branch and tree stand,
-        # no line names it, and nothing is charged for
-        # it — while the pass still binds the population
-        # with the landing-verified excess (two tip-equal
-        # branches) on both sides.
+        # (1) the in-flight branch: unlanded work, its worktree standing, the OLDEST tip in the population; the pre-cure phase took it first, through its tree's disposition, and archived and deleted it at its live tip. Under the rule it is not cap material: branch and tree stand, no line names it, and nothing is charged for it,
+        # while the pass still binds the population with the landing-verified excess (two tip-equal branches) on both sides.
         self.add_origin()
         tree = self.add_tree("repo-a-flight-wt", "feat/flight",
                              [("flight.txt", "f\n")], NOW - 130000)
@@ -279,16 +228,8 @@ class TestBranchCapLandingRule(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_unlanded_results_branch_survives_cap_pass(self):
-        # (2) a results/* branch — the venue runner's
-        # results transport — standing unlanded over the
-        # cap beside another unlanded lane branch:
-        # neither is cap material. The verified excess
-        # (two tip-equal branches) is still taken; the
-        # unlanded population alone then exceeds the cap,
-        # so each side reports BRANCH-CAP-OVER and names
-        # the results branch among its kept survivors
-        # (reason=unlanded); no origin charge names it;
-        # the pass ends partial.
+        # (2) a results/* branch, the venue runner's results transport, standing unlanded over the cap beside another unlanded lane branch: neither is cap material. The verified excess (two tip-equal branches) is still taken; the unlanded population alone then exceeds the cap, so each side reports BRANCH-CAP-OVER and names the results branch among its kept survivors (reason=unlanded);
+        # no origin charge names it; the pass ends partial.
         self.add_origin()
         self.add_orphan("results/run-1", NOW - 130000)
         self.add_orphan("feat/open", NOW - 120000)

@@ -1,10 +1,5 @@
-"""The /api/v1 read API: every derivation the viewer shows is
-computed here and served ready (backend does the work; the
-viewer is a consumer). Read-only by design — ack, suspend and
-admit stay in bin/sched and chat. Status semantics live here:
-an accepted non-zero exit is a normal outcome, never dressed
-up as a failure, and absent data is served as null, never
-back-filled."""
+"""The /api/v1 read API: every derivation the viewer shows is computed here and served ready (backend does the work; the viewer is a consumer). Read-only by design: ack, suspend and admit stay in bin/sched and chat.
+Status semantics live here: an accepted non-zero exit is a normal outcome, never dressed up as a failure, and absent data is served as null, never back-filled."""
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -56,17 +51,8 @@ def _run_view(rec):
 
 
 def _agent_activity(engine, entry, now, batch=None):
-    """The agent-kind counterpart of the run view. An agent job
-    never produces `run` records: at each due the engine records
-    `agent_due` and raises an outbox ping, and the ack closes
-    the cycle. Serve that lifecycle ready — the latest due, its
-    ack state, and the 24h counts — with activity labels, never
-    run language. Returns (last_activity, activity_24h); both
-    are None-shaped honestly when no due is on record.
-
-    `batch` carries the list view's pre-fetched data for this
-    job ({counts, dues, acks, pending}); without it the data is
-    queried per job, as the detail view does."""
+    """The agent-kind counterpart of the run view. An agent job never produces `run` records: at each due the engine records `agent_due` and raises an outbox ping, and the ack closes the cycle. Serve that lifecycle ready (the latest due, its ack state, and the 24h counts) with activity labels, never run language. Returns (last_activity, activity_24h); both are None-shaped honestly when no due is on record.
+    `batch` carries the list view pre-fetched data for this job ({counts, dues, acks, pending}); without it the data is queried per job, as the detail view does."""
     ledger = engine.ledger
     epoch_24h = (now - timedelta(hours=24)).timestamp()
     if batch is not None:
@@ -185,13 +171,7 @@ def overview(engine, now):
                if (now - parse_iso(p["created"])).total_seconds() > timeout)
     epoch_24h = (now - timedelta(hours=24)).timestamp()
     ledger = engine.ledger
-    # The 24h totals ride ONE grouped pass over the window
-    # (the jobs_list shape): the per-counter count_since
-    # fan-out re-walked the window once per counter — and
-    # once per failure status — on every overview request.
-    # The grouped sums are the same counts by construction:
-    # same window predicate, partitioned by (job, kind,
-    # status) and re-summed here.
+    # The 24h totals ride ONE grouped pass over the window (the jobs_list shape): the per-counter count_since fan-out re-walked the window once per counter, and once per failure status, on every overview request. The grouped sums are the same counts by construction: same window predicate, partitioned by (job, kind, status) and re-summed here.
     grouped = ledger.counts_since_grouped(
         epoch_24h, kinds=["run", "ping_woken", "ping_created"])
     runs_24h = sum(n for (_job, kind, _status), n in grouped.items()
@@ -216,14 +196,7 @@ def overview(engine, now):
         "running": health["running"],
         "registry": {"total": len(entries), "by_kind": by_kind,
                      "by_status": by_status,
-                     # The migrated count, in the pinned server's
-                     # shape: it summed the entries carrying the
-                     # flag. This format abolished the field
-                     # family (contract 14, amendment 3) — an
-                     # entry stands in the registry only by
-                     # admission through the one writer path
-                     # (contract 13), so every entry here is a
-                     # migrated entry and the count is the total.
+                     # The migrated count, in the pinned server's shape: it summed the entries carrying the flag. This format abolished the field family (contract 14, amendment 3): an entry stands in the registry only by admission through the one writer path (contract 13), so every entry here is a migrated entry and the count is the total.
                      "migrated": len(entries)},
         "outbox": {"depth": len(pending), "by_kind": pings_by_kind,
                    "aged": aged},
@@ -247,12 +220,7 @@ def overview(engine, now):
 
 
 def jobs_list(engine, now):
-    """The list view reads its ledger data in bulk: one grouped
-    count pass and one bucketed recent-records pass per kind,
-    instead of ~15 per-job queries (the fan-out, multiplied by
-    a fresh connection per query, was the 11–25s cost the D-6
-    proof measured). The per-job views built from the batches
-    are field-identical to the detail path's per-job queries."""
+    """The list view reads its ledger data in bulk: one grouped count pass and one bucketed recent-records pass per kind, instead of ~15 per-job queries (the fan-out, multiplied by a fresh connection per query, was the 11-25s cost the D-6 proof measured). The per-job views built from the batches are field-identical to the detail path per-job queries."""
     entries = [engine.entries[job_id] for job_id in sorted(engine.entries)]
     epoch_24h = (now - timedelta(hours=24)).timestamp()
     grouped = engine.ledger.counts_since_grouped(
@@ -306,12 +274,7 @@ def job_detail(engine, job_id, now):
         "report": entry.report,
         "classification": entry.get("classification"),
         "lifetime": entry.get("lifetime"),
-        # The detail projections the S8 dispositions named
-        # (contract 09): the entry record already carries
-        # these fields; absent data serves as null, never
-        # back-filled. `catalog` projects to the view axis
-        # only — parameters and setup are adoption
-        # machinery, not view data.
+        # The detail projections the S8 dispositions named (contract 09): the entry record already carries these fields; absent data serves as null, never back-filled. `catalog` projects to the view axis only: parameters and setup are adoption machinery, not view data.
         "suspended_on": entry.get("suspended_on"),
         "self_removal": entry.get("self_removal"),
         "catalog": ({"origin": catalog.get("origin"),
@@ -354,12 +317,7 @@ def pings_list(engine, now):
 
 
 def pings_recent(engine, now, limit=20):
-    """The acked-pings window (G5, contract 09): the most
-    recently acked pings, newest ack first, served as their
-    outbox records. The window is built from the ledger's
-    ping_acked events joined to the outbox store — acked
-    records leave `pending()` the moment they are acked, so
-    the ledger is the only place their order survives."""
+    """The acked-pings window (G5, contract 09): the most recently acked pings, newest ack first, served as their outbox records. The window is built from the ledger ping_acked events joined to the outbox store: acked records leave `pending()` the moment they are acked, so the ledger is the only place their order survives."""
     out = []
     if engine.outbox is None:
         return {"served_at": iso(now), "pings": out}

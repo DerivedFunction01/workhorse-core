@@ -1,26 +1,8 @@
 #!/usr/bin/env python3
-"""Append-only sample series for the flap probe.
-
-state/flap-state.json (maintained by ops/flap/flap_probe.py) is the
-current-verdict file; this series is the timing record behind
-it — one JSON sample per line, appended forever, so wave
-starts, clears, and durations can be read back and measured.
-
-Appends must survive the very denial being measured, so the
-cadence job appends through the scheduler server's ops channel
-(bin/sched exec), whose process class is never denied; this
-script is the server-side end of that append as well as the
-reader. A sample lost before it could be appended is not
-hidden: the next appended sample carries gap_before_secs,
-computed by the caller from the tail this script prints.
-
-Verbs:
-  append '<json>'   validate and append one sample line
-  tail              print the last sample line (nothing when
-                    the series does not exist yet)
-
-Stdlib only; paths derive from this file's location.
-"""
+"""Append-only sample series for the flap probe: state/flap-state.json (maintained by ops/flap/flap_probe.py) is the current-verdict file; this series is the timing record behind it, one JSON sample per line, appended forever, so wave starts, clears, and durations can be read back and measured.
+Appends must survive the very denial being measured, so the cadence job appends through the scheduler server's ops channel (bin/sched exec), whose process class is never denied; this script is the server-side end of that append as well as the reader. A sample lost before it could be appended is not hidden: the next appended sample carries gap_before_secs, computed by the caller from the tail this script prints.
+Verbs: append '<json>' validates and appends one sample line; tail prints the last sample line (nothing when the series does not exist yet).
+Stdlib only; paths derive from this file's location."""
 import json
 import os
 import sys

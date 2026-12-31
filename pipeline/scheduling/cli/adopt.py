@@ -101,13 +101,8 @@ def cmd_adopt(argv):
             "adopt", http_timeout=timeout + 30)
         return code, payload
 
-    # Setup: establish or verify everything the adoption needs
-    # beyond the entry itself, before the proof run. A failed
-    # item leaves the entry suspended (not admitted) and names
-    # itself.
-    # Anchors come from the server config (cli.common's home),
-    # never derive_anchors(ROOT): its default WS is dirname(ROOT),
-    # one level too deep for the ${WS} setup paths below.
+    # Setup: establish or verify everything the adoption needs beyond the entry, before the proof run; a failed item leaves the entry suspended (not admitted) and names itself.
+    # Anchors come from the server config (cli.common), never derive_anchors(ROOT): its default WS is dirname(ROOT), one level too deep for the ${WS} setup paths below.
     anchors = _anchors()
 
     def expand(value):
@@ -217,11 +212,8 @@ def cmd_adopt(argv):
               f"{proof_line.strip()}; left suspended (not admitted)",
               file=sys.stderr)
         return 1
-    # The admitting write: the entry goes into the registry at
-    # its rendered status only now, after validate + proof —
-    # presence through this writer path is admission
-    # (contract 02, amendment 3). The proof outcome is the
-    # admission evidence; no field on the entry records it.
+    # Admitting write: the entry enters the registry at its rendered status only now, after validate + proof; presence through this writer path is admission (contract 02, amendment 3).
+    # The proof outcome is the admission evidence; no field on the entry records it.
     if write(target, catalog_mod.serialize_yaml(live)) != 0:
         return 4
     print(f"adopted {example_id} as {live_id} (catalog v{catalog['version']}); "

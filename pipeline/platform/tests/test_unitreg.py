@@ -1,14 +1,5 @@
-"""The supervised-unit registry (keeper bootstrap GB-1):
-descriptors under ops/registry.d/ are the unit set of
-record, and the loader refuses a descriptor that drifts
-from the shape — an unknown field, an id that disagrees
-with its filename, a dangling or cyclic requirement, or
-a systemd claim that units-spec.json does not carry (or
-that no descriptor claims, the other direction). A
-fixture registry with a fourth service proves both
-consumers — the health probe's surface map and this
-loader — pick a new service up as data, with no consumer
-edit (the GB-2 spec lane).
+"""The supervised-unit registry (keeper bootstrap GB-1): descriptors under ops/registry.d/ are the unit set of record, and the loader refuses a descriptor that drifts from the shape: an unknown field, an id that disagrees with its filename, a dangling or cyclic requirement, or a systemd claim that units-spec.json does not carry (or that no descriptor claims, the other direction).
+A fixture registry with a fourth service proves both consumers (the health probe's surface map and this loader) pick a new service up as data, with no consumer edit (the GB-2 spec lane).
 """
 
 import copy

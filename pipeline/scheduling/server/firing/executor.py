@@ -1,22 +1,6 @@
-"""Execution of one scripted entry (spec Step 3 / EC-5–EC-8).
-
-Runs the entry's argv in its own subprocess group, captures
-stdout/stderr keeping only the tail up to the configured cap (the
-process is never killed for output alone, EC-6), and classifies
-the run: ok, failure (exit outside ok_exit_codes, or a fail_patterns
-hit on an ok exit, EC-7), timeout, or spawn_error (EC-8).
-
-Timeout (EC-5, trusted class): every entry this executor fires is
-a registry job — built-in machinery, trusted by origin. A trusted
-run is never killed for exceeding its budget: the timeout is
-recorded, the process is DETACHED (left running, unsignalled), and
-the result carries its pid so the run stays observable. The kill
-path survives only on the agent-started (untrusted) surface, the
-ops executor, which never travels this code. The engine keeps the
-job marked running until the detached process exits on its own,
-so the no-self-overlap rule (EC-1) follows the process, not the
-record.
-"""
+"""Execution of one scripted entry (spec Step 3 / EC-5 to EC-8). Runs the entry argv in its own subprocess group, captures stdout/stderr keeping only the tail up to the configured cap (the process is never killed for output alone, EC-6), and classifies the run: ok, failure (exit outside ok_exit_codes, or a fail_patterns hit on an ok exit, EC-7), timeout, or spawn_error (EC-8).
+Timeout (EC-5, trusted class): every entry this executor fires is a registry job, trusted by origin. A trusted run is never killed for exceeding its budget: the timeout is recorded, the process is DETACHED (left running, unsignalled), and the result carries its pid so the run stays observable. The kill path survives only on the agent-started (untrusted) surface, the ops executor, which never travels this code.
+The engine keeps the job marked running until the detached process exits on its own, so the no-self-overlap rule (EC-1) follows the process, not the record."""
 import os
 import sys
 import subprocess
@@ -98,14 +82,7 @@ def _build_env(entry):
     for name in entry.get("run", {}).get("env_names") or []:
         if env_home.has(name):
             env[name] = env_home.require(name)
-    # The fire-time config seam (contract 09): the entry
-    # record is re-read on every tick's rescan, so the block
-    # as it stands at fire time is what resolves here — a
-    # config saved since the last fire governs this one,
-    # with no restart. The mapping is declared per knob on
-    # the block itself (registry.config_env); an entry with
-    # no block, or no knob declaring a variable, fires with
-    # exactly the environment above.
+    # The fire-time config seam (contract 09): the entry record is re-read on every tick rescan, so the block as it stands at fire time is what resolves here: a config saved since the last fire governs this one, with no restart. The mapping is declared per knob on the block itself (registry.config_env); an entry with no block, or no knob declaring a variable, fires with exactly the environment above.
     env.update(registry_mod.config_env(entry))
     return env
 
@@ -142,11 +119,7 @@ def run_entry(entry, due, capture_cap):
         proc.wait(timeout=entry.timeout_secs)
         result.exit_code = proc.returncode
     except subprocess.TimeoutExpired:
-        # Trusted class (EC-5): record the timeout and detach.
-        # The process is left running and unsignalled; its exit
-        # is unobserved here, so exit_code stays None and the pid
-        # + handle ride the result — the engine waits on the
-        # handle to keep the overlap guard on the process.
+        # Trusted class (EC-5): record the timeout and detach. The process is left running and unsignalled; its exit is unobserved here, so exit_code stays None and the pid plus handle ride the result: the engine waits on the handle to keep the overlap guard on the process.
         result.status = "timeout"
         result.pid = proc.pid
         result.detached = True

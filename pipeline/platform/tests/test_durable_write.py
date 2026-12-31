@@ -1,11 +1,4 @@
-"""The denial-tolerant writer (ops/cutover/durable_write.py):
-it delegates the write to the platform's unified writer and
-retries denials (a bare PermissionError, or the writer's
-WriterError wrapping one) until the write lands; a
-persistent denial raises after the attempts run out; other
-errors propagate unretried; the landed bytes are exactly
-the text.
-"""
+"""The denial-tolerant writer (ops/cutover/durable_write.py): it delegates the write to the platform's unified writer and retries denials (a bare PermissionError, or the writer's WriterError wrapping one) until the write lands; a persistent denial raises after the attempts run out; other errors propagate unretried; the landed bytes are exactly the text."""
 
 import builtins
 import importlib.util

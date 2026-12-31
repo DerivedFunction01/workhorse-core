@@ -1,26 +1,8 @@
-"""Live check: POST /ops over a real socket.
+"""Live check: POST /ops over a real socket. The one genuinely live-requiring check in the scheduling package: the production Listener (server/serving/http.py make_server) on a real TCP socket, driven by real urlopen calls, the wire round-trip the gate suite in-process mount specimens (tests/test_ops.py, OpsHttpAuthTest) are not. It stood in the gate suite until a transport-level URLError under venue load could error it before its assertions ran; a load-sensitive specimen is a flake, and the socket proof belongs here, run on its own terms.
 
-The one genuinely live-requiring check in the scheduling
-package: the production Listener (server/serving/http.py's
-make_server) on a real TCP socket, driven by real urlopen
-calls — the wire round-trip the gate suite's in-process
-mount specimens (tests/test_ops.py, OpsHttpAuthTest) are
-not. It stood in the gate suite until a
-transport-level URLError under venue load could error it
-before its assertions ran; a load-sensitive specimen is a
-flake, and the socket proof belongs here, run on its own
-terms.
+Run from pipeline/scheduling: python3 tooling/ops_http_roundtrip.py
 
-Run from pipeline/scheduling:
-
-    python3 tooling/ops_http_roundtrip.py
-
-Exit 0 is the verdict: all four round-trips answered as
-the auth semantics require (401 unauthenticated, a
-write-state token writes, the same token refused exec at
-403, an exec token execs). Anything else exits 1 with the
-failing round-trip named.
-"""
+Exit 0 is the verdict: all four round-trips answered as the auth semantics require (401 unauthenticated, a write-state token writes, the same token refused exec at 403, an exec token execs). Anything else exits 1 with the failing round-trip named."""
 
 import hashlib
 import json

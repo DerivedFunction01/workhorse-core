@@ -1,51 +1,7 @@
-"""The classified schedule catalog.
-
-The tracked examples layer is a catalog: examples/registry/
-catalog.yaml indexes every file in the layer, and each entry
-file carries a `catalog:` block classifying it on the shared
-axes (origin, generality, use_case, declared parameters).
-Classification is descriptive, not activating — being in the
-catalog admits nothing. Adoption is a separate act (the
-`bin/sched adopt` verb): copy a generalized or parameterized
-entry into the live overlay, substitute the declared
-parameters plus the standard adoption set (id, title, owner,
-owner_reason, timezone), refuse machine literals, then run the
-registry's admission back half. The adopted entry is stamped
-with a `source:` block (catalog id, catalog version, the
-effective parameters), so the drift census can re-render the
-expected live form and diff — drift is a diff, not a mystery.
-
-Generality speaks beyond the standard adoption set:
-generalized = nothing entry-specific to fill; parameterized =
-entry-specific parameters are declared and must be filled (or
-defaulted); deployment-specific = the entry carries a
-deployment's own content and no copy is offered. Files in the
-layer that are not entries at all (config specimens for one
-named entry) are classified config-example and ride with their
-entry's adoption as data, never adopted standalone.
-
-The setup axis declares what an adoption must establish
-beyond the entry itself — an adopted entry alone may run
-nothing (the sweeper specimen: its state directory, its
-ledger store, its config data files). state_dirs are created
-by the verb; files are copied from a catalog specimen
-(from_catalog) or verified present; stores are verified
-present or initialized by their declared init argv;
-companions are verified adopted; registrations are declared
-manual steps the verb surfaces in its report; docs are
-Markdown files traveling with the example that describe
-documentation amendments (AGENTS.md edits) the adoption
-requires — the verb copies them into the deployment's
-adoption record (state/adoptions/<live-id>/) and names them,
-but never performs an amendment itself: a described,
-recorded step, not an invisible side effect. Every
-state_paths entry must be covered by the setup declaration —
-an uncovered state path is an adoption that would run
-against nothing.
-
-All parsing uses the registry's YAML subset; the serializer
-here emits exactly that subset (round-trip tested).
-"""
+"""The classified schedule catalog. The tracked examples layer is a catalog: examples/registry/catalog.yaml indexes every file in the layer, and each entry file carries a `catalog:` block classifying it on the shared axes (origin, generality, use_case, declared parameters). Classification is descriptive, not activating: being in the catalog admits nothing; adoption is a separate act (the `bin/sched adopt` verb).
+Adoption copies a generalized or parameterized entry into the live overlay, substitutes the declared parameters plus the standard adoption set (id, title, owner, owner_reason, timezone), refuses machine literals, then runs the registry admission back half; the adopted entry is stamped with a `source:` block (catalog id, catalog version, effective parameters), so the drift census can re-render the expected live form and diff. Generalized: nothing entry-specific to fill; parameterized: entry-specific parameters are declared and must be filled (or defaulted); deployment-specific: the entry carries a deployment's own content and no copy is offered. Files in the layer that are not entries (config specimens for one named entry) are classified config-example and ride with their entry adoption as data, never adopted standalone.
+The setup axis declares what an adoption must establish beyond the entry itself (an adopted entry alone may run nothing): state_dirs are created by the verb; files are copied from a catalog specimen (from_catalog) or verified present; stores are verified present or initialized by their declared init argv; companions are verified adopted; registrations are declared manual steps the verb surfaces in its report; docs are Markdown files traveling with the example that describe documentation amendments (AGENTS.md edits) the adoption requires: the verb copies them into the deployment adoption record (state/adoptions/<live-id>/) and names them, but never performs an amendment itself. Every state_paths entry must be covered by the setup declaration: an uncovered state path is an adoption that would run against nothing.
+All parsing uses the registry YAML subset; the serializer here emits exactly that subset (round-trip tested)."""
 
 import copy
 import os
@@ -200,11 +156,8 @@ def _set_field(data, dotted, value):
 
 
 def render_adoption(example_id, example, params, catalog_version):
-    """Render the live entry an adoption of `example` produces
-    with the given parameters. Returns (live_data, errors).
-    Pure: no IO. The rendered entry carries no admission
-    field — admission is the writer-path write itself, after
-    the adoption's admission back half passes (amendment 3)."""
+    """Render the live entry an adoption of `example` produces with the given parameters. Returns (live_data, errors). Pure: no IO.
+    The rendered entry carries no admission field: admission is the writer-path write itself, after the adoption admission back half passes (amendment 3)."""
     errors = []
     block = example.get("catalog") or {}
     declared = block.get("parameters") or {}
@@ -277,18 +230,8 @@ def render_adoption(example_id, example, params, catalog_version):
 
 
 def setup_actions(example):
-    """The setup an adoption must establish, as a flat action
-    list the adopt verb executes in order:
-    ("mkdir", path) — create a state directory;
-    ("file", name, target, from_catalog|None) — copy the named
-    catalog row's file to target, or verify target exists;
-    ("store", name, path, init|None) — verify the store exists
-    or initialize it with the declared argv;
-    ("companion", catalog_id) — verify that entry is adopted;
-    ("registration", text) — a declared manual step, surfaced
-    in the verb's report, never machine-acted;
-    ("doc", filename) — a setup doc traveling with the
-    example: recorded with the adoption, never performed."""
+    """The setup an adoption must establish, as a flat action list the adopt verb executes in order: ("mkdir", path) create a state directory; ("file", name, target, from_catalog|None) copy the named catalog row's file to target, or verify target exists; ("store", name, path, init|None) verify the store exists or initialize it with the declared argv;
+    ("companion", catalog_id) verify that entry is adopted; ("registration", text) a declared manual step, surfaced in the verb's report, never machine-acted; ("doc", filename) a setup doc traveling with the example: recorded with the adoption, never performed."""
     setup = (example.get("catalog") or {}).get("setup") or {}
     actions = []
     for path in setup.get("state_dirs") or []:
@@ -379,11 +322,7 @@ def _fmt_scalar(value):
 
 
 def _fmt_key(key):
-    """A mapping key as it must stand in the subset: bare
-    unless its bare form would misparse — a key carrying
-    a colon (a lane caller, program:lane) or a leading
-    quote stands quoted, the form the parser's quoted-key
-    rule reads back."""
+    """A mapping key as it must stand in the subset: bare unless its bare form would misparse: a key carrying a colon (a lane caller, program:lane) or a leading quote stands quoted, the form the parser quoted-key rule reads back."""
     text = str(key)
     if ":" in text or text[:1] in ("'", '"') or text != text.strip():
         escaped = text.replace("\\", "\\\\").replace('"', '\\"')
@@ -419,12 +358,7 @@ def serialize_yaml(data):
 
 # ---------------------------------------------------------------- drift
 
-# `source` is the stamp of the adoption act itself; `config`
-# is the entry's live-tunable block — its knob values and
-# version stamp move by design on every guarded save
-# (server/entries/configblocks.py), each one a ledgered act, so the
-# adoption render is never expected to match them after the
-# first save. Neither is drift.
+# `source` is the stamp of the adoption act itself; `config` is the entry live-tunable block: its knob values and version stamp move by design on every guarded save (server/entries/configblocks.py), each one a ledgered act, so the adoption render is never expected to match them after the first save. Neither is drift.
 _VOLATILE = ("source", "config")
 
 

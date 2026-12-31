@@ -1,14 +1,5 @@
-"""Pins for the armed-store reconcile in bin/gap-overview:
-the pass reconciles the work record's armed rows against
-the todo files before measuring them, so a row whose todo
-has closed (the close bypassed the harness writers, or
-predates the row link) is removed in the act that would
-have counted it, a missing row for an armed todo is
-written, and the measure counts the reconciled set.
-Fixture stores throughout; the reconcile is forced with
-GAP_OVERVIEW_ARMED_RECONCILE=1 and stays off when the
-stores are overridden without the forcing seam.
-"""
+"""Pins for the armed-store reconcile in bin/gap-overview: the pass reconciles the work record's armed rows against the todo files before measuring them, so a row whose todo has closed (the close bypassed the harness writers, or predates the row link) is removed in the act that would have counted it, a missing row for an armed todo is written, and the measure counts the reconciled set.
+Fixture stores throughout; the reconcile is forced with GAP_OVERVIEW_ARMED_RECONCILE=1 and stays off when the stores are overridden without the forcing seam."""
 
 import json
 import os
@@ -78,12 +69,8 @@ class ArmedReconcileCase(unittest.TestCase):
               row("live-task"))
         write(self.armed / "wb-armed-proj-closed-task.json",
               row("closed-task"))
-        # A second project whose manifest lives below
-        # its registry root (the workrecord's own shape:
-        # the repo root carries no plans at its top, the
-        # harness project sits in a subdir). Its live row
-        # must survive the reconcile — the removal leg
-        # trusts the project set's completeness.
+        # A second project whose manifest lives below its registry root (the workrecord's own shape: the repo root carries no plans at its
+        # top, the harness project sits in a subdir). Its live row must survive the reconcile: the removal leg trusts the project set's completeness.
         nested_root = self.tmp / "nestedroot"
         nested = nested_root / "sub"
         write(nested / "workbench.yaml",
@@ -173,8 +160,7 @@ class ArmedReconcileCase(unittest.TestCase):
         # The measure counts the reconciled set: two armed
         # todos, not the three rows the pass found.
         self.assertEqual(ov["coverage"]["proj"]["armed"], 2)
-        # The nested project's live row survives: the
-        # sweep's manifest walk found the project below
+        # The nested project's live row survives: the sweep's manifest walk found the project below
         # its registry root.
         self.assertNotIn("wb-armed-nestedproj-nested-task",
                          rec["removed"])
@@ -191,10 +177,8 @@ class ArmedReconcileCase(unittest.TestCase):
         self.assertTrue(
             (self.armed
              / "wb-armed-proj-closed-task.json").is_file())
-        # The count coincides with the reconciled one —
-        # two rows stand either way — but the composition
-        # differs: the ghost stands here and the live
-        # unregistered todo has no row.
+        # The count coincides with the reconciled one, two rows stand either way, but the composition differs: the ghost stands here and
+        # the live unregistered todo has no row.
         self.assertEqual(ov["coverage"]["proj"]["armed"], 2)
         self.assertFalse(
             (self.armed

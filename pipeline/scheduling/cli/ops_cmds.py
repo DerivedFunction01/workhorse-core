@@ -1,10 +1,5 @@
-"""The ops commands proper — write, patch, exec: file and
-command work performed by the server process over the /ops
-endpoint, so it lands even while the write denial is
-denying this shell. Each verb's surface is a unified-argv
-declaration (pipeline/platform/argv.py): both value forms
-parse identically, an unknown flag or a flag in last
-position is a usage refusal, never a traceback."""
+"""Ops commands proper, write, patch, exec: file and command work performed by the server process over /ops, so it lands even while write denial denies this shell.
+Each verb's surface is a unified-argv declaration (pipeline/platform/argv.py): both value forms parse identically; an unknown flag or a flag in last position is a usage refusal, never a traceback."""
 import sys
 
 from cli.ops_client import (

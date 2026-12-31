@@ -69,10 +69,8 @@ class Env:
         self.outbox = FakeOutbox()
 
     def put(self, rec):
-        # Records stage into the store, the only source:
-        # the population is rebuilt whole from the staged
-        # set, a re-put under the same run id replacing
-        # the earlier record.
+        # Records stage into the store, the only source: the population is rebuilt whole from the staged set,
+        # a re-put under the same run id replacing the earlier record.
         self._records[rec["run_id"]] = rec
         if os.path.exists(self.db):
             os.remove(self.db)
@@ -179,11 +177,8 @@ class OwnerResolutionTests(unittest.TestCase):
             l.startswith("UNRESOLVED") and "r2" in l for l in lines))
 
     def test_exact_lane_caller_splits_from_its_namespace(self):
-        # The owners file's exact form for a lane under a
-        # shared namespace: the lane caller stands as a
-        # quoted key (its colon is its own), routes to the
-        # lane's chat, and a sibling lane falls to the
-        # namespace entry.
+        # The owners file's exact form for a lane under a shared namespace: the lane caller stands as a quoted key (its colon is its own), routes to the lane's chat,
+        # and a sibling lane falls to the namespace entry.
         env = Env(self)
         with open(env.owners, "w", encoding="utf-8") as fh:
             fh.write(
@@ -202,9 +197,7 @@ class OwnerResolutionTests(unittest.TestCase):
             l.startswith("UNRESOLVED") for l in lines))
 
     def test_bare_caller_resolves_by_its_namespace_name(self):
-        # A colon-less caller named for its namespace (the
-        # specimen-caller shape: orphan records carry the bare
-        # caller, the owners file keys it under namespaces)
+        # A colon-less caller named for its namespace (the specimen-caller shape: orphan records carry the bare caller, the owners file keys it under namespaces)
         # resolves by its full name, not UNRESOLVED.
         env = Env(self)
         env.seed_boot(BOOT_A)
@@ -242,10 +235,8 @@ class OwnerResolutionTests(unittest.TestCase):
         self.assertEqual(by_chat.get(CHAT), ["r3"])
 
     def test_absent_evidence_keys_on_started_at(self):
-        # Pre-cure records can carry no last_evidence_at at
-        # all (a detached launch whose confirmation read
-        # never succeeded); the fallback is started_at, the
-        # cure's own initialization semantics.
+        # Pre-cure records can carry no last_evidence_at at all (a detached launch whose confirmation read never succeeded);
+        # the fallback is started_at, the cure's own initialization semantics.
         env = Env(self)
         env.seed_boot(BOOT_A)
         rec = record("r1", evidence=NOW - timedelta(hours=2))
@@ -312,9 +303,8 @@ DUE = datetime(2026, 11, 12, 15, 20, 0, tzinfo=UTC)
 
 class FiredLegTests(unittest.TestCase):
     def test_boot_change_marks_frozen_fire_interrupted(self):
-        # (a) a fire started before the boot, never completed:
-        # the restart leg marks it interrupted, the boot cause
-        # on the record, and one ping surfaces it the same pass.
+        # (a) a fire started before the boot, never completed: the restart leg marks it interrupted, the boot cause on the record,
+        # and one ping surfaces it the same pass.
         env = FiredEnv(self)
         env.seed_boot(BOOT_A)
         fired(env.ledger, "daily-job", DUE,
@@ -377,9 +367,8 @@ class FiredLegTests(unittest.TestCase):
         self.assertEqual(len(env.interrupted()), 1)
 
     def test_budget_leg_marks_without_a_restart(self):
-        # No boot change: a fire past its timeout budget plus
-        # the staleness bound, with no completion, is marked
-        # under the budget leg.
+        # No boot change: a fire past its timeout budget plus the staleness bound, with no completion,
+        # is marked under the budget leg.
         env = FiredEnv(self)
         env.seed_boot(BOOT_A)
         fired(env.ledger, "daily-job", DUE,
@@ -397,13 +386,8 @@ if __name__ == "__main__":
 
 
 class DetailCapTests(unittest.TestCase):
-    """The detail caps its inline items at MAX_DETAIL_ITEMS;
-    past the cap the complete set the ping counts must be
-    enumerable from the manifest the detail points at
-    (items_ref) — a counted remainder that exists nowhere
-    leaves the ping unable to satisfy its own ack condition
-    (specimen: a 25-named + 94-more ping whose 94 appeared
-    in no store)."""
+    """The detail caps its inline items at MAX_DETAIL_ITEMS; past the cap the complete set the ping counts must be enumerable from the manifest the detail points at (items_ref).
+    A counted remainder that exists nowhere leaves the ping unable to satisfy its own ack condition (specimen: a 25-named + 94-more ping whose 94 appeared in no store)."""
 
     def _seed_crowd(self, env, count, start=0):
         ids = []
@@ -462,9 +446,8 @@ class DetailCapTests(unittest.TestCase):
 
 
 class FiredScanCacheTests(unittest.TestCase):
-    """The fired scan's cache: a cached pass returns exactly
-    what a full scan returns and folds only the ledger's
-    appended delta."""
+    """The fired scan's cache: a cached pass returns exactly what a full scan returns
+    and folds only the ledger's appended delta."""
 
     def test_fired_cache_matches_full_scan_across_appends(self):
         env = FiredEnv(self)
@@ -493,8 +476,7 @@ class FiredScanCacheTests(unittest.TestCase):
 
 
 def make_runs_db(path, rows):
-    """A fixture runs.db with the columns the reconcile
-    reads; rows are (run_id, job, caller, session, state,
+    """A fixture runs.db with the columns the reconcile reads; rows are (run_id, job, caller, session, state,
     started_at, collector_at, last_evidence_at)."""
     con = sqlite3.connect(path)
     try:
@@ -519,9 +501,8 @@ def db_row(run_id, caller="prog-main", state="polling",
 
 
 class StoreSourceTests(unittest.TestCase):
-    """The store-only run-record source: the SQLite runs
-    store is the population the pass reconciles, and its
-    evidence stamps key the records in the stated order."""
+    """The store-only run-record source: the SQLite runs store is the population the pass reconciles,
+    and its evidence stamps key the records in the stated order."""
 
     def test_store_population_is_what_the_pass_sees(self):
         env = Env(self)
@@ -561,11 +542,8 @@ class StoreSourceTests(unittest.TestCase):
 
 
 class FiredStoreReplacementTests(unittest.TestCase):
-    """The fired cache's high-water mark presumes one ledger
-    forever. A replaced store restarts its ids below the
-    mark: the cache is discarded and rebuilt from a full
-    read, and the old store's open pairs never judge or
-    mark in the new store's passes."""
+    """The fired cache's high-water mark presumes one ledger forever. A replaced store restarts its ids below the mark: the cache is discarded and rebuilt from a full read,
+    and the old store's open pairs never judge or mark in the new store's passes."""
 
     def _poisoned_cache(self, env):
         cache = {
@@ -608,9 +586,8 @@ class FiredStoreReplacementTests(unittest.TestCase):
         fired(env.ledger, "daily-job", DUE,
               NOW - timedelta(minutes=5))
         self._poisoned_cache(env)
-        # the ghost stands past its budget in the old store's
-        # cache; the live pair is within its budget — a cured
-        # pass judges nothing and marks nothing
+        # the ghost stands past its budget in the old store's cache; the live pair is within its budget:
+        # a cured pass judges nothing and marks nothing
         self.assertEqual(env.run(), [])
         self.assertEqual(env.interrupted(), [])
         self.assertEqual(env.outbox.planted, [])

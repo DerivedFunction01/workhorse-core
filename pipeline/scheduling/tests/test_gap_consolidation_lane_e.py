@@ -1,20 +1,6 @@
-"""Pins for the consolidation Lane E cures
-(bin/gap-actuate + bin/gap_replace.py, register C9;
-bin/gap-overview, register C10): a disposition of
-record bars a replacement outright (the T210955Z
-specimen: a replacement fired while a program hold
-stood that the leg had no intake to read), candidacy
-prices only a fresh stamped evidence face (Lane A's
-sample_time / source_leg contract, against the venue
-type's clock), a do-not-collect disposition bars a
-collect delivery, and a stall is determined only on
-a healthy channel plus a work-evidence read — never
-on a stamp absence the measuring channel itself
-manufactured (the wb-absent wave, a boot inside the
-miss window, the fin-history done-entire line).
-Fictional fixtures only: fixture state dirs, fixture
-dispositions, fixture boot windows; no leg runs
-against a live state dir."""
+"""Pins for the consolidation Lane E cures (bin/gap-actuate + bin/gap_replace.py, register C9; bin/gap-overview, register C10): a disposition of record bars a replacement outright (the T210955Z specimen: a replacement fired while a program hold stood that the leg had no intake to read), candidacy prices only a fresh stamped evidence face (Lane A's sample_time / source_leg contract, against the venue type's clock), a do-not-collect disposition bars a collect delivery,
+and a stall is determined only on a healthy channel plus a work-evidence read, never on a stamp absence the measuring channel itself manufactured (the wb-absent wave, a boot inside the miss window, the fin-history done-entire line).
+Fictional fixtures only: fixture state dirs, fixture dispositions, fixture boot windows; no leg runs against a live state dir."""
 
 import importlib.util
 import json
@@ -131,8 +117,7 @@ class ActuateCase(unittest.TestCase):
         return [a for a in record["actuations"] if a["kind"] == kind]
 
     def pending(self):
-        # The outbox substrate's own file, read raw:
-        # a delivered ping stands there as a pending
+        # The outbox substrate's own file, read raw: a delivered ping stands there as a pending
         # entry, a barred one never lands.
         path = self.outbox_dir / "outbox.json"
         if not path.is_file():
@@ -144,9 +129,8 @@ class ActuateCase(unittest.TestCase):
         ]
 
     def test_hold_disposition_bars_a_corroborated_candidate(self):
-        # The T210955Z form: the basis is corroborated
-        # and would fire, but a program hold of record
-        # names the run — candidacy is barred outright.
+        # The T210955Z form: the basis is corroborated and would fire, but a program hold of record
+        # names the run: candidacy is barred outright.
         self.declare_dispositions(
             [{"run_id": "held-1", "kind": "hold",
               "reason": "program hold of record"}]
@@ -195,10 +179,8 @@ class ActuateCase(unittest.TestCase):
         self.assertEqual(state["collected"], {})
 
     def test_stale_stamped_face_prices_no_replacement(self):
-        # Lane A's contract stamped, past the
-        # ephemeral clock (900 s): the corroborated
-        # basis stands beside a frozen projection and
-        # fires nothing.
+        # Lane A's contract stamped, past the ephemeral clock (900 s): the corroborated
+        # basis stands beside a frozen projection and fires nothing.
         record = self.drive(
             [
                 run_entry(
@@ -234,8 +216,7 @@ class ActuateCase(unittest.TestCase):
         self.assertTrue(entry["face"]["face_fresh"])
 
     def test_lane_a_field_names_price_the_face(self):
-        # The contract as Lane A landed it in the
-        # worktree: evidence_sampled_at / evidence_leg
+        # The contract as Lane A landed it in the worktree: evidence_sampled_at / evidence_leg
         # on the record, the venue naming its type.
         record = self.drive(
             [
@@ -257,8 +238,7 @@ class ActuateCase(unittest.TestCase):
         self.assertFalse(self.calls.exists())
 
     def test_persistent_clock_is_two_cadences(self):
-        # 1,000 s is past the ephemeral clock but
-        # inside the persistent (local) clock of
+        # 1,000 s is past the ephemeral clock but inside the persistent (local) clock of
         # 1,800 s: the face still prices.
         record = self.drive(
             [
@@ -368,12 +348,8 @@ class OverviewStallCase(unittest.TestCase):
         empty = self.tmp / "empty-bin"
         empty.mkdir(parents=True, exist_ok=True)
         os.environ["PATH"] = str(empty)
-        # Total absence: the named tool stands neither
-        # on PATH nor at its repo-tree home (the
-        # overview resolves the shipped tool against
-        # the tree as well — a PATH-only absence is
-        # the serve environment's standing face, not
-        # a missing tool).
+        # Total absence: the named tool stands neither on PATH nor at its repo-tree home (the overview resolves the shipped tool against the
+        # tree as well: a PATH-only absence is the serve environment's standing face, not a missing tool).
         os.environ["GAP_OVERVIEW_STAMP_TOOL"] = "wb-absent-tool"
 
     def drive(self):
@@ -400,10 +376,8 @@ class OverviewStallCase(unittest.TestCase):
                                        "undetermined": 0})
 
     def test_wb_off_path_resolves_at_its_tree_home(self):
-        # The serve environment's standing face: PATH
-        # carries no wb, and the shipped tool answers
-        # from its repo-tree home, so the stall
-        # determines on its own evidence.
+        # The serve environment's standing face: PATH carries no wb, and the shipped tool answers
+        # from its repo-tree home, so the stall determines on its own evidence.
         self.arm_stale()
         empty = self.tmp / "empty-bin"
         empty.mkdir(parents=True, exist_ok=True)

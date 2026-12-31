@@ -1,22 +1,7 @@
-"""Shared path derivation for the ops tree — the ONE home.
-
-Every ops script takes its roots from this module (the shell
-scripts from its counterpart, ops/paths.sh); no script computes
-its own root. Modeled on the one-spine discipline: one paths
-module owns path derivation, so a packaging change (like the
-ops regroup into clusters) touches this file and the scripts'
-bootstrap line, nothing else.
-
-Derivation: this module lives at the ops root. The scheduling
-root is found by walking up from here to the directory holding
-jobs/ + server/ — depth-independent. The workspace root is
-found by a second walk: up from the scheduling root to the
-mega-repo root (the ancestor holding pipeline/ + apps/), whose
-parent is the workspace. A tree with no mega-repo ancestor (a
-fixture copy of this module standing alone with a script)
-falls back to the original one-level-up derivations, which is
-what a standalone copy's script always resolved.
-"""
+"""Shared path derivation for the ops tree, the ONE home. Every ops script takes its roots from this module (shell scripts from its counterpart, ops/paths.sh); no script computes its own root, so a packaging change touches this file and the scripts' bootstrap line, nothing else.
+Derivation: this module lives at the ops root. The scheduling root is found by walking up from here to the directory holding jobs/ + server/, depth-independent.
+The workspace root is found by a second walk: up from the scheduling root to the mega-repo root (the ancestor holding pipeline/ + apps/), whose parent is the workspace.
+A tree with no mega-repo ancestor (a fixture copy of this module standing alone with a script) falls back to the original one-level-up derivations."""
 import os
 import sys
 import importlib.util
@@ -71,30 +56,21 @@ FILE_REGISTRY_MANIFEST = os.path.join(REGISTRY_DIR, "file-registry.yaml")
 JOBS_DIR = os.path.join(REPO_ROOT, "jobs")
 BODIES_DIR = os.path.join(REPO_ROOT, "bodies")
 
-# The pipeline platform's unified writer (contract 15),
-# derived from the pipeline dir (the scheduling root's parent).
-# In a standalone copy of the ops tree the file is absent and
-# consumers perform the same protocol inline — the
-# liveness entry's standing pattern.
+# The pipeline platform's unified writer (contract 15), derived from the pipeline dir (the scheduling root's parent).
+# In a standalone copy of the ops tree the file is absent and consumers perform the same protocol inline.
 PLATFORM_WRITER = os.path.join(
     os.path.dirname(REPO_ROOT), "platform", "writer.py")
 
-# The pipeline platform's unified argument parser (the
-# unified-argv contract home), derived the same way. In a
-# standalone copy of the ops tree the file is absent and
-# _load_argv returns None; consumers then refuse at the
-# parse layer (parse_argv below) rather than re-deriving a
-# local parse — argument parsing has one home, and a
-# standalone copy carries no second implementation of it.
+# The pipeline platform's unified argument parser (the unified-argv contract home), derived the same way. In a standalone copy the file is absent and
+# _load_argv returns None; consumers then refuse at the parse layer (parse_argv below) rather than re-deriving a local parse: argument parsing has one home,
+# and a standalone copy carries no second implementation of it.
 PLATFORM_ARGV = os.path.join(
     os.path.dirname(REPO_ROOT), "platform", "argv.py")
 
 
 def _load_argv():
-    """The pipeline's unified argv module (the contract
-    home), loaded by path from PLATFORM_ARGV — the writer
-    seam's pattern. None when the ops tree runs standalone,
-    outside the mega repo."""
+    """The pipeline's unified argv module (the contract home), loaded by path from PLATFORM_ARGV, the writer seam's pattern.
+    None when the ops tree runs standalone, outside the mega repo."""
     if not os.path.isfile(PLATFORM_ARGV):
         return None
     import importlib.util
@@ -106,12 +82,8 @@ def _load_argv():
 
 
 def parse_argv(decl, argv):
-    """Parse argv against a unified-argv declaration:
-    (result, None) on a real parse; (None, exit_code) when
-    the invocation settles at the parse layer — the
-    generated help printed (0) or the refusal printed with
-    the generated usage (2). The one parse entry every ops
-    script consumes."""
+    """Parse argv against a unified-argv declaration: (result, None) on a real parse; (None, exit_code) when the invocation settles at the parse layer (generated help printed, 0; or the refusal printed with the generated usage, 2).
+    The one parse entry every ops script consumes."""
     import sys
     module = _load_argv()
     if module is None:
@@ -132,22 +104,14 @@ def parse_argv(decl, argv):
 
 
 class _Spine:
-    """This module as the ops tree's paths spine, for its
-    own writer seam: _load_writer below is a seam over
-    this spine (spine and seam share the module), and it
-    consumes the spine's PLATFORM_WRITER through the
-    spine object — the standing seam form, in which a
-    seam reads its spine's constant as an attribute —
-    rather than as a bare module global."""
+    """This module as the ops tree's paths spine, for its own writer seam: _load_writer below is a seam over this spine (spine and seam share the module) and consumes the spine's PLATFORM_WRITER through the spine object, the standing seam form, rather than as a bare module global."""
 
     PLATFORM_WRITER = PLATFORM_WRITER
 
 
 def _load_writer():
-    """The pipeline's unified writer (contract 15), loaded
-    by path from PLATFORM_WRITER — the file_registry seam's
-    pattern. None when the ops tree runs standalone,
-    outside the mega repo."""
+    """The pipeline's unified writer (contract 15), loaded by path from PLATFORM_WRITER, the file_registry seam's pattern.
+    None when the ops tree runs standalone, outside the mega repo."""
     if not os.path.isfile(_Spine.PLATFORM_WRITER):
         return None
     import importlib.util
@@ -159,14 +123,8 @@ def _load_writer():
 
 
 def staged_write(path, data):
-    """Write bytes through the unified writer's protocol
-    (stage to a fresh sibling, fsync, read-back compare,
-    rename over — contract 15), so a denied or torn write
-    leaves the standing file byte-identical. Standalone
-    (no pipeline), the same protocol is performed inline:
-    the protocol, not the module, is the invariant. This
-    module is the ops tree's one staged-write home — ops
-    scripts call it instead of staging by hand."""
+    """Write bytes through the unified writer's protocol (stage to a fresh sibling, fsync, read-back compare, rename over, contract 15), so a denied or torn write leaves the standing file byte-identical.
+    Standalone (no pipeline), the same protocol is performed inline: the protocol, not the module, is the invariant. This module is the ops tree's one staged-write home; ops scripts call it instead of staging by hand."""
     writer = _load_writer()
     if writer is not None:
         writer.staged_write(path, data)

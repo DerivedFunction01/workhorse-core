@@ -1,28 +1,8 @@
 #!/usr/bin/env python3
-"""Kit drift check: the kit matches its pin, or the verdict
-names the files that moved.
-
-The kit's home and one source of truth is this
-repo's kit/ tree (see kit/PROVENANCE.md): the kit was forked
-from the starter's kit into this repo's own kit at the
-starter's kit consolidation, so there is no external tree
-to drift against. This check is the discipline's teeth:
-
-- every kit file's sha256 matches kit/manifest.json. A file
-  added, removed, or changed against the manifest is
-  drift — the manifest is regenerated in the same change as
-  any kit edit, so any mismatch means an unrecorded edit or
-  a half-finished change.
-
-Verdicts name files only, never contents. Exit 0 iff no
-drift; 1 on drift; 2 on usage error (missing kit home,
-missing or unreadable manifest). The governance files
-(manifest.json, PROVENANCE.md) are not kit files and are
-excluded from the file set; node_modules and build output
-are excluded as well.
-
-The rebuild's step-5 publish pipeline calls this check; a
-drifted kit does not publish.
+"""Kit drift check: the kit matches its pin, or the verdict names the files that moved. The kit's home and one source of truth is this repo's kit/ tree (see kit/PROVENANCE.md): the kit was forked from the starter's kit into this repo's own kit at the starter's kit consolidation, so there is no external tree to drift against. This check is the discipline's teeth:
+every kit file's sha256 matches kit/manifest.json; a file added, removed, or changed against the manifest is drift (the manifest is regenerated in the same change as any kit edit, so any mismatch means an unrecorded edit or a half-finished change).
+Verdicts name files only, never contents. Exit 0 iff no drift; 1 on drift; 2 on usage error (missing kit home, missing or unreadable manifest). The governance files (manifest.json, PROVENANCE.md) are not kit files and are excluded from the file set; node_modules and build output are excluded as well.
+The rebuild's step-5 publish pipeline calls this check; a drifted kit does not publish.
 """
 
 import hashlib
@@ -39,8 +19,7 @@ EXCLUDED_DIRS = {"node_modules", "dist", "__pycache__"}
 def _load_paths():
     """The platform paths spine, loaded by path (the
     package's standing bootstrap form): the vendored
-    kit's home is the spine's REPO_ROOT derivation,
-    never this script's own climb."""
+    kit's home is the spine's REPO_ROOT derivation, never this script's own climb."""
     spec = importlib.util.spec_from_file_location(
         "pipeline_platform_paths",
         os.path.join(
@@ -98,11 +77,9 @@ uargv = _load_argv()
 from types import SimpleNamespace  # noqa: E402
 
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): both value forms
-# are one flag, unknown flags and surplus positionals
-# refuse at exit 2, and help is generated from this
-# declaration.
+# The declared surface, parsed by the unified argv module
+# (pipeline/platform/argv.py): both value forms are one flag, unknown
+# flags and surplus positionals refuse at exit 2, and help is generated from this declaration.
 DECL = {
     "name": "kit-drift",
     "flags": {

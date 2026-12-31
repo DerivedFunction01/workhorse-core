@@ -57,11 +57,8 @@ class EngineTests(EngineCase):
         self.assertGreaterEqual(catchups[0]["collapsed"], 5)
 
     def test_run_started_record_precedes_completion(self):
-        # The fired record: a run stands in the ledger from
-        # its start, carrying its budget, paired with its
-        # completion on (job_id, due) — the surface the
-        # restart-reconcile sweep marks interrupted when a
-        # serve dies mid-run.
+        # The fired record: a run stands in the ledger from its start, carrying its budget, paired with its completion on (job_id, due):
+        # the surface the restart-reconcile sweep marks interrupted when a serve dies mid-run.
         script, marker = self.marker_script("a")
         write_entry(self.tmp, "job-a", scripted_yaml("job-a", script))
         engine = self.engine()
@@ -89,8 +86,7 @@ class EngineTests(EngineCase):
 
     def _plant_interrupted(self, engine, job_id,
                            due="2026-01-01T00:05:00+00:00"):
-        # The restart-reconcile terminal, planted as the
-        # reconcile writes it: a run_started paired with an
+        # The restart-reconcile terminal, planted as the reconcile writes it: a run_started paired with an
         # interrupted event on (job_id, due).
         engine.ledger.record("run_started", job_id=job_id, due=due,
                              timeout_secs=10, collapsed=1)
@@ -150,12 +146,8 @@ class EngineTests(EngineCase):
         self.assertEqual(self.count(marker_b), 1)
 
     def test_ec5_timeout_detaches_trusted_run(self):
-        # Trusted class: a registry job that exceeds its budget is
-        # recorded as a timeout and DETACHED, never signalled. The
-        # record closes at the timeout with no exit code; the
-        # escalation detail carries the pid and the detached flag;
-        # and the engine still holds the job as running, so its
-        # next point skips as overlap while the process lives.
+        # Trusted class: a registry job that exceeds its budget is recorded as a timeout and DETACHED, never signalled. The record closes at
+        # the timeout with no exit code; the escalation detail carries the pid and the detached flag; and the engine still holds the job as running, so its next point skips as overlap while the process lives.
         slow = write_script(self.tmp, "slow.py", "import time\ntime.sleep(6)\n")
         script_b, marker_b = self.marker_script("b")
         write_entry(self.tmp, "job-a", scripted_yaml("job-a", slow, timeout=1))
@@ -288,13 +280,8 @@ class EngineTests(EngineCase):
         other.release_lock()
 
     def test_stale_lock_takeover_writes_exact_pid(self):
-        # Regression: the takeover branch opened the lock
-        # file without O_TRUNC, so a shorter pid written
-        # over a longer stale (dead) pid left trailing
-        # digits — the file then named a pid that never
-        # existed (live specimen: lock read 182105 while
-        # the server ran as 1821). The file must end up
-        # holding exactly the acquirer's pid.
+        # Regression: the takeover branch opened the lock file without O_TRUNC, so a shorter pid written over a longer stale (dead) pid left
+        # trailing digits: the file then named a pid that never existed (live specimen: lock read 182105 while the server ran as 1821). The file must end up holding exactly the acquirer's pid.
         import subprocess
         dead = subprocess.Popen(["true"])
         dead.wait()
@@ -330,13 +317,8 @@ class EngineTests(EngineCase):
         self.assertEqual(self.count(marker), 2)
 
     def test_entry_presence_is_admission_and_fires(self):
-        # Contract 13 (amendment 3): the migration field family
-        # does not exist in this format — an entry stands in the
-        # registry only by being written through the one writer
-        # path, so presence is admission: the entry seeds a due
-        # and fires on its grid with no admission field at all.
-        # (The pinned engine's migrated-only clause is
-        # deliberately not carried.)
+        # Contract 13 (amendment 3): the migration field family does not exist in this format: an entry stands in the registry only by being
+        # written through the one writer path, so presence is admission: the entry seeds a due and fires on its grid with no admission field at all. (The pinned engine's migrated-only clause is deliberately not carried.)
         script, marker = self.marker_script("a")
         text = scripted_yaml("job-a", script)
         write_entry(self.tmp, "job-a", text)

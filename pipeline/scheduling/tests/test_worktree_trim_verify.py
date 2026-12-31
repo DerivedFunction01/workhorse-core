@@ -1,9 +1,5 @@
 """Self-verification tests for the worktree trim job.
-
-The pass verifies its own postconditions, repairs a
-failure inside the same pass, and records the verdict
-as act=verify in the ledger (ops/trim/trim_verify.sh).
-"""
+The pass verifies its own postconditions, repairs a failure inside the same pass, and records the verdict as act=verify in the ledger (ops/trim/trim_verify.sh)."""
 
 import os
 import signal
@@ -18,16 +14,8 @@ from tests.test_worktree_trim_discovery import (
 
 
 class TestSelfVerification(DiscoveryFixture):
-    """The pass verifies its own postconditions,
-    repairs a failure inside the same pass, and
-    records the verdict as act=verify in the
-    ledger — the record the sweep's class-10
-    measure consumes. The verdict is computed
-    from the final measured counts: ok, repaired,
-    or over-cap — a group still over its branch
-    cap at pass end is a failed pass on that
-    group, and its record carries the failure
-    until a later pass's counts read at cap."""
+    """The pass verifies its own postconditions, repairs a failure inside the same pass, and records the verdict as act=verify in the ledger, the record the sweep's class-10 measure consumes.
+    The verdict is computed from the final measured counts: ok, repaired, or over-cap; a group still over its branch cap at pass end is a failed pass on that group, and its record carries the failure until a later pass's counts read at cap."""
 
     def ledger(self):
         return (self.ws / "state" / "ledger.jsonl").read_text()
@@ -46,12 +34,8 @@ class TestSelfVerification(DiscoveryFixture):
                       self.ledger())
 
     def test_over_cap_at_pass_end_verdicts_over_cap(self):
-        # Branches the cap phase cannot cut (here
-        # unlanded) leave the group over cap at pass
-        # end: the OVER line names them, and the
-        # verdict is over-cap — naming the overage
-        # reports it, it does not excuse it into ok
-        # or repaired.
+        # Branches the cap phase cannot cut (here unlanded) leave the group over cap at pass end: the OVER line names them, and the verdict is over-cap.
+        # Naming the overage reports it; it does not excuse it into ok or repaired.
         self.add_branch(self.main, "b-one", NOW - 50)
         self.add_branch(self.main, "b-two", NOW - 40)
         out = self.run_discovery_trim(
@@ -71,10 +55,7 @@ class TestSelfVerification(DiscoveryFixture):
         (state / "ledger.jsonl").write_text(text)
 
     def test_pass_pairs_its_start_and_complete(self):
-        # The pairing form: a fired pass is on its
-        # own record from its first seconds and at
-        # its end, at its own epoch — the pair the
-        # next pass checks.
+        # The pairing form: a fired pass is on its own record from its first seconds and at its end, at its own epoch, the pair the next pass checks.
         self.add_branch(self.main, "b-keep", NOW - 50)
         out = self.run_discovery_trim(
             "--tier", "soft",
@@ -87,12 +68,8 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertNotIn("TRIM-HARD-FAIL", out.stdout)
 
     def test_unpaired_prior_pass_is_superseded_silently(self):
-        # A predecessor that started and never
-        # completed (killed with its serve) is not
-        # named as a failure by the next pass: the
-        # live pass verifies and repairs every group
-        # itself, which is the whole remedy, and the
-        # record carries no failure form for it.
+        # A predecessor that started and never completed (killed with its serve) is not named as a failure by the next pass: the live pass verifies and repairs every group itself, which is the whole remedy.
+        # The record carries no failure form for it.
         dead = NOW - 3600
         self.seed_ledger(f"act=pass-start epoch={dead} "
                          "tier=soft\n")
@@ -127,15 +104,8 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertNotIn("TRIM-HARD-FAIL", out.stdout)
 
     def test_unbuildable_residue_is_repaired_away(self):
-        # A residue unit whose closure the object
-        # store itself has lost (a blob deleted under
-        # its archive ref) can never be bundled — no
-        # archive form preserves what the store no
-        # longer holds. The repair records the unit
-        # unbuildable by name, drops its manifest row,
-        # and clears its namespace ref, so the
-        # postconditions converge in-pass and the
-        # verdict is repaired — never a failure.
+        # A residue unit whose closure the object store itself has lost (a blob deleted under its archive ref) can never be bundled: no archive form preserves what the store no longer holds.
+        # The repair records the unit unbuildable by name, drops its manifest row, and clears its namespace ref, so the postconditions converge in-pass and the verdict is repaired, never a failure.
         _git(self.main, "checkout", "-b", "b-ruin", env=self.env)
         (self.main / "ruin.txt").write_text("ruin-unique-content\n")
         _git(self.main, "add", ".", env=self.env)
@@ -166,11 +136,7 @@ class TestSelfVerification(DiscoveryFixture):
         ledger = self.ledger()
         self.assertIn("act=branch-cap-unbuildable repo=repo-a "
                       "branch=b-ruin", ledger)
-        # The branch phase's adoption repairs the
-        # residue before the verify measures, so the
-        # verdict is ok with the loss named on the
-        # record (unbuildable=1) and the
-        # postconditions clean.
+        # The branch phase's adoption repairs the residue before the verify measures, so the verdict is ok with the loss named on the record (unbuildable=1) and the postconditions clean.
         self.assertIn("act=verify repo=repo-a verdict=ok",
                       ledger)
         self.assertIn("ns=0 manifest_bad=0", ledger)
@@ -182,17 +148,8 @@ class TestSelfVerification(DiscoveryFixture):
             check=False).returncode == 0)
 
     def test_skipped_store_residue_is_repaired_in_pass(self):
-        # The principal's damaged excess fails its
-        # execution, so the sibling clone's residue
-        # execution is skipped behind the git-failure
-        # flag; the pass's own verification finds the
-        # residue standing and repairs it in-pass. The
-        # excess is landing-verified (branches at main's
-        # tip) over a store whose base history is damaged
-        # (the base blob deleted), so the execution's
-        # bundle meets the damage head-on — the pre-cure
-        # fixture's unlanded damaged branch is no longer
-        # cap material.
+        # The principal's damaged excess fails its execution, so the sibling clone's residue execution is skipped behind the git-failure flag; the pass's own verification finds the residue standing and repairs it in-pass.
+        # The excess is landing-verified (branches at main's tip) over a store whose base history is damaged (the base blob deleted), so the execution's bundle meets the damage head-on; the pre-cure fixture's unlanded damaged branch is no longer cap material.
         blob = _git(self.main, "rev-parse", "HEAD:base.txt",
                     env=self.env).stdout.strip()
         _git(self.main, "branch", "b-dmg", "main", env=self.env)
@@ -226,15 +183,8 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertNotIn("refs/archive-cap", refs)
 
     def test_reminted_tip_is_not_a_manifest_inconsistency(self):
-        # A branch archived in one pass and re-minted
-        # at the same tip before the next (a live
-        # programme recreating its lane branch) leaves
-        # the archive row true: the verify's manifest
-        # check must not read the standing head as an
-        # inconsistency. The archived branch is
-        # landing-verified (at main's tip) — the
-        # pre-cure fixture's unlanded branch is no
-        # longer cap material.
+        # A branch archived in one pass and re-minted at the same tip before the next (a live programme recreating its lane branch) leaves the archive row true: the verify's manifest check must not read the standing head as an inconsistency.
+        # The archived branch is landing-verified (at main's tip); the pre-cure fixture's unlanded branch is no longer cap material.
         _git(self.main, "branch", "b-x", "main", env=self.env)
         tip = _git(self.main, "rev-parse", "b-x",
                    env=self.env).stdout.strip()
@@ -252,17 +202,8 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertNotIn("TRIM-HARD-FAIL", out.stdout)
 
     def test_killed_pass_leaves_completed_group_verdicts(self):
-        # The verify-durability specimen: a pass
-        # killed mid-flight leaves every completed
-        # group's verdict on the standing ledger.
-        # repo-a's worker is parked on an
-        # ext-transport origin whose ls-remote
-        # sleeps, and the parent waits on repo-a
-        # first — so repo-b's finished verdict can
-        # reach the record only if its worker wrote
-        # it direct. Pre-cure the verdict sat in
-        # repo-b's per-group tmpdir file, unmerged,
-        # and died with the parent.
+        # Verify-durability specimen: a pass killed mid-flight leaves every completed group's verdict on the standing ledger; repo-a's worker is parked on an ext-transport origin whose ls-remote sleeps, and the parent waits on repo-a first, so repo-b's finished verdict can reach the record only if its worker wrote it direct.
+        # Pre-cure the verdict sat in repo-b's per-group tmpdir file, unmerged, and died with the parent.
         _git(self.main, "remote", "set-url", "origin",
              "ext::sleep 120", env=self.env)
         repo_b = self.ws / "repo-b"
@@ -305,10 +246,7 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertNotIn("act=pass-complete", ledger)
 
     def test_dry_run_writes_nothing_to_the_standing_ledger(self):
-        # The cure's dry-run half: a read-only census
-        # keeps the per-group ledger files, discarded
-        # unmerged — the standing record carries
-        # nothing from a dry-run pass.
+        # The cure's dry-run half: a read-only census keeps the per-group ledger files, discarded unmerged; the standing record carries nothing from a dry-run pass.
         self.add_branch(self.main, "b-keep", NOW - 50)
         out = self.run_discovery_trim(
             "--tier", "soft", "--dry-run",
@@ -321,16 +259,8 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertNotIn("act=pass-start", text)
 
     def test_bundle_census_timeout_skips_root_and_completes(self):
-        # The pass's tail is bounded: a bundle root
-        # whose walk exceeds the census bound is
-        # skipped whole — its stale bundle stands
-        # uncut for the next pass — the skip lands
-        # in the ledger as a hard item, and the pass
-        # still completes, pass-complete included,
-        # closing partial. (The returncode
-        # expectation is the hard-item form: this
-        # pin's original clean close predated the
-        # silent-skip cure and contradicted it.)
+        # The pass's tail is bounded: a bundle root whose walk exceeds the census bound is skipped whole (its stale bundle stands uncut for the next pass), the skip lands in the ledger as a hard item, and the pass still completes, pass-complete included, closing partial.
+        # The returncode expectation is the hard-item form: this pin's original clean close predated the silent-skip cure and contradicted it.
         scratch = self.ws / "bundle-scratch"
         scratch.mkdir()
         for i in range(200):
@@ -361,15 +291,8 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertIn("partial=3", complete)
 
     def test_bundle_census_runs_after_worker_tmpdir_removed(self):
-        # The defect form this convicts: the pass
-        # removes its worker tmpdir before the census
-        # leg, and a census list written into that
-        # removed dir failed every pass — every root
-        # read BUNDLE-CENSUS-SKIP walk-incomplete and
-        # no bundle was ever cut. The census carries
-        # its own scratch dir now: a stale bundle is
-        # listed and cut, no root is skipped, and the
-        # pass completes.
+        # Defect form: the pass removes its worker tmpdir before the census leg, and a census list written into that removed dir failed every pass (every root read BUNDLE-CENSUS-SKIP walk-incomplete, no bundle was ever cut).
+        # The census carries its own scratch dir now: a stale bundle is listed and cut, no root is skipped, and the pass completes.
         scratch = self.ws / "bundle-scratch"
         scratch.mkdir()
         old = scratch / "lane-old.bundle"
@@ -391,28 +314,8 @@ class TestSelfVerification(DiscoveryFixture):
                       self.ledger())
 
     def test_bundle_census_scratch_is_disk_backed(self):
-        # The defect form this convicts: the pass's
-        # scratch rooted in /tmp (mktemp's default),
-        # and /tmp is the tmpfs that wipes without
-        # warning — a pass whose scratch vanished
-        # mid-run exited on a census list file it
-        # could not create, and no bundle disposition
-        # landed that pass. Two legs pin the cure.
-        # The behavioral leg: TMPDIR names a directory
-        # that does not exist, so a default-rooted
-        # mktemp fails outright, while the cured
-        # script roots its scratch under the
-        # workspace's disk-backed tmp-gate form and
-        # never consults TMPDIR — the census lists
-        # and cuts, and the pass completes. The face
-        # leg: the wipe window between a scratch
-        # dir's creation and its use cannot be
-        # reproduced inside one fixture pass, so
-        # every mktemp in the script is pinned on
-        # its face to carry the scratch root — a
-        # bare mktemp anywhere in the script is the
-        # defect form, whatever the runner's /tmp
-        # happens to do that day.
+        # Defect form: the pass's scratch rooted in /tmp (mktemp's default), and /tmp is the tmpfs that wipes without warning; a pass whose scratch vanished mid-run exited on a census list file it could not create, and no bundle disposition landed that pass. Two legs pin the cure.
+        # Behavioral leg: TMPDIR names a nonexistent directory, so a default-rooted mktemp fails outright, while the cured script roots its scratch under the workspace's disk-backed tmp-gate form and never consults TMPDIR, so the census lists and cuts and the pass completes. Face leg: the wipe window between a scratch dir's creation and its use cannot be reproduced inside one fixture pass, so every mktemp in the script is pinned on its face to carry the scratch root; a bare mktemp anywhere is the defect form, whatever the runner's /tmp does that day.
         scratch = self.ws / "bundle-scratch"
         scratch.mkdir()
         old = scratch / "lane-old.bundle"
@@ -438,22 +341,8 @@ class TestSelfVerification(DiscoveryFixture):
             self.assertIn("scratch_root", ln, ln)
 
     def test_bundle_census_failed_walk_names_its_rc(self):
-        # A walk that never runs (here the bound
-        # itself is unusable, so the bounded find
-        # never starts and timeout exits 125)
-        # produced no list at all, so it is skipped
-        # with its rc named — not folded into a
-        # blanket reason — its bundle stands, the
-        # skip lands in the ledger as a hard item,
-        # and the pass completes partial. (The
-        # returncode expectation is the hard-item
-        # form: this pin's original clean close
-        # predated the silent-skip cure and
-        # contradicted it.) A walk that merely
-        # returns non-zero after running — find's
-        # partial-error 1 — is a different class
-        # and dispositions from its list; that form
-        # is pinned in the second-repo specimens.
+        # A walk that never runs (here the bound itself is unusable, so the bounded find never starts and timeout exits 125) produced no list at all, so it is skipped with its rc named, not folded into a blanket reason; its bundle stands, the skip lands in the ledger as a hard item, and the pass completes partial. The returncode expectation is the hard-item form: this pin's original clean close predated the silent-skip cure and contradicted it.
+        # A walk that merely returns non-zero after running (find's partial-error 1) is a different class and dispositions from its list; that form is pinned in the second-repo specimens.
         scratch = self.ws / "bundle-scratch"
         scratch.mkdir()
         old = scratch / "lane-old.bundle"
@@ -479,11 +368,7 @@ class TestSelfVerification(DiscoveryFixture):
         self.assertIn("partial=3", complete)
 
     def test_row_whose_file_lacks_its_tip_is_rebuilt(self):
-        # A manifest row naming a standing file whose
-        # heads do not carry the row's tip is not
-        # preserved state: the pass treats the row as
-        # file-less, rebuilds the unit's bundle from
-        # its tip, and rows it against the true file.
+        # A manifest row naming a standing file whose heads do not carry the row's tip is not preserved state: the pass treats the row as file-less, rebuilds the unit's bundle from its tip, and rows it against the true file.
         _git(self.main, "checkout", "-b", "b-gone", env=self.env)
         (self.main / "gone.txt").write_text("gone\n")
         _git(self.main, "add", ".", env=self.env)

@@ -1,43 +1,7 @@
-"""P3 — state-store backup (plan §6).
-
-Scheduled, integrity-verified snapshots of the pipeline
-stores, restored by drill. The plan names the classes: a
-ledger goes by its own export + SHA-256; the rest are file
-snapshots with manifests. This module carries the general
-act both classes share:
-
-  snapshot(store, source_root, backup_root)
-      Copy every file of the store into
-      <backup_root>/<store>/<timestamp>/, hash each file
-      (SHA-256 recorded), count the store through its own
-      package's loader, and write a manifest.json naming
-      the files, their hashes, and the counts. Binary
-      payloads ride the unified writer's staged-write
-      protocol core (contract 15); the manifest — a state
-      record — is written through the writer's attributed
-      `perform`, so the act itself is an `op` event in the
-      pipeline ledger when a ledger is supplied.
-  restore(store, snapshot_dir, dest_root)
-      Refuse unless every snapshotted file still hashes
-      to its manifest value; write the files into the
-      destination through the same protocol; then load
-      the restored store through its own package's
-      loader and require the counts to equal the
-      manifest's. A restored store whose counts differ
-      is a failed drill, never a quiet pass.
-
-The adapters below are the stores that exist now. Each
-knows exactly two things: its name, and how its own
-package counts the store. Everything else — files,
-hashes, manifests — is the shared act above.
-
-Store roots here are fixture copies under the caller's
-scratch: the live stores are read-only to this service's
-build, and the drill proves on copies. A snapshot of a
-live SQLite store must be taken at a quiesce point (the
-scheduling service's scheduling concern, §6 P3); the
-adapters count through normal opens, exactly as their
-packages do.
+"""P3, state-store backup (plan §6): scheduled, integrity-verified snapshots of the pipeline stores, restored by drill. The plan names the classes: a ledger goes by its own export + SHA-256; the rest are file snapshots with manifests. This module carries the general act both classes share.
+snapshot(store, source_root, backup_root): copy every file of the store into <backup_root>/<store>/<timestamp>/, hash each file (SHA-256 recorded), count the store through its own package's loader, and write a manifest.json naming the files, their hashes, and the counts. Binary payloads ride the unified writer's staged-write protocol core (contract 15); the manifest, a state record, is written through the writer's attributed `perform`, so the act itself is an `op` event in the pipeline ledger when a ledger is supplied.
+restore(store, snapshot_dir, dest_root): refuse unless every snapshotted file still hashes to its manifest value; write the files into the destination through the same protocol; then load the restored store through its own package's loader and require the counts to equal the manifest's. A restored store whose counts differ is a failed drill, never a quiet pass.
+The adapters below are the stores that exist now; each knows exactly two things: its name, and how its own package counts the store; everything else (files, hashes, manifests) is the shared act above. Store roots here are fixture copies under the caller's scratch: the live stores are read-only to this service's build, and the drill proves on copies. A snapshot of a live SQLite store must be taken at a quiesce point (the scheduling service's scheduling concern, §6 P3); the adapters count through normal opens, exactly as their packages do.
 """
 import hashlib
 import importlib.util
@@ -97,8 +61,7 @@ class BackupError(Exception):
 class StoreAdapter:
     """A pipeline store class: a name, and its own
     package's count of the store at a root. The file set
-    is every file under the root (the shared act walks
-    it); subclasses never enumerate files themselves."""
+    is every file under the root (the shared act walks it); subclasses never enumerate files themselves."""
 
     name = "?"
 
@@ -107,11 +70,9 @@ class StoreAdapter:
 
 
 class SchedulingRegistryStore(StoreAdapter):
-    """The scheduling registry: the registry home — the
+    """The scheduling registry: the registry home (the
     root holds jobs/*.yaml plus the bodies/ the agent
-    entries reference — counted by the scheduling
-    package's own loader (registry.load_dir: parsed and
-    validated entries, plus quarantined-file errors)."""
+    entries reference), counted by the scheduling package's own loader (registry.load_dir: parsed and validated entries, plus quarantined-file errors)."""
 
     name = "scheduling-registry"
 
@@ -125,10 +86,7 @@ class SchedulingRegistryStore(StoreAdapter):
 class LedgerStore(StoreAdapter):
     """A ledger store: the dispatch Ledger class over a
     state dir (scheduler.db). One class, two runtime
-    stores — the scheduling server's ledger and the
-    dispatch ledger are distinct state dirs over it —
-    so the adapter takes its store name at construction.
-    Counted by the Ledger's own stats + integrity check."""
+    stores (the scheduling server's ledger and the dispatch ledger are distinct state dirs over it), so the adapter takes its store name at construction. Counted by the Ledger's own stats + integrity check."""
 
     def __init__(self, name):
         self.name = name
@@ -186,9 +144,7 @@ def snapshot(store, source_root, backup_root, *, caller=MACHINERY_CALLER,
              ledger=None, workspace_root=None, at=None):
     """Take one integrity-verified snapshot. Returns
     {"dir": snapshot_dir, "manifest": manifest}. Any hash
-    mismatch between a source file and its copy raises
-    BackupError and the partial snapshot is left in place
-    as evidence — never silently completed."""
+    mismatch between a source file and its copy raises BackupError and the partial snapshot is left in place as evidence, never silently completed."""
     at = at or datetime.now(UTC)
     source_root = os.path.realpath(source_root)
     if not os.path.isdir(source_root):
@@ -239,10 +195,7 @@ def snapshot(store, source_root, backup_root, *, caller=MACHINERY_CALLER,
 def restore(store, snapshot_dir, dest_root):
     """Restore one snapshot into a destination root and
     prove it: every file hash-checked against the
-    manifest before it lands, and the restored store
-    loaded through its own package's loader with counts
-    equal to the manifest's. Returns the restored
-    counts. A mismatch anywhere raises BackupError."""
+    manifest before it lands, and the restored store loaded through its own package's loader with counts equal to the manifest's. Returns the restored counts. A mismatch anywhere raises BackupError."""
     snapshot_dir = os.path.realpath(snapshot_dir)
     manifest_path = os.path.join(snapshot_dir, MANIFEST_FILE)
     if not os.path.exists(manifest_path):

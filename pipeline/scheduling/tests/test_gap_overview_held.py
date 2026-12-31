@@ -10,15 +10,8 @@ import testsupport
 
 
 class GapOverviewHeldCase(unittest.TestCase):
-    """The held face: a held record in the runs section
-    carrying its hold block and admission_open, composed
-    from the sampler's venue-state face at the hold's
-    state key in step 1's saturation terms (bin/gap_held.py)
-    — counted held in its lane, never live, frozen_evidence
-    never set at any age, and no husk verdict joined.
-    Production shapes: the run record's hold block as
-    held.compose_hold stamps it, the venue-state file's
-    standing fields. Fictional sessions throughout."""
+    """The held face: a held record in the runs section carrying its hold block and admission_open, composed from the sampler's venue-state face at the hold's state key in step 1's saturation terms (bin/gap_held.py): counted held in its lane, never live, frozen_evidence never set at any age, and no husk verdict joined.
+    Production shapes: the run record's hold block as held.compose_hold stamps it, the venue-state file's standing fields. Fictional sessions throughout."""
 
     def setUp(self):
         self.tmp = Path(testsupport.scratch_dir())
@@ -167,8 +160,7 @@ class GapOverviewHeldCase(unittest.TestCase):
             face["last_reading"]["sampled_at"],
             "2026-11-28T11:58:00+00:00",
         )
-        # The record's own timeout_s rides the entry —
-        # the terminal bound the driver prices against
+        # The record's own timeout_s rides the entry: the terminal bound the driver prices against
         # the hold's age (step 4).
         self.assertEqual(open_["timeout_s"], 18000)
         # The target's face has drained on a fresh file:

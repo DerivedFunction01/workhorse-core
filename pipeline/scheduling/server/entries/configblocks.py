@@ -1,32 +1,7 @@
-"""Entry config blocks (contract 09, as amended):
-the serving projection and the guarded save behind them.
-
-The block rides the entry record (the registry entry form,
-map-shaped — see registry.py); this module projects it to
-the schema's array form for serving and writes value edits
-back through the one writer path:
-
-- writer-validated: every presented value is type- and
-  range-checked and every constraint re-checked against the
-  merged values; any violation refuses the whole save and
-  the entry file is left byte-identical;
-- stale-stamp refusal (the CAS form): a save presents the
-  block version it loaded; when the store's stamp has moved
-  the save is refused `no_match` (the platform writer's
-  version_conflict at this surface) and writes nothing;
-- every applied knob change is ledgered as an `op` event.
-
-A save whose values change nothing applies nothing: no
-write, no ledger events, and the version stamp does not
-move. Refusals are never ledgered.
-
-Fire-time seam: a knob may declare `env`, the variable the
-engine sets to the knob's value when the entry fires
-(`registry.config_env`, applied by the executor). The
-served view carries the name beside the value; the mapping
-lives on the knob — beside this serving contract — never
-in a per-job table in the engine.
-"""
+"""Entry config blocks (contract 09, as amended): the serving projection and the guarded save behind them. The block rides the entry record (the registry entry form, map-shaped; see registry.py); this module projects it to the schema array form for serving and writes value edits back through the one writer path.
+Writer-validated: every presented value is type- and range-checked and every constraint re-checked against the merged values; any violation refuses the whole save and the entry file is left byte-identical. Stale-stamp refusal (the CAS form): a save presents the block version it loaded; when the store stamp has moved the save is refused `no_match` (the platform writer version_conflict at this surface) and writes nothing. Every applied knob change is ledgered as an `op` event.
+A save whose values change nothing applies nothing: no write, no ledger events, and the version stamp does not move. Refusals are never ledgered.
+Fire-time seam: a knob may declare `env`, the variable the engine sets to the knob value when the entry fires (`registry.config_env`, applied by the executor). The served view carries the name beside the value; the mapping lives on the knob, beside this serving contract, never in a per-job table in the engine."""
 
 import copy
 import hashlib
@@ -64,10 +39,7 @@ def _fmt_num(num):
 
 
 def view_of(entry):
-    """The served configView for an entry, or None when the
-    entry carries no config block. The entry form's knobs and
-    constraints are maps keyed by name; the served form is the
-    schema's arrays, in entry order, keys injected."""
+    """The served configView for an entry, or None when the entry carries no config block. The entry form knobs and constraints are maps keyed by name; the served form is the schema arrays, in entry order, keys injected."""
     block = entry.get("config")
     if not isinstance(block, dict):
         return None
@@ -82,10 +54,7 @@ def view_of(entry):
             "min": registry.config_number(knob["min"], knob["type"]),
             "max": registry.config_number(knob["max"], knob["type"]),
         }
-        # The fire-time mapping is part of this serving
-        # contract: a knob declaring `env` serves the name
-        # beside its value, so a consumer can see which
-        # variable the saved value reaches at fire time.
+        # The fire-time mapping is part of this serving contract: a knob declaring `env` serves the name beside its value, so a consumer can see which variable the saved value reaches at fire time.
         if knob.get("env"):
             served["env"] = knob["env"]
         knobs.append(served)

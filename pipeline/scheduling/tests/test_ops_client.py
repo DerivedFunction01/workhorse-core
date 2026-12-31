@@ -1,12 +1,5 @@
-"""The ops client's exit-4 contract: a
-transport failure is reported as non-performance ONLY
-when the request provably never left (connection refused,
-name unresolvable). A sent request whose response was
-lost — a timeout, a reset — reports UNKNOWN: the op may
-have performed, and the caller must verify before
-repeating. The earlier form printed "nothing was
-performed" for both faces and was attested three times
-in one night by callers repeating work that had run.
+"""The ops client's exit-4 contract: a transport failure is reported as non-performance ONLY when the request provably never left (connection refused, name unresolvable).
+A sent request whose response was lost (a timeout, a reset) reports UNKNOWN: the op may have performed, and the caller must verify before repeating.
 urlopen is mocked throughout; no live server is touched."""
 
 import io

@@ -1,52 +1,7 @@
-"""The goal face for bin/gap-overview: open work the
-armed-todo measure cannot see, in its two forms.
-
-The first form stands in the work record's own armed
-rows. A row is written when a todo declares a progress
-cadence, whatever its status; the overview's todo
-measure counts every row as armed coverage and then
-reads only the rows in status "doing" — so a todo that
-was registered and never started (status "todo") reads
-as staffed coverage on every pass while no cadence,
-stall, or idle determination ever touches it. Its stop
-line, if it declares one, is likewise intake only on a
-doing row today. This face reads the non-doing rows:
-a registered todo past one cadence interval since it
-armed, with no stop line declared, is unarmed open
-work — open, named, and standing under no lane. A row
-whose todo file declares a stop is not unarmed: its
-stop joins the pass's declared-stop intake here, in
-the same entry shape the doing rows produce.
-
-The second form stands in the goal-record store (the
-work record's contract-11 store, state/goals.json):
-a goal record whose latest post is not terminal
-carries open work in its own record — the post's
-ongoing list (named phases, steps, owed acts), a
-standing owner_waiting declaration, or, before any
-post, the contract itself. Nothing stands under that
-work unless a row the record's own refs name is live:
-an armed todo in status "doing", or a register row in
-a claimed or doing state, under the goal's project.
-A goal carrying open work with nothing standing under
-it is unarmed open work in the overview's coverage,
-flagged once its last activity ages past two missed
-intervals at the record's own ping cadence — the
-store's own stall derivation (lib/writes/goals.py's
-goal-check bound). A goal whose latest post declares
-a blocked or parked state stands visible in the face
-with that state named and is not flagged: a declared
-state is reported work, verdicted by its own class,
-not invisible work. A missing store is the store's
-boot state and reads as an honest absence; an existing
-store that does not parse is itself flagged, never a
-silent absence (the register leg's rule).
-
-The face is a composition over the same stores the
-pass already reads, plus the goal store: it re-reads
-the armed directory and the register's item states
-for the standing-under join, and reads the goal store
-directly. It writes nothing.
+"""Goal face for bin/gap-overview: open work the armed-todo measure cannot see. It writes nothing.
+Non-doing armed rows: a registered todo past one cadence interval since it armed, with no stop line declared, is unarmed open work under no lane; a row whose todo file declares a stop is not unarmed, and its stop joins declared-stop intake in the doing rows' entry shape.
+Goal-record store (contract-11 store, state/goals.json): a record whose latest post is not terminal carries open work (the post's ongoing list, a standing owner_waiting declaration, or, before any post, the contract). Nothing stands under it unless a ref-named row is live: an armed todo in status doing, or a register row claimed or doing, under the goal's project.
+Such a goal is unarmed open work, flagged once last activity ages past two missed intervals at its ping cadence (lib/writes/goals.py goal-check bound). A blocked or parked latest post stands visible, named, unflagged. A missing store reads as honest absence; an unparseable store is flagged, never silent.
 """
 
 import json
@@ -93,10 +48,7 @@ def _ref_ids(record):
 
 
 def _owner_waiting(record):
-    """The sticky owner_waiting declaration as it
-    stands after the record's posts, in order: a post
-    carrying the field replaces it, a terminal post
-    clears it (the writer's rule, read back)."""
+    """Sticky owner_waiting after the record's posts, in order: a post carrying the field replaces it, a terminal post clears it."""
     waiting = None
     for post in record.get("posts") or []:
         if "owner_waiting" in post:
@@ -130,17 +82,9 @@ def _register_states(register_db):
 
 
 def face(st, now, parse_iso, todo_measure, roots):
-    """(summary, flagged, stops, coverage, entries).
-
-    summary: the goal store's face {present, records,
-    active, unarmed, declared, armed_not_started}.
-    flagged: the unarmed determinations, in the pass's
-    flagged-entry form. stops: declared-stop intake
-    from non-doing armed rows, in measure_todos' entry
-    shape. coverage: programme -> {unarmed_open,
-    goals_active, goals_unarmed}. entries: every
-    unarmed or declared open-work line, flagged or
-    standing inside its first bound."""
+    """(summary, flagged, stops, coverage, entries). summary: goal store face {present, records, active, unarmed, declared, armed_not_started}.
+    flagged: unarmed determinations in the pass's flagged-entry form. stops: declared-stop intake from non-doing armed rows, in measure_todos' entry shape.
+    coverage: programme -> {unarmed_open, goals_active, goals_unarmed}. entries: every unarmed or declared open-work line, flagged or inside its first bound."""
     flagged = []
     stops = []
     entries = []

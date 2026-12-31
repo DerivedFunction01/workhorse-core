@@ -1,18 +1,6 @@
-"""Pass-singleton specimens for the worktree trim (the
-pass-singleton cure), sharing the fixture harness in
-test_worktree_trim.py: a second parent finding the pass
-lock held exits 0 with silent streams and spawns no
-workers (its only trace is the act=pass-blocked line on
-the ledger), worker mode never touches the lock, a dry
-run is never blocked by it, and a pass whose predecessor
-died without a terminal line writes that line for it
-before its own start.
-
-The lock is held from the specimen by flocking the
-lockfile directly — the honest equivalent of a standing
-pass, whose subject is the script's lock behaviour, not
-the scheduler that fires it.
-"""
+"""Pass-singleton specimens for the worktree trim, sharing the fixture harness in test_worktree_trim.py: a second parent finding the pass lock held exits 0 with silent streams, spawns no workers, and leaves only the act=pass-blocked ledger line; worker mode never touches the lock; a dry run is never blocked.
+A pass whose predecessor died without a terminal line writes that line before its own start.
+The specimen holds the lock by flocking the lockfile directly, the honest equivalent of a standing pass: the subject is the script's lock behavior, not the scheduler that fires it."""
 
 import fcntl
 import gzip
@@ -23,9 +11,8 @@ from tests.test_worktree_trim import NOW, TRIM, Fixture
 
 
 class _LockHeld:
-    """An exclusive flock on the pass lockfile, held on an
-    open fd for the block's whole span — the state a
-    standing pass's parent presents to a second parent."""
+    """An exclusive flock on the pass lockfile, held on an open fd for the block's whole span.
+    That is the state a standing pass's parent presents to a second parent."""
 
     def __init__(self, ws):
         self.path = ws / "state" / "trim-pass.lock"
@@ -44,9 +31,8 @@ class _LockHeld:
 
 class TestSingleton(Fixture):
     def test_second_pass_exits_silently_when_lock_held(self):
-        # A landed tree at cap 0: a real pass would census
-        # and archive it, printing CENSUS and ARCHIVED
-        # lines. The locked-out pass must do none of that.
+        # A landed tree at cap 0: a real pass would census and archive it, printing CENSUS and ARCHIVED lines.
+        # The locked-out pass must do none of that.
         elder = self.add_landed_tree(
             "repo-a-e-wt", "feat/e", [("e.txt", "e\n")],
             NOW - 9000)
@@ -64,11 +50,8 @@ class TestSingleton(Fixture):
         self.assertIn("reason=singleton-held", ledger)
 
     def test_killed_predecessor_is_terminalized(self):
-        # A pass-start with no terminal line after it is
-        # a pass that died whole (its job's timeout, the
-        # host): the next pass writes its terminal line
-        # before its own start, so every started pass
-        # ends with a completion record.
+        # A pass-start with no terminal line after it is a pass that died whole (its job's timeout, the host).
+        # The next pass writes its terminal line before its own start, so every started pass ends with a completion record.
         state = self.ws / "state"
         state.mkdir(parents=True, exist_ok=True)
         (state / "ledger.jsonl").write_text(
@@ -94,11 +77,8 @@ class TestSingleton(Fixture):
             and f"epoch={NOW}" in ln for ln in lines), lines)
 
     def test_dead_pass_recovered_from_state_file(self):
-        # The tail-window specimen (F-09): the dead
-        # pass wrote more lines than the 2,000-line
-        # tail window holds, so its pass-start stands
-        # outside any tail read — the successor recovers
-        # its epoch from active-pass.json and ends it.
+        # Tail-window specimen (F-09): the dead pass wrote more lines than the 2,000-line tail window holds, so its pass-start stands outside any tail read.
+        # The successor recovers its epoch from active-pass.json and ends it.
         state = self.ws / "state"
         state.mkdir(parents=True, exist_ok=True)
         dead = 1790000000
@@ -133,10 +113,8 @@ class TestSingleton(Fixture):
         self.assertFalse((state / "active-pass.json").exists())
 
     def test_ledger_rotates_into_compressed_archive(self):
-        # Rotation (F-02): an oversized ledger is
-        # renamed into a compressed archive and
-        # recreated at the same path before the pass
-        # writes; the new ledger names the archive.
+        # Rotation (F-02): an oversized ledger is renamed into a compressed archive and recreated at the same path before the pass writes.
+        # The new ledger names the archive.
         state = self.ws / "state"
         state.mkdir(parents=True, exist_ok=True)
         seeded = ("act=pass-complete epoch=1790000000 "
@@ -158,9 +136,7 @@ class TestSingleton(Fixture):
         self.assertIn(f"act=pass-start epoch={NOW}", ledger)
 
     def test_worker_mode_never_touches_the_lock(self):
-        # Workers are the standing pass's own children: a
-        # worker invocation runs to completion while the
-        # lockfile stands flocked.
+        # Workers are the standing pass's own children: a worker invocation runs to completion while the lockfile stands flocked.
         result = self.ws / "worker.out"
         ledger = self.ws / "worker.ledger"
         with _LockHeld(self.ws):
@@ -174,8 +150,7 @@ class TestSingleton(Fixture):
         self.assertTrue(result.exists())
 
     def test_dry_run_is_not_blocked_by_held_lock(self):
-        # A dry run takes no lock: with the lockfile
-        # flocked it still censuses and reports.
+        # A dry run takes no lock: with the lockfile flocked it still censuses and reports.
         self.add_tree("repo-a-a-wt", "feat/a",
                       [("a.txt", "a\n")], NOW - 3000)
         with _LockHeld(self.ws):

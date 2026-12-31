@@ -145,13 +145,8 @@ class EscalationTests(BridgeWakeCase):
     bridge-drain ping per non-empty queue episode."""
 
     def test_chat_send_wake_addresses_the_drain_home(self):
-        # With a drain home configured, a chat_send's
-        # per-item wake goes to the drain, not to the
-        # destination chat: delivery is the drain's work,
-        # and the destination lane never has to read an
-        # instruction-shaped payload to relay it (the
-        # screen-stall defect). The record's
-        # own destination is untouched.
+        # With a drain home configured, a chat_send's per-item wake goes to the drain, not to the destination chat: delivery is the drain's
+        # work, and the destination lane never has to read an instruction-shaped payload to relay it (the screen-stall defect). The record's own destination is untouched.
         with open(self.owners_path, "w", encoding="utf-8") as fh:
             fh.write("version: 1\ndrain:\n"
                      f"  chat: \"{OWNER_CHAT}\"\nowners:\n"

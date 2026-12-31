@@ -1,65 +1,8 @@
 #!/usr/bin/env python3
-"""Publish sync — move a prep-verified tree into an
-artifact mirror, drift-guarded (contract 09 rebuild,
-design sections 3 and 5).
-
-The repo keeps the artifact source at artifact/ in a
-repo-shaped tree (apps/ and kit/ are its siblings; the
-composition imports them by relative path). A ts-spaces
-mirror is a SPACE-shaped tree: the space's own files sit
-at the mirror root, with apps/ and kit/ carried inside
-it. The sync is therefore a transform, not a copy:
-
-- artifact/** lands at the mirror root (client/, server/,
-  space.json, package.json, ...), with the files that
-  name the repo root by relative path rewritten one level
-  shallower: client/tsconfig.json (the ../../apps/ path
-  mapping and the ../.. rootDir; it carries no
-  ../../kit/ mapping —
-  the kit resolves through the artifact's own install —
-  and the rewrite asserts none appears). Each rewrite
-  asserts its expected occurrence count; a source that
-  has moved fails the sync loudly rather than syncing
-  unrewritten.
-- apps/<app>/frontend/** lands at mirror apps/<app>/
-  frontend/ (sources only; build outputs never sync).
-- kit/** lands at mirror kit/**.
-- each app's materialized node_modules (prep's real copy,
-  react/react-dom pruned) is carried to the mirror when
-  missing or on --refresh-deps, and verified pruned: the
-  builder installs only the space root's package, so the
-  app installs the composed build resolves through must
-  arrive with the sync. node_modules are regenerable
-  installs and are NOT in the hash manifest; the governed
-  set is the source.
-
-Drift guard, in the kit_drift.py idiom: the sync writes
-publish-manifest.json at the mirror root — sha256 over
-every governed file's TRANSFORMED bytes, the variant in
-force, and the source tree's prep verdict. --check
-recomputes the expected set from the tree and compares
-three ways: tree vs manifest (the source moved since the
-sync), target vs manifest (the mirror was touched outside
-the sync). Any mismatch is a hard failure naming the
-files; a file whose hash differs without going through
-the sync does not publish.
-
-Variants (staging-only overlays, recorded in the
-manifest; canonical source is never rewritten):
-- --variant dead-port-runner: the mirror's
-  server/src/runner/config.ts default port 8903 -> 8799
-  (a port nothing answers), for the publish proof's
-  honest-unreachable leg. Re-sync without the variant to
-  restore the faithful tree.
-
-The sync never touches the mirror's own furniture:
-AGENTS.md, audits/, .space-build/, icon.webp, the root
-node_modules the builder installs, app.db. Deletions are
-limited to paths the previous manifest governed.
-
-Exit 0 = synced / check clean; 1 = drift or a failed
-assertion; 2 = usage error (unprepped tree, missing
-pieces).
+"""Publish sync: move a prep-verified tree into an artifact mirror, drift-guarded (contract 09 rebuild, design sections 3 and 5). The repo keeps the artifact source at artifact/ in a repo-shaped tree (apps/ and kit/ are its siblings; the composition imports them by relative path). A ts-spaces mirror is a SPACE-shaped tree: the space's own files sit at the mirror root, with apps/ and kit/ carried inside it. The sync is therefore a transform, not a copy:
+artifact/** lands at the mirror root (client/, server/, space.json, package.json, ...), with the files that name the repo root by relative path rewritten one level shallower: client/tsconfig.json (the ../../apps/ path mapping and the ../.. rootDir; it carries no ../../kit/ mapping, the kit resolves through the artifact's own install, and the rewrite asserts none appears); each rewrite asserts its expected occurrence count, and a source that has moved fails the sync loudly rather than syncing unrewritten. apps/<app>/frontend/** lands at mirror apps/<app>/frontend/ (sources only; build outputs never sync). kit/** lands at mirror kit/**. Each app's materialized node_modules (prep's real copy, react/react-dom pruned) is carried to the mirror when missing or on --refresh-deps, and verified pruned: the builder installs only the space root's package, so the app installs the composed build resolves through must arrive with the sync; node_modules are regenerable installs and are NOT in the hash manifest; the governed set is the source.
+Drift guard, in the kit_drift.py idiom: the sync writes publish-manifest.json at the mirror root (sha256 over every governed file's TRANSFORMED bytes, the variant in force, and the source tree's prep verdict). --check recomputes the expected set from the tree and compares three ways: tree vs manifest (the source moved since the sync), target vs manifest (the mirror was touched outside the sync). Any mismatch is a hard failure naming the files; a file whose hash differs without going through the sync does not publish. Variants (staging-only overlays, recorded in the manifest; canonical source is never rewritten): --variant dead-port-runner (the mirror's server/src/runner/config.ts default port 8903 -> 8799, a port nothing answers, for the publish proof's honest-unreachable leg; re-sync without the variant to restore the faithful tree).
+The sync never touches the mirror's own furniture: AGENTS.md, audits/, .space-build/, icon.webp, the root node_modules the builder installs, app.db. Deletions are limited to paths the previous manifest governed. Exit 0 = synced / check clean; 1 = drift or a failed assertion; 2 = usage error (unprepped tree, missing pieces).
 """
 
 import hashlib
@@ -104,11 +47,8 @@ def _rewrite(rel, data):
     longer has the shape the transform anchors on."""
     if rel == os.path.join("client", "tsconfig.json"):
         text = data.decode("utf-8")
-        # A None replacement asserts absence: the integrated
-        # client tsconfig carries no ../../kit/ mapping (the
-        # kit resolves through the artifact's own install),
-        # and one appearing is a shape the sync refuses to
-        # guess at, not one it rewrites.
+        # A None replacement asserts absence: the integrated client tsconfig carries no ../../kit/ mapping (the kit resolves through the artifact's own install),
+        # and one appearing is a shape the sync refuses to guess at, not one it rewrites.
         rules = [('"../../kit/', None, 0),
                  ('"../../apps/', '"../apps/', 1),
                  ('"rootDir":"../.."', '"rootDir":".."', 1)]
@@ -242,11 +182,9 @@ uargv = _load_argv()
 from types import SimpleNamespace  # noqa: E402
 
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): both value forms
-# are one flag, unknown flags and surplus positionals
-# refuse at exit 2, and help is generated from this
-# declaration.
+# The declared surface, parsed by the unified argv module
+# (pipeline/platform/argv.py): both value forms are one flag, unknown
+# flags and surplus positionals refuse at exit 2, and help is generated from this declaration.
 DECL = {
     "name": "publish-sync",
     "flags": {

@@ -47,11 +47,8 @@ from pathlib import Path
 
 WRITER_PATH_DIRS = ("jobs", "bodies")
 
-# The dispositions a held file waits on, one of which the
-# operator records for it before the hold can clear: land
-# (commit the change), discard (drop the change), or
-# writer-path (the file is writer-path state the census
-# mis-split, so it is preserved like jobs/ and bodies/).
+# The dispositions a held file waits on, one of which the operator records before the hold can clear: land (commit the change),
+# discard (drop the change), or writer-path (writer-path state the census mis-split, preserved like jobs/ and bodies/).
 DISPOSITIONS = ("land", "discard", "writer-path")
 
 

@@ -1,36 +1,6 @@
-"""The waiting-work face for bin/gap-overview.
-
-Waiting work is what could be placed on a venue now.
-It is wider than the runner's queue face: a held run
-record (queued, movable) waits, a claimable register
-row (ready, every prerequisite done, unclaimed) waits,
-and a programme's armed work standing with no live run
-of its own waits pending-unfired — the fire owed from
-the programme's own records, which no run record names
-until it is placed. A measure that reads waiting work
-off the queue alone reports no waiting work while
-programmes stand pending, and an idle venue beside
-that report discharges unplaced: the defect this face
-cures (the owner's ruling: if venues are idle, it is
-still a defect when work is still pending to do —
-pending is read from the programmes' records, not
-only the runner's queue face).
-
-The face is a composition of the same pass's own
-measures, never a re-read: the coverage rows (armed
-counts per programme), the runs measure's active
-counts and held entries, the register summary's
-claimable counts, and the sessions measure's live /
-tenant readings. Per programme it names its three
-components and their sum; globally it names the idle
-live sessions (live, zero tenants) and whether an
-idle venue stands beside waiting work — the sweep's
-idle-venue signal. A programme's armed work counts
-as pending-unfired only while the programme carries
-no live run at all: a programme with runs in flight
-has its placement in hand, and its armed remainder
-is its lanes' own checkpoint business, priced by
-the idle and stall measures, not by this face.
+"""Waiting-work face for bin/gap-overview: work that could be placed on a venue now, wider than the runner's queue face. A held run record waits, a claimable register row (ready, prerequisites done, unclaimed) waits, and a programme's armed work with no live run of its own waits pending-unfired.
+Composed from the same pass's measures, never a re-read: coverage rows, runs measure active counts and held entries, register claimable counts, and sessions live and tenant readings. Per programme it names its three components and their sum; globally the idle live sessions (live, zero tenants) and whether an idle venue stands beside waiting work, the sweep's idle-venue signal.
+A programme's armed work counts as pending-unfired only while it carries no live run at all; with runs in flight its armed remainder is priced by the idle and stall measures, not this face.
 """
 
 

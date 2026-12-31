@@ -1,12 +1,6 @@
 """Unit tests for ops/proof/proof_run.py's anchor derivation.
-
-The proof load must expand entries with the anchors the
-server derives: ${WS} at the real workspace root.
-derive_anchors' own default puts WS at dirname(home) — one
-level too deep when home is the scheduling root — which made
-every ${WS}-anchored entry unproofable: its argv resolved
-into the pipeline dir instead of the workspace.
-"""
+The proof load must expand entries with the anchors the server derives: ${WS} at the real workspace root.
+derive_anchors' own default puts WS at dirname(home), one level too deep when home is the scheduling root, which made every ${WS}-anchored entry unproofable: its argv resolved into the pipeline dir instead of the workspace."""
 import importlib.util
 import os
 import unittest

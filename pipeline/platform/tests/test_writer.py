@@ -1,16 +1,4 @@
-"""Direct pins for the unified writer's staged protocol
-(contract 15, pipeline/platform/writer.py::staged_write).
-
-The protocol's standing evidence was the S9 P4 closure
-drill; the mega repo carried no direct unit pin for the
-seam itself. These tests land with the S11 resync port of
-the original workbench seam's mode preservation
-(resync census, workbench items 2-3): the mode pin is
-adapted from the original's tests/lib/test_util.py
-(commit a24d5d6), and the round-trip and failed-stage
-pins are the two direct seam pins the census found
-missing repo-wide.
-"""
+"""Direct pins for the unified writer's staged protocol (contract 15, pipeline/platform/writer.py::staged_write). These tests land with the S11 resync port of the original workbench seam's mode preservation (resync census, workbench items 2-3): the mode pin is adapted from the original's tests/lib/test_util.py (commit a24d5d6), and the round-trip and failed-stage pins are the two direct seam pins the census found missing repo-wide."""
 
 import os
 import sys
@@ -51,9 +39,7 @@ class TestStagedWrite(unittest.TestCase):
         target = self._target()
         with open(target, "wb") as fh:
             fh.write(b"original\n")
-        # Occupy the writer's own staging path with a
-        # directory: the staged open fails before any byte
-        # can land, and the target is never touched.
+        # Occupy the writer's own staging path with a directory: the staged open fails before any byte can land, and the target is never touched.
         staging = os.path.join(
             self.dir,
             ".{}.sched-tmp-{}-{}".format("note.md", os.getpid(), threading.get_ident()),
@@ -65,9 +51,7 @@ class TestStagedWrite(unittest.TestCase):
             self.assertEqual(fh.read(), b"original\n")
 
     def test_existing_mode_is_preserved(self):
-        # The original seam's pin (0o640 round-trip),
-        # adapted: rename-over must not reset the target's
-        # mode to the umask default.
+        # The original seam's pin (0o640 round-trip), adapted: rename-over must not reset the target's mode to the umask default.
         target = self._target()
         with open(target, "wb") as fh:
             fh.write(b"original\n")
@@ -89,10 +73,7 @@ class TestStagedWrite(unittest.TestCase):
             self.assertEqual(fh.read(), b"replacement\n")
 
     def test_explicit_mode_stamped_on_fresh_target(self):
-        # The E5 extension (register E5): a credential-class
-        # target recreated from nothing has no mode to carry;
-        # the caller's explicit mode is stamped instead of
-        # the umask default.
+        # The E5 extension (register E5): a credential-class target recreated from nothing has no mode to carry; the caller's explicit mode is stamped instead of the umask default.
         target = self._target("fresh-secret.md")
         writer.staged_write(target, b"credential\n", mode=0o600)
         self.assertEqual(os.stat(target).st_mode & 0o777, 0o600)
@@ -109,11 +90,7 @@ class TestStagedWrite(unittest.TestCase):
 
 
 class TestOpWriteMode(unittest.TestCase):
-    """The write op's mode field (the protocol extension
-    that carries the mode discipline through the /ops
-    service): perform() stamps an explicit mode, carries
-    the existing mode without one, and rejects a malformed
-    mode without writing."""
+    """The write op's mode field (the protocol extension that carries the mode discipline through the /ops service): perform() stamps an explicit mode, carries the existing mode without one, and rejects a malformed mode without writing."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -151,14 +128,7 @@ class TestOpWriteMode(unittest.TestCase):
 
 
 class TestExtraRoots(unittest.TestCase):
-    """The server-configured extra write roots (the writer-
-    route cure): resolve()/perform() accept a target under a
-    root the SERVICE's values name — the venue funnel's
-    credential directory is the standing entry — while a
-    path outside root + extra roots is refused exactly as
-    before, and a request can never name a root of its own:
-    the allowance lives in values, and a request field
-    claiming to carry it is ignored."""
+    """The server-configured extra write roots (the writer-route cure): resolve()/perform() accept a target under a root the SERVICE's values name (the venue funnel's credential directory is the standing entry), while a path outside root + extra roots is refused exactly as before, and a request can never name a root of its own: the allowance lives in values, and a request field claiming to carry it is ignored."""
 
     def setUp(self):
         self.ws = tempfile.TemporaryDirectory()
@@ -187,10 +157,7 @@ class TestExtraRoots(unittest.TestCase):
         self.assertEqual(caught.exception.name, "outside_scope")
 
     def test_perform_write_lands_under_an_extra_root(self):
-        # The funnel's credential write, performed server-
-        # side: the target lives outside the workspace, under
-        # the configured credential root, and the mode
-        # discipline rides it.
+        # The funnel's credential write, performed server-side: the target lives outside the workspace, under the configured credential root, and the mode discipline rides it.
         target = os.path.join(self.cred.name, "token.json")
         req = {
             "caller": "test",
@@ -215,9 +182,7 @@ class TestExtraRoots(unittest.TestCase):
         self.assertFalse(os.path.exists(target))
 
     def test_a_request_cannot_name_its_own_root(self):
-        # The request claims an extra root covering the
-        # target; the service's values name none, so the
-        # claim is ignored and the write is refused.
+        # The request claims an extra root covering the target; the service's values name none, so the claim is ignored and the write is refused.
         target = os.path.join(self.elsewhere.name, "escape.txt")
         req = {
             "caller": "test",

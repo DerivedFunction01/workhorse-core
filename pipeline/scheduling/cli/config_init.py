@@ -1,9 +1,5 @@
-"""The config-init command: provision the live config from
-the shipped example (contract 04's seed/example pattern).
-The live config is untracked and may carry machine-local
-values; this verb creates it once and refuses to overwrite
-an existing one — provisioning is an install act, performed
-while the server is stopped, never an /ops call."""
+"""Config-init: provision the live config from the shipped example (contract 04 seed/example pattern). The live config is untracked and may carry machine-local values.
+This verb creates it once and refuses to overwrite an existing one. Provisioning is an install act, performed while the server is stopped, never an /ops call."""
 import os
 import sys
 

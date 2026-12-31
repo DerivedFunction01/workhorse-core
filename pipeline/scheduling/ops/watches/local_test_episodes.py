@@ -1,26 +1,7 @@
 #!/usr/bin/env python3
-"""First-sighting handling for the local-test watch.
-
-One new episode's reporting lives here: the explained line
-(a reappearing signature with a closed disposition), the
-ops-route line (the ledger consult in local_test_ledger.py
-covers the sampled process — a scheduler-server child, not a
-local run — so no defect item and no sends), and the defect
-path (attention item, disposition entry, warning line).
-Extracted from local_test_watch.py's
-run() along its real seam — the watch owns sampling,
-classification, and episode bookkeeping; this module owns
-what a first sighting says.
-
-The ledger consult is fail-safe: an unreadable ledger or an
-uncovered finding falls through to the defect path exactly
-as before.
-
-Attention fold A4: the first sighting's outputs are the
-defect item and the disposition entry — the bridge
-chat_send copies (main copy, routed copy) are retired;
-nothing here sends.
-"""
+"""First-sighting handling for the local-test watch. One new episode's reporting lives here: the explained line (a reappearing signature with a closed disposition), the ops-route line (the ledger consult in local_test_ledger.py covers the sampled process, a scheduler-server child, not a local run, so no defect item and no sends), and the defect path (attention item, disposition entry, warning line). The watch owns sampling, classification, and episode bookkeeping; this module owns what a first sighting says.
+The ledger consult is fail-safe: an unreadable ledger or an uncovered finding falls through to the defect path exactly as before.
+Attention fold A4: the first sighting's outputs are the defect item and the disposition entry; the bridge chat_send copies (main copy, routed copy) are retired, and nothing here sends."""
 
 
 def handle_first_sighting(ctx):
@@ -48,11 +29,8 @@ def handle_first_sighting(ctx):
                ctx["live_count"], label, sig, at)), False
     citation = ctx["ledger_lookup"](finding, at)
     if citation is not None:
-        # Covered by a scheduler op whose target runs the
-        # automation surface (the consult's surface test is
-        # the discriminator): recorded here, never warned.
-        # An ad-hoc sched-exec command never reaches this
-        # branch — it takes the defect path below.
+        # Covered by a scheduler op whose target runs the automation surface (the consult's surface test is the discriminator): recorded here, never warned.
+        # An ad-hoc sched-exec command never reaches this branch; it takes the defect path below.
         return (
             "LOCAL-EXEC OPS-ROUTE kind=%s runner=%s cwd=%s%s "
             "argv=%s load=%s sessions_live=%d thread=%s "

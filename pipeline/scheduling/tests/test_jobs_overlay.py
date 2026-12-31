@@ -1,8 +1,5 @@
-"""The jobs overlay: instance jobs live in the untracked
-jobs-overlay/ sibling of the tracked jobs/ set and load
-through the same validation; the tracked set loads alone
-where no overlay stands, and an id in both sets is a named
-error, never a shadow."""
+"""The jobs overlay: instance jobs live in the untracked jobs-overlay/ sibling of the tracked jobs/ set and load through the same validation;
+the tracked set loads alone where no overlay stands, and an id in both sets is a named error, never a shadow."""
 
 import os
 import tempfile

@@ -51,10 +51,8 @@ class ConfigTests(unittest.TestCase):
             self._resolve('{"bogus": 1}')
 
     def test_shipped_example_resolves_through_the_file_layer(self):
-        # The example is the live config's shape of record
-        # (contract 04): it must validate, and its keys must
-        # land from the file layer — never silently coincide
-        # with defaults.
+        # The example is the live config's shape of record (contract 04): it must validate, and its keys must
+        # land from the file layer, never silently coincide with defaults.
         values, sources = config_mod.resolve(
             config_mod.example_config_path(), env={})
         self.assertEqual(values["port"], 8796)

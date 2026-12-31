@@ -1,98 +1,8 @@
 #!/usr/bin/env python3
-"""Restart reconciliation: orphaned runs become a pushed event.
-
-Owner-escalated commission: VM restarts
-silently orphan in-flight work — a detached
-Colab run survives session-side, but the lane that would collect
-it died with the old VM, its run record sits at a non-terminal
-state forever, and nothing notices. Restart DETECTION already
-exists (vm-restart-detector reports each new boot to the main
-chat); this job is the reconciliation leg that names the damage.
-
-Each pass:
-
-- reads the Colab runner's run records (the read needs no
-  credential) — state, caller, session, and the
-  collector heartbeat: collector_at once the runner stamps
-  it, last_evidence_at before that. Evidence freshness is
-  attendance: a non-terminal record whose heartbeat has
-  frozen has no live collector (the run itself may be fine
-  session-side — the event says unattended, never dead).
-- restart leg: when the kernel boot id differs from the last
-  boot reconciled, every non-terminal record whose evidence
-  predates the boot time was orphaned by this restart.
-- stuck leg: every pass, a non-terminal record whose evidence
-  is older than the staleness bound (default 30m) is orphaned
-  in fact, restart or not.
-- episodes, not spam: this job's state records each reported
-  run under its episode key (the boot id for the restart leg,
-  "stuck" otherwise). A record reports once per episode; a
-  later pass finding it terminal closes it silently; still
-  non-terminal at the next boot, it reports again under the
-  new boot.
-
-The second population is the scheduler's own fired jobs.
-The firing layer ledgers a run_started event at fire time,
-carrying the entry's timeout budget, and a run event at
-completion; a started fire with neither a completion nor a
-mark is a record in a non-terminal state — the shape a serve
-death mid-run leaves behind (the specimen shape: a
-fired daily job frozen at running across a VM replacement,
-unreconciled for hours). The same two legs judge it: its
-start predates a changed boot (restart leg), or it stands
-past its budget plus the staleness bound with no completion
-(budget leg). A judged fire is MARKED, not just reported:
-the sweep appends the fire's terminal event to the ledger —
-kind interrupted, the cause on the record — so the pair
-closes for every later pass and the mark, once written, can
-never be written twice. The sweep marks and surfaces only;
-the owed work is the owning thread's to re-drive or write
-off, never this job's.
-
-The run-record source is the runner's SQLite runs store
-at the venue results root, and it is the only source: the
-pass reads the summaries from the database in one query
-and keeps no cache for them. The per-run JSON tree the
-runner once wrote is retired and renamed away; no read
-here names it, and there is no file fallback. A store
-that is missing, unreadable, or has no runs table fails
-the pass (exit 3): a reconcile that cannot read the store
-of record fails loud, never silently measuring a stale
-tree. The fired scan keeps a ledger high-water
-mark (the AUTOINCREMENT event id) plus the derived open and
-closed pair sets: a pass reads only the events appended
-since the last pass. The mark presumes one ledger forever;
-when the ledger's greatest event id stands below the cached
-mark, the store was replaced (a fresh start restarts its
-ids), the cache is discarded, and the scan rebuilds from a
-full read. A missing or unreadable cache rebuilds from a
-full scan; the cache is derived state, never a source of
-truth, and re-processing a delta is idempotent.
-
-Delivery: one addressed ping per affected owning thread is
-planted in the scheduler outbox (body
-bodies/restart-reconcile.md; detail carries the restart facts
-and that owner's items — run ids, jobs, sessions, evidence
-ages, never payloads). Owners resolve from the live config
-bodies/restart-reconcile-owners.yaml by exact caller, else by
-the caller's namespace — the segment before its first colon,
-the caller registry's own lane grammar (program:lane). A
-caller with no resolved owner is never guessed: its items
-print on UNRESOLVED
-lines, which the entry's report rule carries to the main chat,
-and the printed RECONCILE summary is the main chat's copy of
-every event regardless.
-
-Exit codes: 0 = pass complete (silent when nothing is new);
-3 = the boot-id source, the run-record store, or the fired
-ledger is unreadable, so the check cannot run — a distinct
-outcome the entry declares, loud rather than silently never
-firing.
-
-Stdlib only; paths derived from this file's location, with env
-overrides (SCHEDULER_RECONCILE_RUNS_DB,
-SCHEDULER_RECONCILE_STALE_SECS, SCHEDULER_VM_BOOT_ID_FILE,
-SCHEDULER_RECONCILE_LEDGER_DB) for tests and proof runs.
+"""Restart reconciliation: orphaned runs become a pushed event. VM restarts silently orphan in-flight work: a detached Colab run survives session-side, but the lane that would collect it died with the old VM, its run record sits at a non-terminal state forever, and nothing notices. Restart detection already exists (vm-restart-detector reports each new boot to the main chat); this job is the reconciliation leg that names the damage.
+Each pass reads the Colab runner's run records (the read needs no credential): state, caller, session, and the collector heartbeat (collector_at once the runner stamps it, last_evidence_at before that). Evidence freshness is attendance: a non-terminal record whose heartbeat has frozen has no live collector, and the event says unattended, never dead, since the run itself may be fine session-side. Restart leg: when the kernel boot id differs from the last boot reconciled, every non-terminal record whose evidence predates the boot time was orphaned by this restart. Stuck leg: every pass, a non-terminal record whose evidence is older than the staleness bound (default 30m) is orphaned in fact, restart or not. Episodes, not spam: this job's state records each reported run under its episode key (the boot id for the restart leg, "stuck" otherwise); a record reports once per episode, a later pass finding it terminal closes it silently, and still non-terminal at the next boot it reports again under the new boot.
+The second population is the scheduler's own fired jobs: the firing layer ledgers a run_started event at fire time, carrying the entry's timeout budget, and a run event at completion, so a started fire with neither a completion nor a mark is a record in a non-terminal state, the shape a serve death mid-run leaves behind. The same two legs judge it: its start predates a changed boot (restart leg), or it stands past its budget plus the staleness bound with no completion (budget leg). A judged fire is MARKED, not just reported: the sweep appends the fire's terminal event to the ledger, kind interrupted, the cause on the record, so the pair closes for every later pass and the mark, once written, can never be written twice. The sweep marks and surfaces only; the owed work is the owning thread's to re-drive or write off, never this job's. The run-record source is the runner's SQLite runs store at the venue results root, and it is the only source: the pass reads the summaries from the database in one query and keeps no cache for them, the retired per-run JSON tree is never read, and there is no file fallback. A store that is missing, unreadable, or has no runs table fails the pass (exit 3): a reconcile that cannot read the store of record fails loud, never silently measuring a stale tree. The fired scan keeps a ledger high-water mark (the AUTOINCREMENT event id) plus the derived open and closed pair sets, so a pass reads only the events appended since the last pass; when the ledger's greatest event id stands below the cached mark, the store was replaced, the cache is discarded, and the scan rebuilds from a full read, and a missing or unreadable cache likewise rebuilds from a full scan (the cache is derived state, never a source of truth, and re-processing a delta is idempotent).
+Delivery: one addressed ping per affected owning thread is planted in the scheduler outbox (body bodies/restart-reconcile.md; detail carries the restart facts and that owner's items: run ids, jobs, sessions, evidence ages, never payloads). Owners resolve from the live config bodies/restart-reconcile-owners.yaml by exact caller, else by the caller's namespace, the segment before its first colon, the caller registry's own lane grammar (program:lane). A caller with no resolved owner is never guessed: its items print on UNRESOLVED lines, which the entry's report rule carries to the main chat, and the printed RECONCILE summary is the main chat's copy of every event regardless. Exit codes: 0 = pass complete (silent when nothing is new); 3 = the boot-id source, the run-record store, or the fired ledger is unreadable, so the check cannot run. Stdlib only; paths derived from this file's location, with env overrides (SCHEDULER_RECONCILE_RUNS_DB, SCHEDULER_RECONCILE_STALE_SECS, SCHEDULER_VM_BOOT_ID_FILE, SCHEDULER_RECONCILE_LEDGER_DB) for tests and proof runs.
 """
 import json
 import os
@@ -173,14 +83,8 @@ def read_boot_time():
 
 
 def load_owners(path):
-    """(exact, namespaces, prefixes) caller routing from the
-    live owners config in the registry YAML subset: `owners`
-    maps a full caller name to {chat}; `namespaces` maps a
-    caller's namespace — the segment before its first colon,
-    the caller registry's own lane grammar (program:lane) —
-    to {chat}; `prefixes` maps a caller-name prefix (the dash
-    families) to {chat}. A missing or malformed config
-    resolves nobody."""
+    """(exact, namespaces, prefixes) caller routing from the live owners config in the registry YAML subset: `owners` maps a full caller name to {chat}; `namespaces` maps a caller's namespace (the segment before its first colon, the caller registry's own lane grammar, program:lane) to {chat}; `prefixes` maps a caller-name prefix (the dash families) to {chat}.
+    A missing or malformed config resolves nobody."""
     empty = ({}, {}, {})
     try:
         with open(path, encoding="utf-8") as fh:
@@ -212,10 +116,8 @@ def resolve_owner(caller, owners):
     exact, namespaces, prefixes = owners
     if caller in exact:
         return exact[caller]
-    # The namespace is the segment before the first colon; a
-    # caller with no colon is its own namespace (a bare caller
-    # named for its namespace — e.g. specimen-caller — resolves
-    # by its full name).
+    # The namespace is the segment before the first colon; a caller with no colon is its own namespace
+    # (a bare caller named for its namespace, e.g. specimen-caller, resolves by its full name).
     chat = namespaces.get(caller.split(":", 1)[0])
     if chat:
         return chat
@@ -231,11 +133,8 @@ def _record_summary(raw):
     """One run record reduced to the fields the sweep keys
     on, in JSON-native form (the evidence stamp as its ISO
     string)."""
-    # The collector heartbeat: collector_at once the
-    # runner's cure lands it (stamped at launch, every
-    # evidence save, every poll reconcile, finalize);
-    # last_evidence_at on pre-cure records — they advance
-    # together on collected runs.
+    # The collector heartbeat: collector_at once the runner's cure lands it (stamped at launch, every evidence save,
+    # every poll reconcile, finalize); last_evidence_at on pre-cure records. They advance together on collected runs.
     evidence = parse_ts(raw.get("collector_at")) \
         or parse_ts(raw.get("last_evidence_at")) \
         or parse_ts(raw.get("started_at"))
@@ -255,15 +154,9 @@ _RUNS_COLUMNS = ("run_id", "job", "caller", "session", "state",
 
 
 def scan_records_store(db_path):
-    """(records, unreadable_count) from the runner's SQLite
-    run-record store at db_path — the only run-record
-    source. A store that is missing, unreadable, or has
-    no runs table raises OSError (the entry's exit-3
-    form): the check does not run blind, and never falls
-    back to the retired per-run file tree. Rows map
-    through the same _record_summary shape the pass has
-    always keyed on, so the one evidence rule serves the
-    population."""
+    """(records, unreadable_count) from the runner's SQLite run-record store at db_path, the only run-record source.
+    A store that is missing, unreadable, or has no runs table raises OSError (the entry's exit-3 form): the check does not run blind, and never falls back to the retired per-run file tree.
+    Rows map through the same _record_summary shape, so the one evidence rule serves the population."""
     if not os.path.isfile(db_path):
         raise OSError(f"run-record store missing: {db_path}")
     try:
@@ -297,34 +190,9 @@ def _fired_key(job_id, due):
 
 
 def scan_fired(db_path, cache=None):
-    """(open, closed) fired-job records from the scheduler's
-    own ledger. A fire is the (job_id, due) pair of a
-    run_started event; the pair closes when a run event (the
-    engine's completion record) or an interrupted event (a
-    prior sweep's mark) lands for it. Open records keep the
-    fire's start and its timeout budget. A missing ledger is
-    an empty population — the serve has never run here; a
-    present one that cannot be read raises OSError, and the
-    entry exits 3: the check does not run blind.
-
-    With a cache dict, the scan is incremental: the cache
-    carries the ledger high-water mark (last_id) and the
-    derived pair sets (open records in JSON-native form,
-    closed pair keys), and only events appended past the
-    mark are read and folded in. The ledger is append-only
-    with AUTOINCREMENT ids, so the delta fold is exact; a
-    caller that persists the cache makes the next pass read
-    only its own interval's events. The delta read rides
-    the rowid range past the mark (the kind index scans
-    the whole fired history instead), and the closed set
-    is pruned to pairs whose start is still in the map —
-    a closed pair is consulted only in the pass that
-    folds its terminal event. The mark presumes one ledger
-    forever: when the ledger's greatest event id stands
-    below the cached mark, the store was replaced, so the
-    cache is discarded and the scan rebuilds from a full
-    read — otherwise every delta read stands empty and the
-    cache's open pairs ride on as unclosable ghosts."""
+    """(open, closed) fired-job records from the scheduler's own ledger. A fire is the (job_id, due) pair of a run_started event; the pair closes when a run event (the engine's completion record) or an interrupted event (a prior sweep's mark) lands for it. Open records keep the fire's start and its timeout budget. A missing ledger is an empty population (the serve has never run here); a present one that cannot be read raises OSError, and the entry exits 3: the check does not run blind.
+    With a cache dict, the scan is incremental: the cache carries the ledger high-water mark (last_id) and the derived pair sets (open records in JSON-native form, closed pair keys), and only events appended past the mark are read and folded in. The ledger is append-only with AUTOINCREMENT ids, so the delta fold is exact; a caller that persists the cache makes the next pass read only its own interval's events. The delta read rides the rowid range past the mark (the kind index scans the whole fired history instead), and the closed set is pruned to pairs whose start is still in the map, since a closed pair is consulted only in the pass that folds its terminal event.
+    The mark presumes one ledger forever: when the ledger's greatest event id stands below the cached mark, the store was replaced, so the cache is discarded and the scan rebuilds from a full read; otherwise every delta read stands empty and the cache's open pairs ride on as unclosable ghosts."""
     if not os.path.exists(db_path):
         return [], set()
     last_id = 0
@@ -351,14 +219,8 @@ def scan_fired(db_path, cache=None):
                     last_id = 0
                     started, closed = {}, set()
             if last_id:
-                # The delta path rides the rowid range: the
-                # events past the high-water mark are a few
-                # hundred rows, read directly and filtered
-                # by kind here. The kind index cannot serve
-                # this query — it holds every historical row
-                # of the three kinds, so a kind-first plan
-                # scans the ledger's whole fired history on
-                # every pass to find one interval's events.
+                # The delta path rides the rowid range: the events past the high-water mark are a few hundred rows, read directly and filtered by kind here.
+                # The kind index cannot serve this query: it holds every historical row of the three kinds, so a kind-first plan scans the ledger's whole fired history on every pass to find one interval's events.
                 rows = con.execute(
                     "SELECT id, record FROM events "
                     "WHERE id > ? ORDER BY id",
@@ -395,14 +257,9 @@ def scan_fired(db_path, cache=None):
             }
         else:
             closed.add(key)
-    # A closed pair matters only while its start is in the
-    # map: it closes a reported episode in the pass that
-    # folds its terminal event, and after that pass its
-    # start leaves the open map and the pair can never be
-    # consulted again (event ids only move forward, so no
-    # later fold replays its start). Pruning the rest keeps
-    # the cache at the size of the live population instead
-    # of every pair ever closed.
+    # A closed pair matters only while its start is in the map: it closes a reported episode in the pass that folds its terminal event, and after
+    # that pass its start leaves the open map and the pair can never be consulted again (event ids only move forward, so no later fold replays its start).
+    # Pruning the rest keeps the cache at the size of the live population instead of every pair ever closed.
     closed = {key for key in closed if key in started}
     open_records = [rec for key, rec in started.items()
                     if key not in closed]
@@ -425,11 +282,7 @@ def _fired_split(key_str):
 
 
 def mark_interrupted(ledger, rec, cause, leg, boot_id):
-    """Append the fire's terminal event: kind interrupted,
-    the cause on the record. The ledger is append-only, so
-    the mark is a new event for the fire's (job_id, due)
-    pair — after it, scan_fired reads the pair closed, and
-    no later pass can mark it again."""
+    """Append the fire's terminal event: kind interrupted, the cause on the record. The ledger is append-only, so the mark is a new event for the fire's (job_id, due) pair; after it, scan_fired reads the pair closed, and no later pass can mark it again."""
     try:
         ledger.record(
             "interrupted", job_id=rec["job_id"], due=rec["due"],
@@ -442,10 +295,7 @@ FIRED_CACHE_NAME = "restart-reconcile-fired-cache.json"
 
 
 def _load_cache(state_dir, name):
-    """A scan cache from the job's state dir; a missing or
-    unreadable cache is an empty one — the scan rebuilds it
-    from a full read, so cache loss costs one slow pass,
-    never correctness."""
+    """A scan cache from the job's state dir; a missing or unreadable cache is an empty one: the scan rebuilds it from a full read, so cache loss costs one slow pass, never correctness."""
     try:
         with open(os.path.join(state_dir, name),
                   encoding="utf-8") as fh:
@@ -480,12 +330,8 @@ def save_state(path, state):
 
 
 def _write_items_manifest(state_dir, ping_key, items):
-    """Preserve one ping's complete run set beside the outbox
-    state and return its path. The manifest unions across
-    passes by run_id — a later pass for the same ping adds
-    its newly reported runs and never shrinks the set the
-    ping counts; an unreadable prior manifest restarts from
-    this pass's set rather than failing the pass."""
+    """Preserve one ping's complete run set beside the outbox state and return its path. The manifest unions across passes by run_id: a later pass for the same ping adds its newly reported runs and never shrinks the set the ping counts.
+    An unreadable prior manifest restarts from this pass's set rather than failing the pass."""
     items_dir = os.path.join(state_dir, "restart-reconcile-items")
     os.makedirs(items_dir, exist_ok=True)
     path = os.path.join(items_dir, ping_key + ".json")
@@ -522,10 +368,8 @@ def run(runs_db=RUNS_DB, state_path=STATE_PATH,
     state = load_state(state_path)
     reported = state["reported"]
 
-    # Closures: a reported run that reached a terminal state
-    # (or whose record is gone) leaves the episode silently.
-    # A reported fire closes when its pair reaches a terminal
-    # event in the ledger — its completion, or a prior mark.
+    # Closures: a reported run that reached a terminal state (or whose record is gone) leaves the episode silently.
+    # A reported fire closes when its pair reaches a terminal event in the ledger: its completion, or a prior mark.
     for run_id in list(reported):
         if run_id.startswith(FIRED_PREFIX):
             entry = reported[run_id]
@@ -554,11 +398,8 @@ def run(runs_db=RUNS_DB, state_path=STATE_PATH,
             leg, key = "stuck", "stuck"
         if leg is None:
             continue
-        # One report per episode: a report under the current
-        # boot's key covers both legs for the whole boot (a
-        # restart-reported run must not re-report as stuck on
-        # the next pass); a "stuck" report does not cover a
-        # later restart leg, which is a new episode.
+        # One report per episode: a report under the current boot's key covers both legs for the whole boot (a restart-reported run must not
+        # re-report as stuck on the next pass); a "stuck" report does not cover a later restart leg, which is a new episode.
         prev = reported.get(record["run_id"], {}).get("key")
         if prev is not None and (prev == key or prev == boot_id):
             continue
@@ -572,12 +413,9 @@ def run(runs_db=RUNS_DB, state_path=STATE_PATH,
             "key": key, "at": now.isoformat(),
             "caller": record["caller"]}
 
-    # The fired population, under the same two legs. A judged
-    # fire is marked first and unconditionally — the pair is
-    # open and judged, so its terminal event lands now, and
-    # scan_fired closes it for every later pass: marked
-    # exactly once, however the episodes fall. The episode
-    # dedup below it governs only the ping.
+    # The fired population, under the same two legs. A judged fire is marked first and unconditionally: the pair is open and judged, so its
+    # terminal event lands now, and scan_fired closes it for every later pass (marked exactly once, however the episodes fall).
+    # The episode dedup below it governs only the ping.
     fired_ledger = ledger
     for rec in fired:
         started = rec["started"]
@@ -669,13 +507,9 @@ def run(runs_db=RUNS_DB, state_path=STATE_PATH,
             "items": full_items[:MAX_DETAIL_ITEMS],
             "more": max(0, len(items) - MAX_DETAIL_ITEMS),
         }
-        # The detail caps its inline items; the complete set
-        # the ping counts is preserved in the manifest the
-        # detail points at — written for every group, so a
-        # later pass's small group unions into the same set
-        # rather than leaving the ping's earlier remainder
-        # enumerable nowhere (a ping whose counted runs exist
-        # in no store can never satisfy its ack condition).
+        # The detail caps its inline items; the complete set the ping counts is preserved in the manifest the detail points at, written for every
+        # group, so a later pass's small group unions into the same set rather than leaving the ping's earlier remainder enumerable nowhere
+        # (a ping whose counted runs exist in no store can never satisfy its ack condition).
         detail["items_ref"] = _write_items_manifest(
             state_dir, ping_key, full_items)
         _ping, created = outbox.add_or_coalesce(

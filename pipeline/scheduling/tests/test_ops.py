@@ -1,9 +1,6 @@
 """Unit tests for the delegated operations (server/serving/ops.py).
-
-Every test runs against a fixture workspace in a temp dir; the
-live tree and the live ledger are never touched. The audit is
-checked against a fake ledger that only records.
-"""
+Every test runs against a fixture workspace in a temp dir; the live tree and the live ledger are never touched.
+The audit is checked against a fake ledger that only records."""
 
 import hashlib
 import os
@@ -40,8 +37,7 @@ class OpsTest(unittest.TestCase):
         self._tmp.cleanup()
 
     # The authenticated identity every pre-existing case rides
-    # (§10.1: /ops is token-authenticated; the auth pins live
-    # in the dedicated section below).
+    # (§10.1: /ops is token-authenticated; the auth pins live in the dedicated section below).
     AUTH = ("test", ["read", "write-state", "send", "bridge", "exec"])
 
     def perform(self, req, auth=AUTH):
@@ -79,10 +75,8 @@ class OpsTest(unittest.TestCase):
         self.assertTrue(payload["ok"])
 
     def test_write_mode_is_stamped(self):
-        # The write form's mode extension (contract 15's
-        # discipline through the endpoint): a credential-class
-        # target performed through the service is stamped
-        # server-side, never left at the umask default.
+        # The write form's mode extension (contract 15's discipline through the endpoint): a credential-class target
+        # performed through the service is stamped server-side, never left at the umask default.
         target = os.path.join(self.root, "secret.json")
         code, payload = self.perform(
             {
@@ -377,15 +371,8 @@ class OpsTest(unittest.TestCase):
 
 
 class OpsHttpAuthTest(unittest.TestCase):
-    """POST /ops auth semantics (§10.1): the bearer token is
-    authenticated by the HTTP layer through the connector
-    registry in the home's live config, read fresh per call.
-    Driven in-process through the mount build_mount returns
-    — the same router, auth, and ops.perform the listener
-    serves — so the specimens are deterministic under any
-    load. The wire round-trip itself (a real socket against
-    the production Listener) is a live check and lives in
-    the tooling layer: tooling/ops_http_roundtrip.py."""
+    """POST /ops auth semantics (§10.1): the bearer token is authenticated by the HTTP layer through the connector registry in the home's live config, read fresh per call. Driven in-process through the mount build_mount returns (the same router, auth, and ops.perform the listener serves), so the specimens are deterministic under any load.
+    The wire round-trip itself (a real socket against the production Listener) is a live check and lives in the tooling layer: tooling/ops_http_roundtrip.py."""
 
     TOKENS = {"writer": "tok-writer", "runner": "tok-runner"}
 
@@ -503,13 +490,8 @@ class ConfigSshKeysTest(unittest.TestCase):
 
 
 class ExtraRootOpsTest(unittest.TestCase):
-    """The /ops endpoint's extra write roots (the writer-route
-    cure): the server's config values name roots beside the
-    workspace that write/patch may target — the venue
-    funnel's credential directory is the standing entry — and
-    nothing else widens: a path outside root + extra roots is
-    refused, exec cwd is never widened, and a request field
-    claiming to name a root is ignored."""
+    """The /ops endpoint's extra write roots (the writer-route cure): the server's config values name roots beside the workspace that write/patch may target (the venue funnel's credential directory is the standing entry), and nothing else widens.
+    A path outside root + extra roots is refused, exec cwd is never widened, and a request field claiming to name a root is ignored."""
 
     AUTH = OpsTest.AUTH
 

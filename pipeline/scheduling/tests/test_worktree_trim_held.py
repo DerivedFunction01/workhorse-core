@@ -1,10 +1,6 @@
-"""No-held-set, auto-commit, purge-branch, and restore
-specimens for the worktree trim, sharing the fixture
-harness in test_worktree_trim.py: one specimen per former
-hold class pinning that it exempts nothing, the
-auto-commit path, the purge branch dispositions, and the
-mechanical restore verb round-trips and refusals.
-"""
+"""No-held-set, auto-commit, purge-branch, and restore specimens for the worktree trim, sharing the fixture harness in test_worktree_trim.py:
+one specimen per former hold class pinning that it exempts nothing, the auto-commit path, the purge branch dispositions,
+and the mechanical restore verb round-trips and refusals."""
 
 import subprocess
 import unittest
@@ -14,19 +10,12 @@ from tests.test_worktree_trim import (
 
 
 class TestNoHeldSet(Fixture):
-    """No held set (owner ruling): the cap
-    binds the whole population — one specimen per former
-    hold class, each pinning that the class exempts
-    nothing now."""
+    """No held set (owner ruling): the cap binds the whole population;
+    one specimen per former hold class, each pinning that the class exempts nothing now."""
 
     def test_unlanded_tree_archives_and_its_branch_stands(self):
-        # Unlanded state holds nothing (owner ruling): the DF-NEXT-101 specimen shape — a
-        # formation tree ahead of base, unmerged — archives
-        # at cap 0 in the ordinary pass, exactly like the
-        # landed elder. What protects in-flight work now is
-        # the activity set (live/run/held), not the landing
-        # state. The branch itself stands: branch trims are
-        # the purge's act, not the trim's.
+        # Unlanded state holds nothing (owner ruling): the DF-NEXT-101 specimen shape, a formation tree ahead of base, unmerged, archives at cap 0 in the ordinary pass, exactly like the landed elder.
+        # What protects in-flight work now is the activity set (live/run/held), not the landing state. The branch itself stands: branch trims are the purge's act, not the trim's.
         self.add_tree("repo-a-u-wt", "feat/u",
                       [("u.txt", "u\n")], NOW - 2000)
         elder = self.add_landed_tree("repo-a-e-wt", "feat/e",
@@ -44,11 +33,8 @@ class TestNoHeldSet(Fixture):
         self.assertTrue(self.branch_exists("feat/u"))
 
     def test_drain_act_pass_matches_the_ordinary_pass(self):
-        # The drain act's old exception is subsumed: under
-        # WORKTREE_TRIM_DRAIN_ACT an unlanded tree archives
-        # and a dirty tree auto-commits and archives,
-        # exactly as the ordinary pass treats them — hold
-        # evaluation no longer varies by caller.
+        # The drain act's old exception is subsumed: under WORKTREE_TRIM_DRAIN_ACT an unlanded tree archives and a dirty tree auto-commits and archives, exactly as the ordinary pass treats them;
+        # hold evaluation no longer varies by caller.
         self.add_tree("repo-a-u-wt", "feat/u",
                       [("u.txt", "u\n")], NOW - 2000)
         dirty = self.add_tree("repo-a-d-wt", "feat/d",
@@ -69,10 +55,8 @@ class TestNoHeldSet(Fixture):
         self.assertFalse(dirty.exists())
 
     def test_live_process_exempts_nothing(self):
-        # a process holding the tree was the live reason;
-        # the trim no longer scans /proc at all. The
-        # planted process stands as the specimen's claim,
-        # and at cap 0 the tree archives like any other.
+        # a process holding the tree was the live reason; the trim no longer scans /proc at all.
+        # The planted process stands as the specimen's claim, and at cap 0 the tree archives like any other.
         tree = self.add_landed_tree("repo-a-l-wt", "feat/l",
                                     [("l.txt", "l\n")], NOW - 4000)
         proc = self.ws / "proc" / "4242"
@@ -87,9 +71,8 @@ class TestNoHeldSet(Fixture):
         self.assertFalse(tree.exists())
 
     def test_run_record_exempts_nothing_terminal_or_not(self):
-        # a run record naming the tree — non-terminal or
-        # terminal — is not read: both passes archive the
-        # tree at cap 0.
+        # a run record naming the tree, non-terminal or terminal, is not read:
+        # both passes archive the tree at cap 0.
         tree = self.add_landed_tree("repo-a-r-wt", "feat/rr",
                                     [("r.txt", "r\n")], NOW - 4000)
         runs = self.ws / "runs"
@@ -106,10 +89,8 @@ class TestNoHeldSet(Fixture):
         self.assertFalse(tree.exists())
 
     def test_explicit_holds_exempt_nothing(self):
-        # a .trim-hold file and a holds.txt entry were the
-        # explicit hold; both markers stand in place and
-        # both trees archive at cap 0 — the files are
-        # inert data the trim no longer reads.
+        # a .trim-hold file and a holds.txt entry were the explicit hold; both markers stand in place
+        # and both trees archive at cap 0: the files are inert data the trim no longer reads.
         t1 = self.add_landed_tree("repo-a-h1-wt", "feat/h1",
                                   [("h1.txt", "1\n")], NOW - 4000)
         (t1 / ".trim-hold").write_text("gate in flight\n")
@@ -135,11 +116,8 @@ class TestAutoCommit(Fixture):
     work state is committed by the trim, never held for."""
 
     def test_detached_dirty_tree_gets_the_trim_branch(self):
-        # A detached tree has no branch to commit onto:
-        # the trim names one deterministically —
-        # trim/autocommit-<tree> — switches the tree onto
-        # it, and commits there. The branch stands after
-        # the archive; the work is on it, whole.
+        # A detached tree has no branch to commit onto: the trim names one deterministically, trim/autocommit-<tree>, switches the tree onto it, and commits there.
+        # The branch stands after the archive; the work is on it, whole.
         tree = self.add_tree("repo-a-x-wt", "feat/x",
                              [("x.txt", "committed\n")], NOW - 4000)
         _git(tree, "checkout", "--detach", "HEAD", env=self.env)
@@ -160,9 +138,8 @@ class TestAutoCommit(Fixture):
                  env=self.env).stdout, "detached work\n")
 
     def test_dirty_tree_under_cap_autocommits_and_stands(self):
-        # The auto-commit is not a trim act: under the cap
-        # the tree stands — with its work committed, its
-        # status clean, and its branch advanced.
+        # The auto-commit is not a trim act: under the cap the tree stands,
+        # with its work committed, its status clean, and its branch advanced.
         tree = self.add_tree("repo-a-c-wt", "feat/c",
                              [("c.txt", "committed\n")], NOW - 4000)
         (tree / "c.txt").write_text("work in progress\n")
@@ -180,13 +157,8 @@ class TestAutoCommit(Fixture):
                  env=self.env).stdout, "work in progress\n")
 
     def test_dirty_tree_with_a_live_process_autocommits(self):
-        # No activity state gates the auto-commit either:
-        # a dirty tree a process is planted in is
-        # committed in place (the commit reads the
-        # working state; it does not move the process's
-        # files) and archives at cap 0 in the same pass —
-        # preservation is the commit and the archive, not
-        # an exemption.
+        # No activity state gates the auto-commit either: a dirty tree a process is planted in is committed in place (the commit reads the working state; it does not move the process's files)
+        # and archives at cap 0 in the same pass: preservation is the commit and the archive, not an exemption.
         tree = self.add_landed_tree("repo-a-l-wt", "feat/l",
                                     [("l.txt", "l\n")], NOW - 4000)
         (tree / "l.txt").write_text("live edit\n")
@@ -206,22 +178,13 @@ class TestAutoCommit(Fixture):
                  env=self.env).stdout, "live edit\n")
 
     def test_autocommit_failure_is_reported_by_name(self):
-        # No identity configured anywhere the commit can
-        # read: the trim invents none. The failure is
-        # reported by name with its step and reason as a
-        # record, not a pass outcome (the owner's
-        # autocommit-as-record ruling): the pass still
-        # ends clean, the tree is NOT silently held for
-        # it — at cap 0 it archives with its uncommitted
-        # state riding the archive whole.
+        # No identity configured anywhere the commit can read: the trim invents none. The failure is reported by name with its step and reason as a record, not a pass outcome (the owner's autocommit-as-record ruling): the pass still ends clean,
+        # the tree is NOT silently held for it; at cap 0 it archives with its uncommitted state riding the archive whole.
         tree = self.add_tree("repo-a-f-wt", "feat/f",
                              [("f.txt", "committed\n")], NOW - 4000)
         (tree / "f.txt").write_text("dirty change\n")
-        # The global scope is pinned to an empty file:
-        # a host can resolve a global config outside
-        # $HOME (the passwd-home / XDG route) carrying an
-        # identity, which would defeat the no-identity
-        # condition no matter where HOME points.
+        # The global scope is pinned to an empty file: a host can resolve a global config outside $HOME (the passwd-home / XDG route) carrying an identity,
+        # which would defeat the no-identity condition no matter where HOME points.
         empty_global = self.ws / "empty-gitconfig"
         empty_global.write_text("")
         out = self.run_trim(
@@ -254,10 +217,8 @@ class TestPurgeBranch(Fixture):
     proven to be the archive's own."""
 
     def _hand_archive(self, branch, head, expiry):
-        """An in-dir-format archive written by hand, as the
-        trim would leave it, for a branch the trim itself
-        would now hold (unlanded) — the pre-cure archives'
-        shape."""
+        """An in-dir-format archive written by hand, as the trim would leave it, for a branch the trim itself would now hold (unlanded):
+        the pre-cure archives' shape."""
         adir = (self.ws / "worktree-archive" / "2026-11-16"
                 / f"repo-a__repo-a-z-wt")
         (adir / "tree").mkdir(parents=True)
@@ -288,13 +249,8 @@ class TestPurgeBranch(Fixture):
         self.assertEqual(self.queue(), [])
 
     def _hand_branch_cap_package(self, expiry):
-        """A branch-cap archive package written by hand,
-        as the cap phase leaves it: the bundle, its rows,
-        and, since the cure, the purge manifest
-        carrying the package's expiry. Before the cure
-        the package carried no expiry the clean script
-        reads, so branch-cap bundles accumulated past
-        their grace forever."""
+        """A branch-cap archive package written by hand, as the cap phase leaves it: the bundle, its rows, and, since the cure, the purge manifest carrying the package's expiry.
+        Before the cure the package carried no expiry the clean script reads, so branch-cap bundles accumulated past their grace forever."""
         adir = (self.ws / "worktree-archive" / "2026-11-18"
                 / "repo-a-branch-cap")
         adir.mkdir(parents=True)
@@ -340,18 +296,11 @@ class TestPurgeBranch(Fixture):
                     env=self.env).stdout.strip()
         out = self.run_trim("--tier", "soft")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        # the purge's own disposition is unchanged: it does
-        # not charge a branch that no longer points at the
-        # recorded head
+        # the purge's own disposition is unchanged: it does not charge a branch
+        # that no longer points at the recorded head
         self.assertIn("branch_local=kept-moved", out.stdout)
-        # the seat moved the branch onto main itself — its
-        # tip now EQUALS main's tip, and under the
-        # tip-equal exclusion (test_worktree_
-        # trim_sweep.py, TestTipEqual) the branch sweep
-        # spares a ref standing at the base's own position:
-        # it draws the skip line and the branch stands. (At
-        # any strictly-contained position the sweep would
-        # trim it in the same pass, as before.)
+        # the seat moved the branch onto main itself: its tip now EQUALS main's tip, and under the tip-equal exclusion (test_worktree_trim_sweep.py, TestTipEqual) the branch sweep spares a ref standing at the base's own position: it draws the skip line and the branch stands.
+        # (At any strictly-contained position the sweep would trim it in the same pass, as before.)
         self.assertIn("BRANCH-CONTAINED-SKIP-EQUAL repo=repo-a "
                       f"branch=feat/m sha={live}", out.stdout)
         self.assertNotIn("BRANCH-TRIMMED repo=repo-a "
@@ -360,15 +309,8 @@ class TestPurgeBranch(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_purge_charge_cannot_strike_an_origin_namesake(self):
-        # The finalized strike, replayed:
-        # an expired archive records branch feat/x at
-        # head H1; the local branch is already absent,
-        # so the purge charges the queue — guarded,
-        # carrying H1. The origin namesake stands at a
-        # different, uncontained tip H2 the purge never
-        # evaluated: the drain re-verifies, skips it
-        # as tip-moved-not-contained, and the origin
-        # branch survives the pass.
+        # The finalized strike, replayed: an expired archive records branch feat/x at head H1; the local branch is already absent, so the purge charges the queue, guarded, carrying H1. The origin namesake stands at a different, uncontained tip H2 the purge never evaluated:
+        # the drain re-verifies, skips it as tip-moved-not-contained, and the origin branch survives the pass.
         self.add_origin()
         tree = self.add_tree("repo-a-x-wt", "feat/x",
                              [("x.txt", "x\n")], NOW - 4000)
@@ -434,8 +376,7 @@ class TestRestore(Fixture):
         self.assertFalse(adir.exists())
 
     def test_restore_recreates_a_deleted_branch(self):
-        # a pre-cure archive: the trim deleted the branch;
-        # the restore re-creates it at the recorded head —
+        # a pre-cure archive: the trim deleted the branch; the restore re-creates it at the recorded head:
         # the Stage-4 drill, mechanized
         tree = self.add_landed_tree("repo-a-w-wt", "feat/w",
                                     [("w.txt", "w\n")], NOW - 4000)

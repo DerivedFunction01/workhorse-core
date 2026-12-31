@@ -1,42 +1,6 @@
-"""The watchdog ladder's SET-survival proof (the boot
-re-render wiring cure): the ladder is
-driven end-to-end against a simulated systemd — a stub
-systemctl on PATH whose state is per-unit flag files —
-with the ops tree copied into a temp root and the unit
-dir behind the installer's WORKHORSE_UNIT_DIR seam.
-The proof never touches a live unit, a live port, or
-live state: every write lands in the test's temp dirs —
-a claim the class teardown proves against the real
-unit dir's hashes, because the seam once split
-(watchdog.sh read a name the installer did not) and the
-installs landed in /etc/systemd/system while every
-assertion read the empty scratch dir.
-
-The incident these scenarios pin (the
-05:05Z reboot): /etc was wiped; the only boot-reachable
-driver, the scheduler keeper hook, invokes the ladder
-bare (its own unit, core), and the per-unit
-survival rung healed core only — workbench,
-venue, and all six watchdog units stayed missing until
-a hand restore at 05:16Z, because the per-unit drivers
-are /etc units themselves. The set-survival rung is
-the cure, and these scenarios pin its shape:
-
-  * the whole set stands: the rung is silent, no
-    install pass runs, no systemctl act is issued —
-    the per-invocation cost of the cure is the
-    sentinel's spec read and one stat per unit file;
-  * one unit file missing (another unit's watchdog
-    timer): any unit's ladder restores it via the
-    full install pass and arms the inactive timer —
-    and starts no service doing it;
-  * the keeper's own shape — a bare invocation with
-    no CORE_UNIT, another unit's service file
-    missing: the set is healed by the call that used
-    to heal core alone;
-  * the install pass failing against an incomplete
-    set: the ladder fails loud, in its UNKNOWN-state
-    voice, and issues no service act at all.
+"""The watchdog ladder's SET-survival proof (the boot re-render wiring cure): the ladder is driven end-to-end against a simulated systemd (a stub systemctl on PATH whose state is per-unit flag files), with the ops tree copied into a temp root and the unit dir behind the installer's WORKHORSE_UNIT_DIR seam. The proof never touches a live unit, a live port, or live state: every write lands in the test's temp dirs, a claim the class teardown proves against the real unit dir's hashes, because the seam once split (watchdog.sh read a name the installer did not) and the installs landed in /etc/systemd/system while every assertion read the empty scratch dir.
+The incident pinned (the 05:05Z reboot): /etc was wiped; the only boot-reachable driver, the scheduler keeper hook, invokes the ladder bare (its own unit, core), and the per-unit survival rung healed core only: workbench, venue, and all six watchdog units stayed missing until a hand restore at 05:16Z, because the per-unit drivers are /etc units themselves.
+The set-survival rung pins: the whole set stands: the rung is silent, no install pass runs, no systemctl act is issued, and the per-invocation cost is the sentinel's spec read and one stat per unit file; one unit file missing (another unit's watchdog timer): any unit's ladder restores it via the full install pass and arms the inactive timer, and starts no service doing it; the keeper's own shape, a bare invocation with no CORE_UNIT and another unit's service file missing: the set is healed by the call that used to heal core alone; the install pass failing against an incomplete set: the ladder fails loud, in its UNKNOWN-state voice, and issues no service act at all.
 """
 
 import hashlib
@@ -51,11 +15,7 @@ REAL_UNIT_DIR = Path("/etc/systemd/system")
 
 
 def _real_unit_dir_snapshot():
-    """Hashes of the real systemd unit dir's files, so
-    the class teardown can prove the suite wrote nothing
-    there (the split-seam incident: the installer read a
-    different env name than the tests set, and fixture
-    renders landed over the live fleet units)."""
+    """Hashes of the real systemd unit dir's files, so the class teardown can prove the suite wrote nothing there (the split-seam incident: the installer read a different env name than the tests set, and fixture renders landed over the live fleet units)."""
     snapshot = {}
     try:
         entries = sorted(REAL_UNIT_DIR.iterdir())
@@ -149,11 +109,7 @@ UNITS = ("core", "workbench", "venue")
 
 
 class WatchdogSetSurvivalTests(unittest.TestCase):
-    """One fixture per class: the ops copy and the
-    scratch unit install are scenario-independent; each
-    test resets the stub's flags, the calls log, and
-    the copied tree's episode markers, and removes at
-    most one installed unit file."""
+    """One fixture per class: the ops copy and the scratch unit install are scenario-independent; each test resets the stub's flags, the calls log, and the copied tree's episode markers, and removes at most one installed unit file."""
 
     @classmethod
     def setUpClass(cls):
@@ -165,12 +121,7 @@ class WatchdogSetSurvivalTests(unittest.TestCase):
         shutil.copytree(
             OPS_DIR, cls.ops,
             ignore=shutil.ignore_patterns("__pycache__"))
-        # the ops tree's durable writer reaches the
-        # platform writer through the paths spine, and
-        # the ops scripts and the cutover renderer load
-        # the argv pair by relative path; the fixture
-        # tree carries them all at their production
-        # relative locations
+        # The ops tree's durable writer reaches the platform writer through the paths spine, and the ops scripts and the cutover renderer load the argv pair by relative path; the fixture tree carries them all at their production relative locations.
         for name in ("paths.py", "writer.py", "argv.sh",
                      "argv.py", "env.py"):
             shutil.copy2(OPS_DIR.parent / name,
@@ -231,9 +182,7 @@ class WatchdogSetSurvivalTests(unittest.TestCase):
         if var.exists():
             for path in var.glob("watchdog-*"):
                 path.unlink()
-        # The fixture's installed set stands whole at
-        # the start of every scenario; a test removes
-        # the one file its scenario is about.
+        # The fixture's installed set stands whole at the start of every scenario; a test removes the one file its scenario is about.
         installed = {path.name
                      for path in self.units_dir.iterdir()}
         for unit in UNITS:
@@ -294,9 +243,7 @@ class WatchdogSetSurvivalTests(unittest.TestCase):
             (self.units_dir
              / "workbench-watchdog.timer").exists())
         calls = self.calls()
-        # The install pass ran (it enables as it goes)
-        # and the one inactive timer was armed; the
-        # already-active timers were left alone.
+        # The install pass ran (it enables as it goes) and the one inactive timer was armed; the already-active timers were left alone.
         self.assertIn("enable workbench-watchdog.timer",
                       calls)
         self.assertIn("start workbench-watchdog.timer",
@@ -312,11 +259,7 @@ class WatchdogSetSurvivalTests(unittest.TestCase):
         self.assertNotIn("start workbench", calls)
 
     def test_bare_invocation_heals_the_set(self):
-        # The keeper's shape exactly: no CORE_UNIT,
-        # the ladder defaults to its own unit — and a
-        # different unit's service file is the one
-        # missing. Before the cure this call healed
-        # core alone and venue stayed down.
+        # The keeper's shape exactly: no CORE_UNIT, the ladder defaults to its own unit, and a different unit's service file is the one missing. Before the cure this call healed core alone and venue stayed down.
         (self.units_dir / "venue.service").unlink()
         self.set_flags(
             "active-core", "healed",
@@ -330,16 +273,12 @@ class WatchdogSetSurvivalTests(unittest.TestCase):
             (self.units_dir / "venue.service").exists())
         calls = self.calls()
         self.assertIn("enable venue.service", calls)
-        # Venue's service is restored as a file; its
-        # start belongs to venue's own ladder, driven
-        # by venue's timer — never to this rung.
+        # Venue's service is restored as a file; its start belongs to venue's own ladder, driven by venue's timer, never to this rung.
         self.assertNotIn("start venue", calls)
         self.assertNotIn("restart venue", calls)
 
     def test_failed_install_pass_fails_loud(self):
-        # The unit dir is a regular file: every unit
-        # reads missing and every staged install fails
-        # against it, whoever runs the test.
+        # The unit dir is a regular file: every unit reads missing and every staged install fails against it, whoever runs the test.
         not_a_dir = self.tmp / "units-as-file"
         not_a_dir.write_text("not a directory",
                              encoding="utf-8")

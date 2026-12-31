@@ -1,17 +1,6 @@
-"""Suite coverage for the watchdog restore ladder (survival
-pattern contract v1, rung 11): the ladder runs against a fake
-systemctl and a fake curl, both steered by flag files, inside a
-scratch root built from the repo's real watchdog + template.
-
-Covered by name: presence-before-health quiet reinstall (rung 3),
-render-when-invalid in the healthy branch (rung 4), the load-state
-repair verb — start when not loaded, restart when loaded (rung 6),
-the fresh-restore path for a missing unit (rung 7), and the
-one-attempt episode cap (rung 8 / EC-13). The flap regression
-is covered too: a failed/denied render classifies the
-unit unknown — never stale — so no reinstall is attempted against
-a healthy unit and the watchdog exits 0 while the server is up.
-"""
+"""Suite coverage for the watchdog restore ladder (survival pattern contract v1, rung 11): the ladder runs against a fake systemctl and a fake curl, both steered by flag files, inside a scratch root built from the repo's real watchdog + template.
+Covered by name: presence-before-health quiet reinstall (rung 3), render-when-invalid in the healthy branch (rung 4), the load-state repair verb (start when not loaded, restart when loaded; rung 6), the fresh-restore path for a missing unit (rung 7), and the one-attempt episode cap (rung 8 / EC-13).
+The flap regression is covered too: a failed/denied render classifies the unit unknown, never stale, so no reinstall is attempted against a healthy unit and the watchdog exits 0 while the server is up."""
 import os
 import shutil
 import subprocess
@@ -60,12 +49,8 @@ exit 1
 
 
 class WatchdogFixture:
-    """The ladder fixture: fake systemctl + fake curl steered by
-    flag files over a scratch root. Split from the test cases so
-    a fixture variant (the port-resolution case pre-writes the
-    unit) runs only its own tests — inheriting the behavior
-    suite against a mutated fixture convicted the variant's
-    copies of tests whose premises its setUp removes."""
+    """The ladder fixture: fake systemctl + fake curl steered by flag files over a scratch root, split from the test cases so a fixture variant (the port-resolution case pre-writes the unit) runs only its own tests;
+    inheriting the behavior suite against a mutated fixture convicted the variant's copies of tests whose premises its setUp removes."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir('watchdog-test-')
@@ -77,10 +62,8 @@ class WatchdogFixture:
                         os.path.join(self.root, "ops", "server-care", name))
         shutil.copy(os.path.join(REPO, "ops", "paths.sh"),
                     os.path.join(self.root, "ops", "paths.sh"))
-        # The script sources the argv adapter beside paths.sh
-        # (ops/../../platform/argv.sh); the fixture carries the
-        # script's full source set or the copy cannot parse its
-        # (empty) argument surface and exits 2 before rung 1.
+        # The script sources the argv adapter beside paths.sh (ops/../../platform/argv.sh); the fixture carries the script's full source set
+        # or the copy cannot parse its (empty) argument surface and exits 2 before rung 1.
         os.makedirs(os.path.join(self.tmp, "platform"))
         shutil.copy(os.path.join(REPO, "..", "platform", "argv.sh"),
                     os.path.join(self.tmp, "platform", "argv.sh"))
@@ -108,10 +91,7 @@ class WatchdogFixture:
         self.mainpid_file = os.path.join(self.tmp, "mainpid")
         self.set_load("loaded")
         self.set_health(1)
-        # Rung 10 fixture: the classification reads the unit's
-        # MainPID and the state database's newest event stamp.
-        # The default pid is a reaped child's — dead — so the
-        # pre-classification tests keep their ladder semantics;
+        # Rung 10 fixture: the classification reads the unit's MainPID and the state database's newest event stamp. The default pid is a reaped child's, dead, so the pre-classification tests keep their ladder semantics;
         # the loaded tests plant a live pid and activity rows.
         dead = subprocess.Popen(["sleep", "0.1"])
         dead.wait()
@@ -295,10 +275,8 @@ class WatchdogCase(WatchdogFixture, unittest.TestCase):
 
     # -- rung 10: dead vs loaded ------------------------------------------
     def test_down_but_loaded_no_restart_no_episode(self):
-        # The probe fails, but the unit's process is alive and
-        # its activity record advances inside the sample window:
-        # loaded, not dead. The ladder must not run — a restart
-        # would SIGTERM the in-flight jobs the server carries.
+        # The probe fails, but the unit's process is alive and its activity record advances inside the sample window: loaded, not dead.
+        # The ladder must not run: a restart would SIGTERM the in-flight jobs the server carries.
         self.write_unit(self.render())
         self.set_health(0)
         self.set_mainpid(os.getpid())
@@ -319,9 +297,8 @@ class WatchdogCase(WatchdogFixture, unittest.TestCase):
         self.append_activity(time.time())
 
     def test_down_alive_but_frozen_goes_to_ladder(self):
-        # Alive process, activity record an hour stale and not
-        # advancing: the loop is wedged, not loaded — the ladder
-        # runs and the restart restores the server.
+        # Alive process, activity record an hour stale and not advancing: the loop is wedged, not loaded;
+        # the ladder runs and the restart restores the server.
         self.write_unit(self.render())
         self.set_health(0)
         self.set_mainpid(os.getpid())
@@ -330,9 +307,8 @@ class WatchdogCase(WatchdogFixture, unittest.TestCase):
         self.assertIn(f"restart {UNIT_NAME}", self.systemctl_log())
 
     def test_down_fresh_activity_counts_as_loaded(self):
-        # No advance inside the short sample window, but the
-        # newest activity stands inside the fresh window: the
-        # loop fired moments ago, so this is load, not a wedge.
+        # No advance inside the short sample window, but the newest activity stands inside the fresh window:
+        # the loop fired moments ago, so this is load, not a wedge.
         self.write_unit(self.render())
         self.set_health(0)
         self.set_mainpid(os.getpid())
@@ -370,12 +346,8 @@ exit 7
 
 
 class WatchdogPortResolutionCase(WatchdogFixture, unittest.TestCase):
-    """The probe port is the scheduler's own resolved port
-    (SCHEDULER_PORT override, then the live config's port),
-    never a standing literal: the fixture curl records the
-    URL it was aimed at, and an unresolvable port refuses
-    named with no ladder attempted — the keeper defect
-    class (a guessed port reads a healthy serve as down)."""
+    """The probe port is the scheduler's own resolved port (SCHEDULER_PORT override, then the live config's port), never a standing literal: the fixture curl records the URL it was aimed at,
+    and an unresolvable port refuses named with no ladder attempted, the keeper defect class (a guessed port reads a healthy serve as down)."""
 
     def setUp(self):
         super().setUp()

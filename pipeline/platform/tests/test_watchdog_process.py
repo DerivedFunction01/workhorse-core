@@ -1,14 +1,4 @@
-"""The watchdog ladder under the process actuator
-(keeper bootstrap GB-5): the ladder scenarios of
-test_watchdog_ladder.py run with WORKHORSE_ACTUATOR=
-process against the same copied ops tree, with the
-health probe simulated behind the ladder's
-WORKHORSE_PYTHON seam and the supervised command a fake
-run.py that answers (touches the healed flag) once the
-supervisor starts it. Each scenario must land on the
-same exit code and message class as its systemd twin.
-No process outlives the class.
-"""
+"""The watchdog ladder under the process actuator (keeper bootstrap GB-5): the ladder scenarios of test_watchdog_ladder.py run with WORKHORSE_ACTUATOR=process against the same copied ops tree, with the health probe simulated behind the ladder's WORKHORSE_PYTHON seam and the supervised command a fake run.py that answers (touches the healed flag) once the supervisor starts it. Each scenario must land on the same exit code and message class as its systemd twin; no process outlives the class."""
 
 import os
 import shutil
@@ -82,10 +72,7 @@ class WatchdogProcessTests(unittest.TestCase):
         env["STUB_DIR"] = str(cls.stub_dir)
         env["WORKHORSE_ACTUATOR"] = "process"
         env["WORKHORSE_PYTHON"] = str(cls.bin_dir / "fake-python")
-        # The process form's restore window prices real
-        # supervisor startup (an interpreter pass over
-        # the descriptor), where the systemd stub heals
-        # synchronously inside its start verb.
+        # The process form's restore window prices real supervisor startup (an interpreter pass over the descriptor), where the systemd stub heals synchronously inside its start verb.
         env["WORKHORSE_WATCHDOG_RESTORE_WINDOW_S"] = "15"
         return env
 
@@ -176,9 +163,7 @@ class WatchdogProcessTests(unittest.TestCase):
             self.assertIn("not acting", proc.stderr)
             self.assertEqual(
                 self.supervisor_pid("workbench"), pid_before)
-        # The third consecutive failure reaches the down
-        # act: the supervisor is replaced (and its fresh
-        # command answers again, so the run restores).
+        # The third consecutive failure reaches the down act: the supervisor is replaced (and its fresh command answers again, so the run restores).
         proc = self.run_ladder("workbench")
         self.assertNotEqual(
             self.supervisor_pid("workbench"), pid_before)

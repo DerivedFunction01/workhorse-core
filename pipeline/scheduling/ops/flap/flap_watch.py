@@ -1,39 +1,8 @@
 #!/usr/bin/env python3
-"""Flap watcher: scripted origin-mimicry experiment for the
-write-denial flap.
-
-The flap denies writes by process class: agent-class
-processes (spawned by the agent runtime's tool layer) are
-denied during a wave; long-lived classes (this server) never
-are. Class follows the spawning origin — agent-class
-processes sit in the agent origin's prepared cgroups —
-so this watcher runs the flap canary (ops/flap/flap_canary.py)
-from two origins every cycle:
-
-- control: a plain child of the server tree (expected: never
-  denied; if it ever denies, the class model is wrong);
-- cgroup: a child moved, before it execs, into the dedicated
-  cgroup the pipeline registry's watch target names for this
-  host (flap_cgroup_path, contract 01) — the mimicked agent
-  origin. A host with no registered flap target skips the
-  cgroup arm cleanly.
-
-Each arm's verdict is appended to the experiment series
-(state/flap-watch-series.jsonl) and compared with the arm's
-last verdict in state/flap-watch.json. Silence while nothing
-changes (baseline adoption included); one printed report on
-any arm's transition — the entry's report block routes it.
-
-The experiment's pre-stated success criteria and the
-during-wave ground-truth protocol live in
-state/flap-probe-study/read-signal-hunt.md. Until a live wave
-tests it, a clear reading from the cgroup arm proves nothing:
-both classes write fine between waves.
-
-Exit codes: 0 = ran (any verdicts); 3 = the instrument
-itself failed (the control arm could not run the canary).
-Stdlib only; paths derive from this file's location.
-"""
+"""Flap watcher: scripted origin-mimicry experiment for the write-denial flap. The flap denies writes by process class: agent-class processes (spawned by the agent runtime's tool layer) are denied during a wave; long-lived classes (this server) never are, and class follows the spawning origin. This watcher runs the flap canary (ops/flap/flap_canary.py) from two origins every cycle: control, a plain child of the server tree (expected never denied; if it ever denies, the class model is wrong); and cgroup, a child moved before it execs into the dedicated cgroup the pipeline registry's watch target names for this host (flap_cgroup_path, contract 01), the mimicked agent origin. A host with no registered flap target skips the cgroup arm cleanly.
+Each arm's verdict is appended to the experiment series (state/flap-watch-series.jsonl) and compared with the arm's last verdict in state/flap-watch.json. Silence while nothing changes (baseline adoption included); one printed report on any arm's transition, which the entry's report block routes.
+The experiment's pre-stated success criteria and the during-wave ground-truth protocol live in state/flap-probe-study/read-signal-hunt.md. Until a live wave tests it, a clear reading from the cgroup arm proves nothing: both classes write fine between waves.
+Exit codes: 0 = ran (any verdicts); 3 = the instrument itself failed (the control arm could not run the canary). Stdlib only; paths derive from this file's location."""
 import json
 import os
 import subprocess
@@ -77,10 +46,7 @@ SERIES = env.get("FLAP_WATCH_SERIES",
 ARMS_ROOT = env.get("FLAP_WATCH_ARMS",
                            os.path.join(paths.STATE_DIR, "flap-watch-arms"))
 def _load_bindings(pipeline_root):
-    """The registry bindings module, loaded by path — the
-    standing by-path load form: bindings.py is import-free
-    by design, so no package import (and no sys.path
-    insertion) is needed to read it."""
+    """The registry bindings module, loaded by path: bindings.py is import-free by design, so no package import (and no sys.path insertion) is needed to read it."""
     spec = _importlib_util.spec_from_file_location(
         "pipeline_registry_bindings",
         os.path.join(pipeline_root, "registry", "bindings.py"))
@@ -102,16 +68,8 @@ class _WatchTargetView:
 
 
 def _registered_watch_target(target_id):
-    """The watch-target row an id names in the pipeline
-    registry's live store, read directly under the
-    registry's fail-closed discipline: the store path is
-    the PIPELINE_REGISTRY_STORE override when set (a
-    relative value anchors at the registry package),
-    else <pipeline_root>/registry/var/registry.json,
-    the pipeline root derived from REPO. A missing or
-    malformed store, a watch_targets section of the
-    wrong type (store._clean treats it as empty), or an
-    unregistered id resolves to None."""
+    """The watch-target row an id names in the pipeline registry's live store, read directly under the registry's fail-closed discipline: the store path is the PIPELINE_REGISTRY_STORE override when set (a relative value anchors at the registry package), else <pipeline_root>/registry/var/registry.json, the pipeline root derived from REPO.
+    A missing or malformed store, a watch_targets section of the wrong type (store._clean treats it as empty), or an unregistered id resolves to None."""
     try:
         pipeline_root = os.path.dirname(REPO)
         store_path = env.get("PIPELINE_REGISTRY_STORE")
@@ -136,13 +94,8 @@ def _registered_watch_target(target_id):
 
 
 def _registered_cgroup():
-    """The flap cgroup path from the pipeline registry's
-    watch_targets section (contract 01): the watch target
-    named by WATCH_TARGET_ID, resolved through the registry
-    bindings loaded by path. An unset id, an absent
-    registry, or a target with no flap_cgroup_path resolves
-    to None — the cgroup arm skips cleanly on that host;
-    tracked code carries no default cgroup path."""
+    """The flap cgroup path from the pipeline registry's watch_targets section (contract 01): the watch target named by WATCH_TARGET_ID, resolved through the registry bindings loaded by path.
+    An unset id, an absent registry, or a target with no flap_cgroup_path resolves to None (the cgroup arm skips cleanly on that host); tracked code carries no default cgroup path."""
     target_id = env.get("WATCH_TARGET_ID") or ""
     if not target_id:
         return None

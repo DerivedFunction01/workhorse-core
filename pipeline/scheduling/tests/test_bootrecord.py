@@ -1,13 +1,6 @@
-"""The serve boot record (server/bootrecord.py): one
-appended record per serve startup in the scheduler's
-state home, the previous boot's record left intact, and
-the ready stamp carrying the startup latency. The
-specimens pin the outage cure's evidence form: after a
-serve death, the record set itself must say when each
-boot started, from what code, and whether it became
-ready — no journal, no live process to interrogate.
-All stamps are injected; nothing here reads the live
-machine, a live home, or a live repo."""
+"""The serve boot record (server/bootrecord.py): one appended record per serve startup in the scheduler's state home, the previous boot's record left intact, and the ready stamp carrying the startup latency.
+The specimens pin the outage cure's evidence form: after a serve death, the record set itself must say when each boot started, from what code, and whether it became ready, with no journal or live process to interrogate.
+All stamps are injected; nothing here reads the live machine, a live home, or a live repo."""
 import json
 import os
 import unittest
@@ -94,10 +87,8 @@ class BootRecordCase(unittest.TestCase):
         self.assertEqual(self.read_file(), before)
 
     def test_an_unready_record_stays_unready(self):
-        """A boot that died before health-ready is legible
-        as exactly that: started_at stands, the ready
-        fields stay None, and the next boot's record does
-        not repair it."""
+        """A boot that died before health-ready is legible as exactly that: started_at stands, the ready
+        fields stay None, and the next boot's record does not repair it."""
         self.open_boot("inst-1")
         self.open_boot("inst-2")
         boots = self.read_file()["boots"]

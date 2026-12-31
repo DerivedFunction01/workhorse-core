@@ -1,16 +1,6 @@
-"""Pins for bin/venue-cli-guard, the scripted venue CLI
-guard leg: a faked venue tree (a fake funnel in the real
-funnel's resolution form, a fake route-check), a faked
-home, and command seams for every fetched restore
-command, so no specimen touches the network or the real
-per-user tree. The pins: the unconfigured no-op, the
-healthy plant recording ok with no restore command run,
-the missing plant restored in the runbook's order with
-the shim removed and no ping, a restore step's failure
-planting the one coalesced ping at exit 1, and the
-stands-but-does-not-answer plant uninstalled before its
-reinstall.
-"""
+"""Pins for bin/venue-cli-guard, the scripted venue CLI guard leg: a faked venue tree (a fake funnel in the real funnel's resolution form, a fake route-check), a faked home, and command seams for every fetched restore command, so no specimen touches the network or the real per-user tree.
+The pins: the unconfigured no-op, the healthy plant recording ok with no restore command run, the missing plant restored in the runbook's order with the shim removed and no ping, a restore step's failure planting the one coalesced ping at exit 1,
+and the stands-but-does-not-answer plant uninstalled before its reinstall."""
 
 import importlib.util
 import json
@@ -75,11 +65,8 @@ class VenueCliGuardCase(unittest.TestCase):
         self._old_env = dict(os.environ)
         self.calls = self.tmp / "calls.txt"
 
-        # The fakes every specimen shares: a good colab
-        # (answers the version subcommand, logging its
-        # argv to the probe log), a bad colab (stands
-        # but never answers), and a fake uv that logs
-        # its argv and answers tool list from the env.
+        # The fakes every specimen shares: a good colab (answers the version subcommand, logging its argv to the probe log), a bad colab (stands but never answers),
+        # and a fake uv that logs its argv and answers tool list from the env.
         self.probe_calls = self.tmp / "probe-calls.txt"
         self.good_colab = script(
             self.tmp / "good-colab",
@@ -151,11 +138,8 @@ class VenueCliGuardCase(unittest.TestCase):
         return venue
 
     def seams(self, download_rc=0):
-        """The restore's three command seams, as shell
-        strings over helper scripts: the installer lands
-        the fake uv, the download marks its wheelhouse,
-        the install plants a good venv binary plus the
-        shim the guard must delete."""
+        """The restore's three command seams, as shell strings over helper scripts: the installer lands the fake uv, the download marks its wheelhouse,
+        the install plants a good venv binary plus the shim the guard must delete."""
         installer = script(
             self.tmp / "install-uv.sh",
             [
@@ -256,16 +240,12 @@ class VenueCliGuardCase(unittest.TestCase):
         record = self.record()
         self.assertEqual(record["outcome"], "ok")
         self.assertTrue(record["probe"]["answers"])
-        # The probe spoke the CLI's actual version
-        # face: the subcommand, never the --version
-        # flag the real CLI rejects with exit 2 — a
-        # probe in the flag form fails every verify
-        # against a healthy plant.
+        # The probe spoke the CLI's actual version face: the subcommand, never the --version flag the real CLI rejects with exit 2;
+        # a probe in the flag form fails every verify against a healthy plant.
         self.assertEqual(
             self.probe_calls.read_text().splitlines(), ["version"])
-        # No restore command ran: the uv fake never
-        # logged, no seam fired, route-check is a
-        # verify-only act and the healthy path skips it.
+        # No restore command ran: the uv fake never logged, no seam fired, route-check is a verify-only act
+        # and the healthy path skips it.
         self.assertEqual(self.call_lines(), [])
         self.assertFalse((self.outbox_dir / "outbox.json").exists())
 
@@ -298,8 +278,7 @@ class VenueCliGuardCase(unittest.TestCase):
             )
         ]
         self.assertEqual(order, sorted(order))
-        # The shim the install recreated is deleted, the
-        # wheelhouse is cleaned, the venv binary stands,
+        # The shim the install recreated is deleted, the wheelhouse is cleaned, the venv binary stands,
         # and no ping was planted.
         self.assertFalse((self.home / ".local" / "bin" / "colab").exists())
         self.assertFalse((self.state_dir / "wheelhouse").exists())
@@ -357,13 +336,8 @@ class VenueCliGuardCase(unittest.TestCase):
         self.assertLess(uninstall_at, install_at)
 
     def test_restore_verify_prices_sessions_not_ledgers(self):
-        # The lease ledgers stand beside a real session
-        # lease that sorts after them: the verify must
-        # price the session, never a ledger (the handover
-        # specimen — lease-handover.json sorted first,
-        # its session long expired, and the verify
-        # false-failed every restore while the plant
-        # stood restored).
+        # The lease ledgers stand beside a real session lease that sorts after them: the verify must price the session, never a ledger (the handover specimen: lease-handover.json sorted first, its session long expired,
+        # and the verify false-failed every restore while the plant stood restored).
         (self.venue / "var" / "lease-fake-session.json").unlink()
         for name in (
             "lease-handover.json",

@@ -1,24 +1,5 @@
-"""Commission 13: the release store has exactly one live home.
-
-Proves the home-split cure: the two historical callers —
-a backfill run with `var/release-state/` as home, a later
-append run with the default — can no longer diverge. The
-default construction records into the canonical home; an
-explicit non-canonical home under the live posture (the
-repo root as workspace root) raises at construction and
-founds nothing, so a `record` or `drift_check` under it
-can never be served.
-
-Scratch discipline: the default-construction case re-points
-the paths derivation (`releases._paths.STATE_DIR`) at a
-scratch copy of the package state layout, so the record
-lands in the scratch canonical file, never the live ledger.
-The scratch tree must sit under the workspace root (a temp
-dir inside the package, removed on teardown) because the
-unified writer refuses paths outside it — the same reason
-both historical homes were in-tree. The existing fixture
-suite (test_releases.py) is untouched: its scratch-root
-construction is the fixture posture the guard preserves.
+"""Commission 13: the release store has exactly one live home. Proves the home-split cure: the two historical callers (a backfill run with `var/release-state/` as home, a later append run with the default) can no longer diverge; the default construction records into the canonical home, and an explicit non-canonical home under the live posture (the repo root as workspace root) raises at construction and founds nothing, so a `record` or `drift_check` under it can never be served.
+Scratch discipline: the default-construction case re-points the paths derivation (`releases._paths.STATE_DIR`) at a scratch copy of the package state layout, so the record lands in the scratch canonical file, never the live ledger. The scratch tree must sit under the workspace root (a temp dir inside the package, removed on teardown) because the unified writer refuses paths outside it, the same reason both historical homes were in-tree. The existing fixture suite (test_releases.py) is untouched: its scratch-root construction is the fixture posture the guard preserves.
 """
 
 import os

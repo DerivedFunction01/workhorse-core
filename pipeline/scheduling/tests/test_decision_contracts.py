@@ -1,14 +1,6 @@
-"""Pins for the decision-class record contracts
-(stall-cure Step 11, Step 2): the two shapes the
-decision-actuate leg is built over, proven against
-the real substrates in scratch state — a decision
-instance planted through the dispatch Outbox reads
-back whole with its class, deadline, subject, and
-default payload intact, and a journal entry written
-through the platform's unified writer round-trips
-in shape. Fabricated instances only — fictional
-subjects, no live store reads or writes.
-"""
+"""Pins for the decision-class record contracts (stall-cure Step 11, Step 2): the two shapes the decision-actuate leg is built over, proven against the real substrates in scratch state.
+A decision instance planted through the dispatch Outbox reads back whole with its class, deadline, subject, and default payload intact, and a journal entry written through the platform's unified writer round-trips in shape.
+Fabricated instances only: fictional subjects, no live store reads or writes."""
 
 import importlib.util
 import json
@@ -75,8 +67,7 @@ class DecisionInstanceContract(unittest.TestCase):
         )
         self.assertTrue(created)
         self.assertEqual(ping["state"], "pending")
-        # A fresh Outbox over the same state dir — the
-        # read the leg performs — sees the instance
+        # A fresh Outbox over the same state dir, the read the leg performs, sees the instance
         # with its detail intact.
         fresh = Outbox(str(self.state_dir), Ledger(str(self.state_dir)))
         standing = fresh.get(ping["id"])

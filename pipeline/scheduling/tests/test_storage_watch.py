@@ -1,11 +1,6 @@
 """Storage watch: threshold levels and the crossing discipline.
-
-The episode discipline is the vm-restart-detector's: baseline
-adoption is silent, a crossing reports exactly once, a continuing
-episode stays silent, de-escalation is silent, and recovery
-re-arms. disk_usage is faked per path; the store list is forced
-empty so no du runs.
-"""
+The episode discipline is the vm-restart-detector's: baseline adoption is silent, a crossing reports exactly once, a continuing episode stays silent, de-escalation is silent, and recovery re-arms.
+disk_usage is faked per path; the store list is forced empty so no du runs."""
 
 import importlib.util
 import io
@@ -124,9 +119,8 @@ if __name__ == "__main__":
 
 
 class RegisterCase(unittest.TestCase):
-    """The register leg: re-measure every run, a row grown
-    past the bound reports as an owning-thread defect, and
-    the new figure is written back in the same run."""
+    """The register leg: re-measure every run, a row grown past the bound reports as an owning-thread defect,
+    and the new figure is written back in the same run."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir()
@@ -183,8 +177,7 @@ class RegisterCase(unittest.TestCase):
 
 
 class TrashCase(unittest.TestCase):
-    """The trash leg: below the low tier, the contents of
-    entries older than 7 days are purged; the entry shell
+    """The trash leg: below the low tier, the contents of entries older than 7 days are purged; the entry shell
     and its .trashinfo stay; fresh entries are untouched."""
 
     def setUp(self):

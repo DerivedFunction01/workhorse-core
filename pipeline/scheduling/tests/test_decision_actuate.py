@@ -1,13 +1,6 @@
-"""Pins for bin/decision-actuate, the scripted
-decision-class actuation leg: fabricated registry
-rows and fabricated instances only — each of the six
-classes defaulting at its deadline in live mode (the
-two mechanical verbs in-process, the four agent-act
-verbs routed to the owning thread), a vetoed instance
-left undecided with no journal entry, an unexpired
-instance untouched, and shadow mode issuing nothing
-while recording each would-actuate.
-"""
+"""Pins for bin/decision-actuate, the scripted decision-class actuation leg: fabricated registry rows and fabricated instances only.
+Each of the six classes defaults at its deadline in live mode (the two mechanical verbs in-process, the four agent-act verbs routed to the owning thread), a vetoed instance is left undecided with no journal entry, an unexpired instance is untouched,
+and shadow mode issues nothing while recording each would-actuate."""
 
 import importlib.util
 import json
@@ -362,9 +355,8 @@ class DecisionActuateCase(unittest.TestCase):
             )
 
     def test_missing_registry_config_is_inert_not_a_defect(self):
-        # No decision-class rows declared: every
-        # instance stands with no class row and nothing
-        # actuates — the machinery is inert, exit 0.
+        # No decision-class rows declared: every instance stands with no class row and nothing
+        # actuates: the machinery is inert, exit 0.
         write(
             self.tmp / "supervision-registry.json",
             json.dumps({"declarations": []}),

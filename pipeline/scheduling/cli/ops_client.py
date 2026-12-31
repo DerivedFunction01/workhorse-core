@@ -1,29 +1,6 @@
-"""The /ops client core shared by every command that rides
-the server endpoint (adopt, write, patch, exec,
-connector-token): caller resolution, token resolution, the
-POST, the report, and the unified-argv parse seam every
-ops verb's declaration rides. Exit 4 means no
-CONFIRMED performance, in two named faces: the server was
-unreachable before the request was sent (connection
-refused or unresolvable — nothing was performed), or the
-request was sent but its response was lost (a timeout, a
-reset, a truncated body — the outcome is UNKNOWN and the
-op may have performed; verify before repeating). The
-earlier form collapsed both into "nothing was performed",
-which was unsound for the second face: callers repeated
-work that had in fact run. The client never
-falls back to a direct write in either face.
-
-Authentication (§10.1; contract 04): /ops rides the /tools
-token model. The raw token lives client-side only, in the
-ops token home — one untracked file per caller,
-`<caller>.token` in the token directory (default:
-`cli.paths.OPS_TOKEN_DIR`; the SCHED_OPS_TOKEN_DIR env var
-re-points it for staged installs and tests). Resolution is
-per caller name: a token file present for the acting caller
-is presented as a bearer token; none present means the call
-goes out unauthenticated and the server refuses it — the
-client never invents an identity."""
+"""The /ops client core shared by every command riding the server endpoint (adopt, write, patch, exec, connector-token): caller and token resolution, the POST, the report, and the unified-argv parse seam.
+Exit 4 means no CONFIRMED performance, in two faces: server unreachable before the request was sent (refused or unresolvable, nothing performed), or request sent but response lost (timeout, reset, truncated body; outcome UNKNOWN, the op may have performed, verify before repeating). The client never falls back to a direct write in either face.
+Authentication (§10.1; contract 04): /ops rides the /tools token model. The raw token lives client-side only, in the ops token home: one untracked `<caller>.token` file per caller in the token directory (default cli.paths.OPS_TOKEN_DIR; SCHED_OPS_TOKEN_DIR re-points it). A token file for the acting caller is presented as a bearer token; none present means the call goes out unauthenticated and the server refuses it. The client never invents an identity."""
 import importlib.util
 import json
 import os
@@ -44,9 +21,7 @@ _argv_module = None
 
 
 def load_argv():
-    """The platform unified argv module (the contract
-    home), loaded by path — the writer seam's form —
-    and cached for the process."""
+    """The platform unified argv module (the contract home), loaded by path and cached for the process."""
     global _argv_module
     if _argv_module is None:
         spec = importlib.util.spec_from_file_location(
@@ -66,11 +41,7 @@ CALLER_FLAG = {"takes_value": True,
 
 
 def parse_decl(decl, argv):
-    """Parse argv against a verb's unified declaration:
-    (result, None) on a real parse; (None, exit_code)
-    when the invocation settles at the parse layer — the
-    generated help printed (0) or the refusal printed
-    with the generated usage (2)."""
+    """Parse argv against a verb's unified declaration: (result, None) on a real parse; (None, exit_code) when the invocation settles at the parse layer, generated help printed (0) or refusal printed with generated usage (2)."""
     uargv = load_argv()
     try:
         result = uargv.parse(decl, list(argv))
@@ -102,10 +73,7 @@ def token_file_path(caller, env=None):
 
 
 def resolve_ops_token(caller, env=None):
-    """The acting caller's raw token, or None. The token file
-    holds the token as its only content (one trailing newline
-    tolerated); a missing, unreadable, or empty file resolves
-    to None."""
+    """The acting caller's raw token, or None. The token file holds the token as its only content (one trailing newline tolerated); a missing, unreadable, or empty file resolves to None."""
     try:
         with open(token_file_path(caller, env), encoding="utf-8") as fh:
             token = fh.read().strip()
@@ -115,14 +83,7 @@ def resolve_ops_token(caller, env=None):
 
 
 def store_ops_token(caller, token, env=None):
-    """Write the acting caller's token file (0600, created in
-    the token home) through the platform writer's staged
-    protocol — a denied or torn write leaves the standing
-    token byte-identical, where the direct truncate-write
-    this replaced destroyed it (the mint failure the writer
-    census named). The delivery half of a mint:
-    the token prints once at mint and is saved here by its
-    receiver."""
+    """Write the acting caller's token file (0600, in the token home) through the platform writer's staged protocol; a denied or torn write leaves the standing token byte-identical. The delivery half of a mint: the token prints once at mint and is saved here by its receiver."""
     path = token_file_path(caller, env)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     spec = importlib.util.spec_from_file_location(
@@ -139,23 +100,14 @@ UNKNOWN = "unknown"
 
 
 def _pre_send(reason) -> bool:
-    """True when a transport failure provably happened
-    before the request was sent: the connection was
-    refused, or the host name did not resolve. Every other
-    failure (a timeout at any stage, a reset, a dropped
-    connection) may postdate the send."""
+    """True when a transport failure provably happened before the request was sent: connection refused, or host name did not resolve. Every other failure (timeout, reset, dropped connection) may postdate the send."""
     import socket
 
     return isinstance(reason, (ConnectionRefusedError, socket.gaierror))
 
 
 def _ops_post(req, http_timeout):
-    """POST one op to the server. Returns the payload dict
-    when the server answered (any HTTP status); UNREACHABLE
-    when the request provably never left (refused or
-    unresolvable — nothing was performed); UNKNOWN when
-    the request was sent but the response was lost (the
-    outcome is unknown — the op may have performed)."""
+    """POST one op to the server. Returns the payload dict when the server answered (any HTTP status); UNREACHABLE when the request provably never left (refused or unresolvable, nothing performed); UNKNOWN when it was sent but the response was lost (the op may have performed)."""
     import urllib.error
     import urllib.request
 

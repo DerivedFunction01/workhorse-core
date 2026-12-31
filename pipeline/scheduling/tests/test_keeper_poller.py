@@ -1,18 +1,6 @@
-"""Suite coverage for the example keeper poller's wake
-half port (ops/server-care/keeper_poller.sh): the port
-it dials for /pings/wakeable is the scheduler's own
-resolved port (SCHEDULER_PORT override, then the live
-config's port), never a standing literal, and an
-unresolvable port refuses named before the watchdog
-ladder is even delegated to.
-
-The poller runs against a fixture root (its own copy,
-paths.sh, the argv adapter, a stub watchdog that only
-marks its invocation) and a stub HTTP server on a
-fictional loopback port that records the request path
-— the recorded path on the recorded port is the
-assertion.
-"""
+"""Suite coverage for the example keeper poller's wake half port (ops/server-care/keeper_poller.sh): the port it dials for /pings/wakeable is the scheduler's own resolved port (SCHEDULER_PORT override, then the live config's port), never a standing literal, and an unresolvable port refuses named before the watchdog ladder is even delegated to.
+The poller runs against a fixture root (its own copy, paths.sh, the argv adapter, a stub watchdog that only marks its invocation) and a stub HTTP server on a fictional loopback port that records the request path.
+The recorded path on the recorded port is the assertion."""
 import os
 import shutil
 import subprocess

@@ -1,14 +1,7 @@
 #!/usr/bin/env python3
-"""Proof run for one registry entry, in whatever context invokes
-this script (Step 5 runs it under a transient systemd unit with
-the server service's own WorkingDirectory and Environment, so a
-pass here is a pass in the server's real context — an agent-shell
-success proves nothing).
-
+"""Proof run for one registry entry, in whatever context invokes this script (Step 5 runs it under a transient systemd unit with the server service's own WorkingDirectory and Environment, so a pass here is a pass in the server's real context; an agent-shell success proves nothing).
 Usage: proof_run.py <job-id>
-Writes state/proof-<job-id>.txt and exits with the run's status
-mapped to 0 (ok) / 1 (anything else).
-"""
+Writes state/proof-<job-id>.txt and exits with the run's status mapped to 0 (ok) / 1 (anything else)."""
 import os
 import sys
 from datetime import datetime, timezone
@@ -33,14 +26,8 @@ ROOT = paths.REPO_ROOT
 
 
 def anchors():
-    """The anchors the proof load expands entries with: REPO at
-    the scheduling root (the established cross-package form)
-    and WS at the real workspace root, derived the way the
-    server derives it — ops/paths' mega-repo walk, with the
-    SCHEDULER_WORKSPACE override. derive_anchors' own default
-    would put WS at dirname(ROOT), the pipeline dir, and every
-    ${WS}-anchored entry's argv would resolve one level too
-    deep."""
+    """The anchors the proof load expands entries with: REPO at the scheduling root and WS at the real workspace root, derived the way the server derives it (ops/paths' mega-repo walk, with the SCHEDULER_WORKSPACE override).
+    derive_anchors' own default would put WS at dirname(ROOT), the pipeline dir, and every ${WS}-anchored entry's argv would resolve one level too deep."""
     return registry.derive_anchors(ROOT, workspace_root=paths.WORKSPACE_ROOT)
 
 

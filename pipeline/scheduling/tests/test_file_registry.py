@@ -277,12 +277,8 @@ class RunCase(Base):
 
 
 class StagedWriteCase(Base):
-    """The staged write delegates to the platform writer
-    (contract 15) via the paths spine; standalone, the same
-    protocol runs inline. Behavior pinned on both paths:
-    exact bytes, the standing file's mode carried, parent
-    dirs created, and a failed write leaves the original
-    byte-identical with no staging litter."""
+    """The staged write delegates to the platform writer (contract 15) via the paths spine; standalone, the same protocol runs inline.
+    Behavior pinned on both paths: exact bytes, the standing file's mode carried, parent dirs created, and a failed write leaves the original byte-identical with no staging litter."""
 
     def test_writer_is_reachable_in_tree(self):
         self.assertIsNotNone(reg._load_writer())

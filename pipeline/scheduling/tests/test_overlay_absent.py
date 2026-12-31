@@ -1,12 +1,6 @@
-"""The overlay-absent body state: validate() serves two
-contexts. A clean checkout carries no bodies/ directory at
-all (the live overlay is gitignored working state), so a
-body reference into the absent overlay is a named, countable
-state — the entry validates, the reference is recorded on
-it, and the validate/census verbs report it. A body missing
-from a present overlay is a defect and fails, and the
-server's load context (require_bodies=True) fails on a
-missing body however the overlay stands."""
+"""The overlay-absent body state: validate() serves two contexts. A clean checkout carries no bodies/ directory at all (the live overlay is gitignored working state), so a body reference into the absent overlay is a named, countable state: the entry validates, the reference is recorded on it, and the validate/census verbs report it.
+A body missing from a present overlay is a defect and fails.
+The server's load context (require_bodies=True) fails on a missing body however the overlay stands."""
 import contextlib
 import io
 import os
@@ -75,9 +69,8 @@ class OverlayAbsentLoadCase(unittest.TestCase):
         self.assertTrue(all("does not exist" in e for e in errors), errors)
 
     def test_missing_body_in_present_overlay_still_fails(self):
-        # The overlay stands (an empty bodies/ dir) but the
-        # referenced files are not in it: the live defect,
-        # invalid under the default context too.
+        # The overlay stands (an empty bodies/ dir) but the referenced files are not in it:
+        # the live defect, invalid under the default context too.
         os.makedirs(os.path.join(self.tmp, "bodies"))
         write_entry(self.tmp, "job-b", agent_yaml("job-b"))
         write_entry(self.tmp, "job-a", self._scripted_with_escalation())

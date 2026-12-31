@@ -1,19 +1,5 @@
-"""Pins for the /ops client's transient retry
-(pipeline/platform/ops_client.py): a provably unsent
-request is retried on the bounded ladder by every perform;
-a lost response is retried only inside staged_write, whose
-op is a full replace of identical bytes verified on the
-result; a well-formed server answer — success or refusal —
-is never retried.
-
-The seam stubbed here is the client's own post(): the
-retry policy lives above it, so a scripted sequence of
-post faces pins the policy exactly (attempt counts
-included) without a server. The classification of raw
-bodies (empty or garbled → the lost face) is pinned at
-post() itself against a stubbed urlopen. Backoff is
-zeroed throughout: the ladder's shape is the constants',
-the counts are what's pinned.
+"""Pins for the /ops client's transient retry (pipeline/platform/ops_client.py): a provably unsent request is retried on the bounded ladder by every perform; a lost response is retried only inside staged_write, whose op is a full replace of identical bytes verified on the result; a well-formed server answer, success or refusal, is never retried.
+The seam stubbed here is the client's own post(): the retry policy lives above it, so a scripted sequence of post faces pins the policy exactly (attempt counts included) without a server. The classification of raw bodies (empty or garbled means the lost face) is pinned at post() itself against a stubbed urlopen. Backoff is zeroed throughout: the ladder's shape is the constants', the counts are what's pinned.
 """
 
 import hashlib
@@ -40,9 +26,7 @@ WRITE_OK = {
 
 
 class ScriptedPost:
-    """A post() double answering a scripted face sequence
-    (the last face repeats if the script runs out) and
-    counting its calls."""
+    """A post() double answering a scripted face sequence (the last face repeats if the script runs out) and counting its calls."""
 
     def __init__(self, *faces):
         self.faces = list(faces)
@@ -149,9 +133,7 @@ class _FakeResponse:
 
 
 class PostClassificationTest(unittest.TestCase):
-    """The raw-body faces at post(): an empty or garbled
-    success body is the lost face (UNKNOWN) — never a
-    payload, never an exception escaping the client."""
+    """The raw-body faces at post(): an empty or garbled success body is the lost face (UNKNOWN), never a payload, never an exception escaping the client."""
 
     def post_with_body(self, body):
         def fake_urlopen(request, timeout=None):

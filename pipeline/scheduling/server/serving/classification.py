@@ -1,31 +1,9 @@
-"""The served classification axis (contract 09, as amended):
-every job view carries `audience`, and for
-built-ins `family` + `open_in`. The client renders the axis
-and never derives it, so it is served from here.
+"""The served classification axis (contract 09, as amended): every job view carries `audience`, and for built-ins `family` + `open_in`. The client renders the axis and never derives it, so it is served from here.
+Home decision (recorded in contract 09 pipeline-serving section): the axis is fleet taxonomy, ruled at the fleet level by the amendment; it is not per-entry authored data, so it does not ride the entry form (contract 14 carries no classification fields); it lives in this module as pipeline data beside the registry it classifies, and the API joins it onto the view.
+An id the table does not list falls back to operator / null / null, the fallback the contract's fleet table itself implies (an unclassified job is the operator's own until an amendment classifies it)."""
 
-Home decision (recorded in contract 09's pipeline-serving
-section): the axis is fleet taxonomy, ruled at the fleet
-level by the amendment — it is not per-entry authored data,
-so it does not ride the entry form (contract 14 carries no
-classification fields); it lives in this module as pipeline
-data beside the registry it classifies, and the API joins
-it onto the view. An id the table does not list falls back
-to operator / null / null — the fallback the contract's
-fleet table itself implies (an unclassified job is the
-operator's own until an amendment classifies it).
-"""
-
-# (audience, family, open_in) per entry id — the amendment's
-# fleet table, verbatim. Family built-ins name their owning
-# pipeline family and the shell surface their detail opens
-# in; direct built-ins and operator jobs carry both as None.
-# The table names system jobs only: instance jobs (the
-# overlay set) are never enumerated here — they classify
-# through the fallback. The lease core's generated
-# per-session liveness jobs (venue-liveness-<session>) are
-# machinery too, classified by their naming prefix, the
-# same form the entries catalog reads them by — never by
-# enumerating session names.
+# (audience, family, open_in) per entry id: the amendment fleet table, verbatim. Family built-ins name their owning pipeline family and the shell surface their detail opens in; direct built-ins and operator jobs carry both as None. The table names system jobs only: instance jobs (the overlay set) are never enumerated here, they classify through the fallback.
+# The lease core generated per-session liveness jobs (venue-liveness-<session>) are machinery too, classified by their naming prefix, the same form the entries catalog reads them by, never by enumerating session names.
 _VENUE_LIVENESS = ("builtin", "venue", "runner")
 
 _FLEET = {

@@ -1,84 +1,8 @@
 #!/usr/bin/env python3
-"""Publish prep — stage and verify the tree a publish
-builds from (contract 09 rebuild, design section 5 step 5).
-
-The prep stages a build tree in the repo's own shape
-(artifact/ + apps/ + kit/ under one root) from the current
-repo tree, and proves the staging discipline the step-3
-integration evidenced, before anything is synced to a
-mirror or published:
-
-- the client is ONE integrated build (owner ruling:
-  one app, one bundle, the four apps as views
-  of the one client): there are no per-app integration
-  builds and no frame documents to stage — the frame
-  shell's frames.ts and the apps' integration/embedded
-  entries it composed are gone. The staged client's shape
-  is asserted by running the client's own
-  parity-check.mjs over it (the shape's specification of
-  record, invoked — not re-derived here), plus the dist
-  hygiene assertions below.
-- materialized deps: each app's node_modules is a real
-  copy of the repo's install — never a symlink farm — with
-  the app-local react/react-dom copies REMOVED, so the one
-  React the artifact pins (19.2.5, at the tree root and in
-  the artifact's own install) is the only copy any importer
-  can resolve. A symlink farm silently shipped a second
-  React in step 3 (React #525); the produced bundle is
-  asserted to carry exactly one React version string.
-- react + katex resolvable from the kit tree's ancestor
-  chain: the tree root carries a small install (react,
-  react-dom, katex) that kit/ and the app graphs resolve
-  by walking up.
-- the composed client build runs from an empty
-  client/dist, through the repo build.mjs's own build —
-  build.mjs carries the SDK buildClient's Bun.build
-  call inline (its own mirror, in the canonical
-  single-bundle form — the splitting: true delta is
-  retired: the platform's CVM publish stage
-  accepts exactly one JS bundle), so the prep's local
-  build is build.mjs itself with only its driver guard
-  (the check reserving builds to the artifact tools)
-  neutralized, mechanically transformed — if
-  build.mjs's shape moves, the transform's anchors
-  fail and the prep stops rather than building wrong.
-- the staged server keeps its tracked .generated (the
-  privileged contract): the build's actionFields macro
-  requires the server actions, whose @space/privileged
-  import resolves only through that contract (see
-  _ignore_artifact).
-- dist hygiene: the staged dist contains EXACTLY the
-  referenced set — the one entry document and its
-  canonical single bundle: the one JS bundle and the
-  stylesheet the document names (fonts ride inside the
-  stylesheet as data URIs) — and a same-bundle
-  assertion runs over the staged document: it names
-  the one bundle and the one stylesheet. (Step 3's run 3
-  drove a stale frame document against a fresh bundle;
-  the exactly-the-referenced-set half of this assertion
-  is that lesson mechanized.)
-- the vendored kit passes kit_drift.py's internal leg: a
-  drifted kit does not publish.
-- the staged artifact's package metadata is rewritten
-  to the published home's shape as the last staging
-  step (see home_shape): the home is flattened — kit/
-  inside the artifact root — so the kit spec the sync
-  consumes reads file:./kit there while the repo keeps
-  file:../kit, and the d3-dsv patch the platform's
-  closed-bundle build requires rides as repo source
-  (artifact/patches/, named in patchedDependencies)
-  with the lockfile's agreement asserted.
-
-The prep writes nothing to the repo and nothing to any
-mirror: its output is the staged tree plus a
-prep-report.json at the tree root naming every assertion's
-outcome. Sync (publish_sync.py) and the builder publish
-consume the verified tree's SOURCE; the local dist is the
-prep's proof, and the acceptance drive/serve run against
-this tree.
-
-Exit 0 = every assertion passes; 1 = a named assertion
-failed; 2 = usage error (missing tools, unstageable tree).
+"""Publish prep: stage and verify the tree a publish builds from (contract 09 rebuild, design section 5 step 5). The prep stages a build tree in the repo's own shape (artifact/ + apps/ + kit/ under one root) from the current repo tree, and proves the staging discipline the step-3 integration evidenced, before anything is synced to a mirror or published. The client is ONE integrated build (owner ruling: one app, one bundle, the four apps as views of the one client): there are no per-app integration builds and no frame documents to stage; the frame shell's frames.ts and the apps' integration/embedded entries it composed are gone. The staged client's shape is asserted by running the client's own parity-check.mjs over it (the shape's specification of record, invoked, not re-derived here), plus the dist hygiene assertions below.
+Materialized deps: each app's node_modules is a real copy of the repo's install, never a symlink farm, with the app-local react/react-dom copies REMOVED, so the one React the artifact pins (19.2.5, at the tree root and in the artifact's own install) is the only copy any importer can resolve; a symlink farm silently shipped a second React in step 3 (React #525), and the produced bundle is asserted to carry exactly one React version string. react + katex are resolvable from the kit tree's ancestor chain: the tree root carries a small install (react, react-dom, katex) that kit/ and the app graphs resolve by walking up.
+The composed client build runs from an empty client/dist, through the repo build.mjs's own build: build.mjs carries the SDK buildClient's Bun.build call inline (its own mirror, in the canonical single-bundle form; the splitting: true delta is retired, the platform's CVM publish stage accepts exactly one JS bundle), so the prep's local build is build.mjs itself with only its driver guard (the check reserving builds to the artifact tools) neutralized, mechanically transformed; if build.mjs's shape moves, the transform's anchors fail and the prep stops rather than building wrong. The staged server keeps its tracked .generated (the privileged contract): the build's actionFields macro requires the server actions, whose @space/privileged import resolves only through that contract (see _ignore_artifact). Dist hygiene: the staged dist contains EXACTLY the referenced set (the one entry document and its canonical single bundle: the one JS bundle and the stylesheet the document names, fonts riding inside the stylesheet as data URIs), and a same-bundle assertion runs over the staged document: it names the one bundle and the one stylesheet. The vendored kit passes kit_drift.py's internal leg: a drifted kit does not publish.
+The staged artifact's package metadata is rewritten to the published home's shape as the last staging step (see home_shape): the home is flattened (kit/ inside the artifact root), so the kit spec the sync consumes reads file:./kit there while the repo keeps file:../kit, and the d3-dsv patch the platform's closed-bundle build requires rides as repo source (artifact/patches/, named in patchedDependencies) with the lockfile's agreement asserted. The prep writes nothing to the repo and nothing to any mirror: its output is the staged tree plus a prep-report.json at the tree root naming every assertion's outcome. Sync (publish_sync.py) and the builder publish consume the verified tree's SOURCE; the local dist is the prep's proof, and the acceptance drive/serve run against this tree. Exit 0 = every assertion passes; 1 = a named assertion failed; 2 = usage error (missing tools, unstageable tree).
 """
 
 import hashlib
@@ -108,28 +32,8 @@ APPS = ["workbench", "scheduler", "runner"]
 REACT_PIN = "19.2.5"
 WRONG_REACTS = ["18.3.1", "19.3.1"]
 
-# The local-build transform's anchors on
-# artifact/client/build.mjs (applied in composed_build).
-# build.mjs once called the SDK's buildClient, which
-# refuses non-builder runs, so the prep substituted a
-# replica of its Bun.build call. build.mjs now carries
-# that call inline — its own mirror of buildClient,
-# parameter-for-parameter, in the canonical
-# single-bundle form — so there is no call left to
-# substitute: the local build is build.mjs itself with
-# its driver guard (the check reserving builds to the
-# artifact tools, the refusal's new home) neutralized.
-# A replica block would only drift from the file's own
-# call — the step-1/3 replica silently carried platform
-# version 25 after space.json had moved to 26, and
-# lacked splitting when the split landed. Each anchor
-# is counted exactly; a build.mjs whose shape has moved
-# fails the prep rather than staging a wrongly built
-# bundle. The splitting anchor is counted in reverse:
-# the retired delta must be ABSENT — a build.mjs that
-# splits again fails the prep here rather than at the
-# platform's CVM stage, which accepts exactly one JS
-# bundle.
+# The local-build transform's anchors on artifact/client/build.mjs (applied in composed_build). build.mjs now carries the SDK buildClient's Bun.build call inline, its own mirror of buildClient, parameter-for-parameter, in the canonical single-bundle form, so there is no call left to substitute: the local build is build.mjs itself with its driver guard (the check reserving builds to the artifact tools, the refusal's new home) neutralized. Each anchor is counted exactly; a build.mjs whose shape has moved fails the prep rather than staging a wrongly built bundle.
+# The splitting anchor is counted in reverse: the retired delta must be ABSENT; a build.mjs that splits again fails the prep here rather than at the platform's CVM stage, which accepts exactly one JS bundle.
 GUARD_SHAPE = re.compile(
     r'^if \(process\.env\.[A-Z][A-Z0-9_]* !== "1"\) \{$',
     re.M)
@@ -138,11 +42,7 @@ GUARD_SHAPE = re.compile(
 def _guard_anchor(source):
     """The driver guard's exact text, read from the
     build.mjs being prepped: the guard's env name is the
-    artifact platform's own contract and is homed in
-    build.mjs itself, so the prep derives the anchor
-    from that home rather than carrying the name. The
-    shape admits exactly one guard line; any other
-    count returns None and the prep refuses."""
+    artifact platform's own contract and is homed in build.mjs itself, so the prep derives the anchor from that home rather than carrying the name. The shape admits exactly one guard line; any other count returns None and the prep refuses."""
     found = GUARD_SHAPE.findall(source)
     return found[0] if len(found) == 1 else None
 BUILD_CALL_ANCHOR = "const result = await Bun.build({"
@@ -153,16 +53,8 @@ GUARD_NEUTRALIZED = (
     "(publish_prep.py); build.mjs itself is untouched")
 
 def _ignore_artifact(dirpath, names):
-    # server/.generated stages: its one tracked file is
-    # the privileged contract (@space/privileged, mapped
-    # by server/tsconfig.json's paths) that the server
-    # actions resolve through — and the composed client
-    # build's actionFields macro requires those actions,
-    # so a staging without the contract fails the build
-    # inside the macro (Bun reports the macro's
-    # resolution error as an AST coercion error at the
-    # macro call site). Every other .generated is
-    # builder output and stays excluded.
+    # server/.generated stages: its one tracked file is the privileged contract (@space/privileged, mapped by server/tsconfig.json's paths) that the server actions resolve through, and the composed client
+    # build's actionFields macro requires those actions, so a staging without the contract fails the build inside the macro (Bun reports the macro's resolution error as an AST coercion error at the macro call site). Every other .generated is builder output and stays excluded.
     stage_contract = os.path.normpath(dirpath).endswith(
         os.path.join("artifact", "server"))
     out = []
@@ -260,12 +152,7 @@ class Prep:
     def parity_check(self):
         """The integrated shape's specification of record is
         the client's own parity-check.mjs (dist = exactly
-        one HTML document, one JS bundle, one CSS file; no
-        frame-shell iframes or relay markers; one action
-        client; the four app ids + route roots in the
-        bundle). Run it over the staged client rather than
-        re-deriving its rules here, so the prep's shape
-        verdict can never drift from the client's."""
+        one HTML document, one JS bundle, one CSS file; no frame-shell iframes or relay markers; one action client; the four app ids + route roots in the bundle). Run it over the staged client rather than re-deriving its rules here, so the prep's shape verdict can never drift from the client's."""
         artifact = os.path.join(self.tree, "artifact")
         runner = shutil.which("node") or shutil.which("bun")
         if runner is None:
@@ -286,12 +173,7 @@ class Prep:
     def prune_react(self):
         """Remove the app-local react/react-dom copies from
         the staged app installs: the mirror's app installs
-        must arrive pruned (publish_sync.py verifies the
-        prune and refuses an app install carrying react),
-        so the one React the artifact pins is the only copy
-        any importer can resolve. What remains resolves
-        react by walking up to the tree root's pinned
-        install."""
+        must arrive pruned (publish_sync.py verifies the prune and refuses an app install carrying react), so the one React the artifact pins is the only copy any importer can resolve. What remains resolves react by walking up to the tree root's pinned install."""
         for app in APPS:
             nm = os.path.join(self.tree, "apps", app,
                               "frontend", "node_modules")
@@ -364,8 +246,7 @@ class Prep:
             return
         # The one document names the canonical single
         # bundle and its one stylesheet (parity-check.mjs
-        # proves the shape — exactly one JS bundle, no
-        # orphans, no second entry).
+        # proves the shape: exactly one JS bundle, no orphans, no second entry).
         text = open(os.path.join(dist, "index.html"),
                     encoding="utf-8").read()
         scripts = [os.path.basename(s) for s in
@@ -437,34 +318,9 @@ class Prep:
 
     # --------------------------------------------------------------
     def home_shape(self):
-        """Rewrite the staged artifact's package metadata
-        to the published home's shape — the last staging
-        step, after every build has run repo-shaped.
-
-        The staged tree builds repo-shaped: artifact/ and
-        kit/ are siblings, and the artifact's install
-        resolves the kit as file:../kit. The published
-        home is flattened — kit/ lives inside the artifact
-        root — so the metadata the sync consumes must read
-        file:./kit, and the lockfile must carry the same
-        move in both places bun records it: the workspace
-        spec verbatim (file:./kit) and the resolved
-        package key in bun's normalized form (file:kit).
-        Each rewrite asserts its expected occurrence
-        count, in the sync's idiom — a source that has
-        moved fails the prep rather than staging
-        unrewritten. The staged install stays usable
-        through its existing node_modules; only the
-        metadata text moves.
-
-        The d3-dsv patch the platform's closed-bundle
-        build requires (its row converter is a
-        new Function() the closed bundle rejects; the
-        patch is a semantics-identical closure) is repo
-        source — artifact/patches/, named by
-        package.json's patchedDependencies — and stages
-        like any other source; this step asserts it
-        arrived and that the lockfile records it."""
+        """Rewrite the staged artifact's package metadata to the published home's shape, the last staging step, after every build has run repo-shaped. The staged tree builds repo-shaped: artifact/ and kit/ are siblings, and the artifact's install resolves the kit as file:../kit. The published home is flattened (kit/ lives inside the artifact root), so the metadata the sync consumes must read file:./kit, and the lockfile must carry the same move in both places bun records it: the workspace spec verbatim (file:./kit) and the resolved package key in bun's normalized form (file:kit).
+        Each rewrite asserts its expected occurrence count, in the sync's idiom: a source that has moved fails the prep rather than staging unrewritten. The staged install stays usable through its existing node_modules; only the metadata text moves.
+        The d3-dsv patch the platform's closed-bundle build requires (its row converter is a new Function() the closed bundle rejects; the patch is a semantics-identical closure) is repo source (artifact/patches/, named by package.json's patchedDependencies) and stages like any other source; this step asserts it arrived and that the lockfile records it."""
         artifact = os.path.join(self.tree, "artifact")
         pkg_path = os.path.join(artifact, "package.json")
         lock_path = os.path.join(artifact, "bun.lock")
@@ -553,11 +409,9 @@ uargv = _load_argv()
 from types import SimpleNamespace  # noqa: E402
 
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): both value forms
-# are one flag, unknown flags and surplus positionals
-# refuse at exit 2, and help is generated from this
-# declaration.
+# The declared surface, parsed by the unified argv module
+# (pipeline/platform/argv.py): both value forms are one flag, unknown
+# flags and surplus positionals refuse at exit 2, and help is generated from this declaration.
 DECL = {
     "name": "publish-prep",
     "flags": {

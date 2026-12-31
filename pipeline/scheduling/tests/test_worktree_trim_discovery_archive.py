@@ -1,7 +1,5 @@
-"""Discovery trim pins, split from
-test_worktree_trim_discovery.py at the line cap: the
-archive-set adoption forms and the path-origin
-population, over the same DiscoveryFixture."""
+"""Discovery trim pins, split from test_worktree_trim_discovery.py at the line cap: the archive-set adoption forms and the path-origin population,
+over the same DiscoveryFixture."""
 
 import unittest
 from datetime import datetime
@@ -30,16 +28,8 @@ class TestArchiveSetForm(DiscoveryFixture):
             extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "1"})
 
     def test_two_passes_row_their_own_bundle_files(self):
-        # The standing archive is a set of per-pass
-        # bundle files, never a re-packed union: a
-        # second pass rows its branch against its own
-        # new file, the first pass's file stands
-        # byte-identical, and each tip restores from
-        # the file its row names. Each pass's subject is
-        # a landing-verified branch (a landed tree's
-        # branch, taken through its disposition) — the
-        # pre-cure fixture's unlanded singles are no
-        # longer cap material.
+        # The standing archive is a set of per-pass bundle files, never a re-packed union: a second pass rows its branch against its own new file, the first pass's file stands byte-identical, and each tip restores from the file its row names.
+        # Each pass's subject is a landing-verified branch (a landed tree's branch, taken through its disposition); the pre-cure fixture's unlanded singles are no longer cap material.
         self.add_landed_tree("repo-a-bone-wt", "b-one",
                              [("one.txt", "1\n")], NOW - 9000)
         tip1 = _git(self.main, "rev-parse", "b-one",
@@ -81,13 +71,8 @@ class TestArchiveSetForm(DiscoveryFixture):
                      env=self.env).stdout.strip(), tip)
 
     def test_failed_union_residue_is_adopted(self):
-        # Residue of the earlier union form: a ref
-        # standing in refs/archive-cap whose branch is
-        # long deleted, covered by a leftover staged
-        # bundle no manifest rows. The next pass rows it
-        # against the renamed bundle file, clears the
-        # namespace ref, and the tip restores from the
-        # adopted file.
+        # Residue of the earlier union form: a ref standing in refs/archive-cap whose branch is long deleted, covered by a leftover staged bundle no manifest rows.
+        # The next pass rows it against the renamed bundle file, clears the namespace ref, and the tip restores from the adopted file.
         self.add_branch(self.main, "b-legacy", NOW - 9000)
         tip = _git(self.main, "rev-parse", "b-legacy",
                    env=self.env).stdout.strip()
@@ -134,11 +119,8 @@ class TestArchiveSetForm(DiscoveryFixture):
                  env=self.env).stdout.strip(), tip)
 
     def test_uncovered_namespace_ref_adopted_per_ref(self):
-        # A namespace ref no file covers is adopted
-        # into a bundle built for it alone: rowed
-        # against that file, the ref deleted, and the
-        # tip restorable from the named file. There is
-        # no namespace disposition to fall back to.
+        # A namespace ref no file covers is adopted into a bundle built for it alone: rowed against that file, the ref deleted, and the tip restorable from the named file.
+        # There is no namespace disposition to fall back to.
         self.add_branch(self.main, "b-solo", NOW - 9000)
         tip = _git(self.main, "rev-parse", "b-solo",
                    env=self.env).stdout.strip()
@@ -167,9 +149,7 @@ class TestArchiveSetForm(DiscoveryFixture):
                  env=self.env).stdout.strip(), tip)
 
     def test_stage_namespace_ref_is_adopted(self):
-        # A ref standing in the staging namespace —
-        # a staged pass whose cleanup never ran — is
-        # adopted under its branch name and cleared,
+        # A ref standing in the staging namespace, a staged pass whose cleanup never ran, is adopted under its branch name and cleared,
         # in the same cure as the archive namespace.
         self.add_branch(self.main, "b-stage", NOW - 9000)
         tip = _git(self.main, "rev-parse", "b-stage",
@@ -199,11 +179,8 @@ class TestArchiveSetForm(DiscoveryFixture):
                  env=self.env).stdout.strip(), tip)
 
     def test_namespace_row_is_replaced_by_a_file_row(self):
-        # A standing manifest row that names no file
-        # (the struck namespace disposition) is
-        # superseded by the adoption row in the same
-        # rewrite: exactly one row for the branch,
-        # naming a bundle file that stands.
+        # A standing manifest row that names no file (the struck namespace disposition) is superseded by the adoption row in the same rewrite:
+        # exactly one row for the branch, naming a bundle file that stands.
         self.add_branch(self.main, "b-row", NOW - 9000)
         tip = _git(self.main, "rev-parse", "b-row",
                    env=self.env).stdout.strip()
@@ -229,12 +206,8 @@ class TestArchiveSetForm(DiscoveryFixture):
         self.assertTrue((capdir / rows[0][4]).exists())
 
     def test_at_cap_residue_is_adopted(self):
-        # Residue is a pass trigger in its own right:
-        # a repo AT cap (no excess, no other act)
-        # still runs the adoption for the store that
-        # carries namespace residue — refs in both
-        # namespaces are rowed against built bundles
-        # and cleared in the same pass.
+        # Residue is a pass trigger in its own right: a repo AT cap (no excess, no other act) still runs the adoption for the store that carries namespace residue;
+        # refs in both namespaces are rowed against built bundles and cleared in the same pass.
         self.add_branch(self.main, "b-keep", NOW - 9000)
         self.add_branch(self.main, "b-res", NOW - 9000)
         tip = _git(self.main, "rev-parse", "b-res",
@@ -265,13 +238,8 @@ class TestArchiveSetForm(DiscoveryFixture):
                             "namespace")
 
     def test_at_cap_unbuildable_residue_is_repaired_away(self):
-        # An at-cap repo whose residue cannot be
-        # built because the object store itself lost
-        # the closure is repaired in-pass: the
-        # residue records BRANCH-CAP-UNBUILDABLE,
-        # its ref is cleared, and the pass verifies
-        # ok — there is no failure verdict for the
-        # trimmer to carry.
+        # An at-cap repo whose residue cannot be built because the object store itself lost the closure is repaired in-pass: the residue records BRANCH-CAP-UNBUILDABLE, its ref is cleared,
+        # and the pass verifies ok; there is no failure verdict for the trimmer to carry.
         _git(self.main, "checkout", "-b", "b-ruin",
              env=self.env)
         (self.main / "ruin.txt").write_text(
@@ -305,22 +273,8 @@ class TestArchiveSetForm(DiscoveryFixture):
         self.assertNotIn("b-ruin", refs)
 
     def test_adoption_of_damaged_residue_is_repaired_away(self):
-        # An adoption bundle that cannot be built
-        # because the ref's delta object is damaged
-        # is repaired in-pass, never a pass failure:
-        # BRANCH-CAP-UNBUILDABLE names the residue,
-        # its ref is cleared and no manifest row
-        # names it, and the pass's own excess branch
-        # is not deleted. The group still ends over
-        # its branch cap (the unlanded survivor
-        # against a cap of 1), which the owner's
-        # over-cap ruling reads as an over-cap verdict, not
-        # an ok: the adoption is the repair, the
-        # overage is the standing defect.
-        # b-doomed's file content is unique to its
-        # commit: the fixture's shared "x\n" blob also
-        # stands in origin's history, and the pass's
-        # origin fetch would heal its deletion.
+        # An adoption bundle that cannot be built because the ref's delta object is damaged is repaired in-pass, never a pass failure: BRANCH-CAP-UNBUILDABLE names the residue, its ref is cleared and no manifest row names it, and the pass's own excess branch is not deleted. The group still ends over its branch cap (the unlanded survivor against a cap of 1), which the owner's over-cap ruling reads as an over-cap verdict, not an ok: the adoption is the repair, the overage is the standing defect.
+        # b-doomed's file content is unique to its commit: the fixture's shared "x\n" blob also stands in origin's history, and the pass's origin fetch would heal its deletion.
         _git(self.main, "checkout", "-b", "b-doomed",
              env=self.env)
         (self.main / "doomed.txt").write_text(
@@ -359,12 +313,8 @@ class TestArchiveSetForm(DiscoveryFixture):
 
 class TestPathOriginPopulation(DiscoveryFixture):
     def test_nonbare_path_origin_counts_tracking_refs_only(self):
-        # A clone whose origin is a non-bare working repo:
-        # the source's heads are the source's own local
-        # population, counted in its group. The clone's
-        # group counts its tracking refs as its origin
-        # population, the origin scope does not run
-        # through the path, and no act reaches the source.
+        # A clone whose origin is a non-bare working repo: the source's heads are the source's own local population, counted in its group.
+        # The clone's group counts its tracking refs as its origin population, the origin scope does not run through the path, and no act reaches the source.
         src = self.ws / "src-repo"
         _git(self.ws, "init", "-b", "main", "src-repo",
              env=self.env)

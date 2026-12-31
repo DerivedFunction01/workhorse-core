@@ -1,17 +1,6 @@
-"""The ops token mechanism (§10.1; contracts 01 + 04): the
-client token home's resolution order, and the mint/re-issue
-semantics against the connector registry — re-issue rotates
-and the old token stops verifying. Fixture tokens only, in
-temp homes; no live config or token home is touched.
-
-The verb's store mirror is pinned end-to-end in
-MintStoreMirrorTest: a mint or revoke — by the /ops path
-or the bootstrap path — leaves the unified registry
-store's token_callers equal to the written config's
-connector.callers, and a store that cannot be updated
-fails the verb loudly. Config, token home, and store all
-live in temp dirs, re-pointed through the standing env
-seams; no live state is touched."""
+"""The ops token mechanism (§10.1; contracts 01 + 04): the client token home's resolution order, and the mint/re-issue semantics against the connector registry; re-issue rotates and the old token stops verifying. Fixture tokens only, in temp homes; no live config or token home is touched.
+The verb's store mirror is pinned end-to-end in MintStoreMirrorTest: a mint or revoke, by the /ops path or the bootstrap path, leaves the unified registry store's token_callers equal to the written config's connector.callers, and a store that cannot be updated fails the verb loudly.
+Config, token home, and store all live in temp dirs, re-pointed through the standing env seams; no live state is touched."""
 import contextlib
 import hashlib
 import io
@@ -29,9 +18,8 @@ from cli import connector_token, ops_client  # noqa: E402
 from cli.connector_token import apply_mint, apply_revoke  # noqa: E402
 from server.serving import connector  # noqa: E402
 
-# The registry package's store-path env seam (its config
-# contract, PIPELINE_REGISTRY_STORE): the mirror resolves
-# the store through it, so tests re-point the store here.
+# The registry package's store-path env seam (its config contract, PIPELINE_REGISTRY_STORE):
+# the mirror resolves the store through it, so tests re-point the store here.
 STORE_ENV = "PIPELINE_REGISTRY_STORE"
 
 
@@ -113,9 +101,8 @@ class MintReissueTest(unittest.TestCase):
         self.assertFalse(apply_revoke(self.config, "ops"))
 
     def test_exec_scope_survives_registry_loading(self):
-        # The registry loader drops unknown scopes; `exec` is a
-        # contract 01 scope and must survive, while a bogus
-        # scope is still dropped.
+        # The registry loader drops unknown scopes; `exec` is a contract 01 scope and must survive,
+        # while a bogus scope is still dropped.
         import hashlib
         digest = hashlib.sha256(b"tok-x").hexdigest()
         self.config = {"connector": {"callers": {
@@ -126,11 +113,8 @@ class MintReissueTest(unittest.TestCase):
 
 
 class MintStoreMirrorTest(unittest.TestCase):
-    """The verb driven whole, against temp state: the
-    config under a patched ROOT, the token home and the
-    registry store re-pointed by their env seams, and the
-    /ops POST faked (the write's server half is the
-    endpoint's own contract, pinned elsewhere)."""
+    """The verb driven whole, against temp state: the config under a patched ROOT, the token home and the registry store re-pointed by their env seams,
+    and the /ops POST faked (the write's server half is the endpoint's own contract, pinned elsewhere)."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

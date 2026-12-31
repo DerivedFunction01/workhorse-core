@@ -66,10 +66,8 @@ class ApiTests(unittest.TestCase):
         self.assertIn("served_at", data)
 
     def test_overview_totals_match_direct_counts(self):
-        # The overview's 24h totals ride one grouped pass;
-        # pin them against the direct per-counter counts on a
-        # seeded mix (every failure status, a status-less run,
-        # records outside the window, one on the boundary).
+        # The overview's 24h totals ride one grouped pass; pin them against the direct per-counter counts on a seeded mix (every failure
+        # status, a status-less run, records outside the window, one on the boundary).
         from datetime import datetime, timedelta, timezone
         from dispatch.ledger import iso
         engine = self.engine_with_job()
@@ -136,8 +134,7 @@ class ApiTests(unittest.TestCase):
 
 
 class AgentActivityCase(unittest.TestCase):
-    """job_view for agent entries: the activity lifecycle
-    (agent_due + ping ack state) served ready, since agent jobs
+    """job_view for agent entries: the activity lifecycle (agent_due + ping ack state) served ready, since agent jobs
     never produce `run` records."""
 
     def setUp(self):

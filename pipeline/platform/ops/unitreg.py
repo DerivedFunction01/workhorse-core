@@ -1,19 +1,6 @@
 #!/usr/bin/env python3
-"""The supervised-unit registry: descriptors under
-registry.d/ are the unit set of record for the platform's
-survival machinery. Every consumer (health probe, VM boot
-check, watchdog ladder, bootstrap, keeper doctor) reads
-the set from here, so adding or removing a service is a
-data edit — one new descriptor file — never a code edit.
-
-A descriptor is stdlib JSON with no host literals: the
-tokens {ROOT}, {PYTHON}, {HOME} and {VAR} inside its
-strings resolve at run time from the caller's location
-and environment, exactly like the unit render values in
-install-units.sh. `units-spec.json` stays the systemd
-render set of record; a descriptor with a systemd form
-names the spec entries it claims, and the test suite
-fails when the two disagree in either direction.
+"""The supervised-unit registry: descriptors under registry.d/ are the unit set of record for the platform's survival machinery. Every consumer (health probe, VM boot check, watchdog ladder, bootstrap, keeper doctor) reads the set from here, so adding or removing a service is a data edit (one new descriptor file), never a code edit.
+A descriptor is stdlib JSON with no host literals: the tokens {ROOT}, {PYTHON}, {HOME} and {VAR} inside its strings resolve at run time from the caller's location and environment, exactly like the unit render values in install-units.sh. `units-spec.json` stays the systemd render set of record; a descriptor with a systemd form names the spec entries it claims, and the test suite fails when the two disagree in either direction.
 """
 
 import hashlib

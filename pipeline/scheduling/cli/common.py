@@ -12,10 +12,7 @@ JOBS_DIR = _paths.JOBS_DIR
 
 
 def _anchors():
-    """The registry anchors from the server config — the one
-    derivation every CLI registry read (and the adopt verb's
-    setup expansion) goes through, so ${WS} resolves to the
-    configured workspace root everywhere the CLI expands it."""
+    """Registry anchors from the server config: the one derivation every CLI registry read and the adopt verb's setup expansion goes through, so ${WS} resolves to the configured workspace root everywhere."""
     values, _sources = config_mod.resolve()
     return config_mod.anchors(values)
 

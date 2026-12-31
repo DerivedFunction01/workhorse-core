@@ -1,17 +1,6 @@
-"""Pins for bin/gap-actuate's held admissions in live
-mode (held-state plan, step 4; the live flip): each
-priced directive issues through the runner's
-daemonize-resume combination with its directive on
-VENUE_RUN_HELD_EXIT — terminal at the bound, replace
-on a refusal-grade target verdict and on age over a
-saturated target, admit carrying no directive — the
-issuing pass writes the admissions state, a second
-pass over the same hold instance does not re-issue,
-and a refused fire records its detail and writes no
-state, so the next pass plans it again. The plan's
-own pricing is pinned in test_gap_actuate.py; this
-sibling carries the issued faces only.
-"""
+"""Pins for bin/gap-actuate's held admissions in live mode (held-state plan, step 4; the live flip): each priced directive issues through the runner's daemonize-resume combination with its directive on VENUE_RUN_HELD_EXIT.
+Terminal at the bound, replace on a refusal-grade target verdict and on age over a saturated target, admit carrying no directive: the issuing pass writes the admissions state, a second pass over the same hold instance does not re-issue, and a refused fire records its detail and writes no state, so the next pass plans it again.
+The plan's own pricing is pinned in test_gap_actuate.py; this sibling carries the issued faces only."""
 
 import importlib.util
 import json

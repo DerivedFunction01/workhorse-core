@@ -1,10 +1,6 @@
 """Formation-clone sweeper tests.
-
-Fixture roots, a fixed injected now, fake proc roots and
-fake results dirs — no live-root reads, no sleeps, no
-timing dependence. NOW is 2026-11-17T12:00:00Z; the window
-is the production 3600s.
-"""
+Fixture roots, a fixed injected now, fake proc roots and fake results dirs: no live-root reads, no sleeps, no timing dependence.
+NOW is 2026-11-17T12:00:00Z; the window is the production 3600s."""
 import json
 import os
 import unittest
@@ -64,10 +60,8 @@ class StampCase(unittest.TestCase):
                             tzinfo=timezone.utc))
 
     def test_run_id_shaped_name_parses(self):
-        # Run ids share the <job>-<stamp> shape; the pattern
-        # admitting them is correct — run records themselves
-        # live outside the scratch roots and are protected by
-        # the non-terminal-record guard, not by the pattern.
+        # Run ids share the <job>-<stamp> shape; the pattern admitting them is correct: run records themselves live outside the scratch roots
+        # and are protected by the non-terminal-record guard, not by the pattern.
         self.assertIsNotNone(sweep.formation_stamp(
             "workhorse-scratch-hygiene-proof-20261117T153827Z"))
 

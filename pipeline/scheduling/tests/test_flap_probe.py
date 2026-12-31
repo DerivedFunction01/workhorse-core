@@ -1,11 +1,6 @@
 """Unit tests for ops/flap/flap_probe.py.
-
-Verdict logic is tested against an injected fake ops surface —
-never against live filesystem state (a suite that reads the
-machine's real write-denial weather would pass and fail with
-the wind). The fake keeps an in-memory file map and raises the
-exact exceptions the live primitives raise.
-"""
+Verdict logic is tested against an injected fake ops surface, never against live filesystem state (a suite that reads the machine's real write-denial weather would pass and fail with the wind).
+The fake keeps an in-memory file map and raises the exact exceptions the live primitives raise."""
 import importlib.util
 import os
 import sqlite3

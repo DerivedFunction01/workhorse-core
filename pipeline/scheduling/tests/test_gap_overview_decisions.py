@@ -1,7 +1,5 @@
-"""Pins for bin/gap-overview's decisions section,
-split from test_gap_overview.py at the line cap: the
-decisions case carries its own minimal stores and
-measures the outbox classes per class."""
+"""Pins for bin/gap-overview's decisions section, split from test_gap_overview.py at the line cap: the
+decisions case carries its own minimal stores and measures the outbox classes per class."""
 
 import json
 import os
@@ -13,12 +11,8 @@ import testsupport
 
 
 class GapOverviewDecisionsCase(unittest.TestCase):
-    """The decisions section: fabricated decision
-    instances in the outbox and a fabricated journal,
-    measured per class — pending, defaulted, vetoed,
-    and the overdue-unactuated defect face. Minimal
-    stores; every other source points at an absent
-    scratch path so the pass reads this fixture only."""
+    """The decisions section: fabricated decision instances in the outbox and a fabricated journal, measured per class: pending, defaulted, vetoed, and the overdue-unactuated defect face.
+    Minimal stores; every other source points at an absent scratch path so the pass reads this fixture only."""
 
     def setUp(self):
         self.tmp = Path(testsupport.scratch_dir())

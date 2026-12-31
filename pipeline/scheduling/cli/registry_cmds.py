@@ -20,11 +20,7 @@ UTC = timezone.utc
 
 
 def _overlay_absent_refs(entries):
-    """Every (job_id, field, rel) body reference the load
-    recorded as overlay-absent: the entry is valid, but this
-    checkout carries no live overlay (bodies/ is gitignored
-    working state), so the referenced body is not here to
-    check. Named and counted, never silently passed over."""
+    """Every (job_id, field, rel) body reference the load recorded as overlay-absent: the entry is valid but this checkout carries no live overlay (bodies/ is gitignored working state), so the body is not here to check. Named and counted, never silently passed over."""
     return [(job_id, field, rel) for job_id in sorted(entries)
             for field, rel in entries[job_id].overlay_absent_bodies]
 
@@ -64,8 +60,7 @@ def _wakeups_per_day(entry):
 
 
 def _cadence_period_secs(entry):
-    """One cadence of the entry, in seconds — the unit the
-    unworked-ping naming measures standing time against."""
+    """One cadence of the entry, in seconds: the unit unworked-ping naming measures standing time against."""
     cad = entry.cadence
     if cad["type"] == "interval":
         return schedule_mod.parse_every(cad["every"]).total_seconds()
@@ -83,17 +78,8 @@ def _age_text(seconds):
 
 
 def unworked_agent_pings(entries, pings, now):
-    """The liveness defects: agent jobs whose due pings stand
-    unclaimed past two of their cadences. `pings` is the
-    outbox's pending set (a pending ping is unacked by
-    construction — ack is the claim's receipt). A ping's
-    standing time runs from its creation: coalescing moves
-    its due, never its birth, so a ping occurrences keep
-    folding into ages honestly. Only agent-due pings of
-    active agent entries are named — a scripted job's report
-    pings are the operator's reading, not an executor's
-    charge, and a suspended entry is a deliberate pause.
-    Returns one line per defect, in job-id order."""
+    """Liveness defects: agent jobs whose due pings stand unclaimed past two cadences. `pings` is the outbox pending set (a pending ping is unacked by construction; ack is the claim's receipt). Standing time runs from creation: coalescing moves due, never birth.
+    Only agent-due pings of active agent entries are named; a scripted job's report pings are the operator's reading, and a suspended entry is a deliberate pause. Returns one line per defect, in job-id order."""
     lines = []
     for job_id in sorted(entries):
         entry = entries[job_id]
@@ -121,12 +107,7 @@ def unworked_agent_pings(entries, pings, now):
 
 
 def _pending_pings():
-    """The live outbox's pending pings, or [] when this
-    checkout carries no live state (a clean clone, the
-    gate's venue tree): liveness is a property of the live
-    registry, and a tree with no outbox has no standing
-    pings to name. An unreadable outbox names nothing here;
-    the server's own surfaces own that defect."""
+    """The live outbox's pending pings, or [] when this checkout carries no live state (clean clone, gate venue tree): a tree with no outbox has no standing pings to name. An unreadable outbox names nothing here; the server's own surfaces own that defect."""
     values, _sources = config_mod.resolve()
     state_dir = os.path.join(values["home"], "state")
     if not os.path.isfile(os.path.join(state_dir, "outbox.json")):

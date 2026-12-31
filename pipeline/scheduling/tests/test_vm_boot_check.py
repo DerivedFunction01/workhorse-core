@@ -1,18 +1,6 @@
-"""Suite coverage for the VM boot check's scheduler
-surface probe (ops/server-care/vm_boot_check.sh): the
-probed port is the scheduler's own resolved port
-(SCHEDULER_PORT override, then the live config's port
-at the scheduling root), never a standing literal. An
-unresolved port leaves the surface unprobed and the
-boot report names it in the LOST vocabulary.
-
-The script runs against a fixture root (its own copy,
-paths.sh, the argv adapter) with the boot-id source and
-the state file pointed at fixture files through the
-script's env seams; the fictional ports answer nothing,
-so a probed surface reports LOST with the resolved URL
-in the line — the URL is the assertion.
-"""
+"""Suite coverage for the VM boot check's scheduler surface probe (ops/server-care/vm_boot_check.sh): the probed port is the scheduler's own resolved port (SCHEDULER_PORT override, then the live config's port at the scheduling root), never a standing literal; an unresolved port leaves the surface unprobed and the boot report names it in the LOST vocabulary.
+The script runs against a fixture root (its own copy, paths.sh, the argv adapter) with the boot-id source and the state file pointed at fixture files through the script's env seams;
+the fictional ports answer nothing, so a probed surface reports LOST with the resolved URL in the line: the URL is the assertion."""
 import os
 import shutil
 import subprocess

@@ -1,11 +1,4 @@
-"""The health probe's registry pickup (keeper bootstrap
-GB-2): the probe builds its per-unit surface map from
-ops/registry.d/, so a fourth service descriptor — in a
-scratch copy of the ops tree — is probed with no edit to
-healthcheck.py. The scratch copy also carries a scratch
-units-spec.json, because the registry loader cross-checks
-the descriptors against it.
-"""
+"""The health probe's registry pickup (keeper bootstrap GB-2): the probe builds its per-unit surface map from ops/registry.d/, so a fourth service descriptor in a scratch copy of the ops tree is probed with no edit to healthcheck.py. The scratch copy also carries a scratch units-spec.json, because the registry loader cross-checks the descriptors against it."""
 
 import importlib.util
 import json

@@ -1,12 +1,5 @@
-"""Server-area path resolver: the scheduling foundation,
-restated for the server package.
-
-Derives from pipeline/scheduling/paths.py (the foundation)
-— loaded by path, the tree's standing seam, so this module
-resolves identically however the server was entered. The
-foundation owns every derivation; this module only names
-what the server area consumes.
-"""
+"""Server-area path resolver: the scheduling foundation, restated for the server package. Derives from pipeline/scheduling/paths.py (the foundation), loaded by path, the tree standing seam, so this module resolves identically however the server was entered.
+The foundation owns every derivation; this module only names what the server area consumes."""
 import importlib.util
 import os
 

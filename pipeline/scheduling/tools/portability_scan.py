@@ -1,19 +1,6 @@
 #!/usr/bin/env python3
-"""Portability scanner — loader re-point to the pipeline
-gate component.
-
-The implementation lives once, in the pipeline gate
-package (pipeline/gate/portability.py; plan §4.10,
-completed by §4.16), fed by one untracked denylist per
-deployment. This file carries no scanning logic: it loads
-the component's source into its own module namespace, so
-this module keeps behaving exactly as the file that used
-to live here — including the suite's pinned seam of
-patching this module's EXCEPTION_FILES registry, which
-only works when the functions' globals are this module's
-own dict. Standalone, the scan root defaults to this
-package's root, as the original's did.
-"""
+"""Portability scanner: loader re-point to the pipeline gate component. The implementation lives once, in the pipeline gate package (pipeline/gate/portability.py; plan §4.10, completed by §4.16), fed by one untracked denylist per deployment.
+This file carries no scanning logic: it loads the component source into its own module namespace, so this module keeps behaving exactly as the file that used to live here, including the suite's pinned seam of patching this module's EXCEPTION_FILES registry, which only works when the functions' globals are this module's own dict. Standalone, the scan root defaults to this package root, as the original did."""
 import importlib.util
 import sys
 from pathlib import Path
@@ -25,17 +12,7 @@ _paths = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_paths)
 
 _COMPONENT = Path(_paths.GATE_PORTABILITY)
-# The component's import of its denylist_match sibling has
-# two forms: the package-relative form (when the gate
-# package itself is imported) and the bare form for
-# standalone script use, which expects the component's own
-# directory on sys.path — as running the component directly
-# provides. This loader execs the source into its own
-# namespace, where neither holds unless the directory is
-# put on the path here; without it the load dies with
-# ModuleNotFoundError (the defect the argv lane's flag
-# named: this suite's scanner test erroring at load in the
-# gate runner's own unittest context).
+# The component import of its denylist_match sibling has two forms: the package-relative form (when the gate package itself is imported) and the bare form for standalone script use, which expects the component's own directory on sys.path, as running the component directly provides. This loader execs the source into its own namespace, where neither holds unless the directory is put on the path here; without it the load dies with ModuleNotFoundError (the defect the argv lane flag named: this suite's scanner test erroring at load in the gate runner own unittest context).
 _COMPONENT_DIR = str(_COMPONENT.parent)
 if _COMPONENT_DIR not in sys.path:
     sys.path.insert(0, _COMPONENT_DIR)

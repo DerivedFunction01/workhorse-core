@@ -1,16 +1,6 @@
-"""Pins for bin/cure-delivery, the delivery-verification
-leg (register C5): fixture cure declarations and fixture
-surface faces only — a fixture serve repo built in a
-scratch dir, a fixture guard pass record, a fixture trim
-state face. No specimen reads live scheduler state.
-
-The pins: a cure standing on its surface is no row; a
-landed cure with no running copy inside one cadence is
-pending, not a defect; past one cadence it is a defect
-row in the pass record; and the guard's per-boot plant
-face is stamped from the guard pass record's own fields
-(present / wiped / restored).
-"""
+"""Pins for bin/cure-delivery, the delivery-verification leg (register C5): fixture cure declarations and fixture surface faces only, in a scratch dir; no specimen reads live scheduler state.
+The pins: a cure standing on its surface is no row; a landed cure with no running copy inside one cadence is pending, not a defect; past one cadence it is a defect row in the pass record;
+and the guard's per-boot plant face is stamped from the guard pass record's own fields (present / wiped / restored)."""
 
 import importlib.util
 import json
@@ -111,8 +101,7 @@ class CureDeliveryCase(unittest.TestCase):
                          "present")
 
     def test_unrun_cure_past_one_cadence_is_a_defect_row(self):
-        # Landed two hours before NOW at a 900 s cadence,
-        # and the serve tree never carried it: a defect row
+        # Landed two hours before NOW at a 900 s cadence, and the serve tree never carried it: a defect row
         # naming the cure, the surface, and the reading.
         self._declare([{
             "cure": "never-delivered", "landed_at": "2026-12-13T20:00:00Z",

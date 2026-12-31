@@ -1,48 +1,7 @@
-"""The unified state writer — base implementation (contract 15).
-
-Every state mutation in the pipeline is performed through this
-module's protocol: content stages to a fresh sibling, is flushed
-and fsync'd here (the long-lived server class is never the
-denied one), read back and compared, then renamed over the
-target, with a directory fsync for the rename's durability. No
-caller ever opens a target for truncate-write, and a denial or
-failure at any stage leaves the target byte-identical to its
-pre-state.
-
-This module is the scheduler `/ops` service's mutation half,
-moved at the consolidation's step S3 (plan §4.15): the ops
-endpoint (`pipeline/scheduling/server/serving/ops.py`) delegates its
-staged write here, and the remaining stores re-point at their
-own steps (work record S4, venue records S5, attention state
-S7); step S9 closes the service over the re-pointed set with
-the flap-simulation drill. `exec` is NOT a writer operation —
-delegated execution stays the ops service's clause of
-contract 04; the two halves share the platform service and
-the ledger, not an operation set.
-
-Operation set (request forms carry {caller, op, path, ...}):
-
-  write       {path, content, mode?}                full replace
-  patch       {path, old, new}                      single-match
-  cas-update  {path, expected_stamp, content}  or
-              {path, expected_stamp, old, new}      stamp-guarded
-  delete      {path}                                unlink
-
-The stamp is the target's identity as served by its owning
-contract: for file targets, the SHA-256 of the file's bytes.
-Failure semantics are contract 04's closed error table reused
-whole, plus the one addition cas-update requires:
-version_conflict (409) — the expected stamp no longer
-matches; nothing was written.
-
-Scope: a caller's path must resolve inside the workspace
-root — plus any extra write roots the SERVER's own
-configuration names in its values (`ops_extra_write_roots`,
-beside `workspace_root`; the venue funnel's credential
-directory is the standing entry). The allowance is
-server-side only: no request form carries a field for it,
-so a caller can never name a root of its own, and a path
-outside root + extra roots is refused exactly as before.
+"""The unified state writer, base implementation (contract 15). Every state mutation in the pipeline is performed through this module's protocol: content stages to a fresh sibling, is flushed and fsync'd here (the long-lived server class is never the denied one), read back and compared, then renamed over the target, with a directory fsync for the rename's durability. No caller ever opens a target for truncate-write, and a denial or failure at any stage leaves the target byte-identical to its pre-state.
+This module is the scheduler `/ops` service's mutation half, moved at the consolidation's step S3 (plan §4.15): the ops endpoint (`pipeline/scheduling/server/serving/ops.py`) delegates its staged write here, and the remaining stores re-point at their own steps (work record S4, venue records S5, attention state S7); step S9 closes the service over the re-pointed set with the flap-simulation drill. `exec` is NOT a writer operation: delegated execution stays the ops service's clause of contract 04; the two halves share the platform service and the ledger, not an operation set.
+Operation set (request forms carry {caller, op, path, ...}): write {path, content, mode?} full replace; patch {path, old, new} single-match; cas-update {path, expected_stamp, content} or {path, expected_stamp, old, new} stamp-guarded; delete {path} unlink. The stamp is the target's identity as served by its owning contract: for file targets, the SHA-256 of the file's bytes. Failure semantics are contract 04's closed error table reused whole, plus the one addition cas-update requires: version_conflict (409), the expected stamp no longer matches; nothing was written.
+Scope: a caller's path must resolve inside the workspace root, plus any extra write roots the SERVER's own configuration names in its values (`ops_extra_write_roots`, beside `workspace_root`; the venue funnel's credential directory is the standing entry). The allowance is server-side only: no request form carries a field for it, so a caller can never name a root of its own, and a path outside root + extra roots is refused exactly as before.
 """
 
 import hashlib
@@ -77,16 +36,9 @@ def _unlink_quiet(path):
 
 
 def staged_write(path, data, mode=None):
-    """Write via a sibling temp file, read back, rename over.
-    Even a crash mid-write cannot tear the target.
-
-    Mode discipline: an explicit `mode` is stamped on the
-    staged file before the rename (the credential-class
-    targets — the venue funnel's token and session binding —
-    are 0600 by rule, including the write that recreates a
-    clobbered file, where there is no mode to carry). With
-    no explicit mode, the target's existing mode is carried
-    onto the staged file, as below."""
+    """Write via a sibling temp file, read back, rename over. Even a crash mid-write cannot tear the target.
+    Mode discipline: an explicit `mode` is stamped on the staged file before the rename (the credential-class targets, the venue funnel's token and session binding, are 0600 by rule, including the write that recreates a clobbered file, where there is no mode to carry).
+    With no explicit mode, the target's existing mode is carried onto the staged file, as below."""
     directory = os.path.dirname(path)
     os.makedirs(directory, exist_ok=True)
     tmp = os.path.join(
@@ -101,11 +53,8 @@ def staged_write(path, data, mode=None):
         with open(tmp, "rb") as fh:
             if fh.read() != data:
                 raise WriterError("verify_failed", f"read-back mismatch for {path}")
-        # Carry the target's existing mode onto the staged
-        # file before the rename: rename-over would
-        # otherwise reset it to the umask default. (The
-        # original workbench seam's pin, ported at the
-        # S11 resync; a new target keeps the default.)
+        # Carry the target's existing mode onto the staged file before the rename: rename-over would otherwise reset it to the umask default.
+        # (The original workbench seam's pin, ported at the S11 resync; a new target keeps the default.)
         if mode is None:
             try:
                 mode = os.stat(path).st_mode & 0o7777
@@ -132,9 +81,8 @@ def staged_write(path, data, mode=None):
 
 def resolve(root, raw, extra_roots=()):
     """Resolve a caller-supplied path against the workspace root
-    and refuse anything that lands outside it — or outside a
-    server-configured extra write root (the service's own
-    configuration, never a caller-supplied value)."""
+    and refuse anything that lands outside it, or outside a
+    server-configured extra write root (the service's own configuration, never a caller-supplied value)."""
     if not isinstance(raw, str) or not raw:
         raise WriterError("bad_request", "path must be a non-empty string")
     candidate = raw if os.path.isabs(raw) else os.path.join(root, raw)
@@ -262,9 +210,8 @@ _OPS = {
 
 def perform(ledger, values, req):
     """Validate, perform, audit. Returns (http_status, payload),
-    the ops service's convention: every attempt — success,
-    refusal, or error — is ledgered as an `op` event with its
-    caller (contract 05's kind vocabulary, unchanged)."""
+    the ops service's convention: every attempt (success,
+    refusal, or error) is ledgered as an `op` event with its caller (contract 05's kind vocabulary, unchanged)."""
     if not isinstance(req, dict):
         return 400, {
             "ok": False,

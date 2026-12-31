@@ -1,78 +1,8 @@
 #!/usr/bin/env python3
-"""Venue staging sweeper: reaps untracked per-run staging
-artifacts in the venue tree once they pass the 1-hour
-reconciliation window (the formation-clone sweep's window
-and discipline, applied to the staging surfaces the clone
-sweep does not cover).
-
-Surfaces, all under the venue tree (pipeline/venue):
-
-- var/ top-level FILES whose names carry a run stamp
-  (reader scripts, planted readers, probe/spec/log
-  one-offs of a fire). A file is a candidate when the run
-  its name derives has a terminal record in the runner's
-  record store, or when no record resolves and the name's
-  stamp is older than 24 hours. The standing tools and
-  state of var/ are never candidates: an explicit
-  keep-list by name and pattern (route-check.py,
-  payload-check.py, bind-probe.py, kit-github/, lease and
-  binding state, *.env pins, the sampler's session files)
-  is applied before any other test, and anything
-  ambiguous is a guard-keep, never a reap.
-- var/chunks/ entries (files or directories) whose names
-  embed a run id whose record is terminal AND collected.
-- *.tgz tarballs at the venue root whose names carry a
-  stamp older than 24 hours that no non-terminal record
-  names.
-
-Out of scope entire: run records and results, collected
-outputs, job definitions under adapters/, directories in
-var/ other than the chunks surface, and any tracked
-file. Candidates are verified untracked against git
-(status porcelain plus the tracked index: a path the
-index names is tracked and is kept; a path in neither is
-untracked, ignored or not — the staging tree is untracked
-by design).
-
-A candidate (matching name, older than the window) is
-still kept while either live-process marker stands:
-
-- an open fd onto the path (the /proc scan: every
-  /proc/<pid>/fd symlink target is resolved and compared);
-- a non-terminal runner run record naming it (surfaces
-  whose candidate derives a run id test that record
-  directly; the tarball surface tests the candidate's
-  name against every non-terminal record's text).
-
-Age is computed from the name stamp, never from mtime
-(mtime lies under copies); the stamp is the LAST strict
-run stamp the name carries. A name carrying no valid
-stamp is never a candidate — provenance before deletion
-is the standing cleanup rule.
-
-Speech: silent when nothing qualifies; one STAGING-SWEEP
-line per reap (surface, path, age, bytes) and per
-failure, and in dry-run mode one line per would-reap and
-per guard-keep (a keep is not an act, so a real run stays
-silent about it and simply re-examines it next cycle).
-Exit codes: 0 = swept (or nothing to do); 3 = a root
-could not be listed, the git probe failed, or a removal
-failed (loud, the watches' convention). --dry-run lists
-what a real run WOULD reap and removes nothing.
-
-The argument surface parses through the unified argv
-contract (pipeline/platform/argv.py): --dry-run is a
-safety flag, honoured in either form (--dry-run,
---dry-run=<value> refuses — a boolean takes no value),
-and an unknown or malformed token is a usage refusal
-(exit 2), never a live sweep.
-
-Stdlib only; paths derive from this file's location via
-ops/paths.py. Tests inject fixture roots, a fixed now,
-and fake probe results (or a fake proc root / results
-dir / git runner); production reads the real roots,
-/proc, the venue record store, and git.
-"""
+"""Venue staging sweeper: reaps untracked per-run staging artifacts in the venue tree once they pass the 1-hour reconciliation window (the formation-clone sweep's window and discipline, applied to the staging surfaces the clone sweep does not cover). Surfaces, all under the venue tree (pipeline/venue): var/ top-level FILES whose names carry a run stamp (reader scripts, planted readers, probe/spec/log one-offs of a fire); a file is a candidate when the run its name derives has a terminal record in the runner's record store, or when no record resolves and the name's stamp is older than 24 hours. The standing tools and state of var/ are never candidates: an explicit keep-list by name and pattern (route-check.py, payload-check.py, bind-probe.py, kit-github/, lease and binding state, *.env pins, the sampler's session files) is applied before any other test, and anything ambiguous is a guard-keep, never a reap. var/chunks/ entries (files or directories) whose names embed a run id whose record is terminal AND collected. *.tgz tarballs at the venue root whose names carry a stamp older than 24 hours that no non-terminal record names.
+Out of scope entire: run records and results, collected outputs, job definitions under adapters/, directories in var/ other than the chunks surface, and any tracked file. Candidates are verified untracked against git (status porcelain plus the tracked index: a path the index names is tracked and is kept; a path in neither is untracked, ignored or not, since the staging tree is untracked by design). A candidate (matching name, older than the window) is still kept while either live-process marker stands: an open fd onto the path (the /proc scan: every /proc/<pid>/fd symlink target is resolved and compared), or a non-terminal runner run record naming it (surfaces whose candidate derives a run id test that record directly; the tarball surface tests the candidate's name against every non-terminal record's text). Age is computed from the name stamp, never from mtime (mtime lies under copies); the stamp is the LAST strict run stamp the name carries, and a name carrying no valid stamp is never a candidate: provenance before deletion is the standing cleanup rule.
+Speech: silent when nothing qualifies; one STAGING-SWEEP line per reap (surface, path, age, bytes) and per failure, and in dry-run mode one line per would-reap and per guard-keep (a keep is not an act, so a real run stays silent about it and simply re-examines it next cycle). Exit codes: 0 = swept (or nothing to do); 3 = a root could not be listed, the git probe failed, or a removal failed (loud, the watches' convention). --dry-run lists what a real run WOULD reap and removes nothing. The argument surface parses through the unified argv contract (pipeline/platform/argv.py): --dry-run is a safety flag, honoured in either form (--dry-run=<value> refuses, since a boolean takes no value), and an unknown or malformed token is a usage refusal (exit 2), never a live sweep.
+Stdlib only; paths derive from this file's location via ops/paths.py. Tests inject fixture roots, a fixed now, and fake probe results (or a fake proc root / results dir / git runner); production reads the real roots, /proc, the venue record store, and git."""
 import json
 import os
 import re
@@ -92,11 +22,8 @@ _paths_spec = _importlib_util.spec_from_file_location(
 paths = _importlib_util.module_from_spec(_paths_spec)
 _paths_spec.loader.exec_module(paths)
 
-# The unified argv contract home (pipeline/platform/argv.py),
-# loaded by location under a private name — the tree's
-# standing seam for platform modules (the stdlib owns the
-# bare name `platform`). The path derives exactly as the
-# paths spine derives PLATFORM_WRITER.
+# The unified argv contract home (pipeline/platform/argv.py), loaded by location under a private name, the tree's standing seam for
+# platform modules (the stdlib owns the bare name `platform`). The path derives exactly as the paths spine derives PLATFORM_WRITER.
 _argv_spec = _importlib_util.spec_from_file_location(
     "pipeline_platform_argv",
     os.path.join(os.path.dirname(paths.REPO_ROOT),
@@ -104,10 +31,8 @@ _argv_spec = _importlib_util.spec_from_file_location(
 platform_argv = _importlib_util.module_from_spec(_argv_spec)
 _argv_spec.loader.exec_module(platform_argv)
 
-# The scheduling package's environment home
-# (pipeline/scheduling/env.py), loaded by location
-# under the same seam: every environment read in
-# this script goes through its verbs.
+# The scheduling package's environment home (pipeline/scheduling/env.py), loaded by location under the same seam:
+# every environment read in this script goes through its verbs.
 _env_spec = _importlib_util.spec_from_file_location(
     "scheduling_env",
     os.path.join(os.path.dirname(paths.REPO_ROOT),
@@ -145,10 +70,8 @@ GIT_ROOT = env.get(
     "STAGING_SWEEP_GIT_ROOT",
     os.path.dirname(os.path.dirname(_VENUE_ROOT)))
 
-# The standing tools and state of var/: never candidates,
-# matched by exact name or by pattern before any other
-# test. Anything the sweep cannot classify falls to a
-# guard-keep below, never to a reap.
+# The standing tools and state of var/: never candidates, matched by exact name or by pattern before any other test.
+# Anything the sweep cannot classify falls to a guard-keep below, never to a reap.
 KEEP_NAMES = frozenset({
     "route-check.py",
     "payload-check.py",
@@ -210,12 +133,7 @@ def name_stamps(name):
 
 
 def run_id_candidates(name, stamps):
-    """The run ids a staging name can name, most specific
-    first: the name's prefix ending at each stamp it
-    carries, the same prefix with a leading reader prefix
-    (read-) stripped, and — for the chunks surface's
-    -out-<run id> form — the segment after the last -out-.
-    """
+    """The run ids a staging name can name, most specific first: the name's prefix ending at each stamp it carries, the same prefix with a leading reader prefix (read-) stripped, and, for the chunks surface's -out-<run id> form, the segment after the last -out-."""
     out = []
     for end, _stamp in stamps:
         prefix = name[:end]
@@ -232,18 +150,8 @@ def run_id_candidates(name, stamps):
 
 
 class RecordStore:
-    """The runner's record store (results/runs/<run id>
-    .json): a record is terminal while its
-    terminal_event_at stands or its state stands in the
-    terminal vocabulary (complete, failed, orphaned —
-    the older record form carries the state without the
-    stamp, and a collected record of that form is
-    terminal in substance); collected while its
-    collected_at stands. Any other state reads
-    non-terminal — the safe direction for a state the
-    vocabulary does not list. An unreadable record that
-    exists is ambiguous and reads as a guard-keep, never
-    as terminal."""
+    """The runner's record store (results/runs/<run id>.json): a record is terminal while its terminal_event_at stands or its state stands in the terminal vocabulary (complete, failed, orphaned; the older record form carries the state without the stamp, and a collected record of that form is terminal in substance); collected while its collected_at stands.
+    Any other state reads non-terminal, the safe direction for a state the vocabulary does not list. An unreadable record that exists is ambiguous and reads as a guard-keep, never as terminal."""
 
     TERMINAL_STATES = frozenset({"complete", "failed", "orphaned"})
 
@@ -311,10 +219,8 @@ class RecordStore:
 
 
 def fd_held_paths(proc_root):
-    """Absolute paths held open by any live process: the
-    resolved targets of every /proc/<pid>/fd symlink.
-    Unreadable entries are skipped — a process exiting
-    mid-scan is the normal race, not a finding."""
+    """Absolute paths held open by any live process: the resolved targets of every /proc/<pid>/fd symlink.
+    Unreadable entries are skipped: a process exiting mid-scan is the normal race, not a finding."""
     held = set()
     try:
         pids = os.listdir(proc_root)
@@ -345,15 +251,7 @@ def _is_held(path, held_paths):
 
 
 def git_tracked_paths(git_root, venue_dir):
-    """The repo-relative paths under the venue tree that
-    git's index names (tracked), or None when the git
-    probe fails. Untracked is the complement within the
-    candidates: a candidate the index does not name is
-    untracked (ignored or not — the staging tree is
-    untracked by design), verified against
-    `git status --porcelain` output as the second face:
-    a path porcelain reports with a tracked status is
-    added to the tracked set as well."""
+    """The repo-relative paths under the venue tree that git's index names (tracked), or None when the git probe fails. Untracked is the complement within the candidates: a candidate the index does not name is untracked (ignored or not, since the staging tree is untracked by design), verified against `git status --porcelain` output as the second face: a path porcelain reports with a tracked status is added to the tracked set as well."""
     try:
         listed = subprocess.run(
             ["git", "-C", git_root, "ls-files", "--",
@@ -557,10 +455,7 @@ def run(var_dir=VAR_DIR, chunks_dir=CHUNKS_DIR,
         held_paths=None, store=None, tracked_paths=None,
         proc_root=PROC_ROOT, results_dir=RESULTS_RUNS,
         git_root=GIT_ROOT):
-    """One sweep over the surfaces: returns (exit_code,
-    lines). All inputs injectable — tests pass fixture
-    roots, a fixed `at`, and fake probe results, or fake
-    proc/results/git surfaces for the probes themselves."""
+    """One sweep over the surfaces: returns (exit_code, lines). All inputs injectable: tests pass fixture roots, a fixed `at`, and fake probe results, or fake proc/results/git surfaces for the probes themselves."""
     if at is None:
         at = datetime.now(timezone.utc)
     if held_paths is None:

@@ -1,8 +1,5 @@
-"""State-store commands: ack (the outbox) and the logs
-family (the ledger store) — stats, prune, export, verify.
-Each logs verb's surface is a unified-argv
-declaration: both value forms parse identically, a flag
-in last position is a usage refusal, never a traceback."""
+"""State-store commands: ack (the outbox) and the logs family (the ledger store): stats, prune, export, verify.
+Each logs verb's surface is a unified-argv declaration: both value forms parse identically; a flag in last position is a usage refusal, never a traceback."""
 import os
 
 from server import config as config_mod

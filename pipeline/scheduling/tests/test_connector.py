@@ -72,8 +72,7 @@ class ConnectorCase(unittest.TestCase):
         self.assertEqual(ctx.exception.name, "unknown_tool")
 
     def test_sweeper_compatibility_tools_retired(self):
-        # Plan §10.2 (ruled): the retired sweeper's connector
-        # tools left at S3 — the records stay on disk, unread;
+        # Plan §10.2 (ruled): the retired sweeper's connector tools left at S3: the records stay on disk, unread;
         # the tools are unknown here, not refused or served.
         for tool in ("sweeper_state_read", "sweeper_state_write",
                      "nudge_append"):
@@ -269,13 +268,8 @@ class ConnectorCase(unittest.TestCase):
         self.assertEqual(len(poll["result"]["requests"]), 1)
 
     def test_history_bodies_carry_the_never_resolve_bound(self):
-        # The drain and wake-item bodies name the verb with
-        # its listing-only language: the executor fulfills a
-        # lookup and can never approve or deny through it.
-        # The live bodies are per-deployment instance data
-        # (untracked by design), so the pin runs over fixture
-        # bodies seeded into the test home, written in the
-        # form the deployment's bodies must carry.
+        # The drain and wake-item bodies name the verb with its listing-only language: the executor fulfills a lookup and can never approve
+        # or deny through it. The live bodies are per-deployment instance data (untracked by design), so the pin runs over fixture bodies seeded into the test home, in the form the deployment's bodies must carry.
         fixtures = {
             "bridge-drain.md": (
                 "Work the queued bridge records in order. When a "
@@ -304,13 +298,8 @@ class ConnectorCase(unittest.TestCase):
 
 
 class WatcherCallerScopeTests(unittest.TestCase):
-    """Step 6's hard-stop pin, caller half (card-owner
-    plan): the card watcher's dedicated connector caller
-    holds `read` scope only, and the tool table it faces
-    carries no verb that resolves a permission card. The
-    table is enumerated live, so the pin extends itself
-    when a tool is added — a resolving verb at any scope,
-    or a card read above `read`, fails here."""
+    """Step 6's hard-stop pin, caller half (card-owner plan): the card watcher's dedicated connector caller holds `read` scope only, and the tool table it faces carries no verb that resolves a permission card.
+    The table is enumerated live, so the pin extends itself when a tool is added: a resolving verb at any scope, or a card read above `read`, fails here."""
 
     TOKEN = "tok-card-watch"
 

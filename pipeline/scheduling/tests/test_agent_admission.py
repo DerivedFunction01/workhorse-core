@@ -1,17 +1,6 @@
-"""Agent-job admission: the executor rule and the unworked
-naming.
-
-An agent job's pings are minted by the server and worked
-by somebody else — the server never runs the job. An agent
-entry with no designated executing surface is therefore a
-job whose pings no one is charged with working (the
-retired gap-closure-sweep twin stood exactly so, its
-occurrences coalescing unworked). Admission: kind agent
-requires `executor`, naming the surface that claims and
-works the pings; a placeholder value fails the same way.
-Liveness: census names, by job, an agent job whose due
-ping stands unclaimed past two of its cadences.
-"""
+"""Agent-job admission: the executor rule and the unworked naming. An agent job's pings are minted by the server and worked by somebody else; the server never runs the job, so an entry with no designated executing surface is a job whose pings no one is charged with working.
+Admission: kind agent requires `executor`, naming the surface that claims and works the pings; a placeholder value fails the same way.
+Liveness: census names, by job, an agent job whose due ping stands unclaimed past two of its cadences."""
 import contextlib
 import io
 import os
@@ -190,17 +179,8 @@ class LivenessCase(unittest.TestCase):
 
 
 class LiveCensusCase(unittest.TestCase):
-    """The tracked fleet's post-census state, as the census
-    of the two live agent jobs resolved it (evidence in the
-    commissioning record): bridge-drain's pings are
-    addressed by the bridge minter to a designated drain
-    home — the main chat, registered as `drain` in the
-    bridge-wake owners config — and that surface claimed
-    and acked them, so the entry names it and arms;
-    declaration-reconcile had no designated executing
-    surface anywhere in evidence and was retired to its
-    external cron twin (its entry deleted), so it stands in
-    neither the fleet nor the refusals."""
+    """The tracked fleet's post-census state: bridge-drain's pings are addressed by the bridge minter to a designated drain home, the main chat, registered as `drain` in the bridge-wake owners config, and that surface claimed and acked them, so the entry names it and arms;
+    declaration-reconcile had no designated executing surface anywhere in evidence and was retired to its external cron twin (entry deleted), so it stands in neither the fleet nor the refusals."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir()

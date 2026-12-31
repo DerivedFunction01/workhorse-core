@@ -1,11 +1,5 @@
-"""Pins for the overview's store-only runs source
-(bin/gap_runs.py): the SQLite runs store is the
-population, and the pass measures exactly the records
-the store holds, in the contract form the measures
-consume. Production shapes: the store as the runner's
-records layer flattens it (build_runs_db). Fictional
-callers and runs throughout.
-"""
+"""Pins for the overview's store-only runs source (bin/gap_runs.py): the SQLite runs store is the population, and the pass measures exactly the records the store holds, in the contract form the measures consume.
+Production shapes: the store as the runner's records layer flattens it (build_runs_db). Fictional callers and runs throughout."""
 
 import json
 import os
@@ -91,16 +85,14 @@ class GapOverviewRunsStoreCase(unittest.TestCase):
         build_runs_db(
             self.db,
             [
-                # Never evidenced past its own bound: the
-                # orphan-never-evidenced flag, on the
+                # Never evidenced past its own bound: the orphan-never-evidenced flag, on the
                 # store's source.
                 _run(
                     "store-stale", "lane-a", "running",
                     started_at="2026-11-28T05:00:00+00:00",
                     last_evidence_at="2026-11-28T05:00:00+00:00",
                 ),
-                # Live and attended: the attendant face
-                # joins from its collector stamps, and its
+                # Live and attended: the attendant face joins from its collector stamps, and its
                 # child-kind upload progress reassembles.
                 _run(
                     "store-fresh", "lane-a", "running",

@@ -1,33 +1,6 @@
-"""Branch-sweep specimens for the worktree trim,
-sharing the fixture harness in test_worktree_trim.py.
-
-The pre-cure trim charged a branch trim only at the purge
-of an archive the trim itself had made, plus a crash queue
-seeded from archive manifests. Branches pushed to origin
-by lanes whose worktrees never stood in the local census
-(venue/session clones) were never trimmed: a tenant repo
-accumulated 144 origin branches, 111 fully contained in
-main. The owner's ruling: the hourly pass takes no
-exemptions when it comes to trimming. The sweep censuses
-ALL branches every pass; containment in the default branch
-is the only criterion — no provenance, no held set, no
-name carve-outs. Within the containment half alone, the
-default branch itself and, locally, a branch checked out
-in a worktree stand mechanically (git refuses those);
-the cap phase in TestBranchCap ranks the
-landing-verified population by tip activity (the
-verified-landing rule: a branch whose tip
-is not contained in the side's base is never cap
-material — TestBranchCapLandingRule): principal
-branches (the base; the remote's default) are
-structurally excluded from candidacy — derived from
-the repo at census, never a name list
-(test_worktree_trim_principal) — and a local branch
-blocked only by its checkout in a non-principal tree
-is a candidate together with its holding tree's
-disposition: the tree is archived and the copy drops
-in the same pass (test_worktree_trim_disposition).
-"""
+"""Branch-sweep specimens for the worktree trim, sharing the fixture harness in test_worktree_trim.py. The sweep censuses ALL branches every pass; containment in the default branch is the only criterion, with no provenance, no held set, and no name carve-outs (owner ruling: the hourly pass takes no exemptions; the pre-cure trim, charging only at the purge of its own archives plus a crash queue, never trimmed venue/session-clone branches, and a tenant repo accumulated 144 origin branches, 111 fully contained in main).
+Within the containment half alone, the default branch itself and, locally, a branch checked out in a worktree stand mechanically (git refuses those); the cap phase in TestBranchCap ranks the landing-verified population by tip activity (verified-landing rule: a branch whose tip is not contained in the side's base is never cap material, TestBranchCapLandingRule).
+Principal branches (the base; the remote's default) are structurally excluded from candidacy, derived from the repo at census, never a name list (test_worktree_trim_principal); a local branch blocked only by its checkout in a non-principal tree is a candidate together with its holding tree's disposition: the tree is archived and the copy drops in the same pass (test_worktree_trim_disposition)."""
 
 import subprocess
 import unittest
@@ -44,13 +17,8 @@ BRANCHCAP_EXEC = (Path(__file__).resolve().parents[1]
 
 class TestBranchSweep(Fixture):
     def add_orphan_branch(self, branch, fname):
-        """A landed branch with no worktree and no archive
-        manifest: grown in a tree, fast-forwarded into main,
-        then the tree is removed — the branch stands alone,
-        exactly the shape the pre-cure trim never charged.
-        Main then advances one commit, so the branch stands
-        strictly contained (a branch left at main's exact
-        tip is the tip-equal case, pinned in TestTipEqual)."""
+        """A landed branch with no worktree and no archive manifest: grown in a tree, fast-forwarded into main, then the tree is removed, so the branch stands alone, exactly the shape the pre-cure trim never charged.
+        Main then advances one commit, so the branch stands strictly contained (a branch left at main's exact tip is the tip-equal case, pinned in TestTipEqual)."""
         path = self.add_landed_tree(
             f"repo-a-{branch.replace('/', '-')}-wt", branch,
             [(fname, "x\n")], NOW - 4000)
@@ -60,11 +28,8 @@ class TestBranchSweep(Fixture):
         return path
 
     def test_orphan_contained_branch_trims_in_both_scopes(self):
-        # (a) the regression case: contained on origin, no
-        # local worktree, no archive manifest — the sweep
-        # enqueues it and the standing drain discharges it
-        # in the same pass; the local ref trims too. (d) the
-        # default branch is never trimmed in either scope.
+        # (a) Regression case: contained on origin, no local worktree, no archive manifest; the sweep enqueues it and the standing drain discharges it in the same pass, and the local ref trims too.
+        # (d) The default branch is never trimmed in either scope.
         self.add_origin()
         self.add_orphan_branch("feat/done", "done.txt")
         _git(self.main, "push", "origin", "main", "feat/done",
@@ -76,9 +41,7 @@ class TestBranchSweep(Fixture):
                       "scope=local", out.stdout)
         self.assertIn("BRANCH-TRIMMED repo=repo-a branch=feat/done "
                       "scope=origin", out.stdout)
-        # kept counts every standing survivor, the
-        # principal included (it stands as a survivor
-        # in the cap phase's census)
+        # kept counts every standing survivor, the principal included (it stands as a survivor in the cap phase's census).
         self.assertIn("BRANCH-SWEEP repo=repo-a local=1 origin=1 "
                       "kept=1", out.stdout)
         self.assertFalse(self.branch_exists("feat/done"))
@@ -90,9 +53,7 @@ class TestBranchSweep(Fixture):
         self.assertNotIn("branch=main", out.stdout)
 
     def test_uncontained_branch_is_kept_in_both_scopes(self):
-        # (b) a branch carrying commits the default branch
-        # does not have is not trim material, in either
-        # scope, worktree or not
+        # (b) A branch carrying commits the default branch does not have is not trim material, in either scope, worktree or not.
         self.add_origin()
         tree = self.add_tree("repo-a-u-wt", "feat/open",
                              [("o.txt", "o\n")], NOW - 4000)
@@ -108,10 +69,8 @@ class TestBranchSweep(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_checked_out_contained_branch_stands_locally(self):
-        # (c) containment is proven, but the branch is
-        # checked out in a worktree: the local ref stands
-        # (git refuses the delete). The origin ref has no
-        # such mechanical bar and trims in the same pass.
+        # (c) Containment is proven, but the branch is checked out in a worktree: the local ref stands (git refuses the delete).
+        # The origin ref has no such mechanical bar and trims in the same pass.
         self.add_origin()
         self.add_landed_tree("repo-a-k-wt", "feat/kept",
                              [("k.txt", "k\n")], NOW - 4000)
@@ -131,10 +90,8 @@ class TestBranchSweep(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_origin_unreachable_local_sweep_still_runs(self):
-        # (e) origin unreachable: the origin half is skipped
-        # with a BRANCH-REMOTE-FAIL in the standing style,
-        # the local half still trims, and the origin branch
-        # stands untouched for a later pass
+        # (e) Origin unreachable: the origin half is skipped with a BRANCH-REMOTE-FAIL in the standing style, the local half still trims.
+        # The origin branch stands untouched for a later pass.
         origin = self.add_origin()
         self.add_orphan_branch("feat/lone", "lone.txt")
         _git(self.main, "push", "origin", "main", "feat/lone",
@@ -154,30 +111,12 @@ class TestBranchSweep(Fixture):
 
 
 class TestBranchCap(Fixture):
-    """The cap phase (the owner's correction: containment
-    is not the end state — the configured max, default 10
-    per repo per side, binds the branch population, with
-    no exemptions by name). Excess branches are archive-
-    before-delete: their tips land in one verified bundle
-    with a manifest before any ref moves. Principal
-    branches are structurally excluded from candidacy,
-    not by name — see TestPrincipalBranches; a checked-out
-    local branch is a candidate through its holding
-    tree's disposition — see
-    test_worktree_trim_disposition. Under the
-    verified-landing rule, candidacy itself requires a
-    verified landing (tip contained in the side's base):
-    the cap fixtures below build their excess from
-    tip-equal branches — landed by position — where the
-    pre-cure fixtures used unlanded orphans, which now
-    stand as population the cap may not take (see
-    TestBranchCapLandingRule)."""
+    """The cap phase (owner's correction: containment is not the end state; the configured max, default 10 per repo per side, binds the branch population, with no exemptions by name). Excess branches are archive-before-delete: their tips land in one verified bundle with a manifest before any ref moves; principal branches are structurally excluded from candidacy, not by name (see TestPrincipalBranches), and a checked-out local branch is a candidate through its holding tree's disposition (see test_worktree_trim_disposition).
+    Under the verified-landing rule, candidacy itself requires a verified landing (tip contained in the side's base): the cap fixtures below build their excess from tip-equal branches, landed by position, where the pre-cure fixtures used unlanded orphans, which now stand as population the cap may not take (see TestBranchCapLandingRule)."""
 
     def add_orphan(self, branch, epoch):
-        """An unlanded branch with no standing worktree:
-        population the containment sweep keeps and —
-        under the verified-landing rule — the cap phase
-        may not take either."""
+        """An unlanded branch with no standing worktree: population the containment sweep keeps.
+        Under the verified-landing rule, the cap phase may not take it either."""
         path = self.add_tree(
             f"repo-a-{branch.replace('/', '-')}-wt", branch,
             [(f"{branch.replace('/', '-')}.txt", "x\n")], epoch)
@@ -186,16 +125,13 @@ class TestBranchCap(Fixture):
         return path
 
     def add_tip_equal(self, branch):
-        """A branch standing at main's tip exactly:
-        landing verified by position, so the sweep spares
-        it as tip-equal and the cap phase may take it —
-        the landing-verified excess material."""
+        """A branch standing at main's tip exactly: landing verified by position, so the sweep spares it as tip-equal and the cap phase may take it.
+        The landing-verified excess material."""
         _git(self.main, "branch", branch, "main", env=self.env)
 
     def pass_bundle(self):
-        """The pass's bundle file in the cap dir: the
-        archive is a set of per-pass bundle files, named
-        branches-<epoch>-<pid>-<rand>.bundle."""
+        """The pass's bundle file in the cap dir.
+        The archive is a set of per-pass bundle files, named branches-<epoch>-<pid>-<rand>.bundle."""
         bundles = [p for p in self.cap_dir().glob("branches-*.bundle")
                    if ".staged-" not in p.name]
         self.assertEqual(len(bundles), 1)
@@ -224,20 +160,8 @@ class TestBranchCap(Fixture):
         return rows
 
     def test_over_cap_archives_oldest_and_trims_both_sides(self):
-        # (f) 13 landing-verified branches + main = 14 per
-        # side, default cap 10: the oldest 4 excess are
-        # archived (one bundle, verified, manifest on disk)
-        # and their refs deleted on BOTH sides; the newest
-        # 10 remain. The verified material stands at main's
-        # tip (tip-equal branches — the only uncontained-by-
-        # position form the sweep spares and the cap may
-        # take), so every tip ties on activity and the
-        # (epoch, name) ranking decides by name; distinct-
-        # tip activity ranking is exercised by the
-        # disposition specimen, whose landed tips differ.
-        # (Pre-cure fixture: unlanded orphans dated older
-        # than main — under the verified-landing rule they
-        # are not cap material at all.)
+        # (f) 13 landing-verified branches + main = 14 per side, default cap 10: the oldest 4 excess are archived (one bundle, verified, manifest on disk) and their refs deleted on BOTH sides; the newest 10 remain. The verified material stands at main's tip (tip-equal branches, the only uncontained-by-position form the sweep spares and the cap may take), so every tip ties on activity and the (epoch, name) ranking decides by name; distinct-tip activity ranking is exercised by the disposition specimen, whose landed tips differ.
+        # Pre-cure fixture: unlanded orphans dated older than main; under the verified-landing rule they are not cap material at all.
         self.add_origin()
         names = [f"feat/b{i:02d}" for i in range(13)]
         for name in names:
@@ -275,13 +199,8 @@ class TestBranchCap(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_bundle_failure_deletes_nothing(self):
-        # (g) the archive cannot be written (the archive
-        # root is a file): the cap phase records the failure,
-        # marks the pass partial, and deletes NO ref on
-        # either side — archive-before-delete is the order.
-        # The excess is landing-verified material (tip-equal
-        # branches), so the archive step is genuinely
-        # attempted and fails.
+        # (g) The archive cannot be written (the archive root is a file): the cap phase records the failure, marks the pass partial, and deletes NO ref on either side; archive-before-delete is the order.
+        # The excess is landing-verified material (tip-equal branches), so the archive step is genuinely attempted and fails.
         self.add_origin()
         names = [f"feat/g{i:02d}" for i in range(12)]
         for name in names:
@@ -305,19 +224,8 @@ class TestBranchCap(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_recreated_branch_rearchives_at_a_divergent_tip(self):
-        # A branch archived by one pass, deleted, then
-        # recreated by a lane stands at a new tip. The next
-        # pass must still take it — the archive is a record
-        # and the newest staging wins — where the pre-cure
-        # archive form's unforced fetch of the standing
-        # bundle rejected the update as non-fast-forward
-        # and failed the whole cap phase (the production
-        # failure: the term-index branches, recreated after
-        # archiving). Under the per-pass bundle set the
-        # recreated branch's new tip lands in the new
-        # pass's own bundle, rowed in the manifest beside
-        # the prior row. The material is landing-verified
-        # throughout (tip-equal at each pass's main).
+        # A branch archived by one pass, deleted, then recreated by a lane stands at a new tip; the next pass must still take it (the archive is a record and the newest staging wins), where the pre-cure archive form's unforced fetch of the standing bundle rejected the update as non-fast-forward and failed the whole cap phase (the production failure: the term-index branches, recreated after archiving).
+        # Under the per-pass bundle set the recreated branch's new tip lands in the new pass's own bundle, rowed in the manifest beside the prior row; the material is landing-verified throughout (tip-equal at each pass's main).
         self.add_origin()
         names = [f"feat/r{i:02d}" for i in range(13)]
         for name in names:
@@ -330,10 +238,7 @@ class TestBranchCap(Fixture):
                 if r[0] == "feat/r00"]
         self.assertEqual(len(rows), 1)
         archived = rows[0][1]
-        # Drop the nine survivors so the recreated names
-        # alone stand over the second pass's cap, then
-        # advance main and recreate the four archived
-        # names at its new tip.
+        # Drop the nine survivors so the recreated names alone stand over the second pass's cap, then advance main and recreate the four archived names at its new tip.
         for name in names[4:]:
             _git(self.main, "branch", "-D", name, env=self.env)
             _git(self.main, "push", "origin", "--delete", name,
@@ -356,9 +261,7 @@ class TestBranchCap(Fixture):
         self.assertNotIn("feat/r00", self.remote_branches())
         rows = [r for r in self.manifest_rows()
                 if r[0] == "feat/r00"]
-        # the newest staging wins: the manifest's last
-        # row for the branch names the new tip, and the
-        # bundle that row names carries it
+        # The newest staging wins: the manifest's last row for the branch names the new tip, and the bundle that row names carries it.
         self.assertEqual(rows[-1][1], new_tip)
         bundle = self.cap_dir() / rows[-1][4]
         heads = _git(self.main, "bundle", "list-heads",
@@ -366,14 +269,8 @@ class TestBranchCap(Fixture):
         self.assertIn(new_tip, heads)
 
     def test_bundle_bound_is_priced_and_error_carried(self):
-        # The bundle steps' bound is priced (cap_bound
-        # at both the create and the verify site), never
-        # a bare fixed timeout, and every covered step
-        # runs through cap_run, which captures the
-        # command's own error text into cap_err for the
-        # failure line — the diagnosability form that
-        # replaced the retired merge fetch's priced
-        # timeout and named failure reasons.
+        # The bundle steps' bound is priced (cap_bound at both the create and the verify site), never a bare fixed timeout, and every covered step runs through cap_run, which captures the command's own error text into cap_err for the failure line.
+        # That is the diagnosability form that replaced the retired merge fetch's priced timeout and named failure reasons.
         src = BRANCHCAP_EXEC.read_text()
         self.assertNotIn("timeout 60", src)
         self.assertEqual(src.count('cap_run timeout "$(cap_bound'), 2)
@@ -381,24 +278,8 @@ class TestBranchCap(Fixture):
         self.assertIn("cap_err=", src)
 
     def test_attached_excess_branch_dispositions_its_tree(self):
-        # (h'') A checked-out branch is never detached to
-        # free its ref, but being checked out is not an
-        # exemption either (owner ruling): a
-        # local copy blocked only by its checkout in a
-        # non-principal tree is cap-selectable together
-        # with the holding tree's disposition — the tree
-        # is archived under the archive form and the copy
-        # drops in the same pass. On the origin side the
-        # checked-out mark still blocks selection. Same
-        # fixture shape as (h'): per-slug cap 3; the
-        # population per side is main plus the attached
-        # branch plus four more branches. Under the
-        # verified-landing rule every candidate here is
-        # landed: the attached branch is fast-forward
-        # landed (tip-equal, its tree standing), and the
-        # four stand at main's tip with it — all tips tie
-        # on activity, so the (epoch, name) ranking walks
-        # feat/held first, then the feat/o* in name order.
+        # (h'') A checked-out branch is never detached to free its ref, but being checked out is not an exemption either (owner ruling): a local copy blocked only by its checkout in a non-principal tree is cap-selectable together with its holding tree's disposition; the tree is archived under the archive form and the copy drops in the same pass. On the origin side the checked-out mark still blocks selection.
+        # Same fixture shape as (h'): per-slug cap 3; the population per side is main plus the attached branch plus four more branches. Under the verified-landing rule every candidate here is landed: the attached branch is fast-forward landed (tip-equal, its tree standing), and the four stand at main's tip with it, so all tips tie on activity and the (epoch, name) ranking walks feat/held first, then the feat/o* in name order.
         self.add_origin()
         tree = self.add_tree("repo-a-held-wt", "feat/held",
                              [("held.txt", "h\n")], NOW - 130000)
@@ -412,16 +293,12 @@ class TestBranchCap(Fixture):
             "--tier", "soft",
             extra_env={"WT_TRIM_BRANCH_CAP_REPO_A": "3"})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        # every tip is the same landed commit (NOW-130000),
-        # so the ranking ties on activity and walks by
-        # name: held, o0, o1, o2, o3, main. Local excess
-        # of 3: held (via its tree's disposition), o0, o1;
-        # keep = o2, o3, main.
+        # Every tip is the same landed commit (NOW-130000), so the ranking ties on activity and walks by name: held, o0, o1, o2, o3, main.
+        # Local excess of 3: held (via its tree's disposition), o0, o1; keep = o2, o3, main.
         self.assertEqual(self.local_branches(),
                          {"main", orphans[2], orphans[3]})
         self.assertFalse(self.branch_exists("feat/held"))
-        # the holding tree was archived whole, its content
-        # preserved in the archive — never detached
+        # The holding tree was archived whole, its content preserved in the archive, never detached.
         self.assertFalse(tree.is_dir())
         self.assertIn("ARCHIVED repo=repo-a tree=repo-a-held-wt "
                       "branch=feat/held", out.stdout)
@@ -431,9 +308,7 @@ class TestBranchCap(Fixture):
         self.assertEqual(len(arch), 1)
         self.assertEqual(
             (arch[0] / "tree" / "held.txt").read_text(), "h\n")
-        # origin excess of 3 comes from the selectable
-        # orphans alone: o0, o1, o2; the attached branch
-        # stands on origin, blocked by its checkout mark
+        # Origin excess of 3 comes from the selectable orphans alone: o0, o1, o2; the attached branch stands on origin, blocked by its checkout mark.
         remote = self.remote_branches()
         self.assertIn("feat/held", remote)
         self.assertNotIn(orphans[0], remote)
@@ -458,12 +333,8 @@ class TestBranchCap(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_restore_from_bundle_lands_on_recorded_tip(self):
-        # (i) the manifest header's restore commands, run
-        # verbatim in form, recreate the branch at exactly
-        # the tip sha the manifest recorded. The archived
-        # material is landing-verified (tip-equal branches);
-        # the header's current form fetches the recorded
-        # tip sha out of the bundle file the row names.
+        # (i) The manifest header's restore commands, run verbatim in form, recreate the branch at exactly the tip sha the manifest recorded.
+        # The archived material is landing-verified (tip-equal branches); the header's current form fetches the recorded tip sha out of the bundle file the row names.
         names = [f"feat/r{i}" for i in range(3)]
         for name in names:
             self.add_tip_equal(name)
@@ -491,17 +362,11 @@ class TestBranchCap(Fixture):
 
 
 class TestTipEqual(Fixture):
-    """The tip-equal exclusion: a branch
-    whose tip EQUALS the default branch's tip at census
-    is not swept, on either side — the exclusion keys on
-    the ref's position, not its name (a tip-equal ref is
-    where the default branch itself stands; in a dev-flow
-    repo, the standing integration point). The branch
-    stays in the cap census, cap-eligible as any other."""
+    """The tip-equal exclusion: a branch whose tip EQUALS the default branch's tip at census is not swept, on either side; the exclusion keys on the ref's position, not its name (a tip-equal ref is where the default branch itself stands; in a dev-flow repo, the standing integration point).
+    The branch stays in the cap census, cap-eligible as any other."""
 
     def add_tip_equal(self, branch, fname):
-        """A branch landed by fast-forward and never
-        advanced past: its tip is main's tip exactly."""
+        """A branch landed by fast-forward and never advanced past: its tip is main's tip exactly."""
         path = self.add_landed_tree(
             f"repo-a-{branch.replace('/', '-')}-wt", branch,
             [(fname, "x\n")], NOW - 4000)
@@ -519,7 +384,7 @@ class TestTipEqual(Fixture):
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         line = ("BRANCH-CONTAINED-SKIP-EQUAL repo=repo-a "
                 f"branch=feat/eq sha={tip}")
-        # one disposition line per side: local and origin
+        # One disposition line per side: local and origin.
         self.assertEqual(out.stdout.count(line), 2)
         self.assertNotIn("BRANCH-TRIMMED repo=repo-a "
                          "branch=feat/eq", out.stdout)
@@ -528,10 +393,7 @@ class TestTipEqual(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_branch_leaving_tip_equal_trims_next_pass(self):
-        # composition at the boundary: the exclusion is a
-        # census-time disposition. Once main advances, the
-        # same branch is strictly contained and the sweep
-        # takes it by plain containment, in both scopes.
+        # Composition at the boundary: the exclusion is a census-time disposition; once main advances, the same branch is strictly contained and the sweep takes it by plain containment, in both scopes.
         self.add_origin()
         tip = self.add_tip_equal("feat/eq2", "eq2.txt")
         _git(self.main, "push", "origin", "main", "feat/eq2",
@@ -555,13 +417,8 @@ class TestTipEqual(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_tip_equal_branch_is_cap_excess_when_oldest(self):
-        # the exclusion is from the sweep only: the
-        # tip-equal branch stands in the cap census, and
-        # ranked oldest — its tip ties the base's epoch
-        # and the name tiebreak puts 'dev' ahead of
-        # 'main' — it is the excess: archived into the
-        # verified bundle and deleted on both sides, like
-        # any excess (cap behaviour unchanged).
+        # The exclusion is from the sweep only: the tip-equal branch stands in the cap census, and ranked oldest (its tip ties the base's epoch and the name tiebreak puts 'dev' ahead of 'main') it is the excess.
+        # It is archived into the verified bundle and deleted on both sides, like any excess (cap behaviour unchanged).
         self.add_origin()
         dev_tip = self.add_tip_equal("dev", "dev.txt")
         orphans = ["feat/o1", "feat/o2"]

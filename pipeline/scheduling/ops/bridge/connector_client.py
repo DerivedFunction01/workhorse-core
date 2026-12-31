@@ -1,33 +1,8 @@
 #!/usr/bin/env python3
-"""Client for the harness connector (server/serving/connector.py),
-shared by the scripted callers that speak its HTTP contract.
-
-One behavior: speak the connector's HTTP contract for a scripted
-caller — POST /tools/<name> with a bearer token, poll
-GET /tools/result/<id> for bridged tools — and return enumerable
-outcomes. No tool semantics live here; the callers own theirs.
-
-Each caller authenticates as itself — the connector registry
-(scopes per caller) is the identity of record; this module is
-transport only and mints no identity. The token comes from the
-environment (CONNECTOR_CLIENT_TOKEN), delivered through the
-secure route and never stored in a file this repo tracks.
-Without a token the client is in shadow: call() records the
-would-call and returns a shadow outcome without touching the
-network, so every caller can run its full code path under the
-caller's shadow.
-
-A poll timeout is not a failure: bridged requests fulfill on
-the home bridge's drain cadence, which is slower than any one
-caller's patience, so a request still queued at the deadline
-reports "undrained" (call() returns {"undrained": True, ...})
-instead of raising; the request stays queued under its envelope
-dedupe and a later cycle collects its result. Genuine failures —
-a refused scope, a failed fulfillment, an unreachable server —
-still raise ConnectorError.
-
-Stdlib only; no paths beyond the connector's own URL seam.
-"""
+"""Client for the harness connector (server/serving/connector.py), shared by scripted callers: POST /tools/<name> with a bearer token, poll GET /tools/result/<id> for bridged tools, and return enumerable outcomes. No tool semantics live here; the callers own theirs.
+Each caller authenticates as itself (the connector registry, scopes per caller, is the identity of record); this module is transport only and mints no identity. The token comes from the environment (CONNECTOR_CLIENT_TOKEN), delivered through the secure route and never stored in a file this repo tracks; without a token the client is in shadow: call() records the would-call and returns a shadow outcome without touching the network.
+A poll timeout is not a failure: a request still queued at the deadline reports "undrained" (call() returns {"undrained": True, ...}) instead of raising, and stays queued under its envelope dedupe for a later cycle to collect. Genuine failures (a refused scope, a failed fulfillment, an unreachable server) raise ConnectorError.
+Stdlib only; no paths beyond the connector's own URL seam."""
 import json
 import sys
 import os
@@ -42,14 +17,8 @@ sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
 def _default_url():
-    """The connector service's URL when CONNECTOR_CLIENT_URL
-    does not name one: the scheduler port resolved from the
-    scheduling live config (the config's own precedence —
-    SCHEDULER_PORT override, then the config's port at the
-    scheduling root this module lives under), never a
-    guessed port. None when neither yields a port: a real
-    (non-shadow) call then refuses named, in the client's
-    own ConnectorError shape."""
+    """The connector service's URL when CONNECTOR_CLIENT_URL does not name one: the scheduler port resolved from the scheduling live config (SCHEDULER_PORT override, then the config's port at the scheduling root this module lives under), never a guessed port.
+    None when neither yields a port: a real (non-shadow) call then refuses named, in the client's own ConnectorError shape."""
     env_port = env.get("SCHEDULER_PORT")
     if env_port:
         try:
@@ -124,16 +93,8 @@ class Client:
             raise ConnectorError("unreachable", str(exc))
 
     def call(self, tool, args, envelope_id=None):
-        """Call one tool; bridged tools poll to completion.
-
-        Returns the tool's result dict, or {"undrained": True,
-        "request_id": ..., "tool": ...} when the request is
-        still queued at the poll deadline — the drain has not
-        reached it yet, which is a wait, not a failure.
-        Raises ConnectorError on an enumerable failure:
-        unauthenticated, scope_refused, unknown_tool, bad_args,
-        the server's error name, or a failed bridge
-        fulfillment."""
+        """Call one tool; bridged tools poll to completion. Returns the tool's result dict, or {"undrained": True, "request_id": ..., "tool": ...} when the request is still queued at the poll deadline (a wait, not a failure).
+        Raises ConnectorError on an enumerable failure: unauthenticated, scope_refused, unknown_tool, bad_args, the server's error name, or a failed bridge fulfillment."""
         if self.shadow:
             self.would_calls.append(
                 {"tool": tool, "args": args,

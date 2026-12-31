@@ -10,9 +10,8 @@ REPO = "ws/programme-b-scratch-addressunit"
 
 
 class LedgerConsultCase(unittest.TestCase):
-    """The ledger consult: an ops-route-covered first sighting
-    records OPS-ROUTE and raises nothing; the consult itself
-    matches strictly against a scratch ledger."""
+    """The ledger consult: an ops-route-covered first sighting records OPS-ROUTE and raises nothing;
+    the consult itself matches strictly against a scratch ledger."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir()
@@ -91,8 +90,7 @@ class LedgerConsultCase(unittest.TestCase):
         self.assertIsNone(ledger_mod.op_citation(99, db_path=db))
 
     def test_adhoc_op_target_does_not_cover(self):
-        # An op whose target is an ad-hoc repo-root command is
-        # ledgered agent work, not the automation surface:
+        # An op whose target is an ad-hoc repo-root command is ledgered agent work, not the automation surface:
         # the strict token match alone must not cover it.
         from ops.watches import local_test_ledger as ledger_mod
         at = "2026-11-21T15:56:00+00:00"
@@ -107,11 +105,7 @@ class LedgerConsultCase(unittest.TestCase):
                                                    db_path=db))
 
     def test_sched_exec_gate_repro_is_not_covered(self):
-        # The swallowed-gate miss, pinned: a check.py gate routed
-        # through sched exec (bash -c wrapper, the verbatim
-        # command as the op target, a program-slug caller)
-        # matched the old consult on every token and was
-        # swallowed as ops-route — no disposition, no item.
+        # The swallowed-gate miss, pinned: a check.py gate routed through sched exec (bash -c wrapper, the verbatim command as the op target, a program-slug caller) matched the old consult on every token and was swallowed as ops-route, with no disposition and no item.
         # It must now take the defect path end to end.
         from ops.watches import local_test_ledger as ledger_mod
         at = "2026-11-24T17:00:00+00:00"

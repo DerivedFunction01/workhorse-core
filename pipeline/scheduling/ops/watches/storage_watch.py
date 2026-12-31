@@ -1,83 +1,8 @@
 #!/usr/bin/env python3
-"""Storage watch: free-space tripwire for the home filesystem
-and /tmp.
-
-Reads available space on both filesystems on a short cadence
-and stays silent while space is healthy. When free space crosses
-below a threshold it emits exactly one report for that crossing:
-one at the low threshold, and one more if the episode deepens to
-the critical threshold. Crossing state lives in this job's state
-file (the vm-restart-detector's episode discipline): a continuing
-low episode does not re-report, de-escalation is silent, and a
-recovery back above the low threshold re-arms the episode so a
-later drop reports again. The first run adopts the current levels
-as the baseline, silently.
-
-Warnings carry the diagnosis: on a crossing run only, a shallow
-du over the known stores (the repo tree and the home caches by
-default; a deployment names its own stores through the env
-seam below) lists the top consumers, bounded by a hard
-timeout; when the du cannot complete, the warning says so
-instead of guessing.
-
-Thresholds are byte counts on free space. The home filesystem
-uses the owner's figures (low 50 GB, critical 45 GB — retuned
-because the app has locked the owner out at ~42 GB free
-twice, so both tiers now precede that cutoff; the earlier
-25/10 GB tiers sat below it and could
-never warn in time). Those figures are the compiled defaults:
-the entry's config block (contract 09) carries the same tiers
-as its live-tunable knobs, and at fire time the engine sets
-STORAGE_WATCH_HOME_LOW_GB / STORAGE_WATCH_HOME_CRIT_GB to the
-saved values — when either variable is present it governs
-(that tier, in GB), and when it is absent the compiled
-constant governs, byte-for-byte the behavior this script has
-always had. /tmp is a
-small tmpfs where gigabyte thresholds are meaningless, so it
-carries megabyte thresholds of the same shape (low 128 MB,
-critical 32 MB — a full /tmp fails fleet test runs outright).
-
-Exit codes: 0 = checked (silent, or one crossing report);
-3 = a filesystem could not be read at all — a distinct outcome
-the entry declares, so a platform change is loud rather than
-silently never firing.
-
-Seams (env): STORAGE_WATCH_STATE_DIR, STORAGE_WATCH_HOME_PATH,
-STORAGE_WATCH_TMP_PATH, STORAGE_WATCH_STORES (pathsep-separated,
-replaces the derived store list), STORAGE_WATCH_DU_TIMEOUT_SECS,
-STORAGE_WATCH_HOME_LOW_GB / STORAGE_WATCH_HOME_CRIT_GB (the home
-tiers in GB, set by the engine from the entry's config block at
-fire time; absent or unparseable → the compiled constants),
-STORAGE_WATCH_FREE_BYTES (the free-space reading in bytes,
-reported for every filesystem this run; absent or unparseable
-→ the real disk_usage reading — the fixture form of the one
-input the tiers are compared against).
-Paths derive from this script's own location; nothing is
-hardcoded to this machine.
-
-Register leg: the per-owner holdings register in
-the state dir (register.json) is re-measured every run — a
-register that is not re-measured rots (a stale baseline
-can stand while two rows grow past 20 GB between them, so
-the growth rule can never fire). A row measured more than
-1 GB above its recorded figure reports as an owning-thread
-defect; measured rows are written back with their new figure
-in the same run. A row that cannot be measured this run keeps
-its recorded figure and stays silent.
-
-Trash leg: the recoverable trash has no other
-watcher — cleanup waves "deleted" through it for zero relief
-while gigabytes accumulated awaiting expiry. While the home
-filesystem is below its low tier, the leg purges the CONTENTS
-of trash entries older than 7 days (each entry's files/
-subtree; the entry shell and its .trashinfo metadata are
-retained, so the trash stays restorable as a record) and
-reports what it reclaimed. STORAGE_WATCH_TRASH_DIR names the
-trash root; absent, the pipeline registry's watch target
-(WATCH_TARGET_ID, contract 01) names the trash_subdir under
-the per-user trash store, and with neither registered the
-leg skips cleanly on that host.
-"""
+"""Storage watch: free-space tripwire for the home filesystem and /tmp. Reads available space on both filesystems on a short cadence and stays silent while space is healthy. When free space crosses below a threshold it emits exactly one report for that crossing: one at the low threshold, and one more if the episode deepens to the critical threshold. Crossing state lives in this job's state file (the vm-restart-detector's episode discipline): a continuing low episode does not re-report, de-escalation is silent, and a recovery back above the low threshold re-arms the episode so a later drop reports again. The first run adopts the current levels as the baseline, silently. Warnings carry the diagnosis: on a crossing run only, a shallow du over the known stores (the repo tree and the home caches by default; a deployment names its own stores through the env seam below) lists the top consumers, bounded by a hard timeout; when the du cannot complete, the warning says so instead of guessing.
+Thresholds are byte counts on free space. The home filesystem uses the owner's figures (low 50 GB, critical 45 GB, retuned because the app has locked the owner out at ~42 GB free twice, so both tiers now precede that cutoff). Those figures are the compiled defaults: the entry's config block (contract 09) carries the same tiers as its live-tunable knobs, and at fire time the engine sets STORAGE_WATCH_HOME_LOW_GB / STORAGE_WATCH_HOME_CRIT_GB to the saved values; when either variable is present it governs (that tier, in GB), and when it is absent the compiled constant governs. /tmp is a small tmpfs where gigabyte thresholds are meaningless, so it carries megabyte thresholds of the same shape (low 128 MB, critical 32 MB; a full /tmp fails fleet test runs outright). Exit codes: 0 = checked (silent, or one crossing report); 3 = a filesystem could not be read at all, a distinct outcome the entry declares, so a platform change is loud rather than silently never firing.
+Seams (env): STORAGE_WATCH_STATE_DIR, STORAGE_WATCH_HOME_PATH, STORAGE_WATCH_TMP_PATH, STORAGE_WATCH_STORES (pathsep-separated, replaces the derived store list), STORAGE_WATCH_DU_TIMEOUT_SECS, STORAGE_WATCH_HOME_LOW_GB / STORAGE_WATCH_HOME_CRIT_GB (the home tiers in GB, set by the engine from the entry's config block at fire time; absent or unparseable, the compiled constants), STORAGE_WATCH_FREE_BYTES (the free-space reading in bytes, reported for every filesystem this run; absent or unparseable, the real disk_usage reading, the fixture form of the one input the tiers are compared against). Paths derive from this script's own location; nothing is hardcoded to this machine.
+Register leg: the per-owner holdings register in the state dir (register.json) is re-measured every run, since a register that is not re-measured rots and the growth rule can never fire. A row measured more than 1 GB above its recorded figure reports as an owning-thread defect; measured rows are written back with their new figure in the same run. A row that cannot be measured this run keeps its recorded figure and stays silent. Trash leg: the recoverable trash has no other watcher. While the home filesystem is below its low tier, the leg purges the CONTENTS of trash entries older than 7 days (each entry's files/ subtree; the entry shell and its .trashinfo metadata are retained, so the trash stays restorable as a record) and reports what it reclaimed. STORAGE_WATCH_TRASH_DIR names the trash root; absent, the pipeline registry's watch target (WATCH_TARGET_ID, contract 01) names the trash_subdir under the per-user trash store, and with neither registered the leg skips cleanly on that host."""
 
 import glob as _glob
 import importlib.util as _importlib_util
@@ -138,11 +63,7 @@ def home_tier_bytes(env_name: str, default: int) -> int:
 
 
 def free_bytes(path: str) -> int:
-    """One filesystem's free space: the environment's byte
-    figure when the fixture variable is present and
-    parseable, else the real disk_usage reading — an absent
-    variable changes nothing, and a failed real reading
-    raises exactly as disk_usage does."""
+    """One filesystem's free space: the environment's byte figure when the fixture variable is present and parseable, else the real disk_usage reading; an absent variable changes nothing, and a failed real reading raises exactly as disk_usage does."""
     raw = env.get(FREE_BYTES_ENV)
     if raw is not None and raw.strip() != "":
         try:
@@ -181,10 +102,7 @@ def fmt_bytes(n: int) -> str:
 
 
 def default_stores(repo_root: str) -> list[str]:
-    """The generic defaults: this repo's own tree and the home
-    caches. A deployment's other stores are its own layout —
-    they arrive through the STORAGE_WATCH_STORES seam, never
-    as literals here."""
+    """The generic defaults: this repo's own tree and the home caches. A deployment's other stores are its own layout; they arrive through the STORAGE_WATCH_STORES seam, never as literals here."""
     home = os.path.expanduser("~")
     return [
         repo_root,
@@ -218,10 +136,7 @@ def top_stores(stores: list[str], timeout: int, limit: int = 8) -> list[str]:
 
 
 def resolve_row_paths(row_path: str, repo_root: str) -> list[str]:
-    """A register row's measure targets: ~ expands, a glob
-    row expands to its files, a bare relative path resolves
-    against the repo root, then against the venue subtree
-    the register's relative rows were written from."""
+    """A register row's measure targets: ~ expands, a glob row expands to its files, a bare relative path resolves against the repo root, then against the venue subtree the register's relative rows were written from."""
     expanded = os.path.expanduser(row_path)
     if any(ch in expanded for ch in "*?["):
         parent = os.path.dirname(expanded)
@@ -242,10 +157,7 @@ def resolve_row_paths(row_path: str, repo_root: str) -> list[str]:
 
 
 def measure_paths(paths: list[str], timeout: int) -> dict[str, int]:
-    """du -s over every target in one call; a timeout or a
-    failed run measures nothing (the caller keeps the
-    recorded figures — suppression never rides a failed
-    read)."""
+    """du -s over every target in one call; a timeout or a failed run measures nothing (the caller keeps the recorded figures: suppression never rides a failed read)."""
     if not paths:
         return {}
     try:
@@ -264,10 +176,7 @@ def measure_paths(paths: list[str], timeout: int) -> dict[str, int]:
 
 
 def register_pass(state_dir: str, repo_root: str, timeout: int) -> list[str]:
-    """Re-measure the holdings register; report any row
-    grown more than the growth bound above its recorded
-    figure as an owning-thread defect, and write the new
-    figures back in the same run."""
+    """Re-measure the holdings register; report any row grown more than the growth bound above its recorded figure as an owning-thread defect, and write the new figures back in the same run."""
     register_file = os.path.join(state_dir, "register.json")
     try:
         with open(register_file) as fh:
@@ -312,12 +221,7 @@ def register_pass(state_dir: str, repo_root: str, timeout: int) -> list[str]:
 
 
 def trash_purge(trash_dir: str, now: datetime) -> tuple[int, int]:
-    """Purge the contents of trash entries older than the
-    purge age: the entry's files/ subtree is emptied, the
-    entry shell and its .trashinfo are retained. Returns
-    (entries purged, bytes reclaimed); an entry already
-    empty is not counted, so a continuing episode does not
-    re-report."""
+    """Purge the contents of trash entries older than the purge age: the entry's files/ subtree is emptied, the entry shell and its .trashinfo are retained. Returns (entries purged, bytes reclaimed); an entry already empty is not counted, so a continuing episode does not re-report."""
     if not os.path.isdir(trash_dir):
         return (0, 0)
     purged = 0
@@ -361,10 +265,7 @@ def trash_purge(trash_dir: str, now: datetime) -> tuple[int, int]:
 
 
 def _load_bindings(pipeline_root: str):
-    """The registry bindings module, loaded by path — the
-    standing by-path load form: bindings.py is import-free
-    by design, so no package import (and no sys.path
-    insertion) is needed to read it."""
+    """The registry bindings module, loaded by path: bindings.py is import-free by design, so no package import (and no sys.path insertion) is needed to read it."""
     spec = _importlib_util.spec_from_file_location(
         "pipeline_registry_bindings",
         os.path.join(pipeline_root, "registry", "bindings.py"))
@@ -386,16 +287,8 @@ class _WatchTargetView:
 
 
 def _registered_watch_target(target_id: str, repo_root: str):
-    """The watch-target row an id names in the pipeline
-    registry's live store, read directly under the
-    registry's fail-closed discipline: the store path is
-    the PIPELINE_REGISTRY_STORE override when set (a
-    relative value anchors at the registry package),
-    else <pipeline_root>/registry/var/registry.json,
-    the pipeline root derived from repo_root. A missing
-    or malformed store, a watch_targets section of the
-    wrong type (store._clean treats it as empty), or an
-    unregistered id resolves to None."""
+    """The watch-target row an id names in the pipeline registry's live store, read directly under the registry's fail-closed discipline: the store path is the PIPELINE_REGISTRY_STORE override when set (a relative value anchors at the registry package), else <pipeline_root>/registry/var/registry.json, the pipeline root derived from repo_root.
+    A missing or malformed store, a watch_targets section of the wrong type (store._clean treats it as empty), or an unregistered id resolves to None."""
     try:
         pipeline_root = os.path.dirname(repo_root)
         store_path = env.get("PIPELINE_REGISTRY_STORE")
@@ -420,13 +313,8 @@ def _registered_watch_target(target_id: str, repo_root: str):
 
 
 def _registered_trash_dir(repo_root: str) -> str | None:
-    """The trash root from the pipeline registry's
-    watch_targets section (contract 01): the watch target
-    named by WATCH_TARGET_ID carries the deployment's
-    trash_subdir under the per-user trash store. An unset
-    id, an absent registry, or a target with no trash_subdir
-    resolves to None — the trash leg skips cleanly on that
-    host; tracked code carries no default trash subdir."""
+    """The trash root from the pipeline registry's watch_targets section (contract 01): the watch target named by WATCH_TARGET_ID carries the deployment's trash_subdir under the per-user trash store.
+    An unset id, an absent registry, or a target with no trash_subdir resolves to None (the trash leg skips cleanly on that host); tracked code carries no default trash subdir."""
     target_id = env.get("WATCH_TARGET_ID") or ""
     if not target_id:
         return None

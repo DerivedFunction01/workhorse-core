@@ -1,12 +1,6 @@
-"""Specimens for ops/serve_resync.py — the re-sync form that
-cannot silently restore writer-path state.
-
-The convicted class: a landing's `git reset --hard origin/main`
-of the serve checkout restored a tracked jobs entry to its
-committed bytes, silently reverting a gated writer-path flip.
-The specimens build fictional fixture repos in the tree's own
-layout and drive the script against them.
-"""
+"""Specimens for ops/serve_resync.py, the re-sync form that cannot silently restore writer-path state.
+The convicted class: a landing's `git reset --hard origin/main` of the serve checkout restored a tracked jobs entry to its committed bytes, silently reverting a gated writer-path flip.
+The specimens build fictional fixture repos in the tree's own layout and drive the script against them."""
 
 import json
 import os
@@ -70,9 +64,8 @@ class ServeResyncCase(unittest.TestCase):
             capture_output=True, text=True)
 
     def test_jobs_entry_survives_resync_and_is_named(self):
-        # The specimen case: the writer path flipped the entry in
-        # the serve working tree only. The re-sync must land the
-        # machinery change and keep the flip, naming it.
+        # The specimen case: the writer path flipped the entry in the serve working tree only.
+        # The re-sync must land the machinery change and keep the flip, naming it.
         (self.repo / ENTRY).write_text("mode: live\n")
         proc = self._resync()
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -90,10 +83,8 @@ class ServeResyncCase(unittest.TestCase):
         self.assertIn(f"PRESERVED {BODY.as_posix()}", proc.stdout)
 
     def test_unrelated_modification_holds_the_resync(self):
-        # The control in the other direction: a tracked change
-        # outside the writer-path surface is never discarded
-        # silently — the re-sync holds and names it, performing
-        # nothing.
+        # The control in the other direction: a tracked change outside the writer-path surface is never discarded silently;
+        # the re-sync holds and names it, performing nothing.
         (self.repo / TOOL).write_text("VERSION = 99\n")
         head_before = _git(self.repo, "rev-parse", "HEAD")
         proc = self._resync()
@@ -105,10 +96,8 @@ class ServeResyncCase(unittest.TestCase):
                          "VERSION = 99\n")
 
     def test_hold_names_files_with_the_disposition_form(self):
-        # The consolidation form (register C5): a hold is a
-        # named list of files, each carrying the disposition
-        # form it waits on — never an opaque count a caller
-        # must take on faith.
+        # The consolidation form (register C5): a hold is a named list of files, each carrying the disposition form it waits on,
+        # never an opaque count a caller must take on faith.
         (self.repo / TOOL).write_text("VERSION = 99\n")
         proc = self._resync()
         self.assertEqual(proc.returncode, 2)
@@ -123,9 +112,8 @@ class ServeResyncCase(unittest.TestCase):
         self.assertIsNone(entry["disposition"])
 
     def test_recorded_disposition_rides_the_hold_unacted(self):
-        # A recorded disposition is named on the hold and
-        # changes nothing else: the re-sync still holds and
-        # the file still stands.
+        # A recorded disposition is named on the hold and changes nothing else:
+        # the re-sync still holds and the file still stands.
         (self.repo / TOOL).write_text("VERSION = 99\n")
         disp = Path(self._tmp.name) / "dispositions.json"
         disp.write_text(json.dumps({TOOL.as_posix(): "discard"}))

@@ -1,20 +1,5 @@
-"""HTTP surface: GET /health, GET /pings, GET /pings/wakeable,
-POST /pings/<id>/ack, POST /pings/<id>/woken, POST /ops (the
-delegated write/patch/exec operations — see server/serving/ops.py), and
-the /api/v1 viewer API (see server/serving/api.py — all derivations live
-there; this module only routes). The one write on /api/v1 is
-the entry config save (contract 09's amendment: the guarded
-save behind the served config blocks, in server/entries/configblocks.py).
-A caller of the engine — the engine never imports this module.
-
-The routes ride the platform serving core
-(pipeline/platform/serving.py) — the one serving
-implementation for the whole mega app (owner ruling).
-This module owns the routes and their
-payloads; the wire, the reply framing, and the containment
-are the core's — a fault in any route is contained in its
-request and can never reach the engine's tick.
-"""
+"""HTTP surface: GET /health, GET /pings, GET /pings/wakeable, POST /pings/<id>/ack, POST /pings/<id>/woken, POST /ops (the delegated write/patch/exec operations; see server/serving/ops.py), and the /api/v1 viewer API (see server/serving/api.py: all derivations live there; this module only routes). The one write on /api/v1 is the entry config save (contract 09 amendment: the guarded save behind the served config blocks, in server/entries/configblocks.py). A caller of the engine: the engine never imports this module.
+The routes ride the platform serving core (pipeline/platform/serving.py), the one serving implementation for the whole mega app (owner ruling). This module owns the routes and their payloads; the wire, the reply framing, and the containment are the core's: a fault in any route is contained in its request and can never reach the engine's tick."""
 import importlib.util
 import json
 from datetime import datetime, timezone

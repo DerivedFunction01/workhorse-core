@@ -1,24 +1,8 @@
 #!/usr/bin/env python3
-"""The overview's run-record population: one store-only
-read shared by the runs measure and the session tenant
-census.
-
-The runner's live store is the SQLite runs database at
-the venue results root, and it is the only source: the
-population is read from the store — the runs table's
-typed columns, its child tables for the stable nested
-shapes, its list table, and its residue table for the
-rest, reassembled into the record dicts the measures
-key on. The per-run JSON tree the runner once wrote is
-retired and renamed away; there is no file fallback,
-and no read here names it. A store that is missing,
-unreadable, or has no runs table raises RunsStoreError:
-a pass that cannot read the store of record fails loud,
-never silently measures a stale tree.
-
-Each record rides with its source: the database's
-path — the flagged entries name where their record
-came from.
+"""The overview's run-record population: one store-only read shared by the runs measure and the session tenant census.
+The only source is the runner's live SQLite runs database at the venue results root: runs table typed columns, child tables for stable nested shapes, list table, and residue table for the rest, reassembled into record dicts. There is no file fallback.
+A missing, unreadable, or runs-table-less store raises RunsStoreError: a pass that cannot read the store of record fails loud, never silently measures a stale tree.
+Each record rides with its source, the database path, which flagged entries name.
 """
 
 import json
@@ -44,15 +28,8 @@ _SHARE_COLS = {"workers": "share_workers", "basis": "share_basis",
 
 
 def _store_records(db_path):
-    """Assembled record dicts from the runs store, in
-    run_id order, streamed: the runs cursor is read
-    row by row, and each run's child, list, and
-    residue rows are read by bounded per-run queries
-    as that run is assembled — no table is ever
-    materialized whole (the F-18 form this replaces
-    read all four tables with fetchall). Any failure
-    to read the store as the store of record raises
-    RunsStoreError naming the cause."""
+    """Assembled record dicts from the runs store, in run_id order, streamed: the runs cursor is read row by row and each run's child, list, and residue rows are read by bounded per-run queries; no table is materialized whole.
+    Any failure to read the store as the store of record raises RunsStoreError naming the cause."""
     if not Path(db_path).is_file():
         raise RunsStoreError(
             f"runs store missing: {db_path}")
@@ -112,10 +89,6 @@ def _store_records(db_path):
 
 
 def records(db_path):
-    """(record, source) pairs over the run-record
-    population: the store's records, read from the
-    SQLite runs database at db_path, in run_id order.
-    The store is the only source; its absence is a
-    RunsStoreError, never an empty population."""
+    """(record, source) pairs over the run-record population, from the SQLite runs database at db_path, in run_id order. The store is the only source; its absence is a RunsStoreError, never an empty population."""
     for rec in _store_records(db_path):
         yield rec, str(db_path)

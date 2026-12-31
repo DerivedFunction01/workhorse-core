@@ -1,10 +1,5 @@
 """Registry: strict YAML-subset parsing, entry schema, validation.
-
-Entries are hand-edited for years, so the format is YAML — but the
-stdlib has no YAML parser, so the subset parser lives in
-yaml_subset.py beside this module (spec Q1) and is re-exported
-here. Anything outside the subset is an error, never a guess.
-"""
+Entries are hand-edited for years, so the format is YAML, but the stdlib has no YAML parser, so the subset parser lives in yaml_subset.py beside this module (spec Q1) and is re-exported here. Anything outside the subset is an error, never a guess."""
 import importlib.util as _importlib_util
 import os
 import re
@@ -13,11 +8,7 @@ from zoneinfo import ZoneInfo
 
 
 def _load_yaml_subset():
-    """The subset parser (yaml_subset.py, beside this
-    module) loaded by path: this module is itself loaded
-    by path by its consumers (the workrecord manifest
-    loader reads the catalog axes from it), so it cannot
-    assume a package context for a relative import."""
+    """The subset parser (yaml_subset.py, beside this module) loaded by path: this module is itself loaded by path by its consumers (the workrecord manifest loader reads the catalog axes from it), so it cannot assume a package context for a relative import."""
     spec = _importlib_util.spec_from_file_location(
         "scheduling_yaml_subset",
         _Path(__file__).with_name("yaml_subset.py"))
@@ -44,84 +35,35 @@ TOP_FIELDS = {
     "classification", "lifetime", "self_removal", "refire_on_interrupt",
     "catalog", "source", "config",
 }
-# An agent job's executor names the surface that claims and
-# works its pings — a cron id, a named worker, a seat, a
-# thread's registered name. The field is the admission
-# contract for the agent kind: the server never runs an
-# agent job, it only mints pings, so an agent entry with no
-# designated executing surface is a job whose pings no one
-# is charged with working (the gap-closure-sweep twin stood
-# exactly so, its occurrences coalescing unworked). A value
-# that is only a gesture at a surface — a lone generic word
-# or a to-be-decided marker — is a placeholder, not a
-# designation, and fails the same way an absent field does.
+# An agent job executor names the surface that claims and works its pings: a cron id, a named worker, a seat, a thread registered name. The field is the admission contract for the agent kind: the server never runs an agent job, it only mints pings, so an agent entry with no designated executing surface is a job whose pings no one is charged with working.
+# A value that is only a gesture at a surface (a lone generic word or a to-be-decided marker) is a placeholder, not a designation, and fails the same way an absent field does.
 EXECUTOR_PLACEHOLDERS = {
     "tbd", "todo", "none", "unknown", "n/a", "na", "placeholder",
     "example", "agent", "worker", "seat", "cron", "surface",
     "executor", "operator", "main", "keeper",
 }
-# The entry config block (contract 09, as amended):
-# a knob-bearing entry carries its knobs on the entry record
-# — the store is the source, edits write back through the one
-# writer path, the engine reads the record at fire time. The
-# entry form is map-shaped (the YAML subset has no lists of
-# maps): knobs and constraints are maps keyed by name, and the
-# API projects them to the schema's array form when serving.
-# `version` is the store's version stamp: a save presents the
-# version it loaded and is refused when the stamp has moved.
+# The entry config block (contract 09, as amended): a knob-bearing entry carries its knobs on the entry record: the store is the source, edits write back through the one writer path, the engine reads the record at fire time. The entry form is map-shaped (the YAML subset has no lists of maps): knobs and constraints are maps keyed by name, and the API projects them to the schema array form when serving. `version` is the store version stamp: a save presents the version it loaded and is refused when the stamp has moved.
 CONFIG_FIELDS = {"version", "knobs", "constraints"}
 KNOB_FIELDS = {"label", "type", "unit", "value", "min", "max"}
-# A knob may also declare `env`: the environment variable the
-# engine sets to the knob's value when the entry fires (the
-# fire-time seam, contract 09). The mapping is declared here,
-# beside the block schema — one optional field per knob, the
-# name the fired script actually reads — never a per-job
-# table in the engine. The value travels in the knob's own
-# unit; the script owns the interpretation of its variable.
+# A knob may also declare `env`: the environment variable the engine sets to the knob value when the entry fires (the fire-time seam, contract 09). The mapping is declared here, beside the block schema: one optional field per knob, the name the fired script actually reads, never a per-job table in the engine. The value travels in the knob own unit; the script owns the interpretation of its variable.
 KNOB_OPTIONAL_FIELDS = {"env"}
 KNOB_TYPES = ("integer", "number")
 CONSTRAINT_FIELDS = {"kind", "left", "right", "message"}
-# The migration field family (migrated, migrated_at,
-# proof_pending, migration_note) does not exist in this
-# format (contract 14, amendment 3): an entry stands in the
-# registry only by being written through the one writer
-# path, so presence is admission and there is no flag for a
-# field to carry. An entry carrying one is unknown-field
-# invalid, as any other unlisted field is.
+# The migration field family (migrated, migrated_at, proof_pending, migration_note) does not exist in this format (contract 14, amendment 3): an entry stands in the registry only by being written through the one writer path, so presence is admission and there is no flag for a field to carry. An entry carrying one is unknown-field invalid, as any other unlisted field is.
 CADENCE_FIELDS = {"type", "every", "at", "dow"}
 RUN_FIELDS = {"argv", "cwd", "env_names", "shell", "shell_reason"}
 REPORT_FIELDS = {"when", "ok_exit_codes", "fail_patterns", "report_patterns", "quiet_patterns"}
 
-# The classified-catalog vocabulary: a catalog
-# block classifies an example entry on three axes beyond the
-# admission classification; a source block stamps a live entry
-# adopted from the catalog with its origin and the parameters
-# the adoption used, so drift is a diff (server/entries/catalog.py).
+# The classified-catalog vocabulary: a catalog block classifies an example entry on three axes beyond the admission classification; a source block stamps a live entry adopted from the catalog with its origin and the parameters the adoption used, so drift is a diff (server/entries/catalog.py).
 ORIGINS = ("hand", "machine", "per-session")
 GENERALITIES = ("generalized", "parameterized", "deployment-specific")
 CATALOG_FIELDS = {"origin", "generality", "use_case", "parameters", "setup"}
 PARAM_FIELDS = {"field", "required", "default", "description"}
 SOURCE_FIELDS = {"catalog", "catalog_version", "parameters"}
-# The source block has a second, machine form: where an
-# adoption stamp records the catalog an entry was copied
-# from, a machine stamp records the writer that rendered the
-# entry (the wb-progress family). The two forms never mix on
-# one entry. source_class is the scheduler-side backstop for
-# the harness's own render refusal: a fixture-classed machine
-# entry must never fire, so validation holds it out of the
-# live registry entirely (load_dir quarantines the file).
+# The source block has a second, machine form: where an adoption stamp records the catalog an entry was copied from, a machine stamp records the writer that rendered the entry (the wb-progress family). The two forms never mix on one entry. source_class is the scheduler-side backstop for the harness's own render refusal: a fixture-classed machine entry must never fire, so validation holds it out of the live registry entirely (load_dir quarantines the file).
 SOURCE_MACHINE_FIELDS = {"writer", "project", "todo", "source_class"}
 SOURCE_CLASSES = {"project", "fixture"}
-# The setup axis: what an adoption must establish beyond the
-# entry itself. state_dirs are created; files are copied from
-# a catalog specimen (from_catalog) or verified present;
-# stores are verified present or initialized by their declared
-# init argv; companions are verified adopted; registrations
-# are declared manual steps the adopt verb surfaces; docs are
-# Markdown files traveling with the example that describe
-# documentation amendments (AGENTS.md edits) the adoption
-# requires — the verb records them with the adoption, it
-# never performs them.
+# The setup axis: what an adoption must establish beyond the entry itself. state_dirs are created; files are copied from a catalog specimen (from_catalog) or verified present; stores are verified present or initialized by their declared init argv; companions are verified adopted; registrations are declared manual steps the adopt verb surfaces; docs are Markdown files traveling with the example that describe documentation amendments (AGENTS.md edits) the adoption requires: the verb records them with the adoption, it never performs them.
 SETUP_FIELDS = {"state_dirs", "files", "stores", "companions", "registrations", "docs"}
 SETUP_FILE_FIELDS = {"target", "from_catalog"}
 SETUP_STORE_FIELDS = {"path", "init"}
@@ -141,35 +83,15 @@ TIME_RE = re.compile(r"^(\d{2}):(\d{2})$")
 ANCHOR_RE = re.compile(r"\$\{(REPO|WS|HOME)\}")
 ANCHOR_PREFIXES = ("${REPO}/", "${WS}/", "${HOME}/")
 
-# The live overlay: bodies/ holds the live agent bodies —
-# per-deployment working state, gitignored by design, so a
-# clean checkout carries no bodies/ directory at all. A body
-# reference into an absent overlay is a named state
-# (overlay-absent, recorded on the Entry and reported by the
-# validate/census verbs), not a broken entry; a body missing
-# from a present overlay is a defect and fails validation.
-# The server's own load passes require_bodies=True and never
-# takes the overlay-absent pass: there, a missing body is a
-# real defect however the overlay stands.
+# The live overlay: bodies/ holds the live agent bodies, per-deployment working state, gitignored by design, so a clean checkout carries no bodies/ directory at all. A body reference into an absent overlay is a named state (overlay-absent, recorded on the Entry and reported by the validate/census verbs), not a broken entry; a body missing from a present overlay is a defect and fails validation. The server own load passes require_bodies=True and never takes the overlay-absent pass: there, a missing body is a real defect however the overlay stands.
 OVERLAY_DIR = "bodies"
 
-# The jobs overlay: a sibling jobs-overlay/ directory beside
-# the tracked jobs/ set, untracked by design, carries the
-# deployment's instance jobs — entries serving another
-# program or this deployment instance (the fresh-instance
-# test) — while the tracked set carries the system jobs a
-# fresh instance validates alone. A checkout without the
-# overlay loads the tracked set alone.
+# The jobs overlay: a sibling jobs-overlay/ directory beside the tracked jobs/ set, untracked by design, carries the deployment instance jobs (entries serving another program or this deployment instance, the fresh-instance test) while the tracked set carries the system jobs a fresh instance validates alone. A checkout without the overlay loads the tracked set alone.
 JOBS_OVERLAY_DIR = "jobs-overlay"
 
 
 def derive_anchors(home, workspace_root=None):
-    """Path anchors (portability rule: tracked files never carry
-    absolute or outside-repo paths). Entries write ${REPO} (this
-    repo), ${WS} (the workspace root) and ${HOME} (the directory
-    above the workspace root); the server expands them at load,
-    so an entry means the same thing wherever the repo is cloned.
-    """
+    """Path anchors (portability rule: tracked files never carry absolute or outside-repo paths). Entries write ${REPO} (this repo), ${WS} (the workspace root) and ${HOME} (the directory above the workspace root); the server expands them at load, so an entry means the same thing wherever the repo is cloned."""
     # Anchors are substitution strings: a caller carrying a
     # path object (the suites' fixture home returns Path)
     # gets the same anchors a string caller does.
@@ -189,11 +111,7 @@ def expand_anchors(value, anchors):
 
 
 def _check_portable_path(value, where, trail):
-    """A raw entry path is portable iff it is a bare name (a
-    command resolved via PATH, containing no slash) or begins
-    with one of the anchor prefixes. Anything else — an absolute
-    path, a home-anchored path, a relative path escaping through
-    a bare slash — is rejected at load."""
+    """A raw entry path is portable iff it is a bare name (a command resolved via PATH, containing no slash) or begins with one of the anchor prefixes. Anything else (an absolute path, a home-anchored path, a relative path escaping through a bare slash) is rejected at load."""
     if not isinstance(value, str) or "/" not in value:
         return
     if value.startswith(ANCHOR_PREFIXES):
@@ -210,10 +128,7 @@ class Entry:
         self.id = job_id
         self.data = data
         self.path = path
-        # (field, rel) body references into an absent live
-        # overlay — the named overlay-absent state validate()
-        # records instead of failing a clean checkout. Empty
-        # whenever every referenced body file is present.
+        # (field, rel) body references into an absent live overlay: the named overlay-absent state validate() records instead of failing a clean checkout. Empty whenever every referenced body file is present.
         self.overlay_absent_bodies = []
 
     def get(self, key, default=None):
@@ -241,13 +156,7 @@ class Entry:
 
     @property
     def refire_on_interrupt(self):
-        """The job's declaration that a boot-killed run is
-        recovered at once: the engine re-fires the job when
-        its latest fire stands marked interrupted (the
-        restart-reconcile terminal), instead of waiting out
-        the cadence. Only an idempotent job may declare it —
-        the declaration is the job's own word that a second
-        run begun minutes after the killed one is safe."""
+        """The job's declaration that a boot-killed run is recovered at once: the engine re-fires the job when its latest fire stands marked interrupted (the restart-reconcile terminal), instead of waiting out the cadence. Only an idempotent job may declare it: the declaration is the job own word that a second run begun minutes after the killed one is safe."""
         return bool(self.data.get("refire_on_interrupt", False))
 
     @property
@@ -265,12 +174,7 @@ class Entry:
 
 
 def expected_wake_per_day(entry):
-    """Expected main-thread wake-ups per day from this entry in
-    steady state: agent jobs ping every due; report-always
-    scripted jobs report every run; on_output jobs report only
-    when there is something to say (~0 when quiet); the rest ~0.
-    The one implementation — bin/sched census and the read API
-    both use it."""
+    """Expected main-thread wake-ups per day from this entry in steady state: agent jobs ping every due; report-always scripted jobs report every run; on_output jobs report only when there is something to say (~0 when quiet); the rest ~0. The one implementation: bin/sched census and the read API both use it."""
     from .firing import schedule as schedule_mod
     rep = entry.report
     fires = entry.kind == "agent" or rep["when"] == "always"
@@ -286,11 +190,7 @@ def expected_wake_per_day(entry):
 
 
 def config_number(value, knob_type):
-    """A config block's numeric field as a number, or None when
-    the value is not numeric for the knob's type. Integers must
-    be integral; numbers accept an int, a float, or a float-
-    parseable string (the YAML subset parses `4.5` as a string,
-    so a number knob's value may arrive in that form)."""
+    """A config block numeric field as a number, or None when the value is not numeric for the knob type. Integers must be integral; numbers accept an int, a float, or a float-parseable string (the YAML subset parses `4.5` as a string, so a number knob value may arrive in that form)."""
     if isinstance(value, bool):
         return None
     if isinstance(value, int):
@@ -307,15 +207,8 @@ def config_number(value, knob_type):
 
 
 def config_env(entry):
-    """The fire-time environment a config block declares: for
-    every knob carrying an `env` name, that variable set to
-    the knob's current value (in the knob's own unit, rendered
-    as the script reads it — whole numbers without a fraction).
-    An entry with no block, or no knob declaring `env`, maps
-    to {} — it fires with exactly the environment it fires
-    with today. The executor applies this over the inherited
-    environment, so a saved knob governs its variable even
-    when the server's own environment also carries it."""
+    """The fire-time environment a config block declares: for every knob carrying an `env` name, that variable set to the knob's current value (in the knob's own unit, rendered as the script reads it: whole numbers without a fraction). An entry with no block, or no knob declaring `env`, maps to {}: it fires with exactly the environment it fires with today.
+    The executor applies this over the inherited environment, so a saved knob governs its variable even when the server own environment also carries it."""
     block = entry.get("config")
     if not isinstance(block, dict):
         return {}
@@ -414,31 +307,15 @@ def _check_secrets(value, where, trail=""):
 
 
 def _overlay_absent(home, rel):
-    """True when a body reference points into the live overlay
-    (bodies/) and this checkout carries no overlay directory
-    at all — the clean-clone shape, where the reference is the
-    named overlay-absent state rather than a missing file. A
-    reference anywhere else, or any reference while the
-    overlay directory stands, is checked strictly."""
+    """True when a body reference points into the live overlay (bodies/) and this checkout carries no overlay directory at all: the clean-clone shape, where the reference is the named overlay-absent state rather than a missing file. A reference anywhere else, or any reference while the overlay directory stands, is checked strictly."""
     if rel.split("/")[0] != OVERLAY_DIR:
         return False
     return not os.path.isdir(os.path.join(home, OVERLAY_DIR))
 
 
 def validate(job_id, data, home, where=None, anchors=None, require_bodies=False):
-    """Validate one parsed entry; raises EntryError. `home` is the
-    repo root, used to resolve body paths. Anchor tokens in
-    run.argv and state_paths are checked for portability and then
-    expanded in place, so consumers always see real paths.
-
-    Body existence has two contexts. In the live registry a
-    missing body is a defect and raises; require_bodies=True
-    (the server's load) keeps that unconditional. Otherwise a
-    reference into an absent live overlay (a clean checkout,
-    where bodies/ is gitignored working state) is recorded on
-    the returned Entry as overlay_absent_bodies — a named,
-    countable state the report verbs surface — instead of
-    failing a checkout that carries no overlay by design."""
+    """Validate one parsed entry; raises EntryError. `home` is the repo root, used to resolve body paths. Anchor tokens in run.argv and state_paths are checked for portability and then expanded in place, so consumers always see real paths.
+    Body existence has two contexts. In the live registry a missing body is a defect and raises; require_bodies=True (the server load) keeps that unconditional. Otherwise a reference into an absent live overlay (a clean checkout, where bodies/ is gitignored working state) is recorded on the returned Entry as overlay_absent_bodies, a named, countable state the report verbs surface, instead of failing a checkout that carries no overlay by design."""
     where = where or f"{job_id}.yaml"
     if not isinstance(data, dict):
         raise EntryError(f"{where}: entry is not a map")
@@ -655,16 +532,8 @@ def validate(job_id, data, home, where=None, anchors=None, require_bodies=False)
 
 
 def load_dir(jobs_dir, home, anchors=None, require_bodies=False):
-    """Load every entry. Returns (entries, errors): entries is a dict
-    id -> Entry for the files that parsed and validated; errors is a
-    list of strings naming the quarantined files (spec EC-9).
-    require_bodies is the live-load context (the server): a missing
-    body file is an error there, never the overlay-absent state a
-    clean checkout reports. The jobs overlay (the sibling
-    jobs-overlay/ directory, when present) loads after the tracked
-    set, its entries held to the same validation; an id standing
-    in both sets is a named error — the overlay never shadows a
-    tracked entry."""
+    """Load every entry. Returns (entries, errors): entries is a dict id -> Entry for the files that parsed and validated; errors is a list of strings naming the quarantined files (spec EC-9).
+    require_bodies is the live-load context (the server): a missing body file is an error there, never the overlay-absent state a clean checkout reports. The jobs overlay (the sibling jobs-overlay/ directory, when present) loads after the tracked set, its entries held to the same validation; an id standing in both sets is a named error: the overlay never shadows a tracked entry."""
     entries, errors = {}, []
 
     def _load_one(directory, name):

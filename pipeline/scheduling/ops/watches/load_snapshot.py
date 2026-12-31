@@ -1,29 +1,8 @@
 #!/usr/bin/env python3
-"""The load monitor's bounded snapshot store.
-
-Builds one snapshot from two /proc samples (the sampler
-is proc_sample.py, the one homed module) and writes the
-store the Task Manager section reads: {"current": the
-latest snapshot, "recent": a ring of up to 12 snapshots
-taken while an episode was open}. The page never samples
-/proc; it reads this store, so its cost is constant
-while the box is overloaded.
-
-Snapshot shape (fixed; consumers take it as served):
-{"stamp", "load": [l1, l5, l15], "cpus", "mem",
- "processes": top 25 by cpu_pct desc, each {pid, ppid,
- cpu_pct, mem_pct, elapsed_s, argv, cwd, repo, thread},
- "venues": [{kind, name, live, in_flight}],
- "episode": {open, opened_at, last_spoke_at}}
-
-`repo` is the first path segment under the workspace
-root and `thread` the routes-file label for that repo —
-the same derivation local_test_watch.route_for performs,
-reused from that module, never copied.
-
-Stdlib only; paths derive from ops/paths.py. The store
-path is overridable by env LOAD_MONITOR_SNAPSHOT.
-"""
+"""The load monitor's bounded snapshot store. Builds one snapshot from two /proc samples (the sampler is proc_sample.py, the one homed module) and writes the store the Task Manager section reads: {"current": the latest snapshot, "recent": a ring of up to 12 snapshots taken while an episode was open}. The page never samples /proc; it reads this store, so its cost is constant while the box is overloaded.
+Snapshot shape (fixed; consumers take it as served): {"stamp", "load": [l1, l5, l15], "cpus", "mem", "processes": top 25 by cpu_pct desc, each {pid, ppid, cpu_pct, mem_pct, elapsed_s, argv, cwd, repo, thread}, "venues": [{kind, name, live, in_flight}], "episode": {open, opened_at, last_spoke_at}}.
+`repo` is the first path segment under the workspace root and `thread` the routes-file label for that repo, the same derivation local_test_watch.route_for performs, reused from that module, never copied.
+Stdlib only; paths derive from ops/paths.py. The store path is overridable by env LOAD_MONITOR_SNAPSHOT."""
 import json
 import sys
 import os
@@ -140,10 +119,7 @@ def load_store(path=None):
 
 
 def write_store(snapshot, path=None, store=None):
-    """Write {"current": snapshot, "recent": ring}: an
-    episode-open snapshot joins the ring (newest last,
-    capped at RECENT_MAX); a calm snapshot leaves the
-    ring standing. Returns the store written."""
+    """Write {"current": snapshot, "recent": ring}: an episode-open snapshot joins the ring (newest last, capped at RECENT_MAX); a calm snapshot leaves the ring standing. Returns the store written."""
     if store is None:
         store = load_store(path)
     recent = list(store.get("recent") or [])

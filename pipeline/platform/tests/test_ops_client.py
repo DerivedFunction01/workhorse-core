@@ -1,18 +1,5 @@
-"""Pins for the /ops client (pipeline/platform/ops_client.py):
-the library form of contract 04's endpoint, for in-process
-callers whose writes must be PERFORMED by the server
-process (the venue writer seam).
-
-The fixture is a real loopback HTTP server running the
-genuine endpoint (the scheduling server's ops.perform over
-this tree's platform writer) against a temp workspace
-root — the process separation the client exists for is
-real here, not doubled: the client's own process could be
-write-denied wall to wall and the write would still land.
-Authentication mirrors the HTTP layer's contract: the
-bearer token's SHA-256 is the only thing the server side
-holds; a match authenticates the fixture caller with the
-write-state scope.
+"""Pins for the /ops client (pipeline/platform/ops_client.py): the library form of contract 04's endpoint, for in-process callers whose writes must be PERFORMED by the server process (the venue writer seam).
+The fixture is a real loopback HTTP server running the genuine endpoint (the scheduling server's ops.perform over this tree's platform writer) against a temp workspace root: the process separation the client exists for is real here, not doubled, so the client's own process could be write-denied wall to wall and the write would still land. Authentication mirrors the HTTP layer's contract: the bearer token's SHA-256 is the only thing the server side holds; a match authenticates the fixture caller with the write-state scope.
 """
 
 import hashlib
@@ -121,11 +108,7 @@ class OpsClientCase(unittest.TestCase):
         self.assertEqual(json.loads(seen["body"])["caller"], CALLER)
 
     def test_flap_local_writer_dead_but_the_route_lands(self):
-        # The flap simulation: every in-process staged write
-        # in the caller's process is denied (EPERM), as the
-        # reaper's process was. The client attempts no local
-        # write at all — rig its writer module to explode on
-        # any use — and the performed write still lands.
+        # The flap simulation: every in-process staged write in the caller's process is denied (EPERM), as the reaper's process was. The client attempts no local write at all (rig its writer module to explode on any use), and the performed write still lands.
         def denied(*a, **k):
             raise PermissionError(1, "Operation not permitted")
 
@@ -201,11 +184,7 @@ class OpsClientCase(unittest.TestCase):
 
 
 class ServerUrlResolutionTests(unittest.TestCase):
-    """The endpoint port's one source of truth is the
-    scheduling live config: no env and no config port is
-    an honest raise, never a stale default (the keeper
-    defect's class — a guessed 8906 sends ops at a silent
-    port and reports the silence as the server's)."""
+    """The endpoint port's one source of truth is the scheduling live config: no env and no config port is an honest raise, never a stale default (the keeper defect's class: a guessed 8906 sends ops at a silent port and reports the silence as the server's)."""
 
     def _with_config(self, config):
         tmp = tempfile.TemporaryDirectory()

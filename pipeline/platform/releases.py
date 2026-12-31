@@ -1,49 +1,7 @@
-"""P2 — the deployment/release record (plan §6).
-
-A pipeline store tying artifact <-> repo commit <-> stage.
-Every deploy writes one entry — (repo, commit, artifact,
-stage, time, result) plus the acting caller (contract 01
-attribution) — and a drift check against the record is the
-only way a deploy reads as deployed: an artifact with no
-entry resolving to it reads UNDEPLOYED, never deployed.
-Until this record existed, every deploy was drift-guarded
-sync with no ledger (plan §6 P2); the app's deploy path
-refuses to report success without its entry here (that
-wiring is the deploy flow's own step — this module is the
-store, its writer/reader, and the drift-check callable).
-
-Writes ride the unified state writer (contract 15): an
-append is a `write` for the first entry and a stamp-guarded
-`cas-update` after that, so a record can never be torn or
-silently overwritten, and every attempt is an `op` event in
-the pipeline ledger when a ledger is supplied. Readers are
-not parties to the writer contract — the reader below is a
-plain parse of the store file.
-
-The store file is append-only JSONL, one canonical JSON
-object per line (sorted keys — the ledger's canonical-line
-form), at `state/releases.jsonl` under the store home. The
-writer resolves every path against the workspace root
-(derived from this file's location unless passed), refusing
-anything outside it.
-
-THE HOME IS SINGLE (commission 13). The live store's home
-is the canonical home — `paths.STATE_DIR`, this package's
-`state/` directory — and no other. History is the reason:
-two live callers once diverged (a backfill ran with
-`var/release-state/` as home, a later append with the
-default), the ledger split into two files, and each drift
-verification read the file its own context had written, so
-both verified while no single file held the history. The
-constructor therefore refuses a non-canonical home
-whenever the store is LIVE — its workspace root is the
-repo root, the posture every service and deploy act runs
-in — raising before anything is founded or written. A
-store constructed under any other workspace root is a
-fixture store by construction (the test suite's posture:
-a scratch root, a scratch home under it); that is the one
-honest escape, and it is structural — where the writer
-will write — not a flag a live caller could set by habit.
+"""P2, the deployment/release record (plan §6): a pipeline store tying artifact <-> repo commit <-> stage. Every deploy writes one entry ((repo, commit, artifact, stage, time, result) plus the acting caller, contract 01 attribution), and a drift check against the record is the only way a deploy reads as deployed: an artifact with no entry resolving to it reads UNDEPLOYED, never deployed. The app's deploy path refuses to report success without its entry here (that wiring is the deploy flow's own step; this module is the store, its writer/reader, and the drift-check callable).
+Writes ride the unified state writer (contract 15): an append is a `write` for the first entry and a stamp-guarded `cas-update` after that, so a record can never be torn or silently overwritten, and every attempt is an `op` event in the pipeline ledger when a ledger is supplied. Readers are not parties to the writer contract: the reader below is a plain parse of the store file. The store file is append-only JSONL, one canonical JSON object per line (sorted keys, the ledger's canonical-line form), at `state/releases.jsonl` under the store home. The writer resolves every path against the workspace root (derived from this file's location unless passed), refusing anything outside it.
+THE HOME IS SINGLE (commission 13). The live store's home is the canonical home, `paths.STATE_DIR`, this package's `state/` directory, and no other. Two live callers once diverged (a backfill ran with `var/release-state/` as home, a later append with the default), the ledger split into two files, and each drift verification read the file its own context had written, so both verified while no single file held the history.
+The constructor therefore refuses a non-canonical home whenever the store is LIVE (its workspace root is the repo root, the posture every service and deploy act runs in), raising before anything is founded or written. A store constructed under any other workspace root is a fixture store by construction (the test suite's posture: a scratch root, a scratch home under it); that is the one honest escape, and it is structural (where the writer will write), not a flag a live caller could set by habit.
 """
 import hashlib
 import importlib.util
@@ -82,8 +40,7 @@ _paths = _load_module(
 def _load_platform_writer():
     """The unified state writer lives beside this module
     (contract 15); loaded by path from the platform paths
-    module, so the protocol has exactly one implementation
-    and its location exactly one derivation."""
+    module, so the protocol has exactly one implementation and its location exactly one derivation."""
     path = _paths.WRITER
     spec = importlib.util.spec_from_file_location(
         "pipeline_platform_writer", path)
@@ -112,8 +69,7 @@ _iso = _ledger.iso
 class ReleaseError(Exception):
     """A store write was refused or failed at the writer.
     Carries the writer's closed-table error name (contract
-    15), so a caller concludes exactly what the writer
-    contract allows — never a guess."""
+    15), so a caller concludes exactly what the writer contract allows, never a guess."""
 
     def __init__(self, name, detail=""):
         super().__init__(detail or name)
@@ -122,21 +78,9 @@ class ReleaseError(Exception):
 
 
 class ReleaseStore:
-    """The release record over one store home.
-
-    ledger: a pipeline Ledger (contract 05) receiving the
-    writer's `op` audit events, or None (writes unaudited —
-    the fixture posture, never the service posture).
-    workspace_root: the root the writer resolves store
-    paths against; the store home must live under it.
-
-    Home rule (commission 13): a LIVE store — workspace
-    root equal to the repo root — must sit at the
-    canonical home (`paths.STATE_DIR`); any other home
-    raises ValueError at construction, founding nothing.
-    A store under a scratch workspace root is a fixture
-    store and may sit at a scratch home; that is the test
-    suite's seam, and the only one.
+    """The release record over one store home. ledger: a pipeline Ledger (contract 05) receiving the writer's `op` audit events, or None (writes unaudited; the fixture posture, never the service posture). workspace_root: the root the writer resolves store paths against; the store home must live under it.
+    Home rule (commission 13): a LIVE store (workspace root equal to the repo root) must sit at the canonical home (`paths.STATE_DIR`); any other home raises ValueError at construction, founding nothing.
+    A store under a scratch workspace root is a fixture store and may sit at a scratch home; that is the test suite's seam, and the only one.
     """
 
     def __init__(self, home=None, *, ledger=None, workspace_root=None):
@@ -166,9 +110,7 @@ class ReleaseStore:
                caller, at=None):
         """Append one deploy entry through the unified
         writer and return it. Every field is required and
-        non-empty; the entry is history the moment it lands
-        (append-only — a later deploy is a new entry, never
-        an edit of this one)."""
+        non-empty; the entry is history the moment it lands (append-only: a later deploy is a new entry, never an edit of this one)."""
         fields = {"repo": repo, "commit": commit,
                   "artifact": artifact, "stage": stage,
                   "result": result, "caller": caller}
@@ -215,8 +157,7 @@ class ReleaseStore:
     def resolve(self, artifact, stage=None):
         """The entry a drift check trusts: the newest entry
         for the artifact (and stage, when given) whose
-        result is `deployed`. None when no deploy ever
-        landed for it."""
+        result is `deployed`. None when no deploy ever landed for it."""
         for entry in reversed(self.entries()):
             if entry.get("artifact") != artifact:
                 continue
@@ -228,9 +169,8 @@ class ReleaseStore:
 
     def drift_check(self, artifact, stage=None):
         """The drift-check callable. A recorded deploy
-        resolves to its exact commit; anything else —
-        never recorded, or recorded only as failed —
-        reads as undeployed."""
+        resolves to its exact commit; anything else (never
+        recorded, or recorded only as failed) reads as undeployed."""
         hit = self.resolve(artifact, stage)
         if hit is None:
             return {"artifact": artifact, "stage": stage,

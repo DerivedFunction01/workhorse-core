@@ -1,39 +1,8 @@
 #!/usr/bin/env python3
-"""The keeper bootstrap: the single entry point every
-keeper fire runs. It reads the unit registry
-(registry.d/ through unitreg.py), installs any missing
-dependency in registry order, records a boot change,
-and starts every enabled service and poller through the
-host's actuator, running the watchdog ladder per unit.
-
-Contract:
-  * single flight — an flock on var/bootstrap.lock; a
-    concurrent run stands down silently (exit 0);
-  * silent when it acted on nothing (exit 0); otherwise
-    one JSON report object on stdout, with exactly the
-    keys ok, boot_id, boot_changed, actuator, acted,
-    escalations, needs_human, registry_sha, manifest_sha;
-  * --report always prints the report; --setup detects
-    the host's actuator once and writes the live config
-    (var/config/platform.json, var/config/host.json —
-    the harness from --harness or the tracked binding
-    that declares the keeper driver, and the skill
-    destination the installer defaults to for it) and
-    provisions the scheduling live config from its
-    shipped example when absent;
-    --wake also runs the status sweep's wake pass;
-  * exits: 0 healthy or restored, 1 escalation (a ladder
-    run escalated), 2 usage, 3 a human dep is missing —
-    no script ever creates a human dep.
-
-Two deps are host-shaped and handled here rather than
-by argv: ssh-key (its presence is read from the key
-folder var/config/host.json names; a new key is a human
-step) and ssh-config (regenerated from that folder —
-ssh.github.com on port 443 — when missing). The keeper
-skill install (dep keeper-skill) runs through
-tools/install_skills.py when that tool carries harness
-skills; its destination is host.json's skill folder.
+"""The keeper bootstrap: the single entry point every keeper fire runs. It reads the unit registry (registry.d/ through unitreg.py), installs any missing dependency in registry order, records a boot change, and starts every enabled service and poller through the host's actuator, running the watchdog ladder per unit.
+Contract: single flight (an flock on var/bootstrap.lock; a concurrent run stands down silently, exit 0); silent when it acted on nothing (exit 0), otherwise one JSON report object on stdout with exactly the keys ok, boot_id, boot_changed, actuator, acted, escalations, needs_human, registry_sha, manifest_sha; --report always prints the report; --setup detects the host's actuator once and writes the live config (var/config/platform.json, var/config/host.json: the harness from --harness or the tracked binding that declares the keeper driver, and the skill destination the installer defaults to for it) and provisions the scheduling live config from its shipped example when absent; --wake also runs the status sweep's wake pass.
+Exits: 0 healthy or restored, 1 escalation (a ladder run escalated), 2 usage, 3 a human dep is missing; no script ever creates a human dep.
+Two deps are host-shaped and handled here rather than by argv: ssh-key (its presence is read from the key folder var/config/host.json names; a new key is a human step) and ssh-config (regenerated from that folder, ssh.github.com on port 443, when missing). The keeper skill install (dep keeper-skill) runs through tools/install_skills.py when that tool carries harness skills; its destination is host.json's skill folder.
 """
 
 import fcntl
@@ -88,11 +57,9 @@ def _load_argv():
 uargv = _load_argv()
 from types import SimpleNamespace  # noqa: E402
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): both value forms
-# are one flag, unknown flags and surplus positionals
-# refuse at exit 2, and help is generated from this
-# declaration.
+# The declared surface, parsed by the unified argv module
+# (pipeline/platform/argv.py): both value forms are one flag, unknown
+# flags and surplus positionals refuse at exit 2, and help is generated from this declaration.
 DECL = {
     "name": "bootstrap",
     "flags": {
@@ -110,8 +77,7 @@ DECL = {
 def _parse(argv):
     """Parse through the unified argv module: returns
     (args, verb, None) on success, (None, None,
-    exit_code) after printing the refusal or the
-    help."""
+    exit_code) after printing the refusal or the help."""
     outcome = uargv.parse_only(
         DECL, sys.argv[1:] if argv is None else argv)
     if not outcome["ok"]:
@@ -289,8 +255,7 @@ class Bootstrap:
             return False
         # The installer's output shape for the --dest
         # form bootstrap drives: the destination is the
-        # skills folder itself, and each skill lands at
-        # <dest>/<skill>/SKILL.md.
+        # skills folder itself, and each skill lands at <dest>/<skill>/SKILL.md.
         return (Path(dest) / "workhorse-keeper-setup"
                 / "SKILL.md").is_file()
 
@@ -357,13 +322,9 @@ class Bootstrap:
             if proc.returncode != 0:
                 self.escalations.append(unit)
         if wake:
-            # The wake pass publishes this run's outcome
-            # through the status sweep: the sweep records
-            # bootstrap's own exit class as the escalation
-            # fact, so the stall watch sees it. (The
-            # sweep's --wake form is the standalone entry
-            # that runs bootstrap; bootstrap itself drives
-            # the --from-bootstrap form, never --wake.)
+            # The wake pass publishes this run's outcome through the status sweep: the sweep records
+            # bootstrap's own exit class as the escalation fact, so the stall watch sees it. (The
+            # sweep's --wake form is the standalone entry that runs bootstrap; bootstrap itself drives the --from-bootstrap form, never --wake.)
             sweep = self.ops / "status_sweep.py"
             if sweep.is_file():
                 code = 3 if self.needs_human else \
@@ -389,11 +350,7 @@ class Bootstrap:
 def _discover_harness(root=ROOT):
     """The host's harness, read from the tracked
     bindings the way the keeper setup tool discovers
-    its subjects: a binding that declares the
-    keeper.driver capability with its keeper tree
-    standing. Exactly one such harness names the
-    host's; none or several is a host fact setup does
-    not guess — the --harness flag states it."""
+    its subjects: a binding that declares the keeper.driver capability with its keeper tree standing. Exactly one such harness names the host's; none or several is a host fact setup does not guess: the --harness flag states it."""
     found = []
     harness_dir = Path(root) / "harness"
     if not harness_dir.is_dir():
@@ -417,9 +374,7 @@ def _discover_harness(root=ROOT):
 def _provision_scheduling_config(root=ROOT):
     """Core's live config, provisioned from the shipped
     example when absent: the serve refuses without it,
-    and setup is the pass that makes a fresh box
-    startable. An existing config is the host's own
-    state and is never overwritten."""
+    and setup is the pass that makes a fresh box startable. An existing config is the host's own state and is never overwritten."""
     config = Path(root) / "pipeline" / "scheduling" \
         / "config.json"
     example = Path(root) / "pipeline" / "scheduling" \
@@ -449,8 +404,7 @@ def setup(owner_tz=None, harness=None):
     if not host.get("skill_dest") and host.get("harness"):
         # The skill installer's own default destination
         # for the harness, in this repo's untracked var
-        # home — the value the install would use if
-        # host.json named none.
+        # home: the value the install would use if host.json named none.
         host["skill_dest"] = str(
             VAR_DIR / "harness" / host["harness"] / "skills")
     host.setdefault("skill_dest", "")

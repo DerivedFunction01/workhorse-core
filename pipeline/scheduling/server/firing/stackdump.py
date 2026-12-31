@@ -1,31 +1,6 @@
-"""Stack-dump watchdog — `stackdump-contract: v1` (the
-starter SPEC's canonical text; this module is the scheduler
-server's conformance).
-
-Two daemon threads, started with the server:
-
-- the checker calls the server's own health computation
-  directly (never an HTTP self-call) on the configured
-  cadence and stamps each success;
-- the watcher observes the stamp's age and, past the lag
-  threshold, writes one dump of every live Python thread's
-  stack (faulthandler form — thread names, frame files,
-  line numbers, function names; never locals, never
-  payload data) through a dedicated file handle opened at
-  startup.
-
-The split is the point: the watcher never calls the health
-computation itself, so a health path parked on a lock a
-wedged handler holds cannot park the watcher — its work
-per cycle is a deadline check plus an in-memory frame read
-and one append, taking no lock shared with request
-handling. Dumps repeat at most once per repeat interval
-while a lag persists, the first dump after a recovery
-begins a new event, and the dump file truncates at the
-aggregate size cap so a long wedge cannot fill the disk.
-Diagnostic only: nothing here restarts, kills, or mutates
-anything.
-"""
+"""Stack-dump watchdog: `stackdump-contract: v1` (the starter SPEC canonical text; this module is the scheduler server's conformance). Two daemon threads, started with the server: the checker calls the server's own health computation directly (never an HTTP self-call) on the configured cadence and stamps each success; the watcher observes the stamp age and, past the lag threshold, writes one dump of every live Python thread stack (faulthandler form: thread names, frame files, line numbers, function names; never locals, never payload data) through a dedicated file handle opened at startup.
+The split is the point: the watcher never calls the health computation itself, so a health path parked on a lock a wedged handler holds cannot park the watcher; its work per cycle is a deadline check plus an in-memory frame read and one append, taking no lock shared with request handling.
+Dumps repeat at most once per repeat interval while a lag persists, the first dump after a recovery begins a new event, and the dump file truncates at the aggregate size cap so a long wedge cannot fill the disk. Diagnostic only: nothing here restarts, kills, or mutates anything."""
 import faulthandler
 import os
 import threading

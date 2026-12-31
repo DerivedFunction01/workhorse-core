@@ -1,93 +1,6 @@
-"""The watchdog ladder's actuation proof (the
-actuation-gap cure): the ladder is driven
-end-to-end against a simulated systemd — a stub
-systemctl on PATH whose state machine (active / failed
-/ start-limit-spent flag files) models the one property
-the incident turned on, that a start against a spent
-start limit is refused until reset-failed clears it —
-with the ops tree copied into a temp root and the
-health probe simulated behind the ladder's own
-WORKHORSE_PYTHON seam. The proof never touches a live
-unit, a live port, or live state: every write lands in
-the test's temp dirs.
-
-The incident these scenarios pin (core.service
-in start-limit exhaustion): the old
-ladder had no failed-state classification and no
-reset-failed act, so even a live driver could not have
-recovered the unit — and its driver, a scheduler job
-inside the failed unit, never ran at all. The driver
-half is pinned by test_units_spec.py's watchdog-pair
-coverage and the install-shape test below; the ladder
-half is pinned here:
-
-  * a failed unit with its start limit spent is
-    recovered by reset-failed THEN start (in that
-    order; a bare restart is never issued against it)
-    and the run exits 0 once its surfaces answer;
-  * the same unit with its tree still broken still
-    gets the act on the very next run — the rung is
-    gated by cadence, not by the 900s repair episode;
-  * a healthy, active unit: silent 0, no mutating
-    systemctl call;
-  * an active unit with dead surfaces keeps the
-    pre-existing down-path behaviour exactly — one
-    restart per episode, no reset-failed, and a run
-    inside the episode escalates without re-acting —
-    but only once the down-streak rung is satisfied.
-
-The second incident these scenarios pin (the
-false fire): the ladder's probe budget was 5s and
-a single failed probe was a restart. A serve
-mid-assembly on a contended box can take longer than
-that to answer a health route that itself never
-computes, so the ladder restarted healthy units all
-day — the workbench unit 28 times, 26 of them
-"restored" by the restart itself, including a clean
-stop of a mid-assembly serve at 23:50Z (journal:
-stopped and started 23:50:05-06Z, NRestarts=0, no
-crash). The cure pinned here:
-
-  * the down act requires three consecutive failed
-    probes across ladder runs; a serve that answers
-    even once inside that window is never restarted,
-    and any answering verdict clears the streak (the
-    count is consecutive, never cumulative);
-  * the failed-unit rung is NOT streak-gated: a unit
-    in the failed state is recovered on the first run
-    that sees it, exactly as the scenarios above pin;
-  * the ladder probes with a 20s budget (the probe's
-    own 5s default stands for hand runs), recorded by
-    the fake probe below from its environment.
-
-The third incident these scenarios pin (boot
-ab0acf72): the host was replaced, the survival
-rungs reinstalled the unit set and enabled every
-unit — and the ladder then counted its own freshly
-installed, never-started service as a down serve:
-"consecutive failure 1 of 3; not acting", until a
-hand start (reset-failed + start, 15:29:24Z)
-recovered it. Install is presence, not motion; the
-down-streak rung gates the ladder's inference from a
-silent probe — a running serve that may only be
-slow — and a unit with no process at all is not an
-inference. The cure restores the originals' shape
-separation (the starter kit's ladder;
-survival-contract v1 rung 6, the load-state repair
-verb): load state is read at ladder entry, and a
-unit that is not active is acted on the pass that
-sees it — STARTED when it was never loaded,
-RESTARTED when it stood loaded — confirmed on the
-restore window, one attempt per repair episode:
-
-  * a never-loaded unit with dead surfaces is
-    started on the first pass and the run exits 0
-    once its surfaces answer; no streak is recorded;
-  * a loaded-but-stopped unit is restarted on the
-    first pass, under the same no-streak rule;
-  * a start that does not take is episode-capped:
-    the next pass inside the episode escalates
-    instead of starting the unit again.
+"""The watchdog ladder's actuation proof (the actuation-gap cure): the ladder is driven end-to-end against a simulated systemd (a stub systemctl on PATH whose state machine, active / failed / start-limit-spent flag files, models that a start against a spent start limit is refused until reset-failed clears it), with the ops tree copied into a temp root and the health probe simulated behind the ladder's own WORKHORSE_PYTHON seam. The proof never touches a live unit, a live port, or live state: every write lands in the test's temp dirs. The driver half is pinned by test_units_spec.py's watchdog-pair coverage and the install-shape test below.
+Pins: a failed unit with its start limit spent is recovered by reset-failed THEN start (in that order; a bare restart is never issued against it) and the run exits 0 once its surfaces answer; the same unit with its tree still broken gets the act on the very next run (the rung is gated by cadence, not by the 900s repair episode); a healthy, active unit: silent 0, no mutating systemctl call; an active unit with dead surfaces keeps the pre-existing down-path behaviour exactly (one restart per episode, no reset-failed, a run inside the episode escalates without re-acting) but only once the down-streak rung is satisfied. The down act requires three consecutive failed probes across ladder runs; a serve that answers even once inside that window is never restarted, and any answering verdict clears the streak (consecutive, never cumulative); the failed-unit rung is NOT streak-gated and is recovered on the first run that sees it; the ladder probes with a 20s budget (the probe's own 5s default stands for hand runs), recorded by the fake probe below from its environment.
+Load state is read at ladder entry, and a unit that is not active is acted on the pass that sees it (STARTED when it was never loaded, RESTARTED when it stood loaded), confirmed on the restore window, one attempt per repair episode: a never-loaded unit with dead surfaces is started on the first pass and the run exits 0 once its surfaces answer, with no streak recorded; a loaded-but-stopped unit is restarted on the first pass under the same no-streak rule; a start that does not take is episode-capped, so the next pass inside the episode escalates instead of starting the unit again. Install is presence, not motion: the down-streak rung gates inference from a silent probe about a running serve, never a unit with no process at all.
 """
 
 import hashlib
@@ -103,11 +16,7 @@ REAL_UNIT_DIR = Path("/etc/systemd/system")
 
 
 def _real_unit_dir_snapshot():
-    """Hashes of the real systemd unit dir's files, so
-    the class teardown can prove the suite wrote nothing
-    there (the split-seam incident: the installer read a
-    different env name than the tests set, and fixture
-    renders landed over the live fleet units)."""
+    """Hashes of the real systemd unit dir's files, so the class teardown can prove the suite wrote nothing there (the split-seam incident: the installer read a different env name than the tests set, and fixture renders landed over the live fleet units)."""
     snapshot = {}
     try:
         entries = sorted(REAL_UNIT_DIR.iterdir())
@@ -200,10 +109,7 @@ FLAGS = ("active", "failed", "limit", "healed",
 
 
 class WatchdogLadderTests(unittest.TestCase):
-    """One fixture per class: the ops copy and the
-    scratch unit install are scenario-independent; each
-    test resets only the stub's flags and the copied
-    tree's episode markers."""
+    """One fixture per class: the ops copy and the scratch unit install are scenario-independent; each test resets only the stub's flags and the copied tree's episode markers."""
 
     @classmethod
     def setUpClass(cls):
@@ -215,12 +121,7 @@ class WatchdogLadderTests(unittest.TestCase):
         shutil.copytree(
             OPS_DIR, cls.ops,
             ignore=shutil.ignore_patterns("__pycache__"))
-        # the ops tree's durable writer reaches the
-        # platform writer through the paths spine, and
-        # the ops scripts and the cutover renderer load
-        # the argv pair by relative path; the fixture
-        # tree carries them all at their production
-        # relative locations
+        # The ops tree's durable writer reaches the platform writer through the paths spine, and the ops scripts and the cutover renderer load the argv pair by relative path; the fixture tree carries them all at their production relative locations.
         for name in ("paths.py", "writer.py", "argv.sh",
                      "argv.py", "env.py"):
             shutil.copy2(OPS_DIR.parent / name,
@@ -362,10 +263,7 @@ class WatchdogLadderTests(unittest.TestCase):
         self.assertNotIn("restart core", calls)
 
     def test_failed_unit_actuates_every_tick(self):
-        # The tree stays broken: the start lands the unit
-        # straight back in failed + limit. The rung must
-        # act again on the next run — the 900s repair
-        # episode must not gate failed-unit recovery.
+        # The tree stays broken: the start lands the unit straight back in failed + limit. The rung must act again on the next run; the 900s repair episode must not gate failed-unit recovery.
         self.set_flags("failed", "limit")
         first = self.run_ladder("core")
         self.assertEqual(first.returncode, 1, first.stderr)
@@ -390,15 +288,7 @@ class WatchdogLadderTests(unittest.TestCase):
         self.assertEqual(self.probe_budgets(), ["timeout=20"])
 
     def test_down_unit_keeps_the_episode_ladder(self):
-        # The down act stands behind the down-streak
-        # rung: the first two consecutive failed probes
-        # record the streak and act never (no restart,
-        # no episode marker); the third reaches the
-        # pre-existing episode behaviour exactly — one
-        # restart per episode, no reset-failed. The act
-        # clears the streak, so the runs that follow are
-        # streak-gated again until the streak completes
-        # and the fresh episode's escalation speaks.
+        # The down act stands behind the down-streak rung: the first two consecutive failed probes record the streak and act never (no restart, no episode marker); the third reaches the pre-existing episode behaviour exactly: one restart per episode, no reset-failed. The act clears the streak, so the runs that follow are streak-gated again until the streak completes and the fresh episode's escalation speaks.
         self.set_flags("active")
         marker = self.var_file("watchdog-episode-workbench")
         for _ in range(2):
@@ -423,11 +313,7 @@ class WatchdogLadderTests(unittest.TestCase):
         self.assertNotIn("reset-failed workbench", calls)
 
     def test_slow_but_alive_is_never_restarted(self):
-        # The false fire in verdict space: the
-        # probe fails while the serve is saturated, then
-        # the serve answers again before the streak
-        # completes. No mutating call is ever issued and
-        # the answering run clears the streak.
+        # The false fire in verdict space: the probe fails while the serve is saturated, then the serve answers again before the streak completes. No mutating call is ever issued and the answering run clears the streak.
         self.set_flags("active")
         for _ in range(2):
             proc = self.run_ladder("workbench")
@@ -445,10 +331,7 @@ class WatchdogLadderTests(unittest.TestCase):
             "watchdog-downstreak-workbench").exists())
 
     def test_down_streak_is_consecutive_not_cumulative(self):
-        # Two failures, a recovery, two more failures:
-        # still no act — the tally restarts at every
-        # answering verdict. A third consecutive failure
-        # after the recovery acts, exactly once.
+        # Two failures, a recovery, two more failures: still no act; the tally restarts at every answering verdict. A third consecutive failure after the recovery acts, exactly once.
         self.set_flags("active")
         self.run_ladder("workbench")
         self.run_ladder("workbench")
@@ -465,21 +348,7 @@ class WatchdogLadderTests(unittest.TestCase):
             self.calls())
 
     def test_never_started_unit_is_started_on_first_pass(self):
-        # The host-replacement incident (boot ab0acf72): the
-        # survival rungs reinstalled the unit set after
-        # the host replacement and enabled every unit,
-        # but install is presence — the service stood
-        # never loaded, never started, surfaces down.
-        # The ladder read it as a down serve and counted
-        # probe failures ("consecutive failure 1 of 3;
-        # not acting") until a hand start at 15:29:24Z.
-        # The originals' shape separation (survival-
-        # contract v1, rung 6): a unit that was never
-        # loaded is STARTED on the pass that sees it —
-        # the streak gates the ladder's inference about
-        # a running serve, never systemd's own state.
-        # Here: no flags at entry (never loaded, not
-        # active, not failed); the start heals.
+        # The host-replacement incident (boot ab0acf72): the survival rungs reinstalled the unit set after the host replacement and enabled every unit, but install is presence: the service stood never loaded, never started, surfaces down, and the ladder read it as a down serve and counted probe failures ("consecutive failure 1 of 3; not acting") until a hand start at 15:29:24Z. The originals' shape separation (survival-contract v1, rung 6): a unit that was never loaded is STARTED on the pass that sees it; the streak gates the ladder's inference about a running serve, never systemd's own state. Here: no flags at entry (never loaded, not active, not failed); the start heals.
         self.set_flags("heal_on_start")
         proc = self.run_ladder("core")
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -492,11 +361,7 @@ class WatchdogLadderTests(unittest.TestCase):
             "watchdog-downstreak-core").exists())
 
     def test_stopped_unit_is_restarted_on_first_pass(self):
-        # The verb keying's other half: a unit systemd
-        # had already loaded at ladder entry (it ran
-        # earlier and stopped) is RESTARTED on the
-        # first pass — again no streak: there is no
-        # process whose slow answer needs protecting.
+        # The verb keying's other half: a unit systemd had already loaded at ladder entry (it ran earlier and stopped) is RESTARTED on the first pass, again no streak: there is no process whose slow answer needs protecting.
         self.set_flags("loaded", "heal_on_start")
         proc = self.run_ladder("core")
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -508,22 +373,14 @@ class WatchdogLadderTests(unittest.TestCase):
             "watchdog-downstreak-core").exists())
 
     def test_not_active_act_is_episode_capped(self):
-        # One start attempt per repair episode, the
-        # originals' episode cap: the start is issued,
-        # the unit dies clean at once (inactive again,
-        # not failed), and the next pass inside the
-        # episode escalates instead of starting it
-        # again — the ladder never becomes a start loop.
+        # One start attempt per repair episode, the originals' episode cap: the start is issued, the unit dies clean at once (inactive again, not failed), and the next pass inside the episode escalates instead of starting it again; the ladder never becomes a start loop.
         self.run_ladder("core")
         self.assertEqual(
             self.calls().count("start core"), 1,
             self.calls())
         self.assertTrue(self.var_file(
             "watchdog-episode-core").exists())
-        # The stub's spent start left the unit failed
-        # with its limit spent; a clean death leaves it
-        # merely inactive — clear those flags so the
-        # second pass sees the not-active shape again.
+        # The stub's spent start left the unit failed with its limit spent; a clean death leaves it merely inactive: clear those flags so the second pass sees the not-active shape again.
         (self.stub_dir / "failed").unlink()
         (self.stub_dir / "limit").unlink()
         proc = self.run_ladder("core")
@@ -534,16 +391,7 @@ class WatchdogLadderTests(unittest.TestCase):
             self.calls())
 
     def test_episode_marker_from_another_boot_never_gates(self):
-        # The restore gap (two replacements, ten
-        # minutes apart): both fell inside one 900s
-        # repair episode — the first boot's attempt spent the
-        # marker, and the second boot's ladder escalated
-        # on every tick instead of restoring workbench
-        # and venue, while core (a separate ladder)
-        # came up. A marker spent under another boot
-        # says nothing about this one: the pass acts,
-        # and the marker is rewritten under the current
-        # boot so the gate re-arms here.
+        # The restore gap (two replacements, ten minutes apart): both fell inside one 900s repair episode, the first boot's attempt spent the marker, and the second boot's ladder escalated on every tick instead of restoring workbench and venue, while core (a separate ladder) came up. A marker spent under another boot says nothing about this one: the pass acts, and the marker is rewritten under the current boot so the gate re-arms here.
         marker = self.var_file("watchdog-episode-workbench")
         marker.write_text(
             f"{int(time.time())} boot-previous\n",
@@ -559,10 +407,7 @@ class WatchdogLadderTests(unittest.TestCase):
             " boot-current"), marker.read_text())
 
     def test_episode_marker_from_this_boot_still_gates(self):
-        # The cap itself stands: a fresh marker under
-        # the CURRENT boot escalates without acting —
-        # boot-scoping retires only the foreign boot's
-        # spend, never this boot's.
+        # The cap itself stands: a fresh marker under the CURRENT boot escalates without acting; boot-scoping retires only the foreign boot's spend, never this boot's.
         marker = self.var_file("watchdog-episode-workbench")
         marker.write_text(
             f"{int(time.time())} boot-current\n",
@@ -575,10 +420,7 @@ class WatchdogLadderTests(unittest.TestCase):
         self.assertNotIn("start workbench", self.calls())
 
     def test_legacy_bare_episode_marker_never_gates(self):
-        # A marker written before the boot field
-        # existed carries no provenance: it never
-        # gates, and the pass's own write re-arms the
-        # gate in the current form.
+        # A marker written before the boot field existed carries no provenance: it never gates, and the pass's own write re-arms the gate in the current form.
         marker = self.var_file("watchdog-episode-workbench")
         marker.write_text(
             f"{int(time.time())}\n", encoding="utf-8")

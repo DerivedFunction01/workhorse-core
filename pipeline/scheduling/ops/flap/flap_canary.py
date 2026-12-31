@@ -1,14 +1,7 @@
 #!/usr/bin/env python3
-"""Flap canary: run the write-mechanism matrix against a scratch root.
-
-The instrument the flap study built (state/flap-probe-study/);
-promoted to ops/flap/ so the scripted flap watcher and the agent-side
-probe run the identical matrix.
-
+"""Flap canary: run the write-mechanism matrix against a scratch root, so the scripted flap watcher and the agent-side probe run the identical matrix.
 Usage: flap_canary.py <scratch-root>
-Prints one JSON object; exit 0 = all core mechanisms writable,
-3 = at least one core mechanism denied, 4 = probe inconclusive.
-"""
+Prints one JSON object; exit 0 = all core mechanisms writable, 3 = at least one core mechanism denied, 4 = probe inconclusive."""
 import json
 import os
 import sqlite3

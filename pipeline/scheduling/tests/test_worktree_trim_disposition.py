@@ -1,26 +1,6 @@
-"""Checkout-disposition specimens for the worktree trim
-(owner ruling), sharing the fixture harness
-in test_worktree_trim.py.
-
-Two standing refusals are dispositions under the ruling:
-
-- Foreign staged state on a non-principal tree: never
-  committed over, but no longer a permanent refusal —
-  the tree enters the cut in the same pass and its
-  staged diff rides the archive as a patch record
-  (staged.patch in the archive package, named in the
-  manifest and the ARCHIVED line). On the principal
-  tree the refusal stands by name: principals never cut.
-- An over-cap local branch copy blocked only by its
-  checkout: freed by archiving the holding tree in the
-  same pass (the branch-cap specimen lives in
-  test_worktree_trim_sweep). Copies that do survive an
-  over-cap side — principal refs, origin copies behind
-  a checkout mark, and (under the
-  verified-landing rule) copies whose landing is
-  unverified — are named on BRANCH-CAP-KEPT lines with
-  the disposition that holds each.
-"""
+"""Checkout-disposition specimens for the worktree trim (owner ruling), sharing the fixture harness in test_worktree_trim.py.
+Foreign staged state on a non-principal tree: never committed over, but no longer a permanent refusal; the tree enters the cut in the same pass and its staged diff rides the archive as a patch record (staged.patch in the archive package, named in the manifest and the ARCHIVED line). On the principal tree the refusal stands by name: principals never cut.
+An over-cap local branch copy blocked only by its checkout: freed by archiving the holding tree in the same pass (the branch-cap specimen lives in test_worktree_trim_sweep). Copies that do survive an over-cap side (principal refs, origin copies behind a checkout mark, and, under the verified-landing rule, copies whose landing is unverified) are named on BRANCH-CAP-KEPT lines with the disposition that holds each."""
 
 import unittest
 
@@ -62,8 +42,7 @@ class TestStagedDisposition(Fixture):
             "staged work\n")
 
     def test_staged_tree_taken_with_patch_when_over_cap(self):
-        # tree cap 1: the principal plus one tree stand;
-        # the staged tree is dispositioned into the cut
+        # tree cap 1: the principal plus one tree stand; the staged tree is dispositioned into the cut
         # and its archive carries the patch record.
         keep = self.add_tree("repo-a-keep-wt", "feat/keep",
                              [("k.txt", "k\n")], NOW - 4000)
@@ -85,10 +64,8 @@ class TestStagedDisposition(Fixture):
                       (arch[0] / "staged.patch").read_text())
 
     def test_staged_principal_is_outside_the_population(self):
-        # the principal is never a census row, so its
-        # staged state is never the trim's to commit,
-        # refuse, or disposition: the pass leaves it
-        # exactly as it stands and reports nothing for it.
+        # the principal is never a census row, so its staged state is never the trim's to commit, refuse, or disposition:
+        # the pass leaves it exactly as it stands and reports nothing for it.
         _stage(self.main, "staged.txt", "principal work\n",
                self.env)
         out = self.run_trim("--tier", "soft")
@@ -115,18 +92,8 @@ class TestKeptNaming(Fixture):
         return set(out.split())
 
     def test_origin_survivors_are_named_with_dispositions(self):
-        # Origin population: main (principal), feat/held
-        # (blocked on the origin side by its checkout
-        # mark), feat/o0 (selectable). Cap 1: the orphan
-        # is taken and the origin side still ends over
-        # cap — each surviving copy is named with the
-        # disposition that holds it. Locally the same
-        # pass dispositions feat/held's tree and drops
-        # the local copy, and takes both orphans: the
-        # local side reaches its cap. Every candidate is
-        # landing-verified (the verified-landing rule): feat/held
-        # is fast-forward landed with its tree standing,
-        # and the two orphan copies stand at main's tip.
+        # Origin population: main (principal), feat/held (blocked on the origin side by its checkout mark), feat/o0 (selectable). Cap 1: the orphan is taken and the origin side still ends over cap; each surviving copy is named with the disposition that holds it.
+        # Locally the same pass dispositions feat/held's tree and drops the local copy, and takes both orphans: the local side reaches its cap. Every candidate is landing-verified (the verified-landing rule): feat/held is fast-forward landed with its tree standing, and the two orphan copies stand at main's tip.
         self.add_origin()
         self.add_tree("repo-a-held-wt", "feat/held",
                       [("held.txt", "h\n")], NOW - 130000)

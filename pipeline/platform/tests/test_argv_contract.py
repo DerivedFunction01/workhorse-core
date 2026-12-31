@@ -1,19 +1,5 @@
-"""The unified argv parser: protocol tests at the home.
-
-The contract stated in pipeline/platform/argv.py is
-proven here in the writer's test form: the shared
-fixture corpus (argv_fixtures.json — argv vectors with
-expected outcomes over two sample declarations, a verb
-tool and a mode tool) runs green against all three
-implementations of the contract: the Python module
-(parse_only), the bash adapter (argv.sh, driven through
-its canonical dump), and the JS adapter (tools/argv.mjs,
-in its corpus mode). A clause present in one
-implementation and missing in another fails here before
-it ships. The dummy battery drives parse-only across
-each sample declaration's whole surface. The census
-test pins the audited entry-point list: every record's
-path exists in the tree.
+"""The unified argv parser: protocol tests at the home. The contract stated in pipeline/platform/argv.py is proven here in the writer's test form: the shared fixture corpus (argv_fixtures.json, argv vectors with expected outcomes over two sample declarations, a verb tool and a mode tool) runs green against all three implementations: the Python module (parse_only), the bash adapter (argv.sh, driven through its canonical dump), and the JS adapter (tools/argv.mjs, in its corpus mode); a clause present in one implementation and missing in another fails here before it ships.
+The dummy battery drives parse-only across each sample declaration's whole surface. The census test pins the audited entry-point list: every record's path exists in the tree.
 """
 
 import json
@@ -50,9 +36,7 @@ def canon(value):
 
 
 def canon_lines(outcome):
-    """The shared canonical form the bash adapter's
-    argv_canon prints: sorted fact lines, or the single
-    line 'error' / 'help'."""
+    """The shared canonical form the bash adapter's argv_canon prints: sorted fact lines, or the single line 'error' / 'help'."""
     if not outcome["ok"]:
         return ["error"]
     if "help" in outcome:
@@ -88,9 +72,7 @@ class CorpusPythonTests(unittest.TestCase):
                         result["positionals"], expect["positionals"])
 
     def test_corpus_covers_the_clauses(self):
-        # The corpus is the drift control: it must keep a
-        # vector for every clause family, named by the
-        # forms it exercises.
+        # The corpus is the drift control: it must keep a vector for every clause family, named by the forms it exercises.
         argvs = [tuple(v["argv"]) for v in FIXTURES["vectors"]]
         joined = [" ".join(a) for a in argvs]
         self.assertTrue(any("=" in a for a in joined))  # equals form
@@ -183,10 +165,7 @@ argv_canon
 
 
 def bash_decl_source(decl):
-    """The corpus declaration in the bash adapter's
-    declaration calls — the same data, in the adapter's
-    own form (the conversion the migration lanes make
-    per tool, here over the corpus samples)."""
+    """The corpus declaration in the bash adapter's declaration calls: the same data in the adapter's own form (the conversion the migration lanes make per tool, here over the corpus samples)."""
     lines = [f'source "{PLATFORM / "argv.sh"}"',
              f'argv_tool {decl["name"]} "{decl.get("summary", "")}"']
 

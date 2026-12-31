@@ -1,15 +1,6 @@
 """The venue-trim dispatch's retry and evidence form.
-
-The dispatch script runs against a fixture tree: the real
-script and the real paths.sh copied into a scratch layout,
-a stub venue-run at the layout's runner path, and a stub
-ssh on the derived SCHED_PATH. The specimens pin the two
-behaviors the failure commissioned: a
-launch that fails once and then succeeds still trims the
-hour (a transient transport window must not cost it), and
-a launch that keeps failing names the runner's own error
-in the pass output instead of a bare FAILED line.
-"""
+The dispatch script runs against a fixture tree: the real script and the real paths.sh copied into a scratch layout, a stub venue-run at the layout's runner path, and a stub ssh on the derived SCHED_PATH.
+The specimens pin the two behaviors the failure commissioned: a launch that fails once and then succeeds still trims the hour (a transient transport window must not cost it), and a launch that keeps failing names the runner's own error in the pass output instead of a bare FAILED line."""
 import os
 import shutil
 import subprocess
@@ -119,12 +110,8 @@ class VenueTrimDispatchTests(unittest.TestCase):
         self.assertEqual(attempts, 1)
 
     def test_report_read_rides_the_workspace_venue_keypair(self):
-        """The report read's identity
-        (REPORT-MISSING): the derived default is the
-        workspace key home's venue keypair — the identity
-        the venue containers authorize — never the home
-        .ssh pair, whose auth failure read as an empty
-        report with stderr discarded."""
+        """The report read's identity (REPORT-MISSING): the derived default is the workspace key home's venue keypair, the identity the venue containers authorize,
+        never the home .ssh pair, whose auth failure read as an empty report with stderr discarded."""
         proc, _attempts = self.run_dispatch("ok")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         argv = (self.tmp / "ssh-argv").read_text().splitlines()

@@ -1,16 +1,5 @@
-"""The publish proof's direct backend reads
-(ops/backends.py): the BACKENDS map's scheduler entry
-resolves the scheduler port from the scheduling live
-config — the health probe's resolution, reused — with
-SCHEDULER_PORT as the override, and an unresolvable
-port refuses named instead of probing a guessed port.
-
-The module pair (backends.py + healthcheck.py) is
-loaded from a fixture platform tree whose scheduling
-config carries a fictional port, so the port the read
-uses can only have come from that config; the read
-transport is stubbed at the module's own http_json
-seam. No live server, no timing.
+"""The publish proof's direct backend reads (ops/backends.py): the BACKENDS map's scheduler entry resolves the scheduler port from the scheduling live config (the health probe's resolution, reused), with SCHEDULER_PORT as the override, and an unresolvable port refuses named instead of probing a guessed port.
+The module pair (backends.py + healthcheck.py) is loaded from a fixture platform tree whose scheduling config carries a fictional port, so the port the read uses can only have come from that config; the read transport is stubbed at the module's own http_json seam. No live server, no timing.
 """
 
 import importlib.util
@@ -27,11 +16,7 @@ PLATFORM_DIR = OPS_DIR.parent
 
 
 def _build_fixture_tree(port):
-    """A fixture platform tree: the real paths spine,
-    argv module, env home, health probe, backends, with
-    a fixture scheduling config carrying `port` (or no
-    config file at all when port is None). Returns the
-    tree root."""
+    """A fixture platform tree: the real paths spine, argv module, env home, health probe, and backends, with a fixture scheduling config carrying `port` (or no config file at all when port is None). Returns the tree root."""
     root = Path(testsupport.scratch_dir("backends-tree-"))
     (root / "platform" / "ops").mkdir(parents=True)
     (root / "scheduling").mkdir()

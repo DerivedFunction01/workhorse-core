@@ -1,45 +1,7 @@
-"""The platform serving core — the ONE HTTP serving
-implementation for the whole mega app (owner ruling:
-multiple processes collapse to one process,
-and the serving implementations collapse to one core).
-
-Before this module the tree carried a hand-rolled
-`BaseHTTPRequestHandler` dialect per surface (the
-scheduling server's `server/serving/http.py`, the venue panel's
-`ui/server.py`, and — in the pinned originals — the
-workbench viewer's `server/server.py` and the attention
-server's `backend/apps/server.py`), each re-implementing
-routing, JSON replies, body reads, and error containment.
-That is a duplicate-intent defect: the HTTP plumbing now
-lives exactly here, in the platform layer beside the
-unified writer (contract 15). Every surface mounts its
-own routes, shapes, and error forms on this core; no
-surface re-implements the plumbing.
-
-What the core owns:
-- route registration and matching (segment patterns with
-  `{name}` parameters and one trailing `{name...}`
-  wildcard), per mount;
-- the request object (path parts, query, headers, body
-  with an optional per-mount size cap, JSON body parsing
-  that raises `HttpError` in the mount's own terms);
-- reply normalization: a handler returns a `Reply`, a
-  `(status, payload)` pair, or a bare payload (200); the
-  core serializes JSON payloads through the mount's
-  prepare/dumps hooks and always sends Content-Length
-  under HTTP/1.1;
-- error containment: a handler exception becomes the
-  mount's mapped reply (domain errors) or its unhandled
-  reply (500) — a route fault never escapes the request,
-  never stops a listener, never touches a worker thread;
-- listeners and supervision: one `ThreadingHTTPServer`
-  per mount, each on its own thread, plus supervised
-  worker threads (engine ticks, maintenance loops). A
-  worker fault SURFACES: it is recorded, every listener
-  shuts down, and `serve` returns non-zero — a dead tick
-  never leaves a happily-serving process behind.
-
-Stdlib only, like every platform module.
+"""The platform serving core: the ONE HTTP serving implementation for the whole mega app (owner ruling: multiple processes collapse to one process, and the serving implementations collapse to one core). Every surface mounts its own routes, shapes, and error forms on this core; no surface re-implements the plumbing. Stdlib only, like every platform module.
+What the core owns: route registration and matching (segment patterns with `{name}` parameters and one trailing `{name...}` wildcard), per mount; the request object (path parts, query, headers, body with an optional per-mount size cap, JSON body parsing that raises `HttpError` in the mount's own terms);
+reply normalization: a handler returns a `Reply`, a `(status, payload)` pair, or a bare payload (200); the core serializes JSON payloads through the mount's prepare/dumps hooks and always sends Content-Length under HTTP/1.1; error containment: a handler exception becomes the mount's mapped reply (domain errors) or its unhandled reply (500); a route fault never escapes the request, never stops a listener, never touches a worker thread;
+listeners and supervision: one `ThreadingHTTPServer` per mount, each on its own thread, plus supervised worker threads (engine ticks, maintenance loops). A worker fault SURFACES: it is recorded, every listener shuts down, and `serve` returns non-zero; a dead tick never leaves a happily-serving process behind.
 """
 
 from __future__ import annotations
@@ -63,10 +25,7 @@ __all__ = [
 class HttpError(Exception):
     """An error that IS a reply: a status, a JSON payload
     (or a message string, wrapped as {"error": ...}), and
-    an optional content type. Mounts raise their own
-    domain errors instead and map them via error_mapper;
-    HttpError is the core's native form (bad JSON body,
-    oversize body, no route)."""
+    an optional content type. Mounts raise their own domain errors instead and map them via error_mapper; HttpError is the core's native form (bad JSON body, oversize body, no route)."""
 
     def __init__(self, status, payload, content_type=None):
         if isinstance(payload, str):
@@ -104,12 +63,8 @@ def _default_dumps(payload):
 
 class Request:
     """One request, surface-neutral. `parts` are the path
-    segments (empty segments dropped — every surface's own
-    dialect split this way); `params` are the matched
-    route's path parameters; `query` maps each key to its
-    first value, `query_pairs` keeps the raw pairs (blank
-    values included) for the routes that distinguish a
-    present-but-blank parameter from an absent one."""
+    segments (empty segments dropped; every surface's own
+    dialect split this way); `params` are the matched route's path parameters; `query` maps each key to its first value, `query_pairs` keeps the raw pairs (blank values included) for the routes that distinguish a present-but-blank parameter from an absent one."""
 
     def __init__(self, method, raw_path, headers, body):
         parsed = urlparse(raw_path)
@@ -146,8 +101,7 @@ class Request:
 class Router:
     """An ordered route table for one mount. Patterns are
     slash-joined segments; `{name}` matches one segment,
-    a final `{name...}` matches the remaining segments
-    joined with '/'. First match wins."""
+    a final `{name...}` matches the remaining segments joined with '/'. First match wins."""
 
     def __init__(self):
         self._routes = []
@@ -191,29 +145,9 @@ def _match_segments(segments, parts):
 
 
 class Mount:
-    """One surface's binding to the core: its router plus
-    the hooks that keep its served forms its own.
-
-    - prepare_payload: transform a payload before JSON
-      serialization (the attention surface's datetime
-      folding rides here);
-    - dumps: the JSON serializer (default: sorted,
-      ensure_ascii=False);
-    - error_mapper(exc) -> Reply | None: domain errors
-      (the workbench ApiError family, the attention
-      AppError family) become their own replies here;
-    - on_unhandled(exc, request) -> Reply: the 500 form
-      (default {"error": "internal: ..."} truncated);
-    - decorate(reply, request) -> Reply: headers every
-      reply carries (the attention security baseline);
-    - pre_route(request) -> Reply | None: a reply that
-      short-circuits routing (the attention OPTIONS
-      answer);
-    - body_cap: maximum request body bytes, or None;
-    - unquote_path: decode percent-escapes in the path
-      before routing (the scheduling dialect routed on
-      the raw path; the other surfaces unquote);
-    - not_found(request) -> Reply: the no-route form.
+    """One surface's binding to the core: its router plus the hooks that keep its served forms its own. prepare_payload: transform a payload before JSON serialization (the attention surface's datetime folding rides here); dumps: the JSON serializer (default: sorted, ensure_ascii=False); error_mapper(exc) -> Reply | None: domain errors (the workbench ApiError family, the attention AppError family) become their own replies here;
+    on_unhandled(exc, request) -> Reply: the 500 form (default {"error": "internal: ..."} truncated); decorate(reply, request) -> Reply: headers every reply carries (the attention security baseline); pre_route(request) -> Reply | None: a reply that short-circuits routing (the attention OPTIONS answer);
+    body_cap: maximum request body bytes, or None; unquote_path: decode percent-escapes in the path before routing (the scheduling dialect routed on the raw path; the other surfaces unquote); not_found(request) -> Reply: the no-route form.
     """
 
     def __init__(self, name, router, *, prepare_payload=None,
@@ -242,10 +176,7 @@ class Mount:
     def dispatch(self, request):
         """Route one request to its reply. Every exception
         is contained here: HttpError is a reply in the
-        core's terms; a domain error goes through the
-        mount's mapper; anything else is the mount's
-        unhandled form. Nothing propagates to the server
-        thread."""
+        core's terms; a domain error goes through the mount's mapper; anything else is the mount's unhandled form. Nothing propagates to the server thread."""
         try:
             if self.pre_route is not None:
                 reply = self.pre_route(request)
@@ -299,9 +230,7 @@ def _default_unhandled(exc, request):
 class Listener:
     """One mount on one address: a ThreadingHTTPServer
     whose handler class is generated from the mount. The
-    object itself carries serve_forever / shutdown /
-    server_address, so existing callers that hold a server
-    object keep their shape."""
+    object itself carries serve_forever / shutdown / server_address, so existing callers that hold a server object keep their shape."""
 
     def __init__(self, mount, host, port):
         self.mount = mount
@@ -410,14 +339,7 @@ class Faults:
 def serve(listeners, workers=None, stop=None, log=print):
     """Serve every listener in this process, with the
     workers (name -> callable) as supervised threads.
-
-    The separation this pins: a route fault is contained
-    inside its request (see Mount.dispatch) and can never
-    reach a worker; a worker fault is never silent — it is
-    recorded, the listeners shut down, and this returns 3
-    so the supervisor (systemd Restart) brings the process
-    back loudly. A clean stop (the stop event set, or
-    KeyboardInterrupt) returns 0.
+    The separation this pins: a route fault is contained inside its request (see Mount.dispatch) and can never reach a worker; a worker fault is never silent: it is recorded, the listeners shut down, and this returns 3 so the supervisor (systemd Restart) brings the process back loudly. A clean stop (the stop event set, or KeyboardInterrupt) returns 0.
     """
     faults = Faults()
     stop = stop if stop is not None else threading.Event()

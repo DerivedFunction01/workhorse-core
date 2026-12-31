@@ -1,7 +1,4 @@
-"""The platform serving core: routing, reply forms, error
-containment, and the supervision separation (a route fault
-never reaches a worker; a worker fault surfaces and stops
-the serve — it never silently stops)."""
+"""The platform serving core: routing, reply forms, error containment, and the supervision separation (a route fault never reaches a worker; a worker fault surfaces and stops the serve, it never silently stops)."""
 
 import json
 import sys

@@ -10,16 +10,8 @@ import testsupport
 
 
 class GapOverviewPredicateCase(unittest.TestCase):
-    """The deterministic-leg predicates: frozen evidence
-    per non-terminal run, sampler age/staleness per
-    session, and the tenant census with its
-    concentration face — production shapes (the run
-    record's fields, the classify form of the
-    venue-state file, whose jobs face is the census;
-    the lease record stands as history the census
-    never reads). A sibling fixture, not the base
-    case's: the base case's expectations pin its own
-    population exactly."""
+    """The deterministic-leg predicates: frozen evidence per non-terminal run, sampler age/staleness per session, and the tenant census with its concentration face, in production shapes (the run record's fields, the classify form of the venue-state file, whose jobs face is the census; the lease record stands as history the census never reads).
+    A sibling fixture, not the base case's: the base case's expectations pin its own population exactly."""
 
     def setUp(self):
         self.tmp = Path(testsupport.scratch_dir())
@@ -131,10 +123,8 @@ class GapOverviewPredicateCase(unittest.TestCase):
                     "session": "teal",
                     "caller": "lane-a",
                     "shape": "cpu-highram",
-                    # Five ids, two of them settled history:
-                    # the lease list only grows, and the
-                    # census never reads it — teal's three
-                    # tenants stand on its sampler face.
+                    # Five ids, two of them settled history: the lease list only grows, and the census never reads it:
+                    # teal's three tenants stand on its sampler face.
                     "jobs": ["r1", "r2", "r3", "r4-done",
                              "r5-done"],
                 }
@@ -224,11 +214,8 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertEqual(teal["state"], "advancing")
         self.assertEqual(teal["sample_age_s"], 1200)
         self.assertTrue(teal["sampler_stale"])
-        # The census is the sampler face's three standing
-        # jobs — not the lease list's five ids (two are
-        # settled history), and not the five non-terminal
-        # run records naming teal: where the sampler
-        # projects a jobs face, that face governs.
+        # The census is the sampler face's three standing jobs, not the lease list's five ids (two are settled history), and not the five
+        # non-terminal run records naming teal: where the sampler projects a jobs face, that face governs.
         self.assertEqual(teal["tenants"], 3)
         self.assertFalse(teal["idle_state_with_tenants"])
         self.assertTrue(teal["live"])
@@ -246,14 +233,8 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertEqual(MOD.SAMPLER_STALE_S, 900)
 
     def test_lease_target_folds_into_the_machines_entry(self):
-        # A local venue's two faces: the sampler reads
-        # the machine under its target name, the lease
-        # record stands under the lease's session name
-        # and names the target. The overview carries the
-        # machine once, keyed by the target, with the
-        # lease face folded in and the lease name as its
-        # alias — a still-up check keyed to either name
-        # finds the sampler's payload.
+        # A local venue's two faces: the sampler reads the machine under its target name, the lease record stands under the lease's session
+        # name and names the target. The overview carries the machine once, keyed by the target, with the lease face folded in and the lease name as its alias: a still-up check keyed to either name finds the sampler's payload.
         var = self.tmp / "venue-var"
         write(
             var / "venue-state-fleet.json",
@@ -292,14 +273,8 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertTrue(fleet["live"])
 
     def test_gone_session_ancient_sample_never_flags_stale(self):
-        # The sampler's terminal face: a session whose
-        # lease record has left the store stands state
-        # "gone", its state file terminalized in place —
-        # it never advances again by design, so however
-        # ancient the sample, its age is not neglect and
-        # the flag stays down (the actuation leg posts
-        # nothing for it). The age itself still rides
-        # the entry.
+        # The sampler's terminal face: a session whose lease record has left the store stands state "gone", its state file terminalized in
+        # place: it never advances again by design, so however ancient the sample, its age is not neglect and the flag stays down (the actuation leg posts nothing for it). The age itself still rides the entry.
         var = self.tmp / "venue-var"
         write(
             var / "venue-state-coral.json",
@@ -325,16 +300,8 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertFalse(coral["sampler_stale"])
 
     def test_carried_sessions_keep_the_staleness_face(self):
-        # The boundary the gone scope must not cross: a
-        # session the sampler still carries keeps its
-        # staleness face however its state file reads.
-        # An "unreachable" session is dark, not gone —
-        # it returns when its venue answers again — and
-        # a "gone" state file whose lease record stands
-        # again is the return window before its first
-        # fresh sample. In both, an un-advanced sample
-        # is a true reading and flags exactly as a live
-        # session's does.
+        # The boundary the gone scope must not cross: a session the sampler still carries keeps its staleness face however its state file
+        # reads. An "unreachable" session is dark, not gone: it returns when its venue answers again; and a "gone" state file whose lease record stands again is the return window before its first fresh sample. In both, an un-advanced sample is a true reading and flags exactly as a live session's does.
         var = self.tmp / "venue-var"
         write(
             var / "venue-state-amber.json",
@@ -401,16 +368,8 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertEqual(conc["empty"], [])
 
     def test_lease_history_is_not_tenancy(self):
-        # The regression specimen: a session whose lease
-        # record carries only historical job ids while
-        # the sampler reads it idle with an empty jobs
-        # face. The lease list only grows, so a census
-        # from it reads tenants >= 1 forever and the
-        # sweep's tenant-free test can never pass; the
-        # cured census reads the live face — zero
-        # tenants, and the session is idle-eligible (the
-        # sweep's composition: live, sampler state idle,
-        # tenant-free, no contradiction flag).
+        # The regression specimen: a session whose lease record carries only historical job ids while the sampler reads it idle with an
+        # empty jobs face. The lease list only grows, so a census from it reads tenants >= 1 forever and the sweep's tenant-free test can never pass; the cured census reads the live face: zero tenants, and the session is idle-eligible (the sweep's composition: live, sampler state idle, tenant-free, no contradiction flag).
         var = self.tmp / "venue-var"
         write(
             var / "venue-state-quartz.json",
@@ -446,10 +405,8 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertIn("quartz", ov["concentration"]["empty"])
 
     def test_only_standing_faces_count_as_tenants(self):
-        # The census derivation is the classifier's own:
-        # a pre-launch face stands on its run directory,
-        # not a job tree, and a gone face's tree is dead —
-        # neither is a tenant beside the one standing job.
+        # The census derivation is the classifier's own: a pre-launch face stands on its run directory, not a job tree, and a gone face's
+        # tree is dead: neither is a tenant beside the one standing job.
         def face(run_id, verdict, alive):
             return {
                 "run_id": run_id,
@@ -488,14 +445,8 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertFalse(beryl["idle_state_with_tenants"])
 
     def test_idle_with_record_tenants_flags_the_contradiction(self):
-        # A session the sampler projects no jobs face for
-        # is censused from the run records naming it: one
-        # non-terminal record stands as a tenant while a
-        # terminal record beside it is settled history.
-        # The sampler reads the session idle, so the two
-        # faces contradict — the overview surfaces the
-        # measure defect on the entry, never a
-        # not-tenant-free rationale.
+        # A session the sampler projects no jobs face for is censused from the run records naming it: one non-terminal record stands as a
+        # tenant while a terminal record beside it is settled history. The sampler reads the session idle, so the two faces contradict: the overview surfaces the measure defect on the entry, never a not-tenant-free rationale.
         var = self.tmp / "venue-var"
         write(
             var / "venue-state-opal.json",
@@ -547,19 +498,8 @@ class GapOverviewPredicateCase(unittest.TestCase):
 
 
 class GapOverviewHuskCase(unittest.TestCase):
-    """The husk face: the sampler's per-job verdicts
-    joined to the runs by run id (bin/gap_husk.py), with
-    ripeness keyed on the verdict's own ages — a wedged
-    verdict past its grace anchor or its record's
-    timeout, a pre-launch verdict past the legitimate
-    hold on the launcher clock. Production shapes: the
-    classify form of the venue-state file (its per-job
-    verdicts), the run record's own stamps. The
-    populations the frozen-evidence predicate never
-    reaches: a wedged job whose record evidence stays
-    fresh, a pre-launch husk in claiming with no
-    evidence stamp, and a gone session's carried job
-    read from its frozen state file."""
+    """The husk face: the sampler's per-job verdicts joined to the runs by run id (bin/gap_husk.py), with ripeness keyed on the verdict's own ages: a wedged verdict past its grace anchor or its record's timeout, a pre-launch verdict past the legitimate hold on the launcher clock. Production shapes: the classify form of the venue-state file (its per-job verdicts), the run record's own stamps.
+    The populations the frozen-evidence predicate never reaches: a wedged job whose record evidence stays fresh, a pre-launch husk in claiming with no evidence stamp, and a gone session's carried job read from its frozen state file."""
 
     def setUp(self):
         self.tmp = Path(testsupport.scratch_dir())
@@ -691,8 +631,7 @@ class GapOverviewHuskCase(unittest.TestCase):
     def test_wedged_verdict_ripens_on_its_grace_anchor(self):
         self.assertEqual(MOD.main(["--once"]), 0)
         runs = {r["run_id"]: r for r in self.overview()["runs"]}
-        # The specimen class entire: the record evidence
-        # stays fresh — the frozen predicate never trips —
+        # The specimen class entire: the record evidence stays fresh, the frozen predicate never trips,
         # and the wedged verdict ripens on its own age.
         fresh = runs["wedged-fresh"]
         self.assertFalse(fresh["frozen_evidence"])
@@ -725,10 +664,8 @@ class GapOverviewHuskCase(unittest.TestCase):
         self.assertEqual(MOD.main(["--once"]), 0)
         ov = self.overview()
         runs = {r["run_id"]: r for r in ov["runs"]}
-        # A claiming record enters the runs section on
-        # its verdict alone — outside the state trio, and
-        # carrying no evidence stamp for the frozen
-        # predicate to read.
+        # A claiming record enters the runs section on its verdict alone: outside the state trio, and carrying no evidence stamp for the
+        # frozen predicate to read.
         old = runs["prelaunch-old"]
         self.assertEqual(old["state"], "claiming")
         self.assertIsNone(old["evidence_age_s"])
@@ -737,8 +674,7 @@ class GapOverviewHuskCase(unittest.TestCase):
         self.assertEqual(old["verdict_age_s"], 14400)
         self.assertTrue(old["husk_ripened"])
         self.assertEqual(old["husk_basis"], "pre-launch")
-        # A pre-launch window still landing files keeps
-        # its launcher stamps fresh: inside the hold,
+        # A pre-launch window still landing files keeps its launcher stamps fresh: inside the hold,
         # however old its birth.
         window = runs["prelaunch-window"]
         self.assertEqual(window["verdict"], "pre-launch")
@@ -770,10 +706,8 @@ class GapOverviewHuskCase(unittest.TestCase):
         self.assertIsNone(plain["husk_face"])
 
     def test_husk_bounds_are_the_venue_homes_values(self):
-        # The leaf loads its bounds from their homes —
-        # venue_classify's grace and starting_settle's
-        # stale-starting bound — and these pins convict
-        # any drift between the leaf and the homes.
+        # The leaf loads its bounds from their homes, venue_classify's grace and starting_settle's
+        # stale-starting bound, and these pins convict any drift between the leaf and the homes.
         self.assertEqual(MOD._husk.GRACE_S, 600)
         self.assertEqual(MOD._husk.PRELAUNCH_HOLD_S, 7200)
 if __name__ == "__main__":

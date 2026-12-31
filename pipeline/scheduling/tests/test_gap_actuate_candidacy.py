@@ -1,19 +1,6 @@
-"""Pins for the gap actuation leg's candidacy cure
-(bin/gap_replace.py, planned into bin/gap-actuate):
-the basis split. A candidate whose only basis is the
-record's evidence clock records evidence-only and
-fires nothing, in live mode as in shadow; a
-process-face-corroborated candidate fires as before;
-an evidence-face husk ripening records evidence-only;
-a run under a fresh attendant is never a candidate,
-even with a corroborated basis standing beside the
-attendant face; a stale attendant face corroborates
-(attendant-absence). The closing specimen is the s01
-form in record form, end to end through
-bin/gap-overview: a polling carrier whose evidence
-clock froze at launch while its venue-side tree
-stands live reads evidence-only, its recorded
-successor none. Fictional fixtures only."""
+"""Pins for the gap actuation leg's candidacy cure (bin/gap_replace.py, planned into bin/gap-actuate): the basis split.
+A candidate whose only basis is the record's evidence clock records evidence-only and fires nothing, in live mode as in shadow; a process-face-corroborated candidate fires as before; an evidence-face husk ripening records evidence-only; a run under a fresh attendant is never a candidate, even with a corroborated basis standing beside the attendant face; a stale attendant face corroborates (attendant-absence).
+The closing specimen is the s01 form in record form, end to end through bin/gap-overview: a polling carrier whose evidence clock froze at launch while its venue-side tree stands live reads evidence-only, its recorded successor none. Fictional fixtures only."""
 
 import importlib.util
 import json
@@ -155,8 +142,7 @@ class GapActuateCandidacyCase(unittest.TestCase):
             (self.state_dir / "state.json").read_text()
         )
         self.assertEqual(state["replacements"], {})
-        # The measure is delivered in the
-        # sampler-staleness form: one agent-due ping,
+        # The measure is delivered in the sampler-staleness form: one agent-due ping,
         # coalesced per run.
         pings = [
             p for p in self.pending()
@@ -279,9 +265,7 @@ class GapActuateCandidacyCase(unittest.TestCase):
             [self.corroborated("retired-1", job="retired-job-s01")],
             mode="live",
         )
-        # The basis is corroborated and would fire
-        # without the declaration; the family is
-        # retired, so the run enters no plan at all —
+        # The basis is corroborated and would fire without the declaration; the family is retired, so the run enters no plan at all:
         # even a true stall fires nothing.
         self.assertEqual(self.replacements(record), [])
         self.assertFalse(self.calls.exists())
@@ -305,8 +289,7 @@ class GapActuateCandidacyCase(unittest.TestCase):
             [self.corroborated("sibling-1", job="retired-job-x01")],
             mode="live",
         )
-        # The sibling family shares the prefix but not
-        # the declared pattern: it is not retired, and
+        # The sibling family shares the prefix but not the declared pattern: it is not retired, and
         # its corroborated stall still fires.
         entry = self.replacements(record)[0]
         self.assertEqual(entry["status"], "issued")
@@ -335,12 +318,8 @@ class GapActuateCandidacyCase(unittest.TestCase):
         self.assertEqual(entry["successor_run_id"], "succ-1")
 
     def test_s01_specimen_in_record_form(self):
-        # The record: a polling carrier whose evidence
-        # stamp is its launch stamp (frozen at launch,
-        # four hours on). The venue face: its tree
-        # stands live and advancing on the sampler's
-        # process read. Through the overview, then the
-        # actuation leg in live mode.
+        # The record: a polling carrier whose evidence stamp is its launch stamp (frozen at launch, four hours on). The venue face: its tree
+        # stands live and advancing on the sampler's process read. Through the overview, then the actuation leg in live mode.
         db = self.tmp / "s01-results" / "runs.db"
         build_runs_db(
             db,
@@ -446,8 +425,7 @@ class GapActuateCandidacyCase(unittest.TestCase):
 
 
 def corrob_entry(run_id, **fields):
-    """A corroborated candidate: a process-face husk
-    ripening, the fireable basis of the candidacy
+    """A corroborated candidate: a process-face husk ripening, the fireable basis of the candidacy
     split, on the shared fixture form."""
     base = {
         "verdict": "wedged",
@@ -462,15 +440,8 @@ def corrob_entry(run_id, **fields):
 
 
 class ReplacementBoundsCase(unittest.TestCase):
-    """Pins for the re-placement bound (bin/gap_replace.py
-    priced into bin/gap-actuate): attempts price against
-    a frozen run at a bound with a doubling backoff —
-    the union-gate pile-up form, four re-placements of
-    one frozen run in sixteen minutes, cannot form —
-    a legacy single-successor state entry prices as one
-    attempt, and a fire records its attempt in the
-    leg's state. The harness is the candidacy case's
-    form, self-contained. Fictional fixtures only."""
+    """Pins for the re-placement bound (bin/gap_replace.py priced into bin/gap-actuate): attempts price against a frozen run at a bound with a doubling backoff, so the union-gate pile-up form, four re-placements of one frozen run in sixteen minutes, cannot form; a legacy single-successor state entry prices as one attempt, and a fire records its attempt in the leg's state.
+    The harness is the candidacy case's form, self-contained. Fictional fixtures only."""
 
     def setUp(self):
         self.tmp = Path(testsupport.scratch_dir())

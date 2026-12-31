@@ -1,11 +1,6 @@
-"""The classified schedule catalog: loading, the serializer
-round-trip, adoption rendering, literal refusal, and drift.
-
-Fixtures are self-contained: the shipped layer is read for the
-load and round-trip checks (it is tracked, so a bare clone has
-it); adoption and drift expectations are built in the test,
-never read from the live overlay registry.
-"""
+"""The classified schedule catalog: loading, the serializer round-trip, adoption rendering, literal refusal, and drift.
+Fixtures are self-contained: the shipped layer is read for the load and round-trip checks (it is tracked, so a bare clone has it);
+adoption and drift expectations are built in the test, never read from the live overlay registry."""
 
 import copy
 import os
@@ -59,8 +54,7 @@ class LoadCase(unittest.TestCase):
 
 class RoundTripCase(unittest.TestCase):
     def test_quoted_key_carrying_a_colon_round_trips(self):
-        # A key with a colon of its own (a lane caller in
-        # the program:lane grammar) stands quoted; the
+        # A key with a colon of its own (a lane caller in the program:lane grammar) stands quoted; the
         # bare form would misparse as key + scalar.
         text = 'owners:\n  "prog:lane-7":\n    chat: "chat-lane"\n'
         data = registry.parse_yaml(text, where="owners.yaml")

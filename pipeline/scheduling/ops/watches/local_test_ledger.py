@@ -1,52 +1,8 @@
 #!/usr/bin/env python3
-"""Ledger consult for the local-test watch.
-
-The watch samples processes; its argv/cwd signature cannot
-distinguish a scheduler-server child from a shell run — agent
-work routed through the server's ops channel executes ON this
-box, as the server's children, and flags as local execution.
-Three flags (a full-gate cluster and two repo-leg runs)
-all proved ops-route executions on manual ledger
-verification, and their dispositions had to be recalibrated
-by hand. The scheduler ledger (state/scheduler.db, events
-kind 'op') is the discriminating record: an op's record
-carries its caller and its full command target.
-
-Locator, pinned (a coordinator disposition of
-record): the discriminating store is
-state/scheduler.db, table events — the state/ledger.db
-beside it is a 0-byte stub that answers nothing, and a
-check pointed there reads empty and misreads as
-no-covering-op. Three probes found the right store
-once; this note is so no check pays that again.
-
-This module is the consult: given a finding (argv + cwd) and
-the sighting instant, it answers whether a ledger op covers
-the sampled process — the op started inside the window
-before the sighting, its target names the finding's cwd,
-every distinctive argv token (a path or a script filename)
-appears in the target, AND the target executes the
-scheduler's own automation surface (a script under a repo's
-ops/ or bin/ directory). The surface condition is the
-discriminator the first cut lacked: every kind-'op' entry
-is an agent-initiated sched call (the callers on record are
-repo identities — venue, a tenant repo, workhorse, a program
-slug), so an op's mere existence proves only that the work
-was ledgered, never that it was sanctioned machinery. An
-agent's ad-hoc command routed through sched exec — a
-check.py gate is the standing specimen: two monitor
-gates swallowed whole, no disposition, no item —
-never auto-covers; it takes the defect path, and a human
-clears it with the disposition verb's --ledger-op citation
-when the run was in fact legitimate. The match is
-deliberately strict: a loose match would clear real
-violations. Any failure to read the ledger — missing file,
-locked, schema drift — answers None, leaving the warning
-standing (fail-safe).
-
-Stdlib only; the database opens read-only, in the same form
-as the sibling census watch.
-"""
+"""Ledger consult for the local-test watch. The watch samples processes; its argv/cwd signature cannot distinguish a scheduler-server child from a shell run, since agent work routed through the server's ops channel executes on this box, as the server's children, and flags as local execution. The scheduler ledger (state/scheduler.db, events kind 'op') is the discriminating record: an op's record carries its caller and its full command target. Locator, pinned: the discriminating store is state/scheduler.db, table events; the state/ledger.db beside it is a 0-byte stub that answers nothing, and a check pointed there reads empty and misreads as no-covering-op.
+This module is the consult: given a finding (argv + cwd) and the sighting instant, it answers whether a ledger op covers the sampled process: the op started inside the window before the sighting, its target names the finding's cwd, every distinctive argv token (a path or a script filename) appears in the target, AND the target executes the scheduler's own automation surface (a script under a repo's ops/ or bin/ directory).
+The surface condition is the discriminator: every kind-'op' entry is an agent-initiated sched call (the callers on record are repo identities), so an op's mere existence proves only that the work was ledgered, never that it was sanctioned machinery. An agent's ad-hoc command routed through sched exec never auto-covers; it takes the defect path, and a human clears it with the disposition verb's --ledger-op citation when the run was in fact legitimate. The match is deliberately strict: a loose match would clear real violations.
+Any failure to read the ledger (missing file, locked, schema drift) answers None, leaving the warning standing (fail-safe). Stdlib only; the database opens read-only."""
 
 import importlib.util as _importlib_util
 import json
@@ -59,16 +15,8 @@ import types as _types
 WINDOW_BEFORE_S = 1200
 WINDOW_AFTER_S = 120
 
-# The parse intent's home for this cluster is the
-# workrecord lib's util (the date-family map: scheduling
-# ops bind it by derived path) — the tolerant instant
-# parse lives there, never copied here. util is a package
-# module (it imports its sibling paths relatively), so it
-# is loaded under a synthetic package rooted at the lib
-# dir: a flat standalone load gives its relative import
-# no parent and the watch dies at startup in the job's
-# own context (the package gate's context masked it;
-# the job runs this file as a bare script).
+# The parse intent's home for this cluster is the workrecord lib's util (the date-family map: scheduling ops bind it by derived path); the tolerant instant parse lives there, never copied here.
+# util is a package module (it imports its sibling paths relatively), so it is loaded under a synthetic package rooted at the lib dir: a flat standalone load gives its relative import no parent and the watch dies at startup in the job's own context (the job runs this file as a bare script).
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _LIB_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(_HERE))),
@@ -111,13 +59,8 @@ _NON_SURFACE_BIN_PARENTS = {"venv", ".local", "usr", "opt",
 
 
 def target_runs_surface(target):
-    """The op's target executes the scheduler's automation
-    surface: a token naming a script under a repo's ops/
-    directory (any depth — the mega repo's surface sits at
-    pipeline/scheduling/ops/), or under a repo's bin/
-    directory (bin segment not owned by a venv, a tool
-    install, or node_modules). Ad-hoc repo-root scripts and
-    gate commands never qualify."""
+    """The op's target executes the scheduler's automation surface: a token naming a script under a repo's ops/ directory (any depth; the mega repo's surface sits at pipeline/scheduling/ops/), or under a repo's bin/ directory (bin segment not owned by a venv, a tool install, or node_modules).
+    Ad-hoc repo-root scripts and gate commands never qualify."""
     for token in re.findall(r"[\w./~+-]+", target or ""):
         if "/venv/" in token or token.startswith("venv/"):
             continue

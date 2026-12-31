@@ -1,51 +1,8 @@
 #!/usr/bin/env python3
-"""The attendant face of the gap measures: whether a
-standing attendant driver manages a run's family, read
-from the run records' own collector stamps.
-
-An attendant — a lane's standing driver, a poll loop,
-any process that works a population of records toward
-their terminal states — registers its standing in the
-machinery in exactly one place: the record's collector
-stamps (records.stamp_collector in the venue runner):
-collector_at, when it last touched the record, and
-collector, its caller-claim name. A driver attending
-its carriers keeps their stamps fresh at its own
-cadence; a driver that dies stops stamping, and the
-records it managed go unattended on the records layer's
-own bound (records.COLLECTOR_STALE_S — the same bound
-records.collector_stale derives a single record's
-attendance from). There is no second registry to read:
-the stamps are the registration.
-
-The face is per family — the population one attendant
-works, keyed by (caller, collector): the caller's runs
-that the named collector attends. A family's face is
-its freshest collector stamp across its non-terminal
-records: fresh inside the bound, stale past it. A run
-joins the face of the collector its own record names;
-a record carrying no collector name joins none, and
-its family face reads absent — an honest absence,
-never a fabricated attendant.
-
-Only the attendance stamps compose this face: the
-freshest collector_at in the family, never the
-evidence clock (last_evidence_at is the record's
-evidence face, the frozen-evidence predicate's own
-input — folding it in here would smuggle the cured
-defect's basis into the cure). The bound is loaded
-from its home in the venue tree, never restated here;
-a tree without it carries no attendant faces at all,
-and the actuation leg's basis split governs alone.
-
-The act this face feeds is the actuation leg's
-replacement plan (bin/gap-actuate plan_replacements):
-a run whose attendant stands fresh is never a
-candidate on any basis — its replacement belongs to
-its attendant — and a run whose attendant face stands
-stale carries attendant-absence as a corroborated
-basis, the registered attendant's silence priced
-beside the sampler's process-face verdicts.
+"""Attendant face of the gap measures: whether a standing attendant driver manages a run family, read only from run records' collector stamps (collector_at, collector; records.stamp_collector). No second registry exists.
+A driver attending its carriers keeps stamps fresh at its cadence; a dead driver stops stamping. The bound is records.COLLECTOR_STALE_S, loaded from its home in the venue tree, never restated; no bound means no faces and the actuation leg's basis split governs alone.
+Per family, keyed by (caller, collector): the face is the freshest collector_at across non-terminal records, fresh inside the bound, stale past it. A record naming no collector joins no family and reads absent, never fabricated. Only collector stamps compose the face, never last_evidence_at.
+Feeds bin/gap-actuate plan_replacements: a run whose attendant stands fresh is never a candidate; a stale attendant face is a corroborated basis beside the sampler's process-face verdicts.
 """
 
 from pathlib import Path
@@ -77,11 +34,8 @@ parse_iso = _util.parse_instant
 
 
 def _venue_bound():
-    """COLLECTOR_STALE_S loaded from its home —
-    records.py in the venue runner — under a synthetic
-    package rooted at the runner dir, the husk leaf's
-    seam form. None when the venue tree does not stand
-    beside this one: no bound, no attendant faces."""
+    """COLLECTOR_STALE_S loaded from its home, records.py in the venue runner, under a synthetic package rooted at the runner dir.
+    None when the venue tree does not stand beside this one: no bound, no attendant faces."""
     runner = PIPELINE_ROOT / "venue" / "sync" / "runner"
     if not (runner / "records.py").is_file():
         return None
@@ -110,14 +64,8 @@ STALE_S = _venue_bound()
 
 
 def family_faces(records, now):
-    """(caller, collector) -> family face, over an
-    iterable of non-terminal run records: the freshest
-    collector stamp in the family, its age, and
-    whether the attendant stands fresh inside the
-    records layer's bound. A record contributes only
-    when it names its collector and carries its stamp;
-    a family whose bound cannot be loaded stands no
-    faces at all."""
+    """(caller, collector) -> family face over non-terminal run records: freshest collector stamp, its age, and freshness inside the records layer bound.
+    A record contributes only when it names its collector and carries its stamp; if the bound cannot load, no faces stand."""
     faces = {}
     if STALE_S is None:
         return faces
@@ -152,13 +100,8 @@ def family_faces(records, now):
 
 
 def reading(rec, faces):
-    """One run's attendant reading: the face of the
-    family its own record's collector names, in the
-    run-entry form (the attendant's name, the family's
-    freshest stamp and its age, the freshness reading).
-    None when the record names no collector or its
-    family stands no face — the face reads absent and
-    the basis split governs the run alone."""
+    """One run's attendant reading: the face of the family its record's collector names, in run-entry form (collector, freshest stamp and age, freshness).
+    None when the record names no collector or its family stands no face; the basis split then governs the run alone."""
     collector = rec.get("collector")
     if not collector:
         return None

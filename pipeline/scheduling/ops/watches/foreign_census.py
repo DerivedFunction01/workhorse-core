@@ -1,24 +1,8 @@
 #!/usr/bin/env python3
-"""Foreign-census pass (hourly): the gate's
-foreign-content census over the principal tree's
-full surface — commit messages over every local
-branch, and untracked, non-ignored state outside
-the machinery's declared state homes.
-
-The census is the gate component
-(pipeline/gate/foreigncensus.py) run in cadence
-mode. Findings collapse to keys — a commit, a job
-folder at a jobs root, a file — and the pass keeps
-the standing key set in its own state
-(state/foreign-census/last.json). Exit 0: no new
-or grown key (silent; a standing population does
-not re-fire). Exit 3: new or grown keys — one
-FOREIGN-CENSUS line per key prints and the job's
-report rule escalates them. Exit 1: the census
-itself could not run (no provisioned denylist,
-no git read) — a machinery failure, reported as
-one. The pass writes only its own census state.
-"""
+"""Foreign-census pass (hourly): the gate's foreign-content census over the principal tree's full surface, commit messages over every local branch, and untracked, non-ignored state outside the machinery's declared state homes. The census is the gate component (pipeline/gate/foreigncensus.py) run in cadence mode.
+Findings collapse to keys (a commit, a job folder at a jobs root, a file), and the pass keeps the standing key set in its own state (state/foreign-census/last.json).
+Exit 0: no new or grown key (silent; a standing population does not re-fire). Exit 3: new or grown keys, one FOREIGN-CENSUS line per key prints and the job's report rule escalates them. Exit 1: the census itself could not run (no provisioned denylist, no git read), a machinery failure, reported as one.
+The pass writes only its own census state."""
 import json
 import os
 import sys

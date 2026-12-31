@@ -1,12 +1,5 @@
-"""The keeper bootstrap (keeper bootstrap GB-6): a
-second run is silent and acts on nothing; a missing dep
-is installed before the services that require it start;
-a missing human dep exits the run at the needs-human
-class and starts nothing that requires it; a ladder
-escalation lands in the report's escalations; a
-concurrent run stands down on the flock. The actuator
-is a stub script and the ladder a stub watchdog in a
-scratch root — no live unit, port, or state is touched.
+"""The keeper bootstrap (keeper bootstrap GB-6): a second run is silent and acts on nothing; a missing dep is installed before the services that require it start; a missing human dep exits the run at the needs-human class and starts nothing that requires it; a ladder escalation lands in the report's escalations; a concurrent run stands down on the flock.
+The actuator is a stub script and the ladder a stub watchdog in a scratch root: no live unit, port, or state is touched.
 """
 
 import fcntl
@@ -24,9 +17,7 @@ REPO = OPS_DIR.parents[2]
 
 
 def _skill_harness():
-    # The install subject is the harness whose tracked
-    # binding carries the keeper-setup skill tree; its id
-    # is read from the binding, never named here.
+    # The install subject is the harness whose tracked binding carries the keeper-setup skill tree; its id is read from the binding, never named here.
     for binding in sorted((REPO / "harness").glob("*/binding.json")):
         data = json.loads(binding.read_text(encoding="utf-8"))
         if (binding.parent / "skills"
@@ -242,9 +233,7 @@ class BootstrapTests(unittest.TestCase):
                           "skill_dest": str(dest)})
         boot = self.module.Bootstrap(root=self.root)
         self.assertFalse(boot._skill_present())
-        # The shape the check once read — the harness's
-        # own tree layout — is not the installer's
-        # output and never satisfies it.
+        # The shape the check once read (the harness's own tree layout) is not the installer's output and never satisfies it.
         nested = dest / "testbot" / "skills" \
             / "workhorse-keeper-setup"
         nested.mkdir(parents=True)
@@ -262,9 +251,7 @@ class BootstrapTests(unittest.TestCase):
         tools.mkdir(parents=True)
         shutil.copy2(REPO / "tools" / "install_skills.py",
                      tools / "install_skills.py")
-        # The tool's bindings module rides beside it: the
-        # synced pair is what a host carrying this repo alone
-        # holds.
+        # The tool's bindings module rides beside it: the synced pair is what a host carrying this repo alone holds.
         shutil.copy2(REPO / "tools" / "harness_bindings.py",
                      tools / "harness_bindings.py")
         harness_id, harness_src = _skill_harness()

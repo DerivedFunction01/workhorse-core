@@ -1,16 +1,5 @@
-"""P3 gate tests: state-store backup and the restore drill.
-
-Proves (plan §6 P3 done-evidence, fixture form): for each
-pipeline store class that exists now — scheduling registry,
-ledger (both runtime stores over the dispatch Ledger
-class), work-record store — a snapshot records every
-file's SHA-256 in its manifest, a restore lands the files
-hash-verified, and the restored store loads through its
-own package's loader with counts identical to the
-manifest's. A tampered snapshot is refused, never
-restored. All stores are fixture copies seeded through
-their own packages' APIs under a temp root; no live store
-is touched.
+"""P3 gate tests: state-store backup and the restore drill. Proves (plan §6 P3 done-evidence, fixture form): for each pipeline store class that exists now (scheduling registry, ledger, both runtime stores over the dispatch Ledger class, and work-record store), a snapshot records every file's SHA-256 in its manifest, a restore lands the files hash-verified, and the restored store loads through its own package's loader with counts identical to the manifest's; a tampered snapshot is refused, never restored.
+All stores are fixture copies seeded through their own packages' APIs under a temp root; no live store is touched.
 """
 
 import hashlib
@@ -40,19 +29,13 @@ def _load_ledger_class():
     return module.Ledger
 
 
-# The retired migration field family (contract 14,
-# amendment 3): the S0 specimens carry it because they
-# record the pinned format; the target registry refuses
-# it as unknown-field, so the fixture transform strips
-# exactly that family and nothing else.
+# The retired migration field family (contract 14, amendment 3): the S0 specimens carry it because they record the pinned format; the target registry refuses it as unknown-field, so the fixture transform strips exactly that family and nothing else.
 RETIRED_FIELDS = {"migrated", "migrated_at", "proof_pending",
                   "migration_note"}
 
 
 def seed_registry(root):
-    """A scheduling-registry fixture: the contract
-    specimens in target format, named by their entry
-    ids, plus the body file the agent entry names."""
+    """A scheduling-registry fixture: the contract specimens in target format, named by their entry ids, plus the body file the agent entry names."""
     jobs = Path(root) / "jobs"
     jobs.mkdir(parents=True)
     for entry_id in ("bridge-wake", "bridge-drain"):
@@ -72,9 +55,7 @@ def seed_registry(root):
 
 
 def seed_ledger(root, extra_kinds=("run", "ping_created")):
-    """A ledger fixture: the S0 specimen lines inserted
-    through the Ledger's row path, plus a few records
-    written through its record() path."""
+    """A ledger fixture: the S0 specimen lines inserted through the Ledger's row path, plus a few records written through its record() path."""
     Ledger = _load_ledger_class()
     ledger = Ledger(str(root))
     specimen = (FIXTURES / "ledger-events.jsonl").read_text(

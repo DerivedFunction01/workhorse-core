@@ -1,36 +1,8 @@
 #!/usr/bin/env python3
-"""Load monitor: sample this machine's load and
-per-process CPU twice a few seconds apart, write the
-bounded snapshot store every cycle (load_snapshot.py),
-and speak on an overload episode — naming the heaviest
-processes and every live venue, local and Colab alike.
-
-Episode rule (mechanical; episode state rides in the
-snapshot store's current.episode): the threshold is
-LOAD_FACTOR × the CPU count on the 1-minute load. An
-episode opens on the first over-threshold sample and
-speaks, naming the top 5 processes (argv summary, repo,
-owning thread) and every live venue. While it stays
-open it re-speaks at most every RESPEAK_SECONDS; it
-closes on a below-threshold sample. A stuck-open episode
-in a stale store never suppresses a finding: its last
-spoke is older than the re-speak interval, so the
-re-speak is due.
-
-Venues: Colab sessions come from the registry's
-venue-liveness entries (session_name / live_sessions,
-as before); the main local venue is live when its
-transport answers — a TCP connect to 127.0.0.1:2222,
-injectable in tests. in_flight counts are not known to
-this watch and are served as null.
-
-Exit codes: 0 = sampled (silent or a finding printed);
-3 = /proc could not be read at all (loud, by design —
-the sibling watches' convention).
-Stdlib only; paths derive from ops/paths.py. Tests
-inject fake proc roots, tables, venues, and probes;
-production reads /proc and the registry.
-"""
+"""Load monitor: sample this machine's load and per-process CPU twice a few seconds apart, write the bounded snapshot store every cycle (load_snapshot.py), and speak on an overload episode, naming the heaviest processes and every live venue, local and Colab alike.
+Episode rule (mechanical; episode state rides in the snapshot store's current.episode): the threshold is LOAD_FACTOR x the CPU count on the 1-minute load. An episode opens on the first over-threshold sample and speaks, naming the top 5 processes (argv summary, repo, owning thread) and every live venue; while it stays open it re-speaks at most every RESPEAK_SECONDS, and it closes on a below-threshold sample. A stuck-open episode in a stale store never suppresses a finding: its last spoke is older than the re-speak interval, so the re-speak is due.
+Venues: Colab sessions come from the registry's venue-liveness entries (session_name / live_sessions); the main local venue is live when its transport answers, a TCP connect to 127.0.0.1:2222, injectable in tests. in_flight counts are not known to this watch and are served as null.
+Exit codes: 0 = sampled (silent or a finding printed); 3 = /proc could not be read at all (loud, by design). Stdlib only; paths derive from ops/paths.py. Tests inject fake proc roots, tables, venues, and probes; production reads /proc and the registry."""
 import calendar
 import os
 import re
@@ -110,10 +82,7 @@ def sample_load(proc_root):
 
 
 def session_name(entry_path, filename):
-    """The session name for one liveness entry: the entry
-    body's run.argv session argument (the token after the
-    venue-liveness program token), with the lease-run
-    suffix stripped. Filename parsing is the fallback."""
+    """The session name for one liveness entry: the entry body's run.argv session argument (the token after the venue-liveness program token), with the lease-run suffix stripped. Filename parsing is the fallback."""
     try:
         with open(entry_path, encoding="utf-8") as fh:
             items = [line.strip()[2:].strip().strip("'\"")
@@ -130,10 +99,7 @@ def session_name(entry_path, filename):
 
 
 def live_sessions(jobs_dir):
-    """The live fleet sessions' names, sorted: one per
-    venue-liveness entry standing in the registry (the
-    lease core renders one per live session and removes
-    it at lease end)."""
+    """The live fleet sessions' names, sorted: one per venue-liveness entry standing in the registry (the lease core renders one per live session and removes it at lease end)."""
     try:
         names = sorted(
             name for name in os.listdir(jobs_dir)
@@ -208,11 +174,8 @@ def run(proc_root, jobs_dir=None, load1=None, cpus=None,
         venues=None, local_live=None, local_probe=None,
         routes=None, workspace=None, snapshot_path=None,
         interval_s=None, sleep=None, at_epoch=None):
-    """One cycle: returns (exit_code, report_lines). All
-    inputs injectable — tests pass a fake proc root and
-    jobs dir, sampled tables/values outright, or a fake
-    local probe. Every successful cycle writes the
-    snapshot store."""
+    """One cycle: returns (exit_code, report_lines). All inputs injectable: tests pass a fake proc root and jobs dir, sampled tables/values outright, or a fake local probe.
+    Every successful cycle writes the snapshot store."""
     snapshot_path = snapshot_path or SNAPSHOT
     workspace = workspace or WORKSPACE
     if tables is None:
@@ -269,10 +232,7 @@ def run(proc_root, jobs_dir=None, load1=None, cpus=None,
             last_spoke = previous.get("last_spoke_at") \
                 or opened_at
             spoke_epoch = _stamp_epoch(last_spoke)
-            # A stale stuck-open episode's last spoke is
-            # older than the re-speak interval (or
-            # unparseable): the re-speak is due, never
-            # suppressed.
+            # A stale stuck-open episode's last spoke is older than the re-speak interval (or unparseable): the re-speak is due, never suppressed.
             if spoke_epoch is None or \
                     at_epoch - spoke_epoch >= RESPEAK_SECONDS:
                 speak = True

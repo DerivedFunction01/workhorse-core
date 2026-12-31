@@ -1,13 +1,4 @@
-"""The status sweep (keeper bootstrap GB-9, in the
-addendum's re-form): the box-side poller is a plain
-script that writes status.json — heartbeat, per-unit
-progress, todo counts, needs_agent with its reason —
-and publishes only when the untracked binding is
-enabled. Scenarios: a down unit flags needs_agent; a
-bootstrap exit of 1 records an escalation; missing
-publish state logs once and still writes locally; a
-disabled binding publishes nothing.
-"""
+"""The status sweep (keeper bootstrap GB-9, in the addendum's re-form): the box-side poller is a plain script that writes status.json (heartbeat, per-unit progress, todo counts, needs_agent with its reason) and publishes only when the untracked binding is enabled. Scenarios: a down unit flags needs_agent; a bootstrap exit of 1 records an escalation; missing publish state logs once and still writes locally; a disabled binding publishes nothing."""
 
 import importlib.util
 import json

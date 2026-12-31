@@ -1,11 +1,6 @@
-"""Second-repo specimens for the worktree trim: the
-population's second repo stands under the same rules as
-the first — no carve-out by branch name in either scope,
-and the bundle census over its scratch roots, whose
-walk timeout is a hard item in the pass's accounting,
-never a silent close. Shares the fixture harness in
-test_worktree_trim.py.
-"""
+"""Second-repo specimens for the worktree trim: the population's second repo stands under the same rules as the first, no carve-out by branch name in either scope,
+and the bundle census over its scratch roots, whose walk timeout is a hard item in the pass's accounting, never a silent close.
+Shares the fixture harness in test_worktree_trim.py."""
 
 import os
 import unittest
@@ -18,10 +13,8 @@ class TestTrimSecondRepo(Fixture):
     slug = "repo-b"
 
     def test_union_branch_trimmed_like_any_other(self):
-        # owner's ruling: no carve-out by name — a
-        # form/union-* branch is treated exactly like any
-        # other: archived at the cut, branch trimmed at the
-        # purge, in both scopes
+        # owner's ruling: no carve-out by name: a form/union-* branch is treated exactly like any other:
+        # archived at the cut, branch trimmed at the purge, in both scopes
         self.add_origin()
         self.add_landed_tree("repo-b-u-wt", "form/union-x",
                              [("u.txt", "u\n")], NOW - 4000)
@@ -47,12 +40,8 @@ class TestTrimSecondRepo(Fixture):
         self.assertEqual(self.queue(), [])
 
     def test_stale_transport_bundles_are_cut_young_stand(self):
-        # Bundles are inside the trim regime (owner
-        # ruling): a transport bundle is a
-        # copy, never a preservation claim. The parent
-        # pass censuses the scratch roots and cuts every
-        # bundle older than the grace, by name; a bundle
-        # still inside its transport life stands.
+        # Bundles are inside the trim regime (owner ruling): a transport bundle is a copy, never a preservation claim. The parent pass censuses the scratch roots and cuts every bundle older than the grace, by name;
+        # a bundle still inside its transport life stands.
         scratch = self.ws / "scratch"
         scratch.mkdir()
         old = scratch / "lane-old.bundle"
@@ -72,17 +61,8 @@ class TestTrimSecondRepo(Fixture):
         self.assertNotIn(f"BUNDLE-CUT path={young}", out.stdout)
 
     def test_bundle_census_walk_timeout_is_a_hard_item(self):
-        # A skipped census root is a hard item, never a
-        # silent close (the 2026-12-28 live specimen: a
-        # walk-timeout skip on the workspace root while
-        # every repo verdict read ok, and nothing in the
-        # pass's accounting carried it). The seam prices
-        # the walk bound at a fraction of a second over a
-        # root too wide to enumerate inside it; the root
-        # is skipped whole — its stale bundle stands,
-        # undispositioned from a partial list — the skip
-        # lands in the ledger by root and reason, and
-        # the pass closes partial.
+        # A skipped census root is a hard item, never a silent close (the earlier live specimen: a walk-timeout skip on the workspace root while every repo verdict read ok, and nothing in the pass's accounting carried it). The seam prices the walk bound at a fraction of a second over a root too wide to enumerate inside it; the root is skipped whole, its stale bundle stands, undispositioned from a partial list;
+        # the skip lands in the ledger by root and reason, and the pass closes partial.
         scratch = self.ws / "scratch"
         scratch.mkdir()
         old = scratch / "lane-old.bundle"
@@ -110,23 +90,8 @@ class TestTrimSecondRepo(Fixture):
         self.assertIn("partial=3", complete)
 
     def test_bundle_census_partial_error_walk_dispositions(self):
-        # A census walk that runs to completion with
-        # a non-zero return — find exits 1 when an
-        # entry vanishes mid-descent, and the pass
-        # and its neighbours mutate the estate under
-        # the walk — still printed every bundle it
-        # read, so disposition proceeds from its
-        # list: the stale bundle is cut, no skip is
-        # recorded, and the pass closes clean (the
-        # 2026-12-28 live specimen: the cured census
-        # recorded walk-failed on the workspace root
-        # over exactly such a return, while the same
-        # walk standalone completed clean). The
-        # specimen runs an inner estate whose home
-        # dir leads the trim's PATH anchor, so the
-        # find stub planted there (the family's stub
-        # form) delegates to the real find and exits
-        # 1 on the bundle census walk only.
+        # A census walk that runs to completion with a non-zero return (find exits 1 when an entry vanishes mid-descent, and the pass and its neighbours mutate the estate under the walk) still printed every bundle it read, so disposition proceeds from its list: the stale bundle is cut, no skip is recorded, and the pass closes clean (the earlier live specimen: the cured census recorded walk-failed on the workspace root over exactly such a return, while the same walk standalone completed clean).
+        # The specimen runs an inner estate whose home dir leads the trim's PATH anchor, so the find stub planted there (the family's stub form) delegates to the real find and exits 1 on the bundle census walk only.
         estate = self.ws / "estate"
         home = estate / "home"
         wsroot = home / "ws"

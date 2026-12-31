@@ -1,17 +1,7 @@
 #!/usr/bin/env python3
-"""The one homed /proc sampling module.
-
-Every watch that needs machine or per-process numbers
-reads them here: load averages, CPU count, memory, and
-the process table (argv, cwd, CPU ticks, resident size).
-Two reads of the process table a few seconds apart give
-per-process CPU percent from the tick delta
-(`cpu_percents`).
-
-Stdlib only. Every function takes the proc root as an
-input, so tests inject a fake proc root; production
-passes "/proc".
-"""
+"""The one homed /proc sampling module. Every watch that needs machine or per-process numbers reads them here: load averages, CPU count, memory, and the process table (argv, cwd, CPU ticks, resident size).
+Two reads of the process table a few seconds apart give per-process CPU percent from the tick delta (`cpu_percents`).
+Stdlib only. Every function takes the proc root as an input, so tests inject a fake proc root; production passes "/proc"."""
 import os
 import re
 
@@ -102,11 +92,7 @@ def _read_stat(proc_root, name):
 
 
 def read_process_table(proc_root):
-    """One dict per readable process: {pid, ppid, argv,
-    cwd, utime, stime, starttime, rss_kb}. utime/stime/
-    starttime are clock ticks from /proc/<pid>/stat
-    fields 14/15/22; rss_kb converts the field-24 page
-    count. Processes that vanish mid-read are skipped."""
+    """One dict per readable process: {pid, ppid, argv, cwd, utime, stime, starttime, rss_kb}. utime/stime/starttime are clock ticks from /proc/<pid>/stat fields 14/15/22; rss_kb converts the field-24 page count. Processes that vanish mid-read are skipped."""
     out = []
     page_kb = page_size() // 1024
     for name in os.listdir(proc_root):
@@ -138,12 +124,8 @@ def read_process_table(proc_root):
 
 
 def cpu_percents(table_a, table_b, elapsed_s, ticks):
-    """{pid: cpu_pct} from two process tables sampled
-    elapsed_s apart: the utime+stime tick delta over the
-    window, as a percent of one CPU. A pid whose
-    starttime changed between samples is a different
-    process (pid reuse) and is skipped; a process only
-    in table_b has no delta and is skipped."""
+    """{pid: cpu_pct} from two process tables sampled elapsed_s apart: the utime+stime tick delta over the window, as a percent of one CPU.
+    A pid whose starttime changed between samples is a different process (pid reuse) and is skipped; a process only in table_b has no delta and is skipped."""
     if elapsed_s <= 0 or ticks <= 0:
         return {}
     before = {row["pid"]: row for row in table_a}
