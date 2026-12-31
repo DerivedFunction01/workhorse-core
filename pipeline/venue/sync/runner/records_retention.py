@@ -7,6 +7,10 @@ rows (children, lists, residue, events) leave with it.
 Non-terminal rows are never removed, so a store whose
 live set alone exceeds the count cap reports the excess
 standing rather than dropping live records.
+
+The pass reads only the columns it decides on, streamed
+from the store: run id, state, and the two stamps. Whole
+records are never assembled here.
 """
 
 import time
@@ -20,11 +24,10 @@ RETENTION_MAX_RUNS = 5000
 _SATELLITE_TABLES = ("run_children", "run_lists", "run_residue", "events")
 
 
-def _stamp_epoch(rec) -> "float | None":
-    """A record's retention stamp as epoch seconds: its
+def _stamp_epoch(finished_at, started_at) -> "float | None":
+    """A row's retention stamp as epoch seconds: its
     finish stamp, else its start stamp, else None."""
-    for key in ("finished_at", "started_at"):
-        value = rec.get(key)
+    for value in (finished_at, started_at):
         if not value:
             continue
         try:
@@ -46,22 +49,32 @@ def enforce_retention(store, *, max_age_days=RETENTION_MAX_AGE_DAYS,
     from . import records_store
 
     now_epoch = time.time() if now_epoch is None else now_epoch
-    records = list(store.iter_all())
+    age_cutoff = now_epoch - max_age_days * 86400
+    marks = ",".join("?" for _ in TERMINAL_STATES)
+    total = 0
     removable = []
-    for rec in records:
-        if rec.get("state") not in TERMINAL_STATES:
-            continue
-        epoch = _stamp_epoch(rec)
-        if epoch is not None and epoch < now_epoch - max_age_days * 86400:
-            removable.append(rec["run_id"])
-    excess = len(records) - len(removable) - max_runs
+    terminal = []
+    conn = store._ro()
+    if conn is None:
+        return {"removed": 0, "kept": 0,
+                "max_age_days": max_age_days, "max_runs": max_runs}
+    try:
+        total = conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
+        rows = conn.execute(
+            "SELECT run_id, finished_at, started_at FROM runs "
+            f"WHERE state IN ({marks})", tuple(TERMINAL_STATES))
+        for run_id, finished_at, started_at in rows:
+            epoch = _stamp_epoch(finished_at, started_at)
+            if epoch is not None and epoch < age_cutoff:
+                removable.append(run_id)
+            else:
+                terminal.append((epoch or 0.0, run_id))
+    finally:
+        conn.close()
+    excess = total - len(removable) - max_runs
     if excess > 0:
-        aged = set(removable)
-        terminal = [rec for rec in records
-                    if rec.get("state") in TERMINAL_STATES
-                    and rec["run_id"] not in aged]
-        terminal.sort(key=lambda r: (_stamp_epoch(r) or 0.0, r["run_id"]))
-        removable.extend(rec["run_id"] for rec in terminal[:excess])
+        terminal.sort()
+        removable.extend(run_id for _, run_id in terminal[:excess])
 
     def _attempt():
         conn = records_store.connect(store.db_path)
@@ -80,5 +93,5 @@ def enforce_retention(store, *, max_age_days=RETENTION_MAX_AGE_DAYS,
     if removable:
         store._mutate(_attempt)
     return {"removed": len(removable),
-            "kept": len(records) - len(removable),
+            "kept": total - len(removable),
             "max_age_days": max_age_days, "max_runs": max_runs}
