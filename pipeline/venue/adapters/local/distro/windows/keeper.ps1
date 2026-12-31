@@ -9,10 +9,11 @@
 # Windows-side control folder, where the measures read it; and escalate
 # to a hard reset when a door service stays down across passes.
 #
-# The dead-service answer is the outside form only: terminate the
-# distro and bring it up again with venue-up.ps1. There is no outside
-# equivalent of an in-distro single-service restart, and this script
-# never issues one. Freed-block reclaim likewise has no outside form:
+# The dead-service answer is a single-service restart from outside,
+# issued through wsl.exe as root; terminate the distro and bring it
+# up again with venue-up.ps1 is reserved for the hard-reset
+# escalation below, never the first answer. Freed-block reclaim
+# likewise has no outside form:
 # the sparse virtual disk (set at bootstrap) returns freed blocks, and
 # the residual compact is a named manual act outside this cadence (see
 # PLACEMENT.md).
@@ -23,7 +24,7 @@ $FloorGB = if ($env:VENUE_HOST_FLOOR_GB) { [int]$env:VENUE_HOST_FLOOR_GB } else 
 $InstallDir = if ($env:VENUE_INSTALL_DIR) { $env:VENUE_INSTALL_DIR } else { Join-Path $env:USERPROFILE "venue-distro" }
 $ControlDir = if ($env:VENUE_CONTROL_DIR) { $env:VENUE_CONTROL_DIR } else { Join-Path $InstallDir "control" }
 $Here = $PSScriptRoot
-$TaskName = if ($env:VENUE_KEEPER_TASK) { $env:VENUE_KEEPER_TASK } else { "VenueKeeper" }
+$TaskName = if ($env:VENUE_KEEPER_TASK) { $env:VENUE_KEEPER_TASK } else { "venue-keeper" }
 
 if ($Install) {
   $Pwsh = (Get-Process -Id $PID).Path
@@ -69,12 +70,17 @@ function Write-Atomic {
   Move-Item -LiteralPath $tmp -Destination $Path -Force
 }
 
+function Restart-DoorService {
+  param([string]$Service)
+  & wsl.exe -d $Distro -u root --exec systemctl restart $Service 2>$null | Out-Null
+}
+
 # Door watch: probe through wsl.exe (the probe itself boots a stopped
-# distro), and answer anything not fully active from outside.
+# distro), and restart each dead service singly from outside.
 $sshState, $tsState = Get-DoorState
+if ($sshState -ne "active") { Restart-DoorService "ssh" }
+if ($tsState -ne "active") { Restart-DoorService "tailscaled" }
 if ($sshState -ne "active" -or $tsState -ne "active") {
-  & wsl.exe --terminate $Distro 2>$null | Out-Null
-  [void](Invoke-VenueUp)
   $sshState, $tsState = Get-DoorState
 }
 
