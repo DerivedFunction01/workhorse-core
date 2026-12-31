@@ -95,6 +95,10 @@ wsl.exe -d "$DISTRO" -u root --exec tee /tmp/venue.pub < "$WORK/venue.pub" > /de
 wsl.exe -d "$DISTRO" -u root --exec env TS_AUTHKEY="$TS_AUTHKEY" bash /tmp/venue-setup/setup-in-distro.sh /tmp/venue.pub
 wsl.exe --terminate "$DISTRO"
 
+# The automatic hard reset lives on the host, not in the distro: arm
+# the watchdog's timer in the sibling distro where it can.
+bash "$HERE/venue-watchdog.sh" --install-timer || true
+
 echo
 echo "bootstrap complete. Bring the venue up with:  bash \"$HERE/venue-up.sh\""
 if [ -z "$TS_AUTHKEY" ]; then
