@@ -1,54 +1,7 @@
 /**
- * The dead-click sweep's engine: every visible, enabled
- * control in a swept landmark is clicked for real, and a
- * click counts only when it produces an observable effect —
- * a navigation, a hash change, a dialog opening or closing,
- * the control's own aria-expanded / aria-pressed / checked
- * / aria-checked flipping, the appearance-mode attribute
- * changing, a popup (for target=_blank), or the landmark
- * itself closing (a drawer's Close button changes none of
- * the other reads).
- *
- * Safety rules (recorded, never silent):
- * - Controls whose accessible name matches the mutating set
- *   (sign out, delete, remove, deactivate, reset, save,
- *   submit, dismiss, pay, cancel) are SKIPPED with the
- *   reason in the verdict: a chrome sweep must never mutate
- *   state or end the session to prove a control is alive —
- *   those controls are exercised by their own surfaces'
- *   specs.
- * - tel: / mailto: links are verified by scheme, not
- *   clicked: the href IS the effect contract, and a headless
- *   click on tel: proves nothing.
- * - Self-links (an href resolving to exactly the current
- *   route — same path, query, and hash) are verified by the
- *   same href contract, not clicked: a same-route navigation
- *   has no observable delta to measure, and the current
- *   item staying a live link is the ruled shape. Fragment-
- *   only hrefs ("#", "#target") are never this class: they
- *   name an in-page anchor, and a bare "#" with a suppressed
- *   default is a dead control the sweep must stay able to
- *   catch.
- * - Current-state controls — a control carrying
- *   aria-current (this client's kit marks the nav row of
- *   the route being viewed with aria-current="page"), or a
- *   radio (role="radio") whose aria-checked already stands
- *   true — are verified by the same state contract, not
- *   clicked: the self-link rule in state form. The state a
- *   click would set already holds, so the click has no
- *   observable delta to measure. The class is narrow by
- *   construction: a switch or checkbox, whose aria-checked
- *   a click would FLIP, is never in it, and a dead radio
- *   group still convicts itself — its unselected members
- *   are clicked and read dead, and selecting one unchecks
- *   the member this rule excused.
- *
- * Controls are re-found by IDENTITY (accessible name + href
- * + ordinal among controls sharing that identity), never by
- * position in a fresh collection: the collection filters
- * hidden and disabled controls out, so a positional index
- * into an unfiltered NodeList clicks the wrong control
- * whenever any earlier sibling was filtered.
+ * The dead-click sweep's engine: every visible, enabled control in a swept landmark is clicked for real, and a click counts only when it produces an observable effect: a navigation, a hash change, a dialog opening or closing, the control's own aria-expanded / aria-pressed / checked / aria-checked flipping, the appearance-mode attribute changing, a popup (for target=_blank), or the landmark itself closing (a drawer's Close button changes none of the other reads).
+ * Safety rules (recorded, never silent): controls whose accessible name matches the mutating set (sign out, delete, remove, deactivate, reset, save, submit, dismiss, pay, cancel) are SKIPPED with the reason in the verdict: a chrome sweep must never mutate state or end the session to prove a control is alive, and those controls are exercised by their own surfaces' specs. tel: / mailto: links are verified by scheme, not clicked: the href IS the effect contract, and a headless click on tel: proves nothing. Self-links (an href resolving to exactly the current route, same path, query, and hash) are verified by the same href contract, not clicked: a same-route navigation has no observable delta to measure, and the current item staying a live link is the ruled shape. Fragment-only hrefs ("#", "#target") are never this class: they name an in-page anchor, and a bare "#" with a suppressed default is a dead control the sweep must stay able to catch.
+ * Current-state controls, a control carrying aria-current (this client's kit marks the nav row of the route being viewed with aria-current="page"), or a radio (role="radio") whose aria-checked already stands true, are verified by the same state contract, not clicked: the self-link rule in state form. The state a click would set already holds, so the click has no observable delta to measure. The class is narrow by construction: a switch or checkbox, whose aria-checked a click would FLIP, is never in it, and a dead radio group still convicts itself: its unselected members are clicked and read dead, and selecting one unchecks the member this rule excused. Controls are re-found by IDENTITY (accessible name + href + ordinal among controls sharing that identity), never by position in a fresh collection: the collection filters hidden and disabled controls out, so a positional index into an unfiltered NodeList clicks the wrong control whenever any earlier sibling was filtered.
  */
 import { expect, type Locator, type Page } from "@playwright/test";
 
@@ -58,9 +11,7 @@ export interface SweepCandidate {
   blank: boolean;
   scheme: "tel" | "mailto" | null;
   mutating: boolean;
-  /** True when the control already carries the state a
-   *  click would set (aria-current, or a selected radio):
-   *  verified by its state contract, not clicked. */
+  /** True when the control already carries the state a click would set (aria-current, or a selected radio): verified by its state contract, not clicked. */
   current: boolean;
   /** Ordinal among the candidates sharing this identity. */
   keyIndex: number;
@@ -79,11 +30,7 @@ interface CollectedRow extends Omit<SweepCandidate, "scheme"> {
 }
 
 /**
- * The one in-page collection pass (serialized into the
- * page, so it stays self-contained): every visible, enabled
- * control in the landmark, with its raw NodeList index.
- * Collection and re-finding spend this one filter, so the
- * two can never drift apart.
+ * The one in-page collection pass (serialized into the page, so it stays self-contained): every visible, enabled control in the landmark, with its raw NodeList index. Collection and re-finding spend this one filter, so the two can never drift apart.
  */
 function collectInPage(root: Element): CollectedRow[] {
   const mutating =
@@ -137,21 +84,8 @@ export async function collectCandidates(landmark: Locator): Promise<SweepCandida
 }
 
 /**
- * Re-find a candidate in the landmark's CURRENT DOM: the
- * raw NodeList index of the keyIndex-th visible control
- * carrying the candidate's identity, or -1 when it is gone.
- *
- * The read is BOUNDED, on the same pattern as controlState
- * and landmarkRendered below: a click can tear the
- * landmark's document down (a navigation to a surface
- * whose render never lands), and an unbounded evaluate
- * then waits for an element that will never exist — the
- * test dies at its own timeout with NO verdict recorded
- * for the landmark (the S-4 gate run 20261119T054757Z:
- * 33 census tests, one mechanism). The -1 the bound
- * returns is the engine's own restore-and-continue signal
- * at both call sites: the click loop records the control
- * not-actionable, and the unwind restores the route.
+ * Re-find a candidate in the landmark's CURRENT DOM: the raw NodeList index of the keyIndex-th visible control carrying the candidate's identity, or -1 when it is gone. The read is BOUNDED, on the same pattern as controlState and landmarkRendered below: a click can tear the landmark's document down (a navigation to a surface whose render never lands), and an unbounded evaluate then waits for an element that will never exist; the test dies at its own timeout with NO verdict recorded for the landmark (the S-4 gate run 20261119T054757Z: 33 census tests, one mechanism).
+ * The -1 the bound returns is the engine's own restore-and-continue signal at both call sites: the click loop records the control not-actionable, and the unwind restores the route.
  */
 export async function findCandidateDomIndex(
   landmark: Locator,
@@ -203,10 +137,7 @@ async function probe(page: Page): Promise<Probe> {
       dialogs: Array.from(document.querySelectorAll('[role="dialog"]')).filter(
         (d) => d.getClientRects().length > 0,
       ).length,
-      // documentElement can be null while a navigation's new
-      // document is being born; a not-yet-formed document
-      // carries no mode, and the caller's settled re-reads
-      // measure the real page.
+      // documentElement can be null while a navigation's new document is being born; a not-yet-formed document carries no mode, and the caller's settled re-reads measure the real page.
       mode:
         document.documentElement?.getAttribute("data-mode") ??
         document.documentElement?.getAttribute("data-theme") ??
@@ -215,11 +146,7 @@ async function probe(page: Page): Promise<Probe> {
   try {
     return await read();
   } catch (err) {
-    // A click's navigation can still be in flight when the
-    // sweep reads, destroying the execution context mid-
-    // evaluate. The probe's contract is the SETTLED page
-    // state: wait for the navigation to commit, read again.
-    // Any other error is the sweep's own and rethrows.
+    // A click's navigation can still be in flight when the sweep reads, destroying the execution context mid-evaluate. The probe's contract is the SETTLED page state: wait for the navigation to commit, read again. Any other error is the sweep's own and rethrows.
     const message = err instanceof Error ? err.message : String(err);
     if (!message.includes("Execution context was destroyed")) throw err;
     await page.waitForLoadState("load").catch(() => undefined);
@@ -228,11 +155,7 @@ async function probe(page: Page): Promise<Probe> {
 }
 
 /**
- * A control's own state string. The read is BOUNDED: after
- * a click that navigates somewhere the control never
- * re-attaches, an unbounded locator read never settles and
- * the sweep hangs with no verdict — an element that has not
- * re-attached within the click's own budget is "gone".
+ * A control's own state string. The read is BOUNDED: after a click that navigates somewhere the control never re-attaches, an unbounded locator read never settles and the sweep hangs with no verdict; an element that has not re-attached within the click's own budget is "gone".
  */
 async function controlState(control: Locator): Promise<string> {
   const read = control
@@ -264,13 +187,7 @@ async function landmarkRendered(landmark: Locator): Promise<boolean> {
 }
 
 /**
- * Sweep one landmark's controls on the CURRENT page. The
- * caller owns the page's home state: `restore` must return
- * the page to the swept route whenever a click's aftermath
- * cannot be unwound (goBack + Escape are tried first).
- * Every click starts from the home state — a previous
- * click's aftermath is restored BEFORE the next candidate,
- * never discovered through the next candidate's verdict.
+ * Sweep one landmark's controls on the CURRENT page. The caller owns the page's home state: `restore` must return the page to the swept route whenever a click's aftermath cannot be unwound (goBack + Escape are tried first). Every click starts from the home state: a previous click's aftermath is restored BEFORE the next candidate, never discovered through the next candidate's verdict.
  */
 export async function sweepLandmark(
   page: Page,
@@ -359,10 +276,7 @@ export async function sweepLandmark(
     }
     await page.waitForTimeout(250);
     const after = await probe(page);
-    // A click that navigated destroyed the control's
-    // document; its state is "gone" by construction, and a
-    // positional read on the new page would name a different
-    // control anyway.
+    // A click that navigated destroyed the control's document; its state is "gone" by construction, and a positional read on the new page would name a different control anyway.
     const stateAfter = after.url !== before.url ? "gone" : await controlState(control);
     const effects: string[] = [];
     if (popupOpened) effects.push("popup opened");
@@ -376,11 +290,7 @@ export async function sweepLandmark(
       effects.push("landmark closed");
     }
     if (effects.length === 0 && after.url === before.url) {
-      // One bounded second look before the harshest verdict:
-      // a close can ride a transition the fixed settle
-      // straddles. A truly dead control still reads dead
-      // after the window; nothing here manufactures an
-      // effect — it only waits for the one in flight.
+      // One bounded second look before the harshest verdict: a close can ride a transition the fixed settle straddles. A truly dead control still reads dead after the window; nothing here manufactures an effect, it only waits for the one in flight.
       await page.waitForTimeout(400);
       const after2 = await probe(page);
       renderedAfter = await landmarkRendered(fresh);
@@ -394,12 +304,7 @@ export async function sweepLandmark(
         : { name: candidate.name, outcome: "dead", detail: "click produced no observable effect" },
     );
 
-    // Unwind: back if we left, Escape for dialogs and for a
-    // disclosure overlay (which moves neither the URL nor a
-    // role=dialog, so the reads above cannot see it — the
-    // next candidate must not be clicked under it), and the
-    // caller's full restore when the page no longer matches
-    // home or the landmark itself was closed by the click.
+    // Unwind: back if we left, Escape for dialogs and for a disclosure overlay (which moves neither the URL nor a role=dialog, so the reads above cannot see it; the next candidate must not be clicked under it), and the caller's full restore when the page no longer matches home or the landmark itself was closed by the click.
     const now = await probe(page);
     if (now.url !== home.url) {
       await page.goBack().catch(() => undefined);

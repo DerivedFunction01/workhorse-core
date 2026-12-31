@@ -1,9 +1,7 @@
-"""Continuation triggers: the stall triggers a measure
-raises — staffing-row triggers, returned-fulfillment
-triggers, and the scripted idle detector — split from
-continuation.py; attention.services.measure.
-continuation re-exports this surface.
-"""
+"""Continuation triggers: the stall triggers a measure raises,
+staffing-row triggers, returned-fulfillment triggers, and
+the scripted idle detector, split from continuation.py;
+attention.services.measure. continuation re-exports this surface."""
 
 from __future__ import annotations
 
@@ -113,10 +111,9 @@ def _signature(state: dict, programme: dict) -> str:
 
 
 def _is_complete(state: dict, programme: dict) -> bool:
-    """Complete reads from records alone: every armed
-    todo terminal and no worktree standing unlanded.
-    A standing tree is unfinished work whatever any
-    earlier post claimed."""
+    """Complete reads from records alone: every armed todo
+    terminal and no worktree standing unlanded. A standing
+    tree is unfinished work whatever any earlier post claimed."""
     entries = programmes.armed_entries(state, programme)
     if entries and any(
         (entry.get("row") or {}).get("status") not in ("done",) for entry in entries

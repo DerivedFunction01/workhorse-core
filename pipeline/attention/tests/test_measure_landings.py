@@ -1,8 +1,6 @@
-"""Landing-record aggregates (wall-clock plan, step
-5): the measure's `landings` section — gates-per-
-landing and phase wall clock — read from landing
-records the tests seed themselves in a temp dir.
-No live record is ever an input.
+"""Landing-record aggregates (wall-clock plan, step 5): the measure's `landings`
+section: gates-per- landing and phase wall clock: read from landing records
+the tests seed themselves in a temp dir. No live record is ever an input.
 """
 
 import json

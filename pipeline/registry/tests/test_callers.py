@@ -1,8 +1,4 @@
-"""Claim semantics (contract 01, RUN3): the merged
-registry validates exactly as the pinned runner registry
-did — registered validates, lane suffix rides its base,
-presented-but-unregistered is refused, absent is
-unattributed, active means detached-only."""
+"""Claim semantics (contract 01, RUN3): the merged registry validates exactly as the pinned runner registry did: registered validates, lane suffix rides its base, presented-but-unregistered is refused, absent is unattributed, active means detached-only."""
 
 import unittest
 

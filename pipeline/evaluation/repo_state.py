@@ -1,21 +1,6 @@
-"""Repo registry + change history: the harness-owned state
-for browsed repos (absorption plan, steps 5 and 7).
-
-The registry is the tracking metadata for every repo the
-census finds — display name, expected publication state,
-pinned / ignored, notes — reconciled against discovery on
-every serve. The history is a compact JSONL log: one line
-per repo when a headline field changes (plus an hourly
-heartbeat), from which the HEAD timeline and the dirty /
-ahead streaks are derived at read time.
-
-State lives with the viewer's own project-zero data, never
-in the browsed repos, and is written only through here.
-All writes ride the lib.util write seam or a builtin open()
-inside an OSError guard (the write-denial hardening: a
-failed state write degrades to a no-op, never a crash).
-Stdlib only.
-"""
+"""Repo registry + change history: the harness-owned state for browsed repos (absorption plan, steps 5 and 7). The registry is the tracking metadata for every repo the census finds (display name, expected publication state, pinned / ignored, notes), reconciled against discovery on every serve. The history is a compact JSONL log: one line per repo when a headline field changes (plus an hourly heartbeat), from which the HEAD timeline and the dirty / ahead streaks are derived at read time.
+State lives with the viewer's own project-zero data, never in the browsed repos, and is written only through here.
+All writes ride the lib.util write seam or a builtin open() inside an OSError guard (the write-denial hardening: a failed state write degrades to a no-op, never a crash). Stdlib only."""
 
 import json
 import os
@@ -85,18 +70,9 @@ def _new_entry(repo_id: str, root, now: str) -> dict:
 
 def reconcile(data, discovered, *, healthy_scan: bool,
               now: str):
-    """Fold one census into the registry; returns
-    (data, changed). `discovered` is the record list from
-    lib.repos.discover_repos.
-
-    New ids are added untracked; seen ids get their root
-    and last_seen refreshed. An entry whose recorded root
-    no longer exists on disk is pruned ONLY on a healthy
-    scan (workspace readable, at least one repo discovered)
-    — a transient scan failure can never wipe the registry.
-    An entry whose root exists but was not discovered stays;
-    the server surfaces it as missing.
-    """
+    """Fold one census into the registry; returns (data, changed). `discovered` is the record list from lib.repos.discover_repos.
+    New ids are added untracked; seen ids get their root and last_seen refreshed. An entry whose recorded root no longer exists on disk is pruned ONLY on a healthy scan (workspace readable, at least one repo discovered): a transient scan failure can never wipe the registry.
+    An entry whose root exists but was not discovered stays; the server surfaces it as missing."""
     repos = data.setdefault("repos", {})
     changed = False
     seen = set()
@@ -129,10 +105,8 @@ def reconcile(data, discovered, *, healthy_scan: bool,
 
 
 def update_entry(data, repo_id, patch):
-    """Apply a validated patch to one entry; returns
-    (entry, None) or (None, error). The whole patch is
-    validated before anything mutates, so a bad patch
-    leaves the entry untouched."""
+    """Apply a validated patch to one entry; returns (entry, None) or (None, error).
+    The whole patch is validated before anything mutates, so a bad patch leaves the entry untouched."""
     entry = data.get("repos", {}).get(repo_id)
     if entry is None:
         return None, "unknown repo id"
@@ -154,15 +128,9 @@ def update_entry(data, repo_id, patch):
 
 
 def migrate_keys(data, id_map):
-    """Rename registry keys through `id_map` (old id ->
-    new id), the consolidation's one-time fold of
-    census-id keys into canonical project ids (SPEC
-    §21). A key absent from the map, or mapping to
-    itself, stands. When the target key already
-    exists, its curation wins; the folded entry
-    contributes only its first_seen (the earlier) and
-    last_seen (the later), so no observation span is
-    lost. Returns (data, changed)."""
+    """Rename registry keys through `id_map` (old id -> new id), the consolidation's one-time fold of census-id keys into canonical project ids (SPEC §21).
+    A key absent from the map, or mapping to itself, stands. When the target key already exists, its curation wins; the folded entry contributes only its first_seen (the earlier) and last_seen (the later), so no observation span is lost.
+    Returns (data, changed)."""
     repos = data.setdefault("repos", {})
     changed = False
     for old_id, new_id in id_map.items():
@@ -188,11 +156,8 @@ def migrate_keys(data, id_map):
 
 
 def migrate_history_keys(path, id_map) -> int:
-    """Rewrite the history log at `path` with each
-    record's `repo` folded through `id_map` (SPEC §21);
-    returns the number of records renamed. The rewrite
-    rides the write seam (temp sibling + replace), and
-    a file with nothing to rename is left untouched."""
+    """Rewrite the history log at `path` with each record's `repo` folded through `id_map` (SPEC §21); returns the number of records renamed.
+    The rewrite rides the write seam (temp sibling + replace), and a file with nothing to rename is left untouched."""
     records = _read_records(path)
     renamed = 0
     for rec in records:
@@ -284,17 +249,8 @@ def _append_line(path, line: str) -> bool:
     return True
 
 
-# In-process index of the last record per repo id, per
-# history path: {path_str: {"last_by_repo": {repo_id: rec},
-# "sig": (size, mtime_ns) | None}}. Built lazily by one
-# full read on first use for a path, then maintained
-# incrementally by record_history's own appends. The
-# stored signature is the file's (size, mtime_ns) as seen
-# before the building read, so any change during or after
-# that read — an external replace, truncate, or append —
-# mismatches on the next call and forces a rebuild from a
-# fresh full read. Semantics never depend on the index
-# being current: a stale signature only costs a rebuild.
+# In-process index of the last record per repo id, per history path: {path_str: {"last_by_repo": {repo_id: rec}, "sig": (size, mtime_ns) | None}}. Built lazily by one full read on first use for a path, then maintained incrementally by record_history's own appends. The stored signature is the file's (size, mtime_ns) as seen before the building read, so any change during or after that read (an external replace, truncate, or append) mismatches on the next call and forces a rebuild from a fresh full read.
+# Semantics never depend on the index being current: a stale signature only costs a rebuild.
 _HISTORY_INDEX: dict = {}
 _HISTORY_INDEX_LOCK = threading.Lock()
 
@@ -310,10 +266,8 @@ def _file_signature(path):
 
 
 def _index_for(path, key):
-    """The index entry for `path`, (re)built by one full
-    read when absent or when the file's signature no
-    longer matches what the index last saw. Caller holds
-    _HISTORY_INDEX_LOCK."""
+    """The index entry for `path`, (re)built by one full read when absent or when the file's signature no longer matches what the index last saw.
+    Caller holds _HISTORY_INDEX_LOCK."""
     sig = _file_signature(path)
     entry = _HISTORY_INDEX.get(key)
     if entry is not None and entry["sig"] == sig:
@@ -329,12 +283,8 @@ def _index_for(path, key):
 
 
 def record_history(path, summary, *, now=None) -> bool:
-    """Append one compact record for a repo_summary-shaped
-    dict when a headline field changed vs the repo's last
-    record, or when that record is older than the hourly
-    heartbeat. Returns whether a line was appended. A
-    summary with no id or with an error records nothing.
-    """
+    """Append one compact record for a repo_summary-shaped dict when a headline field changed vs the repo's last record, or when that record is older than the hourly heartbeat.
+    Returns whether a line was appended. A summary with no id or with an error records nothing."""
     repo_id = summary.get("id")
     if not repo_id or summary.get("error"):
         return False
@@ -375,10 +325,8 @@ def _streak(records, field):
 
 
 def history_for(path, repo_id) -> dict:
-    """One repo's history: its records in file order, the
-    HEAD timeline (consecutive same-head runs collapsed to
-    their first sighting), and the current dirty / ahead
-    streak starts."""
+    """One repo's history: its records in file order, the HEAD timeline (consecutive same-head runs collapsed to their first sighting),
+    and the current dirty / ahead streak starts."""
     records = [r for r in _read_records(path)
                if r.get("repo") == repo_id]
     timeline = []
@@ -393,13 +341,9 @@ def history_for(path, repo_id) -> dict:
             "ahead_since": _streak(records, "ahead")}
 
 
-# ----------------------------------------------------------------
-# Import: the legacy viewer's state, mapped once at cutover.
-# Its registry file is {"repos": {id: entry}} with the same
-# entry fields; its history lines carry the same headline
-# fields except the exposure level, re-derived here by the
-# same rule lib.repos applies (publication + dirty + exposed
-# counts decide the level).
+# Import: the legacy viewer's state, mapped once at cutover. Its registry file is {"repos": {id: entry}} with the same entry fields;
+# its history lines carry the same headline fields except the exposure level, re-derived here by the same rule lib.repos applies
+# (publication + dirty + exposed counts decide the level).
 
 def _import_entry(repo_id: str, raw) -> dict:
     raw = raw if isinstance(raw, dict) else {}
@@ -460,12 +404,8 @@ def _import_record(raw: dict) -> dict:
 
 
 def import_history(source_path, dest_path) -> int:
-    """Append the legacy history lines at `source_path` to
-    `dest_path`, mapped to our record shape. A record
-    already present (same repo + ts + head) is skipped, so
-    a repeated import appends nothing. Returns the number
-    of lines appended.
-    """
+    """Append the legacy history lines at `source_path` to `dest_path`, mapped to our record shape. A record already present (same repo + ts + head) is skipped, so a repeated import appends nothing.
+    Returns the number of lines appended."""
     existing = {(r.get("repo"), r.get("at"), r.get("head"))
                 for r in _read_records(dest_path)}
     lines = []

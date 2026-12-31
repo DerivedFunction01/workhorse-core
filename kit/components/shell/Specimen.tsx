@@ -1,9 +1,5 @@
-// KitSpecimen — the kit specimen harness (NOT a section
-// component; sections never import it). Renders every kit
-// component in its contracted variants with local fixture
-// state, so the contracts matrix is reviewable in one render.
-// Justified past the ~300-line guideline in
-// context/component-contracts.md#specimen on exactly that ground.
+// KitSpecimen, the kit specimen harness (not a section component; sections never import it): renders every kit component in its contracted variants with local fixture state, so the contracts matrix is reviewable in one render.
+// Justified past the ~300-line guideline in context/component-contracts.md#specimen on exactly that ground.
 import { type ReactNode, useState } from "react";
 import { AnnotationBadge, annotationMarkStyle, selectionMarkStyle } from "../display/AnnotationBadge";
 import { Badge } from "../display/Badge";

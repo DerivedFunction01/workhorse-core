@@ -1,34 +1,7 @@
-// Checkbox + Radio — the kit's selection controls (kit
-// gap K1, closed: the kit had neither; the
-// workbench hand-rolled the todo checkbox twice, the
-// attention app hand-rolled its radio rows). Both render
-// as <button> with the ARIA role, so Space/Enter work
-// natively; group semantics (radiogroup, arrow keys) are
-// the consumer's wrapper, as with RadioRow.
-//
-// Checkbox geometry — the owner's tick lesson:
-// the control is a CIRCLE whose box is
-// LOCKED. Width, height, min and max are all pinned to
-// the one size, flex is 0 0 auto, and align-self is set —
-// so no parent row height (a two-line todo) and no global
-// button rule (a min-height) can stretch it into an
-// ellipse. That defect shipped once in the shell's fake,
-// where an unlocked 24px tick was forced 24×32; the lock
-// below is the cure stated as the component's contract,
-// and Radio carries the same lock for the same reason.
-// The locked size is 24px (mobile critic): the
-// 24px minimum target — the earlier 22px box measured
-// 2px under it on every consumer row.
-//
-// Labels: the bare controls carry their label as the
-// accessible name ONLY — no visible text. That is the
-// right form beside visible row text (a todo's title).
-// In a form group, where the label is the only thing
-// naming the option, use LabeledCheckbox below: the
-// circle plus its label as visible text, the whole row
-// the tap target. A bare Checkbox dropped into a form
-// ships a column of empty circles (critic,
-// the attention rule editor: 15 of 15 unlabelled).
+// Checkbox + Radio, the kit's selection controls (kit gap K1, closed: the kit had neither; the workbench hand-rolled the todo checkbox twice, the attention app hand-rolled its radio rows). Both render as <button> with the ARIA role, so Space/Enter work natively; group semantics (radiogroup, arrow keys) are the consumer's wrapper, as with RadioRow.
+// Checkbox geometry, the owner's tick lesson: the control is a circle whose box is locked. Width, height, min and max are all pinned to the one size, flex is 0 0 auto, and align-self is set, so no parent row height (a two-line todo) and no global button rule (a min-height) can stretch it into an ellipse. That defect shipped once in the shell's fake, where an unlocked 24px tick was forced 24x32; the lock below is the cure stated as the component's contract, and Radio carries the same lock for the same reason.
+// The locked size is 24px (mobile critic): the 24px minimum target; the earlier 22px box measured 2px under it on every consumer row.
+// Labels: the bare controls carry their label as the accessible name only, no visible text; that is the right form beside visible row text (a todo's title). In a form group, where the label is the only thing naming the option, use LabeledCheckbox below: the circle plus its label as visible text, the whole row the tap target. A bare Checkbox dropped into a form ships a column of empty circles (critic, the attention rule editor: 15 of 15 unlabelled).
 import { type CSSProperties } from "react";
 
 const LOCKED_BOX = (size: number): CSSProperties => ({
@@ -113,10 +86,7 @@ export type RadioProps = {
   className?: string;
 };
 
-/** Radio — the standalone round radio control: a 24px
- *  locked circle, accent ring and center dot when
- *  checked. For a full-width option row with a checkmark,
- *  see RadioRow in GroupedList.tsx. */
+/** Radio, the standalone round radio control: a 24px locked circle, accent ring and center dot when checked. For a full-width option row with a checkmark, see RadioRow in GroupedList.tsx. */
 export function Radio({ checked, onSelect, label, disabled = false, className }: RadioProps) {
   const style: CSSProperties = {
     ...LOCKED_BOX(24),
@@ -165,15 +135,9 @@ export type LabeledCheckboxProps = {
   className?: string;
 };
 
-/** LabeledCheckbox — the form-group form of Checkbox:
- *  the locked circle plus its label as visible text, the
- *  whole 40px row the tap target. The circle's own click
- *  stops propagation in the kit control, so a tap on the
- *  circle toggles once (there) and a tap on the text
- *  toggles once (here). Adopted into the kit
- *  from the attention app's consumption form, which the
- *  mobile critic pass proved at 15 sites; the app's local
- *  copy retires onto this one. */
+/** LabeledCheckbox, the form-group form of Checkbox: the locked circle plus its label as visible text, the whole 40px row the tap target.
+ * The circle's own click stops propagation in the kit control, so a tap on the circle toggles once (there) and a tap on the text toggles once (here).
+ * Adopted into the kit from the attention app's consumption form, which the mobile critic pass proved at 15 sites; the app's local copy retires onto this one. */
 export function LabeledCheckbox({
   label,
   checked,

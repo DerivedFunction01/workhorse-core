@@ -1,15 +1,6 @@
-"""The settings seam's bridge URL resolution: the
-scheduler surface's port comes from the scheduling
-live config (SCHEDULER_PORT override first), never a
-standing literal in this package. ATTENTION_BRIDGE_URL
-still names the URL outright. An unresolvable port
-leaves the URL None, and the bridge consumer refuses
-named on it.
-
-The config seam is stubbed at the settings module's
-own SCHEDULER_PORT / SCHEDULING_CONFIG faces with a
-fixture config carrying a fictional port, so the URL
-the seam produces can only have come from there.
+"""The settings seam's bridge URL resolution: the scheduler surface's port comes from the scheduling live config (SCHEDULER_PORT override first), never a standing literal in this package.
+ATTENTION_BRIDGE_URL still names the URL outright. An unresolvable port leaves the URL None, and the bridge consumer refuses named on it. The config seam is stubbed at the settings
+module's own SCHEDULER_PORT / SCHEDULING_CONFIG faces with a fixture config carrying a fictional port, so the URL the seam produces can only have come from there.
 """
 
 import json

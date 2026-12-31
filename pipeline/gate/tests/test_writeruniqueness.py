@@ -1,15 +1,6 @@
-"""The writer-uniqueness component: the write forms it
-fails on (a truncate-write of a state-shaped path; a
-duplicate staged-write implementation, full and partial),
-the forms it must not flag (reads, non-state writes,
-writes riding the writer seam, staging temps), the
-declared-seam discipline (a declared file's findings are
-notes; a declaration with no matching pattern is itself
-a finding), and the scan over a fixture tree — a clean
-tree passes, specimens fail by name, and the finding line
-names file + kind, never content. Specimen sources are
-written at runtime into scratch trees so no tracked file
-carries a violating write for the scan to find."""
+"""The writer-uniqueness component: write forms it fails on (a truncate-write of a state-shaped path; a duplicate staged-write implementation, full and partial) and forms it must not flag (reads, non-state writes, writes riding the writer seam, staging temps).
+The declared-seam discipline (a declared file's findings are notes; a declaration with no matching pattern is itself a finding), and the scan over a fixture tree: a clean tree passes, specimens fail by name, and the finding line names file + kind, never content.
+Specimen sources are written at runtime into scratch trees so no tracked file carries a violating write for the scan to find."""
 import os
 import unittest
 
@@ -108,8 +99,7 @@ class StagedWriteTests(unittest.TestCase):
             [(5, "partial-staged-write")])
 
     def test_staging_write_is_not_a_truncate_write(self):
-        # The staged target sits under var/ — state-shaped
-        # — but it is renamed over the target in the same
+        # The staged target sits under var/ (state-shaped) but is renamed over the target in the same
         # scope: the staged-write check's jurisdiction.
         src = ("def save(data):\n"
                "    tmp = 'var/.state.json.tmp'\n"
@@ -192,9 +182,8 @@ class ExceptionDisciplineTests(unittest.TestCase):
 
 
 def _fixture_tree(case, files):
-    """A scratch package tree: {relpath: source} written
-    at runtime. Not a git tree — the enumeration's walk
-    fallback is the form the scan takes there."""
+    """A scratch package tree: {relpath: source} written at runtime.
+    Not a git tree: the enumeration's walk fallback is the form the scan takes there."""
     root = testsupport.scratch_dir('gate-writeruniqueness-')
     case.addCleanup(testsupport.release, root)
     for relpath, source in files.items():

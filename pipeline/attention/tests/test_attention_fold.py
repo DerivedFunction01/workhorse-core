@@ -1,25 +1,6 @@
-"""The attention fold: dispatch
-retired, supervision folded to wb + gap-closure.
-
-Pins:
-- the backfill migration removes frozen legacy
-  handler_status entries, retires handlers bound to
-  dead chats, settles wb-shadow items, and applies the
-  venue-fold target's venue declaration —
-  idempotently; historical send records in the fixture
-  state are history and are left exactly as they stood
-  (the send-settle leg is gone with the ledger itself,
-  attention fold A2);
-- the Meta Power Plan zombie shape: picked + done, still
-  BLOCKED-OWNER with a past due_at — after the action
-  (and after the migration) glance's decision_count
-  excludes it, because the action clears the item's
-  presentation in the same write;
-- repeat taps dedupe: identical owner actions (same
-  item, verb, note) inside 60 s record one owner_action.
-
-Fixture state only: the store seam's empty state plus
-synthetic records — never a live store.
+"""The attention fold: dispatch retired, supervision folded to wb + gap-closure. Pins: - the backfill migration removes frozen legacy handler_status entries, retires handlers bound to dead chats, settles wb-shadow items, and applies the venue-fold target's venue declaration: idempotently; historical
+send records in the fixture state are history and are left exactly as they stood (the send-settle leg is gone with the ledger itself, attention fold A2); - the Meta Power Plan zombie shape: picked + done, still BLOCKED-OWNER with a past due_at: after the action (and after the migration) glance's decision_count
+excludes it, because the action clears the item's presentation in the same write; - repeat taps dedupe: identical owner actions (same item, verb, note) inside 60 s record one owner_action. Fixture state only: the store seam's empty state plus synthetic records: never a live store.
 """
 
 import copy
@@ -176,17 +157,14 @@ class MigrationTests(unittest.TestCase):
         item = state["items"][0]
         self.assertIsNone(item["status_code"])
         self.assertIsNone(item["due_at"])
-        # The historical send record is history: the
-        # backfill carries no send leg any more (A2), so
-        # it stands exactly as it was written.
+        # The historical send record is history: the backfill carries no send
+        # leg any more (A2), so it stands exactly as it was written.
         send = state["sends"][0]
         self.assertEqual(send["outcome"], "recorded")
         self.assertIsNotNone(send["dispatch"]["claimed_at"])
         self.assertEqual(send["dispatch"]["bridge_request_id"], "req-1")
-        # (No post-backfill decision-count assertion: the
-        # count's drop was the retired send-settle leg's
-        # effect, and a send-carrying state is a legacy
-        # shape the folded store never holds.)
+        # (No post-backfill decision-count assertion: the count's drop was the retired send-settle
+        # leg's effect, and a send-carrying state is a legacy shape the folded store never holds.)
 
     def test_migration_is_idempotent(self):
         state = self._zombie_state()
@@ -249,11 +227,8 @@ class MigrationTests(unittest.TestCase):
 
 class TerminalSendFulfillmentTests(unittest.TestCase):
     def test_pre_retirement_suppressed_send_never_stalls(self):
-        # The live Meta Power Plan shape: decided 13 days
-        # ago; its send was suppressed before the fold
-        # (outcome recorded, dispatch failures on file).
-        # The decision stands as recorded — it must not
-        # re-enter the queue as stalled, however old it is.
+        # The live Meta Power Plan shape: decided 13 days ago; its send was suppressed before the fold (outcome recorded, dispatch
+        # failures on file). The decision stands as recorded: it must not re-enter the queue as stalled, however old it is.
         decided_at = NOW - timedelta(days=13)
         item = _meta_power_item(
             triage="done",

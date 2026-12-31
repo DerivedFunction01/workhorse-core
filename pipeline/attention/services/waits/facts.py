@@ -116,10 +116,9 @@ def clear_resolved(state: dict, now: datetime, workspace: Path | None = None) ->
     return changed
 
 
-# --- staleness basis probes (the decision-staleness plan,
-# Step 2): pure readers over injected roots and record
-# sets, consumed by services/waits/basis.py. Each returns
-# None when it cannot decide — never a guess.
+# staleness basis probes (the decision-staleness plan, Step 2): pure
+# readers over injected roots and record sets, consumed by
+# services/waits/basis.py. Each returns None when it cannot decide, never a guess.
 
 _SENTINEL_BLOCK = re.compile(r"<!--\s*wb-question\b(.*?)-->", re.DOTALL)
 _SENTINEL_FIELD = re.compile(r"^\s*([a-z_]+)=(.*)$")
@@ -135,14 +134,9 @@ def _sentinel_fields(block: str) -> dict:
 
 
 def plan_sentinel(source_ref: str, plans_root: Path) -> dict | None:
-    """Resolve a plan-sentinel source ref — the form
-    "<plan path>#<question id>" — under an injected plans
-    root. Returns {plan, question, finished, answered,
-    answer}, or None when the ref is not a plan sentinel
-    or cannot be resolved there (no such plan, no such
-    question): the caller treats None as cannot-decide.
-    A copy under finished/ settles the question by the
-    landing itself, answered or not."""
+    """Resolve a plan-sentinel source ref, the form "<plan path>#<question id>", under an injected plans root. Returns {plan, question,
+    finished, answered, answer}, or None when the ref is not a plan sentinel or cannot be resolved there (no such plan, no such
+    question): the caller treats None as cannot-decide. A copy under finished/ settles the question by the landing itself, answered or not."""
     path_part, sep, question = source_ref.rpartition("#")
     if not sep or not question or not path_part.endswith(".md"):
         return None
@@ -178,12 +172,9 @@ def plan_sentinel(source_ref: str, plans_root: Path) -> dict | None:
 def source_standing(
     source_ref: str, records: dict | None, terminal_codes=()
 ) -> bool | None:
-    """Whether the record a clears_at_source item points
-    at still stands, over an injected {id: record} set:
-    gone from the set, resolved (triage done, a decision
-    past pending), or at a terminal status all read as no
-    longer standing. None when no record set was injected
-    — the probe cannot decide."""
+    """Whether the record a clears_at_source item points at still stands, over an injected {id: record}
+    set: gone from the set, resolved (triage done, a decision past pending), or at a terminal status
+    all read as no longer standing. None when no record set was injected , the probe cannot decide."""
     if records is None:
         return None
     record = records.get(source_ref)

@@ -1,37 +1,6 @@
-"""The merged registry store (contract 01).
-
-One live JSON file holds every section of the caller +
-routing registry:
-
-  version          the store form's version (1)
-  thread_callers   {callers: [ids], active: [ids]} — the
-                   runner file form, operator-written only
-  token_callers    {name: {token_sha256, scopes}} — the
-                   connector form; hashes only, ever
-  routing          the caller→chat tables (see routing.py)
-  handlers         attention handler rows (§9.1)
-  programs       attention program rows (§9.1)
-  harnesses        external-actor rows: an agentic
-                   platform or a dumb machine, its send
-                   transport and author identity
-                   (see bindings.py)
-  brokers          credential/egress broker profiles the
-                   venue surrogate resolves by id
-  watch_targets    host probe targets for the standing
-                   watches
-
-Machinery callers are code constants (callers.py) and are
-never listed in this file. The file itself is untracked
-live state under contract 04's seed/example pattern:
-seeded from the tracked fictional examples on a fresh
-deployment, and for this consolidation seeded from the S1
-overlay capture (seed.py) — never the reverse.
-
-Load discipline, carried from both pinned registries: a
-missing or malformed store yields an empty registry —
-fail-closed per nature (thread claims fall back to the
-machinery set alone; token authentication refuses every
-call) and never a crash.
+"""The merged registry store (contract 01). One live JSON file holds every section of the caller and routing registry: version (the store form's version, 1); thread_callers ({callers: [ids], active: [ids]}, the runner file form, operator-written only); token_callers ({name: {token_sha256, scopes}}, the connector form, hashes only, ever); routing (the caller-to-chat tables, see routing.py); handlers (attention handler rows, §9.1); programs (attention program rows, §9.1); harnesses (external-actor rows: an agentic platform or a dumb machine, its send transport and author identity, see bindings.py); brokers (credential/egress broker profiles the venue surrogate resolves by id); watch_targets (host probe targets for the standing watches).
+Machinery callers are code constants (callers.py) and are never listed in this file. The file itself is untracked live state under contract 04's seed/example pattern: seeded from the tracked fictional examples on a fresh deployment, and for this consolidation seeded from the S1 overlay capture (seed.py), never the reverse.
+Load discipline, carried from both pinned registries: a missing or malformed store yields an empty registry, fail-closed per nature (thread claims fall back to the machinery set alone; token authentication refuses every call) and never a crash.
 """
 
 from __future__ import annotations
@@ -50,10 +19,7 @@ _SECTIONS = ("thread_callers", "token_callers", "routing",
 
 
 def _load_platform_writer():
-    """The staged-write protocol core lives in the pipeline
-    platform home (contract 15); loaded by path from the
-    registry paths module, so the protocol has exactly one
-    implementation."""
+    """The staged-write protocol core lives in the pipeline platform home (contract 15); loaded by path from the registry paths module, so the protocol has exactly one implementation."""
     path = _paths.PLATFORM_WRITER
     spec = importlib.util.spec_from_file_location(
         "pipeline_platform_writer", path)
@@ -66,9 +32,7 @@ _writer = _load_platform_writer()
 
 
 def empty_data() -> dict:
-    """The empty registry: every section present, every
-    section empty. Machinery callers still resolve — they
-    are constants, not data."""
+    """The empty registry: every section present, every section empty. Machinery callers still resolve: they are constants, not data."""
     return {
         "version": STORE_VERSION,
         "thread_callers": {"callers": [], "active": []},
@@ -88,9 +52,7 @@ def empty_data() -> dict:
 
 
 def _clean(data) -> dict:
-    """Shape the loaded mapping onto the store form:
-    sections of the wrong type fall back to their empty
-    form rather than poisoning a nature's validation."""
+    """Shape the loaded mapping onto the store form: sections of the wrong type fall back to their empty form rather than poisoning a nature's validation."""
     out = empty_data()
     if not isinstance(data, dict):
         return out
@@ -122,10 +84,7 @@ def _clean(data) -> dict:
 
 
 class Registry:
-    """The one registry store, loaded. Consumers resolve
-    every nature through the sibling modules (callers,
-    tokens, routing, directory); this class is the data
-    and its persistence."""
+    """The one registry store, loaded. Consumers resolve every nature through the sibling modules (callers, tokens, routing, directory); this class is the data and its persistence."""
 
     def __init__(self, data=None) -> None:
         self.data = _clean(data if data is not None else {})
@@ -136,9 +95,7 @@ class Registry:
 
     @classmethod
     def load(cls, path) -> "Registry":
-        """Load the store at path. A missing or malformed
-        file yields the empty registry — the pinned
-        fail-closed discipline, never a crash."""
+        """Load the store at path. A missing or malformed file yields the empty registry: the pinned fail-closed discipline, never a crash."""
         try:
             with open(path, "r", encoding="utf-8") as fh:
                 return cls(json.load(fh))
@@ -146,10 +103,7 @@ class Registry:
             return cls.empty()
 
     def save(self, path) -> None:
-        """Persist through the unified writer (contract
-        15): staged sibling, read-back compare, rename
-        over — a denial at any stage leaves the previous
-        store byte-identical."""
+        """Persist through the unified writer (contract 15): staged sibling, read-back compare, rename over; a denial at any stage leaves the previous store byte-identical."""
         payload = json.dumps(self.data, indent=2,
                              sort_keys=True).encode("utf-8")
         _writer.staged_write(os.fspath(path), payload)

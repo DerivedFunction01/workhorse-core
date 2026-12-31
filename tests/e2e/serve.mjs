@@ -1,56 +1,7 @@
 #!/usr/bin/env node
 /**
- * The rendered legs' own serve route (playwright.config.ts
- * starts it as the suite's webServer): the BUILT client
- * (artifact/client/dist — the caller's `bun run
- * build:client` output) served statically, with the action
- * transport answered by the suite itself.
- *
- * The transport contract is the client's own (artifact/
- * client/src/lib/actions.ts): POST ./actions with
- * {action, args} answers {data} carrying the common
- * envelope {status, payload, error}.
- *
- * What each action class answers, and why:
- *
- * - The two reads the shell's own sections consume OUTSIDE
- *   any error boundary — getGlance and getDigest, read by
- *   the unified Settings view's Presence and Digest
- *   sections (artifact/client/src/views/attention/
- *   settings-sections.tsx) — answer the real backend's
- *   EMPTY-STATE shapes: the field-for-field forms
- *   pipeline/attention's build_glance / build_digest
- *   return over an empty store (default windows
- *   07:30/12:30/17:30 all enabled, include flags all on,
- *   presence active with no expiry, every list empty).
- *   The canned empty payload is NOT one of those shapes:
- *   the Digest section trusts a non-null payload and reads
- *   its window fields, so a {} payload crashes the
- *   Settings render — and with no boundary above it, the
- *   whole document. A leg that cannot render the surface
- *   measures the serve, not the surface.
- * - The two writes those same sections post — postPresence
- *   and postDigestPrefs — land in the serve's in-memory
- *   seeded state and are served back by the reads above,
- *   exactly the client's own working-fake pattern
- *   (artifact/client/fake/fake-server.mjs: a write mutates
- *   the fake's state, the next read serves it). A
- *   control's effect is then measured against the state
- *   the real path would paint — a presence radio's
- *   selection, a digest switch's flip — never against a
- *   canned reply that repaints nothing and would convict
- *   working controls as dead.
- * - Every other action answers the canned success
- *   envelope with an empty payload, as before.
- *
- * The guarded-writes boundary (docs/checks.md) is
- * unchanged: no leg fires a real write at a live backend,
- * nothing here persists beyond the suite's own process,
- * and a verdict over this serve route prices the rendered
- * chrome and the surfaces as the seeded state serves
- * them — not the live write paths.
- *
- * GET /__health is the config's readiness probe.
+ * The rendered legs' own serve route (playwright.config.ts starts it as the suite's webServer): the BUILT client (artifact/client/dist, the caller's `bun run build:client` output) served statically, with the action transport answered by the suite itself. The transport contract is the client's own (artifact/client/src/lib/actions.ts): POST ./actions with {action, args} answers {data} carrying the common envelope {status, payload, error}. The two reads the shell's own sections consume OUTSIDE any error boundary, getGlance and getDigest, read by the unified Settings view's Presence and Digest sections (artifact/client/src/views/attention/settings-sections.tsx), answer the real backend's EMPTY-STATE shapes: the field-for-field forms pipeline/attention's build_glance / build_digest return over an empty store (default windows 07:30/12:30/17:30 all enabled, include flags all on, presence active with no expiry, every list empty). The canned empty payload is NOT one of those shapes: the Digest section trusts a non-null payload and reads its window fields, so a {} payload crashes the Settings render, and with no boundary above it, the whole document. A leg that cannot render the surface measures the serve, not the surface.
+ * The two writes those same sections post, postPresence and postDigestPrefs, land in the serve's in-memory seeded state and are served back by the reads above, exactly the client's own working-fake pattern (artifact/client/fake/fake-server.mjs: a write mutates the fake's state, the next read serves it). A control's effect is then measured against the state the real path would paint, a presence radio's selection, a digest switch's flip, never against a canned reply that repaints nothing and would convict working controls as dead. Every other action answers the canned success envelope with an empty payload, as before. The guarded-writes boundary (docs/checks.md) is unchanged: no leg fires a real write at a live backend, nothing here persists beyond the suite's own process, and a verdict over this serve route prices the rendered chrome and the surfaces as the seeded state serves them, not the live write paths. GET /__health is the config's readiness probe.
  */
 import { readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -73,18 +24,11 @@ const MIME = {
 
 /* ---------------- the seeded state ---------------- */
 
-// The backend's own label table (pipeline/attention/
-// services/reads/model.py, MODE_LABELS) and default
-// digest windows (the same module's Settings default).
+// The backend's own label table (pipeline/attention/services/reads/model.py, MODE_LABELS) and default digest windows (the same module's Settings default).
 const MODE_LABELS = { active: "Active", focus: "Focus", away: "Away" };
 const WINDOW_TIMES = ["07:30", "12:30", "17:30"];
 
-// The seeded store: presence as the backend's sample
-// empty state carries it (active, no expiry, no
-// expectation), and digest prefs in the backend's stored
-// form — a windows/include map where an absent key stands
-// at its default (enabled / on), per digest_windows /
-// digest_include in the reads model.
+// The seeded store: presence as the backend's sample empty state carries it (active, no expiry, no expectation), and digest prefs in the backend's stored form, a windows/include map where an absent key stands at its default (enabled / on), per digest_windows / digest_include in the reads model.
 const seeded = {
   presence: { mode: "active", expectation: "", expires_at: null },
   digestWindows: {},
@@ -104,9 +48,7 @@ function enabledTimes() {
   return WINDOW_TIMES.filter((time) => seeded.digestWindows[time] !== false);
 }
 
-/** The next enabled window after `now` (today, else
- *  tomorrow's first), or null when none is enabled — the
- *  reads model's next_window over the enabled set. */
+/** The next enabled window after `now` (today, else tomorrow's first), or null when none is enabled: the reads model's next_window over the enabled set. */
 function nextWindowAt(now) {
   const enabled = enabledTimes();
   if (enabled.length === 0) return null;
@@ -167,16 +109,7 @@ function digestPayload() {
 }
 
 /* ---------------- scheduler fixtures (env-gated) ----------------
- *
- * E2E_SCHED_FIXTURES=1 turns on the captured-payload
- * scheduler portions: getJobs / getOverview answer the
- * live payloads staged in E2E_FIXTURES_DIR (live-jobs.json
- * / live-overview.json) instead of the canned empty
- * envelope, so a drive can measure a surface against the
- * real served shapes (the jobs-overflow proof). With the
- * env absent nothing changes — the qa sweep's canned
- * behaviour above is untouched, and every other action
- * keeps its seeded or canned answer either way.
+ * E2E_SCHED_FIXTURES=1 turns on the captured-payload scheduler portions: getJobs / getOverview answer the live payloads staged in E2E_FIXTURES_DIR (live-jobs.json / live-overview.json) instead of the canned empty envelope, so a drive can measure a surface against the real served shapes (the jobs-overflow proof). With the env absent nothing changes: the qa sweep's canned behaviour above is untouched, and every other action keeps its seeded or canned answer either way.
  */
 const SCHED_FIXTURES = process.env.E2E_SCHED_FIXTURES === "1";
 let schedFixtures = null;
@@ -190,9 +123,7 @@ if (SCHED_FIXTURES) {
 }
 
 /**
- * Answer one action with its payload: the seeded reads
- * and writes above; the canned empty payload for every
- * other action (the header states the boundary).
+ * Answer one action with its payload: the seeded reads and writes above; the canned empty payload for every other action (the header states the boundary).
  */
 function handleAction(action, args) {
   if (schedFixtures && Object.hasOwn(schedFixtures, action)) {
@@ -208,9 +139,7 @@ function handleAction(action, args) {
     case "getDigest":
       return digestPayload();
     case "postPresence": {
-      // The client's one presence write (postPresenceMode):
-      // {mode, expires_at, expectation}; the real path
-      // answers the PresenceView the write leaves standing.
+      // The client's one presence write (postPresenceMode): {mode, expires_at, expectation}; the real path answers the PresenceView the write leaves standing.
       if (typeof body.mode === "string" && body.mode in MODE_LABELS) {
         seeded.presence = {
           mode: body.mode,
@@ -221,10 +150,7 @@ function handleAction(action, args) {
       return presenceView();
     }
     case "postDigestPrefs": {
-      // One pref per post: {window_time, window_enabled}
-      // or {include_key, include_enabled}. The client
-      // discards this payload and refreshes the digest
-      // read; the updated digest is the honest answer.
+      // One pref per post: {window_time, window_enabled} or {include_key, include_enabled}. The client discards this payload and refreshes the digest read; the updated digest is the honest answer.
       if (typeof body.window_time === "string" && typeof body.window_enabled === "boolean") {
         seeded.digestWindows[body.window_time] = body.window_enabled;
       }
@@ -254,9 +180,7 @@ const server = createServer((req, res) => {
         const parsed = JSON.parse(raw);
         payload = handleAction(parsed.action, parsed.args ?? {});
       } catch {
-        // An unparseable body names no action: the canned
-        // empty payload is the answer, as for any action
-        // the seeded state does not carry.
+        // An unparseable body names no action: the canned empty payload is the answer, as for any action the seeded state does not carry.
         payload = {};
       }
       res.writeHead(200, { "content-type": "application/json" });

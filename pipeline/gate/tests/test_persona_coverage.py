@@ -1,21 +1,6 @@
-"""Persona coverage pins: the supply side of the
-reconstruction cure. Tests, fixtures, seeds, and sample
-data draw their realistic material from the canonical
-fictional world (contracts/persona/persona.json) — a
-surface that names a handler, job, program, venue,
-session, or balance the pack does not declare fails
-here, so instance data in a fixture fails like anywhere
-else instead of passing as local colour.
-
-Covered surfaces: the scheduler frontend's seed entries
-(every job id is a tracked system job or a persona job);
-the contracts attention fixtures (handlers are persona
-handlers); the attention sample data (handlers are
-persona or builtin handlers); the venue-results fixture
-runs (jobs, callers, and sessions belong to the specimen
-program; every balance string carries a persona
-reading and every usage rate a persona rate).
-"""
+"""Persona coverage pins: the supply side of the reconstruction cure. Tests, fixtures, seeds, and sample data draw their realistic material from the canonical fictional world (contracts/persona/persona.json): a surface that names a handler, job, program, venue, session, or balance the pack does not declare fails here, so instance data in a fixture fails like anywhere else instead of passing as local colour.
+Covered surfaces: the scheduler frontend's seed entries (every job id is a tracked system job or a persona job); the contracts attention fixtures (handlers are persona handlers); the attention sample data (handlers are persona or builtin handlers).
+The venue-results fixture runs (jobs, callers, and sessions belong to the specimen program; every balance string carries a persona reading and every usage rate a persona rate)."""
 
 import json
 import re

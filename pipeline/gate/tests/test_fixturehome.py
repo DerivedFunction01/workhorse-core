@@ -1,7 +1,6 @@
-"""The fixture-home scanner: mkdtemp and git-init in a
-test source are findings; the unified home's forms are
-clean; non-test sources are out of the population;
-declared exceptions note, and stale ones fail."""
+"""The fixture-home scanner: mkdtemp and git-init in a test source are
+findings; the unified home's forms are clean; non-test sources are out of the population.
+Declared exceptions note, and stale ones fail."""
 
 import unittest
 

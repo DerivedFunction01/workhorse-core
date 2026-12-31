@@ -1,13 +1,7 @@
-"""Owner-set digest windows (the hardcoded-time audit's
-third finding): the window times stop being a settings
-constant read in the server's frame. The owner stores
-their own times (window_times) and the timezone they
-are wall times in (window_tz) through set_digest_prefs;
-the reads in force source the times from the prefs, and
-the next-window computation interprets them in the
-owner's timezone. Without prefs, the settings times
-read in now's own frame, exactly as before. Fixture
-state only, an injected now."""
+"""Owner-set digest windows (the hardcoded-time audit's third finding): the window times stop being a settings constant read in the server's frame. The owner stores their own
+times (window_times) and the timezone they are wall times in (window_tz) through set_digest_prefs; the reads in force source the times from the prefs, and the next-window
+computation interprets them in the owner's timezone. Without prefs, the settings times read in now's own frame, exactly as before. Fixture state only, an injected now.
+"""
 
 import sys
 import unittest

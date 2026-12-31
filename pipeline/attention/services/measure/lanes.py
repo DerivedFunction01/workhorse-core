@@ -1,47 +1,7 @@
-"""Lane records (lane-records plan, Steps 1 and 3):
-a program's lanes declared as records in the
-existing record form — the same files the record
-collector already reads for checkpoints, carrying a
-lane-record block per lane — snapshotted for the
-measure on the slow loop beside the record snapshot.
-
-The record's lifecycle is the plan's: Declare (the
-coordinator posts an expected count and one block
-per lane, with its estimate and termination
-condition), Ping (the declaration stays live only
-while the lane's own checkpoint/state writes move —
-a conforming progress-checkpoint line in the lane's
-record, or a write to the lane's own record file;
-never a manual act), Renew (at estimate end the
-lane renews with a new estimate or terminates; the
-record carries estimate against actual and the
-renewal count), Terminate (only on an explicit
-checkable condition — a landed SHA, a delivered
-record path, a queue item pruned as landed in the
-evidence; never by silence, expiry, or say-so — an
-expired, unrenewed, unterminated declaration is an
-escalated row, not a closed lane).
-
-The venue field is always present: a session name,
-or the declared value "none" for an authoring-side
-lane. A block without one is refused — dropped and
-counted in the snapshot, never silently read. A
-lane may declare gap-wait: it names what is planted
-and waited on, and does not end for want of a
-session.
-
-Seeding: a program's registry declaration may
-carry lane declarations in the registry-contract
-form (the migration form — one program's declaration is
-seeded so); the collector merges them with record
-blocks by key, the record block winning. The
-measure reads lane records as its primary staffing
-source: expected reconciles the contract's
-staffable queue with the declared records, actual
-is the open, non-stale lane records, and the
-cross-checks run both ways against venue run
-records and worktree activity.
-"""
+"""Lane records (lane-records plan, Steps 1 and 3): a program's lanes declared as records in the existing record form, the same files the record collector already reads for checkpoints, carrying a lane-record block per lane, snapshotted for the measure on the slow loop beside the record snapshot. The record's lifecycle is the plan's: Declare (the coordinator posts an expected count and one block per lane, with its estimate and termination condition), Ping (the declaration stays live only while the lane's own checkpoint/state writes move: a conforming progress-checkpoint line in the lane's record, or a write to the lane's own record file; never a manual act), Renew (at estimate end the lane renews with a new estimate or terminates; the record carries estimate against actual and the renewal count), Terminate (only on an explicit checkable condition, such as a landed SHA, a delivered record path, or a queue item pruned as landed in the evidence; never by silence, expiry, or say-so: an expired, unrenewed, unterminated declaration is an escalated row, not a closed lane).
+The venue field is always present: a session name, or the declared value 'none' for an authoring-side lane. A block without one is refused, dropped and counted in the snapshot, never silently read. A lane may declare gap-wait: it names what is planted and waited on, and does not end for want of a session.
+Seeding: a program's registry declaration may carry lane declarations in the registry-contract form (the migration form, one program's declaration is seeded so); the collector merges them with record blocks by key, the record block winning.
+The measure reads lane records as its primary staffing source: expected reconciles the contract's staffable queue with the declared records, actual is the open, non-stale lane records, and the cross-checks run both ways against venue run records and worktree activity."""
 
 from __future__ import annotations
 
@@ -58,12 +18,9 @@ LANE_BLOCK_START = re.compile(r"<!--\s*lane-record\s*$")
 DECLARATION_HEADER = re.compile(
     r"<!--\s*lane-declaration:\s*expected_count=(\d+)\s*-->"
 )
-# The worktree witness bound: activity older than
-# this is a dead tree for cross-check purposes. The
-# findings it feeds are hours-scale (a lane's state
-# fresh over a tree dead for hours), so the probe
-# stays coarse and bounded: the tree's HEAD commit
-# time and its top-level mtimes.
+# The worktree witness bound: activity older than this is a dead tree for cross-check
+# purposes. The findings it feeds are hours-scale (a lane's state fresh over a tree dead for
+# hours), so the probe stays coarse and bounded: the tree's HEAD commit time and its top-level mtimes.
 WITNESS_DEAD_MINUTES = 120
 
 
@@ -76,10 +33,9 @@ def _stamp(value) -> datetime | None:
 
 
 def _resolve_record(record) -> Path:
-    """A declared record location as a path: an
-    absolute location stands as written; a
-    workspace-relative one (the seeded form)
-    resolves against the workspace anchor."""
+    """A declared record location as a path: an absolute
+    location stands as written; a workspace-relative one
+    (the seeded form) resolves against the workspace anchor."""
     path = Path(str(record)).expanduser()
     if not path.is_absolute():
         path = WORKSPACE_ROOT / path
@@ -87,18 +43,8 @@ def _resolve_record(record) -> Path:
 
 
 def parse_record_text(text: str) -> tuple:
-    """One record file's lane grammar: a
-    lane-declaration header (the coordinator's
-    posted expected count) and one lane-record
-    block per lane declaration or renewal, in the
-    wb-step block form — one key: value field per
-    line. A progress-checkpoint line attributes to
-    the lane whose block stands most recently above
-    it. Returns (declared_count, blocks, refused):
-    blocks carry their attributed checkpoint stamps
-    under "_checkpoints"; refused names each dropped
-    block and why — a block with no lane key, or no
-    venue, is not a lane record."""
+    """One record file's lane grammar: a lane-declaration header (the coordinator's posted expected count) and one lane-record block per lane declaration or renewal, in the wb-step block form, one key: value field per line. A progress-checkpoint line attributes to the lane whose block stands most recently above it.
+    Returns (declared_count, blocks, refused): blocks carry their attributed checkpoint stamps under '_checkpoints'; refused names each dropped block and why: a block with no lane key, or no venue, is not a lane record."""
     declared = None
     header = DECLARATION_HEADER.search(text or "")
     if header:
@@ -145,12 +91,9 @@ def parse_record_text(text: str) -> tuple:
 
 
 def _merge_blocks(blocks: list[dict]) -> dict:
-    """One lane's blocks merged: the block with the
-    latest renewal (else declaration) stamp is the
-    current declaration; declared-at is the earliest
-    across blocks; the renewal count is the greatest
-    the blocks carry or the count of renewing blocks,
-    whichever stands higher."""
+    """One lane's blocks merged: the block with the latest renewal (else declaration) stamp is
+    the current declaration; declared-at is the earliest across blocks; the renewal count is
+    the greatest the blocks carry or the count of renewing blocks, whichever stands higher."""
     merged: dict = {}
     declared_stamps = []
     renewals = 0
@@ -191,12 +134,9 @@ def _merge_blocks(blocks: list[dict]) -> dict:
 
 
 def _evidence_verified(evidence: str, record_path, contract) -> bool:
-    """Termination is checkable or it is not
-    termination: the evidence verifies when it names
-    a commit the record's own repo carries on main,
-    a path that exists, or a queue item the contract
-    no longer holds unlanded (a landed marker, or an
-    item pruned from the queue)."""
+    """Termination is checkable or it is not termination: the evidence verifies when it names
+    a commit the record's own repo carries on main, a path that exists, or a queue item the
+    contract no longer holds unlanded (a landed marker, or an item pruned from the queue)."""
     if not evidence:
         return False
     repo = records._repo_for(Path(record_path)) if record_path else None
@@ -223,11 +163,9 @@ def _evidence_verified(evidence: str, record_path, contract) -> bool:
 
 
 def _evaluate_lane(raw: dict, now: datetime, bound: float, contract) -> dict:
-    """One lane's served record: the declaration as
-    posted, its lifecycle read against now — ping
-    freshness at the program's cadence bound,
-    estimate against actual, termination only where
-    its evidence verifies."""
+    """One lane's served record: the declaration as posted, its lifecycle
+    read against now, ping freshness at the program's cadence bound,
+    estimate against actual, termination only where its evidence verifies."""
     declared_at = _stamp(raw.get("declared_at"))
     renewed_at = _stamp(raw.get("renewed_at"))
     estimate = raw.get("estimate_minutes")
@@ -317,11 +255,9 @@ def _worktree_activity(path: Path) -> datetime | None:
 
 
 def _read_file(path: Path) -> tuple:
-    """One record file read for the lane grammar:
-    (declared header, blocks, refused, mtime). An
-    unreadable file reads as empty with its mtime
-    unknown — the lanes it carried read stale, which
-    is the honest direction."""
+    """One record file read for the lane grammar: (declared header, blocks,
+    refused, mtime). An unreadable file reads as empty with its mtime
+    unknown, the lanes it carried read stale, which is the honest direction."""
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
         stamp = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
@@ -359,11 +295,9 @@ def _seed_raw(entry: dict) -> dict:
 
 
 def _absorb(raws: dict, order: list, blocks, path, stamp) -> None:
-    """Merge one record file's lane blocks into the
-    raw lanes by key, in first-seen order: a block
-    for a seeded lane appends to the seed's raw (the
-    record block wins at merge time); the file's
-    stamp is the lane's latest file ping."""
+    """Merge one record file's lane blocks into the raw lanes by key, in
+    first-seen order: a block for a seeded lane appends to the seed's raw (the
+    record block wins at merge time); the file's stamp is the lane's latest file ping."""
     for block in blocks:
         key = block.get("lane")
         if key not in raws:
@@ -378,12 +312,9 @@ def _absorb(raws: dict, order: list, blocks, path, stamp) -> None:
 
 
 def collect(state: dict, now: datetime) -> bool:
-    """Refresh the lane snapshot for every declared
-    program: the registry-seeded declarations
-    merged with the lane-record blocks in the
-    program's record files (and in each seeded
-    lane's own record file), each lane evaluated
-    against now. True when the snapshot changed."""
+    """Refresh the lane snapshot for every declared program: the registry-seeded declarations
+    merged with the lane-record blocks in the program's record files (and in each seeded
+    lane's own record file), each lane evaluated against now. True when the snapshot changed."""
     snapshot: dict = {}
     for programme in programmes.declarations(state):
         slug = programme["slug"]
@@ -418,10 +349,9 @@ def collect(state: dict, now: datetime) -> bool:
             for reason in file_refused:
                 refused.append({"file": str(path), "reason": reason})
             _absorb(raws, order, blocks, path, stamp)
-            # A seeded lane whose own record file this
-            # is still pings on the file's writes even
-            # where the file carries no block yet: the
-            # STATE write is the ping act.
+            # A seeded lane whose own record file this is still
+            # pings on the file's writes even where the file
+            # carries no block yet: the STATE write is the ping act.
             for entry in seed_entries:
                 if entry.get("record") and str(_resolve_record(entry["record"])) == str(
                     path
@@ -480,14 +410,9 @@ def collect(state: dict, now: datetime) -> bool:
 
 
 def record_facts(state: dict, slug: str) -> dict | None:
-    """The record-derived staffing facts for one
-    program, or None where it carries no lane
-    records: the declared count, the counted actual
-    (open, non-stale lanes), and the queue items and
-    families those counted lanes cover. The serial
-    measure reconciles its queue derivation against
-    this; a program with no lane snapshot keeps
-    the venue-only derivation untouched."""
+    """The record-derived staffing facts for one program, or None where it carries no lane records: the declared count, the
+    counted actual (open, non-stale lanes), and the queue items and families those counted lanes cover. The serial measure
+    reconciles its queue derivation against this; a program with no lane snapshot keeps the venue-only derivation untouched."""
     entry = (state.get("lane_snapshot") or {}).get(slug)
     if entry is None:
         return None
@@ -514,25 +439,18 @@ def _programme_row(state: dict, slug: str) -> dict | None:
 
 
 def _lane_row(topic, handle, label, kind, detail, **evidence) -> dict:
-    """A lane row: the shared staffing row, carrying
-    its evidence mapping under "extra" as the lane
-    rows' consumers read it, beside the flattened
-    fields every staffing row carries."""
+    """A lane row: the shared staffing row, carrying its evidence
+    mapping under "extra" as the lane rows' consumers read it,
+    beside the flattened fields every staffing row carries."""
     row = _row(topic, handle, label, kind, detail, **evidence)
     row["extra"] = evidence.get("extra") or {}
     return row
 
 
 def _lane_rows(state: dict, now: datetime) -> list:
-    """The lane-record rows, beside the shortfall
-    row: a declared lane past its ping bound
-    (staleness), a lane past its estimate unrenewed
-    (overrun), an expired unrenewed unterminated
-    declaration gone silent (escalation), activity
-    with no lane record (unposted work), and a lane
-    claim no witness carries (unwitnessed). Built
-    from the lane snapshot alone — a program with
-    no lane records raises none of these."""
+    """The lane-record rows, beside the shortfall row: a declared lane past its ping bound (staleness), a lane past its estimate unrenewed
+    (overrun), an expired unrenewed unterminated declaration gone silent (escalation), activity with no lane record (unposted work), and a
+    lane claim no witness carries (unwitnessed). Built from the lane snapshot alone, a program with no lane records raises none of these."""
     snapshot = state.get("lane_snapshot") or {}
     if not snapshot:
         return []
@@ -658,12 +576,9 @@ def _lane_rows(state: dict, now: datetime) -> list:
 
 
 def _unwitnessed_row(slug, handle, label, lane, families, activity, now) -> list:
-    """A lane claim no witness carries: fresh lane
-    state over a worktree dead for hours, or a lane
-    in the running state whose family no run record
-    flies and whose tree stands dead. A gap-wait
-    lane is exempt — waiting is its declared state —
-    and a merely declared lane claims no flight."""
+    """A lane claim no witness carries: fresh lane state over a worktree dead for hours, or a lane
+    in the running state whose family no run record flies and whose tree stands dead. A gap-wait
+    lane is exempt, waiting is its declared state , and a merely declared lane claims no flight."""
     if lane["state"] == "gap-wait":
         return []
     tree_path = lane.get("worktree")

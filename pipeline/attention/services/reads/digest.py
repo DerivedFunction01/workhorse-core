@@ -110,12 +110,9 @@ def _sections(state: dict, now: datetime, facts: dict | None = None) -> list:
 
 
 def _expired_notes(state: dict, now: datetime, facts: dict | None = None) -> list:
-    """The digest's expired section (the decision-
-    staleness plan, Step 3): one note per expired item —
-    the digest row shape plus the expiry record — so an
-    expire-to-record lands on the owner's single
-    surface as a one-line note, blocked-marked for the
-    hard-stop form."""
+    """The digest's expired section (the decision- staleness plan, Step 3): one note per
+    expired item , the digest row shape plus the expiry record, so an expire-to-record
+    lands on the owner's single surface as a one-line note, blocked-marked for the hard-stop form."""
     notes = []
     for item in state["items"]:
         expired = item.get("expired")
@@ -305,15 +302,9 @@ def _parked_pull(state: dict, settings: Settings, now: datetime):
 
 
 def _wb_topics(state: dict, settings: Settings, modified: dict, now: datetime) -> dict:
-    """Per-program workbench evidence for the staffing
-    measure, keyed by program slug: todo counts summed
-    across the program's projects — restricted to its
-    armed todos while work is live, whole-project once
-    nothing is armed. A program with no armed entries
-    but every todo done still counts — its stage is
-    complete and the no-successor row must see it.
-    plan_modified is the newest plan change across its
-    projects."""
+    """Per-program workbench evidence for the staffing measure, keyed by program slug: todo counts summed across the program's projects,
+    restricted to its armed todos while work is live, whole-project once nothing is armed. A program with no armed entries but every todo
+    done still counts, its stage is complete and the no-successor row must see it. plan_modified is the newest plan change across its projects."""
     from attention.services.reads import derive
 
     out = {}
@@ -350,16 +341,8 @@ def _wb_topics(state: dict, settings: Settings, modified: dict, now: datetime) -
 
 
 def collect_wb_facts(state: dict, settings: Settings, now: datetime) -> bool:
-    """Refresh the digest's workbench-facts snapshot (the
-    AC-5 cure): the parked-plans pull and the per-topic
-    workbench evidence are external reads costing seconds,
-    so they collect on the capacity cadence — the same
-    snapshot discipline as capacity/records/stamps — and
-    the digest route reads the snapshot instead of pulling
-    per request. Plan ages are NOT stored: age_days is
-    recomputed at read from the plan path's date prefix,
-    so a snapshot never serves a frozen age. True when the
-    snapshot changed."""
+    """Refresh the digest's workbench-facts snapshot (the AC-5 cure): the parked-plans pull and the per-topic workbench evidence are external reads costing seconds, so they collect on the capacity cadence, the same snapshot discipline as capacity/records/stamps, and the digest route reads the snapshot instead of pulling per request.
+    Plan ages are NOT stored: age_days is recomputed at read from the plan path's date prefix, so a snapshot never serves a frozen age. True when the snapshot changed."""
     parked, counts, modified = _parked_pull(state, settings, now)
     topics = _wb_topics(state, settings, modified, now)
     snapshot = {
@@ -398,16 +381,8 @@ def collect_wb_facts(state: dict, settings: Settings, now: datetime) -> bool:
 
 
 def _wb_facts_from_snapshot(state: dict, now: datetime):
-    """The build_digest inputs from the collected
-    snapshot, in the live pull's shapes: parked plans with
-    ages recomputed at read, modified stamps parsed back
-    to datetimes, per-topic evidence likewise. The stamps
-    arrive as ISO strings in a freshly collected snapshot
-    and as datetimes once the state has round-tripped the
-    store (its load decodes T-form strings back to
-    datetimes), so they normalize through _as_dt, which
-    takes both. Deferred import: staffing_rows imports
-    this module at its top level."""
+    """The build_digest inputs from the collected snapshot, in the live pull's shapes: parked plans with ages recomputed at read, modified stamps parsed back to datetimes, per-topic evidence likewise. The stamps arrive as ISO strings in a freshly collected snapshot and as datetimes once the state has round-tripped the store (its load decodes T-form strings back to datetimes), so they normalize through _as_dt, which takes both.
+    Deferred import: staffing_rows imports this module at its top level."""
     from attention.services.measure.staffing_rows import _as_dt
 
     snapshot = state["digest_wb_snapshot"]
@@ -438,13 +413,9 @@ def _wb_facts_from_snapshot(state: dict, now: datetime):
 
 
 def _programme_entries(state: dict) -> list:
-    """The digest's program entries: the declared
-    rows, each carrying its lane block where the
-    program's registry contract names a staffable
-    queue (the staffing measure's serve assembly,
-    staffing.lane_blocks) — a program with no
-    queue named carries no lane_block key at all, so
-    the block's absence reads as honest absence."""
+    """The digest's program entries: the declared rows, each carrying its lane block where the program's
+    registry contract names a staffable queue (the staffing measure's serve assembly, staffing.lane_blocks),
+    a program with no queue named carries no lane_block key at all, so the block's absence reads as honest absence."""
     blocks = staffing.lane_blocks(state)
     entries = []
     for p in programmes.declarations(state):

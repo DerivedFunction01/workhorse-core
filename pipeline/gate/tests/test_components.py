@@ -1,7 +1,6 @@
-"""The remaining components: isolation hashing, the
-scanner-leg invocation shape, and the venv bootstrap's
-resolution/config (no venv is built here — the build proof
-runs against a real package in the gate record)."""
+"""The remaining components: isolation hashing, the scanner-leg
+invocation shape, and the venv bootstrap's resolution/config.
+No venv is built here: the build proof runs against a real package in the gate record."""
 import unittest
 from pathlib import Path
 
@@ -39,9 +38,8 @@ class ScannerLegTests(unittest.TestCase):
             "def run_all(root):\n    return 0\n", encoding="utf-8")
         self.assertEqual(
             staticlegs.scanners(str(root), "stubrunner"), 0)
-        # A different size, and the stale bytecode cache
-        # cleared: a same-length rewrite inside one mtime
-        # tick would otherwise serve the first stub's pyc.
+        # A different size, and the stale bytecode cache cleared: a same-length
+        # rewrite inside one mtime tick would otherwise serve the first stub's pyc.
         (root / "stubrunner.py").write_text(
             "def run_all(root):\n    return 1 + 2\n", encoding="utf-8")
         for pyc in (root / "__pycache__").glob("stubrunner.*.pyc"):

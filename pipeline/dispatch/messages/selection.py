@@ -1,33 +1,13 @@
-"""Annotation selection validation (spec §12).
-
-One slice of dispatch.messages (see the package docstring):
-the selection-payload rules, enforced on the one create
-path in lifecycle.py — quote + context is the anchor;
-raw offsets are refused outright.
-"""
+"""Annotation selection validation (spec §12): one slice of dispatch.messages (see the package docstring), covering the selection-payload rules enforced on the one create path in lifecycle.py; quote + context is the anchor, and raw offsets are refused outright."""
 
 from .constants import (CONTEXT_CAP, OFFSET_KEYS,
                         QUOTE_CAP, MessageError)
 
 def _validate_selection(anchor_type, anchor_ref, selection,
                         parent_id):
-    """The selection-payload rules (spec §12 + the
-    annotation plan's anchor design), enforced on the one
-    create path:
-
-      - required iff anchor_type is text/component,
-        forbidden otherwise (and on replies — the thread
-        root holds the anchor; replies inherit it for
-        display);
-      - kind must match the anchor type;
-      - text: component_id + quote (<= QUOTE_CAP) required,
-        prefix/suffix <= CONTEXT_CAP;
-      - component: component_id required (the manifest id,
-        verbatim);
-      - any offset-shaped key is refused outright: quote
-        + context is the anchor, raw offsets are too
-        fragile across edits.
-    Returns the payload to store (or None)."""
+    """The selection-payload rules (spec §12 plus the annotation plan's anchor design), enforced on the one create path: required iff anchor_type is text/component, forbidden otherwise and on replies (the thread root holds the anchor; replies inherit it for display); kind must match the anchor type.
+    Text: component_id plus quote (<= QUOTE_CAP) required, prefix/suffix <= CONTEXT_CAP. Component: component_id required (the manifest id, verbatim).
+    Any offset-shaped key is refused outright: quote + context is the anchor, raw offsets are too fragile across edits. Returns the payload to store (or None)."""
     if anchor_type not in ("text", "component"):
         if selection is not None:
             raise MessageError(

@@ -1,33 +1,6 @@
-"""Harness, broker, and watch-target registrations
-(contract 01; schema:
-contracts/schemas/harness-binding.schema.json).
-
-The registry's external-actor sections: how a consumer
-outside this codebase — an agentic platform or a dumb
-machine (a cron script, a webhook, a plain host) —
-registers its runtime bindings as data in the one store,
-and how the in-tree consumers resolve them:
-
-- harnesses: the consumer's send transport and its author
-  identity (label + role). Scheduling's delivery client
-  resolves its transport here; the frontend renders its
-  authorship from the label and role.
-- brokers: the credential/egress profile a venue
-  surrogate bridge resolves by id. A machine with no
-  socket proxy registers an explicit `direct` or
-  `env-passthru` broker — never an implicit fallback.
-- watch_targets: the host probe paths the standing
-  watches read. A watch whose target is unregistered
-  skips cleanly on that host.
-
-Fail-closed, as everywhere in this registry: a lookup
-for an unregistered id returns None and the consumer
-refuses cleanly. Tracked code carries no platform
-default for any of these bindings. Registrations are
-data in the untracked live store; the tracked fictional
-seed is fixtures/harness-bindings.example.json. Lookup
-is file/CLI only — this module and the seed CLI are the
-whole surface; there is no HTTP discovery endpoint.
+"""Harness, broker, and watch-target registrations (contract 01; schema: contracts/schemas/harness-binding.schema.json). The registry's external-actor sections: how a consumer outside this codebase (an agentic platform or a dumb machine: a cron script, a webhook, a plain host) registers its runtime bindings as data in the one store, and how in-tree consumers resolve them. Harnesses: the consumer's send transport and author identity (label plus role); scheduling's delivery client resolves its transport here, the frontend renders authorship from the label and role. Brokers: the credential/egress profile a venue surrogate bridge resolves by id; a machine with no socket proxy registers an explicit `direct` or `env-passthru` broker, never an implicit fallback. Watch_targets: the host probe paths the standing watches read; a watch whose target is unregistered skips cleanly on that host.
+Fail-closed, as everywhere in this registry: a lookup for an unregistered id returns None and the consumer refuses cleanly. Tracked code carries no platform default for any of these bindings.
+Registrations are data in the untracked live store; the tracked fictional seed is fixtures/harness-bindings.example.json. Lookup is file/CLI only: this module and the seed CLI are the whole surface; there is no HTTP discovery endpoint.
 """
 
 from __future__ import annotations
@@ -84,9 +57,7 @@ def _validate_transport(transport):
 
 
 def validate_harness_row(row):
-    """Structural check of a stored harness row against
-    the schema's shape: id, kind, author label, and role
-    required; the send transport valid for its mode."""
+    """Structural check of a stored harness row against the schema's shape: id, kind, author label, and role required; the send transport valid for its mode."""
     problems = []
     if not isinstance(row, dict):
         return ["harness row is not an object"]
@@ -112,12 +83,7 @@ def validate_harness_row(row):
 
 
 def validate_broker_row(row):
-    """Structural check of a stored broker row: id and
-    mode required; a socket-proxy broker must name its
-    auth-daemon socket and its socket environment variable, an
-    env-passthru broker its environment variable; the
-    optional endpoint fields, when present, of their
-    types (the port a real TCP port)."""
+    """Structural check of a stored broker row: id and mode required; a socket-proxy broker must name its auth-daemon socket and its socket environment variable, an env-passthru broker its environment variable; the optional endpoint fields, when present, of their types (the port a real TCP port)."""
     problems = []
     if not isinstance(row, dict):
         return ["broker row is not an object"]
@@ -154,10 +120,7 @@ def validate_broker_row(row):
 
 
 def validate_watch_target_row(row):
-    """Structural check of a stored watch-target row: id
-    required; the probe paths optional (a watch with no
-    registered path skips on that host), strings when
-    present."""
+    """Structural check of a stored watch-target row: id required; the probe paths optional (a watch with no registered path skips on that host), strings when present."""
     problems = []
     if not isinstance(row, dict):
         return ["watch target row is not an object"]
@@ -172,9 +135,8 @@ def validate_watch_target_row(row):
 
 
 # -- read-only lookups ---------------------------------------------
-# The consumer surface for scheduling, venue, dispatch, and
-# workrecord. Every lookup is exact-id and fail-closed: an
-# unregistered id resolves to None, never to a default.
+# The consumer surface for scheduling, venue, dispatch, and workrecord.
+# Every lookup is exact-id and fail-closed: an unregistered id resolves to None, never to a default.
 
 def _row_for(rows, row_id):
     if not isinstance(row_id, str) or not row_id:
@@ -185,31 +147,22 @@ def _row_for(rows, row_id):
 
 
 def harness_for(registry, harness_id):
-    """The harness row an id names, or None — an
-    unregistered harness has no transport and no author
-    identity, and its consumer refuses cleanly."""
+    """The harness row an id names, or None: an unregistered harness has no transport and no author identity, and its consumer refuses cleanly."""
     return _row_for(registry.harnesses(), harness_id)
 
 
 def broker_for(registry, broker_id):
-    """The broker profile an id names, or None — an
-    unregistered broker means the surrogate bridge does
-    not run, never that it falls back to a built-in
-    profile."""
+    """The broker profile an id names, or None: an unregistered broker means the surrogate bridge does not run, never that it falls back to a built-in profile."""
     return _row_for(registry.brokers(), broker_id)
 
 
 def watch_target_for(registry, target_id):
-    """The watch-target row an id names, or None — a
-    watch with no registered target skips on that host."""
+    """The watch-target row an id names, or None: a watch with no registered target skips on that host."""
     return _row_for(registry.watch_targets(), target_id)
 
 
 def send_transport_for(registry, harness_id):
-    """The registered send transport for a harness, or
-    None when the harness (or its transport) is
-    unregistered — delivery refuses rather than guessing
-    a command or endpoint."""
+    """The registered send transport for a harness, or None when the harness (or its transport) is unregistered: delivery refuses rather than guessing a command or endpoint."""
     row = harness_for(registry, harness_id)
     if row is None:
         return None
@@ -218,11 +171,7 @@ def send_transport_for(registry, harness_id):
 
 
 def author_identity_for(registry, harness_id):
-    """The author identity a harness authors under —
-    {label, role} — or None when the harness is
-    unregistered. The owner's own authorship is not a
-    registration; it carries role owner outside this
-    registry."""
+    """The author identity a harness authors under, {label, role}, or None when the harness is unregistered. The owner's own authorship is not a registration; it carries role owner outside this registry."""
     row = harness_for(registry, harness_id)
     if row is None:
         return None

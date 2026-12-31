@@ -80,12 +80,9 @@ def main(argv: list[str]) -> int:
         )
         + "\n"
     ).encode("utf-8")
-    # The unified writer's protocol (contract 15), performed
-    # inline: this script runs on a venue host, outside the
-    # pipeline tree the writer lives in — the protocol, not
-    # the module, is the invariant. Stage to a fresh sibling,
-    # fsync, read back and compare, rename over, so a denied
-    # or torn write leaves the standing record byte-identical.
+    # The unified writer's protocol (contract 15), performed inline: this script runs on a venue host, outside the
+    # pipeline tree the writer lives in, the protocol, not the module, is the invariant. Stage to a fresh sibling,
+    # fsync, read back and compare, rename over, so a denied or torn write leaves the standing record byte-identical.
     tmp = RECORD.parent / (RECORD.name + ".tmp-register")
     try:
         with open(tmp, "wb") as fh:

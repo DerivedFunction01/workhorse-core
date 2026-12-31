@@ -1,31 +1,7 @@
-"""The connector bridge queue (contract 05, SCH8).
-
-One JSON record per bridged call under the bridge
-directory. A bridged call is one the hosting server
-cannot perform in-process (chat and pending-permission
-access are runtime agent tools): the call records a
-request here, a home-side agent holding the runtime
-tools fulfills it, and the requester polls for the
-result. Attribution is preserved end to end; bridged
-tools are asynchronous by contract.
-
-Envelope idempotency: a record may carry an
-`envelope_id` (1–128 chars of [A-Za-z0-9._-]); a second
-enqueue with the same (caller, envelope_id) returns the
-existing record instead of queueing a twin — a
-transport-level retry of one performed call can never
-double-queue (a duplicated chat_send would double-send).
-
-Records are written through the pipeline platform
-writer's staged-write protocol (contract 15), loaded by
-path from this file's location — the mega repo's
-standing seam — so a write denial or crash can never
-tear a record.
-
-Extracted at S6 from the pinned scheduler's connector
-module, which keeps the tool surface (auth, scopes,
-direct tools) and calls this queue.
-"""
+"""The connector bridge queue (contract 05, SCH8): one JSON record per bridged call under the bridge directory, for calls the hosting server cannot perform in-process (chat and pending-permission access are runtime agent tools).
+The call records a request here, a home-side agent holding the runtime tools fulfills it, and the requester polls for the result; attribution is preserved end to end, and bridged tools are asynchronous by contract.
+Envelope idempotency: a record may carry an `envelope_id` (1 to 128 chars of [A-Za-z0-9._-]); a second enqueue with the same (caller, envelope_id) returns the existing record instead of queueing a twin, so a transport-level retry of one performed call can never double-queue (a duplicated chat_send would double-send).
+Records are written through the pipeline platform writer's staged-write protocol (contract 15), loaded by path from this file's location (the mega repo's standing seam), so a write denial or crash can never tear a record. Extracted at S6 from the pinned scheduler's connector module, which keeps the tool surface (auth, scopes, direct tools) and calls this queue."""
 import importlib.util
 import json
 import os
@@ -55,10 +31,7 @@ _paths = _load_module(
 
 
 def _load_platform_writer():
-    """The staged-write protocol core lives in the
-    pipeline platform home (contract 15); loaded by path
-    from the dispatch paths module, so the protocol has
-    exactly one implementation."""
+    """The staged-write protocol core lives in the pipeline platform home (contract 15); loaded by path from the dispatch paths module, so the protocol has exactly one implementation."""
     path = _paths.PLATFORM_WRITER
     spec = importlib.util.spec_from_file_location(
         "pipeline_platform_writer", path)
@@ -126,10 +99,7 @@ def find_by_envelope(bridge_dir, caller, envelope_id):
 
 
 def enqueue_idempotent(bridge_dir, caller, tool, args, envelope_id):
-    """Find-or-enqueue under one lock hold: a retry of an
-    already-seen (caller, envelope_id) returns the
-    existing record, whatever its current status, and
-    queues nothing. Returns (record, deduped)."""
+    """Find-or-enqueue under one lock hold: a retry of an already-seen (caller, envelope_id) returns the existing record, whatever its current status, and queues nothing. Returns (record, deduped)."""
     with _lock:
         existing = find_by_envelope(bridge_dir, caller, envelope_id)
         if existing is not None:
@@ -153,10 +123,7 @@ def poll_queued(bridge_dir):
 
 
 def fulfill(bridge_dir, request_id, caller, ok, result=None, error=None):
-    """Record a fulfillment. Returns the updated record,
-    or None when no such request exists; raises
-    ValueError when the record already left `queued`
-    (a terminal record is never fulfilled twice)."""
+    """Record a fulfillment. Returns the updated record, or None when no such request exists; raises ValueError when the record already left `queued` (a terminal record is never fulfilled twice)."""
     record = read_request(bridge_dir, request_id) \
         if isinstance(request_id, str) else None
     if record is None:
@@ -176,18 +143,9 @@ def fulfill(bridge_dir, request_id, caller, ok, result=None, error=None):
 
 
 def requeue(bridge_dir, request_id, caller):
-    """Return a failed record to the queue — the correction
-    for a fulfillment posted in error (an executor that
-    reported failure for a request it never attempted, so
-    nothing was sent and the request still stands). Only a
-    `failed` record requeues: a `done` record's effect
-    already happened, and re-queueing it would duplicate
-    the send; a queued record is already queued. The
-    fulfillment stamps drop, the record keeps its identity,
-    and the requeue stamps record the repair itself.
-    Returns the updated record, or None when no such
-    request exists; raises ValueError for any status but
-    `failed`."""
+    """Return a failed record to the queue: the correction for a fulfillment posted in error (an executor that reported failure for a request it never attempted, so nothing was sent and the request still stands).
+    Only a `failed` record requeues: a `done` record's effect already happened and re-queueing it would duplicate the send; a queued record is already queued. The fulfillment stamps drop, the record keeps its identity, and the requeue stamps record the repair itself.
+    Returns the updated record, or None when no such request exists; raises ValueError for any status but `failed`."""
     record = read_request(bridge_dir, request_id) \
         if isinstance(request_id, str) else None
     if record is None:
@@ -207,18 +165,9 @@ def requeue(bridge_dir, request_id, caller):
 
 
 def void(bridge_dir, request_id, caller, reason):
-    """Write off a queued record without delivering it —
-    the disposition for a request whose premise died while
-    it waited (its target was replaced by events, its
-    content went stale, its send would now be wrong).
-    Only a `queued` record voids: a `done` record's effect
-    already happened and voiding cannot unhappen it, and a
-    `failed` record is already terminal and never drains.
-    The record keeps its identity and payload, so the
-    write-off stays auditable in the store; the void stamps
-    name who wrote it off, when, and why. Returns the
-    updated record, or None when no such request exists;
-    raises ValueError for any status but `queued`."""
+    """Write off a queued record without delivering it: the disposition for a request whose premise died while it waited (its target was replaced by events, its content went stale, its send would now be wrong).
+    Only a `queued` record voids: a `done` record's effect already happened and voiding cannot unhappen it, and a `failed` record is already terminal and never drains. The record keeps its identity and payload, so the write-off stays auditable in the store; the void stamps name who wrote it off, when, and why.
+    Returns the updated record, or None when no such request exists; raises ValueError for any status but `queued`."""
     record = read_request(bridge_dir, request_id) \
         if isinstance(request_id, str) else None
     if record is None:

@@ -1,13 +1,5 @@
-"""Thread + machinery caller claims (contract 01, RUN3).
-
-The semantics are carried whole from the runner's pinned
-registry code (`sync/lease/core/callers.py` at the runner pin);
-what changes is the source: the thread-caller file form is
-a section of the one registry store, not a per-repo config
-file. Caller (which thread) is never a substitute for
-actor (which channel acted); machinery callers are
-constants so a missing local registry never breaks the
-panel or the duties.
+"""Thread and machinery caller claims (contract 01, RUN3). The semantics are carried whole from the runner's pinned registry code (`sync/lease/core/callers.py` at the runner pin); what changes is the source: the thread-caller file form is a section of the one registry store, not a per-repo config file.
+Caller (which thread) is never a substitute for actor (which channel acted); machinery callers are constants so a missing local registry never breaks the panel or the duties.
 """
 
 from __future__ import annotations
@@ -25,10 +17,7 @@ _CALLER_PART = re.compile(r"[a-z0-9][a-z0-9-]*\Z")
 
 
 def caller_bases(registry) -> set:
-    """The valid caller bases: the machinery constants plus
-    the store's thread callers. A missing or malformed
-    thread section yields the machinery set alone —
-    fail-closed for thread claims, never a crash."""
+    """The valid caller bases: the machinery constants plus the store's thread callers. A missing or malformed thread section yields the machinery set alone: fail-closed for thread claims, never a crash."""
     names = set(MACHINERY_CALLERS)
     listed = registry.thread_callers().get("callers")
     if isinstance(listed, list):
@@ -39,11 +28,7 @@ def caller_bases(registry) -> set:
 
 
 def validate_claim(registry, raw) -> str | None:
-    """Validate one raw claim: the normalized caller (base,
-    with its lane suffix when carried) or None — for an
-    absent claim, an unregistered base, or a malformed
-    shape alike. Callers that must distinguish "no claim"
-    from "bad claim" use claim_error."""
+    """Validate one raw claim: the normalized caller (base, with its lane suffix when carried) or None, for an absent claim, an unregistered base, or a malformed shape alike. Callers that must distinguish "no claim" from "bad claim" use claim_error."""
     if not isinstance(raw, str) or not raw or raw != raw.strip():
         return None
     base, sep, suffix = raw.partition(":")
@@ -57,14 +42,8 @@ def validate_claim(registry, raw) -> str | None:
 
 
 def active_bases(registry) -> set:
-    """The registered callers marked active in the store's
-    "active" list. Active is the owner's standing marking:
-    a caller with a potential use for a venue even when no
-    session is currently up — while marked active its work
-    is detached-only, and the sync gate refuses its
-    synchronous attaches outright. Markings naming
-    unregistered callers are ignored; a missing or
-    malformed list marks nobody."""
+    """The registered callers marked active in the store's "active" list. Active is the owner's standing marking: a caller with a potential use for a venue even when no session is currently up; while marked active its work is detached-only, and the sync gate refuses its synchronous attaches outright.
+    Markings naming unregistered callers are ignored; a missing or malformed list marks nobody."""
     names = set()
     listed = registry.thread_callers().get("active")
     if isinstance(listed, list):
@@ -76,10 +55,7 @@ def active_bases(registry) -> set:
 
 
 def is_active(registry, raw) -> bool:
-    """Whether a presented caller claim belongs to an
-    active-marked caller: the claim must validate, and its
-    base must be marked — a lane suffix inherits its base's
-    marking."""
+    """Whether a presented caller claim belongs to an active-marked caller: the claim must validate, and its base must be marked; a lane suffix inherits its base's marking."""
     validated = validate_claim(registry, raw)
     if validated is None:
         return False
@@ -87,21 +63,13 @@ def is_active(registry, raw) -> bool:
 
 
 def resolve_claim(registry, flag=None, env=None) -> str | None:
-    """The seam's caller claim, resolved: the flag when one
-    was presented, else the env value, validated (flag over
-    env). None when no claim was presented or the presented
-    claim is invalid — an absent claim is unattributed,
-    never an error."""
+    """The seam's caller claim, resolved: the flag when one was presented, else the env value, validated (flag over env). None when no claim was presented or the presented claim is invalid: an absent claim is unattributed, never an error."""
     raw = flag if flag is not None else env
     return validate_claim(registry, raw)
 
 
 def claim_error(registry, flag=None, env=None) -> str | None:
-    """Why the presented claim failed, or None: no claim
-    presented, or the claim validated. The wrapper seams
-    refuse on a presented but invalid claim (an unregistered
-    caller is refused at claim time) while an absent claim
-    simply leaves the call unattributed."""
+    """Why the presented claim failed, or None: no claim presented, or the claim validated. The wrapper seams refuse on a presented but invalid claim (an unregistered caller is refused at claim time) while an absent claim simply leaves the call unattributed."""
     raw = flag if flag is not None else env
     if raw is None:
         return None
@@ -114,10 +82,7 @@ def claim_error(registry, flag=None, env=None) -> str | None:
 # -- the claims journal --------------------------------------
 
 def append_claim(journal_path, session, caller, seam) -> bool:
-    """Journal one attach claim: who attached to which
-    session, when, through which wrapper. The claims are
-    the attribution evidence for sessions that live outside
-    lease records. Best-effort like every journal here."""
+    """Journal one attach claim: who attached to which session, when, through which wrapper. The claims are the attribution evidence for sessions that live outside lease records. Best-effort like every journal here."""
     try:
         path = journal_path
         parent = path.parent if hasattr(path, "parent") else None
@@ -134,9 +99,7 @@ def append_claim(journal_path, session, caller, seam) -> bool:
 
 
 def load_claims(journal_path) -> dict:
-    """The latest attributed claim per session:
-    {session: {"caller", "ts"}}. Claims with no caller are
-    attach evidence only and do not attribute."""
+    """The latest attributed claim per session: {session: {"caller", "ts"}}. Claims with no caller are attach evidence only and do not attribute."""
     out: dict = {}
     try:
         fh = journal_path.open("r", encoding="utf-8")

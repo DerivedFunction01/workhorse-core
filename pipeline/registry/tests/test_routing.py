@@ -1,7 +1,4 @@
-"""Routing tables (contract 01): each table resolves by
-its own rule — wake owners never guess, notify falls back
-to main, restart resolves exact → namespace → prefix and
-reports the rest unresolved."""
+"""Routing tables (contract 01): each table resolves by its own rule: wake owners never guess, notify falls back to main, restart resolves exact, then namespace, then prefix, and reports the rest unresolved."""
 
 import unittest
 

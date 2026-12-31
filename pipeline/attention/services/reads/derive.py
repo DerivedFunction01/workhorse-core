@@ -15,10 +15,9 @@ _last_good: dict[str, datetime] = {}
 
 
 def derive_counts(settings: Settings, project: str, wanted: set | None, now: datetime):
-    """Todo counts for one workbench project, optionally
-    restricted to todo ids — the fetch+count derive_for
-    delegates to. None when the project cannot be served
-    (the last-good stamp is kept for the caller)."""
+    """Todo counts for one workbench project, optionally restricted to
+    todo ids, the fetch+count derive_for delegates to. None when the
+    project cannot be served (the last-good stamp is kept for the caller)."""
     try:
         payload = wb_client.fetch_todos(settings.wb_url, project, settings.wb_timeout_s)
     except wb_client.WbUnavailable as err:
@@ -47,14 +46,9 @@ def derive_counts(settings: Settings, project: str, wanted: set | None, now: dat
 
 
 def _entries_for_handle(state: dict, handle: str) -> list:
-    """The armed entries a handler's derived block reads:
-    entries the handle names directly (an armed row's
-    own handle is its todo id), or the entries of the
-    program the handle belongs to — its coordinator
-    handle, or a lane handle carrying the program's
-    slug stem. An armed row names its todo, never a
-    posting lane, so the lane is resolved through the
-    program, not the row."""
+    """The armed entries a handler's derived block reads: entries the handle names directly (an armed row's own handle is its
+    todo id), or the entries of the program the handle belongs to, its coordinator handle, or a lane handle carrying the
+    program's slug stem. An armed row names its todo, never a posting lane, so the lane is resolved through the program, not the row."""
     rows = state.get("armed_rows") or []
     direct = [e for e in rows if ((e.get("row") or {}).get("handle") or "") == handle]
     if direct:
@@ -80,9 +74,8 @@ def _entries_for_programme(state: dict, programme: dict) -> list:
 
 def derive_for(state: dict, settings: Settings, handle: str, now: datetime):
     """The derived block for a handler: its armed
-    workbench entries — the post's refs, re-homed.
-    None when the handle has no armed work to derive
-    from."""
+    workbench entries, the post's refs, re-homed.
+    None when the handle has no armed work to derive from."""
     entries = _entries_for_handle(state, handle)
     if not entries:
         return None

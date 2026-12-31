@@ -1,10 +1,4 @@
-"""The bridge queue (dispatch.bridge, contract 05
-SCH8): a chat_send round-trips through enqueue → poll →
-fulfill → read; a duplicate enqueue with the same
-(caller, envelope_id) returns the existing record and
-queues nothing; a terminal record refuses a second
-fulfill.
-"""
+"""The bridge queue (dispatch.bridge, contract 05 SCH8): a chat_send round-trips through enqueue, poll, fulfill, read; a duplicate enqueue with the same (caller, envelope_id) returns the existing record and queues nothing; a terminal record refuses a second fulfill."""
 
 import unittest
 from pathlib import Path

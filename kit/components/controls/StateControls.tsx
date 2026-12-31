@@ -1,20 +1,6 @@
-// StateControls — an entry's internal-state controls, GENERATED
-// from its declared state_schema (SPEC §14.3; schema shape is the
-// lib validator's: {field: {type: toggle|select|text|number,
-// options?, default?, label?, min?, max?, step?, question?,
-// recommended?, option_notes?}}). A field that declares a
-// question renders as a DECISION BLOCK (SPEC §5.1): the prompt
-// leads, and a select question's options render as full-width
-// rows carrying the recommended badge and each option's
-// explanation inside the row — each fact stated once, nothing
-// repeated under the control. Toggle/text/number questions
-// keep the prompt + control + Recommended line form. Fields
-// without a question keep the label/control row (stacked on
-// phone). The schema is
-// untrusted at this boundary: it is validated defensively at
-// render — an invalid schema yields honest error rows, never a
-// crash, and valid fields still render.
-// Contract: context/component-contracts.md#statecontrols.
+// StateControls, an entry's internal-state controls, generated from its declared state_schema (SPEC §14.3; schema shape is the lib validator's: {field: {type: toggle|select|text|number, options?, default?, label?, min?, max?, step?, question?, recommended?, option_notes?}}).
+// A field that declares a question renders as a decision block (SPEC §5.1): the prompt leads, and a select question's options render as full-width rows carrying the recommended badge and each option's explanation inside the row, each fact stated once, nothing repeated under the control. Toggle, text, and number questions keep the prompt + control + Recommended line form; fields without a question keep the label/control row (stacked on phone).
+// The schema is untrusted at this boundary: it is validated defensively at render; an invalid schema yields honest error rows, never a crash, and valid fields still render. Contract: context/component-contracts.md#statecontrols.
 import { type ReactNode, useId } from "react";
 import { useIsPhone } from "../../lib/responsive";
 import { Button } from "./Button";
@@ -48,10 +34,7 @@ type FieldSpec = {
   option_notes?: Record<string, string>;
 };
 
-/** The declared recommendation, when usable for the field's
- * type (the lib validator's rule: one of the options for a
- * select, a boolean for a toggle, a value of the type
- * otherwise). Unusable values are ignored, never rendered. */
+/** The declared recommendation, when usable for the field's type (the lib validator's rule: one of the options for a select, a boolean for a toggle, a value of the type otherwise). Unusable values are ignored, never rendered. */
 function recommendedValue(spec: FieldSpec): StateValue | undefined {
   const rec = spec.recommended;
   if (rec === undefined) return undefined;
@@ -131,17 +114,8 @@ function asSpec(raw: unknown): FieldSpec {
 const INPUT_STYLE = FIELD_STYLE;
 const INPUT_CLASSES = FIELD_CLASSES;
 
-/** Option rows for a select QUESTION field — the decision
- * block's control. One full-width row per option carrying,
- * in one unit: the option label (wraps freely, never
- * nowrap), the "· recommended" badge on the recommended
- * option (the ONLY place a select question states it), and
- * the option's note as the row's secondary text. No notes
- * block follows: each fact renders once, inside its row.
- * Native radios in a fieldset — the SegmentedControl
- * semantics (one Tab stop per group, arrows move +
- * select); the selected row takes the checked-segment
- * styling (border, surface-2, semibold label). */
+/** Option rows for a select question field, the decision block's control. One full-width row per option carrying, in one unit: the option label (wraps freely, never nowrap), the "· recommended" badge on the recommended option (the only place a select question states it), and the option's note as the row's secondary text. No notes block follows: each fact renders once, inside its row.
+ * Native radios in a fieldset, the SegmentedControl semantics (one Tab stop per group, arrows move and select); the selected row takes the checked-segment styling (border, surface-2, semibold label). */
 function OptionRows({
   options,
   value,
@@ -279,10 +253,7 @@ export function StateControls({
           );
         }
         const value = values[key];
-        // The question keys (SPEC §5.1/§14.4): the prompt,
-        // the marked recommendation, the per-option
-        // explanations — rendered for every field that
-        // declares them, whatever the entry's kind.
+        // The question keys (SPEC §5.1/§14.4): the prompt, the marked recommendation, the per-option explanations, rendered for every field that declares them, whatever the entry's kind.
         const question =
           typeof spec.question === "string" && spec.question.length > 0 ? spec.question : null;
         const recommended = recommendedValue(spec);
@@ -331,11 +302,7 @@ export function StateControls({
             </>
           ) : null;
         if (question && spec.type === "select") {
-          // The decision block: the field's short label as
-          // a muted eyebrow (identity preserved — there is
-          // no side-by-side label column here), the prompt,
-          // then the option rows. No underBlock: the badge
-          // and the notes live inside the rows, stated once.
+          // The decision block: the field's short label as a muted eyebrow (identity preserved, there is no side-by-side label column here), the prompt, then the option rows. No underBlock: the badge and the notes live inside the rows, stated once.
           const options = spec.options ?? [];
           const current = typeof value === "string" ? value : (options[0] ?? "");
           return (

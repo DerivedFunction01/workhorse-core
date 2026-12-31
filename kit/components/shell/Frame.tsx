@@ -6,11 +6,7 @@ import type { ReactNode } from "react";
 
 export type FrameProps = {
   title: string;
-  /** e.g. "1440 × 900 · dark" — mono, in the well's corner,
-   *  rendered as a small chip on the surface-2 ground so it
-   *  reads against any specimen content beneath it (the
-   *  bare-text form sat at low contrast over the well,
-   *  workbench critic). */
+  /** e.g. "1440 × 900 · dark": mono, in the well's corner, rendered as a small chip on the surface-2 ground so it reads against any specimen content beneath it (the bare-text form sat at low contrast over the well, workbench critic). */
   viewportLabel?: string;
   headerActions?: ReactNode;
   footer?: ReactNode;

@@ -1,20 +1,6 @@
-"""The argv-idioms component: the idiom shapes it
-fails on (the membership value take, the index
-extraction, known-args forwarding, argparse left at
-its abbreviation default on a census entry point, the
-single-$1 shell flag test, the JS membership/index
-forms), the forms it must not flag (the unified
-implementations themselves, equals-form argparse with
-abbreviations disabled, ordinary membership tests that
-are not flag-shaped), the census discipline (an
-unmigrated census entry's findings are notes, never
-failures, with no stale discipline; a migrated one is
-judged in full), the declared-seam discipline (a
-declared file's findings are notes; a declaration with
-no matching pattern is itself a finding), and the scan
-over a fixture tree. Specimen sources are written at
-runtime into scratch trees so no tracked file carries
-a violating idiom for the scan to find."""
+"""The argv-idioms component: shapes it fails on (membership value take, index extraction, known-args forwarding, argparse at its abbreviation default on a census entry point, the single-$1 shell flag test, JS membership/index forms) and must not flag (the unified implementations, equals-form argparse with abbreviations disabled, ordinary non-flag-shaped membership tests).
+Census discipline (an unmigrated entry's findings are notes, never failures, with no stale discipline; a migrated one is judged in full), declared-seam discipline (a declared file's findings are notes; a declaration with no matching pattern is itself a finding), and the scan over a fixture tree.
+Specimen sources are written at runtime into scratch trees so no tracked file carries a violating idiom for the scan to find."""
 import os
 import unittest
 
@@ -216,9 +202,8 @@ class FixtureTreeScanTests(unittest.TestCase):
         self.assertNotIn("--caller", rendered)
 
     def test_seeded_idiom_is_flagged_while_unified_forms_pass(self):
-        # The plan's seeded-idiom proof: a hand-rolled
-        # take planted in a scratch tree fails; a file
-        # consuming the unified module passes.
+        # The plan's seeded-idiom proof: a hand-rolled take planted
+        # in a scratch tree fails; a file using the unified module passes.
         root = _fixture_tree(self, {
             "legacy.py": (
                 "def main(argv):\n"

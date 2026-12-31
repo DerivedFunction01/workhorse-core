@@ -22,11 +22,9 @@ def active_declarations(state: dict) -> list:
 
 
 def wb_projects(programme: dict) -> list:
-    """The workbench projects whose armed rows belong to
-    this program: its declared list, else its slug —
-    unioned with the registry's declared list, the
-    validated home after the Step 3 naming-seam fix, so
-    a stale store row cannot hide a project's rows."""
+    """The workbench projects whose armed rows belong to this program: its declared list,
+    else its slug , unioned with the registry's declared list, the validated home
+    after the Step 3 naming-seam fix, so a stale store row cannot hide a project's rows."""
     from attention.services.measure import registry
 
     declared = programme.get("wb_projects") or [programme["slug"]]

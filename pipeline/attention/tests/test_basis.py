@@ -1,10 +1,6 @@
-"""Basis detector pins (the decision-staleness plan,
-Step 2): one fixture per detector — stale on the named
-evidence, live on its absence, None where the record
-cannot decide — plus the composed basis_for order and
-the composition with Step 1's stale_state. Fixture
-stores and temp trees only: no live store, no live
-workspace, no repo .plans reads.
+"""Basis detector pins (the decision-staleness plan, Step 2): one fixture per detector: stale on the named evidence, live
+on its absence, None where the record cannot decide: plus the composed basis_for order and the composition with Step
+1's stale_state. Fixture stores and temp trees only: no live store, no live workspace, no repo.plans reads.
 """
 
 import json

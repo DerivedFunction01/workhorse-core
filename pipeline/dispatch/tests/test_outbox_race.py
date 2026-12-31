@@ -1,10 +1,4 @@
-"""Outbox cross-process write race: two processes that
-load the same base and then save must not interleave
-last-rename-wins and drop one write. The file lock held
-across each operation's reload->mutate->save window
-serializes the two adds, so both pings stand in the
-file afterward.
-"""
+"""Outbox cross-process write race: two processes that load the same base and then save must not interleave last-rename-wins and drop one write. The file lock held across each operation's reload, mutate, save window serializes the two adds, so both pings stand in the file afterward."""
 
 import json
 import multiprocessing
@@ -20,9 +14,7 @@ UTC = timezone.utc
 
 def _plant(state_dir, job_id, barrier):
     outbox = Outbox(state_dir)
-    # Both children hold the same loaded base before
-    # either one saves — the interleave that lost a
-    # write before the cross-process lock.
+    # Both children hold the same loaded base before either one saves: the interleave that lost a write before the cross-process lock.
     outbox._reload()
     barrier.wait(timeout=30)
     outbox.add_or_coalesce(

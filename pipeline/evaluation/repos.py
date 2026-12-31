@@ -1,19 +1,6 @@
-"""Repo census + git-state derivations (absorption plan,
-steps 2-3).
-
-The census walks a workspace root and finds every git repo
-under it — manifest or not; a repo record is a distinct
-concept from a project. Status, publication, and exposure
-are derivations over one repo, computed here so the client
-renders what it is served.
-
-Derivation only, and read-only by construction: every git
-invocation runs with GIT_OPTIONAL_LOCKS=0 and no command
-writes (no index updates, no fetches, no worktree changes).
-A broken, locked, or mid-operation repo degrades its own
-record with an error field; it never raises into the census
-or the list.
-"""
+"""Repo census + git-state derivations (absorption plan, steps 2-3). The census walks a workspace root and finds every git repo under it, manifest or not; a repo record is a distinct concept from a project. Status, publication, and exposure are derivations over one repo, computed here so the client renders what it is served.
+Derivation only, and read-only by construction: every git invocation runs with GIT_OPTIONAL_LOCKS=0 and no command writes (no index updates, no fetches, no worktree changes).
+A broken, locked, or mid-operation repo degrades its own record with an error field; it never raises into the census or the list."""
 
 import fnmatch
 import os, sys
@@ -32,11 +19,8 @@ env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env; _env_spec.loader.exec_module(env)
 _GIT_ENV = {**env.mapping(), "GIT_OPTIONAL_LOCKS": "0"}
 
-# Directories the census never descends into, matched as
-# fnmatch patterns against each path segment (".venv*"
-# covers ".venv", ".venv-2", and friends). ".git" is listed
-# for completeness; a ".git" segment means the parent was
-# already claimed as a repo before descent is considered.
+# Directories the census never descends into, matched as fnmatch patterns against each path segment (".venv*" covers ".venv", ".venv-2", and friends).
+# ".git" is listed for completeness; a ".git" segment means the parent was already claimed as a repo before descent is considered.
 DEFAULT_PRUNE = (".git", "node_modules", "__pycache__",
                  ".artifacts", ".venv*", "venv",
                  ".pytest_cache", ".tox", ".mypy_cache")
@@ -53,36 +37,18 @@ class RepoError(Exception):
     past the per-repo derivation boundary)."""
 
 
-# Reasons that can reach a payload come from the small
-# vocabulary in diffs.git_plumbing._label ONLY — raw git
-# stderr never renders (a vanished reference is a state,
-# not error text). One canonical copy; do not re-add a
-# local _label here.
+# Reasons that can reach a payload come from the small vocabulary in diffs.git_plumbing._label ONLY; raw git stderr never renders (a vanished reference is a state, not error text).
+# One canonical copy; do not re-add a local _label here.
 
 
-# Aggregate wall-clock budget for one census derivation
-# pass over the whole workspace (wedge fix):
-# the per-call timeout bounds a single child, but the
-# census fan-out derives ~20 repos × a dozen calls each,
-# and under a storage stall every call burns its full
-# timeout — minutes of parked git threads, the same
-# shape the sweep fix bounds. The healthy full pass is
-# ~7 s cold; the budget sits well above it. When it is
-# exhausted, remaining repos degrade to their error
-# shape (the derivation boundary's own honest-absence
-# path) instead of queueing; the feed serves the last
-# good payload meanwhile (stale-while-recompute).
+# Aggregate wall-clock budget for one census derivation pass over the whole workspace (wedge fix): the per-call timeout bounds a single child, but the census fan-out derives ~20 repos × a dozen calls each, and under a storage stall every call burns its full timeout, minutes of parked git threads, the same shape the sweep fix bounds. The healthy full pass is ~7 s cold; the budget sits well above it.
+# When it is exhausted, remaining repos degrade to their error shape (the derivation boundary's own honest-absence path) instead of queueing; the feed serves the last good payload meanwhile (stale-while-recompute).
 CENSUS_BUDGET_S = 30.0
 
 
 def _git(cwd, *args, timeout=10, deadline=None) -> str:
-    """One git call. With a deadline (a census budget),
-    an exhausted budget raises before spawning and the
-    per-call timeout shrinks to whatever budget remains,
-    so the pass is bounded in aggregate, not per call.
-    Deadline exhaustion reads as a timeout downstream —
-    RepoError("git timed out") — which degrades the repo's
-    record at its own boundary."""
+    """One git call. With a deadline (a census budget), an exhausted budget raises before spawning and the per-call timeout shrinks to whatever budget remains, so the pass is bounded in aggregate, not per call.
+    Deadline exhaustion reads as a timeout downstream, RepoError("git timed out"), which degrades the repo's record at its own boundary."""
     if deadline is not None:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -128,11 +94,8 @@ def _pruned(name: str, prune) -> bool:
 
 def _worktree_parent(here: Path, root: Path,
                      deadline=None):
-    """The census id of a linked worktree's parent repo:
-    resolve --git-common-dir against the worktree, take
-    its parent directory, and express it relative to the
-    census root. None when resolution fails or the parent
-    lives outside the walked root."""
+    """The census id of a linked worktree's parent repo: resolve --git-common-dir against the worktree, take its parent directory, and express it relative to the census root.
+    None when resolution fails or the parent lives outside the walked root."""
     try:
         common = _git(here, "rev-parse", "--git-common-dir",
                       deadline=deadline).strip()
@@ -145,43 +108,16 @@ def _worktree_parent(here: Path, root: Path,
         return None
 
 
-# The fan-out width for a census's per-worktree parent
-# resolutions (the walk's one subprocess per worktree):
-# subprocess-bound, so the pool's threads genuinely
-# help — the feed pool's width, where the census's
-# other fan-outs already run.
+# The fan-out width for a census's per-worktree parent resolutions (the walk's one subprocess per worktree):
+# subprocess-bound, so the pool's threads genuinely help, the feed pool's width, where the census's other fan-outs already run.
 _CENSUS_PARENT_WORKERS = 8
 
 
 def discover_repos(root, max_depth=3, prune=DEFAULT_PRUNE,
                    deadline=None) -> list:
-    """Every repo under `root`, as records sorted by id:
-    {id, name, root, is_worktree, parent_id}. The id is
-    the root-relative path (a repo AT the root takes the
-    root's own name). The walk never descends into a found
-    repo or a pruned directory, and never looks deeper
-    than `max_depth` segments below the root. The one git
-    call per found worktree rides the caller's census
-    deadline when one is given.
-
-    The walk is a scandir recursion, not os.walk (the
-    lazy restore's enumeration budget): the
-    census runs over hundreds of repos and thousands of
-    directories, and the os.walk form paid two Path stats
-    per directory — the `.git` probe — on top of the
-    listing it already held, then resolved each
-    worktree's parent serially. Here each visited
-    directory is listed once and its entries answer from
-    the listing itself: a `.git` entry in the listing IS
-    the probe (its dirent type, stat-backed only where
-    the filesystem carries none), descent candidates are
-    the listing's real subdirectories (symlinks are not
-    followed — os.walk's own rule), and the parent
-    resolutions fan out over the pool after the walk.
-    The semantics are the original walk's, exactly: same
-    prune matching on each segment, same depth rule (a
-    directory AT max_depth is probed, never descended),
-    same no-descend-into-a-repo rule, same records."""
+    """Every repo under `root`, as records sorted by id: {id, name, root, is_worktree, parent_id}. The id is the root-relative path (a repo AT the root takes the root's own name). The walk never descends into a found repo or a pruned directory, and never looks deeper than `max_depth` segments below the root. The one git call per found worktree rides the caller's census deadline when one is given.
+    The walk is a scandir recursion, not os.walk (the lazy restore's enumeration budget): the census runs over hundreds of repos and thousands of directories, and the os.walk form paid two Path stats per directory (the `.git` probe) on top of the listing it already held, then resolved each worktree's parent serially. Here each visited directory is listed once and its entries answer from the listing itself: a `.git` entry in the listing IS the probe (its dirent type, stat-backed only where the filesystem carries none), descent candidates are the listing's real subdirectories (symlinks are not followed, os.walk's own rule), and the parent resolutions fan out over the pool after the walk.
+    The semantics are the original walk's, exactly: same prune matching on each segment, same depth rule (a directory AT max_depth is probed, never descended), same no-descend-into-a-repo rule, same records."""
     root = Path(root).resolve()
     records = {}
     worktrees = []
@@ -199,13 +135,8 @@ def discover_repos(root, max_depth=3, prune=DEFAULT_PRUNE,
             worktrees.append((here, record))
 
     def _probe(here, rel):
-        """The stat probe for a directory whose listing
-        could not be read: the probe answers from stat
-        alone and the directory earns no descent. A
-        directory whose `.git` cannot even be stat'ed
-        (the usual case behind a failed listing) earns
-        no record either — the old walk's silent skip
-        of a directory it could not list."""
+        """The stat probe for a directory whose listing could not be read: the probe answers from stat alone and the directory earns no descent.
+        A directory whose `.git` cannot even be stat'ed (the usual case behind a failed listing) earns no record either: the old walk's silent skip of a directory it could not list."""
         git_dir = here / ".git"
         try:
             if git_dir.is_dir() or git_dir.is_file():
@@ -227,12 +158,8 @@ def discover_repos(root, max_depth=3, prune=DEFAULT_PRUNE,
             elif depth < max_depth:
                 subdirs.append(entry)
         if git_entry is not None:
-            # The probe, through the entry (its is_dir /
-            # is_file follow symlinks, as Path's do): a
-            # `.git` directory is a main repo, a `.git`
-            # file a linked worktree, and anything else
-            # (a broken symlink, a fifo) is no repo
-            # marker at all — the directory is walked on.
+            # The probe, through the entry (its is_dir / is_file follow symlinks, as Path's do): a `.git` directory is a main repo, a `.git` file a linked worktree,
+            # and anything else (a broken symlink, a fifo) is no repo marker at all: the directory is walked on.
             if git_entry.is_dir():
                 _register(here, rel, False)
                 return
@@ -362,10 +289,8 @@ def _remotes(root, deadline=None) -> list:
 
 
 def _remote_view_as_of(root, deadline=None):
-    """Newest mtime among the remote-tracking ref files
-    and FETCH_HEAD, as an ISO string (None when the repo
-    has never fetched). Ahead/behind numbers are only as
-    fresh as this timestamp."""
+    """Newest mtime among the remote-tracking ref files and FETCH_HEAD, as an ISO string (None when the repo has never fetched).
+    Ahead/behind numbers are only as fresh as this timestamp."""
     try:
         common = _git(root, "rev-parse", "--git-common-dir",
                       deadline=deadline).strip()
@@ -411,20 +336,14 @@ def _default_branch(names):
     return None
 
 
-# The fan-out width for _branch_details' per-branch
-# derivations (each branch pays two to three git
-# subprocesses — the rev-list count, _unpushed, and the
-# merge-base probe): subprocess-bound, so the pool's
-# threads genuinely help — the census parent's width,
-# where the module's other fan-out already runs.
+# The fan-out width for _branch_details' per-branch derivations (each branch pays two to three git subprocesses: the rev-list count, _unpushed, and the merge-base probe):
+# subprocess-bound, so the pool's threads genuinely help, the census parent's width, where the module's other fan-out already runs.
 _BRANCH_DETAILS_WORKERS = 8
 
 
 def _branch_details(root) -> tuple:
-    """(rows, default_branch): one row per local branch —
-    upstream, ahead/behind against it, unpushed count and
-    oldest unpushed date, and whether the default branch
-    already contains it."""
+    """(rows, default_branch): one row per local branch, upstream, ahead/behind against it, unpushed count and oldest unpushed date,
+    and whether the default branch already contains it."""
     fmt = "%(refname:short)%09%(upstream:short)"
     parsed, names = [], []
     raw = _git(root, "for-each-ref", "refs/heads",
@@ -447,13 +366,8 @@ def _branch_details(root) -> tuple:
                               f"{name}...{upstream}").split()
                 ahead, behind = int(counts[0]), int(counts[1])
             except RepoError:
-                # A vanished upstream is a state, not an
-                # error: the branch's upstream config can
-                # outlive its remote-tracking ref (landed,
-                # remote branch deleted, refs pruned), and
-                # the rev-list then cannot resolve. This
-                # row's ahead/behind read as unavailable
-                # (None); every other branch still derives.
+                # A vanished upstream is a state, not an error: the branch's upstream config can outlive its remote-tracking ref (landed, remote branch deleted, refs pruned), and the rev-list then cannot resolve.
+                # This row's ahead/behind read as unavailable (None); every other branch still derives.
                 pass
         unpushed, oldest = _unpushed(root, name)
         contained = None
@@ -539,14 +453,8 @@ def _publication(root, summary: dict, *,
 def repo_summary(repo: dict, *,
                  remote_stale_after_hours=REMOTE_STALE_AFTER_HOURS,
                  now=None, deadline=None) -> dict:
-    """The list-level derivation for one census record:
-    branch, head, upstream, ahead/behind, dirty counts,
-    and the publication / sync / exposure block. A repo
-    whose git state cannot be read degrades in place:
-    the identity fields survive, the derived fields go
-    None, and `error` carries the reason. With a census
-    deadline, budget exhaustion lands on the same error
-    shape as any git failure."""
+    """The list-level derivation for one census record: branch, head, upstream, ahead/behind, dirty counts, and the publication / sync / exposure block.
+    A repo whose git state cannot be read degrades in place: the identity fields survive, the derived fields go None, and `error` carries the reason. With a census deadline, budget exhaustion lands on the same error shape as any git failure."""
     now = now or datetime.now(timezone.utc)
     root = Path(repo["root"])
     s = dict(repo)
@@ -595,11 +503,8 @@ def repo_summary(repo: dict, *,
 def repo_status(repo: dict, *,
                 remote_stale_after_hours=REMOTE_STALE_AFTER_HOURS,
                 now=None) -> dict:
-    """The full derivation: the summary plus the three
-    dirty groups with per-file insertions/deletions, the
-    last 10 commits, per-branch publication details, and
-    the worktree list. A degraded summary returns as-is —
-    there is nothing further to derive from it."""
+    """The full derivation: the summary plus the three dirty groups with per-file insertions/deletions, the last 10 commits, per-branch publication details, and the worktree list.
+    A degraded summary returns as-is: there is nothing further to derive from it."""
     root = Path(repo["root"])
     s = repo_summary(
         repo,
@@ -674,15 +579,8 @@ def _hidden(path: str) -> bool:
 
 
 def repo_files(repo: dict, include_all: bool = False) -> dict:
-    """The repo's file lists: tracked + untracked always;
-    with include_all, the full tree — every file classified
-    tracked / untracked / ignored from git's own
-    enumerations, plus the folder skeleton (empty and
-    hidden folders included; `.git` never listed; prune-
-    list directories collapse to one flagged node), each
-    entry flagged hidden when any path segment is a
-    dot-name, capped at ALL_ENTRIES_CAP with an
-    all_truncated flag."""
+    """The repo's file lists: tracked + untracked always; with include_all, the full tree, every file classified tracked / untracked / ignored from git's own enumerations, plus the folder skeleton (empty and hidden folders included; `.git` never listed; prune-list directories collapse to one flagged node),
+    each entry flagged hidden when any path segment is a dot-name, capped at ALL_ENTRIES_CAP with an all_truncated flag."""
     root = Path(repo["root"])
     tracked = _git(root, "ls-files").splitlines()
     _staged, _unstaged, untracked = _porcelain(root)
@@ -733,28 +631,13 @@ def repo_files(repo: dict, include_all: bool = False) -> dict:
     return out
 
 
-# One directory's listing is capped far below the
-# whole-tree cap: a single directory holding more than
-# this many children is pathological, and the flag says
-# so rather than truncating silently.
+# One directory's listing is capped far below the whole-tree cap: a single directory holding more than this many children is pathological, and the flag says so rather than truncating silently.
 DIR_LISTING_CAP = 2000
 
 
 def repo_dir(repo: dict, dir_rel: str) -> dict:
-    """One directory's immediate listing (the tree's
-    lazy unit): the files directly in `dir_rel` classified
-    tracked / untracked / ignored from git's own
-    enumerations (the repo_files sets, prefix-filtered),
-    plus its immediate subdirectories with their prune
-    (collapsed) and hidden flags. The Files tree loads
-    the root first and builds outward only as folders
-    open, so a huge repo costs one small listing per
-    opened folder instead of one capped enumeration.
-
-    Raises ValueError for a malformed directory path and
-    FileNotFoundError when it names no directory here.
-    Symlinked directories are not listed (the tree never
-    follows links out of the repo)."""
+    """One directory's immediate listing (the tree's lazy unit): the files directly in `dir_rel` classified tracked / untracked / ignored from git's own enumerations (the repo_files sets, prefix-filtered), plus its immediate subdirectories with their prune (collapsed) and hidden flags. The Files tree loads the root first and builds outward only as folders open, so a huge repo costs one small listing per opened folder instead of one capped enumeration.
+    Raises ValueError for a malformed directory path and FileNotFoundError when it names no directory here. Symlinked directories are not listed (the tree never follows links out of the repo)."""
     root = Path(repo["root"])
     rel = (dir_rel or "").strip("/")
     if rel == ".":

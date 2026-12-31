@@ -1,17 +1,6 @@
-"""Stop-verdict contract pins (the stopped-lane plan,
-Step 3): the wait-class register carries the
-stop-enumeration fields; the classifier verdicts every
-row per its class; hard-stop namings refuse before any
-class match; near-miss state strings read
-unrecognized; owner-block claims verdict only through
-the verification read (default false — uncited,
-miscited, or lane-evidenced claims are void); flagged
-reasons validate their reference both ways; the
-residue forms produce no verdict; and the attstore
-load path carries the new fields onto live rows
-without overwriting. Fixture state only — in-memory
-registers, injected readers, no live store or
-workspace reads.
+"""Stop-verdict contract pins (the stopped-lane plan, Step 3): the wait-class register carries the stop-enumeration fields; the classifier verdicts every row per its class; hard-stop namings refuse before any class match; near-miss
+state strings read unrecognized; owner-block claims verdict only through the verification read (default false: uncited, miscited, or lane-evidenced claims are void); flagged reasons validate their reference both ways; the
+residue forms produce no verdict; and the attstore load path carries the new fields onto live rows without overwriting. Fixture state only: in-memory registers, injected readers, no live store or workspace reads.
 """
 
 import json
@@ -226,10 +215,8 @@ class OwnerBlockTests(unittest.TestCase):
         self.assertEqual(got["verdict"], sv.VOID)
 
     def test_lane_evidenced_claim_is_void(self):
-        # The only evidence offered is a citation into
-        # the claiming lane's own thread: owner traffic
-        # holds no such owner message, so the claim
-        # cannot verify — a record never verifies itself.
+        # The only evidence offered is a citation into the claiming lane's own thread: owner traffic
+        # holds no such owner message, so the claim cannot verify: a record never verifies itself.
         citation = {"chat": "chat-lane-itself", "at": OWNER_AT}
         got = verdict_for("BLOCKED-HARD", "program_step", citation=citation)
         self.assertEqual(got["verdict"], sv.VOID)
@@ -357,10 +344,8 @@ class BackfillTests(unittest.TestCase):
         self.assertNotIn("requires_plan", entry)
 
     def test_backfill_does_not_append_rows(self):
-        # A stored register is operator data: the field
-        # carry rides the load path, rows do not — they
-        # resolve against the catalog defaults at read
-        # time, and the S1 census count stands.
+        # A stored register is operator data: the field carry rides the load path, rows do not: they
+        # resolve against the catalog defaults at read time, and the S1 census count stands.
         state = {"wait_classes": [{"name": "program_step", "hard_stop": False}]}
         attstore.backfill(state)
         self.assertEqual([e["name"] for e in state["wait_classes"]], ["program_step"])

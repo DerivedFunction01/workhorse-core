@@ -297,10 +297,8 @@ def main() -> int:
         len(selected) > 1 and not args.legs and not args.fix
         and env.get("GATE_SERIAL") != "1")
     if parallel:
-        # Across packages: independent gates, separate
-        # child processes with separate state, run
-        # concurrently; outputs replay in selection order
-        # so the record reads exactly as the serial run's.
+        # Across packages: independent gates, separate child processes with separate state, run concurrently;
+        # outputs replay in selection order so the record reads exactly as the serial run's.
         mode_flags = [
             flag for flag, on in (
                 ("--all", args.all), ("--fast", args.fast),

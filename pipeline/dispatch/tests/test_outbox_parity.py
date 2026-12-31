@@ -1,9 +1,4 @@
-"""Outbox parity (plan §5 S6 done-evidence): wake / ack
-/ coalesce behaviour over pings matches the pinned
-scheduler's ledger event sequence, and the contract's
-fixture ping (produced by the pinned Outbox) loads and
-wakes through the consolidated substrate unchanged.
-"""
+"""Outbox parity (plan §5 S6 done-evidence): wake, ack, and coalesce behaviour over pings matches the pinned scheduler's ledger event sequence, and the contract's fixture ping (produced by the pinned Outbox) loads and wakes through the consolidated substrate unchanged."""
 
 import json
 import unittest

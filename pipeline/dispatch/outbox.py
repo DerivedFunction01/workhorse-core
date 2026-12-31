@@ -1,39 +1,7 @@
-"""The outbox: durable pings to the main thread (spec Step 4).
-
-A ping is written to state/outbox.json (temp-file-plus-rename)
-before any wake is attempted. One pending ping per job — a job
-that falls due again coalesces into its pending ping. Reading or
-listing never acknowledges; ack is explicit and separate. A
-pending ping re-surfaces in the wake set once per ack-timeout
-window, tracked by last_woken_at.
-
-The file is a working set, not the history: the ledger holds
-the ping event sequence at its own retention. Three mechanisms
-keep the working set cheap to stand behind (the health-
-wedge cure — at 4,119 pings the file cost 0.3–0.6s to
-re-parse on every operation, every operation took the one
-lock to do it, and the health surface's own depth() call
-queued behind the convoy until supervision read a live,
-dispatching server as dead):
-
-- Reload is keyed on the file's own change stamp
-  (mtime_ns + size): an operation re-reads only when the
-  file actually changed since this process last loaded it.
-  Writes are temp-file-plus-rename, so another process's
-  write always moves the stamp — the freshness the
-  reload-every-operation form bought is kept, at a stat's
-  price instead of a full parse's.
-- Terminal pings (acked, void) are pruned at save time
-  once past TERMINAL_RETENTION_DAYS: the file stops
-  growing with history, so the parse that a stamp change
-  does trigger stays bounded by the working set.
-- A cross-process file lock (flock on outbox.lock,
-  beside the data file) is held across each operation's
-  whole reload->mutate->save window: the stamp keying
-  alone cannot stop two processes that loaded the same
-  base from interleaving saves last-rename-wins and
-  silently dropping one write.
-"""
+"""The outbox: durable pings to the main thread (spec Step 4). A ping is written to state/outbox.json (temp-file-plus-rename) before any wake is attempted. One pending ping per job: a job that falls due again coalesces into its pending ping. Reading or listing never acknowledges; ack is explicit and separate. A pending ping re-surfaces in the wake set once per ack-timeout window, tracked by last_woken_at.
+The file is a working set, not the history: the ledger holds the ping event sequence at its own retention. Three mechanisms keep the working set cheap to stand behind (the health-wedge cure: at 4,119 pings the file cost 0.3 to 0.6s to re-parse on every operation, every operation took the one lock to do it, and the health surface's own depth() call queued behind the convoy until supervision read a live, dispatching server as dead).
+Reload is keyed on the file's own change stamp (mtime_ns + size): an operation re-reads only when the file actually changed since this process last loaded it. Writes are temp-file-plus-rename, so another process's write always moves the stamp: the freshness the reload-every-operation form bought is kept, at a stat's price instead of a full parse's. Terminal pings (acked, void) are pruned at save time once past TERMINAL_RETENTION_DAYS: the file stops growing with history, so the parse that a stamp change does trigger stays bounded by the working set.
+A cross-process file lock (flock on outbox.lock, beside the data file) is held across each operation's whole reload, mutate, save window: the stamp keying alone cannot stop two processes that loaded the same base from interleaving saves last-rename-wins and silently dropping one write."""
 import contextlib
 import fcntl
 import os
@@ -46,10 +14,7 @@ from .stateio import StateError, read_json, write_json
 
 UTC = timezone.utc
 PING_KINDS = ("agent-due", "escalation", "report")
-# The working-set horizon for terminal pings: far past any
-# live wake/ack flow (ack windows are minutes), far short of
-# the ledger's 90-day event retention, which is where the
-# history of a pruned ping remains readable.
+# The working-set horizon for terminal pings: far past any live wake/ack flow (ack windows are minutes), far short of the ledger's 90-day event retention, which is where the history of a pruned ping remains readable.
 TERMINAL_RETENTION_DAYS = 7
 
 
@@ -67,16 +32,8 @@ class Outbox:
 
     @contextlib.contextmanager
     def _file_lock(self):
-        # Cross-process mutual exclusion for the
-        # reload->mutate->save window: flock on a dedicated
-        # lock file beside the data file (never the data
-        # file itself — saves replace it by rename, which
-        # would drop the lock). Re-entrant per instance via
-        # the depth counter: ack() calls get() inside its
-        # own locked section, and the nested call shares the
-        # outer acquisition instead of re-acquiring. The
-        # depth counter is only ever touched under
-        # self._lock, so it needs no guard of its own.
+        # Cross-process mutual exclusion for the reload, mutate, save window: flock on a dedicated lock file beside the data file (never the data file itself: saves replace it by rename, which would drop the lock).
+        # Re-entrant per instance via the depth counter: ack() calls get() inside its own locked section, and the nested call shares the outer acquisition instead of re-acquiring. The depth counter is only ever touched under self._lock, so it needs no guard of its own.
         if self._file_lock_depth:
             self._file_lock_depth += 1
             try:
@@ -104,15 +61,8 @@ class Outbox:
         return (st.st_mtime_ns, st.st_size)
 
     def _reload(self):
-        # The file is the source of truth, shared across processes
-        # (the server, bin/sched, a drill planting a ping). Writes
-        # are temp-file-plus-rename, so a reload never tears, and
-        # another process's write always moves the file's stamp.
-        # Every public operation reloads first — but the reload
-        # re-reads only when the stamp moved; an unstamped cache
-        # would hide other processes' writes and let this
-        # process's next save silently resurrect an acked ping,
-        # which is what the stamp keying exists to prevent.
+        # The file is the source of truth, shared across processes (the server, bin/sched, a drill planting a ping). Writes are temp-file-plus-rename, so a reload never tears, and another process's write always moves the file's stamp.
+        # Every public operation reloads first, but the reload re-reads only when the stamp moved; an unstamped cache would hide other processes' writes and let this process's next save silently resurrect an acked ping, which is what the stamp keying exists to prevent.
         stamp = self._file_stamp()
         if stamp is not None and stamp == self._stamp:
             return

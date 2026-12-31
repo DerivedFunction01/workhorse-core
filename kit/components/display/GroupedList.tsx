@@ -1,28 +1,7 @@
-// GroupedList — the iOS form vocabulary of the kit sheet,
-// one home (kit gap K1, closed): the inset
-// grouped list and its rows — GroupLabel, Row, StatRow,
-// SwitchRow, RadioRow, NoticeRow, ActionRow. The four apps
-// composed this family locally, in four dialects, from kit
-// tokens; the forms here are the shipped consensus of those
-// dialects (the scheduler's two-line Row discipline, the
-// attention app's checkmark RadioRow, the runner's divider
-// rule), stated once as pure form-model: labels, values,
-// and states arrive as data, and the rows carry no per-app
-// knowledge. Interactive controls inside the rows are the
-// kit's own primitives (Toggle here; Button, SegmentedControl
-// ride as row content).
-//
-// Row discipline (the owner's row ruling, from
-// the lease-row and label-fix cures): the label gets its
-// own line and flexes across the full row width; nothing
-// that must stay whole ever competes with it there. A
-// badge rides that line only through the badge slot —
-// flex-none, paid for first, it can never clip (the entity
-// form: the runner's lease rows, line 1 = title + badge,
-// line 2 = details). Trailing content (`end`) rides the
-// details line when a sub is present, right-aligned and
-// flex-none, so the details text truncates and the chip
-// never clips; with no sub it rides the label line.
+// GroupedList, the iOS form vocabulary of the kit sheet, one home (kit gap K1, closed): the inset grouped list and its rows: GroupLabel, Row, StatRow, SwitchRow, RadioRow, NoticeRow, ActionRow. The four apps composed this family locally, in four dialects, from kit tokens; the forms here are the shipped consensus of those dialects (the scheduler's two-line Row discipline, the attention app's checkmark RadioRow, the runner's divider rule), stated once as pure form-model: labels, values, and states arrive as data, and the rows carry no per-app knowledge. Interactive controls inside the rows are the kit's own primitives (Toggle here; Button and SegmentedControl ride as row content).
+// Row discipline (the owner's row ruling, from the lease-row and label-fix cures): the label gets its own line and flexes across the full row width; nothing that must stay whole ever competes with it there.
+// A badge rides that line only through the badge slot: flex-none, paid for first, it can never clip (the entity form: the runner's lease rows, line 1 = title + badge, line 2 = details).
+// Trailing content (`end`) rides the details line when a sub is present, right-aligned and flex-none, so the details text truncates and the chip never clips; with no sub it rides the label line.
 import { type CSSProperties, type ReactNode } from "react";
 import { Toggle } from "../controls/Toggle";
 
@@ -239,11 +218,7 @@ export type SwitchRowProps = {
   disabled?: boolean;
 };
 
-/** SwitchRow — a labelled row whose control is the kit
- *  Toggle. The row carries the visible label; the Toggle's
- *  own label span is visually hidden (it stays in the
- *  accessibility tree as the switch's name) — the
- *  composition every app hand-rolled, internalized here. */
+/** SwitchRow, a labelled row whose control is the kit Toggle. The row carries the visible label; the Toggle's own label span is visually hidden (it stays in the accessibility tree as the switch's name): the composition every app hand-rolled, internalized here. */
 export function SwitchRow({ label, sub, checked, onChange, disabled }: SwitchRowProps) {
   return (
     <div className="flex min-h-[47px] w-full flex-nowrap items-center gap-3 px-3.5 py-[11px]">
@@ -283,11 +258,7 @@ export type RadioRowProps = {
   onSelect: () => void;
 };
 
-/** RadioRow (kit sheet: "RadioRow (checkmark)") — one
- *  option of a single-choice group: label + sub-line, an
- *  accent checkmark when selected. The consumer wraps the
- *  group in role="radiogroup". For a standalone round
- *  radio control outside a row, see Radio in Checkbox.tsx. */
+/** RadioRow (kit sheet: "RadioRow (checkmark)"), one option of a single-choice group: label + sub-line, an accent checkmark when selected. The consumer wraps the group in role="radiogroup". For a standalone round radio control outside a row, see Radio in Checkbox.tsx. */
 export function RadioRow({ label, sub, selected, onSelect }: RadioRowProps) {
   return (
     <button

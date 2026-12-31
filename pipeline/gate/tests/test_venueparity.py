@@ -1,7 +1,5 @@
-"""The venue-parity diff scanner: a change touching a
-registered venue surface file without the parity
-register in the same change fails, naming the surface
-files; every other change shape is clean."""
+"""The venue-parity diff scanner: a change touching a registered venue surface file without the parity register in the same change fails, naming the surface files.
+Every other change shape is clean."""
 
 import json
 import subprocess

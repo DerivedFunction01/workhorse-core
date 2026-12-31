@@ -1,55 +1,7 @@
-"""Dataset derivations over repo files (peek-highlight-
-and-datasets plan, step 2): classification, schema,
-paged rows, and on-demand column stats for the file
-kinds a table view can open.
-
-The contracts mirror the reference dataset viewer in
-another-project: reads are bounded twice over (LIMIT + 1
-paging with `has_more`, never a COUNT, plus a
-serialized-byte cap per page); sort and filter columns
-are validated against the described schema before they
-reach SQL, and a refusal names the column or operator;
-every failure is a DatasetError with a render-safe
-message (house label discipline — no raw engine text),
-so a broken dataset degrades its own view only.
-
-DuckDB is the repo's one ruled-in dependency (see
-requirements.txt). It is imported lazily, inside
-functions, so this module — and anything importing it —
-loads where DuckDB is absent: available() reports False
-and every derivation raises DatasetError. Per-call
-connections, read-only in effect: file reads go through
-DuckDB's reader functions, native DuckDB files are
-ATTACHed READ_ONLY, and nothing here issues a write.
-
-One environment-driven fallback: the sqlite kind is
-read through DuckDB's sqlite_scan when its scanner
-extension is usable. Where that extension cannot load
-(no cached copy and no route to fetch one), the sqlite
-kind alone is served by the stdlib sqlite3 reader —
-same validation, same paging — with column types taken
-from the file's declared schema and COUNT(DISTINCT)
-standing in for the approximate distinct count. The
-SQL console has no such fallback (its dialect is
-DuckDB's) and reports itself unavailable there.
-
-JSON-safe value mapping, applied per cell by
-dataset_rows, dataset_stats' callers, and the console:
-  None             -> None
-  bool / int       -> unchanged
-  float            -> unchanged, except NaN and the
-                      infinities, which become strings
-                      ("nan", "inf", "-inf")
-  str              -> unchanged
-  date / time /
-  datetime         -> ISO 8601 strings
-  Decimal          -> str (exact; never float-rounded)
-  bytes / bytearray
-  / memoryview     -> None (the column stays present)
-  list / tuple     -> list of mapped values
-  dict             -> {str key: mapped value}
-  anything else    -> str(value) (UUIDs, intervals, ...)
-"""
+"""Dataset derivations over repo files (peek-highlight-and-datasets plan, step 2): classification, schema, paged rows, and on-demand column stats for the file kinds a table view can open. The contracts mirror the reference dataset viewer in another-project: reads are bounded twice over (LIMIT + 1 paging with `has_more`, never a COUNT, plus a serialized-byte cap per page); sort and filter columns are validated against the described schema before they reach SQL, and a refusal names the column or operator; every failure is a DatasetError with a render-safe message (house label discipline, no raw engine text), so a broken dataset degrades its own view only.
+DuckDB is the repo's one ruled-in dependency (see requirements.txt). It is imported lazily, inside functions, so this module, and anything importing it, loads where DuckDB is absent: available() reports False and every derivation raises DatasetError. Per-call connections, read-only in effect: file reads go through DuckDB's reader functions, native DuckDB files are ATTACHed READ_ONLY, and nothing here issues a write.
+One environment-driven fallback: the sqlite kind is read through DuckDB's sqlite_scan when its scanner extension is usable. Where that extension cannot load (no cached copy and no route to fetch one), the sqlite kind alone is served by the stdlib sqlite3 reader, same validation, same paging, with column types taken from the file's declared schema and COUNT(DISTINCT) standing in for the approximate distinct count. The SQL console has no such fallback (its dialect is DuckDB's) and reports itself unavailable there.
+JSON-safe value mapping, applied per cell by dataset_rows, dataset_stats' callers, and the console: None -> None; bool / int unchanged; float unchanged, except NaN and the infinities, which become strings ("nan", "inf", "-inf"); str unchanged; date / time / datetime -> ISO 8601 strings; Decimal -> str (exact; never float-rounded); bytes / bytearray / memoryview -> None (the column stays present); list / tuple -> list of mapped values; dict -> {str key: mapped value}; anything else -> str(value) (UUIDs, intervals, ...)."""
 
 import json
 import math
@@ -118,11 +70,8 @@ def _require_duckdb():
 
 
 def _resolve(root, rel_raw):
-    """(target, rel, kind) for a dataset file in a repo.
-    Path escapes raise lib/files' FileError_, exactly as
-    the peek raises them; a secret-shaped path is
-    refused before any read (defense in depth — the
-    routes refuse it too)."""
+    """(target, rel, kind) for a dataset file in a repo. Path escapes raise lib/files' FileError_, exactly as the peek raises them;
+    a secret-shaped path is refused before any read (defense in depth, the routes refuse it too)."""
     target, rel = resolve_in_repo(root, rel_raw)
     if is_secret(rel):
         raise DatasetError(
@@ -151,10 +100,8 @@ def _connect():
 
 
 def _execute(conn, sql, params=(), timeout_s=QUERY_TIMEOUT_S):
-    """Run one statement, interrupting it past its time
-    budget (the reference session seam: DuckDB has no
-    statement timeout, so the interrupt is scheduled
-    from a timer thread and cancelled on every path)."""
+    """Run one statement, interrupting it past its time budget (the reference session seam: DuckDB has no statement timeout,
+    so the interrupt is scheduled from a timer thread and cancelled on every path)."""
     timer = threading.Timer(timeout_s, conn.interrupt)
     timer.start()
     try:
@@ -172,10 +119,8 @@ def _execute(conn, sql, params=(), timeout_s=QUERY_TIMEOUT_S):
 
 
 def _relation(kind: str, target: Path, table: str | None) -> str:
-    """The reader relation for one file (and, for the
-    sqlite kind, one chosen table). Paths in the SQL are
-    this module's own resolved targets, never client
-    input."""
+    """The reader relation for one file (and, for the sqlite kind, one chosen table).
+    Paths in the SQL are this module's own resolved targets, never client input."""
     path = _quote_literal(str(target))
     if kind == "parquet":
         return f"read_parquet({path})"
@@ -245,11 +190,8 @@ def _sqlite_declared_columns(target: Path, table: str) -> list:
 
 
 def _tables(conn, target: Path, kind: str) -> list:
-    """[{name, relation, schema, table}] for every table
-    a dataset file exposes. Single-relation kinds expose
-    one table named "data"; database kinds expose one
-    per real table (a native file's display name is
-    schema-qualified only when a bare name collides)."""
+    """[{name, relation, schema, table}] for every table a dataset file exposes. Single-relation kinds expose one table named "data";
+    database kinds expose one per real table (a native file's display name is schema-qualified only when a bare name collides)."""
     if kind in ("parquet", "csv", "tsv", "jsonl"):
         return [{"name": SINGLE_TABLE,
                  "relation": _relation(kind, target, None),
@@ -310,11 +252,8 @@ def _sqlite_engine(conn, target: Path, tables: list) -> str:
 
 
 def _open(root, rel_raw, *, table=None):
-    """(conn | None, info): resolve a dataset file and
-    its chosen table, with the table's columns described
-    (schema before everything). info["engine"] is
-    'duckdb', or 'sqlite3' for the sqlite fallback;
-    conn is None exactly in the fallback case."""
+    """(conn | None, info): resolve a dataset file and its chosen table, with the table's columns described (schema before everything).
+    info["engine"] is 'duckdb', or 'sqlite3' for the sqlite fallback; conn is None exactly in the fallback case."""
     target, rel, kind = _resolve(root, rel_raw)
     _require_duckdb()
     conn = _connect()
@@ -434,10 +373,8 @@ def _filter_clauses(filters, columns, params) -> list:
 
 
 def _render_page(raw_rows, limit):
-    """Render up to `limit` raw rows JSON-safe under the
-    page byte cap. Returns (rows, has_more): has_more is
-    honest — an unconsumed fetched row or a row dropped
-    by the cap both mean more remain."""
+    """Render up to `limit` raw rows JSON-safe under the page byte cap. Returns (rows, has_more): has_more is honest,
+    an unconsumed fetched row or a row dropped by the cap both mean more remain."""
     rows = []
     payload = 0
     overflow = len(raw_rows) > limit
@@ -507,10 +444,8 @@ def dataset_rows(root, rel_raw, *, table=None,
 
 
 def _sqlite_rows(info, where, order, params, limit, offset):
-    """The fallback engine's page: the same validated
-    clauses over the stdlib reader. ILIKE has no sqlite
-    spelling; LIKE is case-insensitive for ASCII, which
-    is the fallback's one documented divergence."""
+    """The fallback engine's page: the same validated clauses over the stdlib reader. ILIKE has no sqlite spelling;
+    LIKE is case-insensitive for ASCII, which is the fallback's one documented divergence."""
     where = where.replace("ILIKE", "LIKE")
     uri = info["target"].as_uri() + "?mode=ro"
     try:
@@ -531,11 +466,8 @@ def _sqlite_rows(info, where, order, params, limit, offset):
 # Stats
 
 def dataset_stats(root, rel_raw, *, table=None) -> dict:
-    """{"approx_rows", "columns": [{"name", "null_count",
-    "approx_distinct"}]} — computed on demand, never on
-    open. A column whose aggregate the engine refuses
-    (an exotic type) reports None rather than failing
-    the whole answer."""
+    """{"approx_rows", "columns": [{"name", "null_count", "approx_distinct"}]}, computed on demand, never on open.
+    A column whose aggregate the engine refuses (an exotic type) reports None rather than failing the whole answer."""
     conn, info = _open(root, rel_raw, table=table)
     try:
         if info["engine"] == "sqlite3":

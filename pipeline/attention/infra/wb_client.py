@@ -1,15 +1,5 @@
-"""The workbench surface client: read-time pulls, plus
-the one actuation the supervision plan assigns the
-tick — the drain pass (Step 4), a POST that hands the
-workbench this tick's program declarations and lets
-its own detector run (the minting and archiving happen
-workbench-side, through the writer path; this client
-still stores nothing itself).
-
-The workbench stays the source for todo and plan state.
-A failure raises WbUnavailable with a plain-language
-reason.
-"""
+"""The workbench surface client: read-time pulls, plus the one actuation the supervision plan assigns the tick, the drain pass (Step 4), a POST that hands the workbench this tick's program declarations and lets its own detector run (the minting and archiving happen workbench-side, through the writer path; this client still stores nothing itself).
+The workbench stays the source for todo and plan state. A failure raises WbUnavailable with a plain-language reason."""
 
 from __future__ import annotations
 

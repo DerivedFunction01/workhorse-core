@@ -99,10 +99,9 @@ def _home_surface(root, homes):
 
 
 def scan(root, homes=(), exceptions=()):
-    """(rows, failures, scanned) over tracked production
-    Python: any environment access outside a declared
-    home (an exact path in homes) or an exception glob
-    is a failure."""
+    """(rows, failures, scanned) over tracked production Python:
+    any environment access outside a declared home (an exact
+    path in homes) or an exception glob is a failure."""
     root = Path(root)
     home_set = set(homes)
     rows = _home_surface(root, homes)

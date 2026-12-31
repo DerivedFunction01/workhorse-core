@@ -32,12 +32,9 @@ def unmute_type(state: dict, handle: str, payload: dict) -> dict:
 
 
 def mute_type(state: dict, handle: str, payload: dict) -> dict:
-    """The handler-page mute (AC-8): the mirror of
-    unmute_type. Until now muting a type rode only an
-    item's mute_type triage; the handler page's toggle had
-    no route. Muting the type adds the pair and mutes the
-    handler's open items of that kind, exactly as the
-    item-level mute leaves them."""
+    """The handler-page mute (AC-8): the mirror of unmute_type. Until now muting a type rode only an
+    item's mute_type triage; the handler page's toggle had no route. Muting the type adds the pair
+    and mutes the handler's open items of that kind, exactly as the item-level mute leaves them."""
     kind = payload.get("kind")
     if not kind:
         raise Validation(
@@ -65,20 +62,8 @@ def _window_time_ok(text) -> bool:
 
 
 def set_digest_prefs(state: dict, payload: dict) -> dict:
-    """The digest switches' write (AC-8): window enablement
-    and the include flags, stored on state so every client
-    reads the same digest the owner configured. Windows
-    are keyed by their served time; an unlisted time keeps
-    its default (enabled).
-
-    The owner may also set the window TIMES themselves
-    (window_times, 1-6 HH:MM wall times) with the timezone
-    they are wall times in (window_tz, an IANA name) —
-    the hardcoded-time cure: the times stop being a
-    settings constant read in the server's frame and
-    become the owner's, read in the owner's timezone.
-    Setting the times prunes the enablement map to the
-    new list (a renamed window starts enabled)."""
+    """The digest switches' write (AC-8): window enablement and the include flags, stored on state so every client reads the same digest the owner configured. Windows are keyed by their served time; an unlisted time keeps its default (enabled).
+    The owner may also set the window TIMES themselves (window_times, 1-6 HH:MM wall times) with the timezone they are wall times in (window_tz, an IANA name), the hardcoded-time cure: the times stop being a settings constant read in the server's frame and become the owner's, read in the owner's timezone. Setting the times prunes the enablement map to the new list (a renamed window starts enabled)."""
     prefs = state.setdefault("digest_prefs", {"windows": {}, "include": {}})
     errors: list = []
     if "window_times" in payload or "window_tz" in payload:
@@ -212,11 +197,9 @@ def _hhmm(value, field: str, errors: list):
 
 
 def set_presence_window(state: dict, payload: dict) -> dict:
-    """The schedule write (the Settings editor's save):
-    the away windows list, validated and stored sorted.
-    The record's zone is deployment instance data and
-    is not the write's to change — a stored zone rides
-    through untouched. Returns the record to store."""
+    """The schedule write (the Settings editor's save): the away windows list, validated
+    and stored sorted. The record's zone is deployment instance data and is not the
+    write's to change, a stored zone rides through untouched. Returns the record to store."""
     errors: list = []
     raw = payload.get("windows")
     windows: list = []

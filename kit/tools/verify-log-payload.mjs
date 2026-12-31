@@ -1,15 +1,5 @@
-// verify-log-payload — deterministic pins for
-// lib/log-payload, the LogRow clamp predicate. Fixture
-// strings only: no DOM, no clock, no live data. Run with
-// bun (the kit's TS lib imports directly):
-//
-//   bun tools/verify-log-payload.mjs
-//
-// Exit 0 iff every pin holds. The pins fix the contract
-// LogRow renders by: the clamp is a strict prefix of the
-// payload, cut at the line budget first and the char
-// budget second; a payload equal to its clamp does not
-// overflow.
+// verify-log-payload: deterministic pins for lib/log-payload, the LogRow clamp predicate. Fixture strings only: no DOM, no clock, no live data. Run with bun (the kit's TS lib imports directly): bun tools/verify-log-payload.mjs
+// Exit 0 iff every pin holds. The pins fix the contract LogRow renders by: the clamp is a strict prefix of the payload, cut at the line budget first and the char budget second; a payload equal to its clamp does not overflow.
 
 import { parseOnly, USAGE_EXIT } from "../../tools/argv.mjs";
 import {
@@ -19,11 +9,7 @@ import {
   logPayloadOverflows,
 } from "../lib/log-payload.ts";
 
-// The unified argv guard (tools/argv.mjs): this tool
-// takes no arguments — any argument is a usage refusal
-// (exit 2) and --help prints the generated help, so an
-// invocation can never fall through to the full job on
-// a stray or mistyped flag.
+// The unified argv guard (tools/argv.mjs): this tool takes no arguments; any argument is a usage refusal (exit 2) and --help prints the generated help, so an invocation can never fall through to the full job on a stray or mistyped flag.
 const _argvOutcome = parseOnly({ name: "verify-log-payload" }, process.argv.slice(2));
 if (!_argvOutcome.ok) {
   console.error(_argvOutcome.error);

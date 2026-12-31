@@ -80,10 +80,8 @@ import sys
 import time
 from pathlib import Path
 
-# Process start, for the serve boot record's startup
-# latency (server/bootrecord.py): this module is the
-# serve process's entry, so its load is the closest
-# in-process stamp to the process's own start.
+# Process start, for the serve boot record's startup latency (server/bootrecord.py): this module is the
+# serve process's entry, so its load is the closest in-process stamp to the process's own start.
 _PROCESS_MONOTONIC = time.monotonic()
 
 REPO_ROOT = Path(__file__).resolve().parent
@@ -94,10 +92,8 @@ for _root in (str(REPO_ROOT), str(PIPELINE)):
 
 
 def _load(name, path):
-    """Load one file as a module under a private name,
-    registered in sys.modules before it executes (its own
-    sibling imports resolve against the registration),
-    whatever its own bootstrap does with sys.path."""
+    """Load one file as a module under a private name, registered in sys.modules before it executes
+    (its own sibling imports resolve against the registration), whatever its own bootstrap does with sys.path."""
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None:  # an extensionless entry point (sched, wb)
         from importlib.machinery import SourceFileLoader
@@ -181,21 +177,12 @@ def cmd_venue(name, argv):
 
 
 # ----------------------------------------------------------------
-# Serve — three processes by coupling: scheduling in
-# `serve`, the workbench alone in `serve-workbench`
-# (the folded attention surface's home), the lease
-# panel alone in `serve-venue`
+# Serve: three processes by coupling: scheduling in `serve`, the workbench alone in `serve-workbench` (the folded attention surface's home), the lease panel alone in `serve-venue`
 # ----------------------------------------------------------------
 
 def _load_workrecord_server():
-    """The work-record server package under a private
-    alias: the top-level name `server` belongs to the
-    scheduling server in the coupled process (its catalog
-    module imports it absolutely), and the work-record
-    package's own modules import relatively plus `lib` —
-    the alias load runs its __init__ path seams exactly
-    as its own process would. One loading mechanism for
-    both serve forms."""
+    """The work-record server package under a private alias: the top-level name `server` belongs to the scheduling server in the coupled process (its catalog module imports it absolutely), and the work-record package's own modules import relatively plus `lib`.
+    The alias load runs its __init__ path seams exactly as its own process would. One loading mechanism for both serve forms."""
     root = PIPELINE / "workrecord"
     spec = importlib.util.spec_from_file_location(
         "workrecord_server", root / "server" / "__init__.py",
@@ -207,19 +194,14 @@ def _load_workrecord_server():
 
 
 def _load_venue_ui():
-    """The venue panel module by location, its stackdump
-    sibling pre-loaded under its own name (the module's
-    one absolute sibling import)."""
+    """The venue panel module by location, its stackdump sibling pre-loaded under its own name (the module's one absolute sibling import)."""
     ui = PIPELINE / "venue" / "ui"
     _load("stackdump", ui / "stackdump.py")
     return _load("venue_ui_server", ui / "server.py")
 
 
 def _open_boot_record(values):
-    """Open this serve's durable boot record
-    (server/bootrecord.py). Observability must never
-    down the serve it observes: any failure prints and
-    returns None, and the serve proceeds unrecorded."""
+    """Open this serve's durable boot record (server/bootrecord.py). Observability must never down the serve it observes: any failure prints and returns None, and the serve proceeds unrecorded."""
     try:
         from server import bootrecord
         return bootrecord.open_boot(
@@ -314,25 +296,9 @@ def cmd_serve(argv):
 
 
 def cmd_serve_workbench(argv):
-    """The workbench's own serving process (owner ruling:
-    process boundaries follow coupling). Its
-    feeds assembly saturation must not be able to starve
-    the coupled surfaces' health, so this surface serves
-    alone, under its own unit and its own health verdict:
-    the work-record server's own standalone entry — the
-    same mount its package's run.py runs — with the
-    pinned startup discipline intact (the mount primes
-    the feeds document cache and starts its warm-up on
-    its own thread inside build_mount; the bind follows
-    on this thread, so warm-up can never park it). Its
-    config is its own seam (WB_VIEWER_* env > its
-    config.json > defaults); no scheduler config and no
-    engine lock is consulted here, and nothing in this
-    process loads the coupled surfaces' mounts. The
-    folded attention surface is this process's own:
-    its endpoint and its measure/digest workers ride
-    the workbench mount over the attention store at
-    its config seam (attention_store_path)."""
+    """The workbench's own serving process (owner ruling: process boundaries follow coupling). Its feeds assembly saturation must not be able to starve the coupled surfaces' health, so this surface serves alone, under its own unit and its own health verdict: the work-record server's own standalone entry, the same mount its package's run.py runs, with the pinned startup discipline intact (the mount primes the feeds document cache and starts its warm-up on its own thread inside build_mount; the bind follows on this thread, so warm-up can never park it).
+    Its config is its own seam (WB_VIEWER_* env > its config.json > defaults); no scheduler config and no engine lock is consulted here, and nothing in this process loads the coupled surfaces' mounts.
+    The folded attention surface is this process's own: its endpoint and its measure/digest workers ride the workbench mount over the attention store at its config seam (attention_store_path)."""
     if argv:
         print("run.py serve-workbench: takes no arguments "
               "(the surface's config is its own WB_VIEWER_* "
@@ -344,23 +310,8 @@ def cmd_serve_workbench(argv):
 
 
 def cmd_serve_venue(argv):
-    """The lease panel's own serving process (owner
-    ruling: process boundaries follow coupling,
-    extended to the venue). Its state reads
-    shell out synchronously to the lease core — a hung
-    call pins its request thread — and the panel faces
-    the heaviest polling of the surfaces, so this surface
-    serves alone, under its own unit and its own health
-    verdict: the venue UI server's own standalone entry —
-    the same main its module's __main__ runs — with its
-    hardened serving intact (state reads
-    stale-while-recompute under a read-scoped timeout,
-    handler threads bounded; both are the panel module's
-    own seams). Its config is its own seam (ui/config.json
-    plus VENUE_LEASE_UI_* env); no scheduler config, no
-    engine lock, and no attention binding is consulted
-    here, and nothing in this process loads the coupled
-    surfaces' mounts."""
+    """The lease panel's own serving process (owner ruling: process boundaries follow coupling, extended to the venue). Its state reads shell out synchronously to the lease core, a hung call pins its request thread, and the panel faces the heaviest polling of the surfaces, so this surface serves alone, under its own unit and its own health verdict: the venue UI server's own standalone entry, the same main its module's __main__ runs, with its hardened serving intact (state reads stale-while-recompute under a read-scoped timeout, handler threads bounded; both are the panel module's own seams).
+    Its config is its own seam (ui/config.json plus VENUE_LEASE_UI_* env); no scheduler config, no engine lock, and no attention binding is consulted here, and nothing in this process loads the coupled surfaces' mounts."""
     if argv:
         print("run.py serve-venue: takes no arguments "
               "(the surface's config is its own "

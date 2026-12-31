@@ -1,7 +1,6 @@
-"""Foreign-census leg: a denylist literal standing
-in a commit message or in untracked state errors;
-clean surfaces pass; state homes are out of the
-untracked census's scope."""
+"""Foreign-census leg: a denylist literal standing in a commit message
+or in untracked state errors; clean surfaces pass.
+State homes are out of the untracked census's scope."""
 import os
 import sys
 import unittest

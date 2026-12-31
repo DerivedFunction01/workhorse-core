@@ -1,103 +1,7 @@
-"""wb doctor: read-only consistency checks over every
-project the sweep registers.
-
-The doctor derives everything from the same lib functions
-the server feeds use — the bundle/todo parser
-(lib/plans/bundles.py), the plan parser
-(lib/plans/parser.py): its status vocabulary, its step
-and header-field extraction, and its step-block reader;
-the registry validator suite (lib/validators.py), and
-the Board feed's approval-coverage derivation
-(lib/derived/staleness.py). It holds no second
-implementation of any of them.
-
-A finding is a dict {project, check, subject, detail}; its
-identity is the (project, check, subject) triple. The
-doctor never mutates project data: its only writes are its
-own run state (state/doctor-findings.json, resolved through
-the server config seam by the CLI) and, when the finding
-set changes under --post, one digest message through
-dispatch/messages — the one message path.
-
-Check families:
-  plan-closeout        a plan file's declared Status
-                       contradicts its filing (the bundles
-                       module's closeout derivation)
-  plan-status          a plan file with no Status header,
-                       or a declared value outside the
-                       recognized vocabulary
-  plan-missing-child   a declared subplan path that does
-                       not resolve to a file
-  plan-done-not-closed a bundle whose todos are all done
-                       while its plan still declares an
-                       active status in the active tree
-  plan-estimate        a plan file's estimate discipline
-                       (the plan grammar's estimate rules):
-                       a step with no estimate (no est= in
-                       its step block and no closing est:
-                       line), an estimate past the overrun
-                       threshold (thirty minutes) with no
-                       justification, or a justification
-                       naming no long-duration class from
-                       the closed set
-  todo-frontmatter     a todo file the bundles parser
-                       flags invalid
-  todo-missing-plan    a todo needs no plan reference; a
-                       reference counts as resolved when
-                       the named plan exists in the active
-                       tree or under finished/ — the
-                       finding fires only when the named
-                       plan exists in neither
-  todo-duplicate-id    one todo id living in more than one
-                       bundle of a project
-  todo-progress-unarmed
-                       a doing todo carrying planned
-                       work (a plan reference or a plan
-                       step) with no progress schedule
-                       armed — long work running
-                       unwatched
-  todo-progress-orphan an armed todo whose status is
-                       terminal (done) or whose bundle is
-                       archived — the writer disarms on
-                       the terminal move, so the armed
-                       state outlived the work
-  todo-progress-entry-lingering
-                       a wb-progress scheduler entry
-                       still standing — the rendering
-                       is retired (Step 6) and the
-                       tick's armed rows are the check
-                       now, so any entry is drift (the
-                       check skips when this machine
-                       has no scheduler registry)
-  registry-validator   the validate_project suite's
-                       findings, unchanged
-  approval-coverage    an approved entry whose current
-                       state the approval no longer covers
-  entry-archive-mismatch
-                       an entry whose archived flag and
-                       folder location disagree, where the
-                       validator suite did not already
-                       report that entry
-
-Plan-file scope: plan-status, plan-closeout, and
-plan-estimate govern PLAN FILES only — see
-_is_plan_file for the classification, limb by limb.
-Run records, report-genre documents that declare no
-Status, and determination / living-reference documents
-are out of scope for those checks; every other check
-is unaffected.
-
-Informational posture: a project whose manifest declares
-`registration: as-is` registered its plan corpus as
-found (pre-standard, no backfill). Its plan-status
-findings are computed and then discarded — they never
-enter the finding set the printer, the run-state diff,
-or the digest consumes. plan-estimate is downgraded the
-same way: a pre-amendment corpus is flagged by the
-computation, not failed by it. plan-closeout is NOT
-downgraded: a filing contradiction is a contradiction
-in any posture.
-"""
+"""wb doctor: read-only consistency checks over every project the sweep registers. The doctor derives everything from the same lib functions the server feeds use: the bundle/todo parser (lib/plans/bundles.py), the plan parser (lib/plans/parser.py: its status vocabulary, its step and header-field extraction, and its step-block reader), the registry validator suite (lib/validators.py), and the Board feed's approval-coverage derivation (lib/derived/staleness.py). It holds no second implementation of any of them. A finding is a dict {project, check, subject, detail}; its identity is the (project, check, subject) triple. The doctor never mutates project data: its only writes are its own run state (state/doctor-findings.json, resolved through the server config seam by the CLI) and, when the finding set changes under --post, one digest message through dispatch/messages, the one message path.
+Check families: plan-closeout (a plan file's declared Status contradicts its filing, the bundles module's closeout derivation); plan-status (a plan file with no Status header, or a declared value outside the recognized vocabulary); plan-missing-child (a declared subplan path that does not resolve to a file); plan-done-not-closed (a bundle whose todos are all done while its plan still declares an active status in the active tree); plan-estimate (a plan file's estimate discipline, the plan grammar's estimate rules: a step with no estimate, no est= in its step block and no closing est: line; an estimate past the overrun threshold, thirty minutes, with no justification; or a justification naming no long-duration class from the closed set); todo-frontmatter (a todo file the bundles parser flags invalid); todo-missing-plan (a todo needs no plan reference; a reference counts as resolved when the named plan exists in the active tree or under finished/, and the finding fires only when the named plan exists in neither); todo-duplicate-id (one todo id living in more than one bundle of a project); todo-progress-unarmed (a doing todo carrying planned work, a plan reference or a plan step, with no progress schedule armed: long work running unwatched); todo-progress-orphan (an armed todo whose status is terminal (done) or whose bundle is archived: the writer disarms on the terminal move, so the armed state outlived the work); todo-progress-entry-lingering (a wb-progress scheduler entry still standing: the rendering is retired (Step 6) and the tick's armed rows are the check now, so any entry is drift; the check skips when this machine has no scheduler registry); registry-validator (the validate_project suite's findings, unchanged); approval-coverage (an approved entry whose current state the approval no longer covers); entry-archive-mismatch (an entry whose archived flag and folder location disagree, where the validator suite did not already report that entry).
+Plan-file scope: plan-status, plan-closeout, and plan-estimate govern PLAN FILES only, see _is_plan_file for the classification, limb by limb. Run records, report-genre documents that declare no Status, and determination / living-reference documents are out of scope for those checks; every other check is unaffected.
+Informational posture: a project whose manifest declares `registration: as-is` registered its plan corpus as found (pre-standard, no backfill). Its plan-status findings are computed and then discarded: they never enter the finding set the printer, the run-state diff, or the digest consumes. plan-estimate is downgraded the same way: a pre-amendment corpus is flagged by the computation, not failed by it. plan-closeout is NOT downgraded: a filing contradiction is a contradiction in any posture."""
 
 import json
 import re
@@ -147,20 +51,8 @@ def finding_key(finding):
 # ----------------------------------------------------------------
 
 def _plan_ref_exists(root, plans_dir, ref, todo_rel=None) -> bool:
-    """A todo's plan reference resolves the way it is
-    written in the corpus: project-root-relative
-    (`.plans/<file>`), plans-dir-relative, or
-    bundle-relative — a bundle todo naming its own
-    bundle's plan by bare filename (`plan: plan.md`)
-    resolves against the bundle home, the directory
-    holding the todo's `todos/` folder, in the active
-    tree or under `finished/` alike (the todo's own
-    location already reflects a closeout move). A plan
-    that was closed out after the todo was written now
-    lives under `<plans_dir>/finished/` at the same
-    relative path — flat plans and whole bundles alike —
-    so that spelling resolves too. A reference naming a
-    plan in no form does not resolve."""
+    """A todo's plan reference resolves the way it is written in the corpus: project-root-relative (`.plans/<file>`), plans-dir-relative, or bundle-relative: a bundle todo naming its own bundle's plan by bare filename (`plan: plan.md`) resolves against the bundle home, the directory holding the todo's `todos/` folder, in the active tree or under `finished/` alike (the todo's own location already reflects a closeout move).
+    A plan that was closed out after the todo was written now lives under `<plans_dir>/finished/` at the same relative path, flat plans and whole bundles alike, so that spelling resolves too. A reference naming a plan in no form does not resolve."""
     candidates = [root / ref, plans_dir / ref]
     if todo_rel:
         parts = Path(todo_rel).parts
@@ -183,46 +75,21 @@ def _plan_ref_exists(root, plans_dir, ref, todo_rel=None) -> bool:
 # Plan-file scope for the filing checks
 # ----------------------------------------------------------------
 
-# Declared Status words that mark a determination /
-# living-reference document rather than a work plan: the
-# document records a decision state and stays in force
-# with its status and its place (the plan syntax
-# standard's Closeout exemption for documents that stay
-# in force), outside the work-state axis the filing
-# checks govern.
+# Declared Status words that mark a determination / living-reference document rather than a work plan: the
+# document records a decision state and stays in force with its status and its place (the plan syntax standard's
+# Closeout exemption for documents that stay in force), outside the work-state axis the filing checks govern.
 DETERMINATION_WORDS = ("determined", "determination")
 
-# Report-genre markers: hyphen-delimited tokens in the
-# file's slug, the corpus's own naming for its non-plan
-# documents (dossiers, sweeps, provenance and comparison
-# reports; design records match as a compound below).
+# Report-genre markers: hyphen-delimited tokens in the file's slug, the corpus's own naming for its non-plan
+# documents (dossiers, sweeps, provenance and comparison reports; design records match as a compound below).
 REPORT_MARKERS = ("dossier", "sweep", "provenance",
                   "comparison")
 
 
 def _is_plan_file(plan) -> bool:
-    """Whether a flat plans-corpus file is a PLAN FILE
-    for the filing checks (plan-status, plan-closeout).
-    A bundle's plan.md is a plan file by construction
-    and never comes through here. A flat file is NOT a
-    plan file when any limb holds:
-
-    - Run record: the name ends `.handoff.md`, or the
-      slug ends `-run-record`. Run records narrate a run
-      and declare its outcome in plan vocabulary (a
-      handoff declaring complete in the active tree is
-      finished work), which the filing rules misread.
-    - Determination / living reference: the declared
-      Status leads with `determined` or `determination`
-      — the document stays in force as the decision
-      record and keeps its status and its place.
-    - Report genre: the slug carries a report marker
-      (REPORT_MARKERS, or a `-design-record` compound)
-      AND the file declares no Status. A report that
-      declares no work state has not opted into plan
-      discipline; one that declares a Status is checked
-      like any plan.
-    """
+    """Whether a flat plans-corpus file is a PLAN FILE for the filing checks (plan-status, plan-closeout). A bundle's plan.md is a plan file by construction and never comes through here. A flat file is NOT a plan file when any limb holds:
+    Run record: the name ends `.handoff.md`, or the slug ends `-run-record` (run records narrate a run and declare its outcome in plan vocabulary, a handoff declaring complete in the active tree is finished work, which the filing rules misread). Determination / living reference: the declared Status leads with `determined` or `determination` (the document stays in force as the decision record and keeps its status and its place).
+    Report genre: the slug carries a report marker (REPORT_MARKERS, or a `-design-record` compound) AND the file declares no Status: a report that declares no work state has not opted into plan discipline; one that declares a Status is checked like any plan."""
     name = plan["path"].rsplit("/", 1)[-1]
     if name.endswith(".handoff.md"):
         return False
@@ -298,10 +165,8 @@ def plan_todo_findings(project) -> list:
                 if status_finding is not None \
                         and not status_informational:
                     out.append(status_finding)
-                # plan-estimate shares plan-status's
-                # informational posture: computed for
-                # every plan file, discarded for an
-                # as-is (pre-amendment) corpus.
+                # plan-estimate shares plan-status's informational posture: computed for every plan file,
+                # discarded for an as-is (pre-amendment) corpus.
                 if not status_informational:
                     out.extend(plan_estimate_findings(
                         slug, plan, plans_dir, _finding))
@@ -391,10 +256,8 @@ def plan_todo_findings(project) -> list:
 # ----------------------------------------------------------------
 
 def registry_findings(project) -> list:
-    """The registry check family for one swept project:
-    the validator suite unchanged, the Board feed's
-    approval-coverage derivation, and the archive
-    mismatch the suite leaves unreported."""
+    """The registry check family for one swept project: the validator suite unchanged, the Board feed's
+    approval-coverage derivation, and the archive mismatch the suite leaves unreported."""
     slug = project.slug
     manifest = project.manifest
     out = []
@@ -465,18 +328,8 @@ def registry_findings(project) -> list:
 # ----------------------------------------------------------------
 
 def progress_entry_findings(projects) -> list:
-    """Lingering scheduler entries, one way: a
-    wb-progress entry still stands in the registry.
-    The scheduler-entry rendering is retired
-    (supervision plan Step 6) — the attention tick's
-    armed rows are the check now — so any entry is
-    drift, whatever its todo's state. `wb progress
-    --sync-entries` is the remedy: it deletes every
-    wb-progress entry. Silent when this machine has
-    no scheduler registry: no registry, no drift. A
-    partial sweep cannot judge another project's
-    entries, so only swept projects' entries are
-    flagged."""
+    """Lingering scheduler entries, one way: a wb-progress entry still stands in the registry. The scheduler-entry rendering is retired (supervision plan Step 6), the attention tick's armed rows are the check now, so any entry is drift, whatever its todo's state. `wb progress --sync-entries` is the remedy: it deletes every wb-progress entry.
+    Silent when this machine has no scheduler registry: no registry, no drift. A partial sweep cannot judge another project's entries, so only swept projects' entries are flagged."""
     directory = progress_schedule_mod.jobs_dir()
     if directory is None:
         return []
@@ -532,11 +385,8 @@ def _key_str(key) -> str:
 
 
 def load_state(path):
-    """The previous run's finding records, keyed by the
-    JSON form of the finding identity:
-    {key: {project, check, subject, detail, first_seen}}.
-    None when no state file exists — the next --post run
-    is the baseline."""
+    """The previous run's finding records, keyed by the JSON form of the finding identity: {key: {project, check, subject, detail, first_seen}}.
+    None when no state file exists: the next --post run is the baseline."""
     path = Path(path)
     if not path.is_file():
         return None
@@ -555,11 +405,8 @@ def save_state(path, records) -> None:
 
 
 def diff_findings(prev_records, current, *, now):
-    """Diff the current finding list against the previous
-    run's records. Returns (new, resolved, merged,
-    baseline): `new` and `resolved` are finding-shaped
-    records; `merged` is the next state (surviving findings
-    keep their first-seen stamp, new ones take `now`)."""
+    """Diff the current finding list against the previous run's records. Returns (new, resolved, merged, baseline):
+    `new` and `resolved` are finding-shaped records; `merged` is the next state (surviving findings keep their first-seen stamp, new ones take `now`)."""
     current_by_key = {}
     for f in current:
         current_by_key[_key_str(finding_key(f))] = f
@@ -619,13 +466,8 @@ def format_digest(new, resolved, *, baseline,
 
 def run_post(projects, *, state_path, messages_db,
              harness_slug, findings=None, now=None) -> dict:
-    """One --post run: check, diff against the previous
-    state, post ONE digest through dispatch.messages when the
-    finding set changed (a first run always posts its
-    baseline), then rewrite the state file. The digest is
-    authored by the harness's own sender and lands born
-    sent, so the watcher outbox carries it like any other
-    workbench message."""
+    """One --post run: check, diff against the previous state, post ONE digest through dispatch.messages when the finding set changed (a first run always posts its baseline), then rewrite the state file.
+    The digest is authored by the harness's own sender and lands born sent, so the watcher outbox carries it like any other workbench message."""
     now = now or now_iso(timespec="seconds")
     current = findings if findings is not None \
         else run_checks(projects)
@@ -640,12 +482,9 @@ def run_post(projects, *, state_path, messages_db,
                              current_count=len(current))
         Path(messages_db).parent.mkdir(parents=True,
                                        exist_ok=True)
-        # The digest's author is the deployment's configured
-        # agent author (DISPATCH_AGENT_AUTHOR, resolved by
-        # the message store): with none configured the doctor
-        # does not post under an assumed name — it reports
-        # the refusal and the digest waits for a configured
-        # author, rather than defaulting to one.
+        # The digest's author is the deployment's configured agent author (DISPATCH_AGENT_AUTHOR, resolved by the
+        # message store): with none configured the doctor does not post under an assumed name; it reports the refusal
+        # and the digest waits for a configured author, rather than defaulting to one.
         legal = msg_mod.legal_authors()
         agent_author = next(
             (a for a in legal if a not in msg_mod.AUTHORS), None)
@@ -663,11 +502,8 @@ def run_post(projects, *, state_path, messages_db,
     try:
         save_state(state_path, merged)
     except OSError as e:
-        # The digest (if any) is already posted; the state
-        # file only positions the NEXT run's diff. A failed
-        # save (a transient write denial in this
-        # environment) must not crash the run — the worst
-        # case is a repeated diff next run.
+        # The digest (if any) is already posted; the state file only positions the NEXT run's diff. A failed save
+        # (a transient write denial in this environment) must not crash the run: the worst case is a repeated diff next run.
         print(f"wb doctor: could not save state "
               f"{state_path}: {e}", file=sys.stderr)
     return {"findings": current, "new": new,

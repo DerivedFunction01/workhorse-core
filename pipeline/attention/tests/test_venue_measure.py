@@ -1,20 +1,6 @@
-"""Venue staffing measure pins (the platform supervision plan,
-Step 2): the family-concurrency measure and the plan-frontier
-comparison, proven on recorded specimens.
-
-The specimen records are a synthesized set of venue run records
-in the live store's shape, standing in for one working day of a
-multi-family fleet (fixtures/venue-results/runs — synthetic,
-immutable: read, never written). The windows are the plan's, as
-measured: 10:00–12:25Z reads staffed (several families across
-sessions); from 12:30Z the fleet narrows to one carrying session
-and the measure reads a serial defect — one family on one session
-from 13:10Z, so the plan's 13:30Z defect-window start reads defect
-as claimed. The 13:30Z instant was first probed staffed only
-because four launch-lost records (their terminal events standing
-in for a finish) manufactured the second family and the second
-session; with the derivation cured it reads defect. The measure
-is evaluated at instants inside each window from the records alone.
+"""Venue staffing measure pins (the platform supervision plan, Step 2): the family-concurrency measure and the plan-frontier comparison, proven on recorded specimens. The specimen records are a synthesized set of venue run records in the live store's shape, standing in for one working day of a multi-family fleet (fixtures/venue-results/runs:
+synthetic, immutable: read, never written). The windows are the plan's, as measured: 10:00–12:25Z reads staffed (several families across sessions); from 12:30Z the fleet narrows to one carrying session and the measure reads a serial defect: one family on one session from 13:10Z, so the plan's 13:30Z defect-window start reads defect
+as claimed. The 13:30Z instant was first probed staffed only because four launch-lost records (their terminal events standing in for a finish) manufactured the second family and the second session; with the derivation cured it reads defect. The measure is evaluated at instants inside each window from the records alone.
 """
 
 import sys
@@ -56,12 +42,9 @@ def specimen_records(now):
 
 
 def specimen_state(now, idle_minutes=52):
-    """The served-view state at a specimen instant:
-    capacity from the era's two live sessions, family
-    facts computed from the recorded runs alone, and
-    the program's open work armed — including a
-    research-delegate-only todo, which fires no venue
-    runs and so must not count toward concurrency."""
+    """The served-view state at a specimen instant: capacity from the era's two live sessions, family facts computed from the recorded runs alone, and
+    the program's open work armed: including a research-delegate-only todo, which fires no venue runs and so must not count toward concurrency.
+    """
     facts = venue.families_at(specimen_records(now), now, 30)
     armed = [
         {
@@ -115,18 +98,8 @@ class SpecimenWindows(unittest.TestCase):
     def test_staffed_window_reads_below_the_cured_floor(self):
         from unittest import mock
 
-        # Inside 10:00–12:25Z the records show several
-        # families across both live sessions — five in
-        # flight at 11:00. Under the first-seeded floor
-        # (2) the bands read staffed; under the cured
-        # floor (8 distinct register families in active
-        # work at all times, owner order)
-        # the same window reads as a defect on the
-        # floor condition alone. The queue stands
-        # nothing here either: its one remaining work
-        # item was gated on the packet marker, which
-        # stood unlanded at these instants. The 13:30Z
-        # instant is probed as defect below.
+        # Inside 10:00–12:25Z the records show several families across both live sessions: five in flight at 11:00. Under the first-seeded floor (2) the bands read staffed; under the cured floor (8 distinct register families in active work at all times, owner order)
+        # the same window reads as a defect on the floor condition alone. The queue stands nothing here either: its one remaining work item was gated on the packet marker, which stood unlanded at these instants. The 13:30Z instant is probed as defect below.
         with mock.patch.object(registry, "staffing_contract_for", packet_unlanded):
             for now in (at(11), at(12), at(12, 15)):
                 view = staffing.build_staffing(specimen_state(now), settings(), now)
@@ -172,12 +145,8 @@ class SpecimenWindows(unittest.TestCase):
         self.assertEqual(row["idle_minutes"], 52)
 
     def test_research_delegate_todo_does_not_count(self):
-        # The specimen state arms a second doing todo
-        # staffed only by the research delegate; the
-        # contract says a delegate does not count
-        # toward family concurrency, and the delegate
-        # fires no venue runs — the defect stands on
-        # the one measured family.
+        # The specimen state arms a second doing todo staffed only by the research delegate; the contract says a delegate does not
+        # count toward family concurrency, and the delegate fires no venue runs: the defect stands on the one measured family.
         contract = registry.staffing_contract_for("specimen")
         self.assertFalse(contract["delegate_counts_toward_concurrency"])
         now = at(15, 22)
@@ -216,9 +185,8 @@ class FamilyDerivation(unittest.TestCase):
             venue.attribute_slug("specimen-lane", declarations),
             "specimen",
         )
-        # Declared caller stems: a program whose
-        # runs ride a caller that is not its slug stem
-        # attributes by its registry declaration.
+        # Declared caller stems: a program whose runs ride a caller that
+        # is not its slug stem attributes by its registry declaration.
         self.assertEqual(
             venue.attribute_slug("specimenwork", declarations),
             "specimen-platform",
@@ -235,10 +203,9 @@ class FamilyDerivation(unittest.TestCase):
 
 
 def queue_state(families):
-    """A synthetic venue snapshot for the specimen
-    program, in the served shape: the named
-    families in flight on the named sessions, the
-    program's open work armed."""
+    """A synthetic venue snapshot for the specimen program, in the served shape: the named
+    families in flight on the named sessions, the program's open work armed.
+    """
     now = at(15, 22)
     state = {
         "armed_rows": [
@@ -269,10 +236,8 @@ def queue_state(families):
 _REAL_CONTRACT_FOR = registry.staffing_contract_for
 
 
-# The specimen contract is the configured one: its
-# queue carries the gated instrument build, so the
-# queue pins exercise the gated-item form by flipping
-# the packet marker's landed flag alone.
+# The specimen contract is the configured one: its queue carries the gated instrument build, so the
+# queue pins exercise the gated-item form by flipping the packet marker's landed flag alone.
 def _specimen_contract(slug, landed):
     contract = _REAL_CONTRACT_FOR(slug)
     if contract:
@@ -283,9 +248,9 @@ def _specimen_contract(slug, landed):
 
 
 def _discharged_contract(slug):
-    """The configured contract with its work item
-    discharged — the queue form after the build stands
-    delivered and pruned: markers only, nothing due."""
+    """The configured contract with its work item discharged: the queue form after
+    the build stands delivered and pruned: markers only, nothing due.
+    """
     contract = _REAL_CONTRACT_FOR(slug)
     if contract:
         contract["staffable_queue"] = [
@@ -307,27 +272,24 @@ def packet_unlanded(slug):
 
 
 class QueueMeasure(unittest.TestCase):
-    """The queue condition (staffing-commission
-    amendment): due items named on the serial row,
-    gated items never due before their gate
-    resolves, an in-flight family never due."""
+    """The queue condition (staffing-commission amendment): due items named on the serial row,
+    gated items never due before their gate resolves, an in-flight family never due.
+    """
 
     def test_due_item_named_gated_items_not_due(self):
         from unittest import mock
 
         now, state, live, idle = queue_state({"cobalt": [CALM]})
-        # Under the specimen contract with the marker
-        # unlanded, the queue's only work item (the
-        # instrument build) is gated: nothing reads due.
+        # Under the specimen contract with the marker unlanded, the queue's only
+        # work item (the instrument build) is gated: nothing reads due.
         with mock.patch.object(registry, "staffing_contract_for", packet_unlanded):
             rows = staffing_rows._family_rows(state, now, live, idle)
         self.assertEqual(len(rows), 1)
         row = rows[0]
         self.assertNotIn("prerequisite_due_family_unstaffed", row["conditions"])
         self.assertEqual(row["queue_unstaffed"], [])
-        # The discharged contract form carries the same
-        # discharge: the build stands pruned from the
-        # queue, so nothing reads due on it either.
+        # The discharged contract form carries the same discharge: the build
+        # stands pruned from the queue, so nothing reads due on it either.
         with mock.patch.object(
             registry, "staffing_contract_for", _discharged_contract
         ):
@@ -340,10 +302,8 @@ class QueueMeasure(unittest.TestCase):
     def test_bands_met_but_queue_due_still_raises(self):
         from unittest import mock
 
-        # Bands met under the cured floor: eight
-        # families in flight, stacked on the two
-        # sessions so the one-deep condition does not
-        # fire — the queue condition stands alone.
+        # Bands met under the cured floor: eight families in flight, stacked on the two sessions
+        # so the one-deep condition does not fire: the queue condition stands alone.
         fillers = {f"fam-{c}": [CALM] if i < 3 else [SCARLET]
                    for i, c in enumerate("abcdef")}
         now, state, live, idle = queue_state(
@@ -367,9 +327,8 @@ class QueueMeasure(unittest.TestCase):
                 **fillers,
             }
         )
-        # The specimen's instrument build is due-eligible
-        # under the landed marker; its family in flight
-        # still keeps it from reading due.
+        # The specimen's instrument build is due-eligible under the landed
+        # marker; its family in flight still keeps it from reading due.
         with mock.patch.object(registry, "staffing_contract_for", packet_landed):
             self.assertEqual(staffing_rows._family_rows(state, now, live, idle), [])
 
@@ -402,9 +361,8 @@ class QueueMeasure(unittest.TestCase):
         ]
         due = staffing_venue._queue_due(queue, set())
         self.assertEqual([e["key"] for e in due], ["a"])
-        # A landed marker resolves its gate; a work
-        # item still standing in the queue does not
-        # resolve its own.
+        # A landed marker resolves its gate; a work item still
+        # standing in the queue does not resolve its own.
         queue[1]["landed"] = True
         due = staffing_venue._queue_due(queue, set())
         self.assertEqual([e["key"] for e in due], ["a", "b"])
@@ -466,9 +424,8 @@ class FrontierComparison(unittest.TestCase):
         self.assertEqual(steps[1]["requires"], ["foundation"])
         self.assertIsNotNone(steps[1]["fanout"])
         self.assertIsNotNone(steps[2]["serial"])
-        # The est field rides the block: declared where
-        # the block declares one, None where it
-        # declares none.
+        # The est field rides the block: declared where the
+        # block declares one, None where it declares none.
         self.assertEqual(steps[1]["est"], "45m")
         self.assertIsNone(steps[0]["est"])
 
@@ -486,9 +443,8 @@ class FrontierComparison(unittest.TestCase):
         self.assertEqual(result["expected"], ["lane-a", "lane-b"])
         self.assertEqual(result["actual"], ["lane-a"])
         self.assertEqual(result["missing"], ["lane-b"])
-        # The serial-declared step is a named exception,
-        # never part of the expected set; the later step
-        # is not yet prerequisite-due.
+        # The serial-declared step is a named exception, never part of the
+        # expected set; the later step is not yet prerequisite-due.
         self.assertEqual(result["serial_excluded"], ["shared-step"])
         self.assertNotIn("later-step", result["expected"])
 
@@ -582,13 +538,8 @@ class FrontierComparison(unittest.TestCase):
             self.assertEqual(entry["serial_excluded"], ["shared-step"])
 
     def test_collect_frontier_attributes_the_supervision_bundle(self):
-        # The wb naming seam, reconciled in the registry
-        # seed: the supervision bundle is served under
-        # "specimen-viewer" while its armed rows key
-        # "specimen-record" — both names declared for the
-        # program, so the collector attributes the
-        # bundle to specimen-platform instead of
-        # leaving the row slug-null.
+        # The wb naming seam, reconciled in the registry seed: the supervision bundle is served under "specimen-viewer" while its armed rows key "specimen-record":
+        # both names declared for the program, so the collector attributes the bundle to specimen-platform instead of leaving the row slug-null.
         import tempfile
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -661,13 +612,9 @@ def _record(run_id, state, started, finished, caller="speciment-cust"):
 
 
 class TerminalUnconsumed(unittest.TestCase):
-    """The terminal-unconsumed class: a terminal failed
-    run the owning program's own records never cite
-    in that state.
-    The specimen shape is specimen-reformed-gate-
-    20261121T005537Z — terminal FAILED, recorded by
-    the collector within seconds, unconsumed for
-    90+ minutes while its seat reported it in flight."""
+    """The terminal-unconsumed class: a terminal failed run the owning program's own records never cite in that state. The specimen shape is specimen-reformed-gate-
+    20261121T005537Z: terminal FAILED, recorded by the collector within seconds, unconsumed for 90+ minutes while its seat reported it in flight.
+    """
 
     def test_terminal_selection_covers_the_three_specimen_shapes(self):
         now = at(2, 0)

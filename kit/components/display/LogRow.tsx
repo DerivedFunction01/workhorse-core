@@ -1,49 +1,7 @@
-// LogRow — the ONE timeline / log-entry row for every app
-// (kit sheet: "the mono event-stream row"), redesigned once
-// in the timeline-component study (Variant B as
-// picked by the owner) instead of being reinvented per app.
-//
-// Anatomy (Variant B): row 1 is [date token · headline …
-// kind badge (right, where a kind is served) · chevron];
-// row 2 is [time · meta],
-// indented to the headline's edge. The date token rides a
-// fixed 48px column, so the headline starts at the same
-// offset on every row however wide the kind word runs —
-// Run beside Catchup beside Fulfilled. The kind badge is
-// flex 0 0 auto and paid for first: it can never clip (the
-// defect this redesign answers — badges cut mid-word in a
-// fixed time column). The headline is the only flexible
-// element; it wraps, and truncates only under genuine
-// pressure. Time left the fixed column and rides row 2,
-// leading, in mono.
-//
-// Form discipline (the standing log-UI rule): this is a
-// pure form-model. The component renders ONE served entry
-// shape and contains no per-app knowledge — kinds, tones,
-// facts, and the entity arrive as data. The headline is
-// body text; mono appears only in the date token, the
-// meta line's time, and mono-flagged drawer facts.
-//
-// A row carries headline + one meta line; everything else
-// lives in the drawer (LogRowDrawer, same file): the full
-// un-truncated message, the served facts, and an optional
-// entity routing row. Nothing beyond the two lines is ever
-// squeezed into the row to make room for them.
-//
-// Payload clamp (owner ruling, from the
-// Scheduler Overview log flooding on a long exec payload):
-// a headline that exceeds the payload budget
-// (lib/log-payload — a pure predicate over the served
-// string, never a DOM measurement) renders clamped to
-// the line budget, with a "Show full payload" control
-// below the meta line. The control expands the row in
-// place to the full headline verbatim; a second tap
-// collapses it. A headline inside the budget renders
-// exactly as before — no control, no visual change.
-// Where the row itself is a control (the drawer-opening
-// button), the toggle is its OWN button, a sibling below
-// the row's button, so the two never fight: the row's
-// tap opens the drawer, the toggle's tap only expands.
+// LogRow, the one timeline and log-entry row for every app (kit sheet: "the mono event-stream row"), redesigned once in the timeline-component study (Variant B as picked by the owner) instead of being reinvented per app.
+// Anatomy (Variant B): row 1 is [date token · headline ... kind badge (right, where a kind is served) · chevron]; row 2 is [time · meta], indented to the headline's edge. The date token rides a fixed 48px column, so the headline starts at the same offset on every row however wide the kind word runs: Run beside Catchup beside Fulfilled. The kind badge is flex 0 0 auto and paid for first: it can never clip (the defect this redesign answers, badges cut mid-word in a fixed time column). The headline is the only flexible element; it wraps, and truncates only under genuine pressure. Time left the fixed column and rides row 2, leading, in mono.
+// Form discipline (the standing log-UI rule): this is a pure form-model. The component renders one served entry shape and contains no per-app knowledge: kinds, tones, facts, and the entity arrive as data. The headline is body text; mono appears only in the date token, the meta line's time, and mono-flagged drawer facts. A row carries headline + one meta line; everything else lives in the drawer (LogRowDrawer, same file): the full un-truncated message, the served facts, and an optional entity routing row. Nothing beyond the two lines is ever squeezed into the row to make room for them.
+// Payload clamp (owner ruling, from the Scheduler Overview log flooding on a long exec payload): a headline that exceeds the payload budget (lib/log-payload, a pure predicate over the served string, never a DOM measurement) renders clamped to the line budget, with a "Show full payload" control below the meta line. The control expands the row in place to the full headline verbatim; a second tap collapses it. A headline inside the budget renders exactly as before: no control, no visual change. Where the row itself is a control (the drawer-opening button), the toggle is its own button, a sibling below the row's button, so the two never fight: the row's tap opens the drawer, the toggle's tap only expands.
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import {
   LOG_PAYLOAD_MAX_LINES,
@@ -87,10 +45,7 @@ export interface LogRowEntry {
   /** Served time ("2:02 PM"); leads the meta line, mono. */
   time: string;
   headline: string;
-  /** The kind chip — present only where the record serves one.
-   *  Absent ⇒ no badge renders, in the row or the drawer
-   *  (honest absence: the scoped variant the timeline study
-   *  ruled — never invent a badge the record does not serve). */
+  /** The kind chip, present only where the record serves one. Absent: no badge renders, in the row or the drawer (honest absence, the scoped variant the timeline study ruled: never invent a badge the record does not serve). */
   kind?: LogRowKind;
   /** Row 2 summary / actor, after the time. Absent ⇒ time alone. */
   meta?: string;
@@ -175,10 +130,7 @@ function KindBadge({ kind }: { kind: LogRowKind }) {
       className="inline-flex max-w-full items-center gap-1.5 whitespace-nowrap"
       style={{
         backgroundColor: `color-mix(in srgb, ${hue} 16%, transparent)`,
-        // Text mix step 43%: the step on the hue -> primary
-        // scale where the word clears 4.5:1 on its own tint
-        // over every surface, both modes (contrast gate
-        // Part 3, family B — tools/verify-contrast.mjs).
+        // Text mix step 43%: the step on the hue to primary scale where the word clears 4.5:1 on its own tint over every surface, both modes (contrast gate Part 3, family B, tools/verify-contrast.mjs).
         color: `color-mix(in srgb, ${hue} 43%, var(--ui-content-primary))`,
         borderRadius: 999,
         padding: "2.5px 9px",
@@ -332,12 +284,7 @@ export function LogRow({ entry, onOpen, className }: LogRowProps) {
       </button>
     );
   }
-  // Interactive AND overflowing: the toggle cannot nest
-  // inside the row's own button, so the box becomes a div
-  // carrying the same style and hover ground, the open
-  // control is its own button over the row content, and
-  // the toggle is a sibling below it. The two controls
-  // never share an element, so their taps never fight.
+  // Interactive and overflowing: the toggle cannot nest inside the row's own button, so the box becomes a div carrying the same style and hover ground, the open control is its own button over the row content, and the toggle is a sibling below it. The two controls never share an element, so their taps never fight.
   return (
     <div
       className={classes}
@@ -405,14 +352,8 @@ export type LogRowDrawerProps = {
   entityLeading?: ReactNode;
 };
 
-/** LogRowDrawer — the entry's bottom drawer. Its header
- *  follows the row's own rule: date · time lead (mono), and
- *  the kind badge takes the right end where one is served.
- *  Below it: the full
- *  message, the facts as a grouped list, and the optional
- *  entity routing row under its served group label.
- *  Escape and the backdrop close it; focus moves to the
- *  panel on open (the kit Sheet's discipline). */
+/** LogRowDrawer, the entry's bottom drawer. Its header follows the row's own rule: date · time lead (mono), and the kind badge takes the right end where one is served. Below it: the full message, the facts as a grouped list, and the optional entity routing row under its served group label.
+ * Escape and the backdrop close it; focus moves to the panel on open (the kit Sheet's discipline). */
 export function LogRowDrawer({ entry, onClose, onEntityOpen, entityLeading }: LogRowDrawerProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const detail = entry?.detail;

@@ -1,15 +1,6 @@
-"""wb doctor, plan-estimate family: the plan
-grammar's estimate discipline over one plan file.
-
-Split from doctor.py along its family seam (the repo
-line cap): the doctor's plan-todo family calls
-plan_estimate_findings with its own finding
-constructor, so the finding shape stays the doctor's
-one home. The threshold and the long-duration class
-set are the plan parser's data (lib/plans/parser),
-the synced mirror of the starter estimate scanner's
-— not a second copy here.
-"""
+"""wb doctor, plan-estimate family: the plan grammar's estimate discipline over one plan file. Split from doctor.py along its family seam (the repo line cap):
+the doctor's plan-todo family calls plan_estimate_findings with its own finding constructor, so the finding shape stays the doctor's one home.
+The threshold and the long-duration class set are the plan parser's data (lib/plans/parser), the synced mirror of the starter estimate scanner's, not a second copy here."""
 
 import re
 
@@ -19,16 +10,8 @@ from lib.plans.parser import (
     parse_plan)
 
 
-# The plan grammar's estimate discipline, in the
-# starter estimate scanner's semantics: a step's
-# estimate is its step block's est= (the machine form)
-# or its closing est: line; past the overrun threshold
-# the estimate carries a justification (at least
-# JUSTIFICATION_WORDS words of prose) and the
-# justification names one of the closed long-duration
-# classes. The threshold and the class set are the
-# grammar's data (lib/plans/parser), the synced mirror
-# of the scanner's — not a second copy here.
+# The plan grammar's estimate discipline, in the starter estimate scanner's semantics: a step's estimate is its step block's est= (the machine form) or its closing est: line; past the overrun threshold the estimate carries a justification (at least JUSTIFICATION_WORDS words of prose) and the justification names one of the closed long-duration classes.
+# The threshold and the class set are the grammar's data (lib/plans/parser), the synced mirror of the scanner's, not a second copy here.
 JUSTIFICATION_WORDS = 3
 _WORD_RE = re.compile(r"[A-Za-z][A-Za-z'-]*")
 _EST_LINE_RE = re.compile(r"^\s*est:\s*(.*)$")
@@ -39,12 +22,8 @@ _DURATION_LEAD_RE = re.compile(
 
 
 def _step_prose(step):
-    """A parsed step's body prose with its wb-step
-    sentinel removed: the justification the grammar
-    asks for is body prose, never a sentinel field.
-    The step's own anchor line (its heading or item
-    line, the body bucket's first line) is not prose
-    and is dropped."""
+    """A parsed step's body prose with its wb-step sentinel removed: the justification the grammar asks for is body prose, never a sentinel field.
+    The step's own anchor line (its heading or item line, the body bucket's first line) is not prose and is dropped."""
     lines = []
     in_sentinel = False
     for line in step["body"].splitlines()[1:]:
@@ -59,11 +38,8 @@ def _step_prose(step):
 
 
 def _step_estimate(step, block):
-    """A step's declared estimate surfaces, in order:
-    (the est= value, the closing est: line's value) —
-    either may be None. The block's est= is the machine
-    form; the closing line is the step's own statement
-    of the same estimate."""
+    """A step's declared estimate surfaces, in order: (the est= value, the closing est: line's value), either may be None.
+    The block's est= is the machine form; the closing line is the step's own statement of the same estimate."""
     est_value = block["est"] if block else None
     line_value = None
     for line in step["body"].splitlines():
@@ -74,12 +50,8 @@ def _step_estimate(step, block):
 
 
 def _justification_text(step):
-    """A step's justification prose: its body prose
-    (sentinel removed) with the closing est: line
-    reduced to its post-duration remainder — a bare
-    `est: 2h` line justifies nothing; the words after
-    its durations, and the body's own prose, are the
-    justification."""
+    """A step's justification prose: its body prose (sentinel removed) with the closing est: line reduced to its post-duration remainder.
+    A bare `est: 2h` line justifies nothing; the words after its durations, and the body's own prose, are the justification."""
     out = []
     for line in _step_prose(step).splitlines():
         m = _EST_LINE_RE.match(line)
@@ -92,12 +64,8 @@ def _justification_text(step):
 
 
 def plan_estimate_findings(slug, plan, plans_dir, finding):
-    """One plan summary → its plan-estimate findings.
-    Shared by flat plans and bundle plan.md files, on
-    the same plan-file scope as _plan_status_finding.
-    Steps, header fields, and the step blocks all
-    derive from the plan parser — the same blocks the
-    frontier reader arms from, read lib-side here."""
+    """One plan summary → its plan-estimate findings. Shared by flat plans and bundle plan.md files, on the same plan-file scope as _plan_status_finding.
+    Steps, header fields, and the step blocks all derive from the plan parser, the same blocks the frontier reader arms from, read lib-side here."""
     text = (plans_dir / plan["path"]).read_text(
         encoding="utf-8")
     doc = parse_plan(text, path=plan["path"])

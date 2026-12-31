@@ -1,13 +1,5 @@
-"""lib/datasets: classification, schema, paged rows,
-and stats over real dataset files, plus the no-DuckDB
-degradation (peek-highlight-and-datasets plan, step 2).
-
-Fixtures live in a temp dir standing in for a repo
-root: csv/tsv/jsonl as text, a parquet and a native
-DuckDB file written by DuckDB itself, a sqlite file
-written by the stdlib reader. Path resolution is
-lib/files' — pure path logic, no git needed.
-"""
+"""lib/datasets: classification, schema, paged rows, and stats over real dataset files, plus the no-DuckDB degradation (peek-highlight-and-datasets plan, step 2).
+Fixtures live in a temp dir standing in for a repo root: csv/tsv/jsonl as text, a parquet and a native DuckDB file written by DuckDB itself, a sqlite file written by the stdlib reader. Path resolution is lib/files', pure path logic, no git needed."""
 
 import sqlite3
 import sys
@@ -334,9 +326,7 @@ class DatasetCase(unittest.TestCase):
     # -- fallback engine ---------------------------------
 
     def test_sqlite_fallback_engine(self):
-        """With the scanner-extension probe forced to
-        fail, the sqlite kind still derives schema, rows,
-        and stats through the stdlib reader."""
+        """With the scanner-extension probe forced to fail, the sqlite kind still derives schema, rows, and stats through the stdlib reader."""
         original = datasets_mod._sqlite_engine
         datasets_mod._sqlite_engine = \
             lambda conn, target, tables: "sqlite3"
@@ -360,9 +350,7 @@ class DatasetCase(unittest.TestCase):
     # -- degradation -------------------------------------
 
     def test_unavailable_degradation(self):
-        """With the DuckDB import blocked, the module
-        reports unavailable and derivations raise the
-        typed error — the module itself imported fine."""
+        """With the DuckDB import blocked, the module reports unavailable and derivations raise the typed error; the module itself imported fine."""
         saved = sys.modules.get("duckdb")
         sys.modules["duckdb"] = None
         try:

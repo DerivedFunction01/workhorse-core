@@ -158,15 +158,9 @@ def _unavailable(
 
 
 def _scope_topics(state: dict) -> dict:
-    """Topics with live work, keyed by program slug:
-    armed entries grouped under their program. A
-    lane's record is its latest checkpoint stamp (or its
-    arming time before its first stamp) and its
-    workbench project — the post's refs, re-homed to the
-    armed row. The lane handle is the program's
-    coordinator handle: an armed row names its todo,
-    never a posting lane. A program with no armed
-    entries has no live work and is out of scope."""
+    """Topics with live work, keyed by program slug: armed entries grouped under their program. A lane's record is its latest checkpoint stamp (or
+    its arming time before its first stamp) and its workbench project, the post's refs, re-homed to the armed row. The lane handle is the
+    program's coordinator handle: an armed row names its todo, never a posting lane. A program with no armed entries has no live work and is out of scope."""
     topics: dict[str, list] = {}
     stamps = state.get("stamp_snapshot") or {}
     for programme in programmes.active_declarations(state):
@@ -188,11 +182,9 @@ def _scope_topics(state: dict) -> dict:
 
 
 def _attribute(caller: str, topics: dict, lanes_by_topic: dict) -> str | None:
-    """The topic a run caller belongs to: the caller's
-    base names the program's slug outright, carries
-    its slug stem, or names one of its lanes — the
-    venue layer's rule, so the two measures attribute
-    the same runs to the same topics. Longest wins."""
+    """The topic a run caller belongs to: the caller's base names the program's slug
+    outright, carries its slug stem, or names one of its lanes, the venue layer's
+    rule, so the two measures attribute the same runs to the same topics. Longest wins."""
     bare = caller.lstrip("@").lower()
     if not bare:
         return None
@@ -215,11 +207,9 @@ def _attribute(caller: str, topics: dict, lanes_by_topic: dict) -> str | None:
 
 
 def _done_topics(state: dict, wb_topics: dict) -> dict:
-    """Topics whose referenced work reads done, keyed by
-    program slug: the workbench counts say every todo
-    is done. The lane is synthesized from the program
-    declaration — a done topic has no armed entries left
-    to name it."""
+    """Topics whose referenced work reads done, keyed by program slug: the
+    workbench counts say every todo is done. The lane is synthesized from
+    the program declaration, a done topic has no armed entries left to name it."""
     topics: dict[str, list] = {}
     for programme in programmes.active_declarations(state):
         info = (wb_topics or {}).get(programme["slug"])

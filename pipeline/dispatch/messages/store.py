@@ -1,11 +1,4 @@
-"""Message store: connections, migration, row helpers.
-
-One slice of dispatch.messages (see the package
-docstring): opening the store (WAL + busy_timeout, the
-stepwise user_version migration), the one-transaction
-context, the append-only event write, the row fetch,
-the stored-dict shape, and the meta key/value helpers.
-"""
+"""Message store: connections, migration, row helpers: one slice of dispatch.messages (see the package docstring), covering opening the store (WAL + busy_timeout, the stepwise user_version migration), the one-transaction context, the append-only event write, the row fetch, the stored-dict shape, and the meta key/value helpers."""
 
 import json
 import sqlite3
@@ -43,13 +36,8 @@ def connect(db_path, *, busy_timeout_ms: int = 5000,
 
 
 def _migrate(conn):
-    """Stepwise, one version at a time (the store's own
-    user_version lineage): 0 -> 1 creates the v1 schema,
-    1 -> 2 adds the watcher outbox (existing rows are
-    untouched — the outbox starts empty; nothing already
-    sent is backfilled, per §15.1's same-transaction rule:
-    an event exists only with its state change), 2 -> 3
-    adds the annotation selection column (§12)."""
+    """Stepwise, one version at a time (the store's own user_version lineage): 0 -> 1 creates the v1 schema, 1 -> 2 adds the watcher outbox, 2 -> 3 adds the annotation selection column (§12).
+    In 1 -> 2 existing rows are untouched: the outbox starts empty and nothing already sent is backfilled, per §15.1's same-transaction rule (an event exists only with its state change)."""
     version = conn.execute("PRAGMA user_version").fetchone()[0]
     if version == 0:
         conn.executescript(SCHEMA_V1)

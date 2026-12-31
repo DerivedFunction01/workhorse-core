@@ -1,10 +1,7 @@
-"""Retire the status-code transport (supervision plan,
-Step 5): a thread that posts nothing still measures
-correctly from records alone — armed entries,
-checkpoint stamps, blocked todos, the goal store, run
-records, and worktree presence. No handler_status is
-seeded anywhere in this file; the transport itself is
-asserted gone at the end."""
+"""Retire the status-code transport (supervision plan, Step 5): a thread that posts nothing still measures correctly
+from records alone: armed entries, checkpoint stamps, blocked todos, the goal store, run records, and worktree presence.
+No handler_status is seeded anywhere in this file; the transport itself is asserted gone at the end.
+"""
 
 import json
 import sys
@@ -177,9 +174,8 @@ class NonPostingThreadTests(unittest.TestCase):
             self.assertEqual(rows[0]["checkpoint_gap_minutes"], 60)
 
     def test_record_gap_falls_back_to_arming_time(self):
-        # No checkpoint yet: the record's age is the
-        # arming time, read from the armed row — not a
-        # zero stamp that would read as infinitely stale.
+        # No checkpoint yet: the record's age is the arming time, read from the
+        # armed row: not a zero stamp that would read as infinitely stale.
         with tempfile.TemporaryDirectory() as tmp:
             _runs(
                 tmp,
@@ -212,9 +208,8 @@ class NonPostingThreadTests(unittest.TestCase):
             self.assertIn("no checkpoint", rows[0]["detail"])
 
     def test_phantom_from_blocked_todo_body(self):
-        # An uncited owner-order claim in a blocked todo's
-        # body is a phantom stop, priced from the body's
-        # latest checkpoint.
+        # An uncited owner-order claim in a blocked todo's body is a
+        # phantom stop, priced from the body's latest checkpoint.
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "records").mkdir()
             state = _state(

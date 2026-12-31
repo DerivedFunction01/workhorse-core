@@ -1,14 +1,5 @@
-"""Message lifecycle: create, transitions, and reads.
-
-One slice of dispatch.messages (see the package
-docstring): the state machine's mutation path (create/
-update/send/pickup/done/archive/purge) and the plain
-reads. The event and outbox writes go through the
-package namespace (dispatch.messages._event / ._outbox)
-so the atomicity contract stays patch-visible in tests:
-a failed event or outbox write must roll the whole
-transition back.
-"""
+"""Message lifecycle: create, transitions, and reads: one slice of dispatch.messages (see the package docstring), covering the state machine's mutation path (create, update, send, pickup, done, archive, purge) and the plain reads.
+The event and outbox writes go through the package namespace (dispatch.messages._event / ._outbox) so the atomicity contract stays patch-visible in tests: a failed event or outbox write must roll the whole transition back."""
 
 import json
 from datetime import datetime, timedelta, timezone
@@ -49,11 +40,7 @@ def _check_transition(row, target, verb):
 
 
 def _outbox(conn, row):
-    """Append the watcher outbox row for a transition into
-    `sent` (§15.1) — called INSIDE the same transaction as
-    the state change, never on its own. The anchor summary
-    is the body's first line, clipped: a wake-up handoff
-    carries the summary, never the whole message (§15.2)."""
+    """Append the watcher outbox row for a transition into `sent` (§15.1), called inside the same transaction as the state change, never on its own. The anchor summary is the body's first line, clipped: a wake-up handoff carries the summary, never the whole message (§15.2)."""
     body = row["body"] or ""
     first = body.strip().split("\n")[0].strip() \
         if body.strip() else ""
@@ -67,10 +54,7 @@ def _outbox(conn, row):
 
 def _move(conn, row, target, *, event, detail=None,
           stamp=None):
-    """Apply a state move inside the caller's transaction:
-    set state + the state's timestamp column + updated_at,
-    and append the event. A move INTO `sent` also appends
-    the outbox row (§15.1) in this same transaction."""
+    """Apply a state move inside the caller's transaction: set state plus the state's timestamp column plus updated_at, and append the event. A move into `sent` also appends the outbox row (§15.1) in this same transaction."""
     ts = now_iso()
     sets = {"state": target, "updated_at": ts}
     if stamp:
@@ -92,12 +76,7 @@ def create_message(db_path, *, author, body="",
                    anchor_ref=None, showcase=None,
                    parent_id=None, send=False,
                    selection=None) -> dict:
-    """Create a message: a draft, or sent when send=True.
-    A reply is a create with parent_id set (replies are
-    normally sent immediately — spec §7 — so pass send=True).
-    An annotation is a create with anchor_type text/component
-    and a validated selection payload (§12). Returns the
-    stored message."""
+    """Create a message: a draft, or sent when send=True. A reply is a create with parent_id set (replies are normally sent immediately, spec §7, so pass send=True). An annotation is a create with anchor_type text/component and a validated selection payload (§12). Returns the stored message."""
     legal = legal_authors()
     if author not in legal:
         raise MessageError(
@@ -143,12 +122,7 @@ def create_message(db_path, *, author, body="",
 
 
 def update_draft(db_path, message_id, body) -> dict:
-    """Replace a draft's body (the composer's autosave,
-    D7: drafts are state=draft messages from the first
-    keystroke-save, so editing one is a store mutation,
-    not a client-side fiction). Drafts only — a sent
-    message's body is its record. Bumps updated_at, so
-    the §5.3 draft TTL measures from the last edit."""
+    """Replace a draft's body (the composer's autosave, D7: drafts are state=draft messages from the first keystroke-save, so editing one is a store mutation, not a client-side fiction). Drafts only: a sent message's body is its record. Bumps updated_at, so the §5.3 draft TTL measures from the last edit."""
     if not isinstance(body, str):
         raise MessageError("draft body must be a string")
     conn = connect(db_path)
@@ -185,12 +159,7 @@ def send_message(db_path, message_id) -> dict:
 
 
 def fetch_unacked(db_path, project_slug=None) -> list:
-    """Agent pickup (spec D3): return the sent (not yet
-    acknowledged) messages and mark them acknowledged in the
-    SAME transaction — the fetch IS the acknowledgement, and
-    the fetch is recorded in message_events. With a project
-    slug, that project's messages plus workspace-wide ones
-    (project_slug NULL) are picked up; with None, all."""
+    """Agent pickup (spec D3): return the sent (not yet acknowledged) messages and mark them acknowledged in the same transaction: the fetch is the acknowledgement, and the fetch is recorded in message_events. With a project slug, that project's messages plus workspace-wide ones (project_slug NULL) are picked up; with None, all."""
     conn = connect(db_path)
     try:
         with _tx(conn):
@@ -288,12 +257,7 @@ def get_message(db_path, message_id) -> dict:
 def list_messages(db_path, *, project_slug=None, state=None,
                   anchor_type=None, anchor_ref=None,
                   badge_days=None, now=None) -> list:
-    """Filtered list, oldest first. The anchor filters are
-    how a plan/entry view fetches exactly its annotations
-    (§12). Each row carries the derived `awaiting_pickup`
-    flag when badge_days is given: state sent and sent_at
-    older than the badge threshold (§5.3 — a display
-    derivation, never stored)."""
+    """Filtered list, oldest first. The anchor filters are how a plan/entry view fetches exactly its annotations (§12). Each row carries the derived `awaiting_pickup` flag when badge_days is given: state sent and sent_at older than the badge threshold (§5.3, a display derivation, never stored)."""
     clauses, params = [], []
     if project_slug is not None:
         clauses.append("(project_slug = ? OR"

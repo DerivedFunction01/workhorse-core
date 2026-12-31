@@ -1,11 +1,5 @@
-"""Diff builders: patch parsing and the entry point.
-
-One slice of lib/diffs (see the package docstring):
-unified-diff parsing, the §18.4 untracked/ignored
-groups and new-file rendering, and get_diff — the one
-entry point that resolves an anchor + mode to the
-(base, target, paths) triple and serves the diff.
-"""
+"""Diff builders: patch parsing and the entry point. One slice of lib/diffs (see the package docstring):
+unified-diff parsing, the §18.4 untracked/ignored groups and new-file rendering, and get_diff, the one entry point that resolves an anchor + mode to the (base, target, paths) triple and serves the diff."""
 
 import os
 import re
@@ -163,11 +157,8 @@ def _name_set(cwd, spec_args) -> set:
 
 
 def _run_diff(cwd, spec_args, paths, *, legs_from=None) -> list:
-    """spec_args describes the comparison in ONE of git's
-    forms: [base, target] for a range, [base] for
-    base-vs-working-tree, [] for index-vs-working-tree.
-    legs_from: optional {leg: spec_args} for the per-file
-    leg sets (§18.2)."""
+    """spec_args describes the comparison in ONE of git's forms: [base, target] for a range, [base] for base-vs-working-tree, [] for index-vs-working-tree.
+    legs_from: optional {leg: spec_args} for the per-file leg sets (§18.2)."""
     raw = _git_bytes(
         cwd, "diff", "--no-ext-diff", "--find-renames",
         *spec_args, "--", *paths)
@@ -305,22 +296,9 @@ def _untracked(root) -> list:
 
 
 def _newer_files(root: Path, head_time: int) -> list:
-    """Worktree files (and symlinks) modified after
-    head_time, as root-relative posix paths, sorted —
-    the candidate set for the ignored group.
-
-    A scandir walk replaces `git ls-files --others
-    --ignored` as the enumerator: on a repo carrying a
-    data lake (a large specimen repo: ~35k ignored paths under .venv
-    and .artifacts) that one git call takes seconds to
-    tens of seconds under load and intermittently crosses
-    the git timeout, killing the whole diff with a 500.
-    The walk is O(tree) with a tiny constant, and ignore
-    membership stays git's own verdict (check-ignore
-    over the candidate set, in _ignored_among), so the
-    group's membership rule is unchanged. `.git` and
-    nested-repo boundaries are pruned, as git prunes
-    them; symlinked dirs are never descended."""
+    """Worktree files (and symlinks) modified after head_time, as root-relative posix paths, sorted, the candidate set for the ignored group. A scandir walk replaces `git ls-files --others --ignored` as the enumerator: on a repo carrying a data lake (a large specimen repo: ~35k ignored paths under .venv and .artifacts) that one git call takes seconds to tens of seconds under load and intermittently crosses the git timeout, killing the whole diff with a 500.
+    The walk is O(tree) with a tiny constant, and ignore membership stays git's own verdict (check-ignore over the candidate set, in _ignored_among), so the group's membership rule is unchanged.
+    `.git` and nested-repo boundaries are pruned, as git prunes them; symlinked dirs are never descended."""
     prefix = str(root) + "/"
     found = []
     stack = [str(root)]
@@ -351,12 +329,8 @@ def _newer_files(root: Path, head_time: int) -> list:
 
 
 def _ignored_among(root, candidates) -> set:
-    """The candidates git's exclude machinery calls
-    ignored, minus the tracked ones — `ls-files --others`
-    never lists a tracked path, while check-ignore alone
-    would keep a tracked file that matches a pattern.
-    Either git call failing degrades to the empty set:
-    the group goes absent, the diff never 500s on it."""
+    """The candidates git's exclude machinery calls ignored, minus the tracked ones: `ls-files --others` never lists a tracked path, while check-ignore alone would keep a tracked file that matches a pattern.
+    Either git call failing degrades to the empty set: the group goes absent, the diff never 500s on it."""
     if not candidates:
         return set()
     blob = "\x00".join(candidates) + "\x00"
@@ -426,11 +400,8 @@ def _ignored_changed(root) -> dict:
 
 
 def peek_file(root, *, worktree=None, path) -> dict:
-    """Content peek for one untracked/ignored file in a
-    worktree (read-only, the §18.4 peek): the same
-    rendering as a new file, minus any diff claim. The
-    server's `?peek=` rides this; the file is never part
-    of a diff by being peeked."""
+    """Content peek for one untracked/ignored file in a worktree (read-only, the §18.4 peek): the same rendering as a new file, minus any diff claim.
+    The server's `?peek=` rides this; the file is never part of a diff by being peeked."""
     root = Path(root)
     entries = _worktree_paths(root)
     wt_path = entries[0][0] if entries else None
@@ -455,16 +426,9 @@ def peek_file(root, *, worktree=None, path) -> dict:
 def get_diff(root, *, worktree=None, mode="working",
              base=None, target=None, bundle=None,
              plans_dir=None, all_files=False) -> dict:
-    """Resolve the anchor + mode to the (base, target,
-    paths) triple and serve the diff, structured.
-
-    Anchors: `worktree` (branch name or path; default the
-    main checkout), `bundle` (bundle id or slug — selects
-    its linked worktree per D5 and narrows paths to the
-    plan's declared files), or a commit (mode=commit with
-    base=<id>, or mode=range with base=/target=). A
-    request naming none of these is unanchored — refused
-    (D10)."""
+    """Resolve the anchor + mode to the (base, target, paths) triple and serve the diff, structured.
+    Anchors: `worktree` (branch name or path; default the main checkout), `bundle` (bundle id or slug, selects its linked worktree per D5 and narrows paths to the plan's declared files), or a commit (mode=commit with base=<id>, or mode=range with base=/target=).
+    A request naming none of these is unanchored, refused (D10)."""
     root = Path(root)
     if mode not in MODES:
         raise DiffError(400, f"unknown mode: {mode!r} "
@@ -488,11 +452,9 @@ def get_diff(root, *, worktree=None, mode="working",
         bundle_id = found["id"]
         doc = _bundle_plan_doc(plans_dir, found)
         if doc is None and found.get("plan"):
-            # The bundle still references a plan document
-            # that no longer loads — deleted or moved by
-            # later work. The diff falls back to the
-            # un-narrowed working state with a note; the
-            # worktree's changes are still real.
+            # The bundle still references a plan document that no longer loads, deleted or moved by
+            # later work. The diff falls back to the un-narrowed working state with a note;
+            # the worktree's changes are still real.
             plan_gone = True
         if doc is not None:
             declared = declared_files(doc)
@@ -571,10 +533,8 @@ def get_diff(root, *, worktree=None, mode="working",
     target_desc = base_desc = base_kind = None
     legs_from = None
     if no_commits and mode in ("working", "uncommitted"):
-        # Zero-commit repo: the empty tree is the base,
-        # so every tracked-or-staged file renders as an
-        # addition; untracked files keep their §18.4
-        # group. There is no committed leg.
+        # Zero-commit repo: the empty tree is the base, so every tracked-or-staged file renders as an
+        # addition; untracked files keep their §18.4 group. There is no committed leg.
         spec = [_EMPTY_TREE]
         base_desc = "empty tree"
         base_kind = "empty-tree"

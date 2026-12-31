@@ -1,15 +1,7 @@
-"""Presence schedule pins: the standing away windows
-(00:00–09:00 and 12:00–22:00 in the owner's frame,
-daily) decide where no declaration stands; a
-declaration stands on its own stated terms — an
-explicit expiry, or for focus/away with no expiry, the
-next schedule boundary after its declaration instant;
-active with no expiry is a return to the schedule. The
-owner's zone name is instance data and never appears
-here: the fixtures run in a fixed -05:00 frame, the
-owner's December frame, which is the frame the stored
-record carries on the live deployment. Fixture state
-only, injected instants."""
+"""Presence schedule pins: the standing away windows (00:00–09:00 and 12:00–22:00 in the owner's frame, daily) decide where no declaration stands; a declaration stands on its own stated terms: an explicit
+expiry, or for focus/away with no expiry, the next schedule boundary after its declaration instant; active with no expiry is a return to the schedule. The owner's zone name is instance data and never
+appears here: the fixtures run in a fixed -05:00 frame, the owner's December frame, which is the frame the stored record carries on the live deployment. Fixture state only, injected instants.
+"""
 
 import sys
 import unittest
@@ -144,9 +136,8 @@ class EvaluationCase(unittest.TestCase):
         self.assertEqual(view["mode"], "away")
         self.assertEqual(view["basis"], "manual")
         self.assertEqual(view["until"], at(15, 0).isoformat())
-        # At midnight the declaration lapses into the
-        # night window: the mode is still away, the basis
-        # is schedule.
+        # At midnight the declaration lapses into the night window:
+        # the mode is still away, the basis is schedule.
         view = labels.presence_view(declared, at(15, 0, 30))
         self.assertEqual(view["mode"], "away")
         self.assertEqual(view["basis"], "schedule")

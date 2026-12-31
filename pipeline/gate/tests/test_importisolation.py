@@ -1,21 +1,6 @@
-"""The import-isolation component: the import forms it
-fails on (every statement form whose top-level root names
-a sibling surface), the forms it must not flag (relative
-imports, the package's own root, stdlib and third-party
-roots), its stated limit (dynamic imports), and the scan
-over a fixture tree — a clean attention-shaped tree passes,
-a specimen importing a sibling fails by name, and the
-finding line names file + imported root, never content.
-The exception mechanism's fixture cases: a declaration in
-the fixture's own gate.json (the bootstrap form) turns its
-import into a note and the leg passes; a declaration whose
-file carries no matching import fails as a stale
-exception; an undeclared import beside the exception still
-fails; a declaration naming a different root than the file
-imports does not suppress the finding; a declaration for a
-file outside the scan is not judged. Specimen sources are
-written at runtime into scratch trees so no tracked file
-carries a sibling import for the scan to find."""
+"""The import-isolation component: import forms it fails on (every statement form whose top-level root names a sibling surface), forms it must not flag (relative imports, the package's own root, stdlib and third-party roots), its stated limit (dynamic imports), and the scan over a fixture tree: a clean attention-shaped tree passes, a specimen importing a sibling fails by name, and the finding line names file + imported root, never content.
+The exception mechanism's fixture cases: a declaration in the fixture's own gate.json (the bootstrap form) turns its import into a note and the leg passes; a declaration whose file carries no matching import fails as a stale exception; an undeclared import beside the exception still fails; a declaration naming a different root than the file imports does not suppress the finding; a declaration for a file outside the scan is not judged.
+Specimen sources are written at runtime into scratch trees so no tracked file carries a sibling import for the scan to find."""
 import os
 import unittest
 
@@ -105,9 +90,8 @@ class SanctionedFormTests(unittest.TestCase):
 
 
 def _fixture_tree(case, files):
-    """A scratch package tree: {relpath: source} written
-    at runtime. Not a git tree — the enumeration's walk
-    fallback is the form the scan takes there."""
+    """A scratch package tree: {relpath: source} written at runtime.
+    Not a git tree: the enumeration's walk fallback is the form the scan takes there."""
     root = testsupport.scratch_dir('gate-importisolation-')
     case.addCleanup(testsupport.release, root)
     for relpath, source in files.items():
@@ -156,9 +140,8 @@ class FixtureTreeScanTests(unittest.TestCase):
 
 
 class ExceptionFixtureTests(unittest.TestCase):
-    # The fixture package's own gate.json, carrying the
-    # bootstrap declaration in the component's schema:
-    # package-relative path, the covered root, the kind.
+    # The fixture package's own gate.json, carrying the bootstrap declaration
+    # in the component's schema: package-relative path, the covered root, the kind.
     GATE_JSON = (
         '{"package": "attention", "legs": [{"leg": '
         '"importisolation", "exceptions": [{"path": '
@@ -227,9 +210,8 @@ class ExceptionFixtureTests(unittest.TestCase):
         })
         self.addCleanup(testsupport.release, root)
         findings, scanned = ii.scan(root, root, SIBLINGS)
-        # The registry import is an ordinary failure, and
-        # the gate declaration — its file scanned, its
-        # root never imported — is stale. Both ways.
+        # The registry import is an ordinary failure, and the gate declaration
+        # (its file scanned, its root never imported) is stale. Both ways.
         self.assertEqual(
             findings,
             [("init_venv.py", 0, "gate"),

@@ -1,8 +1,5 @@
-"""The parallel test machinery (tests always run
-parallel): worker derivation, module
-sharding, shard-output parsing, and the sharded run's
-aggregation — a parallel failure is named, never
-retried into green."""
+"""The parallel test machinery (tests always run parallel): worker derivation, module sharding, shard-output parsing.
+And the sharded run's aggregation: a parallel failure is named, never retried into green."""
 import contextlib
 import io
 import os
@@ -97,9 +94,8 @@ class ShardedRunTests(unittest.TestCase):
             "import unittest\n"
             "class C(unittest.TestCase):\n"
             "    def test_three(self): pass\n"))
-        # The nested run's output is captured, not leaked:
-        # a shard's own summary lines riding the outer
-        # suite's stream would corrupt its aggregate count.
+        # The nested run's output is captured, not leaked: a shard's own summary lines
+        # riding the outer suite's stream would corrupt its aggregate count.
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = runner._run_unittest_sharded(

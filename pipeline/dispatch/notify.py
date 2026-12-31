@@ -1,22 +1,6 @@
-"""Generic notify targets for the watcher core
-(repo-home spec §15.1).
-
-The outbox table is the interface; notify targets are an
-OPTIONAL convenience the server's maintenance loop fires
-for new outbox rows: a webhook URL (POST the event JSON)
-and/or a local command (the event JSON on its stdin).
-Nothing here knows what consumes the events — an
-external harness is one consumer among any (§15.2);
-this module is the system-agnostic half.
-
-Firing is best-effort and per-target: a dead webhook never
-blocks the command target, and a failure is reported in
-the result dict, never raised into the server loop. The
-loop advances its checkpoint past events it ATTEMPTED —
-delivery is at-most-once per target by design (the durable
-queue is the outbox + the messages themselves, §13;
-notify is a wake-up, not the record).
-"""
+"""Generic notify targets for the watcher core (repo-home spec §15.1). The outbox table is the interface; notify targets are an optional convenience the server's maintenance loop fires for new outbox rows: a webhook URL (POST the event JSON) and/or a local command (the event JSON on its stdin).
+Nothing here knows what consumes the events: an external harness is one consumer among any (§15.2); this module is the system-agnostic half.
+Firing is best-effort and per-target: a dead webhook never blocks the command target, and a failure is reported in the result dict, never raised into the server loop. The loop advances its checkpoint past events it attempted: delivery is at-most-once per target by design (the durable queue is the outbox plus the messages themselves, §13; notify is a wake-up, not the record)."""
 
 import json
 import subprocess
@@ -79,12 +63,7 @@ def _fire_command(command, payload: dict,
 
 def fire_targets(targets: dict, events: list,
                  *, timeout: float = 10.0) -> list:
-    """Fire every configured target once per event.
-    `targets` = {"webhook": url|None, "command": str|list|
-    None} (built by the server from the config seam).
-    Returns one result dict per (event, target) attempt:
-    {event_id, target, ok, detail}. No targets configured
-    -> no attempts (the outbox alone is the interface)."""
+    """Fire every configured target once per event. `targets` = {'webhook': url|None, 'command': str|list|None} (built by the server from the config seam). Returns one result dict per (event, target) attempt: {event_id, target, ok, detail}. No targets configured: no attempts (the outbox alone is the interface)."""
     results = []
     webhook = targets.get("webhook")
     command = targets.get("command")

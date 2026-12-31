@@ -1,12 +1,6 @@
-"""Staleness contract pins (the decision-staleness plan,
-Step 1): the registry seeds carry the adopted
-stale_after_hours / on_stale pair, the pure stale_state
-evaluation honours basis-over-age, the exact cap
-boundary, the null cap, and the hard-stop floor; the
-attstore backfill appends the pair without overwriting;
-the wait-class registration validates it. Fixture state
-only — in-memory stores, an injected now, no live store
-or workspace reads.
+"""Staleness contract pins (the decision-staleness plan, Step 1): the registry seeds carry the adopted stale_after_hours / on_stale pair, the pure stale_state
+evaluation honours basis-over-age, the exact cap boundary, the null cap, and the hard-stop floor; the attstore backfill appends the pair without overwriting;
+the wait-class registration validates it. Fixture state only: in-memory stores, an injected now, no live store or workspace reads.
 """
 
 import sys

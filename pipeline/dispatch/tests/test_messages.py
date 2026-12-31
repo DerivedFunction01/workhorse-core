@@ -1,12 +1,5 @@
-"""Repo-home spec §5: the viewer-tied message store.
-
-Proves: the state machine is enforced on the one mutation
-path; pickup (fetch) acknowledges atomically and records
-the fetch; threading via parent_id; archiving a root
-archives its thread; purge deletes the row but the audit
-events remain; bad authors/anchors/states are refused.
-Cleanup lifecycle lives in test_messages_cleanup.py.
-"""
+"""Repo-home spec §5: the viewer-tied message store. Proves: the state machine is enforced on the one mutation path; pickup (fetch) acknowledges atomically and records the fetch; threading via parent_id; archiving a root archives its thread; purge deletes the row but the audit events remain; bad authors, anchors, and states are refused.
+Cleanup lifecycle lives in test_messages_cleanup.py."""
 
 import os
 import unittest
@@ -17,9 +10,7 @@ import testsupport
 
 
 def _plant_agent_author(case):
-    """The fixture's configured agent author: the store
-    takes the agent author from the environment, so a
-    suite that posts as the agent configures one."""
+    """The fixture's configured agent author: the store takes the agent author from the environment, so a suite that posts as the agent configures one."""
     old = os.environ.get("DISPATCH_AGENT_AUTHOR")
     os.environ["DISPATCH_AGENT_AUTHOR"] = "Agent"
 
@@ -188,10 +179,7 @@ class TestReads(StoreCase):
 
 
 class AgentAuthorTests(unittest.TestCase):
-    """The agent author is environment configuration,
-    never a default the store supplies: with none
-    configured an agent post refuses by name; with one
-    configured it — and only it — is legal."""
+    """The agent author is environment configuration, never a default the store supplies: with none configured an agent post refuses by name; with one configured it, and only it, is legal."""
 
     def setUp(self):
         self.tmp = Path(testsupport.scratch_dir('wb-msg-'))

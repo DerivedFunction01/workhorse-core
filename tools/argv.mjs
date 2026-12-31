@@ -1,25 +1,7 @@
 #!/usr/bin/env node
-// The unified argument parser — the JS adapter.
-//
-// A thin local adapter over the one contract home,
-// pipeline/platform/argv.py: the same declaration data,
-// the same clauses, held to them by the shared fixture
-// corpus (pipeline/platform/argv_fixtures.json), which
-// this module runs in its `corpus` mode. The contract,
-// stated once in the home module and nowhere else:
-// both value forms are one flag; unknown flags, unknown
-// verbs, and surplus positionals refuse (usage, exit
-// 2); a value flag missing its value, or handed a
-// flag-shaped token in the space form, is a usage
-// error, never a crash; flag order never changes
-// semantics; safety flags fail closed; a repeated
-// scalar flag is last-wins; abbreviations are never
-// accepted; help is generated from the declaration.
-//
-// Usage (module form): import { parseArgv, parseOnly,
-// helpText, UsageError } from "./argv.mjs"
-// Usage (CLI form): argv.mjs corpus <fixtures.json>
-//   argv.mjs parse <declaration.json> <argv...>
+// The unified argument parser, the JS adapter. A thin local adapter over the one contract home, pipeline/platform/argv.py: the same declaration data, the same clauses, held to them by the shared fixture corpus (pipeline/platform/argv_fixtures.json), which this module runs in its `corpus` mode. The contract, stated once in the home module and nowhere else: both value forms are one flag; unknown flags, unknown verbs, and surplus positionals refuse (usage, exit 2); a value flag missing its value, or handed a flag-shaped token in the space form, is a usage error, never a crash; flag order never changes semantics; safety flags fail closed; a repeated scalar flag is last-wins; abbreviations are never accepted; help is generated from the declaration.
+// Usage (module form): import { parseArgv, parseOnly, helpText, UsageError } from "./argv.mjs"
+// Usage (CLI form): argv.mjs corpus <fixtures.json>; argv.mjs parse <declaration.json> <argv...>
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

@@ -32,18 +32,9 @@ STATUS_KIND_OWNERS = {
 
 
 def default_item_kinds() -> list:
-    """Item kinds as a registry: the seed for stored data.
-
-    status_kind marks the kinds a status post's tail may
-    carry (the status-posts plan's six, defect shared).
-    stale_after_hours / on_stale are the staleness pair
-    (the decision-staleness plan, Step 1): the age cap in
-    hours (null = no age cap) and the expiry disposition.
-    The approval kind mixes: its 48 h cap governs ordinary
-    approvals, while a hard-stop-bearing approval record
-    is basis-only whatever the kind seed says (the
-    per-record hard_stop flag wins in stale_state).
-    """
+    """Item kinds as a registry: the seed for stored data. status_kind marks the kinds a status post's tail may carry (the status-posts plan's six, defect shared).
+    stale_after_hours and on_stale are the staleness pair (the decision-staleness plan, Step 1): the age cap in hours (null means no age cap) and the expiry disposition.
+    The approval kind mixes: its 48 h cap governs ordinary approvals, while a hard-stop-bearing approval record is basis-only whatever the kind seed says (the per-record hard_stop flag wins in stale_state)."""
     seed = (
         ("decision", "Decision", 72, "expire"),
         ("action", "Action", None, "expire"),
@@ -105,13 +96,9 @@ def default_status_codes() -> list:
 STATUS_NEED = {c["code"]: c["need"] for c in default_status_codes()}
 
 
-# The handler-freshness vocabulary ships as a registry
-# too (the handler-freshness plan, D3 registry-held): the
-# verdict set, the binding states, the retirement causes,
-# and the staleness windows the serve derives from. The
-# reconciler composes verdicts; this registry names what
-# a verdict may say — new entries are added in-app, never
-# by editing this file.
+# The handler-freshness vocabulary ships as a registry too (the handler-freshness plan, D3 registry-held): the verdict
+# set, the binding states, the retirement causes, and the staleness windows the serve derives from. The reconciler
+# composes verdicts; this registry names what a verdict may say, new entries are added in-app, never by editing this file.
 FRESHNESS_VERDICTS = (
     "current",
     "stale",
@@ -134,12 +121,9 @@ FRESHNESS_CAUSE_PREFIX = "superseded-by "
 
 
 def default_freshness_registry() -> dict:
-    """The freshness registry's shipped shape: the
-    vocabularies with their labels, and the windows —
-    a verdict older than verdict_stale_after_hours
-    renders stale; the evidence windows (24 h seats,
-    7 d lanes) bound the reconciler's last-evidence
-    composition."""
+    """The freshness registry's shipped shape: the vocabularies with their labels, and the
+    windows , a verdict older than verdict_stale_after_hours renders stale; the evidence
+    windows (24 h seats, 7 d lanes) bound the reconciler's last-evidence composition."""
     return {
         "verdicts": [
             {"code": "current", "label": "Current"},
@@ -213,26 +197,9 @@ RULED_CLASSES = (
 )
 
 
-# The stop-reason enumeration (the stopped-lane plan,
-# Step 3): the wait-class register is the enumeration.
-# Each row carries the fields a stop verdict reads —
-# the standing disposition (the act when the row's
-# verdict fires), the evidence form the verdict reads,
-# the proof the actuation records, and the ruling that
-# admitted the row. A row may carry approval-reference
-# flags (requires_plan / requires_goal / requires_todo):
-# a stop declaring the reason must carry a reference of
-# a named kind, and the verdict validates the
-# reference's recorded approval — validated, the row's
-# disposition fires; unvalidated, the stop stands. The
-# flags are present only where the reference kind rides
-# the stop line's form (plan / goal / todo): the
-# permission card's own record and the purchase
-# preapproval's are not stop-line references, so those
-# rows carry no flag and verdict as plain hard stops.
-# form_submit's evidence is None by ruling: sensitivity
-# is a property of the content submitted, no registered
-# artifact decides it — the row is judgment-only.
+# The stop-reason enumeration (the stopped-lane plan, Step 3): the wait-class register is the enumeration. Each row carries the fields a stop verdict reads: the standing disposition (the act when the row's verdict fires), the evidence form the verdict reads, the proof the actuation records, and the ruling that admitted the row.
+# A row may carry approval-reference flags (requires_plan, requires_goal, requires_todo): a stop declaring the reason must carry a reference of a named kind, and the verdict validates the reference's recorded approval; validated, the row's disposition fires, and unvalidated, the stop stands. The flags are present only where the reference kind rides the stop line's form (plan, goal, todo): the permission card's own record and the purchase preapproval's are not stop-line references, so those rows carry no flag and verdict as plain hard stops.
+# form_submit's evidence is None by ruling: sensitivity is a property of the content submitted, no registered artifact decides it, so the row is judgment-only.
 def _stop_row(name, hard_stop, disposition, evidence, proof, admitted_by, flags=None):
     entry = {
         "name": name,
@@ -404,28 +371,21 @@ _STOP_ROWS = (
 )
 
 
-# Candidate reasons the census window showed that no
-# ruling has admitted (the stopped-lane census, §3):
-# named so a stop declaring one reads as a candidate
-# for the register — never as a class. Admission is by
-# owner ruling only, as a row in the enumeration above.
+# Candidate reasons the census window showed that no ruling has admitted (the
+# stopped-lane census, §3): named so a stop declaring one reads as a candidate for the
+# register, never as a class. Admission is by owner ruling only, as a row in the enumeration above.
 STOP_REASON_CANDIDATES = ("venue_governance", "external_platform_cap")
 
-# The residue forms are not reasons and never rows: a
-# stop with no declared reason, and a stop whose reason
-# is outside the enumeration. They surface to judgment
-# and are never actuated.
+# The residue forms are not reasons and never rows: a stop with
+# no declared reason, and a stop whose reason is outside the
+# enumeration. They surface to judgment and are never actuated.
 STOP_RESIDUE_FORMS = ("unreasoned_stop", "unenumerated_reason")
 
 
 def default_wait_classes() -> list:
-    """Wait classes with their staleness pair (the
-    decision-staleness plan, Step 1) and their
-    stop-enumeration fields (the stopped-lane plan,
-    Step 3): ruled classes carry the 48 h age cap and
-    expire to record; hard-stop classes carry no age
-    cap and expire only on basis evidence, to the
-    blocked-unruled form."""
+    """Wait classes with their staleness pair (the decision-staleness plan, Step 1) and their
+    stop-enumeration fields (the stopped-lane plan, Step 3): ruled classes carry the 48 h age cap and
+    expire to record; hard-stop classes carry no age cap and expire only on basis evidence, to the blocked-unruled form."""
     return [dict(row) for row in _STOP_ROWS]
 
 
@@ -439,15 +399,9 @@ def class_is_hard_stop(wait_class: str | None, classes: list | None) -> bool:
     return wait_class in HARD_STOP_CLASSES
 
 
-# --- staleness (the decision-staleness plan, Step 1) ---
-# The pure evaluation over one waiting record: the record
-# carries waiting_since plus its registry entry's pair
-# (stale_after_hours, resolved by the caller) and its
-# hard_stop mark; basis is a detector verdict
-# {"stale": bool, "evidence": str} or None when no
-# detector can probe the record's basis. Basis beats age;
-# a null cap never age-stales; a hard-stop record stales
-# only via basis, never via age.
+# staleness (the decision-staleness plan, Step 1) The pure evaluation over one waiting record: the record carries waiting_since plus its registry
+# entry's pair (stale_after_hours, resolved by the caller) and its hard_stop mark; basis is a detector verdict {"stale": bool, "evidence": str} or
+# None when no detector can probe the record's basis. Basis beats age; a null cap never age-stales; a hard-stop record stales only via basis, never via age.
 STALE_LIVE = "live"
 STALE_AGE = "stale_age"
 STALE_BASIS = "stale_basis"
@@ -455,11 +409,9 @@ ON_STALE_DISPOSITIONS = ("expire", "expire_blocked")
 
 
 def stale_state(record: dict, now: datetime, basis: dict | None) -> dict:
-    """{"state", "evidence", "age_hours"} for one record.
-
-    state is live | stale_age | stale_basis; evidence is
-    the detector's string for a basis verdict, the cap
-    comparison for an age verdict, else None."""
+    """{"state", "evidence", "age_hours"} for one record. state is live |
+    stale_age | stale_basis; evidence is the detector's string for a
+    basis verdict, the cap comparison for an age verdict, else None."""
     age_hours = (now - record["waiting_since"]).total_seconds() / 3600
     if basis is not None and basis.get("stale"):
         return {

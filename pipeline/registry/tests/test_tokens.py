@@ -1,7 +1,4 @@
-"""Token callers (contract 01, SCH7): hashes only, the
-closed scope set, read-fresh authentication, and the
-pinned cleaning rules — a malformed entry is not a
-caller, and a missing registry refuses every call."""
+"""Token callers (contract 01, SCH7): hashes only, the closed scope set, read-fresh authentication, and the pinned cleaning rules: a malformed entry is not a caller, and a missing registry refuses every call."""
 
 import hashlib
 import unittest

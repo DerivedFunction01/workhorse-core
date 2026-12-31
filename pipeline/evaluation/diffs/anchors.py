@@ -1,10 +1,5 @@
-"""Diff anchors: plan declared files and bundles.
-
-One slice of lib/diffs (see the package docstring):
-the bundle anchor's narrowing set — the plan's
-declared `files:` lists (§18.3) — and the bundle /
-plan-document resolution behind it.
-"""
+"""Diff anchors: plan declared files and bundles. One slice of lib/diffs (see the package docstring):
+the bundle anchor's narrowing set, the plan's declared `files:` lists (§18.3), and the bundle / plan-document resolution behind it."""
 
 import re
 
@@ -21,11 +16,8 @@ _PATH_TOKEN_RE = re.compile(
 
 
 def declared_files(plan_doc) -> list:
-    """The plan's declared file paths: the union of its
-    steps' `files:` lists. Backtick-quoted spans win; bare
-    path-shaped tokens are the fallback. Parenthetical
-    notes ("(new)") and trailing punctuation never make
-    it into a path."""
+    """The plan's declared file paths: the union of its steps' `files:` lists. Backtick-quoted spans win; bare path-shaped tokens are the fallback.
+    Parenthetical notes ("(new)") and trailing punctuation never make it into a path."""
     out, seen = [], set()
     for step in plan_doc.get("steps", []):
         text = step.get("files") or ""

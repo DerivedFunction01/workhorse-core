@@ -1,21 +1,7 @@
-// AnnotationBadge — the message-lifecycle badge for
-// annotations (repo-home spec §12): outline pill, glyph +
-// word, in the palette-constant Okabe–Ito lifecycle hues
-// (tokens --ui-status-sent / -acknowledged / -done). A
-// message's lifecycle state is neither a registry ruling
-// nor a chip, so it takes the derived-badge form (SPEC
-// §11) — never the filled Chip. Draft and archived carry
-// NO badge: the state word renders in muted text (the
-// annotation mockup shows no badge for them; nothing is
-// invented to fill the gap). Display only: state in,
-// nothing out. Contract: context/component-contracts.md#annotationbadge.
-//
-// The two annotation mark tints live here too (one kit
-// home for the annotation marks): a LIVE selection wears
-// the active palette's accent derivation; a SAVED
-// annotation wears Okabe orange, palette-constant. Both
-// are <mark> with radius 3, 1px 2px padding, and the
-// inset bottom bar, per the mockup's mark.sel / mark.ann.
+// AnnotationBadge, the message-lifecycle badge for annotations (repo-home spec §12): outline pill, glyph + word, in the palette-constant Okabe-Ito lifecycle hues (tokens --ui-status-sent / -acknowledged / -done).
+// A message's lifecycle state is neither a registry ruling nor a chip, so it takes the derived-badge form (SPEC §11), never the filled Chip. Draft and archived carry no badge: the state word renders in muted text (the annotation mockup shows no badge for them; nothing is invented to fill the gap). Display only: state in, nothing out. Contract: context/component-contracts.md#annotationbadge.
+// The two annotation mark tints live here too (one kit home for the annotation marks): a live selection wears the active palette's accent derivation; a saved annotation wears Okabe orange, palette-constant.
+// Both are <mark> with radius 3, 1px 2px padding, and the inset bottom bar, per the mockup's mark.sel / mark.ann.
 import type { CSSProperties } from "react";
 
 export type AnnotationState = "draft" | "sent" | "acknowledged" | "done" | "archived";

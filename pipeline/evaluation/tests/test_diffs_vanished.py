@@ -1,12 +1,5 @@
-"""Vanished references + commit-less repos (the
-Changes-panel failure the owner hit on example-project):
-a zero-commit repo diffs against the empty
-tree, a deleted worktree path returns a typed `gone`
-payload, and a plan anchor whose document or declared
-files vanished degrades to the un-narrowed diff /
-a narrower set — never a 500, and raw git stderr
-never appears in a payload or error message.
-"""
+"""Vanished references + commit-less repos (the Changes-panel failure the owner hit on example-project): a zero-commit repo diffs against the empty tree, a deleted worktree path returns a typed `gone` payload,
+and a plan anchor whose document or declared files vanished degrades to the un-narrowed diff / a narrower set, never a 500, and raw git stderr never appears in a payload or error message."""
 
 import json
 import os
@@ -126,9 +119,7 @@ class TestMissingWorktreePath(unittest.TestCase):
 
 
 class TestVanishedPlanFiles(unittest.TestCase):
-    """A plan declares a.txt (changed), doomed.txt
-    (tracked, deleted in the worktree by later work)
-    and ghost.txt (never existed)."""
+    """A plan declares a.txt (changed), doomed.txt (tracked, deleted in the worktree by later work) and ghost.txt (never existed)."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir("wb-dp-")
@@ -159,9 +150,7 @@ class TestVanishedPlanFiles(unittest.TestCase):
             plans_dir=self.plans)
         self.assertTrue(result["narrowed"])
         files = by_path(result)
-        # The changed file and the tracked deletion are
-        # normal legs; the never-existent path is simply
-        # absent — no error anywhere.
+        # The changed file and the tracked deletion are normal legs; the never-existent path is simply absent, no error anywhere.
         self.assertEqual(set(files),
                          {"a.txt", "doomed.txt"})
         self.assertEqual(files["doomed.txt"]["status"],

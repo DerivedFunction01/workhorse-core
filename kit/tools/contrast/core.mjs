@@ -1,10 +1,5 @@
-// Shared core for the verify-contrast parts: the token
-// table, the colour math, and the resolvers every part
-// prices against. Split from verify-contrast.mjs (the
-// decomposition — the file had crossed the
-// repo line cap); behaviour is unchanged, and the
-// parts consume these helpers exactly as the single
-// file defined them.
+// Shared core for the verify-contrast parts: the token table, the colour math, and the resolvers every part prices against.
+// Split from verify-contrast.mjs (the decomposition, the file had crossed the repo line cap); behaviour is unchanged, and the parts consume these helpers exactly as the single file defined them.
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -14,10 +9,7 @@ import { parseArgv, UsageError, USAGE_EXIT, helpText } from "../../../tools/argv
 export const here = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const tokens = JSON.parse(readFileSync(join(here, "..", "tokens", "tokens.json"), "utf8"));
 
-// The entry surface (verify-contrast.mjs, this module's
-// only consumer), parsed by the unified argv adapter:
-// --verbose is the one declared flag; anything else is
-// a usage refusal at exit 2, never silently ignored.
+// The entry surface (verify-contrast.mjs, this module's only consumer), parsed by the unified argv adapter: --verbose is the one declared flag; anything else is a usage refusal at exit 2, never silently ignored.
 const DECL = {
   name: "verify-contrast",
   flags: {
@@ -100,11 +92,7 @@ export function ratioRgb(fg, bg) {
   if (l1 < l2) [l1, l2] = [l2, l1];
   return (l1 + 0.05) / (l2 + 0.05);
 }
-// Resolve a status hue $value to a hex: literal, a DTCG
-// alias into the primitives, a var(--ui-status-<other>)
-// reference to another status's hue, or deferred's
-// var(--ui-content-secondary) (the palette/mode's own
-// secondary content token).
+// Resolve a status hue $value to a hex: literal, a DTCG alias into the primitives, a var(--ui-status-<other>) reference to another status's hue, or deferred's var(--ui-content-secondary) (the palette/mode's own secondary content token).
 export function resolveHue(raw, palette, mode, seen = new Set()) {
   if (raw.startsWith("#")) return raw;
   if (raw === "var(--ui-content-secondary)") {

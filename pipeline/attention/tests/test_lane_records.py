@@ -1,21 +1,6 @@
-"""Lane records (lane-records plan, Steps 1 and 3):
-the lane declaration as a record in the existing
-record form — declare, ping, renew, terminate on
-evidence only — and the staffing measure reading
-lane records as its primary source, reconciled
-against the contract's staffable queue and
-cross-checked against venue run records and
-worktree activity.
-
-The specimens are the plan's Step 5 backend list:
-full staffing clears the row; one lane short, the
-commission names the unstaffed item; an
-authoring-side (venue=none) lane counts toward
-expected and actual; a stale record is flagged and
-not counted as actual; an overrun unrenewed lane
-escalates; termination by silence does not close a
-lane; a lane in gap-wait with a live ping counts
-as actual.
+"""Lane records (lane-records plan, Steps 1 and 3): the lane declaration as a record in the existing record form: declare, ping, renew, terminate on evidence only: and the staffing measure reading lane records as its primary source, reconciled against
+the contract's staffable queue and cross-checked against venue run records and worktree activity. The specimens are the plan's Step 5 backend list: full staffing clears the row; one lane short, the commission names the unstaffed item; an authoring-side
+(venue=none) lane counts toward expected and actual; a stale record is flagged and not counted as actual; an overrun unrenewed lane escalates; termination by silence does not close a lane; a lane in gap-wait with a live ping counts as actual.
 """
 
 import copy
@@ -257,9 +242,8 @@ class CollectorLifecycle(unittest.TestCase):
         self.assertEqual(lanes.record_facts(state, "prog-x")["actual"], 1)
 
     def test_termination_by_silence_does_not_close(self):
-        # No termination block at all: the lane simply
-        # goes quiet past its estimate. Silence is not
-        # a termination condition.
+        # No termination block at all: the lane simply goes quiet past
+        # its estimate. Silence is not a termination condition.
         text = block(
             "lane-e",
             venue="storm-mosaic-17",
@@ -344,9 +328,9 @@ class CollectorLifecycle(unittest.TestCase):
 
 
 def queue_state(families: dict) -> tuple:
-    """A synthetic venue snapshot for the field
-    program, in the served shape (the venue
-    measure specimens' form)."""
+    """A synthetic venue snapshot for the field program, in the
+    served shape (the venue measure specimens' form).
+    """
     state = {
         "armed_rows": [
             {
@@ -402,10 +386,8 @@ def counted_lane(key: str, family: str) -> dict:
 _REAL_CONTRACT_FOR = registry.staffing_contract_for
 
 
-# The specimen contract is the configured one: its
-# queue carries the gated instrument build, so the
-# reconciliation pins exercise the gated-item form
-# by flipping the packet marker's landed flag alone.
+# The specimen contract is the configured one: its queue carries the gated instrument build, so the reconciliation
+# pins exercise the gated-item form by flipping the packet marker's landed flag alone.
 def packet_landed(slug):
     contract = _REAL_CONTRACT_FOR(slug)
     if contract:
@@ -415,12 +397,8 @@ def packet_landed(slug):
     return contract
 
 
-# Filler families carrying a fixture's venue
-# snapshot up to the cured floor (8 distinct
-# register families in active work), stacked on
-# the two sessions so no one-deep condition fires:
-# the lane premises below isolate the queue and
-# lane-record conditions from the count condition.
+# Filler families carrying a fixture's venue snapshot up to the cured floor (8 distinct register families in active work), stacked on the two
+# sessions so no one-deep condition fires: the lane premises below isolate the queue and lane-record conditions from the count condition.
 FILLER_FAMILIES = {
     "fam-c": [CALM],
     "fam-d": [CALM],
@@ -540,12 +518,9 @@ def stale_lane(key: str, family: str) -> dict:
 
 
 class LaneServeShape(unittest.TestCase):
-    """The serve-shape cure: one unconditional lane
-    block per program whose contract names a
-    staffable queue — served at full staffing as at
-    a shortfall, absent where no queue is named —
-    while the serial_staffing row's firing and
-    clearing behaviour stands unchanged."""
+    """The serve-shape cure: one unconditional lane block per program whose contract names a staffable queue: served at full staffing as
+    at a shortfall, absent where no queue is named: while the serial_staffing row's firing and clearing behaviour stands unchanged.
+    """
 
     def test_full_staffing_serves_the_block_the_row_clears(self):
         state, live, idle = queue_state(
@@ -604,9 +579,8 @@ class LaneServeShape(unittest.TestCase):
         self.assertEqual(
             [e["key"] for e in block["queue_unstaffed"]], ["fam-b-build"]
         )
-        # The row fires exactly as before the cure,
-        # from the same assembly: its evidence and
-        # the block's fields are one payload.
+        # The row fires exactly as before the cure, from the same assembly:
+        # its evidence and the block's fields are one payload.
         self.assertEqual(len(rows), 1)
         row = rows[0]
         self.assertEqual(
@@ -633,9 +607,8 @@ class LaneServeShape(unittest.TestCase):
         self.assertEqual(sorted(by_key), ["fama-lane", "famb-lane"])
         self.assertTrue(by_key["fama-lane"]["stale"])
         self.assertFalse(by_key["famb-lane"]["stale"])
-        # The stale lane is served, not counted: only
-        # the fresh lane reads into actual, and the
-        # stale lane's item stands unstaffed.
+        # The stale lane is served, not counted: only the fresh lane reads
+        # into actual, and the stale lane's item stands unstaffed.
         self.assertEqual(block["actual"], 1)
         self.assertEqual(
             [e["key"] for e in block["queue_unstaffed"]], ["fam-a-build"]

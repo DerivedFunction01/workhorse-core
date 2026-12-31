@@ -1,24 +1,6 @@
-"""Root portability coverage: the repo-scoped leg that
-scans every tracked file no package's portability leg
-covers.
-
-Before this leg, a package's portability leg scanned only
-its own root tree, so the tracked trees outside pipeline/
-(apps/, contracts/, docs/, the root files) sat in no scan
-root and no leg ever read them — absolute home paths
-survived there through every gate, local and bare-clone.
-These tests pin the coverage invariant over fixture git
-trees: the root set and the package-covered sets are
-disjoint, their union is the whole tracked tree, a
-specimen in a root-level tree is flagged by the composed
-invocation, and the denylist leg applies at the root with
-the same auto semantics as a package leg.
-
-Specimens are written into scratch trees at runtime: a
-tracked test file carrying an abs-path literal or a
-personal literal would itself be a finding under the
-legs it pins.
-"""
+"""Root portability coverage: the repo-scoped leg that scans every tracked file no package's portability leg covers. Before this leg, a package's portability leg scanned only its own root tree, so the tracked trees outside pipeline/ (apps/, contracts/, docs/, the root files) sat in no scan root and no leg ever read them: absolute home paths survived there through every gate, local and bare-clone.
+These tests pin the coverage invariant over fixture git trees: the root set and the package-covered sets are disjoint, their union is the whole tracked tree, a specimen in a root-level tree is flagged by the composed invocation, and the denylist leg applies at the root with the same auto semantics as a package leg.
+Specimens are written into scratch trees at runtime: a tracked test file carrying an abs-path literal or a personal literal would itself be a finding under the legs it pins."""
 import contextlib
 import io
 import json
@@ -46,9 +28,8 @@ def _fixture_literal():
 
 
 def _scratch_repo():
-    """A fixture git repo: package aa declares a
-    portability leg, package bb does not; docs/, apps/
-    and a root file sit outside pipeline/."""
+    """A fixture git repo: package aa declares a portability leg, package bb does not;
+    docs/, apps/ and a root file sit outside pipeline/."""
     files = {
         "pipeline/aa/gate.json": json.dumps({
             "package": "aa",
@@ -135,10 +116,8 @@ class RootLegTests(unittest.TestCase):
     def test_denylist_leg_applies_at_the_root_auto(self):
         root = _scratch_repo()
         self.addCleanup(shutil.rmtree, root, True)
-        # The provisioning convention the resolution reads:
-        # the one home at pipeline/platform/state/ inside
-        # the repo (or STARTER_DENYLIST_FILE) — never a
-        # repo-root state/ copy.
+        # The provisioning convention the resolution reads: the one home at pipeline/platform/state/ inside
+        # the repo (or STARTER_DENYLIST_FILE), never a repo-root state/ copy.
         state = root / "pipeline" / "platform" / "state"
         state.mkdir(parents=True)
         shutil.copy(FIXTURE_DENYLIST, state / "denylist.txt")
@@ -159,9 +138,7 @@ class RootLegTests(unittest.TestCase):
 
 
 class RequiredRootLegTests(unittest.TestCase):
-    """The root leg under a "required" declaration: an
-    unprovisioned denylist is a leg error (code 2) with
-    the component's ERROR line, never the NOTICE-skip;
+    """The root leg under a "required" declaration: an unprovisioned denylist is a leg error (code 2) with the component's ERROR line, never the NOTICE-skip;
     provisioned and clean, the leg passes."""
 
     def _packages(self, root, mode):

@@ -1,29 +1,6 @@
-"""Independent leg verdicts: every declared leg of a
-package executes and verdicts, even when an earlier leg
-is red.
-
-The runner's original composition was fail-fast within
-a package (the retired check files' semantics): the
-first red leg aborted the package, and every later leg
-went unverdicted. A composed re-gate
-showed the cost in the formation's own log — attention's
-ruff-format failure ended its package block, so its
-ruff-lint and suite legs never ran and the attention
-tail stack stood unverdicted behind a formatting
-finding; the platform suite verdicted only because the
-formation carries a diagnostic patch (leg 1D) that
-re-runs it under a leg filter.
-
-These tests pin the cured composition over fixture
-packages: a failing early leg (a command leg; and, in
-the re-gate's own shape, a failing ruff-format leg)
-still runs and verdicts every later leg, including a
-suite leg after the failing static leg; the package
-verdict is the conjunction; the printed per-leg verdict
-lines — the lines the formation greps — appear for
-every leg; and a leg filter still only narrows the
-selection.
-"""
+"""Independent leg verdicts: every declared leg of a package executes and verdicts, even when an earlier leg is red. The runner's original composition was fail-fast within a package (the retired check files' semantics): the first red leg aborted the package, and every later leg went unverdicted.
+A composed re-gate showed the cost in the formation's own log: attention's ruff-format failure ended its package block, so its ruff-lint and suite legs never ran and the attention tail stack stood unverdicted behind a formatting finding; the platform suite verdicted only because the formation carries a diagnostic patch (leg 1D) that re-runs it under a leg filter.
+These tests pin the cured composition over fixture packages: a failing early leg (a command leg; and, in the re-gate's own shape, a failing ruff-format leg) still runs and verdicts every later leg, including a suite leg after the failing static leg; the package verdict is the conjunction; the printed per-leg verdict lines, the lines the formation greps, appear for every leg; and a leg filter still only narrows the selection."""
 import contextlib
 import io
 import unittest
@@ -35,9 +12,8 @@ import testsupport
 
 
 def _scratch_package(case):
-    """A fixture package root: one passing suite module
-    under tests/, an empty var/ state dir (the isolation
-    leg's watched subpath, in the attention form)."""
+    """A fixture package root: one passing suite module under tests/,
+    an empty var/ state dir (the isolation leg's watched subpath, in the attention form)."""
     root = Path(testsupport.scratch_dir('gate-legverdicts-'))
     case.addCleanup(testsupport.release, root)
     (root / "tests").mkdir(parents=True)
@@ -104,12 +80,8 @@ class IndependentVerdictTests(unittest.TestCase):
             self.assertIn(line, output)
 
     def test_suite_leg_verdicts_after_a_failing_static_leg(self):
-        # The re-gate's leg-4 shape: ruff format red, then
-        # ruff lint and the (isolation-wrapped) suite must
-        # still execute and verdict. The ruff legs are
-        # stubbed at the component seam — the composition
-        # is what is pinned; the components have their own
-        # tests.
+        # The re-gate's leg-4 shape: ruff format red, then ruff lint and the (isolation-wrapped) suite must still execute and verdict.
+        # The ruff legs are stubbed at the component seam: the composition is what is pinned; the components have their own tests.
         root = _scratch_package(self, )
         self.addCleanup(testsupport.release, root)
         pkg = _package(root, [

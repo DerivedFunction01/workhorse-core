@@ -1,38 +1,6 @@
-"""The seed/export step (contract 01; plan §4.1, §9.1).
-
-The merged registry's live store is seeded, never
-hand-copied:
-
-- `seed-capture` builds the store from the S1 overlay
-  capture (docs/overlay/holding/) — the consolidation's
-  seed source. Live registries are re-seeded from the
-  capture only (S7 done-evidence), never from the tracked
-  examples.
-- `seed-examples` builds it from the tracked fictional
-  examples (contracts/fixtures/) — the fresh-deployment
-  form of contract 04's seed/example pattern.
-- `export` writes the store back out as the per-form
-  files: the thread-caller file form, the connector
-  token-caller map, the three routing tables in their
-  native forms, handlers.json and programmes.json (the
-  tracked seed/export form attention's registries have
-  never had), and harness-bindings.json — the harness,
-  broker, and watch-target sections in their fixture
-  form. The capture carries no binding sections (they
-  postdate it), so a capture seed leaves them empty; the
-  examples seed reads them from
-  fixtures/harness-bindings.example.json.
-
-Secrets discipline: the token section carries hashes
-only, exactly as captured; raw tokens exist nowhere in
-this flow. The bridge token is not part of this registry
-at all — it stays a raw-token live-config file on the
-client side only (contract 01).
-
-Run from the pipeline root:
-  python3 -m registry.seed seed-capture --holding DIR --to PATH
-  python3 -m registry.seed seed-examples --fixtures DIR --to PATH
-  python3 -m registry.seed export --from PATH --out DIR
+"""The seed/export step (contract 01; plan §4.1, §9.1). The merged registry's live store is seeded, never hand-copied. `seed-capture` builds the store from the S1 overlay capture (docs/overlay/holding/), the consolidation's seed source: live registries are re-seeded from the capture only (S7 done-evidence), never from the tracked examples. `seed-examples` builds it from the tracked fictional examples (contracts/fixtures/), the fresh-deployment form of contract 04's seed/example pattern. `export` writes the store back out as the per-form files: the thread-caller file form, the connector token-caller map, the three routing tables in their native forms, handlers.json and programmes.json (the tracked seed/export form attention's registries have never had), and harness-bindings.json (the harness, broker, and watch-target sections in their fixture form). The capture carries no binding sections (they postdate it), so a capture seed leaves them empty; the examples seed reads them from fixtures/harness-bindings.example.json.
+Secrets discipline: the token section carries hashes only, exactly as captured; raw tokens exist nowhere in this flow. The bridge token is not part of this registry at all: it stays a raw-token live-config file on the client side only (contract 01).
+Run from the pipeline root: `python3 -m registry.seed seed-capture --holding DIR --to PATH`; `python3 -m registry.seed seed-examples --fixtures DIR --to PATH`; `python3 -m registry.seed export --from PATH --out DIR`.
 """
 
 from __future__ import annotations
@@ -48,9 +16,7 @@ from . import store as store_mod
 
 
 def _load_yaml_parser():
-    """The strict YAML-subset parser is the scheduling
-    registry module's (it froze the format); loaded by
-    path from the registry paths module."""
+    """The strict YAML-subset parser is the scheduling registry module's (it froze the format); loaded by path from the registry paths module."""
     path = _paths.SCHEDULING_REGISTRY
     spec = importlib.util.spec_from_file_location(
         "pipeline_scheduling_registry", path)
@@ -84,9 +50,7 @@ def _read_yaml(path):
 # -- seeding ---------------------------------------------------
 
 def seed_from_capture(holding) -> dict:
-    """Build the merged store data from the S1 overlay
-    capture (docs/overlay/holding/). Every section's
-    source is a held live registry, verbatim."""
+    """Build the merged store data from the S1 overlay capture (docs/overlay/holding/). Every section's source is a held live registry, verbatim."""
     holding = os.fspath(holding)
     data = store_mod.empty_data()
 
@@ -135,10 +99,7 @@ def seed_from_capture(holding) -> dict:
 
 
 def seed_from_examples(fixtures) -> dict:
-    """Build the store from the tracked fictional examples
-    — the fresh-deployment seed (contract 04). Fictional
-    values only; a deployment replaces them with its own
-    live seed, as the capture seeded this consolidation."""
+    """Build the store from the tracked fictional examples, the fresh-deployment seed (contract 04). Fictional values only; a deployment replaces them with its own live seed, as the capture seeded this consolidation."""
     fixtures = os.fspath(fixtures)
     data = store_mod.empty_data()
     callers = _read_json(os.path.join(fixtures, "callers.example.json"))
@@ -175,9 +136,7 @@ def seed_from_examples(fixtures) -> dict:
 # -- export ------------------------------------------------------
 
 def _emit_chat_table(sections) -> str:
-    """Emit the owners-table YAML form: top-level sections
-    of caller -> {chat: "..."} maps, two-space nesting,
-    values double-quoted (the held files' form)."""
+    """Emit the owners-table YAML form: top-level sections of caller -> {chat: "..."} maps, two-space nesting, values double-quoted (the held files' form)."""
     lines = []
     for name, rows in sections:
         lines.append(f"{name}:")
@@ -194,10 +153,7 @@ def _write(path, text):
 
 
 def export_forms(registry, out_dir) -> list:
-    """Write the store out as the per-form files. Returns
-    the file names written. The token section exports as
-    the connector map (hashes only — that is all the store
-    has ever held)."""
+    """Write the store out as the per-form files. Returns the file names written. The token section exports as the connector map (hashes only: that is all the store has ever held)."""
     os.makedirs(out_dir, exist_ok=True)
     written = []
 
@@ -248,8 +204,7 @@ def export_forms(registry, out_dir) -> list:
 # -- CLI ---------------------------------------------------------
 
 def _load_argv():
-    """The unified argv module, located through the
-    registry paths spine and loaded by path."""
+    """The unified argv module, located through the registry paths spine and loaded by path."""
     spec = importlib.util.spec_from_file_location(
         "pipeline_platform_argv", _paths.PLATFORM_ARGV)
     module = importlib.util.module_from_spec(spec)
@@ -262,12 +217,9 @@ uargv = _load_argv()
 from types import SimpleNamespace  # noqa: E402
 
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): both value forms
-# are one flag, unknown flags and surplus positionals
-# refuse at exit 2, and help is generated from this
-# declaration. The export verb's --from flag lands on
-# the namespace as `source`, as argparse's dest did.
+# The declared surface, parsed by the unified argv module (pipeline/platform/argv.py): both value forms
+# are one flag, unknown flags and surplus positionals refuse at exit 2, and help is generated from this
+# declaration. The export verb's --from flag lands on the namespace as `source`, as argparse's dest did.
 DECL = {
     "name": "registry.seed",
     "verbs": {

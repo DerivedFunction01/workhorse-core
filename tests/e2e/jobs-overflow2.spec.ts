@@ -1,24 +1,6 @@
 /**
- * The jobs-overflow after-proof (clean-room lane 2):
- * measures the Scheduler Jobs surface
- * against the CAPTURED live payloads — serve.mjs with
- * E2E_SCHED_FIXTURES=1 answers getJobs / getOverview
- * from the staged live-jobs.json / live-overview.json —
- * at the owner's phone frame (390×844) and the desktop
- * control (1280×800), and RECORDS the geometry in
- * measurements-after.json plus a screenshot per
- * viewport. The before-proof (run
- * workhorse-jobs-overflow-before-20261120T170019Z) is
- * the comparison record: same targets, same measures.
- *
- * This spec asserts nothing about geometry — a wait
- * only proves the surface rendered. The verdict is
- * read off the record: phone table width vs the card
- * content box, scroller scrollWidth vs clientWidth,
- * each target label's completeness (span scrollWidth
- * vs clientWidth, chip right edge vs the viewport),
- * the banner's rect at scroll-top, and the desktop
- * control unchanged (six columns, zero overflow).
+ * The jobs-overflow after-proof (clean-room lane 2): measures the Scheduler Jobs surface against the CAPTURED live payloads (serve.mjs with E2E_SCHED_FIXTURES=1 answers getJobs / getOverview from the staged live-jobs.json / live-overview.json) at the owner's phone frame (390×844) and the desktop control (1280×800), and RECORDS the geometry in measurements-after.json plus a screenshot per viewport. The before-proof (run workhorse-jobs-overflow-before-20261120T170019Z) is the comparison record: same targets, same measures.
+ * This spec asserts nothing about geometry: a wait only proves the surface rendered. The verdict is read off the record: phone table width vs the card content box, scroller scrollWidth vs clientWidth, each target label's completeness (span scrollWidth vs clientWidth, chip right edge vs the viewport), the banner's rect at scroll-top, and the desktop control unchanged (six columns, zero overflow).
  */
 import { test, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
@@ -34,8 +16,7 @@ const TARGET_IDS = [
   "memory-index-watchdog",
 ];
 
-/** The whole measurement, taken in the page so the
- *  record carries the same fields as the before-proof. */
+/** The whole measurement, taken in the page so the record carries the same fields as the before-proof. */
 function measureJobsPage(targetIds: string[]) {
   const rect = (el: Element) => {
     const r = el.getBoundingClientRect();

@@ -1,60 +1,7 @@
-"""The permission-card watcher core (card-owner plan,
-Steps 2–4: reconciliation and the orphan self-poster,
-resolution watching, resumption verification).
-
-One behavior: keep attention state's `permission_card`
-waits in step with the runtime's permission cards. Each
-pass takes a pending snapshot through the card source
-(`registry.cards.cardsource`, the Step 1 seam), reconciles it
-against the `card_watch` ledger in attention state, posts
-exactly one wait per observed card, watches each card to
-an authoritative resolution, and — after an approval —
-verifies the blocked work actually resumed before
-closing anything.
-
-The discipline, all load-bearing:
-
-- **Outcomes come from history records only** (contract
-  05, card-watch source section). A card disappearing
-  from the pending list is not a resolution: with no
-  history outcome the card is `resolution_unconfirmed`
-  and its wait stays open. No attention-side decision,
-  send delivery, or acknowledgement ever stamps an
-  outcome here.
-- **Source-stale is a non-run.** A snapshot that fails,
-  fails fulfillment, or goes undrained leaves the store
-  untouched — the pass returns before state is even
-  loaded, and never reads as zero cards.
-- **The watcher never resolves a card.** It holds no
-  approve or deny capability and writes no runtime
-  decision; it surfaces, stamps, escalates, and
-  verifies. The wait it posts is the pinned ingestion
-  shape (`decision: pending`, hard-stop class
-  `permission_card`, idempotency key
-  `permission-card:<approval_id>`), extended only by the
-  `card` provenance subrecord.
-- **Approval opens verification, not closure.** An
-  approved card closes only on measured movement after
-  the decision time — by default a newer handler status
-  post in attention state; a probe can be injected for
-  the work-record sources. A delivered send or an
-  acknowledgement is not movement.
-- **Escalation is stamped here, sent by the cadence
-  lane.** The spine records `escalated_at` / `notify_due`
-  facts at the standing bounds (expiry: immediately;
-  stalled approval: one hour); the stamps are the
-  record — the send wiring that once carried them is
-  retired (attention fold A2), and the redrive below
-  is a stamp of the same kind.
-
-State shape (frozen at Step 1, recorded in contract 05):
-the `card_watch` ledger maps `approval_id` to an entry
-carrying the origin mapping, the linked wait and item
-ids, first-seen / last-seen-pending stamps, expiry, the
-entry state (`pending` | `resolution_unconfirmed` |
-`verifying` | `closed`), the history-stamped outcome
-and decision time, the close kind, and the nudge,
-escalation, and redrive stamps.
+"""The permission-card watcher core (card-owner plan, Steps 2-4: reconciliation and the orphan self-poster, resolution watching, resumption verification). One behavior: keep attention state's `permission_card` waits in step with the runtime's permission cards. Each pass takes a pending snapshot through the card source (`registry.cards.cardsource`, the Step 1 seam), reconciles it against the `card_watch` ledger in attention state, posts exactly one wait per observed card, watches each card to an authoritative resolution, and, after an approval, verifies the blocked work actually resumed before closing anything.
+The discipline, all load-bearing: **Outcomes come from history records only** (contract 05, card-watch source section); a card disappearing from the pending list is not a resolution, so with no history outcome the card is `resolution_unconfirmed` and its wait stays open, and no attention-side decision, send delivery, or acknowledgement ever stamps an outcome here. **Source-stale is a non-run**: a snapshot that fails, fails fulfillment, or goes undrained leaves the store untouched, the pass returns before state is even loaded, and never reads as zero cards. **The watcher never resolves a card**: it holds no approve or deny capability and writes no runtime decision; it surfaces, stamps, escalates, and verifies; the wait it posts is the pinned ingestion shape (`decision: pending`, hard-stop class `permission_card`, idempotency key `permission-card:<approval_id>`), extended only by the `card` provenance subrecord.
+**Approval opens verification, not closure**: an approved card closes only on measured movement after the decision time, by default a newer handler status post in attention state, with a probe injectable for the work-record sources; a delivered send or an acknowledgement is not movement. **Escalation is stamped here, sent by the cadence lane**: the spine records `escalated_at` / `notify_due` facts at the standing bounds (expiry: immediately; stalled approval: one hour); the stamps are the record, the send wiring that once carried them is retired (attention fold A2), and the redrive below is a stamp of the same kind.
+State shape (frozen at Step 1, recorded in contract 05): the `card_watch` ledger maps `approval_id` to an entry carrying the origin mapping, the linked wait and item ids, first-seen / last-seen-pending stamps, expiry, the entry state (`pending` | `resolution_unconfirmed` | `verifying` | `closed`), the history-stamped outcome and decision time, the close kind, and the nudge, escalation, and redrive stamps.
 """
 
 from __future__ import annotations
@@ -75,10 +22,9 @@ WAIT_CLASS = "permission_card"
 IDEMPOTENCY_PREFIX = "permission-card:"
 MAIN_HANDLE = "main"
 
-# Standing supervision timings (the plan introduces no
-# new values): the checkpoint cadence is 15 minutes, so
-# two intervals is 30; the staffing escalation bound is
-# one hour.
+# Standing supervision timings (the plan introduces no new values):
+# the checkpoint cadence is 15 minutes, so two intervals is 30;
+# the staffing escalation bound is one hour.
 REDRIVE_AFTER = timedelta(minutes=30)
 ESCALATE_AFTER = timedelta(minutes=60)
 
@@ -104,9 +50,7 @@ _NAMED_CLOSES = {"denied": CLOSE_DENIED, "expired": CLOSE_EXPIRED}
 
 @dataclass(frozen=True)
 class PassResult:
-    """One pass's enumerable outcome (the cadence entry's
-    exit alphabet names these kinds). `detail` carries
-    the stale reason or the partial-history card id."""
+    """One pass's enumerable outcome (the cadence entry's exit alphabet names these kinds). `detail` carries the stale reason or the partial-history card id."""
 
     kind: str
     detail: str = ""
@@ -115,10 +59,7 @@ class PassResult:
 # ------------------------------------------------------------ the store seam
 
 def _load_attention_lib():
-    """The workbench attention store package
-    (lib/attention), loaded from the registry paths
-    home's workrecord root (registry/paths.py owns the
-    derivation)."""
+    """The workbench attention store package (lib/attention), loaded from the registry paths home's workrecord root (registry/paths.py owns the derivation)."""
     from .. import paths as registry_paths
 
     root = registry_paths.WORKRECORD_ROOT
@@ -130,8 +71,7 @@ def _load_attention_lib():
 
 
 def _jsonable(value):
-    """Datetimes ride as ISO strings in stored records
-    (the store's pinned convention)."""
+    """Datetimes ride as ISO strings in stored records (the store's pinned convention)."""
     if isinstance(value, datetime):
         return value.isoformat()
     if isinstance(value, dict):
@@ -146,11 +86,7 @@ def _looks_like_datetime(value: str) -> bool:
 
 
 def _decode(value):
-    """Restore datetimes from ISO strings on load — the
-    retired file store's load heuristic, replicated at
-    this seam only, so the pass sees the same value
-    forms it always did (the store's own reads stay
-    decode-free, census B1)."""
+    """Restore datetimes from ISO strings on load: the retired file store's load heuristic, replicated at this seam only, so the pass sees the same value forms it always did (the store's own reads stay decode-free, census B1)."""
     if isinstance(value, dict):
         return {key: _decode(val) for key, val in value.items()}
     if isinstance(value, list):
@@ -164,27 +100,8 @@ def _decode(value):
 
 
 class WorkbenchStore:
-    """The pass's store seam over the folded attention
-    store (lib/attention) — the load_state / save_state
-    contract run_pass consumes, with no whole-file store
-    behind it (attention-system fold plan, B1 one-way
-    amendment).
-
-    load_state assembles the view the pass reads from
-    the store in parts: handlers, handler_status, the
-    status_codes / templates catalogs, the items, and
-    the waits + card_watch kv rows. There is no sends
-    row: the migration never carried the historical
-    ledger into the store, and A2's teardown removed
-    the redrive minting that was its last writer — the
-    redrive is an entry stamp now.
-
-    save_state writes back only what the pass could
-    have touched, each through its own store row: the
-    card_watch kv (this watcher's ledger — the write
-    the fold names), the waits kv, and
-    the item / handler / handler_status / catalog rows
-    whose served form changed since the load."""
+    """The pass's store seam over the folded attention store (lib/attention): the load_state / save_state contract run_pass consumes, with no whole-file store behind it (attention-system fold plan, B1 one-way amendment). load_state assembles the view the pass reads from the store in parts: handlers, handler_status, the status_codes / templates catalogs, the items, and the waits + card_watch kv rows. There is no sends row: the migration never carried the historical ledger into the store, and A2's teardown removed the redrive minting that was its last writer; the redrive is an entry stamp now.
+    save_state writes back only what the pass could have touched, each through its own store row: the card_watch kv (this watcher's ledger, the write the fold names), the waits kv, and the item / handler / handler_status / catalog rows whose served form changed since the load."""
 
     def __init__(self, db_path):
         self.db_path = str(db_path)
@@ -242,12 +159,7 @@ class WorkbenchStore:
 # ------------------------------------------------------------ time
 
 def _as_dt(value):
-    """Normalize a state value to an aware datetime.
-
-    State mixes datetimes (the store's own stamps) with
-    ISO strings (the card DTO's served stamps, which the
-    store's decode heuristic restores to datetimes on
-    load anyway); every comparison goes through here."""
+    """Normalize a state value to an aware datetime. State mixes datetimes (the store's own stamps) with ISO strings (the card DTO's served stamps, which the store's decode heuristic restores to datetimes on load anyway); every comparison goes through here."""
     if value is None:
         return None
     if isinstance(value, datetime):
@@ -265,11 +177,7 @@ def _as_dt(value):
 
 
 def _as_dt_strict(value):
-    """The strict sibling of `_as_dt`: the same
-    normalization, but a malformed stamp raises instead of
-    serving None (the scheduling card watch's adapter
-    contract — its core takes an aware datetime, and a bad
-    clock stamp there is a hard error, not an unknown)."""
+    """The strict sibling of `_as_dt`: the same normalization, but a malformed stamp raises instead of serving None (the scheduling card watch's adapter contract: its core takes an aware datetime, and a bad clock stamp there is a hard error, not an unknown)."""
     if isinstance(value, datetime):
         parsed = value
     else:
@@ -283,9 +191,7 @@ def _as_dt_strict(value):
 # ------------------------------------------------------------ waits
 
 def _new_wait_id(waits):
-    """The pinned id algorithm (ATT5: `wNNNN`, minted
-    from the persisted waits so a restart never reissues
-    an id already in state)."""
+    """The pinned id algorithm (ATT5: `wNNNN`, minted from the persisted waits so a restart never reissues an id already in state)."""
     top = 0
     for wait in waits:
         wid = str(wait.get("id", ""))
@@ -295,8 +201,7 @@ def _new_wait_id(waits):
 
 
 def _fact_hash(wait):
-    """The pinned fact hash: the wait's content facts,
-    never its decision state (the engine dedupes on it)."""
+    """The pinned fact hash: the wait's content facts, never its decision state (the engine dedupes on it)."""
     facts = {
         key: wait.get(key)
         for key in (
@@ -317,11 +222,7 @@ def _summary_for(dto):
 
 
 def _map_origin(state, dto):
-    """(handle, origin_kind): a chat origin matching a
-    registered handler's thread posts under that handler;
-    a cron origin, an unknown origin, or an unmatched
-    chat posts under main as an orphan — never dropped,
-    never under an invented handle."""
+    """(handle, origin_kind): a chat origin matching a registered handler's thread posts under that handler; a cron origin, an unknown origin, or an unmatched chat posts under main as an orphan, never dropped, never under an invented handle."""
     if dto.origin_kind == "chat" and dto.origin_id:
         for handler in state.get("handlers", []):
             if handler.get("thread_id") == dto.origin_id \
@@ -332,9 +233,7 @@ def _map_origin(state, dto):
 
 
 def _post_wait(state, entry, dto, now):
-    """Post the card's wait in the pinned ingestion
-    shape, idempotent on the card's key: a standing wait
-    with the same key is returned, never duplicated."""
+    """Post the card's wait in the pinned ingestion shape, idempotent on the card's key: a standing wait with the same key is returned, never duplicated."""
     key = IDEMPOTENCY_PREFIX + dto.approval_id
     for wait in state["waits"]:
         if wait.get("idempotency_key") == key:
@@ -383,8 +282,7 @@ def _find_wait(state, wait_id):
 
 
 def _linked_item(state, wait_id):
-    """The owner item the attention surface derived from
-    this wait, when one exists in state."""
+    """The owner item the attention surface derived from this wait, when one exists in state."""
     if not wait_id:
         return None
     for item in state.get("items", []):
@@ -394,10 +292,7 @@ def _linked_item(state, wait_id):
 
 
 def _close(state, entry, wait, now, close_kind, verification=None):
-    """Close as a stored fact: the wait's decision lands
-    as `resolved` with the pass stamp, and a linked item
-    is marked done on its own record — the self-clearing
-    pattern, never a render mask."""
+    """Close as a stored fact: the wait's decision lands as `resolved` with the pass stamp, and a linked item is marked done on its own record: the self-clearing pattern, never a render mask."""
     if wait is not None and wait.get("decision") in (
             "pending", "surfaced"):
         wait["decision"] = "resolved"
@@ -416,12 +311,7 @@ def _close(state, entry, wait, now, close_kind, verification=None):
 # ------------------------------------------------------------ movement
 
 def _handler_status_movement(state, entry):
-    """The default movement measure: a handler status
-    post newer than the approval's decision time. A
-    terminal code is completion; any newer post is
-    movement. Orphan cards have no lane record to
-    measure — their verification rides an injected probe
-    or stands unavailable."""
+    """The default movement measure: a handler status post newer than the approval's decision time. A terminal code is completion; any newer post is movement. Orphan cards have no lane record to measure: their verification rides an injected probe or stands unavailable."""
     if entry.get("origin_kind") == "orphan":
         return None
     record = (state.get("handler_status") or {}).get(
@@ -443,22 +333,13 @@ def _handler_status_movement(state, entry):
 # ------------------------------------------------------------ redrive
 
 def _record_redrive(entry, now, attempt):
-    """Stamp the continuation redrive on the entry: the
-    mint time and the attempt count. Attention fold A2
-    removed the send this used to mint through the send
-    ledger — the stamp is the redrive's whole record,
-    and the repeat rule in _verify reads it."""
+    """Stamp the continuation redrive on the entry: the mint time and the attempt count. Attention fold A2 removed the send this used to mint through the send ledger: the stamp is the redrive's whole record, and the repeat rule in _verify reads it."""
     entry["redrive_minted_at"] = now
     entry["redrive_attempts"] = attempt
 
 
 def _verify(state, entry, wait, now, probe):
-    """Step 4: an approved card closes only on measured
-    movement. Past two cadence intervals without any, a
-    mapped card is re-driven (the redrive stamp repeats
-    on the same bound from the last stamp) and the row
-    escalates at one hour; an orphan card escalates as
-    verification-unavailable instead of closing."""
+    """Step 4: an approved card closes only on measured movement. Past two cadence intervals without any, a mapped card is re-driven (the redrive stamp repeats on the same bound from the last stamp) and the row escalates at one hour; an orphan card escalates as verification-unavailable instead of closing."""
     decided = _as_dt(entry.get("outcome_decided_at"))
     if decided is None:
         return False
@@ -499,10 +380,7 @@ def _verify(state, entry, wait, now, probe):
 # ------------------------------------------------------------ resolution
 
 def _apply_outcome(state, entry, wait, resolved, now, probe):
-    """Stamp a history outcome — the only outcome source
-    there is. Approval moves the card to verifying (and
-    verification runs in this same pass); every other
-    stamped outcome closes the wait as a stored fact."""
+    """Stamp a history outcome, the only outcome source there is. Approval moves the card to verifying (and verification runs in this same pass); every other stamped outcome closes the wait as a stored fact."""
     entry["outcome"] = resolved.outcome
     entry["outcome_decided_at"] = resolved.decided_at
     if wait is not None and isinstance(wait.get("card"), dict):
@@ -514,10 +392,9 @@ def _apply_outcome(state, entry, wait, resolved, now, probe):
         return
     close_kind = _NAMED_CLOSES.get(resolved.outcome, CLOSE_OTHER)
     if entry.get("origin_kind") == "chat":
-        # The originating lane is known; the outcome
-        # notification send is the cadence lane's wiring
-        # over this stamp (no template in the registry
-        # speaks for a runtime outcome today).
+        # The originating lane is known; the outcome notification send
+        # is the cadence lane's wiring over this stamp (no template
+        # in the registry speaks for a runtime outcome today).
         entry["notify_due"] = True
     _close(state, entry, wait, now, close_kind)
 
@@ -525,16 +402,7 @@ def _apply_outcome(state, entry, wait, resolved, now, probe):
 # ------------------------------------------------------------ the pass
 
 def run_pass(store, source, now, movement_probe=None):
-    """One watcher pass over the store and the source.
-
-    `store` is the store seam (load_state / save_state)
-    — in production the WorkbenchStore above, over the
-    folded attention store; `source` is a card source
-    (`pending_snapshot` / `history`, per cardsource);
-    `now` is the pass's aware datetime — every stamp the
-    pass writes derives from it, never from a wall clock
-    read inside the pass. `movement_probe(state, entry)`
-    may replace the default status-post measure."""
+    """One watcher pass over the store and the source. `store` is the store seam (load_state / save_state), in production the WorkbenchStore above, over the folded attention store; `source` is a card source (`pending_snapshot` / `history`, per cardsource); `now` is the pass's aware datetime: every stamp the pass writes derives from it, never from a wall clock read inside the pass. `movement_probe(state, entry)` may replace the default status-post measure."""
     probe = movement_probe or _handler_status_movement
     snapshot = source.pending_snapshot()
     if isinstance(snapshot, cardsource.SourceStale):
@@ -611,10 +479,9 @@ def run_pass(store, source, now, movement_probe=None):
             _apply_outcome(state, entry, wait, result, now, probe)
             dirty = True
             continue
-        # Unresolved: absence from pending with no
-        # outcome is unconfirmed, never a closure; a
-        # card still listed past its own expiry is
-        # expired-unresolved and escalated, not closed.
+        # Unresolved: absence from pending with no outcome is
+        # unconfirmed, never a closure; a card still listed past
+        # its own expiry is expired-unresolved and escalated, not closed.
         if entry["approval_id"] not in seen \
                 and entry["state"] == STATE_PENDING:
             entry["state"] = STATE_UNCONFIRMED

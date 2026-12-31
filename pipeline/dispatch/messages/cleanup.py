@@ -1,11 +1,4 @@
-"""Message outbox reads, notify checkpoint, and cleanup.
-
-One slice of dispatch.messages (see the package
-docstring): the watcher poll (list_outbox — reading
-never consumes), the server's notify checkpoint in the
-store meta, and the §5.3 cleanup pass with its §5.4
-manual purges and store stats.
-"""
+"""Message outbox reads, notify checkpoint, and cleanup: one slice of dispatch.messages (see the package docstring), covering the watcher poll (list_outbox: reading never consumes), the server's notify checkpoint in the store meta, and the §5.3 cleanup pass with its §5.4 manual purges and store stats."""
 
 import json
 from datetime import datetime, timedelta, timezone
@@ -17,11 +10,7 @@ from .lifecycle import (_archive_tree, _paged, _purge_row,
 from .store import _get_meta, _set_meta, _tx, connect
 
 def list_outbox(db_path, *, after=0, limit=500) -> list:
-    """Watcher poll (spec §15.1): outbox rows with id >
-    `after`, oldest first. Consumers keep their own
-    last-seen id and pass it back — the store never marks
-    events consumed (acknowledgement stays an agent act,
-    §15.2)."""
+    """Watcher poll (spec §15.1): outbox rows with id > `after`, oldest first. Consumers keep their own last-seen id and pass it back: the store never marks events consumed (acknowledgement stays an agent act, §15.2)."""
     conn = connect(db_path)
     try:
         rows = conn.execute(
@@ -65,33 +54,9 @@ def _older(ts, now, days) -> bool:
 
 def cleanup(db_path, *, known_slugs=None, policy=None,
             now=None) -> dict:
-    """One idempotent cleanup pass (§5.3). All thresholds
-    come from the policy dict (DEFAULT_POLICY merged with
-    the caller's values — the server builds it from the
-    config seam). Rules, in order:
-
-      drafts untouched draft_ttl_days        -> purged
-      done older than done_archive_days      -> archived
-      archived older than archive_ttl_days   -> purged
-      project no longer discovered (orphans) -> archived
-      per-project cap overflow               -> oldest
-        DONE roots archived first; sent/acknowledged
-        roots are never archived by the cap
-
-    Sent-but-unacknowledged messages are NEVER purged.
-    The orphan rule is skipped when known_slugs is None
-    or empty — a failed sweep must not archive the world.
-    Counts count ROOT messages for archive moves (a
-    thread follows its root) and rows for purges. The
-    pass records itself in meta (last_cleanup_at/counts)
-    in the same transaction, so a re-run at the same clock
-    changes nothing.
-
-    The watcher outbox is pruned in the same pass (§15.1):
-    rows older than the archived horizon (archive_ttl_days)
-    are deleted — consumers checkpoint by id, and an event
-    older than the horizon has outlived every message it
-    could wake anyone about."""
+    """One idempotent cleanup pass (§5.3). All thresholds come from the policy dict (DEFAULT_POLICY merged with the caller's values: the server builds it from the config seam). Rules, in order: drafts untouched draft_ttl_days -> purged; done older than done_archive_days -> archived; archived older than archive_ttl_days -> purged; project no longer discovered (orphans) -> archived; per-project cap overflow -> oldest DONE roots archived first, and sent/acknowledged roots are never archived by the cap.
+    Sent-but-unacknowledged messages are never purged. The orphan rule is skipped when known_slugs is None or empty: a failed sweep must not archive the world. Counts count root messages for archive moves (a thread follows its root) and rows for purges. The pass records itself in meta (last_cleanup_at/counts) in the same transaction, so a re-run at the same clock changes nothing.
+    The watcher outbox is pruned in the same pass (§15.1): rows older than the archived horizon (archive_ttl_days) are deleted: consumers checkpoint by id, and an event older than the horizon has outlived every message it could wake anyone about."""
     policy = {**DEFAULT_POLICY, **(policy or {})}
     now = now or datetime.now(timezone.utc)
     counts = {"drafts_purged": 0, "done_archived": 0,

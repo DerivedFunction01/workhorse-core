@@ -1,12 +1,5 @@
-"""Repo-home spec §18.4 (B2 step 2): the untracked and
-ignored groups over real git fixtures. Untracked files
-render per-file as all-additions diffs under the peek
-caps + secret policy and never enter the diff; ignored
-files are listed when recently changed (mtime > HEAD
-commit time), peekable, withheld when secret-shaped, and
-NEVER diffed at any mode; a plan-declared file that is
-git-ignored earns the warning.
-"""
+"""Repo-home spec §18.4 (B2 step 2): the untracked and ignored groups over real git fixtures. Untracked files render per-file as all-additions diffs under the peek caps + secret policy and never enter the diff;
+ignored files are listed when recently changed (mtime > HEAD commit time), peekable, withheld when secret-shaped, and NEVER diffed at any mode; a plan-declared file that is git-ignored earns the warning."""
 
 import os
 import subprocess
@@ -56,9 +49,7 @@ class GroupsCase(unittest.TestCase):
         (self.wt / "fresh.txt").write_text("hello\nworld\n")
         (self.wt / "credentials.txt").write_text("TOKEN=x\n")
         (self.wt / "raw.bin").write_bytes(b"\x00\x09\x08")
-        # Ignored, edited after HEAD: a plain log + an
-        # ignored .env. mtimes bumped past the HEAD commit
-        # second so the derivation is clock-safe.
+        # Ignored, edited after HEAD: a plain log + an ignored .env. mtimes bumped past the HEAD commit second so the derivation is clock-safe.
         (self.wt / "ignored.log").write_text("log line\n")
         (self.wt / ".env").write_text("TOKEN=x\n")
         bump = time.time() + 5

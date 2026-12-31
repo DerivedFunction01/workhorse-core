@@ -1,12 +1,7 @@
-"""The freshness writer: the reconciler's composed
-per-handler verdict records (the handler-freshness
-plan, step 1) — its own module because the write is a
-distinct seam from the registry writes in writes.py:
-one writer composes nothing and interprets nothing,
-it validates the record against the freshness
-registry's vocabularies and stores it verbatim under
-handler_freshness; the serve derives labels and
-staleness from the stored record."""
+"""The freshness writer: the reconciler's composed per-handler verdict records (the handler-freshness plan, step
+1), its own module because the write is a distinct seam from the registry writes in writes.py: one writer
+composes nothing and interprets nothing, it validates the record against the freshness registry's vocabularies
+and stores it verbatim under handler_freshness; the serve derives labels and staleness from the stored record."""
 
 from __future__ import annotations
 
@@ -18,10 +13,9 @@ from attention.services.writes.ingest import _parse_dt
 
 
 def record_freshness(state: dict, handle: str, payload: dict, now: datetime) -> dict:
-    """Store one composed freshness verdict for a
-    handler. A verdict, binding state, or cause outside
-    the registry refuses, as does a retired-with-cause
-    verdict carrying no cause."""
+    """Store one composed freshness verdict for a handler. A
+    verdict, binding state, or cause outside the registry
+    refuses, as does a retired-with-cause verdict carrying no cause."""
     if handle not in {h["handle"] for h in state.get("handlers", [])}:
         raise NotFound("No such handler.")
     registry = dom.freshness_registry(state)

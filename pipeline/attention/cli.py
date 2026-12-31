@@ -65,12 +65,9 @@ def _on_behalf(args, payload) -> dict:
 
 
 def _parse_option(raw: str) -> dict:
-    """One --option value: <id>=<label>, or with the
-    effect segment <id>=<label>=<effect> (options shape
-    v2 — the effect states what picking the option
-    dispatches; when it is absent the server defaults
-    it to the verdict-send statement). A bare <id>
-    labels itself, as before."""
+    """One --option value: <id>=<label>, or with the effect segment <id>=<label>=<effect>
+    (options shape v2, the effect states what picking the option dispatches; when it is
+    absent the server defaults it to the verdict-send statement). A bare <id> labels itself, as before."""
     parts = raw.split("=")
     opt_id = parts[0]
     if len(parts) >= 3:

@@ -1,9 +1,7 @@
-"""Staffing row commons: the shared row shape, the kind
-labels, and the small helpers every row family uses —
-split from staffing_rows.py;
-attention.services.measure.staffing_rows re-exports
-this surface.
-"""
+"""Staffing row commons: the shared row shape, the
+kind labels, and the small helpers every row family
+uses , split from staffing_rows.py;
+attention.services.measure.staffing_rows re-exports this surface."""
 
 from __future__ import annotations
 

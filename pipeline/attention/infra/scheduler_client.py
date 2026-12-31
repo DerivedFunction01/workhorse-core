@@ -1,10 +1,7 @@
-"""The scheduler surface client (S-5 ingest leg).
-
-Reads the scheduler's served pending pings — the one
-read the report-ping ingest consumes. Unauthenticated:
-the scheduler's /api/v1 reads are open on the loopback
-surface (the bearer token guards its /tools bridge).
-"""
+"""The scheduler surface client (S-5 ingest leg). Reads the
+scheduler's served pending pings, the one read the report-ping
+ingest consumes. Unauthenticated: the scheduler's /api/v1 reads
+are open on the loopback surface (the bearer token guards its /tools bridge)."""
 
 from __future__ import annotations
 
@@ -20,10 +17,9 @@ class SchedulerUnavailable(Exception):
 
 
 def fetch_pending_pings(settings: Settings) -> list:
-    """The scheduler's unacked pings, oldest first, as
-    their outbox records (id, kind, job_id, created,
-    detail, …). Raises SchedulerUnavailable on any
-    failure — the caller keeps its last state."""
+    """The scheduler's unacked pings, oldest first, as their outbox
+    records (id, kind, job_id, created, detail, …). Raises
+    SchedulerUnavailable on any failure, the caller keeps its last state."""
     if not settings.bridge_url:
         raise SchedulerUnavailable(
             "scheduler bridge url unresolved: ATTENTION_BRIDGE_URL "

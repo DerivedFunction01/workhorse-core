@@ -1,11 +1,7 @@
-"""The unlanded class: a build a program's own
-record claimed complete, measured against main's
-ancestry — the claim is the checkpoint's word, the
-measure is git. Pins: the claim parser (a checkpoint
-line with a completion token naming a commit), the
-collector's ancestry measurement against a scratch
-repo, and the row (one cadence interval, landed
-clears, undeclared class stays silent)."""
+"""The unlanded class: a build a program's own record claimed complete, measured against main's ancestry: the claim is the checkpoint's
+word, the measure is git. Pins: the claim parser (a checkpoint line with a completion token naming a commit), the collector's ancestry
+measurement against a scratch repo, and the row (one cadence interval, landed clears, undeclared class stays silent).
+"""
 
 import subprocess
 import sys
@@ -125,9 +121,8 @@ class AncestryCase(unittest.TestCase):
 
 class ParseStampCase(unittest.TestCase):
     def test_decoded_datetime_stamps_parse(self):
-        # The store's decoder restores a persisted
-        # stamp to a datetime on load; the parser
-        # takes that shape as readily as text.
+        # The store's decoder restores a persisted stamp to a datetime
+        # on load; the parser takes that shape as readily as text.
         aware = datetime(2026, 11, 22, 2, 35, tzinfo=UTC)
         self.assertEqual(records._parse_stamp(aware), aware)
         naive = datetime(2026, 11, 22, 2, 35)
@@ -140,12 +135,9 @@ class ParseStampCase(unittest.TestCase):
 
 
 class FailedReadRecoveryCase(unittest.TestCase):
-    """The capacity-freeze case: a program
-    whose workbench read fails keeps its prior claims
-    — the recovery loop re-parses each prior entry's
-    claimed_at, which the store's decoder has already
-    restored to a datetime. The collector must carry
-    those claims through, never die on their shape."""
+    """The capacity-freeze case: a program whose workbench read fails keeps its prior claims: the recovery loop re-parses each prior entry's claimed_at,
+    which the store's decoder has already restored to a datetime. The collector must carry those claims through, never die on their shape.
+    """
 
     def test_failed_read_carries_decoded_prior_claims(self):
         import tempfile
@@ -197,10 +189,8 @@ class FailedReadRecoveryCase(unittest.TestCase):
             }
             self.assertEqual(set(claims), {"deadbee", "abc1234"})
             self.assertEqual(claims["deadbee"]["claimed_at"], prior_at.isoformat())
-            # A second pass over the rewritten snapshot
-            # (its stamps now text again) finds nothing
-            # new: the change measure reads the claims,
-            # not the shape they arrived in.
+            # A second pass over the rewritten snapshot (its stamps now text again) finds nothing
+            # new: the change measure reads the claims, not the shape they arrived in.
             with mock.patch.object(
                 wb_client,
                 "fetch_todos",

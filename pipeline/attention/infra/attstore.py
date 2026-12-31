@@ -1,33 +1,7 @@
-"""The migrated attention state store (contract 01's
-annex; plan §4.15's S7 re-point) — re-homed from the
-registry package into this package (commission 12):
-a package owns its store. The store's API,
-behaviour, and writer seam are unchanged by the move.
-
-ATT1's discipline, carried whole from the pinned store
-(`backend/infra/store.py` at the attention pin): one
-JSON-shaped state dict; registry seeds appended when
-absent, never overwritten (backfill); the datetime decode
-heuristic (ISO strings restored on load) carried verbatim
-— it is a format coupling, deliberately preserved, never
-drifted into.
-
-What changes is the writer. The pinned store wrote through
-its own in-process .tmp sibling + rename; that writer
-retires here. Every save serializes with the pinned
-encoder and lands through the unified writer (contract
-15): staged sibling, fsync, read-back compare, rename
-over, directory fsync — wrapper-mediated, so a denial at
-any stage leaves the previous store byte-identical.
-
-The seed data (the pin's domain defaults) lives in
-attstore_seeds.json at this package's root — carried with
-the store at its re-home; extracted from the pinned code
-at build time (see the S7 report for provenance).
-The live attention service is untouched by this module:
-this is the migration path, built and rehearsed against
-the S1 captured copy of the store.
-"""
+"""The migrated attention state store (contract 01's annex; plan section 4.15's S7 re-point), re-homed from the registry package into this package (commission 12): a package owns its store. The store's API, behaviour, and writer seam are unchanged by the move.
+ATT1's discipline, carried whole from the pinned store (backend/infra/store.py at the attention pin): one JSON-shaped state dict; registry seeds appended when absent, never overwritten (backfill); the datetime decode heuristic (ISO strings restored on load) carried verbatim, a format coupling deliberately preserved, never drifted into.
+What changes is the writer: the pinned store's in-process .tmp sibling plus rename retires here. Every save serializes with the pinned encoder and lands through the unified writer (contract 15): staged sibling, fsync, read-back compare, rename over, directory fsync, wrapper-mediated, so a denial at any stage leaves the previous store byte-identical.
+The seed data (the pin's domain defaults) lives in attstore_seeds.json at this package's root, carried with the store at its re-home and extracted from the pinned code at build time (see the S7 report for provenance). The live attention service is untouched by this module: this is the migration path, built and rehearsed against the S1 captured copy of the store."""
 
 from __future__ import annotations
 
@@ -46,10 +20,9 @@ _SEEDS_PATH = _paths.SEEDS
 
 
 def _load_platform_writer():
-    """The staged-write protocol core lives in the
-    pipeline platform home (contract 15); loaded by path
-    from this package's paths module, so the protocol has
-    exactly one implementation."""
+    """The staged-write protocol core lives in the pipeline
+    platform home (contract 15); loaded by path from this
+    package's paths module, so the protocol has exactly one implementation."""
     path = _paths.PLATFORM_WRITER
     spec = importlib.util.spec_from_file_location("pipeline_platform_writer", path)
     module = importlib.util.module_from_spec(spec)
@@ -81,11 +54,9 @@ def empty_state() -> dict:
         "allowlist": [],
         "handler_status": {},
         "handler_freshness": {},
-        # The freshness registry's seed is the domain
-        # catalog's default (the sample builder's form
-        # for the shipped registries), not the JSON seed
-        # data: the vocabulary is young and the JSON file
-        # sits at its line cap.
+        # The freshness registry's seed is the domain catalog's default (the
+        # sample builder's form for the shipped registries), not the JSON seed
+        # data: the vocabulary is young and the JSON file sits at its line cap.
         "freshness": default_freshness_registry(),
         "rules": seeds["rules"],
         "status_codes": seeds["status_codes"],
@@ -116,8 +87,7 @@ def empty_state() -> dict:
 def backfill(state: dict) -> dict:
     """Registry seeds reach stores written before them:
     appended when their kind/id is absent, never
-    overwritten (the pinned logic, over the carried seed
-    data)."""
+    overwritten (the pinned logic, over the carried seed data)."""
     seeds = _seeds()
     have = {t["kind"] for t in state.get("templates", [])}
     state.setdefault("templates", []).extend(
@@ -137,26 +107,18 @@ def backfill(state: dict) -> dict:
     return state
 
 
-# --- the stop enumeration's fields on the live rows ---
-# The seed JSON does not carry the stop fields (the
-# stopped-lane plan, Step 3): the enumeration is a
-# young vocabulary and the JSON sits at its line cap,
-# so the domain catalog is the seed of record here, as
-# it already is for the freshness registry above.
+# the stop enumeration's fields on the live rows The seed JSON does not carry the stop fields (the
+# stopped-lane plan, Step 3): the enumeration is a young vocabulary and the JSON sits at its line cap,
+# so the domain catalog is the seed of record here, as it already is for the freshness registry above.
 
 _STOP_FIELDS = ("disposition", "evidence", "proof", "admitted_by")
 _STOP_FLAG_FIELDS = ("requires_plan", "requires_goal", "requires_todo")
 
 
 def _apply_stop_fields(entries: list) -> None:
-    """Field-level carry for the stop-enumeration
-    fields, in the staleness backfill's discipline: a
-    wait-class entry missing a field gains the domain
-    catalog's value; an entry with no catalog
-    counterpart gains the floor (the scalar fields read
-    as honest absence, the flags stay absent); a field
-    already present — owner-edited included — is never
-    overwritten."""
+    """Field-level carry for the stop-enumeration fields, in the staleness backfill's discipline: a wait-class entry missing
+    a field gains the domain catalog's value; an entry with no catalog counterpart gains the floor (the scalar fields
+    read as honest absence, the flags stay absent); a field already present, owner-edited included, is never overwritten."""
     catalog = {c["name"]: c for c in default_wait_classes()}
     for entry in entries:
         seed = catalog.get(entry.get("name"), {})
@@ -169,13 +131,9 @@ def _apply_stop_fields(entries: list) -> None:
 
 
 def _append_catalog_rows(entries: list) -> None:
-    """A fresh store's register is the catalog's whole
-    enumeration: rows the frozen seed JSON predates are
-    appended from the catalog. The backfill path does
-    not append — a stored register is operator data,
-    and its rows resolve against the catalog defaults
-    at read time (the registry_entry fallback), as they
-    always have."""
+    """A fresh store's register is the catalog's whole enumeration: rows the frozen seed JSON predates are
+    appended from the catalog. The backfill path does not append, a stored register is operator data, and
+    its rows resolve against the catalog defaults at read time (the registry_entry fallback), as they always have."""
     have = {entry.get("name") for entry in entries}
     entries.extend(
         dict(row) for row in default_wait_classes() if row["name"] not in have
@@ -206,31 +164,12 @@ neither prefix and are untouched."""
 
 
 def _backfill_attention_fold(state: dict) -> None:
-    """One-time, idempotent migration for the attention
-    fold (steps 1/3/5), riding the load
-    path like every backfill: each leg keys on the
-    un-migrated shape, so a second load changes nothing.
-
-    - Frozen legacy handler_status entries for retired
-      handlers are removed; handlers bound to dead chats
-      are marked retired.
-    - Triage-open shadow items copied from wb/scheduler
-      records settle done with the reason on the record.
-    - An item already triage-done has its presentation
-      cleared (status_code, due_at) — the zombie cure for
-      items closed before the action path learned to
-      clear them in the same write.
-    - The venue-fold target program's stored venue is
-      stamped from its supervision declaration — the one
-      declaration carrying the venue_fold_target marker;
-      its declared venue is what the store's frozen copy
-      lagged. No marker, no stamp."""
-    # Deferred: the supervision registry is a services
-    # module; the composition binds at call time, never
-    # at import time (the store seam loads under every
-    # service). (The fold's send-settle leg is gone with
-    # the ledger itself, attention fold A2: the store
-    # carries no sends, so there is nothing to settle.)
+    """One-time, idempotent migration for the attention fold (steps 1/3/5), riding the load path like every backfill: each leg keys on the un-migrated shape, so a second load changes nothing.
+    Frozen legacy handler_status entries for retired handlers are removed; handlers bound to dead chats are marked retired. Triage-open shadow items copied from wb/scheduler records settle done with the reason on the record. An item already triage-done has its presentation cleared (status_code, due_at), the zombie cure for items closed before the action path learned to clear them in the same write.
+    The venue-fold target program's stored venue is stamped from its supervision declaration, the one declaration carrying the venue_fold_target marker; its declared venue is what the store's frozen copy lagged. No marker, no stamp."""
+    # Deferred: the supervision registry is a services module; the composition binds at call time, never
+    # at import time (the store seam loads under every service). (The fold's send-settle leg is gone with
+    # the ledger itself, attention fold A2: the store carries no sends, so there is nothing to settle.)
     from attention.services.measure import registry
 
     statuses = state.get("handler_status")
@@ -264,14 +203,9 @@ def _backfill_attention_fold(state: dict) -> None:
 
 
 def _backfill_staleness(state: dict, seeds: dict) -> None:
-    """Field-level backfill for the staleness pair (the
-    decision-staleness plan, Step 1): a stored wait-class
-    or item-kind entry missing stale_after_hours /
-    on_stale gains its seed entry's values; an entry with
-    no seed counterpart gains the floor defaults (no age
-    cap; expire_blocked for a hard-stop class, expire
-    otherwise). A field already present — owner-edited
-    included — is never overwritten."""
+    """Field-level backfill for the staleness pair (the decision-staleness plan, Step 1): a stored wait-class or item-kind entry missing
+    stale_after_hours / on_stale gains its seed entry's values; an entry with no seed counterpart gains the floor defaults (no age
+    cap; expire_blocked for a hard-stop class, expire otherwise). A field already present, owner-edited included, is never overwritten."""
     class_seeds = {c["name"]: c for c in seeds["wait_classes"]}
     for entry in state.get("wait_classes", []):
         seed = class_seeds.get(entry["name"], {})
@@ -321,11 +255,9 @@ def _looks_like_datetime(value: str) -> bool:
 
 
 class AttentionStateStore:
-    """The state dict at one path: loads with the pinned
-    merge + backfill; saves through the unified writer.
-    The Store protocol's shape (load_state / save_state),
-    so the attention services consume it unchanged when
-    their tree lands."""
+    """The state dict at one path: loads with the pinned merge + backfill; saves
+    through the unified writer. The Store protocol's shape (load_state /
+    save_state), so the attention services consume it unchanged when their tree lands."""
 
     def __init__(self, path) -> None:
         self._path = os.fspath(path)

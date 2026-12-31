@@ -1,21 +1,5 @@
-"""The S7 done-evidence census: the merged registry,
-seeded from an S1-shaped overlay capture (never from
-tracked examples), validates every caller the captured
-registries carry — the runner thread callers, the
-connector token callers, both routing tables of contract
-01 (plus the restart-reconcile table), and the handler /
-program directory rows.
-
-The capture the census consumes is a fixture this suite
-builds in its own scratch (see _write_fixture_capture):
-the live holding (docs/overlay/holding) is untracked
-operator state and exists only where an operator captured
-it, so a suite that read it failed in every clean clone.
-The fixture carries the capture's exact directory layout
-and file forms with invented names and values, sized and
-shaped so every assertion below keeps its meaning; the
-production seed-capture path still reads the live holding
-through the seed CLI — it is not a test input.
+"""The S7 done-evidence census: the merged registry, seeded from an S1-shaped overlay capture (never from tracked examples), validates every caller the captured registries carry: the runner thread callers, the connector token callers, both routing tables of contract 01 (plus the restart-reconcile table), and the handler / program directory rows.
+The capture the census consumes is a fixture this suite builds in its own scratch (see _write_fixture_capture): the live holding (docs/overlay/holding) is untracked operator state and exists only where an operator captured it, so a suite that read it failed in every clean clone. The fixture carries the capture's exact directory layout and file forms with invented names and values, sized and shaped so every assertion below keeps its meaning; the production seed-capture path still reads the live holding through the seed CLI: it is not a test input.
 """
 
 import json
@@ -31,16 +15,8 @@ from registry.store import Registry
 REPO_ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = REPO_ROOT / "contracts" / "fixtures"
 
-# The captured thread callers (S1 capture),
-# renamed to invented stand-ins — the held capture
-# carries the original names as written: the review
-# counted 14; the live registry had gained one from
-# operator traffic by capture time — the overlay
-# inventory records 15 thread callers, 3 active. The
-# census validates the capture as it stands: the seed
-# is renamed positionally onto these stand-ins (see
-# _genericized_seed) — the capture itself is never
-# cured.
+# The captured thread callers (S1 capture), renamed to invented stand-ins: the held capture carries the original names as written: the review counted 14; the live registry had gained one from operator traffic by capture time: the overlay
+# inventory records 15 thread callers, 3 active. The census validates the capture as it stands: the seed is renamed positionally onto these stand-ins (see _genericized_seed): the capture itself is never cured.
 THREAD_CALLERS = [
     "aldergrove-engine", "aldergroveforms", "aldergrove-remplan",
     "aldergrove-packaging", "aldergrove-era-attribution",
@@ -61,11 +37,8 @@ TOKEN_CALLERS = {
 MAIN_CHAT = "00000000-0000-4000-8000-000000000001"
 SCHEDULER_CHAT = "00000000-0000-4000-8000-000000000002"
 
-# The fixture capture's thread callers, in the capture's
-# own invented names: positionally paired with
-# THREAD_CALLERS, suffix for suffix, family head for
-# family head, exactly as the held capture paired with
-# the stand-ins when the census was written against it.
+# The fixture capture's thread callers, in the capture's own invented names: positionally paired with THREAD_CALLERS, suffix for suffix, family head for
+# family head, exactly as the held capture paired with the stand-ins when the census was written against it.
 CAPTURED_CALLERS = [
     "cap-engine", "capforms", "cap-remplan", "cap-packaging",
     "cap-era-attribution", "cap-successor", "cap-formation",
@@ -82,28 +55,7 @@ RESTART_NAMESPACE_CHAT = "00000000-0000-4000-8000-000000000007"
 
 
 def _write_fixture_capture(holding):
-    """Build the S1 capture's directory shape in scratch:
-    every file seed_from_capture reads, in its held form,
-    with invented values carrying the census's assertions.
-
-    - venue-runner/config/callers.json: the 15 thread
-      callers above, the brambleford three active.
-    - scheduler/config.json: the connector token callers
-      of TOKEN_CALLERS, hashes only (invented digests).
-    - scheduler/bodies/bridge-wake-owners.yaml: the
-      sweeper-venue wake owner and the drain chat; no
-      entry for the engine caller (unresolved by design).
-    - venue-runner/config/notify-routes.json: routes for
-      the engine caller, the panel, and the scheduler
-      caller, with MAIN_CHAT as the table's main.
-    - scheduler/bodies/restart-reconcile-owners.yaml:
-      the scheduler caller as an exact owner, the
-      successor caller as a namespace, the brambleford
-      family as a prefix; the monitor caller in none.
-    - owner-attention/var/data/state.json: 10 handler
-      rows and 3 program rows, program handles
-      resolving against the handlers.
-    """
+    """Build the S1 capture's directory shape in scratch: every file seed_from_capture reads, in its held form, with invented values carrying the census's assertions. Files: venue-runner/config/callers.json (the 15 thread callers above, the brambleford three active); scheduler/config.json (the connector token callers of TOKEN_CALLERS, hashes only, invented digests); scheduler/bodies/bridge-wake-owners.yaml (the sweeper-venue wake owner and the drain chat; no entry for the engine caller, unresolved by design); venue-runner/config/notify-routes.json (routes for the engine caller, the panel, and the scheduler caller, with MAIN_CHAT as the table's main); scheduler/bodies/restart-reconcile-owners.yaml (the scheduler caller as an exact owner, the successor caller as a namespace, the brambleford family as a prefix; the monitor caller in none); owner-attention/var/data/state.json (10 handler rows and 3 program rows, program handles resolving against the handlers)."""
     holding = Path(holding)
 
     def put(rel, text):
@@ -181,20 +133,7 @@ def _write_fixture_capture(holding):
 
 
 def _genericized_seed(holding):
-    """The census's seed: the capture's store data with
-    its caller names renamed to the stand-ins above.
-
-    The held capture carries the original names as
-    written — curing them would falsify the copies — and
-    no tracked file names them, so the correspondence
-    is positional: the capture's caller list and
-    THREAD_CALLERS stand in the same order, suffix for
-    suffix (a desync fails the census loudly, here or at
-    the set and routing assertions). Every caller-keyed
-    table in the seed is renamed through the same map,
-    the restart table's family prefixes through the
-    family half of it. The capture files and the seed
-    module's verbatim build are untouched."""
+    """The census's seed: the capture's store data with its caller names renamed to the stand-ins above. The held capture carries the original names as written (curing them would falsify the copies) and no tracked file names them, so the correspondence is positional: the capture's caller list and THREAD_CALLERS stand in the same order, suffix for suffix (a desync fails the census loudly, here or at the set and routing assertions). Every caller-keyed table in the seed is renamed through the same map, the restart table's family prefixes through the family half of it. The capture files and the seed module's verbatim build are untouched."""
     data = seed.seed_from_capture(holding)
     captured = data["thread_callers"]["callers"]
     if len(captured) != len(THREAD_CALLERS):
@@ -353,11 +292,8 @@ class CensusTests(unittest.TestCase):
             self.assertEqual(directory.validate_handler_row(row), [])
         for row in registry.programmes():
             self.assertEqual(directory.validate_programme_row(row), [])
-        # The binding sections seed from the fictional
-        # fixture: agent-platform harnesses on cli and
-        # stdout transports, one dumb-machine on a webhook,
-        # three broker modes, one watch target — all valid,
-        # all resolving by exact id.
+        # The binding sections seed from the fictional fixture: agent-platform harnesses on cli and stdout transports, one dumb-machine on a webhook,
+        # three broker modes, one watch target: all valid, all resolving by exact id.
         self.assertEqual(len(registry.harnesses()), 3)
         self.assertEqual(len(registry.brokers()), 3)
         self.assertEqual(len(registry.watch_targets()), 1)
@@ -404,11 +340,7 @@ class CensusTests(unittest.TestCase):
 
 
 class BindingRegistrationTests(unittest.TestCase):
-    """The binding sections' own discipline: lookups are
-    fail-closed (an unregistered id resolves to None,
-    never a default), validation names malformed rows,
-    and the store's shape discipline drops a binding
-    section of the wrong type to its empty form."""
+    """The binding sections' own discipline: lookups are fail-closed (an unregistered id resolves to None, never a default), validation names malformed rows, and the store's shape discipline drops a binding section of the wrong type to its empty form."""
 
     def test_unregistered_ids_resolve_to_none(self):
         registry = Registry.empty()

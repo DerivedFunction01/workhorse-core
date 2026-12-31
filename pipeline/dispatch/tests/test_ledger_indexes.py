@@ -1,13 +1,6 @@
-"""Pins for the ledger's covering indexes (L-C2):
-idx_events_kind_ts_status_job serves counts_since_grouped
-index-only, and idx_events_ts_text serves stats()'s
-MIN/MAX(ts) as endpoint reads. Indexes change speed, never
-results — these tests pin the two properties the change
-promises: the indexes exist (fresh stores and pre-existing
-stores alike, picked up at Ledger construction), and the
-grouped counts and stats over a seeded fixture equal a
-brute-force pass over the same records. All timestamps are
-fixed strings; no wall clock, no timing assertions."""
+"""Pins for the ledger's covering indexes (L-C2): idx_events_kind_ts_status_job serves counts_since_grouped index-only, and idx_events_ts_text serves stats()'s MIN/MAX(ts) as endpoint reads.
+Indexes change speed, never results: these tests pin the two properties the change promises, that the indexes exist (fresh stores and pre-existing stores alike, picked up at Ledger construction), and that the grouped counts and stats over a seeded fixture equal a brute-force pass over the same records.
+All timestamps are fixed strings; no wall clock, no timing assertions."""
 import json
 import os
 import sqlite3
@@ -24,9 +17,7 @@ UTC = timezone.utc
 
 NEW_INDEXES = {"idx_events_kind_ts_status_job", "idx_events_ts_text"}
 
-# The pre-L-C2 schema, verbatim: a store built with it must
-# gain the new indexes — and lose or change no row — when
-# the current Ledger opens it.
+# The pre-L-C2 schema, verbatim: a store built with it must gain the new indexes, and lose or change no row, when the current Ledger opens it.
 OLD_SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

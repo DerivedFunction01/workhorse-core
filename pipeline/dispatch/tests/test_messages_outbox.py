@@ -1,14 +1,5 @@
-"""Repo-home spec §15.1: the watcher core — the outbox
-table, its same-transaction rule, the poll semantics,
-cleanup pruning, the v1 -> v2 migration, and the generic
-notify targets (dispatch/notify).
-
-Atomicity is proven by sabotage: forcing a failure on
-either side of the state change (the event append, the
-outbox append) must roll BOTH back — no sent message
-without an outbox row, no outbox row without a sent
-message.
-"""
+"""Repo-home spec §15.1: the watcher core, covering the outbox table, its same-transaction rule, the poll semantics, cleanup pruning, the v1 -> v2 migration, and the generic notify targets (dispatch/notify).
+Atomicity is proven by sabotage: forcing a failure on either side of the state change (the event append, the outbox append) must roll both back: no sent message without an outbox row, no outbox row without a sent message."""
 
 import json
 import os
@@ -26,9 +17,7 @@ import testsupport
 
 
 def _plant_agent_author(case):
-    """The fixture's configured agent author: the store
-    takes the agent author from the environment, so a
-    suite that posts as the agent configures one."""
+    """The fixture's configured agent author: the store takes the agent author from the environment, so a suite that posts as the agent configures one."""
     old = os.environ.get("DISPATCH_AGENT_AUTHOR")
     os.environ["DISPATCH_AGENT_AUTHOR"] = "Agent"
 

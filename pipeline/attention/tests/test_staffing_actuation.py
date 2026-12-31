@@ -1,16 +1,6 @@
-"""Staffing actuation tests (supervision plan Step 3):
-the tick actuates the Step 2 defect rows — a steer
-to the owning coordinator, re-posted on the registry
-reminder cadence until a later measure clears the
-row, escalating to main past the registry escalation
-bound. Steers are app-issued records in the attention
-store (the actuation ledgers; attention fold A2 —
-no send is minted, the entry carries the steer's
-handle, target, and text), visible in the app. The hard-stop floor is structural: only
-the two measure kinds actuate, and a row naming a
-hard-stop class never does. The specimen state is
-the Step 2 recorded window: 14:00Z reads a serial
-defect (one family on one session, the other idle).
+"""Staffing actuation tests (supervision plan Step 3): the tick actuates the Step 2 defect rows: a steer to the owning coordinator, re-posted on the registry reminder cadence until a later measure clears the row, escalating to main past
+the registry escalation bound. Steers are app-issued records in the attention store (the actuation ledgers; attention fold A2: no send is minted, the entry carries the steer's handle, target, and text), visible in the app. The hard-stop
+floor is structural: only the two measure kinds actuate, and a row naming a hard-stop class never does. The specimen state is the Step 2 recorded window: 14:00Z reads a serial defect (one family on one session, the other idle).
 """
 
 import copy
@@ -56,9 +46,9 @@ def specimen_records(now):
 
 
 def defect_state(now, frontier=None):
-    """The served-view state at a defect instant: the
-    14:00Z specimen (one family on one session,
-    the other idle) with the program's open work armed."""
+    """The served-view state at a defect instant: the 14:00Z specimen (one family
+    on one session, the other idle) with the program's open work armed.
+    """
     facts = venue.families_at(specimen_records(now), now, 30)
     armed = [
         {
@@ -109,24 +99,18 @@ def frontier_entry(slug, project="specimen-viewer"):
 
 
 def _refresh_capacity(state, now):
-    """The live capacity loop re-collects on its own
-    cadence, so a tick minutes later reads a fresh
-    snapshot: advance the frozen fixture snapshot's
-    stamp to the tick, keeping the specimen facts.
-    Without this the 15-minute staleness bound
-    drops the serial row from the view and the
-    ledger clears — the measure's own semantics,
-    not the actuation's."""
+    """The live capacity loop re-collects on its own cadence, so a tick minutes later reads a fresh snapshot: advance the frozen fixture snapshot's stamp to the tick, keeping the
+    specimen facts. Without this the 15-minute staleness bound drops the serial row from the view and the ledger clears: the measure's own semantics, not the actuation's.
+    """
     state["capacity_snapshot"]["at"] = now
     for facts in (state.get("venue_snapshot") or {}).values():
         facts["at"] = now
 
 
 def staffing_steers(state):
-    """The staffing ledger's entries, in insertion
-    order: one entry per standing row, its `pings`
-    counting the steers posted for it, its `text`
-    the latest steer's summary + detail."""
+    """The staffing ledger's entries, in insertion order: one entry per standing row, its `pings`
+    counting the steers posted for it, its `text` the latest steer's summary + detail.
+    """
     steers = []
     for entry in (state.get(continuation.STAFFING_LEDGER) or {}).values():
         entry = dict(entry)
@@ -137,13 +121,9 @@ def staffing_steers(state):
 
 
 def packet_unlanded(slug):
-    """The registry contract with the segment
-    packet marker unlanded: the contract as it
-    stood in the recorded specimen window, before
-    the packet landing flipped the marker by
-    amendment. The window is measured under the
-    contract as it stood in the window; the live
-    seed now carries the flip."""
+    """The registry contract with the segment packet marker unlanded: the contract as it stood in the recorded specimen window, before the packet landing
+    flipped the marker by amendment. The window is measured under the contract as it stood in the window; the live seed now carries the flip.
+    """
     contract = _REAL_CONTRACT_FOR(slug)
     if contract:
         for entry in contract.get("staffable_queue") or []:
@@ -187,25 +167,8 @@ class StaffingActuationTests(unittest.TestCase):
         state = defect_state(at(14))
         continuation.run_staffing_pass(state, settings(), at(14))
         self.assertEqual(len(staffing_steers(state)), 1)
-        # The 11:00Z specimen reads staffed on the
-        # count bands as first seeded, and the queue
-        # stands nothing due there either, under the
-        # contract as it stood in the window — its
-        # staffable-now work was staffed and pruned
-        # by amendment, and the one remaining item
-        # was gated on the packet marker, which stood
-        # unlanded at that instant (the flip came
-        # later, by amendment, when the packet
-        # landed). Under the cured floor (8 distinct
-        # register families in active work) the
-        # specimen's five families no longer clear
-        # the measure, so the clearing state tops the
-        # snapshot up to the floor with three further
-        # families in flight — the measure clears:
-        # the row is gone, the ledger entry leaves
-        # with it, and no further steer posts (the
-        # pass still reports the ledger clear as a
-        # change).
+        # The 11:00Z specimen reads staffed on the count bands as first seeded, and the queue stands nothing due there either, under the contract as it stood in the window: its staffable-now work was staffed and pruned by amendment, and the one remaining item was gated on the packet marker, which stood unlanded at that instant (the flip came later, by amendment, when the packet landed).
+        # Under the cured floor (8 distinct register families in active work) the specimen's five families no longer clear the measure, so the clearing state tops the snapshot up to the floor with three further families in flight: the measure clears: the row is gone, the ledger entry leaves with it, and no further steer posts (the pass still reports the ledger clear as a change).
         staffed = defect_state(at(11))
         families = staffed["venue_snapshot"]["specimen"]["families"]
         for name in ("fam-a", "fam-b", "fam-c"):
@@ -256,12 +219,8 @@ class StaffingActuationTests(unittest.TestCase):
         self.assertIn("lane-b", frontier[0]["text"])
 
     def test_slug_null_frontier_steers_by_bundle_and_project(self):
-        # The supervision bundle the frontier could not
-        # attribute: the steer is addressed by the
-        # bundle and project it carries — never dropped,
-        # never an invented slug — and never escalates,
-        # since no registry declaration names a
-        # coordinator to hold to the bound.
+        # The supervision bundle the frontier could not attribute: the steer is addressed by the bundle and project it carries: never dropped,
+        # never an invented slug: and never escalates, since no registry declaration names a coordinator to hold to the bound.
         state = defect_state(at(14), frontier=frontier_entry(None))
         continuation.run_staffing_pass(state, settings(), at(14))
         steers = staffing_steers(state)
@@ -271,10 +230,8 @@ class StaffingActuationTests(unittest.TestCase):
         self.assertEqual(frontier[0]["target"], "specimen-viewer")
         self.assertIn(BUNDLE, frontier[0]["text"])
         self.assertNotIn("specimen-platform", frontier[0]["text"])
-        # Past any bound, the row still never escalates:
-        # no registry declaration names a coordinator to
-        # hold to it; the re-post at the next cadence is
-        # what the tick exercises.
+        # Past any bound, the row still never escalates: no registry declaration names a coordinator
+        # to hold to it; the re-post at the next cadence is what the tick exercises.
         _refresh_capacity(state, at(16, 1))
         continuation.run_staffing_pass(state, settings(), at(16, 1))
         steers = staffing_steers(state)
@@ -331,12 +288,8 @@ class StaffingActuationTests(unittest.TestCase):
         self.assertEqual(len(staffing_steers(state)), 1)
 
 
-# A synthetic queue in the commission's form, for
-# the steer specimens: the seeded queue's only
-# remaining work is gated on an unlanded marker,
-# so the seed itself never reads due and cannot
-# raise a commission — the steer form is proven
-# against this fixture instead.
+# A synthetic queue in the commission's form, for the steer specimens: the seeded queue's only remaining work is gated on an unlanded
+# marker, so the seed itself never reads due and cannot raise a commission: the steer form is proven against this fixture instead.
 SYNTHETIC_QUEUE = [
     {
         "key": "trace-pricing",
@@ -383,13 +336,9 @@ def synthetic_queue_contract(slug):
 
 
 class CommissionSteerTests(unittest.TestCase):
-    """The commission form (staffing-commission
-    amendment): where the serial row carries due
-    queue work, the steer's next act names it in
-    queue order, with the gate clause for each item
-    still gated on an unlanded marker; the clearing
-    stays later-measure-only. The queue behind the
-    row is the synthetic fixture above."""
+    """The commission form (staffing-commission amendment): where the serial row carries due queue work, the steer's next act names it in queue order, with the gate
+    clause for each item still gated on an unlanded marker; the clearing stays later-measure-only. The queue behind the row is the synthetic fixture above.
+    """
 
     def test_serial_steer_carries_the_commission(self):
         state = defect_state(at(14))
@@ -424,10 +373,8 @@ class CommissionSteerTests(unittest.TestCase):
             registry, "staffing_contract_for", synthetic_queue_contract
         ):
             continuation.run_staffing_pass(state, settings(), at(14))
-            # Nothing but a later measure clears the row —
-            # an acknowledgement never does: at the next
-            # cadence the commission re-posts while the
-            # queue work still stands unstaffed.
+            # Nothing but a later measure clears the row: an acknowledgement never does: at the
+            # next cadence the commission re-posts while the queue work still stands unstaffed.
             _refresh_capacity(state, at(14, 31))
             self.assertTrue(
                 continuation.run_staffing_pass(state, settings(), at(14, 31))
@@ -436,15 +383,13 @@ class CommissionSteerTests(unittest.TestCase):
             self.assertEqual(len(steers), 1)
             self.assertEqual(steers[0]["pings"], 2)
             self.assertIn("Staffing commission", steers[0]["text"])
-            # The measure showing the due family in
-            # flight, bands met, clears it: no third
-            # steer, and the ledger entry leaves.
+            # The measure showing the due family in flight, bands met,
+            # clears it: no third steer, and the ledger entry leaves.
             staffed = defect_state(at(11))
             families = staffed["venue_snapshot"]["specimen"]["families"]
             families["tracefam"] = {"sessions": [CALM], "runs": 1, "child_runs": 1}
-            # Topped up to the cured floor of 8: the
-            # specimen's five families plus tracefam
-            # read below the floor on their own.
+            # Topped up to the cured floor of 8: the specimen's five families
+            # plus tracefam read below the floor on their own.
             for name in ("fam-a", "fam-b"):
                 families[name] = {"sessions": [CALM], "runs": 1, "child_runs": 1}
             state["venue_snapshot"] = staffed["venue_snapshot"]
@@ -453,9 +398,8 @@ class CommissionSteerTests(unittest.TestCase):
         self.assertEqual(state.get(continuation.STAFFING_LEDGER), {})
 
     def test_no_queue_keeps_the_generic_next_act(self):
-        # A serial row with no queue behind it (the
-        # frontier program shape) keeps the generic
-        # next act byte-identical.
+        # A serial row with no queue behind it (the frontier program
+        # shape) keeps the generic next act byte-identical.
         row = {
             "kind": "serial_staffing",
             "topic": None,

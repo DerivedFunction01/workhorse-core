@@ -54,10 +54,7 @@ for (const selector of REQUIRED_THEME_RULES6) {
     censusFail6(`themes/index.css: kit-owned focus rule missing: ${selector}`);
   }
 }
-// outline-none: each occurrence must be classified
-// here, compensated by the named mechanism; a
-// classification whose spend vanished is stale and
-// itself a finding.
+// outline-none: each occurrence must be classified here, compensated by the named mechanism; a classification whose spend vanished is stale and itself a finding.
 const OUTLINE_NONE6 = [
   {
     file: "Chip.tsx",
@@ -98,16 +95,8 @@ for (const file of componentFiles6) {
     }
   }
 }
-// Border spends: every var(--ui-*) spent on a border
-// property, per file, classified below as priced (by a
-// Part 6 family), decorative (with its reason), or
-// provisional (a re-point owed elsewhere, printed as a
-// NOTE on every run until the spend moves — the one
-// entry this class carried, Button's secondary
-// boundary, retired when its re-point to field-border
-// landed). A hue spent through
-// a `var(--ui-status-${…})` template is keyed
-// status-<dynamic>.
+// Border spends: every var(--ui-*) spent on a border property, per file, classified below as priced (by a Part 6 family), decorative (with its reason), or provisional (a re-point owed elsewhere, printed as a NOTE on every run until the spend moves; the one entry this class carried, Button's secondary boundary, retired when its re-point to field-border landed).
+// A hue spent through a `var(--ui-status-${…})` template is keyed status-<dynamic>.
 const BORDER_SPENDS6 = {
   "AnnotationBadge.tsx|status-<dynamic>": [
     "decorative",
@@ -248,15 +237,8 @@ for (const [key, [kind, reason]] of Object.entries(BORDER_SPENDS6)) {
     console.log(`NOTE [census] provisional border spend: ${key} — ${reason}`);
   }
 }
-// Color-mix census — every color-mix spend in the
-// components, classified below as priced by a named
-// part or classified with its reason; the per-file
-// occurrence count must match the classifications, and
-// each classification's needle must still be present
-// (a vanished spend makes its classification stale —
-// itself a finding). The needles carry the mix
-// percentages: this kit's constants are inline
-// literals, so a changed percentage breaks its needle.
+// Color-mix census: every color-mix spend in the components, classified below as priced by a named part or classified with its reason; the per-file occurrence count must match the classifications, and each classification's needle must still be present (a vanished spend makes its classification stale, itself a finding).
+// The needles carry the mix percentages: this kit's constants are inline literals, so a changed percentage breaks its needle.
 const COLOR_MIX_SPENDS6 = [
   { file: "AppShell.tsx", needle: "var(--ui-okabe-vermilion) 16%", as: "priced — Part 3 family B (hot CountBadge tint); on the active nav row the stack is M4" },
   { file: "AppShell.tsx", needle: "var(--ui-okabe-vermilion) 43%", as: "priced — Part 3 family B (hot CountBadge text mix); the active-row stack is M4" },

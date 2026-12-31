@@ -1,13 +1,6 @@
-"""Ingest pins for the tail stack (S-5 and the
-routing-422 cure), which landed proven only live
-(re-gate finding 2): report pings upsert
-agent-clearable items on @workhorse keyed ping:<id>,
-clear when the ping leaves the pending set, and never
-resurrect a closed item; the scheduler client raises
-SchedulerUnavailable on failure; a malformed routing
-is refused with the failing half named. Fixture state
-only — the store seam's empty state, built in memory;
-the scheduler read is a stubbed urlopen.
+"""Ingest pins for the tail stack (S-5 and the routing-422 cure), which landed proven only live (re-gate finding 2): report pings upsert agent-clearable items on @workhorse
+keyed ping:<id>, clear when the ping leaves the pending set, and never resurrect a closed item; the scheduler client raises SchedulerUnavailable on failure; a malformed
+routing is refused with the failing half named. Fixture state only: the store seam's empty state, built in memory; the scheduler read is a stubbed urlopen.
 """
 
 import sys
@@ -112,12 +105,8 @@ class _FakeResponse:
 
 
 class SchedulerClientTests(unittest.TestCase):
-    # The bridge URL is named outright in these cases: the
-    # settings seam no longer carries a default port for
-    # the scheduler surface (it resolves from the scheduler
-    # live config), and this suite's subject is the
-    # client's payload handling, not that resolution —
-    # test_settings_bridge_url.py pins the resolution.
+    # The bridge URL is named outright in these cases: the settings seam no longer carries a default port for the scheduler surface (it resolves from the scheduler
+    # live config), and this suite's subject is the client's payload handling, not that resolution: test_settings_bridge_url.py pins the resolution.
     BRIDGE_URL = "http://127.0.0.1:8911"
 
     def test_unreachable_scheduler_raises_unavailable(self):

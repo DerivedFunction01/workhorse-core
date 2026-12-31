@@ -1,14 +1,6 @@
-"""Dataset derivations and the guarded SQL console.
-
-The package form of the former flat pair: derivations
-(classification, schema, paged rows, and column stats
-over repo files) live in derivations.py; the guarded
-read-only SQL console lives in console.py. This
-__init__ re-exports the combined public surface so
-`import lib.datasets` and every current importer keep
-working unchanged; console importers name
-lib.datasets.console directly.
-"""
+"""Dataset derivations and the guarded SQL console: the package form of the former flat pair.
+Derivations (classification, schema, paged rows, and column stats over repo files) live in derivations.py; the guarded read-only SQL console lives in console.py.
+This __init__ re-exports the combined public surface so `import lib.datasets` and every current importer keep working unchanged; console importers name lib.datasets.console directly."""
 
 from . import derivations as _derivations
 from .derivations import (DEFAULT_LIMIT, MAX_LIMIT,
@@ -18,10 +10,9 @@ from .derivations import (DEFAULT_LIMIT, MAX_LIMIT,
                           dataset_rows, dataset_schema,
                           dataset_stats)
 
-# The console and the test suite reach a few derivation
-# internals through the package surface (the registry
-# package re-exports its internals the same way); they
-# stay reachable here, outside __all__.
+# The console and the test suite reach a few derivation internals
+# through the package surface (the registry package re-exports its
+# internals the same way); they stay reachable here, outside __all__.
 _execute = _derivations._execute
 _open = _derivations._open
 _sqlite_engine = _derivations._sqlite_engine

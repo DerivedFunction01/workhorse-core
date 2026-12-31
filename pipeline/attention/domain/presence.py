@@ -1,40 +1,7 @@
-"""The presence schedule: the standing daily rhythm the
-owner's active/away state follows when no manual
-declaration stands, and the rule for how long a manual
-declaration stands.
-
-The schedule is a list of away windows a day — the
-general form, never a single hardcoded pair. The
-configured windows are 00:00 to 09:00 and 12:00 to
-22:00: away through the night and through the midday
-stretch, active 09:00 to 12:00 and 22:00 to midnight.
-The frame the wall times read in is the owner's own
-zone, and the zone's name is the owner's instance
-data: it rides the serving state (the presence_window
-record the store carries, provisioned with the
-deployment), never this module. Absent a stored zone
-the windows read in the evaluating instant's own
-frame, the same fallback the digest windows use. The
-schedule yields active and away only; focus is a
-manual state and is never scheduled.
-
-A manual declaration stands on its own terms:
-
-- an explicit expiry stands until that instant, in
-  either direction (an away declared until 09:00 stands
-  through the morning; an active declared until 14:00
-  stands through the midday window opening);
-- a no-expiry focus or away declaration stands until
-  the next schedule boundary after the instant it was
-  declared (the store's stamp for the record, carried
-  into the assembled state by the serving seam);
-- a no-expiry active declaration is a return to the
-  schedule, effective immediately: it never stands.
-
-Evaluation is read-time and never writes: a declaration
-that no longer stands is simply not served, exactly as
-an expired one was before the schedule existed.
-"""
+"""The presence schedule: the standing daily rhythm the owner's active/away state follows when no manual declaration stands, and the rule for how long a manual declaration stands. The schedule is a list of away windows a day, the general form, never a single hardcoded pair; the configured windows are 00:00 to 09:00 and 12:00 to 22:00 (away through the night and the midday stretch, active 09:00 to 12:00 and 22:00 to midnight).
+The frame the wall times read in is the owner's own zone, and the zone's name is the owner's instance data: it rides the serving state (the presence_window record the store carries, provisioned with the deployment), never this module. Absent a stored zone the windows read in the evaluating instant's own frame, the same fallback the digest windows use. The schedule yields active and away only; focus is a manual state and is never scheduled.
+A manual declaration stands on its own terms: an explicit expiry stands until that instant, in either direction; a no-expiry focus or away declaration stands until the next schedule boundary after the instant it was declared (the store's stamp for the record, carried into the assembled state by the serving seam); a no-expiry active declaration is a return to the schedule, effective immediately, and never stands.
+Evaluation is read-time and never writes: a declaration that no longer stands is simply not served, exactly as an expired one was before the schedule existed."""
 
 from __future__ import annotations
 
@@ -56,11 +23,9 @@ def _parse_hhmm(text):
 
 
 def _parse_windows(spec) -> tuple:
-    """The stored window list over the defaults: a
-    "windows" list of {start, end} pairs (a lone
-    {start, end} record reads as a one-window list);
-    pairs with bad shapes or no positive span drop, and
-    an empty result falls back to the defaults."""
+    """The stored window list over the defaults: a "windows" list of {start, end}
+    pairs (a lone {start, end} record reads as a one-window list); pairs with bad
+    shapes or no positive span drop, and an empty result falls back to the defaults."""
     raw = (spec or {}).get("windows")
     if raw is None and (spec or {}).get("start") is not None:
         raw = [spec]
@@ -77,11 +42,9 @@ def _parse_windows(spec) -> tuple:
 
 
 def resolve_window(spec) -> tuple[tuple, tzinfo | None]:
-    """The schedule in force from the stored
-    presence_window record ({windows, tz} — every field
-    optional): the stored windows over this module's
-    defaults, and the stored zone by name (a bad name
-    reads as unset, the digest_window_tz discipline)."""
+    """The schedule in force from the stored presence_window record ({windows, tz},
+    every field optional): the stored windows over this module's defaults, and the
+    stored zone by name (a bad name reads as unset, the digest_window_tz discipline)."""
     spec = spec or {}
     tz = None
     name = spec.get("tz")
@@ -128,9 +91,8 @@ def schedule_mode(now: datetime, window) -> str:
 
 def next_boundary(now: datetime, window) -> datetime:
     """The next instant strictly after now at which the
-    schedule's mode changes: the nearest window edge
-    (any window's start or end) in the frame, returned
-    in that frame."""
+    schedule's mode changes: the nearest window edge (any
+    window's start or end) in the frame, returned in that frame."""
     local = _frame(now, window)
     out = []
     for day_offset in (0, 1):
@@ -149,13 +111,9 @@ def declaration_expiry(
     declared_at: datetime | None,
     window,
 ) -> datetime | None:
-    """The instant a declaration stops standing, or None
-    when it does not stand at all: an explicit expiry is
-    its own instant; a no-expiry focus/away declaration
-    runs to the next schedule boundary after it was
-    declared; a no-expiry active declaration never
-    stands. A declaration whose declaration instant is
-    unknown does not stand (no stamp, no standing)."""
+    """The instant a declaration stops standing, or None when it does not stand at all: an explicit expiry is its own
+    instant; a no-expiry focus/away declaration runs to the next schedule boundary after it was declared; a no-expiry
+    active declaration never stands. A declaration whose declaration instant is unknown does not stand (no stamp, no standing)."""
     if expires_at is not None:
         return expires_at
     if mode == "active":

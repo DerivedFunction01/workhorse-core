@@ -1,18 +1,6 @@
-"""Denylist-leg tests for the portability component.
-
-The personal-literal leg resolves its list from untracked
-per-deployment state, so a bare clone provisions nothing
-and the leg prints a NOTICE and skips — in a bare-clone
-gate (the venue leg on Colab is the measured case) the
-enforcement silently never ran. These tests prove the leg
-end to end with a FICTIONAL literal seeded in a tracked
-fixture denylist (tests/fixtures/denylist/): the literal
-is a made-up person's name in plain form, never a real
-term, and this module reads it from the fixture rather
-than carrying it. A specimen fixture carries it; the
-scanner must flag the specimen by name and must never
-print the literal itself.
-"""
+"""Denylist-leg tests for the portability component. The personal-literal leg resolves its list from untracked per-deployment state, so a bare clone provisions nothing and the leg prints a NOTICE and skips: in a bare-clone gate (the venue leg on Colab is the measured case) the enforcement silently never ran.
+These tests prove the leg end to end with a FICTIONAL literal seeded in a tracked fixture denylist (tests/fixtures/denylist/): the literal is a made-up person's name in plain form, never a real term, and this module reads it from the fixture rather than carrying it.
+A specimen fixture carries it; the scanner must flag the specimen by name and must never print the literal itself."""
 import contextlib
 import io
 import os
@@ -40,12 +28,8 @@ def _fixture_literal():
 
 
 def _scratch_tree(*fixture_names, provisioned, case):
-    """A scratch scan root holding copies of the named
-    fixture files; when provisioned, the fixture denylist
-    sits at state/denylist.txt inside the scratch tree and
-    the provisioned tests resolve it through the one env
-    convention (STARTER_DENYLIST_FILE) — a scratch tree is
-    not a repo, so the one-home default cannot resolve."""
+    """A scratch scan root holding copies of the named fixture files; when provisioned, the fixture denylist sits at state/denylist.txt inside the scratch tree and the provisioned tests resolve it through the one env convention (STARTER_DENYLIST_FILE).
+    A scratch tree is not a repo, so the one-home default cannot resolve."""
     root = str(testsupport.scratch_dir('gate-denylist-'))
     case.addCleanup(testsupport.release, root)
     for name in fixture_names:
@@ -65,9 +49,8 @@ def _provisioned_env(root):
 
 
 def _run_main(root, *extra_argv):
-    """portability.main exactly as the gate runner invokes
-    it (runner passes --root, plus --fail-on-denylist when
-    its auto form finds a denylist provisioned)."""
+    """portability.main exactly as the gate runner invokes it (runner passes
+    --root, plus --fail-on-denylist when its auto form finds a denylist provisioned)."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         code = portability.main(["--root", root, *extra_argv])
@@ -93,9 +76,8 @@ class ProvisionedLegTests(unittest.TestCase):
                          output.lower())
 
     def test_case_variant_specimen_flagged(self):
-        # Matching is case-insensitive, consumed from
-        # denylist_match (the one home): the fixture
-        # literal at lowercase is the same leak.
+        # Matching is case-insensitive, consumed from denylist_match (the one home):
+        # the fixture literal at lowercase is the same leak.
         root = _scratch_tree("clean.md", provisioned=True, case=self)
         self.addCleanup(testsupport.release, root)
         with open(os.path.join(root, "variant.md"), "w",
@@ -121,11 +103,8 @@ class ProvisionedLegTests(unittest.TestCase):
 
 
 class RequiredLegTests(unittest.TestCase):
-    """The "required" declaration form: a deployment that
-    must gate on its denylist errors when none is
-    provisioned — the ERROR line, never the NOTICE-skip —
-    and behaves exactly like --fail-on-denylist when one
-    is."""
+    """The "required" declaration form: a deployment that must gate on its denylist errors when none is provisioned, the ERROR line, never the NOTICE-skip.
+    And it behaves exactly like --fail-on-denylist when one is provisioned."""
 
     def test_required_unprovisioned_is_an_error(self):
         root = _scratch_tree("clean.md", provisioned=False, case=self)
@@ -165,8 +144,7 @@ class RequiredLegTests(unittest.TestCase):
 
 class UnprovisionedLegTests(unittest.TestCase):
     def test_skip_notice_survives_when_nothing_provisioned(self):
-        # Bare-clone honesty for real trees: no denylist
-        # anywhere (env cleared, no repo one-home file) —
+        # Bare-clone honesty for real trees: no denylist anywhere (env cleared, no repo one-home file):
         # the leg notices and skips, and the scan passes.
         root = _scratch_tree("clean.md", provisioned=False, case=self)
         self.addCleanup(testsupport.release, root)

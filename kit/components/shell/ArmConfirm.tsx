@@ -1,23 +1,7 @@
-// ArmConfirm — the commit guard (q2 arm-confirm, F3 of
-// the entries critic pass). A lifecycle commit
-// never fires on a single activation: the first activation
-// ARMS the control in place — the button becomes its
-// confirm form and a plain-voice statement of the action,
-// its object, and its consequence renders under the
-// control row — and only a second activation commits.
-// Any change to the inputs the commit reads (the
-// `disarmKey`) disarms it, so a confirmed statement can
-// never describe a different commit than the one that
-// fires. A disabled control states its reason beside it
-// in plain voice instead of sitting silent.
-//
-// The behaviour is the primitive, not the paint: the
-// guard wraps a kit Button and owns only the arm state
-// and the statement. Lifecycle mutations route through
-// this component — the arm-guard check
-// (viewer/tools/check-arm-guard.py) fails any lifecycle
-// verb that fires outside it.
-// Contract: context/component-contracts.md#armconfirm.
+// ArmConfirm, the commit guard (q2 arm-confirm, F3 of the entries critic pass). A lifecycle commit never fires on a single activation: the first activation arms the control in place, the button becomes its confirm form and a plain-voice statement of the action, its object, and its consequence renders under the control row, and only a second activation commits.
+// Any change to the inputs the commit reads (the `disarmKey`) disarms it, so a confirmed statement can never describe a different commit than the one that fires. A disabled control states its reason beside it in plain voice instead of sitting silent.
+// The behaviour is the primitive, not the paint: the guard wraps a kit Button and owns only the arm state and the statement.
+// Lifecycle mutations route through this component: the arm-guard check (viewer/tools/check-arm-guard.py) fails any lifecycle verb that fires outside it. Contract: context/component-contracts.md#armconfirm.
 
 import { type ReactNode, useState } from "react";
 import { Button } from "../controls/Button";
@@ -58,11 +42,8 @@ export function ArmConfirm({
   onConfirm,
 }: ArmConfirmProps) {
   const [armed, setArmed] = useState(false);
-  // Any change to what the commit reads, or a mutation
-  // landing, returns the control to its resting form:
-  // the statement the reader confirmed must be the
-  // commit that fires. (State adjusted during render —
-  // the React-docs pattern for prop-derived resets.)
+  // Any change to what the commit reads, or a mutation landing, returns the control to its resting form: the statement the reader confirmed must be the commit that fires.
+  // (State adjusted during render, the React-docs pattern for prop-derived resets.)
   const [armStamp, setArmStamp] = useState("");
   const stamp = `${disarmKey}|${busy ? "busy" : "idle"}`;
   if (armed && stamp !== armStamp) setArmed(false);

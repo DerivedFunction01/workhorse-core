@@ -1,9 +1,5 @@
-"""Specimens for the F-07 ledger cures: read connections
-tracked and closed (no FD growth across thread churn),
-recent_by_job bounded per job with results equal to the
-standing full-pass form, and prune reclaiming space
-without holding the write lock. Fixed timestamps,
-fictional jobs, scratch stores only."""
+"""Specimens for the F-07 ledger cures: read connections tracked and closed (no FD growth across thread churn), recent_by_job bounded per job with results equal to the standing full-pass form, and prune reclaiming space without holding the write lock.
+Fixed timestamps, fictional jobs, scratch stores only."""
 import os
 import sqlite3
 import tempfile
@@ -22,9 +18,7 @@ UTC = timezone.utc
 
 
 def standing_recent(records, kinds, per_job, job_ids=None):
-    """The pre-cure recent_by_job algorithm, verbatim in
-    miniature over the seeded records (id order is the
-    insertion order): one newest-first pass, bucketed."""
+    """The pre-cure recent_by_job algorithm, verbatim in miniature over the seeded records (id order is the insertion order): one newest-first pass, bucketed."""
     wanted = set(job_ids) if job_ids is not None else None
     out = {}
     for rec in reversed(records):
@@ -44,9 +38,7 @@ def standing_recent(records, kinds, per_job, job_ids=None):
 
 
 def seed_mix():
-    """Interleaved fixed-ts records: job-a has 6 runs
-    (past any small per-job bound), job-b 3, job-c 2 runs
-    and 2 pings, one null-job run, one job-a ack."""
+    """Interleaved fixed-ts records: job-a has 6 runs (past any small per-job bound), job-b 3, job-c 2 runs and 2 pings, one null-job run, one job-a ack."""
     recs = []
 
     def add(kind, job, seq):
@@ -260,15 +252,8 @@ class NoLimitQueryTests(unittest.TestCase):
 
 
 class LockContentionTests(unittest.TestCase):
-    """Cross-process write contention: a holder keeping
-    the write lock past the busy window must not fail a
-    caller's insert — the write retries on a bounded
-    backoff and lands exactly once; a holder that never
-    releases still surfaces the error at the bound. The
-    choreography is deterministic: the patched retry
-    sleep is the release trigger, never a timed race.
-    Specimens for the gap-actuate lock failures (pings
-    aa1bf0254fe1, dddf7aa15739)."""
+    """Cross-process write contention: a holder keeping the write lock past the busy window must not fail a caller's insert, since the write retries on a bounded backoff and lands exactly once; a holder that never releases still surfaces the error at the bound.
+    The choreography is deterministic: the patched retry sleep is the release trigger, never a timed race. Specimens for the gap-actuate lock failures (pings aa1bf0254fe1, dddf7aa15739)."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir('lock-contention-')
@@ -290,9 +275,7 @@ class LockContentionTests(unittest.TestCase):
             setattr(ledger_mod, name, self.saved[name])
 
     def _holder(self, ledger):
-        """A second connection holding the WAL write lock
-        with one uncommitted row — the cross-process form,
-        in-process."""
+        """A second connection holding the WAL write lock with one uncommitted row: the cross-process form, in-process."""
         holder = sqlite3.connect(ledger.path, timeout=10)
         holder.execute("PRAGMA journal_mode=WAL")
         holder.execute("BEGIN IMMEDIATE")

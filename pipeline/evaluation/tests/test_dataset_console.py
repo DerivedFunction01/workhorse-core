@@ -1,13 +1,5 @@
-"""lib/datasets/console: the guarded read-only SQL
-console (peek-highlight-and-datasets plan, step 4).
-
-The happy path and every refusal are proven against
-real dataset files in a temp dir: a scoped SELECT, a
-write, a second statement, a table function, an
-absolute path, a native DuckDB file, and both caps
-(rows and payload), plus the interrupt on a heavy
-cross join.
-"""
+"""lib/datasets/console: the guarded read-only SQL console (peek-highlight-and-datasets plan, step 4).
+The happy path and every refusal are proven against real dataset files in a temp dir: a scoped SELECT, a write, a second statement, a table function, an absolute path, a native DuckDB file, and both caps (rows and payload), plus the interrupt on a heavy cross join."""
 
 import unittest
 from pathlib import Path

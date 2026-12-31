@@ -1,18 +1,6 @@
-"""The persisted digest assembly's pins (perf lane L-B):
-the stored payload is byte-identical to the per-request
-build it replaces, at the same state and the same now;
-every state key the digest can read moves the assembly's
-fingerprint, and every writer in the battery invalidates
-by landing in the state; a fresh assembly is not
-recomputed, a stale or invalidated one is; and a
-recompute never holds the request lock while it builds,
-so a glance read proceeds during one.
-
-Determinism: one pinned now, fake run records in a temp
-dir, a push item naming a repo that does not exist (its
-fact derives without git), fixture stores only — no
-wall clock, no sleeping, no polling; thread coordination
-rides events the fakes set.
+"""The persisted digest assembly's pins (perf lane L-B): the stored payload is byte-identical to the per-request build it replaces, at the same state and the same now; every state key the digest can read moves the assembly's fingerprint, and every
+writer in the battery invalidates by landing in the state; a fresh assembly is not recomputed, a stale or invalidated one is; and a recompute never holds the request lock while it builds, so a glance read proceeds during one. Determinism: one
+pinned now, fake run records in a temp dir, a push item naming a repo that does not exist (its fact derives without git), fixture stores only: no wall clock, no sleeping, no polling; thread coordination rides events the fakes set.
 """
 
 import copy
@@ -119,10 +107,8 @@ def _fixture_state():
             ],
         },
         "parked_counts": {"specimen-repo": 1},
-        # The T-form collect_wb_facts writes: the store's
-        # load decodes it back to a datetime, and the
-        # snapshot reader normalizes both forms (the
-        # WbFactsFromSnapshotTests below pin the shapes).
+        # The T-form collect_wb_facts writes: the store's load decodes it back to a datetime, and the
+        # snapshot reader normalizes both forms (the WbFactsFromSnapshotTests below pin the shapes).
         "modified": {"specimen-repo": "2026-11-16T11:00:00-05:00"},
         "wb_topics": {},
     }
@@ -157,10 +143,8 @@ class AssemblyEqualityTests(unittest.TestCase):
             old = digest_mod.build_digest(
                 _fixture_state(), settings, NOW, copy.deepcopy(facts)
             )
-            # The new path, end to end: assemble over a
-            # store-loaded state, persist the record
-            # through the real file store, load it back,
-            # and serve what the route would serve.
+            # The new path, end to end: assemble over a store-loaded state, persist the record
+            # through the real file store, load it back, and serve what the route would serve.
             store = JsonFileStore(Path(tmp) / "state.json")
             store.save_state(_fixture_state())
             working = store.load_state()
@@ -192,15 +176,9 @@ class AssemblyEqualityTests(unittest.TestCase):
 
 
 class WbFactsFromSnapshotTests(unittest.TestCase):
-    """The snapshot reader's stamp shapes: collect writes
-    T-form ISO strings, the store's load decodes T-form
-    strings back to datetimes, and the reader takes both
-    — plus the space-separated string form and the empty
-    shapes. Before the cure, a round-tripped snapshot
-    whose plans carried a parseable modified stamp raised
-    TypeError in the reader (datetime.fromisoformat on a
-    datetime), so the digest died on the first workbench
-    plan modification the collector ever recorded."""
+    """The snapshot reader's stamp shapes: collect writes T-form ISO strings, the store's load decodes T-form strings back to datetimes, and the reader takes both: plus the space-separated string form and the empty shapes. Before the cure,
+    a round-tripped snapshot whose plans carried a parseable modified stamp raised TypeError in the reader (datetime.fromisoformat on a datetime), so the digest died on the first workbench plan modification the collector ever recorded.
+    """
 
     STAMP = datetime(2026, 11, 16, 11, 0, tzinfo=timezone(timedelta(hours=-5)))
 
@@ -520,10 +498,8 @@ class PassTests(unittest.TestCase):
                 )
                 worker.start()
                 self.assertTrue(computing.wait(timeout=10))
-                # The glance computation proceeds while the
-                # digest build is in flight, and the request
-                # lock is free to take — the build holds
-                # neither.
+                # The glance computation proceeds while the digest build is in flight,
+                # and the request lock is free to take: the build holds neither.
                 glance = model.build_glance(_fixture_state(), settings, NOW, {})
                 self.assertEqual(glance["contract"], "api/1")
                 self.assertTrue(lock.acquire(blocking=False))

@@ -1,22 +1,6 @@
-"""The attention store migration proof (contract 01's
-seed/export step; plan §4.15's S7 re-point).
-
-The migrated store — ATT1's discipline with the writer
-wrapper-mediated — is rehearsed against a committed
-synthetic fixture carrying the S1 captured copy's shape
-at its exact registry counts: it loads with counts
-identical to the S1 validation, it saves through the
-unified writer, and the saved file loads again with the
-same counts. (The suite once read the captured copy
-itself from untracked holding material and errored in
-a bare clone; tests seed their own fixtures — the
-fixture's rows are synthetic, its counts are the S1
-table below.) The final leg loads both the fixture and
-the migrated save through the PINNED attention code's
-own store loader; it runs when ATTENTION_PIN_ROOT names
-the pinned checkout (the proof is a migration rehearsal
-against the pin, executed at this step — the loader lives
-in the source repo, which no tracked file may name).
+"""The attention store migration proof (contract 01's seed/export step; plan §4.15's S7 re-point). The migrated store: ATT1's discipline with the writer wrapper-mediated: is rehearsed against a committed synthetic fixture carrying the S1 captured copy's shape at its exact registry counts: it loads with counts identical to
+the S1 validation, it saves through the unified writer, and the saved file loads again with the same counts. (The suite once read the captured copy itself from untracked holding material and errored in a bare clone; tests seed their own fixtures: the fixture's rows are synthetic, its counts are the S1 table below.) The
+final leg loads both the fixture and the migrated save through the PINNED attention code's own store loader; it runs when ATTENTION_PIN_ROOT names the pinned checkout (the proof is a migration rehearsal against the pin, executed at this step: the loader lives in the source repo, which no tracked file may name).
 """
 
 import json
@@ -76,9 +60,8 @@ class MigrationTests(unittest.TestCase):
         state = store.load_state()
         out = self.tmp / "migrated" / "state.json"
         attstore.AttentionStateStore(out).save_state(state)
-        # The writer's protocol leaves no staging sibling
-        # behind, and the saved file is the pinned encoder's
-        # form (indent=2 JSON of the same state).
+        # The writer's protocol leaves no staging sibling behind, and the saved
+        # file is the pinned encoder's form (indent=2 JSON of the same state).
         self.assertEqual([p.name for p in out.parent.iterdir()], ["state.json"])
         reloaded = attstore.AttentionStateStore(out).load_state()
         self.assertEqual(census(reloaded), S1_CENSUS)
@@ -105,9 +88,9 @@ class MigrationTests(unittest.TestCase):
     "ATTENTION_PIN_ROOT not set (the pinned loader's checkout)",
 )
 class PinnedLoaderTests(unittest.TestCase):
-    """The done-evidence leg: the migrated store loads
-    through the pinned attention code's own store loader
-    with registry counts identical to the S1 validation."""
+    """The done-evidence leg: the migrated store loads through the pinned attention
+    code's own store loader with registry counts identical to the S1 validation.
+    """
 
     def setUp(self):
         self.tmp = Path(testsupport.scratch_dir('registry-pinned-'))

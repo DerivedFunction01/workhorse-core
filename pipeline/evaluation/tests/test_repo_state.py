@@ -1,12 +1,5 @@
-"""lib/repo_state: the repo registry (reconcile, update
-validation) and the change history (change-only appends,
-heartbeat, streaks, legacy import).
-
-Fixtures are plain dicts and temp files — the module is
-pure state handling, no git needed. The legacy-shaped
-fixtures mirror the sibling viewer's state files; one test
-round-trips copies of its real state when present.
-"""
+"""lib/repo_state: the repo registry (reconcile, update validation) and the change history (change-only appends, heartbeat, streaks, legacy import).
+Fixtures are plain dicts and temp files: the module is pure state handling, no git needed. The legacy-shaped fixtures mirror the sibling viewer's state files; one test round-trips copies of its real state when present."""
 
 import json
 import os
@@ -291,10 +284,7 @@ class HistoryCase(unittest.TestCase):
 
 
 class RecordHistoryIndexCase(unittest.TestCase):
-    """The per-path last-record index behind record_history:
-    decisions must match the scan-based behaviour exactly,
-    an external replace/truncate must force a rebuild, and
-    distinct paths keep distinct indexes."""
+    """The per-path last-record index behind record_history: decisions must match the scan-based behaviour exactly, an external replace/truncate must force a rebuild, and distinct paths keep distinct indexes."""
 
     def setUp(self):
         self.tmp = Path(testsupport.scratch_dir())
@@ -374,9 +364,7 @@ class RecordHistoryIndexCase(unittest.TestCase):
         # External truncation: the file the index saw is gone.
         with open(self.path, "w", encoding="utf-8"):
             pass
-        # Scan-based behaviour has no last record, so the
-        # same summary inside the heartbeat appends again;
-        # a stale index would suppress it.
+        # Scan-based behaviour has no last record, so the same summary inside the heartbeat appends again; a stale index would suppress it.
         self.assertTrue(repo_state.record_history(
             self.path, summary(), now=at(30)))
         self.assertEqual(len(self.lines()), 1)
@@ -384,9 +372,7 @@ class RecordHistoryIndexCase(unittest.TestCase):
     def test_index_rebuilds_after_external_replace(self):
         self.assertTrue(repo_state.record_history(
             self.path, summary(), now=at(0)))
-        # External replace (temp sibling + os.replace, the
-        # migrate_history_keys shape): the last record now
-        # carries a different head and a longer subject.
+        # External replace (temp sibling + os.replace, the migrate_history_keys shape): the last record now carries a different head and a longer subject.
         replacement = {
             "at": at(0).isoformat(), "repo": "alpha",
             "head": "b" * 40,
@@ -399,9 +385,7 @@ class RecordHistoryIndexCase(unittest.TestCase):
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(json.dumps(replacement) + "\n")
         os.replace(tmp, self.path)
-        # Vs the replaced last record the headline differs,
-        # so this appends; a stale index (head a*40, same,
-        # within heartbeat) would suppress it.
+        # Vs the replaced last record the headline differs, so this appends; a stale index (head a*40, same, within heartbeat) would suppress it.
         self.assertTrue(repo_state.record_history(
             self.path, summary(), now=at(30)))
         recs = self.lines()
@@ -412,9 +396,7 @@ class RecordHistoryIndexCase(unittest.TestCase):
         other = self.tmp / "other.jsonl"
         self.assertTrue(repo_state.record_history(
             self.path, summary(), now=at(0)))
-        # The same repo + summary on a different path has
-        # no last record there: it appends, and does not
-        # disturb the first path's no-append decision.
+        # The same repo + summary on a different path has no last record there: it appends, and does not disturb the first path's no-append decision.
         self.assertTrue(repo_state.record_history(
             other, summary(), now=at(30)))
         self.assertFalse(repo_state.record_history(
@@ -556,9 +538,7 @@ class RealStateImportCase(unittest.TestCase):
 
 
 class MigrateKeysTests(unittest.TestCase):
-    """The consolidation fold (SPEC §21): census-id
-    keys rename to canonical project ids; a worktree
-    key folds into its project, merging spans."""
+    """The consolidation fold (SPEC §21): census-id keys rename to canonical project ids; a worktree key folds into its project, merging spans."""
 
     def entry(self, **over):
         base = {"display_name": "X", "project": "",

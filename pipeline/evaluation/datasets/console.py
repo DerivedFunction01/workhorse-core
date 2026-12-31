@@ -1,44 +1,7 @@
-"""The guarded, read-only SQL console over one dataset
-file (peek-highlight-and-datasets plan, step 4).
-
-The guard's semantics are ported from the reference
-dataset viewer's console in another-project: a filter,
-not a sandbox, stacked so a query scoped to one dataset
-cannot become a query over the filesystem —
-
-- native DuckDB files are refused outright: reading
-  one means ATTACHing its catalog, which would make
-  every table in it addressable by name and break the
-  one-relation scope (its tables still browse through
-  lib/datasets);
-- a single statement only, its first keyword SELECT,
-  WITH, or DESCRIBE, and no write or DDL verb anywhere
-  among its unquoted tokens (so WITH cannot smuggle a
-  DELETE past the first-keyword check);
-- table functions are refused by lowercase substring
-  over the whole input — read_parquet, read_csv,
-  read_json, sqlite_scan, st_read, httpfs — and so is
-  any "://" or absolute-path string literal: a console
-  query may name only the dataset's relation;
-- the relation is bound as a view named `data` on a
-  fresh connection where nothing else exists, and the
-  statement runs wrapped in a LIMIT the wrapper sets,
-  so the row cap holds even over an unbounded subquery;
-- results are capped by rows (MAX_SQL_ROWS) and by
-  serialized payload (MAX_PAYLOAD_BYTES), and execution
-  is interrupted past its time budget.
-
-Statement checks run on a masked form of the input —
-comments and string literals blanked, quoted
-identifiers blanked — so a semicolon or a verb inside
-a literal is data, not syntax. (Dollar-quoted strings
-are not masked; the reference scanner has the same
-limit.) Engine errors from the operator's own query
-are returned as the engine states them, capped in
-length: that message is the console's feedback about
-the query, unlike the dataset derivations, which
-label their failures.
-"""
+"""The guarded, read-only SQL console over one dataset file (peek-highlight-and-datasets plan, step 4). The guard's semantics are ported from the reference dataset viewer's console in another-project: a filter, not a sandbox, stacked so a query scoped to one dataset cannot become a query over the filesystem.
+Native DuckDB files are refused outright: reading one means ATTACHing its catalog, which would make every table in it addressable by name and break the one-relation scope (its tables still browse through lib/datasets); a single statement only, its first keyword SELECT, WITH, or DESCRIBE, and no write or DDL verb anywhere among its unquoted tokens (so WITH cannot smuggle a DELETE past the first-keyword check); table functions are refused by lowercase substring over the whole input, read_parquet, read_csv, read_json, sqlite_scan, st_read, httpfs, and so is any "://" or absolute-path string literal: a console query may name only the dataset's relation.
+The relation is bound as a view named `data` on a fresh connection where nothing else exists, and the statement runs wrapped in a LIMIT the wrapper sets, so the row cap holds even over an unbounded subquery; results are capped by rows (MAX_SQL_ROWS) and by serialized payload (MAX_PAYLOAD_BYTES), and execution is interrupted past its time budget.
+Statement checks run on a masked form of the input, comments and string literals blanked, quoted identifiers blanked, so a semicolon or a verb inside a literal is data, not syntax. (Dollar-quoted strings are not masked; the reference scanner has the same limit.) Engine errors from the operator's own query are returned as the engine states them, capped in length: that message is the console's feedback about the query, unlike the dataset derivations, which label their failures."""
 
 import json
 import re
@@ -57,21 +20,17 @@ _FORBIDDEN_VERBS = frozenset({
     "ALTER", "ATTACH", "COPY", "INSTALL", "LOAD",
     "PRAGMA", "SET", "VACUUM", "EXPORT", "IMPORT",
 })
-# The single relation a console query may name is bound
-# by the server; these functions would let a query reach
-# any other file on disk. Matching is on the lowercase
-# substring, catching every spelling of the call.
+# The single relation a console query may name is bound by the server;
+# these functions would let a query reach any other file on disk.
+# Matching is on the lowercase substring, catching every spelling of the call.
 _FORBIDDEN_FUNCTIONS = ("read_parquet", "read_csv",
                         "read_json", "sqlite_scan",
                         "st_read", "httpfs")
 
 
 def _mask(sql: str):
-    """(masked, literals): the input with comments,
-    string-literal contents, and quoted-identifier
-    contents blanked (positions preserved), plus the
-    string literals' values for the path check. An
-    unterminated literal runs to end-of-string."""
+    """(masked, literals): the input with comments, string-literal contents, and quoted-identifier contents blanked (positions preserved),
+    plus the string literals' values for the path check. An unterminated literal runs to end-of-string."""
     out = []
     literals = []
     index, end_of = 0, len(sql)
@@ -123,11 +82,8 @@ def _mask(sql: str):
 
 
 def _validate(sql):
-    """(executed_sql, first_keyword) for an accepted
-    query, else a DatasetError naming the refusal. The
-    separator check runs first, so a write followed by a
-    read is reported as a multiple-statement problem,
-    as the reference reports it."""
+    """(executed_sql, first_keyword) for an accepted query, else a DatasetError naming the refusal.
+    The separator check runs first, so a write followed by a read is reported as a multiple-statement problem, as the reference reports it."""
     if not isinstance(sql, str) or not sql.strip():
         raise DatasetError("query is empty")
     masked, literals = _mask(sql)
@@ -177,10 +133,8 @@ def _validate(sql):
 
 def run_dataset_sql(root, rel_raw, sql, *, table=None,
                     timeout_s=None) -> dict:
-    """Run one guarded read against one dataset file:
-    {"columns", "rows", "truncated"} — rows JSON-safe
-    per lib/datasets' mapping, capped by rows and by
-    payload, interrupted past the time budget."""
+    """Run one guarded read against one dataset file: {"columns", "rows", "truncated"}, rows JSON-safe per lib/datasets' mapping,
+    capped by rows and by payload, interrupted past the time budget."""
     if timeout_s is None:
         timeout_s = CONSOLE_TIMEOUT_S
     conn, info = datasets_mod._open(root, rel_raw,

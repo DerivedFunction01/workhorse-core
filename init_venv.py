@@ -1,20 +1,7 @@
 #!/usr/bin/env python3
-"""Create the mega repo's root driver virtualenv and build
-the package venvs the gate legs need — a thin config caller
-over the pipeline gate's one venv bootstrap (pipeline/gate/
-venvbuild.py, plan §4.16), in the same form as the packages'
-own init_venv.py scripts.
-
-The root venv (.venv/) is a pinned toolchain driver: the
-venue's colab-check route gates under it and refuses the
-system python, and env provisioning (job zero, driven by
-the venue's repo registry) invokes this script as the
-clone's init. The packages keep their own venvs; this
-script also runs the two package inits that exist
-(attention, workrecord) so a fresh clone is gate-ready in
-one act. Packages without an init_venv.py are stdlib-only
-under the driver and need nothing.
-
+"""Create the mega repo's root driver virtualenv and build the package venvs the gate legs need, a thin config caller over the pipeline gate's one venv bootstrap (pipeline/gate/venvbuild.py, plan §4.16), in the same form as the packages' own init_venv.py scripts.
+The root venv (.venv/) is a pinned toolchain driver: the venue's colab-check route gates under it and refuses the system python, and env provisioning (job zero, driven by the venue's repo registry) invokes this script as the clone's init.
+The packages keep their own venvs; this script also runs the two package inits that exist (attention, workrecord) so a fresh clone is gate-ready in one act. Packages without an init_venv.py are stdlib-only under the driver and need nothing.
 Usage:  python3 init_venv.py [--recreate]
 """
 

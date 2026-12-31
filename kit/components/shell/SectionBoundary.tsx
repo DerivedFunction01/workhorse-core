@@ -1,16 +1,7 @@
-// SectionBoundary — the shell's structural backstop: a
-// React error boundary around the routed section content
-// (wired in App, one per presentation, keyed by route so
-// navigating away clears a stuck fallback). A render
-// exception inside any section is contained here: the
-// fallback renders in the section's place while the shell
-// around it — top bar, tab bar, rail — stays mounted and
-// usable. Without it, one throwing section unmounts the
-// whole React root and blanks the viewer, chrome included
-// (the failure shape the tap-blank diagnosis ruled out for
-// that defect but which no section bug should ever be
-// able to produce). The fallback names the error so the
-// failure is reportable, never silent.
+// SectionBoundary, the shell's structural backstop: a React error boundary around the routed section content (wired in App, one per presentation, keyed by route so navigating away clears a stuck fallback).
+// A render exception inside any section is contained here: the fallback renders in the section's place while the shell around it (top bar, tab bar, rail) stays mounted and usable.
+// Without it, one throwing section unmounts the whole React root and blanks the viewer, chrome included (the failure shape the tap-blank diagnosis ruled out for that defect, but which no section bug should ever be able to produce).
+// The fallback names the error so the failure is reportable, never silent.
 
 import { Component, type ReactNode } from "react";
 

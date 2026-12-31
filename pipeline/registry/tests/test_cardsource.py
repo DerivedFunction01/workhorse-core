@@ -1,12 +1,5 @@
-"""The card-watch source seam pins (card-owner plan,
-Step 1 fan-out): normalization whitelist, source-stale
-taxonomy, history outcome discipline.
-
-Deterministic throughout: fake transport, fake clock, no
-network, no wall clock, no timing assertions. The poison
-strings below live only in the specimens' raw payload
-fields; the whitelist pins assert they survive nowhere
-in a DTO, a snapshot, or a serialized form of either.
+"""The card-watch source seam pins (card-owner plan, Step 1 fan-out): normalization whitelist, source-stale taxonomy, history outcome discipline.
+Deterministic throughout: fake transport, fake clock, no network, no wall clock, no timing assertions. The poison strings below live only in the specimens' raw payload fields; the whitelist pins assert they survive nowhere in a DTO, a snapshot, or a serialized form of either.
 """
 
 import json
@@ -74,9 +67,8 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(len(snap.cards), 2)
 
     def test_empty_queue_is_a_good_empty_snapshot(self):
-        # A drained, fulfilled empty list is a real answer:
-        # zero cards observed. Staleness is reserved for
-        # reads that did not answer.
+        # A drained, fulfilled empty list is a real answer: zero cards
+        # observed. Staleness is reserved for reads that did not answer.
         transport = fakes.FakeBridgeTransport().script(
             cardsource.LIST_TOOL, {"cards": []})
         snap = bridge(transport).pending_snapshot()

@@ -1,10 +1,4 @@
-"""Dispatch substrate test package.
-
-Importing this package puts the pipeline root on
-sys.path (the mega repo's path-seam pattern), so test
-modules import the substrate as the top-level
-`dispatch` package.
-"""
+"""Dispatch substrate test package. Importing this package puts the pipeline root on sys.path (the mega repo's path-seam pattern), so test modules import the substrate as the top-level `dispatch` package."""
 
 import sys
 from pathlib import Path

@@ -1,56 +1,7 @@
-"""Plan estimate source (estimate-rule enforcement
-plan, Step 3): the tracked plan files read as data —
-per-step estimates and step state in the forms the
-plan corpus actually carries — snapshotted per
-program on the slow loop for the staffing measure's
-overdue evaluation.
-
-The forms pinned, from the corpus as it stands:
-
-- Headers: a `# Title` line; a `Status:` line whose
-  first word is the plan's state (adopted, approved,
-  built, complete) and whose text usually carries the
-  adoption date; some plans carry the date on an
-  `Adopted:` line instead. The adoption stamp is the
-  first date in the Status line, else the Adopted
-  line's date, else the filename's leading date —
-  a plan with none of the three carries no stamp and
-  its steps are unmeasurable, never estimated here.
-- Steps: `### Step N — Title` subsections, or the
-  numbered items of a `## Steps` section (a bold
-  lead-in is the item's title where one is carried,
-  else the text up to its first colon or dash).
-- Estimates: an inline `[est: ...]` bracket in the
-  step's own text, or the plan's `## Estimates`
-  section (`- Step N — <duration>: ...`). A duration
-  is a leading run of hour/minute counts (`45m`,
-  `2h`, `1h30`); a bracket whose text leads with no
-  duration is stated but unmeasurable and reads as
-  absent — the measure raises nothing on it. A step
-  with no estimate at all likewise raises nothing:
-  the missing estimate is the starter lint's gate
-  finding, not this measure's row.
-- Step state: a step is closed when the plan's
-  Status reads complete, or when the plan's
-  `## Completion record` section names the step —
-  the two closure forms the corpus carries. Every
-  other step of an adopted plan stands open.
-- Owner-only: a step is the owner's act, not the
-  executing seat's, when its section heading names
-  the owner as decider (the `Decision list (owner)`
-  form), or when the plan itself stands unadopted
-  (Status: proposed or draft) — the whole plan is
-  then owner-held.
-
-Attribution: a plan file belongs to one program —
-the repository root's plans to the program whose
-slug names the repository root, a declared worktree
-root's plans to that root's program; first
-attribution wins, and a plan no program's roots
-reach is not read. The `finished/` folder is not
-enumerated: its plans read complete and could raise
-nothing.
-"""
+"""Plan estimate source (estimate-rule enforcement plan, Step 3): the tracked plan files read as data, per-step estimates and step state in the forms the plan corpus actually carries, snapshotted per program on the slow loop for the staffing measure's overdue evaluation. Headers: a # Title line; a Status: line whose first word is the plan's state (adopted, approved, built, complete) and whose text usually carries the adoption date; some plans carry the date on an Adopted: line instead. The adoption stamp is the first date in the Status line, else the Adopted line's date, else the filename's leading date; a plan with none of the three carries no stamp and its steps are unmeasurable, never estimated here.
+Steps: Step N subsections with titles, or the numbered items of a Steps section (a bold lead-in is the item's title where one is carried, else the text up to its first colon or dash). Estimates: an inline [est: ...] bracket in the step's own text, or the plan's Estimates section (Step N, duration: ...). A duration is a leading run of hour/minute counts (45m, 2h, 1h30); a bracket whose text leads with no duration is stated but unmeasurable and reads as absent, so the measure raises nothing on it. A step with no estimate at all likewise raises nothing: the missing estimate is the starter lint's gate finding, not this measure's row.
+Step state: a step is closed when the plan's Status reads complete, or when the plan's Completion record section names the step, the two closure forms the corpus carries; every other step of an adopted plan stands open. Owner-only: a step is the owner's act, not the executing seat's, when its section heading names the owner as decider (the Decision list (owner) form), or when the plan itself stands unadopted (Status: proposed or draft), when the whole plan is owner-held.
+Attribution: a plan file belongs to one program, the repository root's plans to the program whose slug names the repository root, a declared worktree root's plans to that root's program; first attribution wins, and a plan no program's roots reach is not read. The finished/ folder is not enumerated: its plans read complete and could raise nothing."""
 
 from __future__ import annotations
 
@@ -80,10 +31,9 @@ _UNADOPTED_STATUSES = {"proposed", "draft"}
 
 
 def parse_duration_minutes(text) -> int | None:
-    """A leading duration as minutes: `45m`, `2h`,
-    `1h30`, `1h 30m`. Text leading with anything else
-    (a condition, a dependency) states no measurable
-    duration and returns None."""
+    """A leading duration as minutes: `45m`, `2h`, `1h30`, `1h
+    30m`. Text leading with anything else (a condition, a
+    dependency) states no measurable duration and returns None."""
     if not text:
         return None
     match = _DURATION_RE.match(str(text))
@@ -96,12 +46,9 @@ def parse_duration_minutes(text) -> int | None:
 
 
 def _blocks(lines: list) -> list:
-    """The document as heading blocks: each heading
-    opens a block carrying its level, its title, the
-    enclosing `##` section's title, and its own lines
-    (up to the next heading of the same or a higher
-    level). Lines before the first heading form a
-    level-0 block."""
+    """The document as heading blocks: each heading opens a block carrying its level, its
+    title, the enclosing `##` section's title, and its own lines (up to the next heading
+    of the same or a higher level). Lines before the first heading form a level-0 block."""
     blocks = []
     current = {"level": 0, "title": "", "section": "", "lines": []}
     blocks.append(current)
@@ -178,11 +125,9 @@ def _numbered_steps(block: dict) -> list:
 
 
 def parse_plan(text: str, name: str) -> dict:
-    """One plan file as data: its title, status word,
-    adoption stamp, and its steps with estimates and
-    state, in the pinned forms above. A step whose
-    estimate is stated but unmeasurable, or never
-    stated, carries estimate_minutes None."""
+    """One plan file as data: its title, status word, adoption stamp, and its steps
+    with estimates and state, in the pinned forms above. A step whose estimate
+    is stated but unmeasurable, or never stated, carries estimate_minutes None."""
     lines = (text or "").splitlines()
     title = None
     status_text = None
@@ -286,10 +231,9 @@ def parse_plan(text: str, name: str) -> dict:
 
 
 def _roots(state: dict, store_row: dict | None) -> list:
-    """The roots a program's plan files are read
-    from: its declared worktree roots, globbed in the
-    frontier collector's discipline. The repository
-    root is attributed separately, by slug."""
+    """The roots a program's plan files are read from: its declared
+    worktree roots, globbed in the frontier collector's
+    discipline. The repository root is attributed separately, by slug."""
     roots = []
     for root in (store_row or {}).get("worktree_roots") or []:
         if any(ch in str(root) for ch in "*?["):
@@ -302,13 +246,9 @@ def _roots(state: dict, store_row: dict | None) -> list:
 
 
 def collect(state: dict, now: datetime) -> bool:
-    """Snapshot, per active program, the plans its
-    roots carry, parsed in the pinned forms. A plan
-    file attributes to exactly one program — the
-    repository root's to the program whose slug
-    names the root, a worktree root's to its owner —
-    and first attribution wins. True when the
-    snapshot changed."""
+    """Snapshot, per active program, the plans its roots carry, parsed in the pinned forms. A plan file
+    attributes to exactly one program, the repository root's to the program whose slug names the
+    root, a worktree root's to its owner , and first attribution wins. True when the snapshot changed."""
     snapshot: dict = {}
     seen: set = set()
     declared = {row["slug"]: row for row in registry.active_declarations()}

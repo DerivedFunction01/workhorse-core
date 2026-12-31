@@ -1,18 +1,7 @@
-// Sheet — modal panel / confirm sheet (the approve confirm is
-// the canonical use). Escape (document listener) + backdrop
-// button close; focus moves to the panel on open; the visible
-// title is the accessible name.
-// Panel contract (mobile critic, K2): the panel's
-// width is net of its own margins (100% − 1rem against the
-// m-2), so its margin box never overflows the root — the
-// w-full + m-2 form rendered at x=−8 on phone. The content
-// region scrolls (overflow-y-auto over the min-h-0 bound):
-// a form taller than the panel scrolls inside it instead of
-// painting over the footer. The footer wraps, and its
-// children hold their natural width, so a crowded action
-// row wraps to a second line instead of ellipsizing its
-// labels to stubs.
-// Contract: context/component-contracts.md#sheet.
+// Sheet, modal panel or confirm sheet (the approve confirm is the canonical use). Escape (document listener) and backdrop button close; focus moves to the panel on open; the visible title is the accessible name.
+// Panel contract (mobile critic, K2): the panel's width is net of its own margins (100% minus 1rem against the m-2), so its margin box never overflows the root; the w-full + m-2 form rendered at x=-8 on phone.
+// The content region scrolls (overflow-y-auto over the min-h-0 bound): a form taller than the panel scrolls inside it instead of painting over the footer.
+// The footer wraps, and its children hold their natural width, so a crowded action row wraps to a second line instead of ellipsizing its labels to stubs. Contract: context/component-contracts.md#sheet.
 import { type ReactNode, useEffect, useRef } from "react";
 
 export type SheetProps = {

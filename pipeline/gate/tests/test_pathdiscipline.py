@@ -1,8 +1,5 @@
-"""The paths-discipline component: the climb forms it
-fails on, the discipline's own forms it must not flag
-(paths modules, the bootstrap, module-relative reads),
-the declared-exception form, and the look-alikes that are
-not derivations (path validation, prose)."""
+"""The paths-discipline component: the climb forms it fails on, the discipline's own forms it must not flag (paths modules, the bootstrap, module-relative reads).
+The declared-exception form, and the look-alikes that are not derivations (path validation, prose)."""
 import unittest
 
 from gate import pathdiscipline as pd

@@ -1,29 +1,14 @@
-"""The card-watch test seam (card-owner plan, Step 1):
-the fake card source, the fake bridge transport, the fake
-clock, and the specimen records every card-watch test
-shares. Shipped as a package module, not buried in one
-test file, so the spine's core tests, the cadence lane,
-and the surfacing lane all fake the source the same way.
-
-Everything here is deterministic: no wall clock, no
-network, no live server. The specimens are fictional; the
-pending specimens deliberately carry raw tool payloads
-(a `command` and a `tool_params`) of the kind the runtime
-record holds, so the whitelist pins have something real
-to drop.
-
-Specimen stamps are fixed ISO strings. `SEED_NOW` sits
-after both pending specimens were requested and before
-either expires.
+"""The card-watch test seam (card-owner plan, Step 1): the fake card source, the fake bridge transport, the fake clock, and the specimen records every card-watch test shares. Shipped as a package module, not buried in one test file, so the spine's core tests, the cadence lane, and the surfacing lane all fake the source the same way.
+Everything here is deterministic: no wall clock, no network, no live server. The specimens are fictional; the pending specimens deliberately carry raw tool payloads (a `command` and a `tool_params`) of the kind the runtime record holds, so the whitelist pins have something real to drop.
+Specimen stamps are fixed ISO strings. `SEED_NOW` sits after both pending specimens were requested and before either expires.
 """
 
 from . import cardsource
 
 SEED_NOW = "2026-11-14T15:00:00Z"
 
-# Raw pending records, in the shape the bridged list read
-# fulfills: whitelist fields plus the raw payload fields
-# normalization must drop.
+# Raw pending records, in the shape the bridged list read fulfills:
+# whitelist fields plus the raw payload fields normalization must drop.
 RAW_CARD_CHAT = {
     "approval_id": "appr-fixture-001",
     "purpose": "Run a shell command on the home machine",
@@ -48,10 +33,9 @@ RAW_CARD_CRON = {
 
 RAW_PENDING = [RAW_CARD_CHAT, RAW_CARD_CRON]
 
-# Raw history records, one per outcome path. The bridge
-# fulfills `permissions_history` from the runtime's
-# resolved-record lookup: a record with an outcome stamp,
-# or the explicit unresolved answer.
+# Raw history records, one per outcome path. The bridge fulfills
+# `permissions_history` from the runtime's resolved-record lookup:
+# a record with an outcome stamp, or the explicit unresolved answer.
 RAW_HISTORY_APPROVED = {
     "approval_id": "appr-fixture-001",
     "outcome": "approved",
@@ -74,8 +58,7 @@ RAW_HISTORY_UNRESOLVED = {
 
 
 class FakeClock:
-    """A settable clock: callable returning the current
-    ISO stamp; tests move it explicitly, never by waiting."""
+    """A settable clock: callable returning the current ISO stamp; tests move it explicitly, never by waiting."""
 
     def __init__(self, now=SEED_NOW):
         self.now = now
@@ -88,8 +71,7 @@ class FakeClock:
 
 
 class FakeTransportError(Exception):
-    """The fake transport's enumerable failure, carrying a
-    `.name` exactly as the connector client's error does."""
+    """The fake transport's enumerable failure, carrying a `.name` exactly as the connector client's error does."""
 
     def __init__(self, name, detail=""):
         super().__init__(detail or name)
@@ -98,15 +80,7 @@ class FakeTransportError(Exception):
 
 
 class FakeBridgeTransport:
-    """A scripted stand-in for the connector client.
-
-    Outcomes are queued per tool: a result dict is
-    returned, the UNDRAINED marker is returned, or an
-    exception instance is raised. Every call is recorded
-    in `calls` as (tool, args). An unscripted call raises
-    a transport error named `unscripted` — a test that
-    reaches the bridge without scripting it fails loudly,
-    never silently."""
+    """A scripted stand-in for the connector client. Outcomes are queued per tool: a result dict is returned, the UNDRAINED marker is returned, or an exception instance is raised. Every call is recorded in `calls` as (tool, args). An unscripted call raises a transport error named `unscripted`: a test that reaches the bridge without scripting it fails loudly, never silently."""
 
     UNDRAINED = object()
 
@@ -133,16 +107,7 @@ class FakeBridgeTransport:
 
 
 class FakeCardSource:
-    """The fake card source: the same interface as
-    BridgeCardSource, fed from in-memory specimens.
-
-    `pending` holds raw records (normalized through the
-    real whitelist, so a specimen edit exercises the same
-    path as production); `history_records` maps approval
-    ids to raw history records (absent id = the explicit
-    unresolved answer). Setting `stale` to a SourceStale
-    makes every read return it — the source-stale seam
-    sibling lanes test against."""
+    """The fake card source: the same interface as BridgeCardSource, fed from in-memory specimens. `pending` holds raw records (normalized through the real whitelist, so a specimen edit exercises the same path as production); `history_records` maps approval ids to raw history records (absent id = the explicit unresolved answer). Setting `stale` to a SourceStale makes every read return it: the source-stale seam sibling lanes test against."""
 
     def __init__(self, clock, pending=(), history_records=None, stale=None):
         self._clock = clock

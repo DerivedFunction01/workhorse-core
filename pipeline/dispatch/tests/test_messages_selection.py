@@ -1,12 +1,5 @@
-"""Annotation selection payloads (spec §12): the schema
-v3 migration, payload validation on the one create path,
-and the round trip. The store's migration lineage is its
-own: v1 = messages tables, v2 = watcher outbox,
-v3 = the selection column — each step preserves rows.
-
-Re-location lives in test_annotations.py; the HTTP round
-trip in test_server_annotations.py.
-"""
+"""Annotation selection payloads (spec §12): the schema v3 migration, payload validation on the one create path, and the round trip. The store's migration lineage is its own: v1 = messages tables, v2 = watcher outbox, v3 = the selection column; each step preserves rows.
+Re-location lives in test_annotations.py; the HTTP round trip in test_server_annotations.py."""
 
 import os
 import shutil
@@ -19,9 +12,7 @@ import testsupport
 
 
 def _plant_agent_author(case):
-    """The fixture's configured agent author: the store
-    takes the agent author from the environment, so a
-    suite that posts as the agent configures one."""
+    """The fixture's configured agent author: the store takes the agent author from the environment, so a suite that posts as the agent configures one."""
     old = os.environ.get("DISPATCH_AGENT_AUTHOR")
     os.environ["DISPATCH_AGENT_AUTHOR"] = "Agent"
 

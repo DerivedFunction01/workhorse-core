@@ -1,11 +1,5 @@
-"""Diff git plumbing: the read-only git invocations.
-
-One slice of lib/diffs (see the package docstring):
-every git call runs with GIT_OPTIONAL_LOCKS=0 and
---no-ext-diff, revisions are validated before they
-reach a command line, and error text comes from a
-small label vocabulary — raw git stderr never renders.
-"""
+"""Diff git plumbing: the read-only git invocations. One slice of lib/diffs (see the package docstring):
+every git call runs with GIT_OPTIONAL_LOCKS=0 and --no-ext-diff, revisions are validated before they reach a command line, and error text comes from a small label vocabulary, raw git stderr never renders."""
 
 import os
 import sys
@@ -42,10 +36,8 @@ class DiffError(Exception):
         self.message = message
 
 
-# Error messages that can reach a payload come from
-# this small vocabulary ONLY — raw git stderr never
-# renders (a vanished reference is a state, not error
-# text). The same vocabulary labels lib/worktrees.
+# Error messages that can reach a payload come from this small vocabulary ONLY; raw git stderr
+# never renders (a vanished reference is a state, not error text). The same vocabulary labels lib/worktrees.
 def _label(stderr: str) -> str:
     text = (stderr or "").lower()
     if "not a git repository" in text:
@@ -142,13 +134,8 @@ def _merge_base(cwd, a, b):
 
 
 def _worktree_paths(root) -> list:
-    """[(path, branch)] for the repo at root, porcelain
-    order (main checkout first).
-
-    The -z form, as in lib/derived/worktrees._porcelain
-    (the same parse, the same reason): line-form paths
-    are not line-safe — a newline or tab in a worktree
-    path splits its record and corrupts the entry."""
+    """[(path, branch)] for the repo at root, porcelain order (main checkout first).
+    The -z form, as in lib/derived/worktrees._porcelain (the same parse, the same reason): line-form paths are not line-safe, a newline or tab in a worktree path splits its record and corrupts the entry."""
     raw = _git(root, "worktree", "list", "--porcelain",
                "-z")
     entries, cur = [], None
@@ -171,21 +158,9 @@ def _main_branch(root, entries) -> str | None:
 
 
 def _base_branch(cwd, branch, main_branch):
-    """The branch a worktree forked from (the worktrees.py
-    _base_ref rule, restated for refs, with the fallback
-    order corrected per the notes below): upstream when
-    set, else the local main branch, else origin/HEAD.
-    None when the worktree IS the base branch.
-
-    The base-branch check comes FIRST: the main worktree's
-    own upstream is its remote twin (origin/main), and
-    consulting it first made the main checkout's working
-    diff a merge-base diff — once local main and
-    origin/main diverge, that patch carries the whole
-    divergence (hundreds of MB on a large specimen repo) and the diff
-    route dies on the git timeout. The base branch's
-    working diff is HEAD vs the working tree, by the rule
-    above."""
+    """The branch a worktree forked from (the worktrees.py _base_ref rule, restated for refs, with the fallback order corrected per the notes below): upstream when set, else the local main branch, else origin/HEAD. None when the worktree IS the base branch.
+    The base-branch check comes FIRST: the main worktree's own upstream is its remote twin (origin/main), and consulting it first made the main checkout's working diff a merge-base diff, once local main and origin/main diverge, that patch carries the whole divergence (hundreds of MB on a large specimen repo) and the diff route dies on the git timeout.
+    The base branch's working diff is HEAD vs the working tree, by the rule above."""
     if branch is None or branch == main_branch:
         return None
     try:
@@ -196,16 +171,8 @@ def _base_branch(cwd, branch, main_branch):
             return upstream
     except DiffError:
         pass
-    # The local main branch outranks origin/HEAD as the
-    # fork-point candidate: lanes fork from LOCAL main,
-    # and where local main runs ahead of origin (pushes
-    # are owner-gated here, so it normally does), the
-    # merge-base against origin/main is the ancient
-    # divergence point — the "working" diff then carries
-    # thousands of files the lane never touched and dies
-    # on the git timeout, exactly as the main checkout's
-    # did. origin/HEAD remains the fallback for a repo
-    # whose local main branch is absent.
+    # The local main branch outranks origin/HEAD as the fork-point candidate: lanes fork from LOCAL main, and where local main runs ahead of origin (pushes are owner-gated here, so it normally does), the merge-base against origin/main is the ancient divergence point; the "working" diff then carries thousands of files the lane never touched and dies on the git timeout, exactly as the main checkout's did.
+    # origin/HEAD remains the fallback for a repo whose local main branch is absent.
     if main_branch:
         try:
             _rev(cwd, main_branch)

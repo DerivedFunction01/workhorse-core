@@ -11,11 +11,9 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-# Roots resolve in the package's paths module (the tree's
-# paths discipline); they are re-exported here because
-# the services were written against this seam. The
-# redundant alias marks REPO_ROOT as a deliberate
-# re-export — services import it from this module.
+# Roots resolve in the package's paths module (the tree's paths discipline); they are
+# re-exported here because the services were written against this seam. The redundant
+# alias marks REPO_ROOT as a deliberate re-export, services import it from this module.
 from attention.paths import ATTENTION_HOME, PIPELINE_ROOT, SCHEDULING_CONFIG
 from attention.paths import REPO_ROOT as REPO_ROOT
 
@@ -61,12 +59,9 @@ def update(mapping_):
 
 
 def _scheduler_port() -> int | None:
-    """The scheduler surface's port: the SCHEDULER_PORT
-    override when set, else the scheduling live config's
-    port (the one source of truth — the same config the
-    serve binds). None when neither yields a port: the
-    bridge URL then stands unresolved and its consumer
-    refuses named, never dials a guessed port."""
+    """The scheduler surface's port: the SCHEDULER_PORT override when set, else the scheduling live
+    config's port (the one source of truth, the same config the serve binds). None when neither yields
+    a port: the bridge URL then stands unresolved and its consumer refuses named, never dials a guessed port."""
     env_port = os.environ.get("SCHEDULER_PORT")
     if env_port:
         try:
@@ -99,11 +94,9 @@ class Settings:
     wb_timeout_s: float = 2.5
     wb_collect_timeout_s: float = 30.0  # the slow loop's sweep budget
     stall_after_hours: float = 6.0  # a non-terminal status older than this is a stall
-    # The harness connector's URL. None stands for
-    # unresolved: from_env resolves it from the scheduler
-    # live config (ATTENTION_BRIDGE_URL names it outright),
-    # and the bridge consumer refuses named on None —
-    # there is no standing default port here.
+    # The harness connector's URL. None stands for unresolved: from_env resolves it
+    # from the scheduler live config (ATTENTION_BRIDGE_URL names it outright), and
+    # the bridge consumer refuses named on None, there is no standing default port here.
     bridge_url: str | None = None
     bridge_token_path: Path = ATTENTION_HOME / "var" / "connector" / "bridge-token"
     bridge_timeout_s: float = 10.0
@@ -118,10 +111,9 @@ class Settings:
     fulfillment_stall_minutes: float = 120.0
     run_records_dir: Path = PIPELINE_ROOT / "venue" / "results" / "detached"
     armed_dir: Path = ATTENTION_HOME / "var" / "armed"
-    # The supervision registry's declaration rows: instance
-    # data, held in an untracked file under the state home
-    # and read by key (services/measure/registry.py). An
-    # absent file is an empty registry, honestly.
+    # The supervision registry's declaration rows: instance data, held in
+    # an untracked file under the state home and read by key
+    # (services/measure/registry.py). An absent file is an empty registry, honestly.
     supervision_registry_path: Path = (
         ATTENTION_HOME / "var" / "supervision-registry.json"
     )

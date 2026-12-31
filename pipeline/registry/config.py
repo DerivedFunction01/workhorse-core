@@ -1,15 +1,5 @@
-"""This package's settings under the unified config
-contract (plan §4.4, contract 04).
-
-Every live config is an untracked file seeded from a
-tracked fictional example, resolved env > live > defaults,
-with per-key source reporting — and no live value ever
-enters a tracked file. The registry's own settings are
-two paths: where the store lives, and where the claims
-journal lives. The tracked example is
-`config.example.json` beside this module (fictional
-values); the live file is `config.json` in the same
-place, untracked.
+"""This package's settings under the unified config contract (plan §4.4, contract 04). Every live config is an untracked file seeded from a tracked fictional example, resolved env > live > defaults, with per-key source reporting, and no live value ever enters a tracked file.
+The registry's own settings are two paths: where the store lives, and where the claims journal lives. The tracked example is `config.example.json` beside this module (fictional values); the live file is `config.json` in the same place, untracked.
 """
 
 from __future__ import annotations
@@ -42,12 +32,7 @@ def live_path() -> Path:
 
 
 def resolve_config(live=None, env=None) -> tuple:
-    """Resolve the registry's settings. Returns (values,
-    sources): values maps each key to its resolved value
-    (paths absolute, anchored at this package); sources
-    maps each key to where its value came from — "env",
-    "live", or "default" (contract 04's per-key source
-    reporting)."""
+    """Resolve the registry's settings. Returns (values, sources): values maps each key to its resolved value (paths absolute, anchored at this package); sources maps each key to where its value came from: "env", "live", or "default" (contract 04's per-key source reporting)."""
     env = env_home.mapping() if env is None else env
     live_values = {}
     if live is None:

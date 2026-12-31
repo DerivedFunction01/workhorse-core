@@ -91,10 +91,9 @@ def freshness_binding_label(state: dict, code: str) -> str:
 
 
 def freshness_cause_label(state: dict, cause: str | None) -> str | None:
-    """A retirement cause's display label: the fixed
-    codes read from the registry; the parameterized
-    superseded-by form composes its successor's handle
-    onto the registry's prefix label."""
+    """A retirement cause's display label: the fixed codes read
+    from the registry; the parameterized superseded-by form
+    composes its successor's handle onto the registry's prefix label."""
     if not cause:
         return None
     if cause.startswith(dom.FRESHNESS_CAUSE_PREFIX):
@@ -132,10 +131,9 @@ def handler_map(state: dict) -> dict:
 
 
 def digest_window_times(state: dict, settings: Settings) -> list:
-    """The digest window times in force: the owner's own
-    times from the digest prefs when they set them
-    (set_digest_prefs' window_times), else the settings
-    times. The times are wall times in digest_window_tz."""
+    """The digest window times in force: the owner's own times from the
+    digest prefs when they set them (set_digest_prefs' window_times),
+    else the settings times. The times are wall times in digest_window_tz."""
     stored = (state.get("digest_prefs") or {}).get("window_times")
     if stored:
         return list(stored)
@@ -143,11 +141,9 @@ def digest_window_times(state: dict, settings: Settings) -> list:
 
 
 def digest_window_tz(state: dict):
-    """The timezone the window times are wall times in:
-    the owner's, stored with their times (window_tz);
-    None when the owner never set times — the settings
-    form then reads them in the server's frame, as
-    before."""
+    """The timezone the window times are wall times in: the owner's, stored
+    with their times (window_tz); None when the owner never set times,
+    the settings form then reads them in the server's frame, as before."""
     name = (state.get("digest_prefs") or {}).get("window_tz")
     if not name:
         return None
@@ -160,13 +156,9 @@ def digest_window_tz(state: dict):
 
 
 def digest_windows(state: dict, settings: Settings) -> list:
-    """The digest windows in force (AC-8): the configured
-    times minus any the owner switched off on state
-    (digest_prefs — the digest page's and the shell
-    Settings row's write). One home: the digest's next_at,
-    the glance clock, and the snooze "next digest" time
-    all read windows through here, so a disabled window
-    disappears from every surface at once."""
+    """The digest windows in force (AC-8): the configured times minus any the owner switched off on state (digest_prefs,
+    the digest page's and the shell Settings row's write). One home: the digest's next_at, the glance clock, and the
+    snooze "next digest" time all read windows through here, so a disabled window disappears from every surface at once."""
     prefs = (state.get("digest_prefs") or {}).get("windows") or {}
     return [t for t in digest_window_times(state, settings) if prefs.get(t, True)]
 
@@ -179,15 +171,9 @@ def digest_include(state: dict) -> dict:
 
 
 def handler_presentation(handler: dict) -> dict:
-    """A handler's presentation pair, defaulted at read
-    (AC-12): registration writes color_slot/icon with the
-    defaults below (writes.register_handler), but a record
-    that reaches state without passing registration — a
-    hand-edited or partially migrated store — must not
-    KeyError the reads that serve it (item views, the
-    glance dots, the registries list). This is the one
-    home for the read-side defaults; they mirror the
-    registration defaults exactly."""
+    """A handler's presentation pair, defaulted at read (AC-12): registration writes color_slot/icon with the defaults below (writes.register_handler),
+    but a record that reaches state without passing registration, a hand-edited or partially migrated store, must not KeyError the reads that serve it
+    (item views, the glance dots, the registries list). This is the one home for the read-side defaults; they mirror the registration defaults exactly."""
     return {
         "color_slot": handler.get("color_slot", 1),
         "icon": handler.get("icon", "dot"),
@@ -223,12 +209,9 @@ def _presence_window(state: dict):
 
 
 def _evaluation(state: dict, now: datetime):
-    """(mode, basis, until, expires_at, expectation) —
-    the one presence evaluation (domain.presence): a
-    standing declaration wins; where none stands, the
-    schedule decides, and no part of a lapsed
-    declaration — its stale expiry, the expectation it
-    carried — keeps serving."""
+    """(mode, basis, until, expires_at, expectation) , the one presence evaluation
+    (domain.presence): a standing declaration wins; where none stands, the schedule decides,
+    and no part of a lapsed declaration, its stale expiry, the expectation it carried, keeps serving."""
     presence = state["presence"]
     window = _presence_window(state)
     expiry = dom.declaration_expiry(

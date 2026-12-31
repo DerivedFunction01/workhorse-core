@@ -1,11 +1,5 @@
-"""Repo-home spec §18 (B2 step 1): the diff engine over
-real git fixtures. Proves the §18.3 modes (working
-default, uncommitted, committed, range, single commit),
-the §18.2 legs, plan narrowing via bundle `files:` lists
-(§18.3), the per-file caps, and rename/binary handling.
-Refusals: unknown anchor/mode/revision → DiffError 4xx.
-(The §18.4 untracked/ignored groups: test_diffs_groups.)
-"""
+"""Repo-home spec §18 (B2 step 1): the diff engine over real git fixtures. Proves the §18.3 modes (working default, uncommitted, committed, range, single commit), the §18.2 legs, plan narrowing via bundle `files:` lists (§18.3), the per-file caps, and rename/binary handling.
+Refusals: unknown anchor/mode/revision → DiffError 4xx. (The §18.4 untracked/ignored groups: test_diffs_groups.)"""
 
 import os
 import subprocess
@@ -34,10 +28,7 @@ def git(cwd, *args, date=None, check=True):
 
 
 class RepoCase(unittest.TestCase):
-    """main: a.txt + bin.dat + old.txt committed in the
-    past. build/x worktree: a committed change to a.txt,
-    a staged change to staged.txt, an unstaged change to
-    unstaged.txt, a rename, a binary change."""
+    """main: a.txt + bin.dat + old.txt committed in the past. build/x worktree: a committed change to a.txt, a staged change to staged.txt, an unstaged change to unstaged.txt, a rename, a binary change."""
 
     def setUp(self):
         self.tmp = testsupport.scratch_dir("wb-diff-")

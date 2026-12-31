@@ -1,51 +1,6 @@
-"""The permission-card watcher (card-owner plan):
-Step 6 — surfacing and hard-stop
-verification.
-
-This file is the watcher's shared test home: the spine
-lane's Steps 2-4 suites live here too, beside the source
-seam's pins in test_cardsource.py. The Step 6 section
-below pins the surface the owner actually sees:
-
-- one observed card surfaces as exactly one
-  owner-actionable item in the served Today shape,
-  counted once in the glance decision count, however
-  many watcher passes observe it;
-- a card the runtime resolves leaves the open queue
-  with its wait, closed as a stored fact;
-- an approved card with no measured resumption stays
-  visible as verifying — open, counted, never fulfilled.
-
-The served shape is contract 05's: the wait-rule engine
-dedupes on a fact hash, a surfaced wait becomes exactly
-one owner item (the owner-item schema), hard-stop
-classes are always surfaced and never auto-applied;
-the Today derivation counts open items (no decision
-subrecord) of decision kind. The projections below
-mirror that rule over watcher-produced state — the
-contract the attention services consume, stated once,
-here.
-
-STEP 7 SWAP (done): wait production is the spine's
-registry.cards.cardwatch, and the Step 6 pins below drive its
-REAL pass (`cardwatch.run_pass` over the store), fed by
-the frozen Step 1 seam (registry.cards.cardsource +
-registry.cards.cardwatch_fakes). The plan-shape builder that
-stood in for the core until it landed is removed; the
-two stored-shape divergences it had encoded are now
-read in the core's own form — closure lands on the wait
-as `decision: resolved` with the outcome on the `card`
-subrecord (never the outcome verb on the wait), and the
-linked item is marked done on its face (`triage: done`)
-rather than gaining a decision subrecord, so the
-served-Today mirror below reads triage alongside the
-decision subrecord. The module-surface audit at the end
-skips, with its reason named, if registry.cards.cardwatch is
-absent.
-
-Deterministic throughout: fake source, fake clock,
-temporary store. No live server, no wall clock, no
-timing assertions. Every fixture is fictional.
+"""The permission-card watcher (card-owner plan): Step 6, surfacing and hard-stop verification. This file is the watcher's shared test home: the spine lane's Steps 2-4 suites live here too, beside the source seam's pins in test_cardsource.py. The Step 6 section below pins the surface the owner actually sees: one observed card surfaces as exactly one owner-actionable item in the served Today shape, counted once in the glance decision count, however many watcher passes observe it; a card the runtime resolves leaves the open queue with its wait, closed as a stored fact; an approved card with no measured resumption stays visible as verifying: open, counted, never fulfilled.
+The served shape is contract 05's: the wait-rule engine dedupes on a fact hash, a surfaced wait becomes exactly one owner item (the owner-item schema), hard-stop classes are always surfaced and never auto-applied; the Today derivation counts open items (no decision subrecord) of decision kind. The projections below mirror that rule over watcher-produced state: the contract the attention services consume, stated once, here. STEP 7 SWAP (done): wait production is the spine's registry.cards.cardwatch, and the Step 6 pins below drive its REAL pass (`cardwatch.run_pass` over the store), fed by the frozen Step 1 seam (registry.cards.cardsource + registry.cards.cardwatch_fakes). The plan-shape builder that stood in for the core until it landed is removed; the two stored-shape divergences it had encoded are now read in the core's own form: closure lands on the wait as `decision: resolved` with the outcome on the `card` subrecord (never the outcome verb on the wait), and the linked item is marked done on its face (`triage: done`) rather than gaining a decision subrecord, so the served-Today mirror below reads triage alongside the decision subrecord. The module-surface audit at the end skips, with its reason named, if registry.cards.cardwatch is absent.
+Deterministic throughout: fake source, fake clock, temporary store. No live server, no wall clock, no timing assertions. Every fixture is fictional.
 """
 
 import ast
@@ -56,13 +11,8 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-# Per-module path seam (the suite's established form,
-# as in attention's test modules): the pipeline root
-# goes at sys.path[0] unconditionally, ahead of the
-# runner's working directory — the registry package
-# root carries its own `attention` subpackage, which
-# would otherwise shadow the top-level attention
-# package under the sharded runner (cwd-first path).
+# Per-module path seam (the suite's established form, as in attention's test modules): the pipeline root goes at sys.path[0] unconditionally, ahead of the
+# runner's working directory: the registry package root carries its own `attention` subpackage, which would otherwise shadow the top-level attention package under the sharded runner (cwd-first path).
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from attention.infra import attstore  # noqa: E402
@@ -74,10 +24,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 WAIT_CLASSES = (REPO_ROOT / "contracts" / "fixtures" /
                 "attention-wait-classes.json")
 
-# The specimens' raw payload strings (mirrors
-# test_cardsource.POISON): they ride the raw records the
-# fake source normalizes, and must survive nowhere in
-# watcher-produced waits or items.
+# The specimens' raw payload strings (mirrors test_cardsource.POISON): they ride the raw records the
+# fake source normalizes, and must survive nowhere in watcher-produced waits or items.
 POISON = ("git -C fixture/repo push origin main",
           "send digest to the list",
           "fixture@example.invalid")
@@ -93,19 +41,10 @@ def hard_stop_classes():
 
 
 # ---------------------------------------------------------------
-# The contract-05 surfacing mirror. Wait production is
-# the real watcher pass (registry.cards.cardwatch.run_pass,
-# driven in SurfacingCase.run_pass below); what remains
-# here is Step 6's own half — the served-shape projection
-# the attention surface derives over watcher-produced
-# state, stated once, in the module docstring's terms.
+# The contract-05 surfacing mirror. Wait production is the real watcher pass (registry.cards.cardwatch.run_pass, driven in SurfacingCase.run_pass below); what remains here is Step 6's own half: the served-shape projection the attention surface derives over watcher-produced state, stated once, in the module docstring's terms.
 
 def surface_waits(state):
-    """Contract 05's surfacing, mirrored: a pending
-    hard-stop wait is surfaced (`decision: surfaced`) and
-    becomes exactly one owner item, linked by wait_id —
-    the item id is ATT5's handle:source_ref form. A wait
-    already holding an item gains no second one."""
+    """Contract 05's surfacing, mirrored: a pending hard-stop wait is surfaced (`decision: surfaced`) and becomes exactly one owner item, linked by wait_id: the item id is ATT5's handle:source_ref form. A wait already holding an item gains no second one."""
     stops = hard_stop_classes()
     linked = {item.get("wait_id") for item in state["items"]}
     for wait in state["waits"]:
@@ -136,11 +75,7 @@ def surface_waits(state):
 
 
 def served_today(state):
-    """The served Today derivation over state: open items
-    carry no decision subrecord and are not marked done
-    on their face (the real closure's stored form:
-    `triage: done`); the glance decision count is the
-    open decision-kind items."""
+    """The served Today derivation over state: open items carry no decision subrecord and are not marked done on their face (the real closure's stored form: `triage: done`); the glance decision count is the open decision-kind items."""
     open_items = [i for i in state["items"]
                   if not i.get("decision")
                   and i.get("triage") != "done"]
@@ -163,11 +98,7 @@ class SurfacingCase(unittest.TestCase):
         self.store.save_state(state)
 
     def run_pass(self, source):
-        """One REAL watcher pass over the fake source
-        (registry.cards.cardwatch.run_pass over the store),
-        then the surfacing mirror over the state the
-        pass saved — so every assertion below reads
-        state the unified writer carried."""
+        """One REAL watcher pass over the fake source (registry.cards.cardwatch.run_pass over the store), then the surfacing mirror over the state the pass saved, so every assertion below reads state the unified writer carried."""
         result = cardwatch.run_pass(
             self.store, source, _at(self.clock()))
         self.assertEqual(result.kind, cardwatch.PASS_COMPLETE)
@@ -250,8 +181,7 @@ class ResolutionSurfacingTests(SurfacingCase):
             self.clock, pending=[fakes.RAW_CARD_CRON])
         state = self.run_pass(source)
         self.assertEqual(served_today(state)["decision_count"], 1)
-        # Pass 2: the history record stamps the denial;
-        # the real pass closes the wait as a stored fact.
+        # Pass 2: the history record stamps the denial; the real pass closes the wait as a stored fact.
         self.clock.set("2026-11-14T15:15:00Z")
         source = fakes.FakeCardSource(
             self.clock, pending=[fakes.RAW_CARD_CRON],
@@ -261,9 +191,7 @@ class ResolutionSurfacingTests(SurfacingCase):
         wait = state["waits"][0]
         self.assertEqual(wait["decision"], "resolved")
         self.assertEqual(wait["card"]["outcome"], "denied")
-        # The stamp is the history record's own; the
-        # store's decode heuristic restores it to a
-        # datetime on load, so compare in that form.
+        # The stamp is the history record's own; the store's decode heuristic restores it to a datetime on load, so compare in that form.
         self.assertEqual(wait["card"]["decided_at"],
                          _at(fakes.RAW_HISTORY_DENIED["decided_at"]))
         entry = state["card_watch"]["appr-fixture-002"]
@@ -272,12 +200,10 @@ class ResolutionSurfacingTests(SurfacingCase):
         today = served_today(state)
         self.assertEqual(today["decision_count"], 0)
         self.assertEqual(today["open"], [])
-        # A denial stamps no redrive and mints nothing
-        # (attention fold A2: no send exists to mint).
+        # A denial stamps no redrive and mints nothing (attention fold A2: no send exists to mint).
         self.assertEqual(state.get("sends") or [], [])
         self.assertEqual(entry["redrive_attempts"], 0)
-        # The closure is a stored fact: it survives the
-        # store round-trip unchanged.
+        # The closure is a stored fact: it survives the store round-trip unchanged.
         reloaded = self.store.load_state()
         self.assertEqual(served_today(reloaded)["decision_count"], 0)
         self.assertEqual(reloaded["waits"][0]["decision"], "resolved")
@@ -289,9 +215,7 @@ class ResolutionSurfacingTests(SurfacingCase):
             self.clock, pending=[fakes.RAW_CARD_CHAT])
         state = self.run_pass(source)
         self.assertEqual(served_today(state)["decision_count"], 1)
-        # The history record stamps the approval; the
-        # real pass moves the card to verifying — closure
-        # waits on measured movement, none has occurred.
+        # The history record stamps the approval; the real pass moves the card to verifying: closure waits on measured movement, none has occurred.
         self.clock.set("2026-11-14T15:15:00Z")
         source = fakes.FakeCardSource(
             self.clock, pending=[fakes.RAW_CARD_CHAT],
@@ -301,8 +225,7 @@ class ResolutionSurfacingTests(SurfacingCase):
         entry = state["card_watch"]["appr-fixture-001"]
         self.assertEqual(entry["state"], "verifying")
         self.assertEqual(entry["outcome"], "approved")
-        # Still visible in the open queue, still counted,
-        # and not recorded fulfilled anywhere.
+        # Still visible in the open queue, still counted, and not recorded fulfilled anywhere.
         today = served_today(state)
         self.assertEqual(today["decision_count"], 1)
         self.assertIsNone(today["decisions"][0]["decision"])
@@ -311,13 +234,7 @@ class ResolutionSurfacingTests(SurfacingCase):
 
 
 class ModuleSurfaceAuditTests(unittest.TestCase):
-    """The hard-stop floor on the watcher's own module
-    surface: no public callable names a resolving verb,
-    and no call in the module addresses a connector tool
-    outside the two card reads. Skips — reason named —
-    until the spine's registry.cards.cardwatch lands (an
-    ImportError inside the module would also read as
-    not-landed here; the Step 7 wiring re-checks)."""
+    """The hard-stop floor on the watcher's own module surface: no public callable names a resolving verb, and no call in the module addresses a connector tool outside the two card reads. Skips, reason named, until the spine's registry.cards.cardwatch lands (an ImportError inside the module would also read as not-landed here; the Step 7 wiring re-checks)."""
 
     FORBIDDEN_TOOLS = {"chat_send", "ping_ack", "bridge_fulfill",
                        "bridge_poll", "workbench_read"}
@@ -354,8 +271,7 @@ class ModuleSurfaceAuditTests(unittest.TestCase):
 
 
 # ---------------------------------------------------------------
-# Spine pins (Steps 2–4): the real watcher core,
-# registry.cards.cardwatch, over the same fakes and store.
+# Spine pins (Steps 2-4): the real watcher core, registry.cards.cardwatch, over the same fakes and store.
 
 SPINE_APPROVED_CHAT = {
     "approval_id": "appr-fixture-001",
@@ -456,9 +372,7 @@ class SpineReconcileTests(SpineCase):
     def test_raw_payload_never_enters_saved_state(self):
         self.watch("2026-11-14T15:00:00Z",
                    pending=list(fakes.RAW_PENDING))
-        # The saved state is the folded store (SQLite):
-        # the pin reads its bytes, decoded losslessly
-        # for the substring checks.
+        # The saved state is the folded store (SQLite): the pin reads its bytes, decoded losslessly for the substring checks.
         blob = self.path.read_bytes().decode("latin-1")
         for poison in POISON:
             self.assertNotIn(poison, blob)
@@ -662,10 +576,7 @@ class SpineVerificationTests(SpineCase):
 
 
 class WorkbenchStoreSeamTests(SpineCase):
-    """The fold's seam pin: the pass's writes land in the
-    folded store's own rows — the card_watch ledger in
-    the kv table, the waits beside it — readable through
-    lib/attention directly, with no state file anywhere."""
+    """The fold's seam pin: the pass's writes land in the folded store's own rows, the card_watch ledger in the kv table, the waits beside it, readable through lib/attention directly, with no state file anywhere."""
 
     def test_card_watch_lands_in_the_store_kv(self):
         self.watch("2026-11-14T15:00:00Z",

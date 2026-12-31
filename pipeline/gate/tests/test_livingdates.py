@@ -1,19 +1,6 @@
-"""The living-dates component: the surfaces it fails on
-(a dated Python comment and docstring, a dated doc line,
-a date parenthetical, a dated script comment, dated
-config comments), the forms it must not flag (dates held
-as data — string literals in code and scripts, fixture
-specimens, config values, a hash inside a quoted value
-or a gitignore pattern, code spans and fenced blocks in
-a document), the archive directory conventions, the
-tracked population (an untracked file is not scanned; a
-staged one is), and the leg's wiring (declared once in
-the gate package's declaration, a scanner leg kind, and
-dispatched by the runner over the repo root). All
-specimens are fixture sources and fixture data, written
-at runtime into scratch trees; the live tree's state is
-never read.
-"""
+"""The living-dates component: surfaces it fails on (a dated Python comment and docstring, a dated doc line, a date parenthetical, a dated script comment, dated config comments) and forms it must not flag (dates held as data: string literals in code and scripts, fixture specimens, config values, a hash inside a quoted value or a gitignore pattern, code spans and fenced blocks in a document).
+The archive directory conventions, the tracked population (an untracked file is not scanned; a staged one is), and the leg's wiring (declared once in the gate package's declaration, a scanner leg kind, and dispatched by the runner over the repo root).
+All specimens are fixture sources and fixture data, written at runtime into scratch trees; the live tree's state is never read."""
 import json
 import os
 import shutil
@@ -27,16 +14,14 @@ import testsupport
 
 ISO = "2026" + "-11" + "-23"
 
-# A finished-plan fixture path, built from its parts: a
-# contiguous literal in this file would itself read as a
-# specific plan-file reference to the portability leg.
+# A finished-plan fixture path, built from its parts: a contiguous literal in this file
+# would itself read as a specific plan-file reference to the portability leg.
 FINISHED_PLAN = "/".join((".plans", "finished", "old-plan.md"))
 
 
 def _fixture_tree(case, files):
     """A scratch tree: {relpath: text} written at runtime.
-    Not a git tree — the enumeration's walk fallback is
-    the form the scan takes there."""
+    Not a git tree: the enumeration's walk fallback is the form the scan takes there."""
     root = testsupport.scratch_dir('gate-livingdates-')
     case.addCleanup(testsupport.release, root)
     for relpath, text in files.items():

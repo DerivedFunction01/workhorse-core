@@ -1,8 +1,5 @@
-"""The pytest leg's scratch pin: a caller TMPDIR that
-leaves pytest's basetemp on the default tmpfs (unset,
-or rooted at /tmp) is re-rooted to the package's var
-scratch for the child; any other caller TMPDIR is
-respected as-is."""
+"""The pytest leg's scratch pin: a caller TMPDIR that leaves pytest's basetemp on the default tmpfs (unset, or rooted at /tmp) is re-rooted to the package's var scratch for the child.
+Any other caller TMPDIR is respected as-is."""
 import os
 import sys
 import unittest

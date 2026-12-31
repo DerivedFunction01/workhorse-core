@@ -1,19 +1,6 @@
-"""The date-uniqueness component: the copy shapes it
-fails on (one per family — parse, normalize, epoch, now
-in both its forms, format), the forms it must not flag
-(a consumer's larger computation, a composition over a
-home, a delegation to a home), the declaration
-discipline (a copy in its family's homed module is a
-note; a sanctioned copy is a note with its reason; a
-sanction or leg exception whose file no longer carries
-a matching pattern is itself a finding), the
-out-of-scope file classes (test, deployed), and the
-scan over a fixture tree — a clean tree passes,
-specimens fail by name, and the finding line names
-file + family, never content. All specimens are fixture
-sources and fixture data, written at runtime into
-scratch trees; the live tree's state is never read.
-"""
+"""The date-uniqueness component: copy shapes it fails on (one per family: parse, normalize, epoch, now in both its forms, format) and forms it must not flag (a consumer's larger computation, a composition over a home, a delegation to a home).
+Declaration discipline (a copy in its family's homed module is a note; a sanctioned copy is a note with its reason; a sanction or leg exception whose file no longer carries a matching pattern is itself a finding), out-of-scope file classes (test, deployed), and the scan over a fixture tree: a clean tree passes, specimens fail by name, and the finding line names file + family, never content.
+All specimens are fixture sources and fixture data, written at runtime into scratch trees; the live tree's state is never read."""
 import os
 import unittest
 
@@ -216,9 +203,8 @@ class ScopeClassTests(unittest.TestCase):
 
 
 def _fixture_tree(case, files):
-    """A scratch package tree: {relpath: source} written
-    at runtime. Not a git tree — the enumeration's walk
-    fallback is the form the scan takes there."""
+    """A scratch package tree: {relpath: source} written at runtime.
+    Not a git tree: the enumeration's walk fallback is the form the scan takes there."""
     root = testsupport.scratch_dir('gate-dateuniqueness-')
     case.addCleanup(testsupport.release, root)
     for relpath, source in files.items():

@@ -1,19 +1,6 @@
-"""Expiry evaluation pins (the decision-staleness plan,
-Step 3): the tick's evaluate_expiry pass prices every
-pending/surfaced wait and every waiting item — basis
-detectors first, the registry age cap as backstop —
-and a stale record expires to record (expiry record
-written, item off the waiting surface, wait decision
-moved), with zero sends and no decision record.
-Hard-stop records expire only on basis evidence, to
-the blocked-unruled form; decided items are exempt
-while their ruling stands. The digest assembly gains
-the expired section; the served item view carries
-stale_basis / expires_at / expired. Fixture stores,
-injected now, fakes at the ports (a temp .plans root,
-a stubbed push measurement) — no live store, no live
-workspace, no wall clock beyond the one tick test,
-whose fixture ages by days against a 72 h cap.
+"""Expiry evaluation pins (the decision-staleness plan, Step 3): the tick's evaluate_expiry pass prices every pending/surfaced wait and every waiting item: basis detectors first, the registry age cap as backstop: and a stale record expires to record (expiry record written, item
+off the waiting surface, wait decision moved), with zero sends and no decision record. Hard-stop records expire only on basis evidence, to the blocked-unruled form; decided items are exempt while their ruling stands. The digest assembly gains the expired section; the served
+item view carries stale_basis / expires_at / expired. Fixture stores, injected now, fakes at the ports (a temp.plans root, a stubbed push measurement): no live store, no live workspace, no wall clock beyond the one tick test, whose fixture ages by days against a 72 h cap.
 """
 
 import sys
@@ -86,9 +73,9 @@ def _item(state, kind, age, **payload):
 
 
 def _handler_done(state, at=NOW):
-    """Seed the waits remainder's input directly: no new
-    status posts arrive, so the historical record is
-    written as a record."""
+    """Seed the waits remainder's input directly: no new status posts
+    arrive, so the historical record is written as a record.
+    """
     state["handler_status"]["@lane"] = {
         "status_code": "DONE",
         "summary": "Done",
@@ -309,10 +296,8 @@ class ItemBasisTests(unittest.TestCase):
         self.assertEqual(item["expired"]["basis"], "basis")
 
     def test_poster_ref_source_is_not_a_fiction_expiry(self):
-        # clears_at_source defaults on at post, but the
-        # item's source lives outside this store: with no
-        # source provider the detector cannot decide, so
-        # a young item stands until its age cap.
+        # clears_at_source defaults on at post, but the item's source lives outside this store: with
+        # no source provider the detector cannot decide, so a young item stands until its age cap.
         state = _state()
         item = _item(state, "decision", timedelta(hours=1))
         self.assertTrue(item["clears_at_source"])

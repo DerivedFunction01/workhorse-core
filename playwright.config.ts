@@ -1,23 +1,7 @@
 /**
- * Playwright config for the rendered legs (tests/e2e/): the
- * built client on the suite's OWN scratch state — the
- * server is the suite's serve route (tests/e2e/serve.mjs)
- * over the built client artifact, pointed at a per-run
- * port, and no leg touches a deployed or live server.
- *
- * The client must be BUILT first (`bun run build:client`
- * in artifact/, which the gate lane runs); the sanctioned
- * entry is the shard runner (tools/e2e-shard.mjs), which
- * owns the port and scratch allocation per shard. Run
- * directly, this config defaults to the qa shard's port.
- *
- * ONE scratch dir per suite run: Playwright loads this
- * config in the main process and again in every worker, so
- * the first loader mints the path into the environment and
- * later loaders inherit it — without the mint, each worker
- * would name different scratch state than the server's.
- * Run artefacts (traces, failure output) land in the
- * scratch dir, never in the tracked tree.
+ * Playwright config for the rendered legs (tests/e2e/): the built client on the suite's OWN scratch state, the server is the suite's serve route (tests/e2e/serve.mjs) over the built client artifact, pointed at a per-run port, and no leg touches a deployed or live server.
+ * The client must be BUILT first (`bun run build:client` in artifact/, which the gate lane runs); the sanctioned entry is the shard runner (tools/e2e-shard.mjs), which owns the port and scratch allocation per shard. Run directly, this config defaults to the qa shard's port.
+ * ONE scratch dir per suite run: Playwright loads this config in the main process and again in every worker, so the first loader mints the path into the environment and later loaders inherit it; without the mint, each worker would name different scratch state than the server's. Run artefacts (traces, failure output) land in the scratch dir, never in the tracked tree.
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

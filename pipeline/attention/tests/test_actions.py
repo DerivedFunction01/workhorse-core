@@ -1,14 +1,6 @@
-"""Owner-action pins for the waits/actions service: a
-rule_it tap is two acts in one (§1.13, D-A8's sibling) —
-the pick lands as the item's verdict (decision recorded;
-delivery is retired, attention fold A2, so the decision's
-send_id is None and no send is minted) AND the standing
-rule is created in shadow on the item's handle + kind
-with the picked option. A plain pick is the control: the
-same verdict lands and no rule is created. Fixture state
-only: the
-store seam's empty state plus one handler and one
-decision item, built in memory — never a live store.
+"""Owner-action pins for the waits/actions service: a rule_it tap is two acts in one (§1.13, D-A8's sibling): the pick lands as the item's verdict (decision recorded; delivery is retired, attention
+fold A2, so the decision's send_id is None and no send is minted) AND the standing rule is created in shadow on the item's handle + kind with the picked option. A plain pick is the control:
+the same verdict lands and no rule is created. Fixture state only: the store seam's empty state plus one handler and one decision item, built in memory: never a live store.
 """
 
 import sys

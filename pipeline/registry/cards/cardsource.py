@@ -1,49 +1,7 @@
-"""The card-watch source seam (card-owner plan, Step 1
-fan-out: the source lane).
-
-One behavior: turn bridged runtime permission reads into
-normalized card DTOs, behind an interface every later step
-can fake. Pending cards come only from the bridged
-`permissions_list` read; resolutions come only from the
-bridged `permissions_history` read (the Step 1 bridge
-extension). There is no direct in-process runtime API and
-none is invented here: the transport is injected, and in
-production it is the scheduling connector client
-(`ops/bridge/connector_client.Client`), whose contract this
-adapter mirrors — a call returns the tool's result dict,
-returns an undrained marker when the request is still
-queued at the poll deadline, or raises an enumerable error
-carrying a `.name`.
-
-Source-stale is an enumerable result, never an exception
-and never an empty snapshot: a read that fails, fails
-fulfillment, or goes undrained yields `SourceStale` and
-the caller records a non-run, leaving watcher state
-untouched. A snapshot whose records do not carry the
-whitelist shape is likewise stale (`malformed`) rather
-than partial — a partial snapshot read as complete could
-silently miss a card, and no card is ever dropped quietly.
-
-Normalization is a whitelist, applied here and nowhere
-else: a card DTO carries only `approval_id`, the runtime
-purpose and scope text, the request and expiry times, and
-the origin (a chat id or a cron/job id). Raw tool
-arguments and command payloads from the runtime record
-are dropped at this boundary and never enter a wait, a
-summary, or the digest.
-
-Disappearance is not resolution: this seam manufactures
-no outcome. `history` returns `Resolved` only from a
-history record's own outcome stamp, `Unresolved` from the
-record's explicit unresolved answer, and `SourceStale`
-from everything else.
-
-The DTO field set is the plan's (rulings: normalization
-whitelist, wait linkage); if the spine's Step 1 freeze
-lands a different shape, the frozen shape wins and this
-module changes to match — the seam (result taxonomy,
-staleness, whitelist discipline) is the contract either
-way.
+"""The card-watch source seam (card-owner plan, Step 1 fan-out: the source lane). One behavior: turn bridged runtime permission reads into normalized card DTOs, behind an interface every later step can fake. Pending cards come only from the bridged `permissions_list` read; resolutions come only from the bridged `permissions_history` read (the Step 1 bridge extension). There is no direct in-process runtime API and none is invented here: the transport is injected, and in production it is the scheduling connector client (`ops/bridge/connector_client.Client`), whose contract this adapter mirrors: a call returns the tool's result dict, returns an undrained marker when the request is still queued at the poll deadline, or raises an enumerable error carrying a `.name`.
+Source-stale is an enumerable result, never an exception and never an empty snapshot: a read that fails, fails fulfillment, or goes undrained yields `SourceStale` and the caller records a non-run, leaving watcher state untouched. A snapshot whose records do not carry the whitelist shape is likewise stale (`malformed`) rather than partial: a partial snapshot read as complete could silently miss a card, and no card is ever dropped quietly. Normalization is a whitelist, applied here and nowhere else: a card DTO carries only `approval_id`, the runtime purpose and scope text, the request and expiry times, and the origin (a chat id or a cron/job id); raw tool arguments and command payloads from the runtime record are dropped at this boundary and never enter a wait, a summary, or the digest.
+Disappearance is not resolution: this seam manufactures no outcome. `history` returns `Resolved` only from a history record's own outcome stamp, `Unresolved` from the record's explicit unresolved answer, and `SourceStale` from everything else.
+The DTO field set is the plan's (rulings: normalization whitelist, wait linkage); if the spine's Step 1 freeze lands a different shape, the frozen shape wins and this module changes to match: the seam (result taxonomy, staleness, whitelist discipline) is the contract either way.
 """
 
 from dataclasses import dataclass
@@ -90,11 +48,7 @@ class Snapshot:
 
 @dataclass(frozen=True)
 class SourceStale:
-    """An enumerable non-run: the source did not answer.
-
-    `reason` is one of the STALE_* constants; `detail`
-    carries the transport error name or the malformed
-    shape's description. Never a card list."""
+    """An enumerable non-run: the source did not answer. `reason` is one of the STALE_* constants; `detail` carries the transport error name or the malformed shape's description. Never a card list."""
 
     reason: str
     detail: str = ""
@@ -122,9 +76,7 @@ def _text(raw, key):
 
 
 def normalize_card(raw):
-    """One raw pending record -> CardDTO, or None when the
-    record carries no approval_id (the snapshot is then
-    malformed at the call site, never silently partial)."""
+    """One raw pending record -> CardDTO, or None when the record carries no approval_id (the snapshot is then malformed at the call site, never silently partial)."""
     if not isinstance(raw, dict):
         return None
     approval_id = raw.get("approval_id")
@@ -149,12 +101,7 @@ def normalize_card(raw):
 
 
 def _records_of(result):
-    """The pending record list out of a fulfilled list
-    result, or None when the shape is not the contract's:
-    a dict carrying the records under `pending` (the form
-    the bridge bodies fulfill, contract 05's card-watch
-    source section), a bare list, or a dict carrying them
-    under `cards`."""
+    """The pending record list out of a fulfilled list result, or None when the shape is not the contract's: a dict carrying the records under `pending` (the form the bridge bodies fulfill, contract 05's card-watch source section), a bare list, or a dict carrying them under `cards`."""
     if isinstance(result, list):
         return result
     if isinstance(result, dict):
@@ -165,14 +112,7 @@ def _records_of(result):
 
 
 class BridgeCardSource:
-    """The production source: bridged reads over an
-    injected connector-client-shaped transport.
-
-    `transport.call(tool, args)` mirrors the connector
-    client: a result dict, an `{"undrained": True, ...}`
-    marker, or an exception carrying `.name`. `clock` is a
-    zero-arg callable returning the pass's ISO timestamp,
-    injected so tests never read a wall clock."""
+    """The production source: bridged reads over an injected connector-client-shaped transport. `transport.call(tool, args)` mirrors the connector client: a result dict, an `{"undrained": True, ...}` marker, or an exception carrying `.name`. `clock` is a zero-arg callable returning the pass's ISO timestamp, injected so tests never read a wall clock."""
 
     def __init__(self, transport, clock):
         self._transport = transport

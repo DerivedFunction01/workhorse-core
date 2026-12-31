@@ -1,7 +1,5 @@
-"""The unified fixture home: creation under the home
-root, the owner stamp, release and its refusal outside
-the root, the stale reaper (the killed-run closure), and
-the synthetic repo forms."""
+"""The unified fixture home: creation under the home root, the owner stamp, release and its refusal outside the root.
+The stale reaper (the killed-run closure), and the synthetic repo forms."""
 
 import json
 import os
@@ -15,9 +13,8 @@ import testsupport  # noqa: E402
 
 
 class HomeCase(unittest.TestCase):
-    """Each test runs against an isolated home root: a
-    scratch dir in the shared root becomes the override
-    home for the test's duration."""
+    """Each test runs against an isolated home root: a scratch dir in the
+    shared root becomes the override home for the test's duration."""
 
     def setUp(self):
         self.outer = testsupport.scratch_dir("testsupport-case-")

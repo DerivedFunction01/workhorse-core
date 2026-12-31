@@ -1,20 +1,7 @@
-// StatusChip — the status system rendered as a chip
-// (kit sheet, content family; kit gap K1, closed):
-// a tone word with its dot, on the contract 06
-// tone mapping the apps already share — ok / info / warn /
-// fail ride the status table's hue + per-mode text
-// variables (done / canonical / stale / hard-gate), idle
-// is the sunken neutral. Not the Chip component: Chip
-// renders the VOC1 ruled-status table (glyph + word) and
-// nothing else.
-//
-// Form discipline inherited from the row cures: the chip
-// is flex-none in every row family, paid for first, and
-// can never clip; its label truncates only inside the
-// chip's own box under genuine pressure. The pressable
-// form (a filter / action chip) is a button and stops
-// propagation, so a chip inside a row button never fires
-// the row.
+// StatusChip, the status system rendered as a chip (kit sheet, content family; kit gap K1, closed): a tone word with its dot, on the contract 06 tone mapping the apps already share.
+// Ok / info / warn / fail ride the status table's hue + per-mode text variables (done / canonical / stale / hard-gate); idle is the sunken neutral. Not the Chip component: Chip renders the VOC1 ruled-status table (glyph + word) and nothing else.
+// Form discipline inherited from the row cures: the chip is flex-none in every row family, paid for first, and can never clip; its label truncates only inside the chip's own box under genuine pressure.
+// The pressable form (a filter or action chip) is a button and stops propagation, so a chip inside a row button never fires the row.
 import { type CSSProperties } from "react";
 
 export type StatusTone = "ok" | "info" | "warn" | "fail" | "idle";

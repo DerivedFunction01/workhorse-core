@@ -1,7 +1,6 @@
-"""Job-registry leg: a job folder absent from the
-recorded registry errors; the recorded set and
-removals pass; a registry without a stated reason
-errors."""
+"""Job-registry leg: a job folder absent from the recorded registry
+errors; the recorded set and removals pass.
+A registry without a stated reason errors."""
 import os
 import sys
 import unittest

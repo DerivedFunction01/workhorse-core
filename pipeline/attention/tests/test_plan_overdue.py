@@ -1,14 +1,6 @@
-"""Plan-step overdue tests (estimate-rule enforcement
-plan, Step 3): the plan estimate source reads the
-tracked plan files in the forms the corpus carries —
-inline [est: ...] brackets on numbered steps, and
-`### Step N` subsections with an Estimates section
-and a Completion record — and the measure actuates
-on an open step past its estimate: the row names the
-plan, the step, the estimate, and the overrun; the
-sweep steer names the step as a staffing commission;
-an owner-only step stands in the served view the
-digest embeds and never steers a coordinator.
+"""Plan-step overdue tests (estimate-rule enforcement plan, Step 3): the plan estimate source reads the tracked plan files in the forms the corpus carries: inline [est:...] brackets on numbered
+steps, and `### Step N` subsections with an Estimates section and a Completion record: and the measure actuates on an open step past its estimate: the row names the plan, the step, the
+estimate, and the overrun; the sweep steer names the step as a staffing commission; an owner-only step stands in the served view the digest embeds and never steers a coordinator.
 """
 
 import sys
@@ -107,10 +99,9 @@ def overdue(state, now):
 
 
 def sweep_steers(state):
-    """The sweep ledger's entries, in insertion order:
-    one entry per standing row, its `text` the latest
-    steer's summary + detail (attention fold A2: a
-    steer is a ledger entry, not a send)."""
+    """The sweep ledger's entries, in insertion order: one entry per standing row, its `text` the latest
+    steer's summary + detail (attention fold A2: a steer is a ledger entry, not a send).
+    """
     steers = []
     for entry in (state.get(continuation.SWEEP_LEDGER) or {}).values():
         entry = dict(entry)

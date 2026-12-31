@@ -1,8 +1,5 @@
-// TriageRow — one entry in the triage queue; the whole row
-// opens the entry. Chip + Badges arrive as slots so the
-// ruled/derived split stays visible. Chips inside the row
-// are the inert form; badges are always inert.
-// Contract: context/component-contracts.md#triagerow.
+// TriageRow, one entry in the triage queue; the whole row opens the entry. Chip and Badges arrive as slots so the ruled and derived split stays visible.
+// Chips inside the row are the inert form; badges are always inert. Contract: context/component-contracts.md#triagerow.
 import { type CSSProperties, type ReactNode, useState } from "react";
 
 export type TriageRowProps = {
@@ -58,14 +55,8 @@ export function TriageRow({ title, meta, leading, badges, onOpen, className }: T
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{title}</span>
         {meta ? (
-          // The meta line is the entry's triage reason — why
-          // it needs a ruling. That is essential content, so
-          // it wears the secondary voice (the meta-only
-          // muted voice never carries it, F1). Title and
-          // reason wrap inside the row's own column: at
-          // desktop widths eliding the reason into the
-          // title made the two run together (F10); the row
-          // grows instead of hiding the reason.
+          // The meta line is the entry's triage reason, why it needs a ruling: essential content, so it wears the secondary voice (the meta-only muted voice never carries it, F1).
+          // Title and reason wrap inside the row's own column: at desktop widths eliding the reason into the title made the two run together (F10); the row grows instead of hiding the reason.
           <span
             className="block text-xs"
             style={{ color: "var(--ui-content-secondary)", overflowWrap: "anywhere" }}

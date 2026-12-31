@@ -1,11 +1,7 @@
-"""Workbench checkpoint stamps: a program whose lanes
-report through the workbench moves on their todos'
-progress-checkpoint stamps; the capacity loop snapshots
-the latest stamp per armed todo, plus every blocked todo
-of each declared program — the record source for
-blocked claims once the status-code transport is gone.
-A blocked todo carries its body, so the citation and
-basis a blocked claim needs are read from the record."""
+"""Workbench checkpoint stamps: a program whose lanes report through the workbench moves on their todos'
+progress-checkpoint stamps; the capacity loop snapshots the latest stamp per armed todo, plus every
+blocked todo of each declared program, the record source for blocked claims once the status-code transport
+is gone. A blocked todo carries its body, so the citation and basis a blocked claim needs are read from the record."""
 
 from __future__ import annotations
 
@@ -55,14 +51,9 @@ def _blocked_key(rows: list) -> list:
 
 
 def collect(state: dict, settings: Settings, now: datetime) -> bool:
-    """Snapshot each armed todo's latest workbench
-    checkpoint stamp and each declared program's
-    blocked todos. A project the workbench cannot serve
-    keeps its prior stamps and blocked rows; a blocked
-    todo is in the snapshot while its status is blocked.
-    A program with no armed entries still gets its
-    blocked snapshot — a blocked todo leaves the armed
-    set, so skipping it would hide the claim."""
+    """Snapshot each armed todo's latest workbench checkpoint stamp and each declared program's blocked todos. A project the workbench
+    cannot serve keeps its prior stamps and blocked rows; a blocked todo is in the snapshot while its status is blocked. A program
+    with no armed entries still gets its blocked snapshot, a blocked todo leaves the armed set, so skipping it would hide the claim."""
     snapshot = state.setdefault("stamp_snapshot", {})
     blocked_snapshot = state.setdefault("blocked_snapshot", {})
     changed = False

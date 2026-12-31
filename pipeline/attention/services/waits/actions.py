@@ -246,10 +246,9 @@ def _promote(
 
 
 def _payload_picks(payload: dict) -> list:
-    """The payload's picked option ids (options shape
-    v2): the multi form carries option_ids; the legacy
-    form carries the one option_id. Unvalidated — the
-    caller checks them against the item's options."""
+    """The payload's picked option ids (options shape v2): the multi
+    form carries option_ids; the legacy form carries the one
+    option_id. Unvalidated, the caller checks them against the item's options."""
     raw = payload.get("option_ids")
     if isinstance(raw, list):
         return list(raw)
@@ -292,14 +291,9 @@ def apply_item_action(
         )
         if prior is not None:
             return item
-    # Repeat-tap dedupe (attention fold, step 3): an
-    # identical owner action — same item, verb, note,
-    # and picked set — inside a short window is one act,
-    # however many times the surface re-sends it. The
-    # Meta Power Plan shape (9 taps in ~30 s on an item
-    # that would not disappear) records one owner_action,
-    # not nine; a changed pick is a different act and
-    # always lands.
+    # Repeat-tap dedupe (attention fold, step 3): an identical owner action, same item, verb, note, and picked set, inside a
+    # short window is one act, however many times the surface re-sends it. The Meta Power Plan shape (9 taps in ~30 s on an
+    # item that would not disappear) records one owner_action, not nine; a changed pick is a different act and always lands.
     note_probe = payload.get("note") or ""
     picks_probe = set(_payload_picks(payload))
     for entry in state.get("owner_actions", []):
@@ -351,12 +345,9 @@ def apply_item_action(
     option_id = payload.get("option_id")
     picks: list = []
     if verb in ("pick", "rule_it"):
-        # Options shape v2: validation is by the item's
-        # mode. The recorded picked set is ordered as the
-        # item declares its options (deterministic, not
-        # payload order); the legacy singular option_id is
-        # kept in sync as the pick when the pick is a
-        # single id, and None when several are picked.
+        # Options shape v2: validation is by the item's mode. The recorded picked set is ordered as the
+        # item declares its options (deterministic, not payload order); the legacy singular option_id
+        # is kept in sync as the pick when the pick is a single id, and None when several are picked.
         options = item.get("options") or []
         known = {o["id"] for o in options}
         raw_picks = _payload_picks(payload)
@@ -435,11 +426,9 @@ def apply_item_action(
         state, item, wait, verb_effective, option_id, picks, note, payload, now
     )
     if item.get("triage") == "done":
-        # The zombie cure (attention fold, step 3): an
-        # action that closes the item clears its
-        # presentation — status_code and due_at — in the
-        # same write, so glance and the digest stop
-        # presenting it on the next assembly.
+        # The zombie cure (attention fold, step 3): an action that closes the
+        # item clears its presentation, status_code and due_at, in the same
+        # write, so glance and the digest stop presenting it on the next assembly.
         item["status_code"] = None
         item["due_at"] = None
     if verb_effective in DECISION_VERBS:
@@ -577,20 +566,18 @@ def _apply_effects(state, item, wait, verb, option_id, picks, note, payload, now
 
 
 def _window_start(now: datetime, windows: tuple, tz=None) -> datetime:
-    """The most recent digest window at or before now —
-    the ping cooldown's unit (D-A4). The computation's
-    home is the domain (window_start); this delegate
-    keeps the waits modules' import shape."""
+    """The most recent digest window at or before now , the ping
+    cooldown's unit (D-A4). The computation's home is the domain
+    (window_start); this delegate keeps the waits modules' import shape."""
     return dom.window_start(now, windows, tz)
 
 
 def apply_handler_action(
     state: dict, settings: Settings, handle: str, payload: dict, now: datetime
 ) -> dict:
-    """Handler-level verbs: status ping, parallelize,
-    the pass commissions, directed control. Each records
-    an owner action; delivery is retired (attention fold
-    A2), so no verb dispatches a send."""
+    """Handler-level verbs: status ping, parallelize, the pass
+    commissions, directed control. Each records an owner action;
+    delivery is retired (attention fold A2), so no verb dispatches a send."""
     from attention.services.reads import model as _reads_model
 
     if handle not in {h["handle"] for h in state["handlers"]}:

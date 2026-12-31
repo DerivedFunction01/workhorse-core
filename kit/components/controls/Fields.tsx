@@ -1,20 +1,6 @@
-// Fields — the kit's form controls (F4 of the
-// entries critic pass): a native <select> and a native
-// <input> under kit chrome, plus the Field labelled
-// wrapper. Native semantics underneath, exactly as
-// SegmentedControl sits on native radios: the browser's
-// own behaviour (IME, autofill, screen readers, the
-// platform picker) is the kit's, and the chrome is the
-// StateControls input/select row's — surface-2 fill,
-// 1px field-border (the priced boundary role, contrast
-// gate Part 6 B1), button radius, primary text, 38px
-// (44px coarse), the one focus ring,
-// disabled surface-1 + opacity 0.55 + secondary text —
-// so StateControls' generated fields and the hand-built
-// forms render as one family. The appearance idiom lives
-// HERE and StateControls consumes it too, so the two
-// never drift.
-// Contract: context/component-contracts.md#fields.
+// Fields, the kit's form controls (F4 of the entries critic pass): a native <select> and a native <input> under kit chrome, plus the Field labelled wrapper. Native semantics underneath, exactly as SegmentedControl sits on native radios: the browser's own behaviour (IME, autofill, screen readers, the platform picker) is the kit's.
+// The chrome is the StateControls input/select row's: surface-2 fill, 1px field-border (the priced boundary role, contrast gate Part 6 B1), button radius, primary text, 38px (44px coarse), the one focus ring, disabled surface-1 + opacity 0.55 + secondary text, so StateControls' generated fields and the hand-built forms render as one family.
+// The appearance idiom lives here and StateControls consumes it too, so the two never drift. Contract: context/component-contracts.md#fields.
 
 import {
   type CSSProperties,
@@ -24,16 +10,9 @@ import {
   useId,
 } from "react";
 
-/** The field appearance, shared by StateControls and the
- * hand-built forms. Inline style for the token plumbing
- * (the kit's convention); classes carry sizing, the focus
- * ring, and the disabled treatment. Width is w-full
- * (mobile critic, K1): a field fills its
- * container — without a width the control renders at its
- * intrinsic size (a text input at the 234px HTML default)
- * and its value clips inside wider form columns. A call
- * site that needs a narrower field constrains its
- * container or pins a width class of its own. */
+/** The field appearance, shared by StateControls and the hand-built forms. Inline style for the token plumbing (the kit's convention); classes carry sizing, the focus ring, and the disabled treatment.
+ * Width is w-full (mobile critic, K1): a field fills its container; without a width the control renders at its intrinsic size (a text input at the 234px HTML default) and its value clips inside wider form columns.
+ * A call site that needs a narrower field constrains its container or pins a width class of its own. */
 export const FIELD_STYLE: CSSProperties = {
   backgroundColor: "var(--ui-surface-2)",
   color: "var(--ui-content-primary)",
@@ -51,10 +30,7 @@ export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   ariaLabel?: string;
 };
 
-/** A native select in kit chrome. Options are data, not
- * children, so every call site states its full option set
- * (including an explicit placeholder option when the
- * field starts unset). */
+/** A native select in kit chrome. Options are data, not children, so every call site states its full option set (including an explicit placeholder option when the field starts unset). */
 export function Select({ options, ariaLabel, className, style, ...rest }: SelectProps) {
   return (
     <select
@@ -104,11 +80,8 @@ export type FieldProps = {
   style?: CSSProperties;
 };
 
-/** The labelled-field wrapper: a visible label bound to
- * its control by htmlFor, in the label idiom the entries
- * forms already use. The label is a statement of what the
- * field IS; validation and consequence text live with the
- * control's section, never in the label. */
+/** The labelled-field wrapper: a visible label bound to its control by htmlFor, in the label idiom the entries forms already use.
+ * The label is a statement of what the field is; validation and consequence text live with the control's section, never in the label. */
 export function Field({ label, labelHidden = false, children, className, style }: FieldProps) {
   const id = useId();
   return (

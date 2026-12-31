@@ -11,44 +11,16 @@ from datetime import datetime, timedelta
 from attention.domain import attention as dom
 from attention.services.measure import registry, staffing
 
-# ----------------------------------------------------------------
-# Staffing actuation (supervision plan Step 3): the Step 2
-# rows a defect leaves standing actuate on the tick — a
-# steer to the owning coordinator, re-posted on the
-# registry reminder cadence until a later measure clears
-# the row, escalating to main past the registry
-# escalation bound naming the coordinator's
-# non-response. Steers are app-issued records in the
-# attention store (the actuation ledgers), visible in
-# the app — not cron chat messages. The
-# hard-stop floor is structural: only the two measure
-# kinds actuate, and a row naming a hard-stop class
-# never does. Prerequisite-due work rides the frontier
-# row: its missing list is the unstarted steps whose
-# prerequisites have landed.
-#
-# Addressing: the registry route where the row names
-# a program (chat → the coordinator's handle,
-# todo → the route's bundle); a row the frontier
-# could not attribute to a program steers addressed
-# by the bundle and project it carries — never
-# dropped, never an invented slug — and never
-# escalates, since no registry declaration names a
-# coordinator to hold to the bound.
-# ----------------------------------------------------------------
+# Staffing actuation (supervision plan Step 3): the Step 2 rows a defect leaves standing actuate on the tick, a steer to the owning coordinator, re-posted on the registry reminder cadence until a later measure clears the row, escalating to main past the registry escalation bound naming the coordinator's non-response. Steers are app-issued records in the attention store (the actuation ledgers), visible in the app, not cron chat messages. The hard-stop floor is structural: only the two measure kinds actuate, and a row naming a hard-stop class never does. Prerequisite-due work rides the frontier row: its missing list is the unstarted steps whose prerequisites have landed.
+# Addressing: the registry route where the row names a program (chat to the coordinator's handle, todo to the route's bundle); a row the frontier could not attribute to a program steers addressed by the bundle and project it carries, never dropped, never an invented slug, and never escalates, since no registry declaration names a coordinator to hold to the bound.
 
 STAFFING_KINDS = ("serial_staffing", "frontier_shortfall")
 STAFFING_LEDGER = "staffing_actuation"
 STAFFING_RULE_ID = "attention:staffing"
 
-# Sweep actuation (supervision plan Step 6): the
-# gap-closure sweep's classes, homed in the tick —
-# wb is the sender, over the registry route. Each
-# row kind maps to the sweep classes it is: the pass
-# actuates a row only where its program declares
-# one of the row's classes in the registry. The
-# staffing kinds are the staffing pass's own and
-# never actuate twice.
+# Sweep actuation (supervision plan Step 6): the gap-closure sweep's classes, homed in the tick, wb is the sender, over
+# the registry route. Each row kind maps to the sweep classes it is: the pass actuates a row only where its program
+# declares one of the row's classes in the registry. The staffing kinds are the staffing pass's own and never actuate twice.
 SWEEP_LEDGER = "sweep_actuation"
 SWEEP_RULE_ID = "attention:sweep"
 SWEEP_CLASSES = {
@@ -150,8 +122,7 @@ _STAFFING_CLEARING = (
 def _staffing_slug(row: dict) -> str | None:
     """The program a row names, or None where the
     frontier could not attribute it: the row's topic
-    is a program slug only where the registry
-    declares it."""
+    is a program slug only where the registry declares it."""
     topic = row.get("topic")
     return topic if topic and registry.for_slug(topic) else None
 
@@ -182,11 +153,9 @@ def _staffing_bound_hours(slug: str | None) -> float | None:
 
 
 def _commission_text(queue_due: list, contract) -> str:
-    """The commission form of a serial steer's next
-    act: the due queue items named in queue order as
-    the acts to staff, then one gate clause for each
-    later queue item still gated on an unlanded
-    marker."""
+    """The commission form of a serial steer's next act: the due queue
+    items named in queue order as the acts to staff, then one gate
+    clause for each later queue item still gated on an unlanded marker."""
     labels = [entry["label"] for entry in queue_due]
     text = f"Staffing commission — staff: {labels[0]}"
     for label in labels[1:]:
@@ -206,10 +175,9 @@ def _commission_text(queue_due: list, contract) -> str:
 
 
 def _serial_steer(row: dict, slug: str | None, escalated: bool, bound) -> tuple:
-    """The steer for a serial staffing row: families in
-    flight, idle sessions, and the unstaffed remainder,
-    in prose — lists ride inside sentences, never as a
-    joined item string."""
+    """The steer for a serial staffing row: families in flight,
+    idle sessions, and the unstaffed remainder, in prose,
+    lists ride inside sentences, never as a joined item string."""
     families = row.get("families") or []
     fam_text = (
         ", ".join(
@@ -268,8 +236,7 @@ def _serial_steer(row: dict, slug: str | None, escalated: bool, bound) -> tuple:
 def _frontier_steer(row: dict, escalated: bool, bound) -> tuple:
     """The steer for a frontier shortfall row: the
     plan's expected frontier against the actual
-    in-flight set, naming the missing prerequisite-due
-    steps."""
+    in-flight set, naming the missing prerequisite-due steps."""
     expected = row.get("expected") or []
     actual = row.get("actual") or []
     missing = row.get("missing") or []
@@ -316,11 +283,9 @@ def _staffing_steer(row: dict, slug: str | None, escalated: bool, bound) -> tupl
 
 
 def _staffing_route(row: dict, slug: str | None) -> tuple:
-    """(handle, target) for one row's steer: the registry
-    route where the row names a program — a chat route
-    resolves to the coordinator's thread, a todo route
-    to the route's bundle — else the bundle and project
-    the row itself carries."""
+    """(handle, target) for one row's steer: the registry route where the row names
+    a program, a chat route resolves to the coordinator's thread, a todo route
+    to the route's bundle, else the bundle and project the row itself carries."""
     if slug:
         route = registry.coordinator_route_for(slug)
         handle = row.get("handle") or (route or {}).get("handle") or slug
@@ -331,12 +296,9 @@ def _staffing_route(row: dict, slug: str | None) -> tuple:
 
 
 def _staffing_key(row: dict) -> str:
-    """The ledger key for one defect row, derived from
-    the served fields: the served view pops the
-    measure's private `_key` before serving, so the
-    actuation keys on kind plus the row's own
-    identity — the bundle for a frontier row, the
-    program topic for a serial row."""
+    """The ledger key for one defect row, derived from the served fields: the served view
+    pops the measure's private `_key` before serving, so the actuation keys on kind plus
+    the row's own identity, the bundle for a frontier row, the program topic for a serial row."""
     identity = row.get("bundle") or row.get("topic") or row.get("handle") or ""
     return f"{row.get('kind')}:{identity}"
 
@@ -350,20 +312,8 @@ def _actuate_rows(
     rule_id: str,
     steer_fn,
 ) -> bool:
-    """One actuation ledger's mechanics, shared by the
-    staffing and sweep passes: a row standing in the
-    served view steers its owning coordinator — exactly
-    one steer per tick, re-posted on the registry
-    reminder cadence until a later measure clears the
-    row, escalating to main past the registry
-    escalation bound. A row the measure no longer
-    raises leaves the ledger. The caller filters kinds
-    and gates classes before handing rows in.
-    Attention fold A2: the steer is the ledger entry —
-    delivery is retired, so no send is minted; the
-    entry carries the steer's handle, target, and text
-    (summary + detail) beside the cadence and
-    escalation stamps."""
+    """One actuation ledger's mechanics, shared by the staffing and sweep passes: a row standing in the served view steers its owning coordinator, exactly one steer per tick, re-posted on the registry reminder cadence until a later measure clears the row, escalating to main past the registry escalation bound. A row the measure no longer raises leaves the ledger. The caller filters kinds and gates classes before handing rows in.
+    Attention fold A2: the steer is the ledger entry; delivery is retired, so no send is minted; the entry carries the steer's handle, target, and text (summary plus detail) beside the cadence and escalation stamps."""
     ledger = state.setdefault(ledger_name, {})
     changed = False
     for key in list(ledger):
@@ -417,14 +367,9 @@ def _actuate_rows(
 def run_staffing_pass(
     state: dict, settings, now: datetime, view: dict | None = None
 ) -> bool:
-    """One staffing actuation pass: each Step 2 defect
-    row standing in the served view steers its owning
-    coordinator — exactly one steer per tick, re-posted
-    on the registry reminder cadence until a later
-    measure clears the row, escalating to main past
-    the registry escalation bound. A row the measure
-    no longer raises leaves the ledger; a row naming
-    a hard-stop class never actuates."""
+    """One staffing actuation pass: each Step 2 defect row standing in the served view steers its owning coordinator, exactly one
+    steer per tick, re-posted on the registry reminder cadence until a later measure clears the row, escalating to main past the
+    registry escalation bound. A row the measure no longer raises leaves the ledger; a row naming a hard-stop class never actuates."""
     if view is None:
         view = staffing.build_staffing(state, settings, now)
     rows = {}
@@ -447,10 +392,9 @@ def run_staffing_pass(
 
 
 def _overdue_commission(row: dict) -> str:
-    """The commission form of an overdue step's next
-    act, in the staffing commission's form: the step
-    named as the act to staff, in its plan. An overdue
-    step is a commission, not a report."""
+    """The commission form of an overdue step's next act, in the
+    staffing commission's form: the step named as the act to
+    staff, in its plan. An overdue step is a commission, not a report."""
     step_title = row.get("step_title") or ""
     label = f"step {row.get('step')}"
     if step_title:
@@ -492,17 +436,8 @@ def _sweep_steer(row: dict, slug: str | None, escalated: bool, bound) -> tuple:
 def run_sweep_pass(
     state: dict, settings, now: datetime, view: dict | None = None
 ) -> bool:
-    """One sweep actuation pass: each sweep-class defect
-    row standing in the served view steers its owning
-    coordinator, sent by wb over the registry route —
-    the gap-closure sweep's classes, homed in the tick.
-    A row actuates only where its program declares
-    one of the row's classes; a row the frontier could
-    not attribute actuates without a declaration to
-    gate it, and never escalates. A row naming a
-    hard-stop class never actuates, and the staffing
-    kinds are the staffing pass's own — they never
-    actuate twice."""
+    """One sweep actuation pass: each sweep-class defect row standing in the served view steers its owning coordinator, sent by wb over the registry route, the gap-closure sweep's classes, homed in the tick.
+    A row actuates only where its program declares one of the row's classes; a row the frontier could not attribute actuates without a declaration to gate it, and never escalates. A row naming a hard-stop class never actuates, and the staffing kinds are the staffing pass's own: they never actuate twice."""
     if view is None:
         view = staffing.build_staffing(state, settings, now)
     rows = {}
@@ -511,11 +446,9 @@ def run_sweep_pass(
         if dom.class_is_hard_stop(kind, state.get("wait_classes")):
             continue
         if row.get("owner_only"):
-            # An owner-only row routes to the digest:
-            # it stands in the served staffing view the
-            # digest embeds, escalates there on the
-            # standing bound, and never steers a
-            # coordinator for an act that is the owner's.
+            # An owner-only row routes to the digest: it stands in the served
+            # staffing view the digest embeds, escalates there on the standing
+            # bound, and never steers a coordinator for an act that is the owner's.
             continue
         classes = SWEEP_CLASSES.get(kind)
         if classes is None:

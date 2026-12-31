@@ -1,21 +1,6 @@
-"""Options shape v2 pins (plan Step 4): the write path.
-
-Ingest accepts {id, label, effect} options — effect
-optional, defaulting to the label — and an item-level
-mode (single | multi, default single).
-apply_item_action validates picks by mode: single
-takes exactly one known id (the pre-v2 behaviour,
-pinned here against legacy-shaped items), multi takes
-a non-empty subset; the decision record and the owner
-action carry option_ids beside the legacy option_id
-(the pick when exactly one id is picked, else None);
-rule_it under multi stores the picked set on its
-shadow rule. Delivery is retired (attention fold A2):
-a pick mints no send, and the decision's send_id is
-None. The CLI round-trips the effect segment and
---mode. Fixture state only — the store seam's empty
-state plus one handler, built in memory; never a live
-store.
+"""Options shape v2 pins (plan Step 4): the write path. Ingest accepts {id, label, effect} options: effect optional, defaulting to the label: and an item-level mode (single | multi, default single). apply_item_action validates picks by mode: single takes exactly one known id (the
+pre-v2 behaviour, pinned here against legacy-shaped items), multi takes a non-empty subset; the decision record and the owner action carry option_ids beside the legacy option_id (the pick when exactly one id is picked, else None); rule_it under multi stores the picked set on
+its shadow rule. Delivery is retired (attention fold A2): a pick mints no send, and the decision's send_id is None. The CLI round-trips the effect segment and --mode. Fixture state only: the store seam's empty state plus one handler, built in memory; never a live store.
 """
 
 import sys

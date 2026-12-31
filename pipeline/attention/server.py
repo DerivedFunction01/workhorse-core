@@ -1,68 +1,7 @@
-"""The attention surface's serving shell, on the platform
-serving core (pipeline/platform/serving.py) — the one
-serving implementation for the whole mega app (owner
-ruling). Run standalone:
-`python3 -m attention.server` from the pipeline root;
-the mega app's one process (the repo-root run.py) builds
-the same mount beside the other three surfaces.
-
-The shell owns no logic: parse, wire, dispatch — the
-services carry every derivation. What it carries is the
-pinned server's discipline, whole:
-
-- ONE lock around the whole load -> evaluate -> dispatch
-  -> save cycle, shared with the tick: a response is
-  never readable before its save lands (poll-after-post).
-  Every request — reads included — first evaluates waits
-  and action rules against the loaded state, exactly as
-  the pinned dispatch did.
-- The security baseline on every reply (API and problem
-  alike), with the caller's Origin reflected — the
-  Library-published frontend is a different origin.
-- Errors cross the seam as problem+json (API.md, api/1),
-  with a correlation id per problem.
-- The 60-second evaluation tick and the slow capacity
-  collector run as supervised workers beside the listener
-  (their per-pass containment is the pinned loops' own:
-  a failed pass never kills the serve; a loop that itself
-  dies surfaces through the core's supervision instead
-  of expiring silently on a daemon thread).
-- The digest assembly is persisted, not per-request
-  (perf lane L-B): build_digest costs
-  seconds — its staffing measure scans the detached run
-  records on every call — so a third supervised worker
-  assembles it off the request path and the digest route
-  serves the stored payload. The record lives in the
-  state beside the other snapshots (capacity, workbench
-  facts) and carries a fingerprint of the whole state
-  minus the assembly's own keys, so every write path
-  invalidates it by landing in the state at all. The
-  worker wakes on the save epoch (every save through
-  this mount advances it) and on a maximum-age cadence
-  for the inputs that move no state key — the run
-  records on disk, the push items' git facts, the clock
-  itself. A recompute never holds the request lock
-  while it computes: it loads and assembles outside the
-  lock and takes it only to merge, so a glance read
-  never queues behind a digest build. Before the first
-  assembly lands, the digest route builds live, exactly
-  as the workbench-facts snapshot's readers do.
-
-THE BINDING (OI-3, carried into the one-process ruling):
-the store path is explicit or the process refuses to
-start. make_store raises when ATTENTION_DATA is unset,
-and again when it names no file — there is no default
-and no seeded-sample fallback in the serving path. The
-sample builder (infra/sample_data) survives only as a
-fixture source for tests.
-
-One named delta from the pinned shell, stricter: a
-request body that is not JSON answers a problem 422
-(the pinned shell dropped the connection). The pinned
-shell's static and font routes are retired (AC-10):
-the surface ships in the fullstack artifact, and this
-shell serves the API only.
-"""
+"""The attention surface's serving shell, on the platform serving core (pipeline/platform/serving.py), the one serving implementation for the whole mega app (owner ruling). Run standalone: python3 -m attention.server from the pipeline root; the mega app's one process (the repo-root run.py) builds the same mount beside the other three surfaces. The shell owns no logic (parse, wire, dispatch); the services carry every derivation.
+What it carries is the pinned server's discipline, whole: one lock around the whole load, evaluate, dispatch, save cycle, shared with the tick, so a response is never readable before its save lands (poll-after-post), and every request, reads included, first evaluates waits and action rules against the loaded state, exactly as the pinned dispatch did. The security baseline applies on every reply (API and problem alike), with the caller's Origin reflected, since the Library-published frontend is a different origin. Errors cross the seam as problem+json (API.md, api/1), with a correlation id per problem.
+The 60-second evaluation tick and the slow capacity collector run as supervised workers beside the listener (their per-pass containment is the pinned loops' own: a failed pass never kills the serve; a loop that itself dies surfaces through the core's supervision instead of expiring silently on a daemon thread). The digest assembly is persisted, not per-request (perf lane L-B): build_digest costs seconds, since its staffing measure scans the detached run records on every call, so a third supervised worker assembles it off the request path and the digest route serves the stored payload. The record lives in the state beside the other snapshots (capacity, workbench facts) and carries a fingerprint of the whole state minus the assembly's own keys, so every write path invalidates it by landing in the state at all. The worker wakes on the save epoch (every save through this mount advances it) and on a maximum-age cadence for the inputs that move no state key (the run records on disk, the push items' git facts, the clock itself). A recompute never holds the request lock while it computes: it loads and assembles outside the lock and takes it only to merge, so a glance read never queues behind a digest build. Before the first assembly lands, the digest route builds live, exactly as the workbench-facts snapshot's readers do.
+THE BINDING (OI-3, carried into the one-process ruling): the store path is explicit or the process refuses to start. make_store raises when ATTENTION_DATA is unset, and again when it names no file: there is no default and no seeded-sample fallback in the serving path. The sample builder (infra/sample_data) survives only as a fixture source for tests. One named delta from the pinned shell, stricter: a request body that is not JSON answers a problem 422 (the pinned shell dropped the connection). The pinned shell's static and font routes are retired (AC-10): the surface ships in the fullstack artifact, and this shell serves the API only."""
 
 from __future__ import annotations
 
@@ -164,13 +103,9 @@ def wait_view(wait: dict) -> dict:
 
 
 class _EpochStore:
-    """The store, counting its saves. Every write path in
-    this process lands through save_state — request
-    cycles, the tick, the collectors — so the count is
-    the write-path invalidation signal the digest
-    assembly worker watches: a save the worker has not
-    seen means the state it fingerprinted may have moved.
-    Loads do not advance it."""
+    """The store, counting its saves. Every write path in this process lands through save_state, request cycles,
+    the tick, the collectors, so the count is the write-path invalidation signal the digest assembly worker
+    watches: a save the worker has not seen means the state it fingerprinted may have moved. Loads do not advance it."""
 
     def __init__(self, inner: Store) -> None:
         self._inner = inner
@@ -184,28 +119,15 @@ class _EpochStore:
         self.epoch += 1
 
 
-# The assembly's own keys: the record itself, and the
-# staffing measure's first-seen memory, whose sole
-# writer is the assembly (build_staffing). Neither is an
-# input the fingerprint must catch — a change to either
-# originates in an assembly, never in a write path the
-# assembly has to react to.
+# The assembly's own keys: the record itself, and the staffing measure's first-seen memory, whose
+# sole writer is the assembly (build_staffing). Neither is an input the fingerprint must catch, a
+# change to either originates in an assembly, never in a write path the assembly has to react to.
 _ASSEMBLY_KEYS = ("digest_assembly", "staffing_rows")
 
 
 def digest_fingerprint(state: dict) -> str:
-    """The digest inputs' fingerprint: the canonical
-    serialization (the store's own encoder) of the whole
-    state minus the assembly's own keys, hashed. Total
-    by construction — every writer of every other key
-    moves it, so per-writer invalidation reduces to one
-    question: does the write land in the state? (They
-    all do; the state is the only store.) The digest's
-    external inputs — the detached run records and the
-    push items' git facts — move no state key; the
-    assembly's maximum-age refresh bounds their lag, and
-    the capacity collection folds run-record movement
-    into the capacity snapshot, a fingerprinted key."""
+    """The digest inputs' fingerprint: the canonical serialization (the store's own encoder) of the whole state minus the assembly's own keys, hashed. Total by construction: every writer of every other key moves it, so per-writer invalidation reduces to one question, does the write land in the state? (They all do; the state is the only store.)
+    The digest's external inputs, the detached run records and the push items' git facts, move no state key; the assembly's maximum-age refresh bounds their lag, and the capacity collection folds run-record movement into the capacity snapshot, a fingerprinted key."""
     view = {k: v for k, v in state.items() if k not in _ASSEMBLY_KEYS}
     blob = json.dumps(view, cls=_Encoder, sort_keys=True)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
@@ -217,14 +139,9 @@ def assemble_digest(
     now: datetime,
     push_facts: dict | None = None,
 ) -> dict:
-    """One digest assembly over a working copy of the
-    state: the push facts derived once, the payload built
-    by the same builder the route used per request, both
-    normalized to the served JSON shape for storage. The
-    build's one state mutation — the staffing measure's
-    first-seen memory — lands on the working copy; the
-    caller merges it back with the record. `push_facts`
-    is the test seam: production derives them here."""
+    """One digest assembly over a working copy of the state: the push facts derived once, the payload built by the same builder the route used
+    per request, both normalized to the served JSON shape for storage. The build's one state mutation, the staffing measure's first-seen
+    memory, lands on the working copy; the caller merges it back with the record. `push_facts` is the test seam: production derives them here."""
     if push_facts is None:
         push_facts = facts.derive_push_facts(state, now)
     payload = digest.build_digest(state, settings, now, push_facts)
@@ -237,11 +154,9 @@ def assemble_digest(
 
 
 def _push_facts(state: dict, now: datetime) -> dict:
-    """The push facts the read routes serve: the digest
-    assembly's stored derivation when one has landed —
-    facts measured at assembly time, as their verified_at
-    says — derived live only before the first assembly,
-    the digest route's own fallback discipline."""
+    """The push facts the read routes serve: the digest assembly's stored derivation when
+    one has landed , facts measured at assembly time, as their verified_at says,
+    derived live only before the first assembly, the digest route's own fallback discipline."""
     record = state.get("digest_assembly") or {}
     stored = record.get("push_facts")
     if stored is not None:
@@ -250,12 +165,9 @@ def _push_facts(state: dict, now: datetime) -> dict:
 
 
 def build_mount(settings: Settings, store: Store):
-    """This surface's mount and its supervised workers;
-    returns (mount, workers). One lock is shared by the
-    request cycle and the loops. The store is wrapped in
-    the save-counting seam first, so every save the cycle
-    and the loops land advances the epoch the digest
-    assembly worker invalidates on."""
+    """This surface's mount and its supervised workers; returns (mount, workers). One lock is shared by
+    the request cycle and the loops. The store is wrapped in the save-counting seam first, so every
+    save the cycle and the loops land advances the epoch the digest assembly worker invalidates on."""
     store = _EpochStore(store)
     lock = threading.Lock()
     r = serving.Router()
@@ -310,13 +222,9 @@ def build_mount(settings: Settings, store: Store):
     )
 
     def cycle(handler):
-        """The pinned dispatch cycle, as a wrapper: under
-        the one lock — load, evaluate waits and action
-        rules, dispatch, save when anything moved. The
-        handler receives (state, now, request) and returns
-        (status, payload, dirty). The save sits in the
-        same finally the pinned shell's did: a handler
-        that raises still lands the evaluation's moves."""
+        """The pinned dispatch cycle, as a wrapper: under the one lock, load, evaluate waits and action rules, dispatch,
+        save when anything moved. The handler receives (state, now, request) and returns (status, payload, dirty). The
+        save sits in the same finally the pinned shell's did: a handler that raises still lands the evaluation's moves."""
 
         def wrapped(request):
             with lock:
@@ -521,16 +429,8 @@ def build_mount(settings: Settings, store: Store):
         return 201, result, True
 
     def health_reply(request):
-        """Health stands outside the dispatch cycle: its
-        payload is constants, and liveness must not queue
-        behind the cycle's lock and full state load — a
-        slow cycle would otherwise read as a dead server
-        (the health-wedge defect: /health
-        timed out on a live, dispatching process while
-        every cycle request paid a multi-second load).
-        Wait evaluation stays driven by the state routes
-        and the surface's loops, which ride the cycle as
-        before."""
+        """Health stands outside the dispatch cycle: its payload is constants, and liveness must not queue behind the cycle's lock and full state load, since a slow cycle would otherwise read as a dead server (the health-wedge defect: /health timed out on a live, dispatching process while every cycle request paid a multi-second load).
+        Wait evaluation stays driven by the state routes and the surface's loops, which ride the cycle as before."""
         status, payload, _dirty = health(None, None, request)
         return mount.json_reply(status, payload)
 
@@ -581,10 +481,9 @@ def build_mount(settings: Settings, store: Store):
 
 
 def _tick_pass(store: Store, settings: Settings, lock) -> None:
-    """One evaluation tick (the pinned loop's body): time-
-    based triggers cannot fire from request traffic alone,
-    so the engine also runs on a clock. A failed pass is
-    contained here — it never kills the serve."""
+    """One evaluation tick (the pinned loop's body): time- based triggers
+    cannot fire from request traffic alone, so the engine also runs on
+    a clock. A failed pass is contained here, it never kills the serve."""
     try:
         now = datetime.now().astimezone()
         with lock:
@@ -596,14 +495,9 @@ def _tick_pass(store: Store, settings: Settings, lock) -> None:
                 presence["mode"] = "active"
                 presence["expires_at"] = None
                 expired = True
-            # The attention fold: the tick no
-            # longer mints shadow items from wb/scheduler
-            # records (promote_tail_items / ingest_report_pings
-            # are retired — wb is the record of truth), and
-            # dispatch is retired: sends are born settled in
-            # the waits engine, so no consumer pass runs and
-            # nothing is ever claimed or enqueued. Supervision
-            # actuation lives in wb + the gap-closure sweep.
+            # The attention fold: the tick no longer mints shadow items from wb/scheduler records (promote_tail_items /
+            # ingest_report_pings are retired, wb is the record of truth), and dispatch is retired: sends are born settled in the
+            # waits engine, so no consumer pass runs and nothing is ever claimed or enqueued. Supervision actuation lives in wb + the gap-closure sweep.
             armed = programmes.ingest_armed(state, settings.armed_dir, now)
             cleared = facts.clear_resolved(state, now)
             fired = engine.evaluate_waits(state, settings, now)
@@ -624,16 +518,8 @@ def _tick_loop(stop, store: Store, settings: Settings, lock) -> None:
 def _digest_pass(
     store: Store, settings: Settings, lock, now: datetime | None = None
 ) -> bool:
-    """One digest assembly pass (the worker's body): when
-    the stored assembly's fingerprint no longer matches
-    the state's, or the assembly is older than the
-    maximum age, recompute it — the load and the build
-    run outside the request lock — and merge the record
-    and the staffing memory back under the lock, the
-    capacity collector's merge shape. True when a new
-    assembly landed. A failed pass is contained here,
-    like the tick's and the capacity collector's: it
-    never kills the serve."""
+    """One digest assembly pass (the worker's body): when the stored assembly's fingerprint no longer matches the state's, or the assembly is older than the maximum age, recompute it, with the load and the build running outside the request lock, and merge the record and the staffing memory back under the lock, the capacity collector's merge shape.
+    True when a new assembly landed. A failed pass is contained here, like the tick's and the capacity collector's: it never kills the serve."""
     try:
         now = now or datetime.now().astimezone()
         working = store.load_state()
@@ -665,16 +551,8 @@ def _digest_pass(
 
 
 def _digest_loop(stop, store: _EpochStore, settings: Settings, lock) -> None:
-    """The digest assembly worker: a pass whenever a save
-    the worker has not seen has landed (write-path
-    invalidation, via the epoch every save through this
-    mount advances), and at least every maximum-age
-    interval for the inputs that move no state key — the
-    run records on disk, the push items' git facts, the
-    clock itself (stall thresholds, digest windows).
-    Between passes it only compares the epoch: the check
-    costs nothing, and a pass that finds the fingerprint
-    unmoved recomputes nothing."""
+    """The digest assembly worker: a pass whenever a save the worker has not seen has landed (write-path invalidation, via the epoch every save through this mount advances), and at least every maximum-age interval for the inputs that move no state key: the run records on disk, the push items' git facts, the clock itself (stall thresholds, digest windows).
+    Between passes it only compares the epoch: the check costs nothing, and a pass that finds the fingerprint unmoved recomputes nothing."""
     seen_epoch: int | None = None
     last_pass: datetime | None = None
     while not stop.is_set():

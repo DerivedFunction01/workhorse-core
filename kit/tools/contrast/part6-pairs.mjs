@@ -51,10 +51,7 @@ for (const palette of Object.keys(tokens.semantic)) {
     }
   }
 }
-// F2 — focus-ring x tint grounds: status tints at
-// 14%/22% over every surface (the pressable chip's ring
-// ground), and the NoticeRow opaque blends into
-// surface-2 (hard-gate 12%, orange 20%).
+// F2, focus-ring x tint grounds: status tints at 14%/22% over every surface (the pressable chip's ring ground), and the NoticeRow opaque blends into surface-2 (hard-gate 12%, orange 20%).
 for (const [name, st] of Object.entries(tokens.status)) {
   if (name === "chart") continue;
   for (const mode of ["light", "dark"]) {
@@ -92,12 +89,7 @@ for (const palette of Object.keys(tokens.semantic)) {
     );
   }
 }
-// F3 — the separator pairs: the inset band a solid-fill
-// focusable carries, priced against its fill. on-accent
-// against the accent-family fills (the Toggle's checked
-// track, rest and hover); white — the Checkbox's check
-// colour, a constant in the generator's theme rule —
-// against the done hue (the checked disc's fill).
+// F3, the separator pairs: the inset band a solid-fill focusable carries, priced against its fill. on-accent against the accent-family fills (the Toggle's checked track, rest and hover); white, the Checkbox's check colour, a constant in the generator's theme rule, against the done hue (the checked disc's fill).
 for (const palette of Object.keys(tokens.semantic)) {
   for (const mode of ["light", "dark"]) {
     const onAccent = semHex6(palette, mode, "on-accent");
@@ -112,12 +104,7 @@ for (const palette of Object.keys(tokens.semantic)) {
     checkNT("F3", `separator white on done fill / ${palette}/${mode}`, ratio("#ffffff", doneHue));
   }
 }
-// B1 — field-border role x every surface: the priced
-// boundary for Fields (the shared FIELD_STYLE),
-// PaletteSelect, Checkbox/Radio unchecked, the Toggle
-// off-state track, and the segmented controls' checked
-// segment (whose grounds are the sunken track and its
-// surface-2 fill — both in the surface set).
+// B1, field-border role x every surface: the priced boundary for Fields (the shared FIELD_STYLE), PaletteSelect, Checkbox/Radio unchecked, the Toggle off-state track, and the segmented controls' checked segment (whose grounds are the sunken track and its surface-2 fill, both in the surface set).
 for (const palette of Object.keys(tokens.semantic)) {
   for (const mode of ["light", "dark"]) {
     const field = semHex6(palette, mode, "field-border");
@@ -162,11 +149,7 @@ for (const palette of Object.keys(tokens.semantic)) {
     }
   }
 }
-// M4 — the AppShell hot-count stack: the vermilion
-// badge's mix text on its tint over accent-soft over
-// surface-1 (the SidebarNav ground — see the header
-// note). The badge percentages are Part 3 family B's
-// mirrored constants.
+// M4, the AppShell hot-count stack: the vermilion badge's mix text on its tint over accent-soft over surface-1 (the SidebarNav ground, see the header note). The badge percentages are Part 3 family B's mirrored constants.
 const VERMILION_RGB = hexToRgb(resolveHue("{primitive.color.okabe.vermilion}", "olive", "light"));
 for (const palette of Object.keys(tokens.semantic)) {
   for (const mode of ["light", "dark"]) {

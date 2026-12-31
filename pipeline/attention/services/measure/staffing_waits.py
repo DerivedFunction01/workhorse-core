@@ -14,10 +14,9 @@ from .staffing_common import _as_dt, _row
 
 
 def _latest_lane_stamp(state: dict, programme: dict) -> datetime | None:
-    """The program's newest lane record: the latest
-    checkpoint stamp across its armed todos, or the
-    latest checkpoint in its declared lane record files
-    — whichever moved last. None when nothing moved."""
+    """The program's newest lane record: the latest checkpoint stamp
+    across its armed todos, or the latest checkpoint in its declared
+    lane record files , whichever moved last. None when nothing moved."""
     latest = None
     stamps = (state.get("stamp_snapshot") or {}).get(programme["slug"]) or {}
     for value in (stamps.get("stamps") or {}).values():
@@ -33,10 +32,9 @@ def _latest_lane_stamp(state: dict, programme: dict) -> datetime | None:
 
 
 def _owner_waiting_rows(state, now, cadence_of, counts=None) -> list:
-    """§1.11 (l): past one check cycle with no staffing
-    measure and no record newer than the declaration, an
-    owner-waiting declaration from the goal store is a row
-    to main at once."""
+    """§1.11 (l): past one check cycle with no staffing measure
+    and no record newer than the declaration, an owner-waiting
+    declaration from the goal store is a row to main at once."""
     pings = state.get("pings") or {}
     rows = []
     for programme in programmes.active_declarations(state):
@@ -109,10 +107,9 @@ def _owner_waiting_rows(state, now, cadence_of, counts=None) -> list:
 
 
 def _armed_rows(state, now) -> list:
-    """Armed work no checkpoint has picked up: a harness
-    row older than two of its cadence intervals with no
-    checkpoint stamp for its todo is unsupervised work —
-    the lane has not started reporting, or has stopped."""
+    """Armed work no checkpoint has picked up: a harness row older than two
+    of its cadence intervals with no checkpoint stamp for its todo is
+    unsupervised work , the lane has not started reporting, or has stopped."""
     stamps = state.get("stamp_snapshot") or {}
     stamped: set = set()
     for _slug, entry in stamps.items():
@@ -149,11 +146,9 @@ def _armed_rows(state, now) -> list:
 
 
 def _worktree_rows(state, now, wb_topics=None) -> list:
-    """The two derived checks on worktree presence: work
-    that reads done in the workbench while trees stand
-    unlanded, and a standing tree with no arm and no
-    done work — unarmed. A standing tree is unfinished
-    work whatever any earlier claim said."""
+    """The two derived checks on worktree presence: work that reads done in the
+    workbench while trees stand unlanded, and a standing tree with no arm and no
+    done work, unarmed. A standing tree is unfinished work whatever any earlier claim said."""
     snapshot = state.get("worktree_snapshot") or {}
     if not snapshot:
         return []

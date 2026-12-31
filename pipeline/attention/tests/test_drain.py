@@ -1,13 +1,6 @@
-"""Drain leg tests (supervision plan Step 4): the
-continuation pass's drain leg hands each active
-program's drain declaration fields to the workbench
-per project and reports a drain that raised or
-archived; a workbench that cannot serve a project
-skips it without failing the pass. The workbench
-client is faked at the port — no live store, no live
-workbench, and the leg itself writes no sends and no
-progress checkpoints (the checkpoint stays the lane's
-act; the detector's acts are workbench-side).
+"""Drain leg tests (supervision plan Step 4): the continuation pass's drain leg hands each active program's drain declaration fields to the workbench per project and reports
+a drain that raised or archived; a workbench that cannot serve a project skips it without failing the pass. The workbench client is faked at the port: no live store,
+no live workbench, and the leg itself writes no sends and no progress checkpoints (the checkpoint stays the lane's act; the detector's acts are workbench-side).
 """
 
 import sys
@@ -88,11 +81,8 @@ class DrainLegTests(unittest.TestCase):
                 PROGRAMME["worktree_roots"])
 
     def test_registry_tail_binds_over_the_store_row(self):
-        # The Step 1 supervision registry is the tail
-        # set's home: a program the registry declares
-        # hands over its registry tail — the tenant's
-        # baked-in tech-debt item included — whatever
-        # the store row itself carries.
+        # The Step 1 supervision registry is the tail set's home: a program the registry declares hands over its
+        # registry tail: the tenant's baked-in tech-debt item included: whatever the store row itself carries.
         programme = dict(PROGRAMME, slug="specimen-tenant",
                          drain_tail=["Store row tail"])
         seen = []
@@ -170,9 +160,8 @@ class DrainLegTests(unittest.TestCase):
                 state, _settings(tmp), NOW)
         self.assertTrue(changed)
         self.assertEqual(calls, ["proj-a", "proj-b"])
-        # The leg writes no sends: the drain's acts are
-        # workbench-side, and no lane checkpoint exists
-        # anywhere in the state the pass touched.
+        # The leg writes no sends: the drain's acts are workbench-side, and
+        # no lane checkpoint exists anywhere in the state the pass touched.
         self.assertEqual(state.get("sends") or [], [])
 
 

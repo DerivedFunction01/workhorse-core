@@ -1,19 +1,6 @@
-// AppShell — the one shell for every app (contract 09: one shell
-// pattern for all four apps; kit sheet: AppShell / SidebarNav /
-// TopBar / PhoneShell). Generic over any app: the consumer names
-// the app, its tile, and its destinations; the shell owns the
-// chrome — Apps back-row, app head, destination nav with live
-// count badges, top bar, and content frame.
-//
-// Two presentations, one seam: above the kit's phone breakpoint
-// the SidebarNav presentation (224px sidebar + 52px TopBar, the
-// desktop exhibits); at or below it the PhoneShell presentation
-// (large-title nav, single column, navigation by grouped-list
-// rows — the shell storyboard's phone exhibits). The switch is
-// lib/responsive.ts useIsPhone and nothing else — no second
-// breakpoint, no per-app shell. Theme, palette, and mode arrive
-// through the document's data attributes, as every primitive
-// assumes; all values are --ui-* tokens.
+// AppShell, the one shell for every app (contract 09: one shell pattern for all four apps; kit sheet: AppShell / SidebarNav / TopBar / PhoneShell). Generic over any app: the consumer names the app, its tile, and its destinations; the shell owns the chrome: Apps back-row, app head, destination nav with live count badges, top bar, and content frame.
+// Two presentations, one seam: above the kit's phone breakpoint the SidebarNav presentation (224px sidebar + 52px TopBar, the desktop exhibits); at or below it the PhoneShell presentation (large-title nav, single column, navigation by grouped-list rows, the shell storyboard's phone exhibits).
+// The switch is lib/responsive.ts useIsPhone and nothing else: no second breakpoint, no per-app shell. Theme, palette, and mode arrive through the document's data attributes, as every primitive assumes; all values are --ui-* tokens.
 
 import {
   type CSSProperties,
@@ -54,10 +41,7 @@ export type AppShellProps = {
   crumb?: ReactNode;
   search?: ReactNode;
   chips?: ReactNode;
-  /** Phone overrides for pushed detail screens (a lease, a job):
-   *  the large title and the back row above it. Without them the
-   *  pushed screen is titled by its section and backs out to the
-   *  section index. */
+  /** Phone overrides for pushed detail screens (a lease, a job): the large title and the back row above it. Without them the pushed screen is titled by its section and backs out to the section index. */
   phoneTitle?: string;
   phoneBack?: { label: string; onClick: () => void };
   className?: string;
@@ -377,10 +361,7 @@ export function PhoneShell(props: AppShellProps) {
   } = props;
   const [section, setSection] = useState<string | null>(null);
 
-  // The consumer's routing can move underneath the shell (an
-  // in-view action navigating elsewhere); keep the pushed section
-  // in step with it. A pushed detail screen (phoneBack) pins its
-  // section instead.
+  // The consumer's routing can move underneath the shell (an in-view action navigating elsewhere); keep the pushed section in step with it. A pushed detail screen (phoneBack) pins its section instead.
   useEffect(() => {
     if (section !== null && active !== section && !phoneBack) {
       setSection(active);

@@ -1,8 +1,5 @@
-// Badge — derived / review states ONLY (never a ruled status).
-// Outline pill: glyph + word + magnitude; `text` is required
-// because a badge without its word is a defect. `approved`
-// is the one filled badge (it aliases the implemented tones).
-// Contract: context/component-contracts.md#badge.
+// Badge, derived and review states only (never a ruled status). Outline pill: glyph + word + magnitude; `text` is required, because a badge without its word is a defect.
+// `approved` is the one filled badge (it aliases the implemented tones). Contract: context/component-contracts.md#badge.
 import type { CSSProperties } from "react";
 
 export type BadgeKind = "stale" | "not-covered" | "needs-changes" | "approved" | "in-triage";

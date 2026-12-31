@@ -1,15 +1,6 @@
-"""Safe-read specimens: a walked population's unreadable
-member never crashes a gate leg. The shared helpers yield
-None — a directory is the deterministic unreadable, its
-open raising IsADirectoryError for every user, root
-included. Each converted scanner completes its scan with
-the member named by an unreadable-skipped note; the scan
-specimens stage unreadability by fault injection on
-builtins.open (permission bits cannot stage it — a root
-reader bypasses them), the isolation specimen by a
-broken symlink, whose open raises for every user. The
-enumeration specimen proves the walk fallback tolerates
-a directory it cannot list."""
+"""Safe-read specimens: a walked population's unreadable member never crashes a gate leg. The shared helpers yield None: a directory is the deterministic unreadable, its open raising IsADirectoryError for every user, root included.
+Each converted scanner completes its scan with the member named by an unreadable-skipped note; the scan specimens stage unreadability by fault injection on builtins.open (permission bits cannot stage it: a root reader bypasses them), the isolation specimen by a broken symlink, whose open raises for every user.
+The enumeration specimen proves the walk fallback tolerates a directory it cannot list."""
 import builtins
 import os
 import unittest
@@ -24,9 +15,8 @@ import testsupport
 
 
 def _unreadable(*paths):
-    """A patch on builtins.open raising PermissionError
-    for exactly the named paths; every other open rides
-    the real builtin."""
+    """A patch on builtins.open raising PermissionError for exactly
+    the named paths; every other open rides the real builtin."""
     targets = {os.path.abspath(str(p)) for p in paths}
     real_open = builtins.open
 

@@ -1,8 +1,5 @@
-"""Line-cap component: enumeration and counting on a
-scratch tree (no git — the walk fallback), wc -l counting
-semantics, the at-cap rule, the creep band with its
-test-suite exemption, the growth ban against a committed
-baseline, and the repo form's tracked-only population."""
+"""Line-cap component: enumeration and counting on a scratch tree (no git: the walk fallback), wc -l counting semantics, the at-cap rule.
+The creep band with its test-suite exemption, the growth ban against a committed baseline, and the repo form's tracked-only population."""
 import os
 import subprocess
 import unittest

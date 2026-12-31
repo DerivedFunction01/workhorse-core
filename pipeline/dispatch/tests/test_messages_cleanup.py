@@ -1,12 +1,4 @@
-"""Repo-home spec §5.3/§5.4: the cleanup lifecycle.
-
-Time is controlled by backdating stored timestamps (fixture
-manipulation of the test's own DB file) and passing an
-explicit `now` to cleanup(). Proves each TTL rule, the
-never-purge-sent safety rule, orphan archiving (and its
-empty-sweep guard), the per-project cap archiving oldest
-done first, idempotence, and the manual purge controls.
-"""
+"""Repo-home spec §5.3/§5.4: the cleanup lifecycle. Time is controlled by backdating stored timestamps (fixture manipulation of the test's own DB file) and passing an explicit `now` to cleanup(). Proves each TTL rule, the never-purge-sent safety rule, orphan archiving (and its empty-sweep guard), the per-project cap archiving oldest done first, idempotence, and the manual purge controls."""
 
 import sqlite3
 import unittest

@@ -1,8 +1,5 @@
-"""lib/repos: the repo census and the status /
-publication / exposure derivations (absorption plan,
-steps 2-3). Fixtures are real git repos built in temp
-dirs — the derivations shell out to git, so nothing less
-than a real repo exercises them honestly."""
+"""lib/repos: the repo census and the status / publication / exposure derivations (absorption plan, steps 2-3).
+Fixtures are real git repos built in temp dirs: the derivations shell out to git, so nothing less than a real repo exercises them honestly."""
 
 import os
 import subprocess
@@ -71,15 +68,8 @@ def record_for(root, repo_id):
 
 
 def pinned_git_env(root):
-    """Context manager pinning the module-under-test's
-    git discovery to the fixture workspace. The module's
-    subprocess env is captured at import (repos._GIT_ENV),
-    so the pin is a discovery ceiling patched into that
-    dict: git run under a fixture can never climb past
-    the fixture root into an enclosing worktree when the
-    temp root happens to sit inside one (a plain or
-    broken fixture would otherwise read as the enclosing
-    repo instead of degrading)."""
+    """Context manager pinning the module-under-test's git discovery to the fixture workspace. The module's subprocess env is captured at import (repos._GIT_ENV), so the pin is a discovery ceiling patched into that dict:
+    git run under a fixture can never climb past the fixture root into an enclosing worktree when the temp root happens to sit inside one (a plain or broken fixture would otherwise read as the enclosing repo instead of degrading)."""
     return unittest.mock.patch.dict(
         repos_mod._GIT_ENV,
         {"GIT_CEILING_DIRECTORIES": str(root.resolve())})
@@ -177,10 +167,7 @@ class TestSummary(unittest.TestCase):
         self.assertEqual(s["remotes"], [])
         self.assertEqual(s["publication"], "local_only")
         self.assertEqual(s["sync"]["state"], "local_only")
-        # With no remote refs at all, every commit counts
-        # as unpushed (the reference model counts the same
-        # way); the state, not the count, carries the
-        # local-only verdict.
+        # With no remote refs at all, every commit counts as unpushed (the reference model counts the same way); the state, not the count, carries the local-only verdict.
         self.assertEqual(s["sync"]["unpushed_count"], 2)
         self.assertIsNotNone(s["sync"]["oldest_unpushed_at"])
         # Every commit is exposed: nothing is backed up.
@@ -201,9 +188,7 @@ class TestSummary(unittest.TestCase):
                          {"staged": 1, "unstaged": 1,
                           "untracked": 1})
         self.assertFalse(s["is_clean"])
-        # Local-only but dirty: the whole history still
-        # outranks the uncommitted work in the reference
-        # model; files counts the dirty total.
+        # Local-only but dirty: the whole history still outranks the uncommitted work in the reference model; files counts the dirty total.
         self.assertEqual(s["exposure"]["level"], "local_only")
         self.assertEqual(s["exposure"]["files"], 3)
 
@@ -319,11 +304,7 @@ class TestFullStatus(unittest.TestCase):
                          ["contained_in_default"])
 
     def test_vanished_upstream_is_a_branch_state(self):
-        # A branch's upstream config can outlive its
-        # remote-tracking ref (landed, remote branch
-        # deleted, refs pruned). That row's ahead/behind
-        # read as unavailable; the status still derives
-        # every branch and never raises.
+        # A branch's upstream config can outlive its remote-tracking ref (landed, remote branch deleted, refs pruned). That row's ahead/behind read as unavailable; the status still derives every branch and never raises.
         origin, clone = make_tracked_pair(self.root)
         git(clone, "checkout", "-b", "feature/live")
         git(clone, "push", "-u", "origin", "feature/live")
@@ -345,12 +326,7 @@ class TestFullStatus(unittest.TestCase):
         self.assertIsNone(gone["behind"])
 
     def test_branch_details_parallel_rows_match_serial(self):
-        # The parallel derivation's proof burden: a
-        # multi-branch fixture (tracked branches in sync
-        # and ahead, a vanished upstream, a local-only
-        # unpushed branch) pins the full rows — content
-        # AND for-each-ref order — equal to the expected
-        # serial result.
+        # The parallel derivation's proof burden: a multi-branch fixture (tracked branches in sync and ahead, a vanished upstream, a local-only unpushed branch) pins the full rows, content AND for-each-ref order, equal to the expected serial result.
         origin, clone = make_tracked_pair(self.root)
         git(clone, "checkout", "-b", "feature/live")
         write(clone / "file.txt", "live\n")
@@ -445,9 +421,7 @@ class TestFullStatus(unittest.TestCase):
 
 
 class TestRepoDir(unittest.TestCase):
-    """The lazy tree's unit (datasets follow-up 1): one
-    directory's immediate listing, classified from git's
-    own enumerations."""
+    """The lazy tree's unit (datasets follow-up 1): one directory's immediate listing, classified from git's own enumerations."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -508,12 +482,8 @@ class TestRepoDir(unittest.TestCase):
 
 
 class TestCensusBudget(unittest.TestCase):
-    """The census aggregate deadline (wedge fix):
-    under a storage stall every git call
-    burns its per-call timeout, so the pass over the
-    workspace must be bounded in aggregate. An exhausted
-    budget degrades a repo to its error shape; a live
-    budget changes nothing."""
+    """The census aggregate deadline (wedge fix): under a storage stall every git call burns its per-call timeout, so the pass over the workspace must be bounded in aggregate.
+    An exhausted budget degrades a repo to its error shape; a live budget changes nothing."""
 
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()

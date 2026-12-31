@@ -1,8 +1,5 @@
-// DataTable — columns in field order, caller-supplied friendly
-// headers (raw snake_case never reaches this component). Row
-// hover / selected per contract; rows are keyboard-operable
-// when selectable: Tab reaches a row, Enter/Space selects,
-// Enter on the selected row activates.
+// DataTable: columns in field order, caller-supplied friendly headers (raw snake_case never reaches this component).
+// Row hover and selected per contract; rows are keyboard-operable when selectable: Tab reaches a row, Enter or Space selects, Enter on the selected row activates.
 // Contract: context/component-contracts.md#datatable.
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useState } from "react";
 

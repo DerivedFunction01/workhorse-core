@@ -1,11 +1,7 @@
-"""Presence lapse pins (the hardcoded-time audit's first
-finding): a declared presence window that has passed
-lapses as a whole. An away/focus mode reads back as
-active (the long-standing behaviour), and an "active
-until T" declaration past T serves the default presence
-— no stale expiry, none of the expectation the window
-carried. A declaration still inside its window serves
-verbatim. Fixture state only, an injected now."""
+"""Presence lapse pins (the hardcoded-time audit's first finding): a declared presence window that has passed lapses as a whole. An away/focus mode
+reads back as active (the long-standing behaviour), and an "active until T" declaration past T serves the default presence: no stale expiry,
+none of the expectation the window carried. A declaration still inside its window serves verbatim. Fixture state only, an injected now.
+"""
 
 import sys
 import unittest
@@ -52,12 +48,8 @@ class PresenceLapseCase(unittest.TestCase):
         self.assertEqual(view["expectation"], "Deep work.")
 
     def test_unbounded_declaration_without_a_stamp_does_not_stand(self):
-        # Re-pinned under the schedule rule: a no-expiry
-        # focus/away declaration stands until the next
-        # schedule boundary after its declaration instant
-        # — a record carrying no instant does not stand
-        # at all, and the schedule decides (NOW is outside
-        # the window: active, no expectation).
+        # Re-pinned under the schedule rule: a no-expiry focus/away declaration stands until the next schedule boundary after its declaration instant:
+        # a record carrying no instant does not stand at all, and the schedule decides (NOW is outside the window: active, no expectation).
         view = labels.presence_view(state("away", None, "Out."), NOW)
         self.assertEqual(view["mode"], "active")
         self.assertEqual(view["basis"], "schedule")

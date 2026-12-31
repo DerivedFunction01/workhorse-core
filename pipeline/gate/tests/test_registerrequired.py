@@ -1,7 +1,5 @@
-"""Pins for the register-required component: the
-tracked set and the register must agree exactly, in
-both directions, and a write surface the ignore rules
-do not cover is a finding."""
+"""Pins for the register-required component: the tracked set and the register must agree exactly, in both directions.
+A write surface the ignore rules do not cover is a finding."""
 
 import unittest
 
@@ -42,10 +40,8 @@ class OwnerBoundTests(unittest.TestCase):
         self.assertEqual(len(rows), 5)
 
     def test_instance_owner_fails_even_when_registered(self):
-        # The ratification path is closed: the declaration
-        # is judged on its own owner, so standing in the
-        # register (compare() is clean for this pair) does
-        # not admit an instance job.
+        # The ratification path is closed: the declaration is judged on its own owner, so standing in the
+        # register (compare() is clean for this pair) does not admit an instance job.
         _, compare_failures = registerrequired.compare(
             ["instance.yaml"], ["instance.yaml"])
         self.assertEqual(compare_failures, [])

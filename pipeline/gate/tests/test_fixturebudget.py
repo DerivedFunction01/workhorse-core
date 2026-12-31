@@ -1,7 +1,6 @@
-"""Fixture-budget leg: growth past the recorded face
-errors; the recorded face, shrinkage, and same-size
-content changes pass; a manifest without a stated
-reason errors."""
+"""Fixture-budget leg: growth past the recorded face errors; the recorded
+face, shrinkage, and same-size content changes pass.
+A manifest without a stated reason errors."""
 import os
 import sys
 import unittest

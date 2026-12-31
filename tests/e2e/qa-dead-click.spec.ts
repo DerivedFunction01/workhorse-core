@@ -1,23 +1,6 @@
 /**
- * The dead-click sweep (docs/checks.md, rendered legs): the
- * mechanical sweep over NAVIGATION CHROME — the landmarks
- * each census route declares in surface-routes.ts. A visible
- * signifier is not proof of a handler; a dead click is
- * confirmed only by clicking, and the engine (qa-sweep.ts)
- * counts a click only on an observable effect. Form submits
- * and mutating controls are excluded by the engine's
- * recorded safety rules — they belong to their own surfaces'
- * specs. This sweep is the rendered complement of the
- * misclick audit in docs/checks.md: the audit inventories
- * and classifies committing controls; the sweep proves the
- * chrome's controls answer.
- *
- * The synthetic test below is the sweep's proof of function,
- * including its identity pin: hidden twins of the live
- * controls are planted so a sweep that re-finds controls by
- * collection position clicks the hidden twin and reports the
- * LIVE control dead — identity-based re-finding (name + href
- * + ordinal) is what the arrangement proves.
+ * The dead-click sweep (docs/checks.md, rendered legs): the mechanical sweep over NAVIGATION CHROME, the landmarks each census route declares in surface-routes.ts. A visible signifier is not proof of a handler; a dead click is confirmed only by clicking, and the engine (qa-sweep.ts) counts a click only on an observable effect. Form submits and mutating controls are excluded by the engine's recorded safety rules: they belong to their own surfaces' specs. This sweep is the rendered complement of the misclick audit in docs/checks.md: the audit inventories and classifies committing controls; the sweep proves the chrome's controls answer.
+ * The synthetic test below is the sweep's proof of function, including its identity pin: hidden twins of the live controls are planted so a sweep that re-finds controls by collection position clicks the hidden twin and reports the LIVE control dead; identity-based re-finding (name + href + ordinal) is what the arrangement proves.
  */
 import { expect, test } from "@playwright/test";
 import { driveToRoute } from "./qa-fixtures";

@@ -1,13 +1,6 @@
-"""The attention shell's pins: the explicit store binding
-refuses (never defaults), and the mount answers the
-pinned route cycle against a fixture store — a post is
-readable after it lands (the one-lock discipline), an
-unknown handler is a problem 404 in the surface's own
-error language, every reply carries the security
-baseline, and the retired static routes (AC-10) answer
-that same problem 404 — the shell serves the API only.
-Fixture state only: a scratch store file built from the
-store seam's empty state, never a live store.
+"""The attention shell's pins: the explicit store binding refuses (never defaults), and the mount answers the pinned route cycle against a fixture store: a post is readable after it
+lands (the one-lock discipline), an unknown handler is a problem 404 in the surface's own error language, every reply carries the security baseline, and the retired static routes
+(AC-10) answer that same problem 404: the shell serves the API only. Fixture state only: a scratch store file built from the store seam's empty state, never a live store.
 """
 
 import json
@@ -92,10 +85,8 @@ class MountTests(unittest.TestCase):
         self.assertEqual(headers.get("X-Content-Type-Options"), "nosniff")
 
     def test_health_answers_without_touching_the_store(self):
-        # Health stands outside the dispatch cycle: with a
-        # store whose load raises, a state route fails but
-        # /health still answers its pinned payload — a
-        # wedged cycle must not read as a dead server.
+        # Health stands outside the dispatch cycle: with a store whose load raises, a state route fails
+        # but /health still answers its pinned payload: a wedged cycle must not read as a dead server.
         class RaisingStore:
             def load_state(self):
                 raise RuntimeError("store load wedged")
@@ -165,15 +156,9 @@ class MountTests(unittest.TestCase):
 
 
 class FreshnessTests(unittest.TestCase):
-    """The handler-freshness pins (the handler-freshness
-    plan, step 1): a verdict written through the API
-    serves back inline on the registries payload; a
-    handler with no record serves unresolvable, never
-    current; a verdict older than the registry's stale
-    window renders stale with the composed verdict
-    beside it, while a retired-with-cause disposition
-    does not decay; writes outside the registry's
-    vocabularies refuse as problems."""
+    """The handler-freshness pins (the handler-freshness plan, step 1): a verdict written through the API serves back inline on the registries payload; a handler with no record serves unresolvable, never current; a verdict
+    older than the registry's stale window renders stale with the composed verdict beside it, while a retired-with-cause disposition does not decay; writes outside the registry's vocabularies refuse as problems.
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -341,12 +326,9 @@ class FreshnessTests(unittest.TestCase):
 
 
 class CapacityPassCase(unittest.TestCase):
-    """The capacity pass's failure discipline: a throw
-    anywhere in the collection is recorded in the
-    served state — the pass's instant and the
-    exception's identity under capacity_pass_error —
-    never swallowed into a silent freeze; the next
-    clean pass clears the record as its merge lands."""
+    """The capacity pass's failure discipline: a throw anywhere in the collection is recorded in the served state: the pass's instant and the exception's
+    identity under capacity_pass_error: never swallowed into a silent freeze; the next clean pass clears the record as its merge lands.
+    """
 
     def _run_pass(self, store, settings, unlanded):
         from unittest import mock

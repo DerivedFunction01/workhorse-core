@@ -1,8 +1,6 @@
-"""Client pins for the empty-answer cure (C1+C2): a
-2xx with an empty or non-JSON body raises the
-named EmptyAnswer — the call's landing is unknown —
-instead of a raw JSONDecodeError. The transport is a
-scripted fake opener — no socket, no live surface.
+"""Client pins for the empty-answer cure (C1+C2): a 2xx with an empty or non-JSON body
+raises the named EmptyAnswer: the call's landing is unknown: instead of a raw JSONDecodeError.
+The transport is a scripted fake opener: no socket, no live surface.
 """
 
 import sys
@@ -52,10 +50,9 @@ def _run(script, fn):
 
 
 class DefaultUrlTests(unittest.TestCase):
-    """The fold re-point (plan B3): the client's default
-    surface is the workbench endpoint on :8902, where
-    the registry/freshness forms are served now; the
-    ATTN_URL env override still wins."""
+    """The fold re-point (plan B3): the client's default surface is the workbench endpoint on:8902,
+    where the registry/freshness forms are served now; the ATTN_URL env override still wins.
+    """
 
     def test_default_url_is_the_workbench_endpoint(self):
         self.assertEqual(client.DEFAULT_URL,

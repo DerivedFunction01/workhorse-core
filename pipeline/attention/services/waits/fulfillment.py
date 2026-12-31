@@ -37,11 +37,9 @@ def _send_state(item: dict, state: dict, decision: dict, now: datetime) -> str:
     if current == "delivered":
         return "fulfilled"
     if current == "not_dispatchable":
-        # Terminal on the ledger — suppressed (the
-        # dispatch retirement settles every standing send
-        # this way): the decision stands as recorded. Its
-        # dispatch-era failures are history, not a failed
-        # fulfillment that returns the item to the queue.
+        # Terminal on the ledger, suppressed (the dispatch retirement settles every
+        # standing send this way): the decision stands as recorded. Its dispatch-era
+        # failures are history, not a failed fulfillment that returns the item to the queue.
         return "recorded"
     if failures:
         return "failed"
@@ -49,11 +47,9 @@ def _send_state(item: dict, state: dict, decision: dict, now: datetime) -> str:
 
 
 def _send_terminal(state: dict, decision: dict) -> bool:
-    """The decision's send is terminal on the ledger:
-    settled at the dispatch retirement (the attention
-    fold) or suppressed before it. There is no
-    fulfillment left to await or stall on — the decision
-    stands as recorded, terminally."""
+    """The decision's send is terminal on the ledger: settled at the dispatch
+    retirement (the attention fold) or suppressed before it. There is no
+    fulfillment left to await or stall on, the decision stands as recorded, terminally."""
     send = next(
         (s for s in state.get("sends", []) if s["id"] == decision.get("send_id")),
         None,

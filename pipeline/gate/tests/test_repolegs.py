@@ -1,22 +1,6 @@
-"""The repo-scoped default-on legs (the default-on
-reversal): coverage derives from the tree, never from a per-package
-declaration. Pinned here:
-
-- writer-uniqueness in its repo form scans the tracked
-  population only — an untracked staging file carrying a
-  violating write is not yet the tree's code and is not
-  measured; the same file, tracked, fails by name.
-- import-isolation in its repo form runs for every
-  composed package automatically and takes its recorded
-  exceptions from the repo declaration (passed in,
-  repo-relative paths rebased per package): a covered
-  import is a note, an undeclared one a failure, a
-  declaration whose file no longer imports the root a
-  stale-exception failure.
-- the scanner-runner row discovers a package's
-  scanners.py by tree shape alone and runs it; a tree
-  with none reports an empty population, green.
-"""
+"""The repo-scoped default-on legs (the default-on reversal): coverage derives from the tree, never from a per-package declaration. Pinned here: writer-uniqueness in its repo form scans the tracked population only: an untracked staging file carrying a violating write is not yet the tree's code and is not measured; the same file, tracked, fails by name.
+Import-isolation in its repo form runs for every composed package automatically and takes its recorded exceptions from the repo declaration (passed in, repo-relative paths rebased per package): a covered import is a note, an undeclared one a failure, a declaration whose file no longer imports the root a stale-exception failure.
+The scanner-runner row discovers a package's scanners.py by tree shape alone and runs it; a tree with none reports an empty population, green."""
 import os
 import shutil
 import subprocess
@@ -103,10 +87,8 @@ class RepoImportIsolationTests(unittest.TestCase):
         self._package(self.root, "dispatch", {})
 
     def test_repo_form_covers_undeclared_packages(self):
-        # alpha declares no importisolation leg anywhere;
-        # the repo form measures it anyway. The recorded
-        # exception (repo-relative) covers the bootstrap
-        # import as a note; the dispatch import fails.
+        # alpha declares no importisolation leg anywhere; the repo form measures it anyway.
+        # The recorded exception (repo-relative) covers the bootstrap import as a note; the dispatch import fails.
         packages = runner.load_packages(self.root)
         gate_pkg = next(p for p in packages if p.name == "gate")
         gate_pkg.decl["legs"] = [{

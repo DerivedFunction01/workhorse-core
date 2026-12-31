@@ -215,10 +215,9 @@ def waiting_label(waiting_since: datetime, now: datetime) -> str:
 
 
 def next_window(now: datetime, windows: tuple[str, ...], tz=None) -> datetime:
-    """The next digest window at or after now. The window
-    times are wall times in `tz` when one is given (the
-    owner's timezone, from the digest prefs), else in
-    now's own frame (the settings form)."""
+    """The next digest window at or after now. The window times are
+    wall times in `tz` when one is given (the owner's timezone,
+    from the digest prefs), else in now's own frame (the settings form)."""
     frame = tz or now.tzinfo
     local = now.astimezone(frame)
     candidates = []

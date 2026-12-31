@@ -1,17 +1,6 @@
-"""Pipeline evaluation: the doctor and the derivation
-set (repos, datasets, diffs), landed at step S4 from the
-workbench pin — the classification feed and the
-supervision evaluator join at S10 (contract 03).
-
-The doctor and the derivations read work-record data
-through the work-record service's package (`lib` in
-pipeline/workrecord): importing this package puts that
-root on sys.path, the mega repo's path-seam pattern for
-cross-pipeline loads (the same derivation the ops
-service uses to load the platform writer). It also
-puts the pipeline root on sys.path: the doctor posts
-its digest through the dispatch substrate's message
-store (`dispatch.messages`, plan §4.5/S6)."""
+"""Pipeline evaluation: the doctor and the derivation set (repos, datasets, diffs), landed at step S4 from the workbench pin; the classification feed and the supervision evaluator join at S10 (contract 03).
+The doctor and the derivations read work-record data through the work-record service's package (`lib` in pipeline/workrecord): importing this package puts that root on sys.path, the mega repo's path-seam pattern for cross-pipeline loads (the same derivation the ops service uses to load the platform writer).
+It also puts the pipeline root on sys.path: the doctor posts its digest through the dispatch substrate's message store (`dispatch.messages`, plan §4.5/S6)."""
 
 import sys
 
