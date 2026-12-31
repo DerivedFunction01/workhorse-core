@@ -38,7 +38,7 @@ def _migrated(**kw):
         "port": 2222,
         "user": "agent",
         "session": "venue-node",
-        "node_name": "venue-node",
+        "node_name": "venue-node.tailnet.ts.net",
     }
     target.update(kw)
     return target

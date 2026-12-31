@@ -135,14 +135,6 @@ def _reset_memo():
 # --- matching ---------------------------------------------------------
 
 
-def _names(device):
-    """The names a device record answers to: its
-    hostname, its full DNS name, and that name's first
-    label (funnel_grant's resolution form)."""
-    name = device.get("name") or ""
-    return {device.get("hostname") or "", name, name.split(".")[0]}
-
-
 def _tag_form(tag):
     """A target's tag in the device record's form: the
     record carries tags prefixed, the config may not."""
@@ -150,11 +142,15 @@ def _tag_form(tag):
 
 
 def match_device(devices, node_name, tag=None):
-    """The device record standing under a node name,
-    narrowed to the target's tag when it declares one.
-    None when no record stands under the name."""
+    """The device record standing under a node name:
+    the record whose device name the target's node name
+    is, exactly — one name per target, the tailnet
+    device name, with no hostname or short-name form
+    standing in for it. Narrowed to the target's tag
+    when it declares one. None when no record stands
+    under the name."""
     for device in devices or []:
-        if node_name not in _names(device):
+        if node_name != (device.get("name") or ""):
             continue
         if tag:
             carried = device.get("tags") or []

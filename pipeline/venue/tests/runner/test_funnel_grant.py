@@ -136,7 +136,7 @@ class FakeAPI:
     def __call__(self, key, method, path, body=None, headers=None):
         self.calls.append((method, path, body, headers or {}))
         if method == "GET" and path.endswith("/devices"):
-            devices = [{"name": "%s.example.ts.net" % name,
+            devices = [{"name": name,
                         "hostname": name,
                         "addresses": [addr, "fd7a:115c:a1e0::1"]}
                        for name, addr in zip(NODES, ADDRS)]
