@@ -11,7 +11,14 @@ spends itself only on judgment and actuators:
   files' progress evidence (conforming
   progress-checkpoint stamps and the files' own
   machine transition records), aged against each row's
-  own cadence;
+  own cadence; the store is reconciled against the todo
+  files first, in this same pass (the workrecord
+  harness's sync_all, through the registry roots): a
+  row whose todo has closed, a missing row for an armed
+  todo, and a lapsed row are cured in the act that
+  measures them, and the reconcile outcome rides the
+  overview as armed_reconcile — the measure never
+  counts residue the todo files refute;
 - declared stop lines in those todo files, carried as
   intake for the stop classifier (parsed here, verdicted
   by the agent pass through the attention classifier);
@@ -362,6 +369,74 @@ def project_roots(registry_path):
             roots[entry["project"]] = root
         roots[Path(root).name] = root
     return roots
+
+
+def _load_attention():
+    """The workrecord harness's armed-row sync, imported
+    in place (its lib package rides its own tree). None
+    when the tree runs standalone, outside the mega
+    repo."""
+    root = PIPELINE_ROOT / "workrecord"
+    if not (root / "lib" / "progress"
+            / "attention.py").is_file():
+        return None
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    try:
+        from lib.progress import attention
+    except Exception:
+        return None
+    return attention
+
+
+def reconcile_armed(st):
+    """Reconcile the armed store against the todo files
+    before the measure reads it: rows for closed,
+    disarmed, or archived todos are removed, missing
+    rows for armed todos are written, lapsed rows are
+    refreshed (the harness's sync_all over the registry
+    roots). Production form only: the pass runs it when
+    the armed dir and the registry are the live stores,
+    or when GAP_OVERVIEW_ARMED_RECONCILE=1 forces it;
+    =0 disables it outright — fixture runs, which
+    override the stores, never reconcile. Never raises:
+    a reconcile failure is named in the outcome and the
+    measure proceeds on the store as it stands."""
+    mode = os.environ.get("GAP_OVERVIEW_ARMED_RECONCILE")
+    if mode == "0":
+        return {"action": "disabled"}
+    if mode != "1":
+        armed_default = (
+            PIPELINE_ROOT / "workrecord" / "armed")
+        registry_default = (
+            PIPELINE_ROOT / "workrecord" / "state"
+            / "repos-registry.json")
+        if st["armed"].resolve() != armed_default.resolve() \
+                or st["repos_registry"].resolve() \
+                != registry_default.resolve():
+            return {"action": "skipped",
+                    "reason": "fixture stores"}
+    attention = _load_attention()
+    if attention is None:
+        return {"action": "unavailable"}
+    try:
+        projects = []
+        seen = set()
+        roots = project_roots(st["repos_registry"])
+        for root in sorted(set(roots.values())):
+            root_path = Path(root)
+            plans = root_path / ".plans"
+            if not plans.is_dir() \
+                    or root_path in seen:
+                continue
+            seen.add(root_path)
+            manifest = _types.SimpleNamespace(plans=plans)
+            projects.append(_types.SimpleNamespace(
+                slug=root_path.name, manifest=manifest))
+        outcome = attention.sync_all(projects)
+    except Exception as exc:
+        return {"action": "error", "error": str(exc)}
+    return {"action": "reconciled", **outcome}
 
 
 CHECKPOINT_PREFIX = "progress-checkpoint:"
@@ -1749,6 +1824,7 @@ def main(argv):
         print("gap-overview: a required store is unreadable",
               file=sys.stderr)
         return 1
+    armed_reconcile = reconcile_armed(st)
     todo_flags, stops, coverage = measure_todos(st, now)
     lane_stops, lane_coverage = measure_lanes(st)
     stops = stops + lane_stops
@@ -1853,6 +1929,7 @@ def main(argv):
         "attendants": attendant_faces,
         "lanes": lanes,
         "coverage": coverage,
+        "armed_reconcile": armed_reconcile,
         "venues": venues,
         "sessions": session_entries,
         "concentration": concentration,
