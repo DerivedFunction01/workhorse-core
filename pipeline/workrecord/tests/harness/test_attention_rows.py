@@ -242,6 +242,52 @@ class TestWriters(SeamCase):
             if self.armed.is_dir() else [], [])
 
 
+class TestSlugForm(SeamCase):
+    """The row id's slug is the manifest's declared
+    slug, never the project root's directory name: the
+    two diverge on real roots (a repo dir renamed after
+    its manifest), and a row keyed by the directory name
+    reads as a ghost to sync_all's removal leg — the
+    reconcile would delete the live row it just wrote."""
+
+    def setUp(self):
+        super().setUp()
+        self.proj2 = self.ws / "renamed-dir"
+        self.plans2 = self.proj2 / ".plans"
+        self.plans2.mkdir(parents=True)
+        (self.proj2 / "workbench.yaml").write_text(
+            "name: Renamed Proj\nslug: renamed-proj\n"
+            "plans: .plans\n", encoding="utf-8")
+
+    def project2(self):
+        manifest = Manifest(
+            root=self.proj2, name="Renamed Proj",
+            slug="renamed-proj", registry=None,
+            plans=self.plans2, mockups=None, archive=None,
+            declared={})
+        return Project(manifest)
+
+    def test_row_keys_by_manifest_slug_and_survives(self):
+        bundle_mod.create_bundle(self.plans2, "work",
+                                 today="2026-11-01")
+        todo = bundle_mod.create_todo(
+            self.plans2, "work", "Long task",
+            status="doing", progress="30m")
+        rid = att.row_id("renamed-proj", todo["id"])
+        self.assertEqual(
+            todo["attention_row"],
+            {"action": "written", "row": rid})
+        self.assertTrue(self.row_path(rid).is_file())
+        self.assertFalse(self.row_path(
+            att.row_id("renamed-dir", todo["id"])).exists())
+        row = json.loads(self.row_path(rid).read_text(
+            encoding="utf-8"))
+        self.assertEqual(row["project"], "renamed-proj")
+        out = att.sync_all([self.project2()])
+        self.assertNotIn(rid, out["removed"])
+        self.assertTrue(self.row_path(rid).is_file())
+
+
 class TestSyncAll(SeamCase):
     def test_reconciles_both_directions(self):
         todo = self.make_armed()

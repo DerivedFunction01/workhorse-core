@@ -97,6 +97,26 @@ def row_id(project_slug: str, todo_id: str) -> str:
     return f"{ROW_PREFIX}{project_slug}-{todo_id.lower()}"
 
 
+def _project_slug(root) -> str:
+    """The project's canonical slug: its manifest's
+    declared slug — the identity the sweep's Project
+    carries and sync_all keys its wanted set by. The
+    root's directory name is the fallback only, for a
+    root whose manifest cannot be read. The two must
+    never diverge in the rows this module writes: a row
+    keyed by the directory name while sync_all wants
+    the manifest slug reads as a ghost to the removal
+    leg, and the reconcile deletes the live row it just
+    wrote (the specimen root's case: directory
+    specimen-user-lifecycle, manifest slug
+    specimen-user)."""
+    try:
+        from ..discovery.manifest import load_manifest
+        return load_manifest(root / "workbench.yaml").slug
+    except Exception:
+        return root.name
+
+
 def render_row(project_slug: str, todo,
                source_class: str = "project") -> dict:
     """One armed work item's registry row, as data.
@@ -156,7 +176,7 @@ def _sync_todo(plans_dir, todo) -> dict:
         # the row would supervise work that never was.
         return {"action": "skipped",
                 "reason": "scratch project, live armed dir"}
-    slug = root.name
+    slug = _project_slug(root)
     rid = row_id(slug, todo["id"])
     path = directory / f"{rid}.json"
     if schedule_mod.is_armed(todo):
