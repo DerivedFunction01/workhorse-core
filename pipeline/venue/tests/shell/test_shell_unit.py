@@ -612,3 +612,16 @@ def test_wait_reads_only_the_local_record(tmp_path, monkeypatch):
         for path in paths:
             path.unlink(missing_ok=True)
 
+
+
+def test_help_flag_prints_help_and_returns_zero(capsys):
+    assert sh.main(["--help"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("usage: colab-sh")
+    assert sh.main(["-h"]) == 0
+    assert sh.main(["-s", "alpha", "--help"]) == 0
+
+
+def test_two_modes_still_refused(capsys):
+    assert sh.main(["--detach", "--poll", "x", "-s", "alpha"]) == 2
+    assert "mode group" in capsys.readouterr().err
