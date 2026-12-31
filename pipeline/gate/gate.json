@@ -154,6 +154,10 @@
      "path": "pipeline/venue/adapters/**"
     },
     {
+     "kind": "venue probe material: standalone smokes run against the venue surface under their own conventions and stage their scratch fixtures in temp dirs (census: venue-runtime class)",
+     "path": "pipeline/venue/probes/**"
+    },
+    {
      "kind": "exec-staging payloads: gate setup/run scripts staged under var/ solely to feed a session exec; regenerated per run, no durable state",
      "path": "pipeline/venue/bin/colab-check"
     },
