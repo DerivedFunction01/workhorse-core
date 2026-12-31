@@ -68,7 +68,7 @@ def _epoch(value):
 class _ReadVenue:
     """The venue module the real adapter resolves its
     target through: the carried id "local-fixture" resolves,
-    nothing else does."""
+    """
 
     def venue_target(self, repo, target_id=None):
         if target_id == "local-fixture":
@@ -82,11 +82,7 @@ class _ReadVenue:
 class _VenueFileSSH:
     """The venue side of the real adapter's read over one
     held file, in the read's own wire forms: the probe
-    pass answers the size-guarded form (the whole file
-    base64'd at or under the chunk size, the large report
-    above it), and a dd pass answers its byte range.
-    `failures` maps a chunk index to the outcomes its
-    attempts serve in order ("timeout")."""
+    """
 
     def __init__(self, adapter_mod, data, failures=None):
         self.adapter_mod = adapter_mod
@@ -122,7 +118,7 @@ def _store(tmp_path):
 def _load(tmp_path):
     """The pull path's leaves under a stub package:
     foundation rooted at the tmp repo, the real records /
-    pull / local_adapter / local_pull leaves."""
+    """
     package = types.ModuleType(PKG)
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules[PKG] = package
@@ -179,10 +175,7 @@ def _wire(leaves, tmp_path, monkeypatch, data, failures=None):
 def test_finalize_pulls_a_large_output_sha_identical_through_the_real_adapter(tmp_path, monkeypatch):
     """The specimen shape end to end: a declared output in
     the tens-of-MB class pulled through the machinery's
-    own finalize_pull, the real adapter reading it in
-    chunks over the channel, the landing sha-identical —
-    where the single-pass form timed out and the record
-    carried the failure instead."""
+    """
     leaves = _load(tmp_path)
     _job(tmp_path, "hits-job", {"script": "run.sh", "outputs": ["hits.jsonl"]})
     fake = _wire(leaves, tmp_path, monkeypatch, _LARGE)
@@ -206,9 +199,7 @@ def test_finalize_pulls_a_large_output_sha_identical_through_the_real_adapter(tm
 def test_finalize_stamps_a_mid_read_channel_failure_on_the_face(tmp_path, monkeypatch):
     """A chunk whose every attempt times out mid-read: the
     read is unknown — never absent, never a truncated ok —
-    and the finalize stamps the failure (pull_failures,
-    last_pull_error, missing_outputs) on the saved record,
-    landing nothing."""
+    """
     leaves = _load(tmp_path)
     _job(tmp_path, "hits-job", {"script": "run.sh", "outputs": ["hits.jsonl"]})
     fake = _wire(leaves, tmp_path, monkeypatch, _LARGE, failures={1: ["timeout"] * 3})

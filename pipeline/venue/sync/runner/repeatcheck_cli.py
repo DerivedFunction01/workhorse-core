@@ -3,7 +3,6 @@
 the run-record store (verdict, history, grant,
 revoke, expire, list), on the runner's unified argv
 contract. Split from repeatcheck along the CLI seam;
-repeatcheck.main delegates here.
 """
 
 import json
@@ -27,12 +26,6 @@ from .repeatcheck_store import (
 # --- CLI: the full verb surface over the store ---
 #
 # The declaration is the unified argv contract's data
-# form (pipeline/platform/argv.py), loaded by location
-# at main() so importing this leaf for dispatch pays
-# nothing. Verbs: verdict, history, grant, revoke,
-# expire, list. Every verb prints one JSON object and
-# exits 0 on success, 1 on an operational refusal (no
-# outstanding grant to revoke), 2 on usage.
 
 _CLI_FLAGS = {
     "runs-dir": {"takes_value": True, "help": "the run-record store (default: the runner's own)"},

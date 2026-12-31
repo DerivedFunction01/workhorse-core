@@ -11,8 +11,7 @@ def append_grant_ledger(repo: Path, event: dict) -> bool:
     """Append one envelope lifecycle event to var/grant-ledger.jsonl
     (two-tier envelope plan): grant started, lease attributed,
     renewed, released, grant ended. Best-effort like the reaper
-    spool — a failed ledger write never breaks the lifecycle action
-    it records."""
+    """
     try:
         p = grant_ledger_path(repo)
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -46,7 +45,7 @@ def _note_envelope_lease_started(repo: Path, rec: dict) -> None:
     """Record an envelope attribution in the ledger, and spool the
     envelope-lease-started event the companion drains into the UI
     outbox (the drain is kind-generic; the panel renders this kind).
-    The record's caller rides both events when it carries one."""
+    """
     ledger = {"kind": "lease-attributed", "envelope_id": rec.get("envelope_id"), "shape": rec.get("shape"), "via": rec.get("via"), "session": rec.get("session"), "deadline": rec.get("deadline")}
     spool = {"kind": "envelope-lease-started", "shape": rec.get("shape"), "envelope_id": rec.get("envelope_id"), "via": rec.get("via")}
     if rec.get("caller"):
@@ -85,8 +84,7 @@ def grant_scope(cfg: dict, standing: str, burst: str) -> dict:
     """The scope a grant sanctions (two-tier envelope plan): the
     shapes it covers and a snapshot of the budget caps in force at
     grant time, in the shape state serves caps in. The snapshot is
-    the authorization the operator's tap granted — later config
-    edits move future grants and ordinary leases, never this one."""
+    """
     shapes = [standing] if standing == burst else [standing, burst]
     return {"caps": _served_caps(cfg), "standing_shape": standing, "burst_shape": burst, "shapes": shapes}
 
@@ -123,9 +121,7 @@ def write_grant(repo: Path, hours: float, burst_shape: str | None = None, now_dt
     """Record a two-tier grant: for the next `hours`, the standing duty
     keeps the standing tier up alongside the burst tier. The burst is
     the default shape unless --burst names another catalog shape. The
-    grant is an authorization envelope: its `granted_at` is its id and
-    its `scope` snapshots the shapes and budget caps the grant tap
-    sanctioned."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     cfg = foundation.load_config(repo)
     standing = catalog.standing_shape(repo)
@@ -159,7 +155,7 @@ def standing_record(repo: Path) -> dict | None:
     """The standing duty's lease record: stamped standing:true at
     creation; identified by its caller for a record the duty wrote
     before caller stamps existed. The standing duty holds one
-    lease; when flag and caller disagree, the flag wins."""
+    """
     recs = records.all_records(repo)
     for rec in recs:
         if rec.get("standing"):
@@ -175,6 +171,5 @@ def _served_caps(cfg: dict) -> dict:
     """The caps in the shape state serves, for this venue's
     primary account: the budgets block's entry over the legacy
     flat keys (core.accounts.caps_for). Kept as the compat
-    projection — grant snapshots and the budget portion's
-    top level serve this shape."""
+    """
     return _accounts.caps_for(cfg, foundation.VENUE, _accounts.PRIMARY_ACCOUNT)

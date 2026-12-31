@@ -1,30 +1,7 @@
 """Session provisioning: the Chromium OS-library ensure.
-
 A fresh Colab image carries no Chromium runtime libraries, so
 every Playwright e2e leg on a new session fails at launch with
 a missing shared library until someone provisions the session
-by hand — and the provisioning dies with the session
-(74/74 e2e legs dead at launch on a fresh image,
-cured by `playwright install-deps chromium`). The ensure is
-runner-owned and per-session-lifetime: at a session's first
-registration (creation or first adoption), the acquire path
-launches snippets/lease/session_provision.py detached; the payload
-checks the distro package set, installs what is missing, and
-writes its verdict to /content/provision-verdict.json.
-
-Verdicts live in a side file (var/provision-<session>.json),
-never on the lease record itself: lease records are
-whole-record last-writer-wins saves with known lost-update
-races, and a detached poller stamping the record would race
-the pulse's saves. The side file has exactly one writer at a
-time (the launch stamps the attempt, the reconcile stamps the
-verdict), and the served state merges it at read time — the
-launch-health journal's pattern.
-
-The ensure never blocks an acquire: the launch is bounded and
-non-raising like the keepalive's, a stamped-ok session is
-never re-provisioned, and a failed or stale attempt retries
-on a later acquire (bounded by RETRY_AFTER_S).
 """
 
 import json
@@ -47,8 +24,7 @@ def _enabled(repo: Path) -> bool:
     """Provisioning is on unless the lease config's
     provisioning block explicitly disables it — the seam a
     fixture or an operator uses to keep the ensure (and its
-    in-session payload) out of an environment where the
-    payload must not run."""
+    """
     block = foundation.load_config(repo).get("provisioning")
     return not (isinstance(block, dict) and block.get("enabled") is False)
 
@@ -71,16 +47,8 @@ def _write_stamp(repo: Path, session: str, stamp: dict) -> None:
 
 def ensure_provisioning(colab, repo: Path, session: str) -> dict:
     """Launch the provisioning payload if this session needs it.
-
     Returns a small status dict for the acquire result:
     {"provisioning": "ok"} when a verdict already reads ok or
-    installed, {"provisioning": "launched"} when this call
-    fired the ensure, {"provisioning": "pending"} when an
-    attempt is in flight inside its retry window,
-    {"provisioning": "disabled"} when the lease config
-    disables provisioning, and
-    {"provisioning": "launch-failed", ...} when the launch
-    itself failed (the acquire proceeds regardless).
     """
     if not _enabled(repo):
         return {"provisioning": "disabled"}
@@ -114,10 +82,8 @@ def ensure_provisioning(colab, repo: Path, session: str) -> dict:
 
 def reconcile_provisioning(colab, repo: Path, session: str) -> dict:
     """Fold a landed verdict into the session's stamp.
-
     Called from read paths (the served state composes it): one
     bounded download when an attempt is outstanding and no
-    verdict is stamped yet. Returns the current stamp.
     """
     stamp = read_stamp(repo, session)
     if not stamp or stamp.get("chromium") in ("ok", "installed"):

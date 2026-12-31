@@ -1,9 +1,7 @@
 """Pull truthfulness and finalize accounting, against the
 fake colab CLI: a download that delivers fewer bytes than
 the reader sizes the remote output at is not a pull, a held
-0-byte pull is named at finalize when the remote has
-content, and declared outputs that never arrived are
-reported as missing — never a silent short pull."""
+"""
 
 import json
 import subprocess
@@ -41,8 +39,7 @@ def install_partial_job(env, name):
 def _truncating_download_wrapper(tmp_path):
     """A COLAB_BIN wrapper whose downloads report success and
     deliver an empty file — the s4diag2 manufacture (a
-    completed job's 1,762-byte heartbeat and 38-byte checkpoint
-    were pulled as 0-byte entries and the run read complete)."""
+    """
     wrapper = tmp_path / "truncating_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"
@@ -61,14 +58,7 @@ def _truncating_download_wrapper(tmp_path):
 def test_a_download_that_delivers_empty_is_not_a_pull(tmp_path):
     """Pull truthfulness: when the channel delivers
     fewer bytes than the reader sizes the remote output at, the
-    pull is refused — no entry is certified, the error names the
-    mismatch, and the shortfall surfaces at finalize as missing
-    or empty, never as a clean complete on 0-byte artifacts.
-    Collection hold: the foreground loop now holds
-    and retries the pull before closing; this manufacture's
-    channel never recovers, so the hold is shrunk to seconds
-    and the expiry close must name the failure as
-    collection_failed, apart from the payload's outcome."""
+    """
     env = runner_env(tmp_path)
     env.update(COLAB_BIN=str(_truncating_download_wrapper(tmp_path)), FAKE_COLAB_REAL=str(FAKE), VENUE_RUN_COLLECTION_HOLD_S="3")
     r = subprocess.run([sys.executable, str(run_bin(env)), "smoke"], capture_output=True, text=True, env=env, timeout=300)
@@ -92,10 +82,7 @@ def test_a_download_that_delivers_empty_is_not_a_pull(tmp_path):
 def _vanishing_wrapper(tmp_path):
     """A COLAB_BIN wrapper that delegates to the fake and
     deletes itself on the first download — the finalize-time
-    plant loss (the ~/.local wipe class): every channel call
-    up to the pull works, and the finalize's own usage read
-    then finds no binary at the resolved path, raising
-    FileNotFoundError inside the runner."""
+    """
     wrapper = tmp_path / "vanishing_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"
@@ -114,8 +101,7 @@ def _vanishing_wrapper(tmp_path):
 def _install_single_pull_job(env, name):
     """A bare pull-route job writing its one declared
     output — the bact-r4 specimen's route, with exactly one
-    download between the reader pass and the finalize's
-    usage read."""
+    """
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():
@@ -141,10 +127,7 @@ def _install_single_pull_job(env, name):
 def test_finalize_survives_the_cli_plant_vanishing_mid_finalize(tmp_path):
     """The bact-r4 specimen's root cause: the payload
     completed, the pull landed, and the CLI plant vanished
-    before the finalize's usage read — the finalize must
-    still write the run's terminal state (usage is
-    accounting context only), never die on the missing
-    binary and leave the record at polling."""
+    """
     env = runner_env(tmp_path)
     _install_single_pull_job(env, "vanishlane")
     r1 = subprocess.run([sys.executable, str(run_bin(env)), "vanishlane"], capture_output=True, text=True, env=env, timeout=300)
@@ -175,13 +158,7 @@ def test_finalize_survives_the_cli_plant_vanishing_mid_finalize(tmp_path):
 def test_finalize_holds_a_held_empty_pull_until_it_collects(tmp_path):
     """A record already holding a 0-byte pulled entry (landed
     before the size cross-check existed) whose remote output
-    has content: a belt naming it in empty_outputs at a
-    terminal finalize is not the end of it. The collection
-    hold governs the close: while the pull keeps failing the run
-    does not close at all — the poll answers collecting with
-    the output named in collection_pending — and once the
-    channel recovers, the next poll collects the real bytes
-    and closes complete with no hold left on the record."""
+    """
     env = runner_env(tmp_path)
     first = _fire_smoke(env)
     runs = runs_dir(env)
@@ -205,8 +182,6 @@ def test_finalize_holds_a_held_empty_pull_until_it_collects(tmp_path):
     assert out["state"] == "collecting", out
     # The truncating wrapper fails EVERY transfer this pass, so
     # the hold names every declared output whose remote content
-    # failed to land — the held 0-byte heartbeat plus the four
-    # outputs never yet pulled.
     all_outputs = ["checkpoint.json", "heartbeat.log", "unit-0.bin", "unit-1.bin", "unit-2.bin"]
     assert out.get("collection_pending") == all_outputs, out
     rec = json.loads(seeded.read_text())
@@ -228,10 +203,7 @@ def test_finalize_holds_a_held_empty_pull_until_it_collects(tmp_path):
 def install_stray_job(env, name, results_route=None):
     """A bare job whose payload writes one declared output to
     its out dir and the other to its cwd root — the
-    cwd-relative addressing slip behind the
-    missing-outputs specimens. A caller whose specimen is
-    the pull route's own face (the collection hold) names
-    it; the rest take the caller's program default."""
+    """
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():
@@ -260,13 +232,7 @@ def install_stray_job(env, name, results_route=None):
 def test_finalize_names_an_output_that_sits_at_the_cwd_root(tmp_path):
     """Misplaced naming + guarded collection: a declared output the
     payload wrote to its cwd root instead of its out dir is
-    named in misplaced_outputs with its path and size — and,
-    being FRESH (written during this run, judged against the
-    run's own started stamp), it is also collected through the
-    pull: it lands in the results, joins the pulled list with
-    route "misplaced", and leaves missing_outputs. Five
-    consumer runs lost or hand-recovered verdicts to the
-    named-never-pulled shape before the collection landed."""
+    """
     env = runner_env(tmp_path)
     install_stray_job(env, "stray", results_route="pull")
     r = subprocess.run([sys.executable, str(run_bin(env)), "stray"], capture_output=True, text=True, env=env, timeout=300)
@@ -292,7 +258,7 @@ def test_finalize_names_an_output_that_sits_at_the_cwd_root(tmp_path):
 def install_stale_stray_job(env, name, results_route=None):
     """A bare job whose payload back-dates its cwd-root output
     by an hour — the shape of an earlier run's leftover sitting
-    at the root when a later run declares the same name."""
+    """
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():
@@ -324,10 +290,7 @@ def install_stale_stray_job(env, name, results_route=None):
 def test_finalize_names_but_never_collects_a_stale_root_output(tmp_path):
     """The freshness guard: a root file older than the run is
     an earlier run's leftover — it is named in
-    misplaced_outputs with collected False, stays in
-    missing_outputs, and is NOT delivered as this run's
-    output. An unguarded collect would certify a prior run's
-    artifact as this run's result."""
+    """
     env = runner_env(tmp_path)
     install_stale_stray_job(env, "stalestray", results_route="pull")
     r = subprocess.run([sys.executable, str(run_bin(env)), "stalestray"], capture_output=True, text=True, env=env, timeout=300)
@@ -347,7 +310,7 @@ def test_finalize_names_but_never_collects_a_stale_root_output(tmp_path):
 def install_sleepy_stray_job(env, name):
     """A job that declares stray.txt but never writes it, and
     sleeps — a live co-tenant whose execution window covers
-    another lane's root write of the same name."""
+    """
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():
@@ -374,15 +337,7 @@ def install_sleepy_stray_job(env, name):
 def test_finalize_flags_a_root_output_contended_by_a_live_co_tenant(tmp_path):
     """Cross-lane collision guard (the routed defect:
     two lanes' drives on one session both wrote a generic
-    drive-result name cwd-relative, and the first finalize
-    collected the other lane's content — fresh, right-sized,
-    wrong run). With a live co-tenant declaring the same name
-    and executing when the root file was written, attribution
-    is genuinely ambiguous: the entry is flagged contended,
-    NOT collected, and stays in missing_outputs — named for
-    the owning lane to disambiguate instead of silently
-    delivered. The second lane's launch also carries the
-    output-name warning naming the first run."""
+    """
     env = runner_env(tmp_path)
     install_sleepy_stray_job(env, "lanea")
     install_stray_job(env, "laneb", results_route="pull")
@@ -410,15 +365,7 @@ def test_finalize_flags_a_root_output_contended_by_a_live_co_tenant(tmp_path):
 def test_finalize_collects_despite_a_dead_co_tenant_with_no_finished_stamp(tmp_path):
     """Refinement specimen (routed from Lane 10A's
     collision verification): the co-tenant record is the
-    lane's own first attempt — failed and terminal, but with
-    no finished_at stamped, so the guard priced its window
-    end as NOW and refused the re-run's fresh root output as
-    contended with the dead run, 82 minutes after the dead
-    run's last evidence. A terminal run's window ends at its
-    evidence, never at now: the re-run's output collects.
-    The setup runs the job once, then rewrites its record
-    into the specimen's exact shape (failed, finished_at
-    removed, evidence stamps aged) before the re-run."""
+    """
     import time as _time
     from datetime import datetime, timezone
 
@@ -454,8 +401,7 @@ def test_finalize_collects_despite_a_dead_co_tenant_with_no_finished_stamp(tmp_p
 def install_sleepy_mapped_job(env, name):
     """The sleepy co-tenant with MAPPED outputs ({"local",
     "remote"} entries instead of plain names) — the manifest
-    shape that crashed the first overlap implementation when
-    a consumer launch hashed the raw dict entries."""
+    """
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():
@@ -482,11 +428,7 @@ def install_sleepy_mapped_job(env, name):
 def test_launch_overlap_check_tolerates_mapped_manifest_outputs(tmp_path):
     """Regression (the routed defect): a neighbour manifest
     declaring mapped outputs crashed a consumer's launch
-    client-side (TypeError: unhashable type 'dict') — an
-    advisory check must never break the launch it rides on.
-    With the mapped co-tenant live, the plain job launches,
-    its warning names the shared local name, and finalize
-    still flags the root file contended."""
+    """
     env = runner_env(tmp_path)
     install_sleepy_mapped_job(env, "lanem")
     install_stray_job(env, "laneb", results_route="pull")
@@ -507,9 +449,7 @@ def test_launch_overlap_check_tolerates_mapped_manifest_outputs(tmp_path):
 def test_finalize_reports_declared_outputs_that_never_arrived(tmp_path):
     """Declared-vs-pulled accounting (the pull-gap): a payload
     that exits 0 without writing one of its declared outputs
-    still completes — the exit code is the outcome truth — but
-    the shortfall is recorded on the run and returned in the
-    result, never a silent short pull."""
+    """
     env = runner_env(tmp_path)
     install_partial_job(env, "partial")
     r = subprocess.run([sys.executable, str(run_bin(env)), "partial"], capture_output=True, text=True, env=env, timeout=300)
@@ -522,6 +462,5 @@ def test_finalize_reports_declared_outputs_that_never_arrived(tmp_path):
     assert [e["path"] for e in rec["pulled"]] == ["present.txt"]
     # The collection hold must not fire here: absent.txt was
     # never written anywhere, so its failed pull is an absence,
-    # not a transfer shortfall (the partition).
     assert "collection_pending" not in rec and "collection_failed" not in rec, rec
     assert "collection_failed" not in out, out

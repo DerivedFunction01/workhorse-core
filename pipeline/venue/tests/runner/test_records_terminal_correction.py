@@ -1,25 +1,6 @@
 """Terminal correction at the records layer: a terminal
 verdict the machinery itself convicted wrongly (a
 collector or harvest miss terminalized as the payload's
-verdict — the T010000Z / T220126Z shape) is corrected
-through correct_terminal, on named evidence, never by a
-bare save. The guard's correction form is the verb's
-own: the terminal_correction stamp carrying its
-evidence, the terminal-event stamps cleared.
-
-The specimens:
-
-- the correction lands: failed -> complete on evidence;
-  the record carries the correction stamp (prior state
-  and error, the evidence), the run's own finished_at
-  stands, the outcome class re-derives, and the
-  corrected state is announced afresh (the terminal
-  event stamps name the new state).
-- a bare different-state save — the correction's shape
-  without the verb — still raises TerminalWriteRefused.
-- the verb refuses its own misuse: a non-terminal
-  record, the standing state as target, and an empty
-  evidence string each raise before any write.
 """
 
 import pytest

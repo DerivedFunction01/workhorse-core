@@ -1,11 +1,7 @@
 """Session endings: the job bookkeeping and release verbs.
-
 Extracted from lifecycle.py along the file's own seam —
 everything that ends a lease's participation (job attach/
 detach bookkeeping, release with its extension guard, and
-ungrant) lives here; lifecycle.py re-exports the names so
-every standing surface (the lease package's verb list, the
-reaper, the standing duty) resolves them unchanged.
 """
 
 from datetime import datetime, timezone
@@ -20,7 +16,7 @@ def _job_record(repo: Path, run_id: str | None = None) -> dict | None:
     """The record a job call belongs to: the one already tracking the
     run, else the most recently used lease (existing callers invoke
     this immediately after acquiring theirs, and acquire stamps
-    last_used_at)."""
+    """
     recs = records.all_records(repo)
     if not recs:
         return None
@@ -62,8 +58,6 @@ def release(colab, repo: Path, reason: str = "manual", session: str | None = Non
     # Release guard (lease-extension plan): re-read the record
     # immediately before stopping. An extension that landed after the
     # caller's read moves the on-disk deadline into the future, and
-    # the extension wins — abort rather than stop a lease whose end
-    # just moved.
     fresh = records.load_record(repo, rec["session"])
     if fresh is not None and fresh.get("deadline") and rec.get("deadline"):
         try:

@@ -34,7 +34,6 @@ def _help_stub(help_text=HELP_TEXT):
 def _tmp_catalog(tmp_path, monkeypatch):
     # The measured-rate table is the catalog's only rate source:
     # cpu-highram carries its measured 0.26; every other shape is
-    # absent, hence unconfirmed.
     var = tmp_path / "var"
     var.mkdir(parents=True)
     (var / "shape-rates.json").write_text(json.dumps({"cpu-highram": 0.26}))

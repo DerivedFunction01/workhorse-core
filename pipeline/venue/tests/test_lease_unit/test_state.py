@@ -29,14 +29,6 @@ def test_state_surfaces_auth_required_marker(repo, tmp_path, monkeypatch):
 
 # --- Record damage, session evidence, detached census, state dials -------------
 #
-# The sync-coupling plan's Step 5 (E1, E2) plus the owner
-# review's E14 and the census half of E8: a torn record is a
-# served finding, quarantined by the first writer that needs
-# its path with its bytes preserved; the session-evidence
-# projection carries an evidenced deadline through total
-# record + journal + kit-config loss; a live detached record
-# counts as a job in flight; and state's two account dials
-# (usage, the live list) cache on a short TTL.
 
 _records_mod = sys.modules["lease.core.records"]
 _state_mod = sys.modules["lease.state.state"]
@@ -79,7 +71,7 @@ def test_mirror_manifest_lists_the_session_evidence_class():
 def test_state_dials_cache_within_ttl_and_redial_past_it(repo):
     """E14's proof: inside the TTL, two budget reads make one
     usage call and two census reads make one list call against
-    a counting stub; past the TTL both re-dial."""
+    """
     calls = {"usage": 0, "sessions": 0}
 
     def stub(*a, **k):
@@ -110,9 +102,7 @@ def test_state_dials_cache_within_ttl_and_redial_past_it(repo):
 def test_access_list_rides_the_live_list_dial_cache(repo):
     """E14 residual: the records portion's access list dialed
     the live list on every read even when the orphans portion
-    had just cached it. access_list now consults the same
-    state-cache-live.json — one dial inside the TTL, shared
-    with the census, and a re-dial past it."""
+    """
     calls = {"sessions": 0}
 
     def stub(*a, **k):
@@ -134,14 +124,11 @@ def test_access_list_rides_the_live_list_dial_cache(repo):
 def test_pruned_jobs_projection_and_save_record(repo):
     """One projection: a registration counts only while its
     backing record exists and is non-terminal. save_record
-    persists the pruned list, so the store self-heals; the
-    state document serves the projection, not the raw list."""
+    """
     plant_run(repo, {"run_id": "run-live", "session": "s-prune", "state": "running", "started_at": NOW.isoformat()})
     plant_run(repo, {"run_id": "run-done", "session": "s-prune", "state": "failed", "started_at": NOW.isoformat()})
     # No run-torn plant: a torn record is the file backend's
     # form — the store assembles a row or has none, so the
-    # registration prunes like a missing one (the file form's
-    # torn/unknown contract is pinned in the parity specimen).
     det_dir = repo / "results" / "detached"
     det_dir.mkdir(parents=True)
     (det_dir / "det-live.json").write_text(json.dumps({"id": "det-live", "session": "s-prune", "state": "running", "started_at": NOW.isoformat(), "finished_at": None}))
@@ -160,11 +147,7 @@ def test_pruned_jobs_projection_and_save_record(repo):
 def test_projection_prunes_backings_that_name_another_session(repo):
     """A registration carried across a renewal counts only
     while its backing record is this session's work: a run or
-    detached record that names a different session is pruned
-    even in a live state with no finish stamp (its own
-    generation died before writing one — the 24 registrations
-    carried on teal r1797077631). A backing that names no
-    session falls through to the state checks, as before."""
+    """
     plant_run(repo, {"run_id": "run-own", "session": "s-new", "state": "running", "started_at": NOW.isoformat()})
     plant_run(repo, {"run_id": "run-other", "session": "s-old", "state": "polling", "started_at": NOW.isoformat()})
     plant_run(repo, {"run_id": "run-nosession", "state": "running", "started_at": NOW.isoformat()})
@@ -181,9 +164,7 @@ def test_projection_prunes_backings_that_name_another_session(repo):
 def test_budget_snapshot_names_a_dead_usage_read(repo):
     """The usage read's liveness: when the balance
     dial raises, the budget portion names the dead read in its
-    usage entry instead of nulling every figure — the balance
-    is honestly absent, and the spend figures, local reads from
-    the attributed journal, stand on their own evidence."""
+    """
 
     def stub(*a, **k):
         if a and a[0] == "usage":

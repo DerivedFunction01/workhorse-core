@@ -7,8 +7,7 @@ def append_spend_segment(repo: Path, rec: dict, end_dt: datetime) -> bool:
     """Journal the completed segment of the session `rec` currently
     names: [rec.acquired_at, end_dt] at the record's rate snapshot.
     Called at every seam that ends a session's assignment under a
-    record. Best-effort — a failed journal write never breaks the
-    lifecycle action it records."""
+    """
     try:
         start = foundation.parse_dt(rec["acquired_at"])
     except (KeyError, ValueError):
@@ -24,7 +23,6 @@ def append_spend_segment(repo: Path, rec: dict, end_dt: datetime) -> bool:
     # Venue + account stamps ride the segment from the record
     # (venue rework): attribution splits spend by the account the
     # session was minted under, read back from the journal alone
-    # after the record itself is gone.
     if rec.get("venue"):
         line["venue"] = rec["venue"]
     if rec.get("account"):
@@ -69,11 +67,7 @@ def attributed_spend(repo: Path, now_dt: datetime | None = None) -> dict:
     """This repo's own lease burn for the current UTC day and month:
     {"day_spent", "month_spent", "sessions": {name: {...}},
     "callers": {caller: {...}}, "accounts": {id: {...}}}, derived
-    from the segment journal
-    plus live records' running segments (see the accounting note
-    above). A segment counts toward the session and caller it was
-    written with; a caller-less segment counts toward its session
-    and the totals only."""
+    """
     now = now_dt or datetime.now(timezone.utc)
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     month_start = day_start.replace(day=1)
@@ -126,59 +120,12 @@ def budget_check(colab, repo: Path, cfg: dict, shape: dict, hours: float | None 
     """Project this lease's window cost against the daily/monthly
     budgets. Spend is attributed (see the accounting note above):
     day/month figures are this repo's own lease burn from the
-    segment journal plus live records — balance movements the
-    repo did not cause (external usage, credit expirations) never
-    enter them. The balance itself remains a floor: a window whose
-    projected cost exceeds the whole balance refuses
-    ("balance-insufficient"), so a real credit loss still cannot be
-    overspent. The projected window is `hours` when given (the
-    acquire's effective window), else the config max_hours.
-
-    Pricing is per shape: the shape entry's rate_cu_per_hour (the
-    catalog's measured rate for the shape). A shape whose rate is
-    null has an unconfirmed rate: no projection is fabricated —
-    the check returns ok with "rate_unconfirmed": true and a null
-    projection.
-
-    `caps_override` (a grant's snapshot caps, served shape) replaces
-    the config caps for this check; without it the live config caps
-    price the window, exactly as before the envelope.
-
-    `account` addresses the check to one account (venue rework):
-    that account's resolved caps (core.accounts.caps_for), its
-    attributed spend, and its own leases' committed windows price
-    the check. The default is the primary account — the only one
-    that existed before accounts — whose figures are the totals
-    every pre-rework check used. The balance floor still reads
-    the dialed balance (the funnel's live credential is the
-    primary account's).
-
-    `standing_lease` marks the standing duty's lease: it
-    additionally answers to the standing_daily cap, checked against
-    the standing caller's own day spend (reason "standing-budget");
-    no other lease is ever refused by that sub-cap.
-
-    Concurrency: every other live lease's remaining window (rate x
-    time to its deadline) is already committed burn, added to this
-    window's projection for the floor and the caps and reported as
-    "committed_projected" — concurrent windows are priced as the
-    sum they commit, so two windows must not each pass a guard
-    their sum would fail. The other leases' elapsed burn is already
-    inside day/month spent via their live records. For the daily
-    check the committed sum is clipped to the current UTC day —
-    the same clipping day_spent gets (owner ruling):
-    a multi-day window charges only today's portion against
-    today's cap, and each later day re-prices as it arrives. The
-    balance floor and the monthly check keep the full windows:
-    a window may not promise more than the account holds, and
-    the month is the monthly window's own horizon. Returns
-    {"ok": bool, ...}."""
+    """
     venue = venue or foundation.VENUE
     if _accounts.venue_budgetless(venue):
         # A budget-less venue kind (a local machine venue) is
         # unmetered: there is no balance to dial and nothing to
         # price. The check answers ok without touching the
-        # venue's channel at all.
         return {"ok": True, "budgetless": True, "venue": venue, "balance": None, "projected": None, "day_spent": 0.0, "month_spent": 0.0}
     try:
         usage_res = colab("usage", timeout=120)
@@ -186,7 +133,6 @@ def budget_check(colab, repo: Path, cfg: dict, shape: dict, hours: float | None 
         # The usage read rides the stall-prone egress proxy: a timeout
         # is a refusal (the guard cannot price without a balance),
         # never a crash out of acquire — same rule as the heartbeat
-        # and keepalive bounds.
         return {"ok": False, "reason": "usage-unavailable"}
     if "colab auth required" in (usage_res.stderr or ""):
         # The wrapper guard's stop-and-surface signal:
@@ -203,7 +149,6 @@ def budget_check(colab, repo: Path, cfg: dict, shape: dict, hours: float | None 
     # Envelope pricing (two-tier envelope plan): a caps override —
     # a grant's snapshot, in the served caps shape — replaces the
     # live config caps for the checks below, key by key; a null in
-    # the snapshot is a real no-cap, exactly as in config.
     def cap(key, live):
         if caps_override is not None and key in caps_override:
             return caps_override[key]
@@ -232,7 +177,6 @@ def budget_check(colab, repo: Path, cfg: dict, shape: dict, hours: float | None 
         # Retry the comparison with other windows clipped to the
         # current UTC day before refusing on the daily cap: the
         # unclipped sum stays in the verdict as committed_full so
-        # the overage's composition is never hidden.
         day_end = now.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
         committed_day = projected + _committed_projection(repo, now, exclude_session, clip_end=day_end, account=acct)
         if day_spent + committed_day > daily_cap:
@@ -263,11 +207,7 @@ def _committed_projection(repo: Path, now_dt: datetime, exclude_session: str | N
     """Every other live lease's remaining committed window cost:
     rate x the time left to its record's deadline, summed. Zero for
     an expired window or an unconfirmed rate (nothing fabricated).
-    The lease being priced excludes itself (exclude_session) — its
-    own window is the projection it rides beside. `clip_end` caps
-    each window at that instant (the daily check passes the end
-    of the current UTC day, so a multi-day window charges only
-    the portion that falls inside today)."""
+    """
     total = 0.0
     for rec in records.all_records(repo):
         if exclude_session is not None and rec.get("session") == exclude_session:

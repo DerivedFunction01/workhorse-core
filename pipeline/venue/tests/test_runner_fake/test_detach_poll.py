@@ -1,9 +1,7 @@
 """Detached runs and the poll reconcile, against the fake
 colab CLI: --detach returns at once, --wait reads only the
 local record, --poll drives the run to its terminal state,
-the failure bound fails fast on a confirmed-absent session,
-an unknown classification never fails the run, and an
-oversize output pulls through the chunked transfer."""
+"""
 
 import hashlib
 import json
@@ -18,11 +16,7 @@ from runner_harness import FAKE, _detach_smoke, _write_run_record, cli_calls, fl
 def test_detach_returns_at_once_and_poll_reconciles_to_complete(tmp_path):
     """E5: --detach launches and returns with the record at
     polling — the launcher is gone, so the record is frozen
-    until a reconcile runs (the killed-launcher case: before,
-    the frozen record waited for a future launch's sweep to even
-    be noticed). Repeated --poll drives it to complete; exactly
-    one run-terminal event lands in the outbox; a further --poll
-    is a stable no-op."""
+    """
     env = runner_env(tmp_path)
     out = _detach_smoke(env)
     assert out["session"], "detach printed no session"
@@ -47,9 +41,7 @@ def test_detach_returns_at_once_and_poll_reconciles_to_complete(tmp_path):
 def test_detach_record_carries_root_pid_from_the_launch(tmp_path):
     """Venue-state plan, step 2, Colab leg: the launcher
     prints the detached spawn's pid as root_pid= and the
-    record stamps it when the launch exec carries it back
-    — the fake CLI runs the launcher with a real Popen, so
-    the stamp lands end to end here as a positive int."""
+    """
     env = runner_env(tmp_path)
     out = _detach_smoke(env)
     rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())
@@ -60,10 +52,7 @@ def test_detach_record_carries_root_pid_from_the_launch(tmp_path):
 def test_poll_routes_by_the_launch_session_not_the_binding(tmp_path):
     """VENUE DEFECT 2, leg c: the launch stamps launch_session
     in the same save as remote_out, and collection reads the
-    session the launch landed on — a record whose binding was
-    re-stamped by a resume that died mid-window (its session
-    now naming a session the run never launched on) still
-    collects from its launch session."""
+    """
     env = runner_env(tmp_path)
     out = _detach_smoke(env)
     path = runs_dir(env) / f"{out['run_id']}.json"
@@ -83,7 +72,7 @@ def test_poll_routes_by_the_launch_session_not_the_binding(tmp_path):
 def test_wait_reads_only_the_local_record(tmp_path):
     """E13: --wait exits 0/1/3 by the record's state and makes
     zero CLI calls — the counting wrapper proves the wait never
-    touches the channel."""
+    """
     wrapper = logging_wrapper(tmp_path)
     env = runner_env(tmp_path)
     env.update(COLAB_BIN=str(wrapper), FAKE_COLAB_REAL=str(FAKE))
@@ -102,8 +91,7 @@ def test_wait_reads_only_the_local_record(tmp_path):
 def test_wait_resolves_a_job_name_to_its_newest_run(tmp_path):
     """The unified attach target (W5 item 4): a --wait naming
     a job resolves to the job's newest run in the core
-    record store — the failed older run does not answer for
-    the job — and a job with no runs refuses."""
+    """
     env = runner_env(tmp_path)
     runs = runs_dir(env)
     runs.mkdir(parents=True, exist_ok=True)
@@ -121,12 +109,7 @@ def test_wait_resolves_a_job_name_to_its_newest_run(tmp_path):
 def test_poll_loop_fails_fast_once_the_session_is_confirmed_absent(tmp_path):
     """E11: the poll loop counts consecutive poll failures; at
     the bound it classifies the session, and a confirmed-absent
-    reading fails the run fast — long before the manifest
-    timeout — with the resume note on the record. The wrapper
-    kills the session (its ACTIVE marker) at the first reader
-    exec and refuses every reader exec after; the sessions list
-    itself stays the real fake's, so the classification is the
-    core's own tri-state read of a genuinely dead session."""
+    """
     wrapper = tmp_path / "killer_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"
@@ -166,9 +149,7 @@ def test_poll_loop_fails_fast_once_the_session_is_confirmed_absent(tmp_path):
 def test_poll_classification_unknown_never_fails_the_run(tmp_path):
     """E11: unknown is not death. With the sessions read answering
     the auth prompt (the core's definitive unknown) and the
-    reader refusing, three --poll reconciles bump the failure
-    count and classify — the run stays polling throughout, and
-    once the channel heals the same verb drives it to complete."""
+    """
     env = flaky_env(tmp_path, ctl={"fail_reads": 99, "sessions_mode": "auth"})
     out = _detach_smoke(env)
     for _ in range(3):
@@ -190,7 +171,7 @@ def test_poll_classification_unknown_never_fails_the_run(tmp_path):
 def test_poll_failure_burst_below_the_bound_changes_nothing(tmp_path):
     """E11: transients are transients. Two refused reader execs
     (bound is three) are noted and the run completes on the next
-    clean poll — no classification is ever taken."""
+    """
     env = flaky_env(tmp_path, ctl={"fail_reads": 2, "sessions_mode": "normal"})
     r = subprocess.run([sys.executable, str(run_bin(env)), "smoke"], capture_output=True, text=True, env=env, timeout=300)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -204,22 +185,7 @@ def test_poll_failure_burst_below_the_bound_changes_nothing(tmp_path):
 def test_pull_routes_an_oversize_output_through_the_chunked_transfer(tmp_path):
     """E6: an output above the 50 MB single-file ceiling moves
     via transfer.chunked_download — the downloads the channel
-    sees are the .dl- parts, never one plain download of the
-    whole file — and the landed bytes hash-match the remote's.
-
-    The fill is unique to this run (seeded from the run's own
-    tmp path and run id), never a fixed pattern: the chunked
-    route's local resume cache (var/chunks under the runner
-    root the fixture symlinks back to) is keyed by part name
-    and skips a download whose cached part already hashes to
-    the split's per-part SHA-256. A fixed fill has the same
-    part hashes on every run, so any earlier run's cached
-    parts satisfy the pull with zero downloads and the
-    channel assertion below fails on history, not on the
-    code — the parallel-only failure this cures (a sibling
-    worker, or a previous run on the same machine, warms the
-    cache first). Unique bytes make a cache hit impossible,
-    so the parts always move."""
+    """
     wrapper = logging_wrapper(tmp_path)
     env = runner_env(tmp_path)
     env.update(COLAB_BIN=str(wrapper), FAKE_COLAB_REAL=str(FAKE))
@@ -254,11 +220,7 @@ def test_pull_routes_an_oversize_output_through_the_chunked_transfer(tmp_path):
 def test_poll_reconciles_a_foreground_shaped_record(tmp_path):
     """The resolution seam is launch-form-agnostic (the
     commission): a "polling" record whose launcher died — the
-    foreground form, no detached_launch marker — reconciles
-    through --poll exactly like a detached one, because the
-    payload is nohup-detached session-side either way. The
-    two VM-restart specimens (p2f5form3, critic-union2) were
-    this shape; one --poll per record is the whole cure."""
+    """
     env = runner_env(tmp_path)
     out = _detach_smoke(env)
     path = runs_dir(env) / f"{out['run_id']}.json"
@@ -279,9 +241,7 @@ def test_poll_reconciles_a_foreground_shaped_record(tmp_path):
 def test_wait_reports_collector_staleness_from_the_record(tmp_path):
     """--wait's still-running read names attendance: a record
     whose collector stamps are fresh reports
-    collector_stale false; the same record with its stamps
-    aged past the bound (the dead-collector case) reports
-    true — derived from the record alone, no channel use."""
+    """
     env = runner_env(tmp_path)
     out = _detach_smoke(env)
     path = runs_dir(env) / f"{out['run_id']}.json"

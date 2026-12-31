@@ -1,20 +1,7 @@
 """Launch-channel health: the adoption pool's memory of the
 funnel's recent launch outcomes, per session.
-
 The runner's launch path (uploads and their verify probes, the
 seed exec, the launch exec) appends one journal line per channel
-operation to var/launch-health.jsonl. Adoption reads the journal
-back as a health map: a session whose recent launch operations
-failed — the post-job exec-stall shape, where the session that
-just finished a heavy job times out at the next launch's probe
-for minutes at a time — ranks below healthy sessions within its
-caller tier, so the funnel stops feeding runs into the one
-wedged launcher while the fleet has a working one. Health never
-reorders the caller tiers and never blocks adoption outright:
-when every candidate is degraded, the pool still adopts (a
-degraded session beats no session, and the stall is
-self-clearing). The journal is evidence, not state: a missing
-or corrupt journal reads as no evidence, never as failure.
 """
 
 import json
@@ -53,10 +40,7 @@ def launch_health(repo: Path, now_dt: datetime | None = None) -> dict:
     """{session: {"degraded": bool, "last_ok": ts|None,
     "last_fail": ts|None, "fails": int}} over the trailing
     window. A session is degraded when its most recent outcome
-    in the window is a failure, or when FAILURE_CLUSTER or more
-    failures follow its last success in the window. Sessions with
-    no outcomes in the window are absent from the map (no
-    evidence reads as neutral, never as degraded)."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     cutoff = now_dt - timedelta(minutes=WINDOW_MINUTES)
     health: dict = {}

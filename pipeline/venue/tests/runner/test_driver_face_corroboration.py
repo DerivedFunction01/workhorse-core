@@ -1,29 +1,6 @@
 """The driver face: corroboration for the pid-decidable
 settles (daemon-orphan, birth-lost).
-
 The specimen class: a --poll against a daemonized run
-that stood bound and uploading, its daemon child alive
-and stamping its launch-window heartbeat minutes before,
-ran the orphan sweep, whose daemon-orphan leg attempted
-to settle the live run failed / launch-lost on the pid
-reading alone — a reader whose process table could not
-see the daemon (the poll rode the scheduler's ops route)
-read the live pid as dead, and no face on the record
-contradicted it, because the settle never read one. The
-cure reads the driver face (driver_face) before either
-pid-decidable settle lands: the pid leg plus the
-heartbeat leg (the driver's own writing — its window
-heartbeat stamps and its daemon log), composed as the
-reaper's corroboration vocabulary composes its faces.
-A face reading alive or unread withholds the settle and
-stamps itself on the record; only a face that positively
-reads death — pid dead AND no fresh driver writing —
-settles, exactly as the settles did before.
-
-These pins drive the settles against a stub foundation
-rooted in a tmp dir, test_daemon_boot_stamp's loader
-shape, with the package evicted per load so each test's
-stub bindings stand alone.
 """
 
 import json
@@ -96,12 +73,7 @@ def _read(runs: Path, run_id: str) -> dict:
 def test_dead_pid_with_fresh_window_heartbeat_withholds_the_daemon_settle(tmp_path):
     """The specimen: the pid reads dead (a reaped pid
     stands in for the reader whose table cannot see the
-    daemon), but the daemon's own window heartbeat stands
-    fresh on the record — the launch was mid-upload when
-    the sweep came. The face reads alive, the settle is
-    withheld, and the record stands unterminated with
-    the face stamped on it. Pre-cure this record settled
-    failed / launch-lost on the pid reading alone."""
+    """
     runs = tmp_path / "runs"
     claims, _birth = load_all(runs, tmp_path / "var")
     rid = "job-20261209T120000Z"
@@ -124,10 +96,7 @@ def test_dead_pid_with_fresh_window_heartbeat_withholds_the_daemon_settle(tmp_pa
 def test_dead_pid_with_stale_faces_settles_as_today(tmp_path):
     """The control: the pid positively dead and every
     driver-written face positively stale — the adopted
-    stamp and the window heartbeat old, the daemon log
-    standing with an old mtime. The face reads dead, the
-    settle is licensed, and the record terminalizes
-    exactly as it did before the cure."""
+    """
     runs = tmp_path / "runs"
     claims, _birth = load_all(runs, tmp_path / "var")
     rid = "job-20261209T120100Z"
@@ -150,13 +119,7 @@ def test_dead_pid_with_stale_faces_settles_as_today(tmp_path):
 def test_stillborn_claim_with_an_untouched_empty_daemon_log_settles(tmp_path):
     """The tracker specimen: a daemonize pre-claim whose
     child died before writing anything — the claim
-    deadline passed, the child pid provably dead, and
-    the daemon log standing EMPTY at its spawn mtime.
-    The empty log is the parent's spawn artifact, not
-    the driver's writing: it corroborates nothing, the
-    face reads dead on the pid leg, and the orphan
-    settle lands on the claim's own clock instead of
-    withholding for the stale-starting window."""
+    """
     runs = tmp_path / "runs"
     claims, _birth = load_all(runs, tmp_path / "var")
     rid = "job-20261227T223828Z"
@@ -179,11 +142,7 @@ def test_stillborn_claim_with_an_untouched_empty_daemon_log_settles(tmp_path):
 def test_malformed_pid_stamp_reads_unread_and_never_settles(tmp_path):
     """The indeterminate face: the driver stamp is a
     string — a stamp that names no process. The pid
-    predicate's standing speech still calls the record
-    decidable (pid_alive refuses a malformed stamp as
-    not-alive), but the face reads unread, and unknown
-    is not orphan: the settle is withheld and the
-    unread face is stamped on the record."""
+    """
     runs = tmp_path / "runs"
     claims, _birth = load_all(runs, tmp_path / "var")
     rid = "job-20261209T120200Z"
@@ -202,12 +161,7 @@ def test_malformed_pid_stamp_reads_unread_and_never_settles(tmp_path):
 def test_birth_lost_with_fresh_window_heartbeat_withholds(tmp_path):
     """The birth face's twin specimen: a foreground
     record whose birth pid reads dead while its launch
-    window's heartbeat stands fresh — the launcher was
-    inside its window when the pass came, visible only
-    to a reader whose table cannot see it. The birth
-    predicate still decides the record lost on its face
-    (the cure is the settle's, not the predicate's), and
-    the settle is withheld on the corroborated face."""
+    """
     runs = tmp_path / "runs"
     _claims, birth = load_all(runs, tmp_path / "var")
     rid = "job-20261209T120300Z"

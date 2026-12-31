@@ -72,8 +72,7 @@ def _now_factory():
 def load_package(tmp_path):
     """The runner graph under a stub foundation rooted in
     tmp (the test_collector_consumption loader shape):
-    the record store, the job trees, and the token all
-    land in the tmp tree."""
+    """
     runs = tmp_path / "runs"
     runs.mkdir(parents=True, exist_ok=True)
     os.environ["VENUE_RUNNER_VAR"] = str(tmp_path / "var")
@@ -113,7 +112,7 @@ def load_package(tmp_path):
 def hold_block(**over):
     """A hold block in held.compose_hold's shape: a
     pinned fire parked post-acquire on a saturated
-    session face."""
+    """
     block = {
         "target": "violet",
         "face": "session",
@@ -144,7 +143,7 @@ def hold_block(**over):
 def held_record(run_id, **over):
     """A held record in the shape the seams leave: born
     of a pinned fire, parked — the session field
-    cleared, no launch_session, no remote_out."""
+    """
     rec = {
         "run_id": run_id,
         "job": "smoke",
@@ -191,8 +190,6 @@ def test_poll_of_a_held_record_prints_the_hold_face_and_settles_nothing(
     face = json.loads(capsys.readouterr().out)
     # The face entire: the state and the hold block,
     # in the held faces' own form — the target, the
-    # verdict, the hold's stamps and counters, the
-    # last reading, and the exit slot standing open.
     assert face == {"run_id": rid, "state": "held", "hold": rec["hold"]}
     assert face["hold"]["target"] == "violet"
     assert face["hold"]["verdict"] == "saturated"
@@ -209,8 +206,7 @@ def test_poll_of_a_held_record_with_ancient_evidence_reads_held_not_stale(
         tmp_path, monkeypatch, capsys):
     """At any evidence age a held record composes no
     frozen or stalled face: no absence settle, no
-    collector_stale read — the held read at every age,
-    the record untouched."""
+    """
     mods = load_package(tmp_path)
     verbs = mods["verbs"]
     monkeypatch.setattr(verbs, "orphan_sweep", lambda: None)
@@ -235,9 +231,7 @@ def test_poll_of_a_held_shard_parent_takes_the_held_read(
         tmp_path, monkeypatch, capsys):
     """Row 12: a held parent has fired no shards and
     derives nothing — its poll takes the held read,
-    never the parent derivation (its shard ids stand
-    as the seam's unfilled stamp, and no shard records
-    stand at all)."""
+    """
     mods = load_package(tmp_path)
     verbs = mods["verbs"]
     monkeypatch.setattr(verbs, "orphan_sweep", lambda: None)
@@ -255,7 +249,7 @@ def test_poll_of_a_running_record_keeps_the_standing_face(
         tmp_path, monkeypatch, capsys):
     """The ordinary path unmoved: a polling record's
     poll prints the standing still-running face — the
-    same keys, no hold key — and returns 3."""
+    """
     mods = load_package(tmp_path)
     verbs = mods["verbs"]
     monkeypatch.setattr(verbs, "orphan_sweep", lambda: None)

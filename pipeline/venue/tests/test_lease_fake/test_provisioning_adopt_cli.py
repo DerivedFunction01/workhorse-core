@@ -1,19 +1,6 @@
 """Provisioning on orphan adoption, at the CLI against the
 fake colab CLI.
-
 Pins the reachability half of the retry contract on the
-operator's restore path: adopting an orphan is a first
-registration, so it fires the provisioning ensure and the
-acquire result carries the ensure's answer. Before the fix,
-adopt_orphan never fired the ensure at all and the result had
-no provisioning key. The CLI fixture config disables
-provisioning (the fake CLI executes exec'd scripts for real,
-so the payload must never run inside a suite — see
-env_fixtures._disable_provisioning), so the answer pinned
-here is "disabled": its presence is the reachability proof,
-and the window/verdict values are pinned by the in-process
-unit suites (tests/test_provisioning_unit.py,
-tests/test_lease_unit/test_provisioning_adopt.py).
 """
 
 import json

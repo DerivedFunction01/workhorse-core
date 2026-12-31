@@ -3,7 +3,6 @@
 vocabulary, the shard env stamp reader, and the set's
 derived state. Leafed out of records.py along the shard
 seam; records re-exports every name here, so existing
-importers of records.<name> are unchanged.
 """
 
 TERMINAL_STATES = ("complete", "failed", "orphaned")
@@ -11,10 +10,6 @@ TERMINAL_STATES = ("complete", "failed", "orphaned")
 # The stamps enter a solo run through the dispatch
 # environment — the VENUE_SHARD_* trio the shard-set leaf
 # exports for each fire — read here so the entry, the
-# leaf, and the tests share one reader. A shard's own
-# script reads the same indices back as SHARD_PARENT /
-# SHARD_INDEX / SHARD_COUNT in its launch environment
-# (the launch wrapper stamps them from the record).
 SHARD_ENV_KEYS = (
     "VENUE_SHARD_PARENT",
     "VENUE_SHARD_INDEX",
@@ -26,9 +21,7 @@ def shard_stamp_from_env(env) -> "dict | None":
     """The shard stamp a dispatch environment declares, or
     None when it declares none. A partial trio, an empty
     parent, a non-integer index or count, a count under 1,
-    or an index outside the set is a defective declaration
-    and raises ValueError naming the defect — a shard
-    stamp is never half-applied."""
+    """
     present = {key: env.get(key) for key in SHARD_ENV_KEYS}
     if all(value is None for value in present.values()):
         return None
@@ -79,13 +72,7 @@ def shard_set_state(shard_records) -> dict:
     """The set's derived state over its shard records in
     index order (None where a record does not load): the
     set is complete only when every shard is complete;
-    failed when every shard has settled and at least one
-    settled short of complete — the failed indices named,
-    so a set's failure reads "shard k of M failed" from
-    its own record set; running otherwise, with the
-    counts a reader serves. A missing record never
-    settles a set: it reads running with its index named
-    in missing_indices, and re-fire is its cure."""
+    """
     complete = 0
     settled = 0
     running = 0

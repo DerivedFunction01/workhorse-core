@@ -47,10 +47,7 @@ STARTED = "2026-12-02T00:00:00+00:00"
 def _evict_package(pkg: str) -> None:
     """Drop a stub package and every submodule loaded
     under it (test_upload_window_cure's discipline,
-    restated): modules a loader pulls implicitly by
-    import cache in sys.modules across tests and would
-    keep the FIRST test's stub bindings — each load
-    starts clean."""
+    """
     for name in [k for k in sys.modules if k == pkg or k.startswith(pkg + ".")]:
         del sys.modules[name]
 
@@ -145,9 +142,7 @@ def _starting_rec(run_id: str, **over) -> dict:
 def test_frozen_colab_starting_settles_with_phase_named(tmp_path):
     """The wedge specimen: started three hours ago, frozen
     in the uploading phase, attendance stamps fresh (the
-    record has been attended the whole time — the clock
-    reads launcher stamps alone). The settle fires:
-    failed, launch-lost, the frozen phase named."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {"live-session"})
     rid = "job-20261202T090000Z"
@@ -165,7 +160,7 @@ def test_frozen_colab_starting_settles_with_phase_named(tmp_path):
 def test_moving_progress_stamp_never_settles(tmp_path):
     """A window still landing files: the start is ancient
     but the per-file progress stamp is fresh — the record
-    stands at starting, untouched."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {"live-session"})
     rid = "job-20261202T090100Z"
@@ -181,9 +176,7 @@ def test_moving_progress_stamp_never_settles(tmp_path):
 def test_fresh_window_heartbeat_never_settles(tmp_path):
     """A window in a fileless stretch — a branch clone, a
     seed apply: the birth is ancient and no file has
-    landed, but the heartbeat is fresh off the window's
-    last funnel call. The clock reads it as launcher
-    evidence and the record stands."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {"live-session"})
     rid = "job-20261202T090050Z"
@@ -197,10 +190,7 @@ def test_fresh_window_heartbeat_never_settles(tmp_path):
 def test_window_ages_from_its_last_heartbeat(tmp_path):
     """The dead window's side of the pair: birth five
     hours old, the last heartbeat three hours old — past
-    the bound on the heartbeat's own age, so the settle
-    fires; the age the error names is the heartbeat's,
-    not the birth's (the freshest launcher stamp is the
-    heartbeat's)."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {"live-session"})
     rid = "job-20261202T090060Z"
@@ -229,7 +219,7 @@ def test_fresh_launcher_stamp_never_settles(tmp_path):
 def test_live_daemon_driver_never_settles(tmp_path):
     """Ancient stamps, but the daemon driver is alive —
     a daemon queued behind the session launch lock is
-    healthy in this state at any age."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {"live-session"})
     rid = "job-20261202T090300Z"

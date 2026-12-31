@@ -1,7 +1,6 @@
 """Two-tier lease behaviour against the fake colab CLI (no login, no
 network): per-session records, the --hours window, the two-tier
 grant + standing duty, the standing budget sub-cap, and the `state`
-read the UI renders.
 """
 
 import json
@@ -66,9 +65,7 @@ def test_acquire_hours_deadline_and_projection(tmp_path):
 def test_acquire_hours_honored_over_max(tmp_path):
     """An explicit --hours is the operator's instruction. The
     window is honored as given and priced in full — a clamp to
-    the config max_hours would silently bring an ordered 24 h
-    endurance lease up as 8 h. Past the 12 h session cap
-    the lease is a window lease from birth (renew flagged)."""
+    """
     env = lease_env(tmp_path)
     out = run_lease(env, "acquire", "--shape", "cpu", "--hours", "100")
     assert out["action"] == "created"
@@ -164,9 +161,6 @@ def test_standing_budget_refusal_keeps_burst_acquirable(tmp_path):
     now = datetime.now(timezone.utc)
     # Seed attributed standing spend at (standing cap - 0.1): a
     # journaled standing segment (caller-stamped) covering today
-    # so far, rated to total exactly that. A 4h standing window projects
-    # 0.32 more and breaches the sub-cap. The cap is the fixture
-    # repo's authored value (tests/fixtures/repo_fixture.py).
     standing_cap = repo_fixture.FIXTURE_STANDING_CAP
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     hours = max((now - day_start).total_seconds() / 3600.0, 1 / 60)
@@ -179,8 +173,6 @@ def test_standing_budget_refusal_keeps_burst_acquirable(tmp_path):
     assert record_files(env) == []
     # The burst tier never answers to the standing sub-cap. The
     # acquire rides the suite's test actor claim: under caller
-    # attribution a claimless agent actor's fresh start is refused
-    # (caller-start-refused), which is not what this test is about.
     env["VENUE_LEASE_ACTOR"] = "test"
     assert run_lease(env, "acquire", "--shape", "cpu-highram")["action"] == "created"
 
@@ -249,8 +241,7 @@ def test_demand_out_of_scope_carries_neither_stamp(tmp_path):
 def test_envelope_ledger_and_state_block(tmp_path):
     """The envelope end to end on the fake CLI: a grant records its
     scope, a demand-started burst is attributed in state and in the
-    ledger, its start/release ride the reaper spool as envelope
-    kinds, and ungrant closes the ledger with grant-ended."""
+    """
     env = lease_env(tmp_path)
     env["VENUE_RUNNER_AUTO_ACQUIRE"] = "1"
     granted = run_lease(env, "grant", "--hours", "4", "--burst", "cpu-highram")

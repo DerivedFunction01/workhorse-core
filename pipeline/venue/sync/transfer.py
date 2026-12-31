@@ -1,32 +1,13 @@
 #!/usr/bin/env python3
 """Chunked file transfer over the colab CLI's file channel.
-
 Measured constraints (live):
 - `colab upload` lands files at the VM root unless the remote path is
-  absolute — always use /content-absolute remote paths.
-- Single-file uploads succeed at 50 MB and fail immediately at 75 MB
-  (SSLEOFError from the runtime proxy, proxy-independent): the contents
-  API has a size ceiling between those values. Transfers chunk at 32 MB
-  and reassemble on the far side; integrity is by SHA-256 end to end.
-- Tunnel throughput is ~1.6 MB/s each way.
-
-Reliability: the P2 1 GB upload died at part 12 of 32 on a
-contents-API drop and the whole transfer was lost. Parts are now
-retried individually (PART_ATTEMPTS attempts, linear backoff) and both
-directions resume: before moving a part, the far side's copy is
-verified by per-part SHA-256 and skipped when it already matches, so
-re-running a failed transfer moves only the missing or corrupt parts.
-The end-to-end SHA-256 still gates the assembled file.
-
-bin/colab-xfer is the verb over this library: it drives the two
-functions with a progress callback and keeps a pollable transfer
-record per move.
+absolute — always use /content-absolute remote paths.
 """
 
 # Portability exceptions (gate component directives):
 # portability-exception: ~/.local/bin/colab — the removed per-user CLI shim location, named in the resolution note to forbid it
 # portability-exception: f:\ — scanner artifact in the embedded remote-program payload text below (an `as f:` binding colon followed by a string-escape backslash), not a path
-# portability-exception: d:\ — scanner artifact in the embedded remote-program payload text below (an `if d:` binding colon followed by a string-escape backslash), not a path
 
 import hashlib
 import importlib.util as _ilu
@@ -44,15 +25,6 @@ PART_BACKOFF_S = 5
 # The chunked upload's wall budget: one deadline spanning
 # every attempt of every phase and the whole-transfer
 # retry. The per-call subprocess bounds (3600 s on a part
-# upload) stay as backstops for a single call, but left to
-# themselves they multiply silently — 3 attempts × the
-# whole-transfer retry priced a one-part file at ~7 hours
-# of silent burn inside a launch window whose record
-# showed nothing (the upload wedge). The
-# budget is what the retry loops consult between
-# attempts: a healthy file crosses in well under a minute
-# even with slow execs, so 1200 s prices twenty healthy
-# transfers end to end before a stalling channel is named.
 UPLOAD_BUDGET_S = 1200
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
@@ -66,11 +38,6 @@ REPO = _paths.REPO_RESOLVED
 # The CLI funnel — resolution ($COLAB_BIN, else the uv tool venv,
 # else PATH; never the removed per-user shim), the NO_PROXY environment,
 # and the guarded invocation — is sync/cli.py's, the one
-# implementation every consumer loads (consolidation Lane B
-# step 5; this module used to carry its own unguarded copies).
-# The names stay bound on this module because its callers and
-# tests address them here — and because this module's internals
-# call the bare name, so a test's fake binds exactly here.
 _cli_spec = _ilu.spec_from_file_location("cli", Path(__file__).resolve().parent / "cli.py")
 cli = _ilu.module_from_spec(_cli_spec)
 _cli_spec.loader.exec_module(cli)
@@ -91,15 +58,7 @@ def _session_stall_detail(session: str) -> dict:
     """The launch-health journal's reading for one session:
     {"degraded": bool, "fails_since_ok": int} under the
     lease health module's rule (degraded when the most
-    recent outcome in the trailing window is a failure, or
-    a failure cluster stands since the last success). The
-    journal is evidence, not state: a missing or unreadable
-    journal reads as not degraded with no failures.
-    Mirrored here rather than imported — the transfer
-    layer sits below the lease package. The detail form is
-    the launch window's stall gate's read (sync/runner/
-    upload_window.py): the cluster count is what separates
-    a refusal from a wait."""
+    """
     import json as _json
     from datetime import datetime, timedelta, timezone
 
@@ -143,7 +102,7 @@ def _session_degraded(session: str) -> bool:
     """Whether the launch-health journal marks this session
     degraded right now (the rule in _session_stall_detail,
     whose detail form the launch window's stall gate
-    reads)."""
+    """
     return _session_stall_detail(session)["degraded"]
 
 
@@ -163,7 +122,6 @@ def _exec_file(session: str, code: str, timeout: int = 600) -> subprocess.Comple
     # Unique staging name per call: a fixed name made concurrent
     # transfers clobber each other's scripts (and made the fake
     # CLI serve the first script staged under that name for every
-    # later call — the chunked-upload proof failure).
     f = REPO / "var" / f"transfer-exec-{os.getpid()}-{time.time_ns()}.py"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(code)
@@ -180,11 +138,7 @@ def _attempt_timeout(deadline: float | None, cap: int) -> int:
     """One attempt's subprocess bound under a wall budget: the
     standing cap, or the budget's remaining seconds when a
     deadline stands. An attempt that cannot finish inside the
-    budget is a stall by the caller's own pricing; letting it
-    run to the cap anyway is how a 600 s budget read 1559 s
-    elapsed before its verdict fired (the f002 specimen: one
-    wedged part attempt at the 3600 s backstop, the deadline
-    consulted only after it returned)."""
+    """
     if deadline is None:
         return cap
     return max(1, min(cap, int(deadline - time.monotonic())))
@@ -194,10 +148,7 @@ def _channel_answers(session: str) -> bool:
     """A bounded exec ping: True only when the session's exec
     channel answers. The wedge probe between a timed-out
     attempt and its retry — a channel that cannot answer a
-    ping will not carry a 32 MB part, and the retry is not
-    spent proving it. The ping rides the exec seam's own
-    bound (its timeout plus the seam's overhead allowance),
-    paid once per wedge in place of another full attempt."""
+    """
     try:
         r = _exec_file(session, "# transfer:ping\nprint('{}')\n", timeout=45)
     except Exception:
@@ -207,31 +158,8 @@ def _channel_answers(session: str) -> bool:
 
 def _attempt(fn, deadline: float | None = None, wedge_probe=None) -> tuple:
     """Run fn (returning a CompletedProcess) up to PART_ATTEMPTS times.
-
     A non-zero return code or a subprocess timeout counts as a failed
     attempt. Returns (process, attempts_used); process is None when
-    every attempt timed out.
-
-    When a deadline (a time.monotonic reading) is given, it
-    is consulted between attempts — never before the first:
-    a single attempt always runs (its per-call subprocess
-    bound is the backstop), but no retry starts past the
-    deadline and the backoff sleep is capped at the time
-    remaining, so attempts_used counts only attempts made.
-    The caller reads the deadline itself on the failure
-    path to name the stall (the upload budget's form:
-    UPLOAD_BUDGET_S). With no deadline the discipline is
-    exactly the standing one.
-
-    When wedge_probe is given, an attempt that died by
-    subprocess timeout — wedge evidence; a fast nonzero
-    return is channel-responsive by evidence and never
-    probes — is followed by the probe before any retry: a
-    dead probe raises _ChannelDead, so the retry is never
-    stacked on a channel that just proved dead, and a live
-    probe lets the standing retry proceed (a wedge that
-    clears on its own timescale is recovered by machinery,
-    not by timing luck).
     """
     proc = None
     for i in range(1, PART_ATTEMPTS + 1):
@@ -262,26 +190,7 @@ def _xfer_dir(digest: str, remote_name: str = "") -> str:
     """The per-transfer staging directory for one payload,
     derived from its whole-file SHA-256: .xfer-<digest[:12]>.
     Parts live under it, never flat beside the target — residue
-    from a completed transfer must be unable to poison a
-    consumer globbing the target's directory (xfer
-    .part-000 chunks beside a bundle were swallowed by a job's
-    part-* reassembly glob and doubled it). The derivation is
-    content-keyed so both directions and any re-run agree on
-    the directory, which keeps resume working.
-
-    When the target carries a directory (a per-run target —
-    the runner's Step 5 form), the staging directory sits
-    inside that directory, not at the session root: a
-    root-level content-keyed directory is one slot per
-    payload for the whole session, and a packet family that
-    stages the identical payload for several runs (the
-    segfin base/packet/check jobs and their one tree tar)
-    shared it — the first run to finish deleted the whole
-    directory under its siblings' in-flight parts, and a
-    sibling's reassemble could complete out of parts another
-    transfer staged. Inside the target's own directory the
-    staging is as per-run as the target itself; a bare
-    target (the colab-xfer contract) keeps the root form."""
+    """
     parent = os.path.dirname(remote_name)
     return f"{parent}/.xfer-{digest[:12]}" if parent else f".xfer-{digest[:12]}"
 
@@ -290,9 +199,7 @@ def _cleanup_parts(session: str, target: str, staging_dir: str) -> None:
     """Remove a completed transfer's staging directory and any
     legacy flat parts for the same target. Best-effort: the
     transfer has already verified end to end when this runs,
-    and a cleanup failure must not fail it — the residue it
-    leaves is inert under the staging directory (a failed
-    transfer keeps its parts: they are its resume state)."""
+    """
     try:
         _exec_file(session, (
             "# transfer:cleanup\n"
@@ -312,26 +219,13 @@ def _cleanup_parts(session: str, target: str, staging_dir: str) -> None:
 
 def _remote_part_hashes(session: str, names: list, mkdir_dir: str = "") -> dict:
     """SHA-256 of each named part already in /content ({} on any failure).
-
     A failed probe is not fatal: the caller just uploads everything,
     and the end-to-end hash still gates the result. When
-    mkdir_dir is given, the script creates that staging
-    directory first — uploads into a directory that does not
-    exist fail on the far side.
     """
     names_json = json.dumps(names)
     # The generated scripts address session files through BASE:
     # /content on a real VM (where the exec's cwd is /content),
     # the working dir under the fake CLI (whose session root is
-    # the cwd) — the same dual-world seam the runner and shell_job
-    # use. The upload/download commands keep their /content-
-    # absolute remote paths; that is the CLI's own contract.
-    # The probe is bounded tighter than the phase execs below
-    # and its timeout is caught: it is a resume optimization,
-    # and a stall here must read as "no resume information"
-    # (upload everything), never as twelve silent minutes in
-    # front of a transfer that has not started (xfer
-    # verify-phase stalls on a saturated kernel).
     try:
         r = _exec_file(session, (
             "# transfer:part-hashes\n"
@@ -344,9 +238,6 @@ def _remote_part_hashes(session: str, names: list, mkdir_dir: str = "") -> dict:
             # A part name can carry a directory (a target
             # inside a per-run directory — the runner's
             # Step 5 form): its staging parent must exist
-            # before the part uploads, or they fail on the
-            # far side exactly as a top-level upload into a
-            # missing directory does.
             "for name in NAMES:\n"
             "    d = os.path.dirname(name)\n"
             "    if d:\n"
@@ -374,68 +265,15 @@ def _stall_result(started: float, budget_s: float, phase: str) -> dict:
     """The chunked upload's channel-stall verdict: the wall
     budget is spent, the phase that was burning it is named,
     and the elapsed wall rides along — the caller (a launch
-    window) fails fast on this result instead of stacking
-    more retries against a stalling channel."""
+    """
     return {"ok": False, "stage": f"channel stall ({phase})", "channel_stall": True,
             "elapsed_s": round(time.monotonic() - started, 1), "budget_s": budget_s}
 
 
 def chunked_upload(session: str, local: Path, remote_name: str, progress=None, staging_token: str | None = None, budget_s: float | None = None) -> dict:
     """Upload local to /content/<remote_name> in 32 MB parts; verify hash.
-
     Parts already on the VM with a matching SHA-256 are skipped
     (resume); each remaining part is retried up to PART_ATTEMPTS times.
-    When progress is given it is called with {"parts", "parts_done",
-    "resumed_parts", "moved_parts"} once the part count is known and
-    again after every part lands or is skipped — the transfer
-    record bin/colab-xfer keeps is written from these calls.
-
-    The local part files live under a per-transfer staging
-    token (var/chunks/<token>/): parts named by remote_name
-    alone were one flat slot per name, and two concurrent
-    transfers of different files under one remote name
-    overwrote each other's parts between split and upload —
-    the bytes that landed were the other transfer's, caught
-    only by the end-to-end hash as a failed run
-    (the B3-S3b tree-tar specimen). The token defaults to a
-    per-process unique value; a caller that knows its run
-    passes it (the runner passes the run id). The remote
-    staging dir is content-addressed by the file's hash
-    within the target's directory (_xfer_dir): identical
-    bytes headed for the same target share it safely, and
-    two runs' copies of one payload — different targets —
-    never meet there. Local parts are scratch (resume is
-    remote-side) and are removed when the transfer closes.
-
-    Part-0 retry (launch-path plan, Step 5): a pass that
-    fails at part 0 with zero parts landed — the
-    specimen-union-gate T161748Z specimen, 3 attempts,
-    0 parts, nothing resumed — retries the whole transfer
-    once inside this call. Nothing exists on the far side
-    to poison, and the failure's class is a saturated
-    channel at the transfer's first burst, which a fresh
-    pass (probe included) re-tests honestly; the retry's
-    result carries "whole_transfer_retry": True. A failure
-    at any later part — or at part 0 with parts already
-    landed — keeps the per-part resume exactly as it was:
-    the pass's own result stands and a re-run moves only
-    the missing parts.
-
-    One wall budget spans the whole call — every phase's
-    attempts and the whole-transfer retry alike (budget_s,
-    default UPLOAD_BUDGET_S). The retry loops
-    consult the deadline between attempts; on exhaustion
-    the result is the channel-stall verdict (_stall_result)
-    naming the phase that died, and a stall never earns
-    the whole-transfer retry — re-testing a channel the
-    budget just convicted is the burn being cured. Each
-    attempt's own subprocess bound is the budget's
-    remaining seconds (_attempt_timeout), so no single
-    wedged attempt can overrun the budget to its 3600 s
-    backstop; and a timed-out attempt's retry is preceded
-    by a bounded channel ping (_channel_answers) — a dead
-    channel names the stall at once instead of stacking
-    another attempt on it.
     """
     budget = UPLOAD_BUDGET_S if budget_s is None else budget_s
     started = time.monotonic()
@@ -477,11 +315,6 @@ def _chunked_upload_pass(session: str, local: Path, remote_name: str, progress=N
     # The part-hash probe is resume detection only — an
     # optimization. On a session the launch journal already
     # reads degraded, the probe contends with the part uploads
-    # for the same worst channel and its bounded stall is paid
-    # serially before any byte moves (the file-cap
-    # specimen: the verify leg timed out twice against
-    # byte-identical parts). Skip it there; every part uploads
-    # and the end-to-end hash still verifies.
     probe_skipped = _session_degraded(session)
     remote_hashes = {} if probe_skipped else _remote_part_hashes(session, [m["name"] for m in metas], mkdir_dir=staging_dir)
     resumed = uploaded = retried = 0
@@ -512,9 +345,6 @@ def _chunked_upload_pass(session: str, local: Path, remote_name: str, progress=N
     # The verify phase (reassemble + end-to-end hash) rides the
     # same attempt discipline as the parts: it is idempotent,
     # and until it did, a stall here was one silent 720 s bound
-    # ending in an uncaught timeout or a stage-less failure —
-    # the caller could not tell a wedged verify from a slow
-    # transfer.
     try:
         r, _used = _attempt(lambda: _exec_file(session, (
             "# transfer:reassemble\n"
@@ -524,7 +354,6 @@ def _chunked_upload_pass(session: str, local: Path, remote_name: str, progress=N
         # A target inside a directory (the per-run form)
         # needs its parent created before the write, like
         # the part staging above; a bare name's dirname is
-        # empty and the makedirs is a no-op.
         f"os.makedirs(os.path.join(BASE, {json.dumps(os.path.dirname(remote_name))}), exist_ok=True)\n"
         f"out = open(os.path.join(BASE, '{remote_name}'), 'wb')\n"
         "h = hashlib.sha256()\n"
@@ -566,14 +395,8 @@ def _chunked_upload_pass(session: str, local: Path, remote_name: str, progress=N
 
 def chunked_download(session: str, remote_name: str, dest: Path, progress=None) -> dict:
     """Download /content/<remote_name> in 32 MB parts; verify hash locally.
-
     The remote split reports a SHA-256 per part and for the whole file.
     A local part copy whose hash already matches is skipped (resume);
-    each remaining part is retried up to PART_ATTEMPTS times, and a
-    downloaded part whose hash mismatches counts as a failed attempt.
-    When progress is given it is called with {"parts", "parts_done",
-    "resumed_parts", "moved_parts"} once the remote split reports and
-    again after every part lands or is skipped.
     """
     # The split rides the attempt discipline too (idempotent:
     # it rewrites the same part files): a stall names its phase
@@ -594,8 +417,6 @@ def chunked_download(session: str, remote_name: str, dest: Path, progress=None) 
         # The split's staging follows the remote file's
         # directory, the upload side's derivation (_xfer_dir):
         # a per-run remote (a run's out dir) stages its parts
-        # inside that directory, never in the session-root
-        # slot every run moving the same payload would share.
         "_parent = os.path.dirname(REMOTE)\n"
         "DIR = (_parent + '/.xfer-' + digest[:12]) if _parent else ('.xfer-' + digest[:12])\n"
         "os.makedirs(os.path.join(BASE, DIR), exist_ok=True)\n"
@@ -635,16 +456,6 @@ def chunked_download(session: str, remote_name: str, dest: Path, progress=None) 
         # The local part file keeps the part's source-relative
         # path (its remote path minus the split's staging
         # directory), not the bare part basename: a flat slot
-        # per basename made two concurrent downloads of
-        # different files whose parts share a basename — every
-        # run's outputs carry the same names — stage onto the
-        # same local files, the shape the upload side's local
-        # staging was cured of by its per-transfer token. Keyed by the source path, a re-run of
-        # the same download still finds its parts (resume),
-        # and another source's parts never share the file. A
-        # part name outside the staging directory (a split
-        # staged by an older form) falls back to the basename,
-        # the layout before this cure.
         rel = name[len(staging_prefix):] if staging_prefix and name.startswith(staging_prefix) else Path(name).name
         tmp = REPO / "var" / "chunks" / rel
         tmp.parent.mkdir(parents=True, exist_ok=True)
@@ -683,7 +494,6 @@ def chunked_download(session: str, remote_name: str, dest: Path, progress=None) 
         # Verified end to end: remove the split's staging
         # directory (and any legacy flat residue for this
         # target). A failed assembly keeps its remote parts —
-        # they are the resume state for the next attempt.
         _cleanup_parts(session, remote_name, info.get("dir") or _xfer_dir(info["sha256"], remote_name))
     return {"ok": ok, "bytes": dest.stat().st_size,
             "sha256": h.hexdigest(), "remote_sha256": info["sha256"],

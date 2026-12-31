@@ -3,10 +3,6 @@
 attach, birth, surrogate, and resume leaves consume,
 assembled from the entry module's globals at call time.
 Leafed out of bin/venue-run along the seam-builder seam;
-each function takes the entry's globals dict, so a
-patched global in the entry is the binding the leaf
-receives — the entry keeps one-line wrappers under its
-own names (_attach_seams, _birth_seams, and the rest).
 """
 
 import os

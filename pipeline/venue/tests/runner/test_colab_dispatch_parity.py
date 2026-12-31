@@ -1,47 +1,6 @@
 """Batch B2: the Colab dispatch's parity ports (venue
 parity census rows 1.19, 2.6, 2.8, 2.14).
-
 Four local-leg features the Colab leg lacked:
-
-- Saturation disposition (1.19): the local entry refuses
-  a dispatch to a saturated venue at dispatch time. The
-  Colab front end read the fleet's state file and a pin's
-  in its preflight leg, but the acquire may adopt or
-  create a session neither names — the port reads the
-  ACQUIRED session's own state file after the acquire,
-  before the launch window. The held-state plan (step 1)
-  converts both Colab seams from the refusal to the held
-  park: a saturating reading at the pre-birth seam births
-  the record held, and at the post-acquire seam the run
-  un-registers, the acquired session is named the hold's
-  target, and the record's session field clears. A stale
-  or absent file holds nothing. The local entry keeps
-  the refusal until the plan's step 6.
-- The venue stamp (2.6): the Colab birth constructed its
-  record with no venue and leaned on records._prepare's
-  setdefault — the default that stamped this package's
-  identity onto a daemonize claim built for the local
-  venue (peel4). The birth literal now stamps "colab"
-  explicitly, as the local birth stamps "local".
-- The uploads stamp (2.14): local births stamp
-  rec["uploads"] (the shipped basenames); the Colab
-  upload window stamped none. The window now accounts
-  every file it ships, in shipped order, and the launch
-  save stamps the list.
-- GATE_WORKERS (2.8, env half): the share was recorded
-  on the Colab record but never reached the run
-  environment — the dispatch's own comment named the
-  missing env seam. The spawn now carries GATE_WORKERS
-  from the record's share when the venue-state surface
-  sized it (basis "state"), the local launch's condition
-  and value.
-
-The dispatch pins drive dispatch.launch against a stub
-foundation with the real records / claims / manifest /
-venue_actuate leaves and a stubbed acquire + execute;
-the execute pins drive execute.execute with stubbed
-launch / reader / pull leaves and a fake colab that
-captures the launcher file it is handed.
 """
 
 import importlib.util
@@ -79,7 +38,7 @@ def _epoch(value):
 class StubLease:
     """The lease seams dispatch consults on the plain
     launch path: shape / caller resolution, the config's
-    lease switch, the shape catalog, and the job touch."""
+    """
 
     def default_shape(self, repo):
         return "cpu-highram"
@@ -115,7 +74,7 @@ class StubLease:
 def _json_object_from_output(text):
     """The foundation's JSON-object read in miniature:
     the last line of the output that opens an object,
-    parsed; no such line is a ValueError."""
+    """
     for line in reversed((text or "").splitlines()):
         line = line.strip()
         if line.startswith("{"):
@@ -126,13 +85,9 @@ def _json_object_from_output(text):
 def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     """dispatch + its real records / claims / entry /
     manifest / venue_actuate leaves under a stub package:
-    the foundation rooted at the tmp repo, inert stubs for
-    the sibling leaves the plain path hands off to
-    (execute, launch setup, pull normalize, replace's
-    acquire)."""
+    """
     # Evict first: leaves a prior load pulled in implicitly
     # (held, placement, routecheck) cache across loads and
-    # would keep the first test's stub bindings.
     evict_package("runner_b2_unit")
     package = types.ModuleType("runner_b2_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
@@ -159,8 +114,6 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     foundation.mirror = lambda op: None
     # The real foundation binds the real registry module
     # (foundation.repo_registry = _load.sync("repo_registry"));
-    # the stub binds the same module, loaded by path — a None
-    # here reads as an unreadable registry at the fire legs.
     foundation.repo_registry = load_module(
         "repo_registry_b2", REPO / "sync" / "repo_registry.py")
     sys.modules["runner_b2_unit.foundation"] = foundation
@@ -171,11 +124,6 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     def close_launch_failure(rec, error, leg):
         # The real helper's semantics over this harness's
         # real records leaf, resolved at call time (the
-        # stub registers before records loads): the record
-        # closes failed through mark_terminal and stamps
-        # its consumption in the same act — the dispatch's
-        # error return to its launching caller is the
-        # delivery.
         records = sys.modules["runner_b2_unit.records"]
         records.mark_terminal(rec, "failed", error=error)
         records.stamp_consumption(
@@ -198,8 +146,6 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
         sys.modules[f"runner_b2_unit.{leaf}"] = stub
     # The real leaves re-load and re-register on every call:
     # records and venue_actuate bind the stub foundation at
-    # import, so a copy left in sys.modules by an earlier
-    # load would read and write an earlier test's repo.
     for leaf in ("records", "manifest_shape", "venue_actuate", "entry_dispatch", "claims"):
         load_module(f"runner_b2_unit.{leaf}", REPO / "sync" / "runner" / f"{leaf}.py", register=True)
     return load_module("runner_b2_unit.dispatch", REPO / "sync" / "runner" / "dispatch.py", register=True)
@@ -260,8 +206,7 @@ def _launch(tmp_path, monkeypatch, execute_calls):
 def test_extra_positional_refuses_before_any_record(tmp_path, monkeypatch, capsys):
     """A session named positionally never pins: the old
     parse dropped the second positional and sampled
-    unpinned placement (T212313Z). The refusal names the
-    --session form; no record is born, nothing executes."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     rc = dispatch.launch([JOB, SESSION])
@@ -276,8 +221,7 @@ def test_extra_positional_refuses_before_any_record(tmp_path, monkeypatch, capsy
 def test_unrecognized_flag_refuses_instead_of_launching(tmp_path, monkeypatch, capsys):
     """An unrecognized flag fell into the positional list
     and the invocation launched anyway (T212618Z: a
-    --help invocation executed a launch). It refuses at
-    parse, named, with no record born."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     rc = dispatch.launch([JOB, "--help"])
@@ -291,8 +235,7 @@ def test_unrecognized_flag_refuses_instead_of_launching(tmp_path, monkeypatch, c
 def test_unresolvable_channel_refuses_before_any_record(tmp_path, monkeypatch, capsys):
     """The foreground channel face: a launcher whose
     funnel binary does not resolve died mid-upload with
-    its record already written (T212618Z). The launch
-    now refuses at parse on the pre-claim's own verdict."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
 
@@ -314,13 +257,7 @@ def test_unresolvable_channel_refuses_before_any_record(tmp_path, monkeypatch, c
 def test_saturated_acquired_session_parks_held_before_the_launch_window(tmp_path, monkeypatch, capsys):
     """The acquired session's own state file reads fresh
     saturated: the launch parks before execute — the run
-    un-registers from the acquired session (the lease's
-    jobs list emptied through finish_job), the record
-    stands held with that session named its target, and
-    its session field clears, claiming no tenancy. The
-    fleet file is absent throughout — the pre-birth leg
-    cannot be the holder; only the post-acquire leg
-    reads this file."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_state(tmp_path / "var", SESSION, _state("saturated", _fresh()))
@@ -349,10 +286,7 @@ def test_saturated_acquired_session_parks_held_before_the_launch_window(tmp_path
 def test_pinned_fire_holds_at_the_pre_birth_seam(tmp_path, monkeypatch, capsys):
     """A pinned fire whose pinned session's state file
     reads fresh saturated: the record is born held at
-    the pre-birth seam — no session bound, no acquire,
-    no launch — with the pin named the hold's target and
-    the placement block stamped at birth as for any
-    fresh fire."""
+    """
     pin = "b2-pin"
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
@@ -379,8 +313,7 @@ def test_pinned_fire_holds_at_the_pre_birth_seam(tmp_path, monkeypatch, capsys):
 def test_unpinned_fire_holds_on_the_fleet_face(tmp_path, monkeypatch, capsys):
     """An unpinned fire while the fleet's state file
     reads fresh saturated: the record is born held on
-    the fleet face — no target named, the placement
-    block in its machinery-chosen (p2c) form."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_state(tmp_path / "var", "colab", _state("saturated", _fresh(), venue="colab"))
@@ -402,8 +335,7 @@ def test_unpinned_fire_holds_on_the_fleet_face(tmp_path, monkeypatch, capsys):
 def test_stale_fleet_file_admits(tmp_path, monkeypatch):
     """A saturated fleet file two hours stale: the
     surface's stale word is no verdict — the fire
-    proceeds entire, the failure face of the admission
-    predicate at the pre-birth seam."""
+    """
     execute_calls = []
     dispatch, _repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_state(tmp_path / "var", "colab",
@@ -433,7 +365,7 @@ def test_healthy_acquired_session_state_launches(tmp_path, monkeypatch):
 def test_absent_or_stale_acquired_session_state_launches(tmp_path, monkeypatch):
     """No state file at all, and a saturated file two
     hours stale: the surface's silence and its stale word
-    are both no verdict — the launch proceeds."""
+    """
     execute_calls = []
     dispatch, _repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     assert dispatch.launch([JOB]) == 0
@@ -454,7 +386,7 @@ def test_absent_or_stale_acquired_session_state_launches(tmp_path, monkeypatch):
 def _plant_held_record(repo_root: Path, run_id: str, *, target=SESSION, state_key=SESSION):
     """A held record standing in the store, in the form
     step 1's park stamps: the hold block entire, no
-    session bound, no lease tenancy."""
+    """
     runs = repo_root / "results" / "runs"
     runs.mkdir(parents=True, exist_ok=True)
     hold = {"target": target, "face": "session" if target else "fleet",
@@ -482,9 +414,7 @@ def _plant_held_record(repo_root: Path, run_id: str, *, target=SESSION, state_ke
 def test_birth_constructs_the_record_with_its_venue(tmp_path, monkeypatch):
     """The claim seam is replaced with a capture, so the
     dict asserted is the birth construction itself —
-    before records._prepare could default anything onto
-    it. The key stands in the construction, stamped
-    explicitly, as the local birth stamps "local"."""
+    """
     execute_calls = []
     dispatch, _repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     captured = {}
@@ -504,8 +434,7 @@ def test_birth_constructs_the_record_with_its_venue(tmp_path, monkeypatch):
 class FakeColab:
     """The launch exec's fake: captures the launcher file
     it is handed, answers the seed apply for a seed file,
-    and prints the launched form (with a root pid) for the
-    launch file."""
+    """
 
     def __init__(self):
         self.launcher_texts = []
@@ -599,10 +528,7 @@ def _execute_ctx(tmp_path, share, seed_ctx=None):
 def test_launch_stamps_uploads_and_carries_gate_workers(tmp_path, capsys):
     """One confirmed detached launch: the record's uploads
     are the window's shipped basenames in shipped order
-    (script, then the manifest upload), the share stamp
-    still lands on the record, and the launcher the exec
-    is handed carries GATE_WORKERS with the share's value
-    in the spawn's environment."""
+    """
     colab = FakeColab()
     repo_root, ctx, _rec = _execute_ctx(
         tmp_path, {"workers": 3, "basis": "state", "free_fraction": 0.75})
@@ -620,8 +546,7 @@ def test_launch_stamps_uploads_and_carries_gate_workers(tmp_path, capsys):
 def test_no_gate_workers_when_the_surface_did_not_size_the_share(tmp_path, capsys):
     """A share recorded without a state sizing (basis
     "no-state") stamps nothing into the environment —
-    the launcher keeps its unadorned form — while the
-    uploads stamp still lands."""
+    """
     colab = FakeColab()
     repo_root, ctx, _rec = _execute_ctx(
         tmp_path, {"workers": None, "basis": "no-state", "free_fraction": None})
@@ -636,8 +561,7 @@ def test_no_gate_workers_when_the_surface_did_not_size_the_share(tmp_path, capsy
 def test_seed_window_uploads_extend_the_stamp(tmp_path, capsys):
     """A seeded launch's stamp carries the seed window's
     files after the script and the manifest upload, in
-    shipped order: the bundle, its manifest, the apply
-    script, and the argv module."""
+    """
     colab = FakeColab()
     seed_ctx = {"bundle_path": tmp_path / "bundle.tar",
                 "manifest": {"tree": "tree123"}, "dest": "dest", "clone_url": "unused"}

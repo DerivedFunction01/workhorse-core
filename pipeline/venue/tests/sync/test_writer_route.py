@@ -1,23 +1,6 @@
 """The funnel writer route (sync/writer_route.py): the one
 home for the sync package's non-lease writes.
-
 The defect class: the funnel (sync/cli.py) and the liveness
-entries (sync/liveness_entry.py) each carried a private copy
-of the writer seam that called the platform writer
-IN-PROCESS — the denied class under the write-denial flap,
-whose waves deny Python open('w') and fsync in short-lived
-processes. A restore denied in the same wave that truncated
-the credential it was healing left the fleet blind. The cure
-pinned here: the route performs through the /ops service
-first (the shared writer, server-side), falls back to the
-local staged protocol under bounded denial retry only on a
-transport failure, and treats every well-formed server
-answer — above all a refusal — as final.
-
-The client and writer seams are doubled, in the lease-unit
-suite's manner: the client's WriterError is a distinct
-class from the route's, as the client's loaded writer
-module is a distinct instance in production.
 """
 
 import errno
@@ -82,7 +65,7 @@ def _unreachable(caller, path, data, mode):
 def _denial_error():
     """A denial as the platform writer surfaces it: its
     io_error WriterError raised `from` the denied OSError,
-    so the errno rides the cause chain."""
+    """
     try:
         raise OSError(errno.EPERM, "Operation not permitted")
     except OSError as exc:

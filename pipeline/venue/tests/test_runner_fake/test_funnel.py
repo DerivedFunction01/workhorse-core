@@ -1,7 +1,7 @@
 """Funnel hardening against the fake colab CLI:
 the session pin, launch confirmation and launch-lost closure,
 launch-health journaling, and the sweep's stale-running and
-stale-starting rules."""
+"""
 
 import json
 import os
@@ -19,7 +19,7 @@ from runner_harness import FAKE, _fire_smoke, _write_run_record, run_bin, run_ve
 def _slow_probe_wrapper(tmp_path):
     """A COLAB_BIN wrapper that stalls every upload verify-probe
     exec past the (test-shrunk) probe timeout and delegates
-    everything else to the real fake."""
+    """
     wrapper = tmp_path / "slow_probe_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"
@@ -36,10 +36,7 @@ def _slow_probe_wrapper(tmp_path):
 def test_probe_timeout_fails_the_run_instead_of_stranding_it(tmp_path):
     """The consol defect: the verify-probe exec
     timed out at 300 s and the uncaught TimeoutExpired killed
-    the launcher, leaving the record at "starting" — five
-    launches in a row. A probe timeout is now an upload failure:
-    the run closes failed with the reason on the record, and the
-    failure is journaled as launch-channel health."""
+    """
     env = runner_env(tmp_path)
     env.update(COLAB_BIN=str(_slow_probe_wrapper(tmp_path)), FAKE_COLAB_REAL=str(FAKE), VENUE_RUN_PROBE_TIMEOUT_S="2")
     r = subprocess.run([sys.executable, str(run_bin(env)), "smoke"], capture_output=True, text=True, env=env, timeout=300)
@@ -57,7 +54,7 @@ def test_probe_timeout_fails_the_run_instead_of_stranding_it(tmp_path):
 def _noop_launch_wrapper(tmp_path):
     """A COLAB_BIN wrapper whose launch exec reports success
     without planting anything — the daemon-side launch loss
-    (kernel saturation ate the exec) as a fixture."""
+    """
     wrapper = tmp_path / "noop_launch_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"
@@ -75,15 +72,10 @@ def _noop_launch_wrapper(tmp_path):
 def test_launch_that_never_lands_closes_launch_lost(tmp_path):
     """The launch exec's result used to be ignored and the
     record advanced to polling unconditionally, so a launch the
-    venue never received read as a running job forever. The
-    confirmation read now decides: no footprint, terminal
-    failed with launch_lost set."""
+    """
     env = runner_env(tmp_path)
     # The absence grace shrinks so the verdict is bounded even
     # if the confirmation pass races a foreign payload's pids
-    # (the fake reader's pgrep is box-global under xdist; the
-    # in-VM reader it models is session-local). Either path —
-    # confirmation or grace — closes the same launch-lost.
     env.update(COLAB_BIN=str(_noop_launch_wrapper(tmp_path)), FAKE_COLAB_REAL=str(FAKE), VENUE_RUN_ABSENCE_GRACE_S="5")
     r = subprocess.run([sys.executable, str(run_bin(env)), "smoke"], capture_output=True, text=True, env=env, timeout=300)
     assert r.returncode == 1, r.stdout + r.stderr
@@ -99,22 +91,7 @@ def test_launch_that_never_lands_closes_launch_lost(tmp_path):
 def test_poll_closes_a_never_landed_run_as_launch_lost(tmp_path, monkeypatch, capsys):
     """The featall shape at reconcile time: run.py planted, its
     out dir and process never created, the record reading
-    "running"/"polling" for hours. A poll whose reader finds
-    total absence past the launch grace closes the record as
-    launch-lost instead of reporting still-running forever.
-
-    The determinism cure: the poll now drives
-    in-process against the fake venue. The subprocess form
-    fired a whole smoke run just to stand over a live session,
-    then polled through the fake CLI — a live-process pipeline
-    whose reader read the host's process table, so the verdict
-    moved under box contention. Here the venue is the funnel
-    seam faked: its reader payload executes for real in the
-    sandbox and finds the same total absence (no out dir, no
-    checkpoint, no stamp), with the venue's own process table
-    answering its pgrep — no host processes, and no clock in
-    the verdict: the record's launch stamp is from 2000, past
-    the grace at any hour of any day."""
+    """
     env, venue, runner = runner_inprocess(tmp_path, monkeypatch)
     runs = runs_dir(env)
     runs.mkdir(parents=True, exist_ok=True)
@@ -138,9 +115,7 @@ def test_poll_closes_a_never_landed_run_as_launch_lost(tmp_path, monkeypatch, ca
 def test_sweep_closes_stale_running_but_spares_registrations_and_fresh_evidence(tmp_path):
     """The sweep's stale-running rule closes records whose
     launcher died mid-launch, discriminated by the launch
-    stamps: a registration-style record (no remote_out — the
-    co-tenancy evidence class) and a launched record with
-    fresh reconcile evidence are both left exactly as found."""
+    """
     env = runner_env(tmp_path)
     runs = runs_dir(env)
     runs.mkdir(parents=True, exist_ok=True)
@@ -169,7 +144,7 @@ def test_sweep_closes_stale_running_but_spares_registrations_and_fresh_evidence(
 def test_session_pin_adopts_the_named_lease_and_refuses_an_unknown_one(tmp_path):
     """--session pins the run to the named lease: the pinned
     run lands on it with the pin stamped; an unknown name fails
-    pin-unavailable and adopts nothing."""
+    """
     env = runner_env(tmp_path)
     first = _fire_smoke(env)
     session = json.loads((runs_dir(env) / f"{first['run_id']}.json").read_text())["session"]
@@ -196,12 +171,7 @@ def _write_starting_record(runs, run_id, session, started_at):
 def test_sweep_closes_a_stale_starting_record_and_spares_a_fresh_one(tmp_path):
     """The sweep's "starting" class: a pre-launch record whose
     freshest stamp (and file mtime — every pre-launch save
-    rewrites the file) is past the stale bound is a phantom
-    whose launcher died in the upload phase; it closes
-    launch-lost instead of reading as in-flight work forever
-    (six records sat in "starting" for
-    hours). A fresh "starting" record — a launch in progress —
-    is untouched."""
+    """
     env = runner_env(tmp_path)
     runs = runs_dir(env)
     runs.mkdir(parents=True, exist_ok=True)
@@ -220,7 +190,7 @@ def test_sweep_closes_a_stale_starting_record_and_spares_a_fresh_one(tmp_path):
 def test_sweep_orphans_a_starting_record_on_a_dead_session(tmp_path):
     """A "starting" record bound to a session that no longer
     exists shares the fate of its running/polling siblings:
-    orphaned by the same sweep, resumable by --resume."""
+    """
     env = runner_env(tmp_path)
     runs = runs_dir(env)
     runs.mkdir(parents=True, exist_ok=True)
@@ -241,10 +211,7 @@ def test_sweep_orphans_a_starting_record_on_a_dead_session(tmp_path):
 def test_launch_record_carries_its_final_phase(tmp_path):
     """Launch-phase stamps: a completed launch's
     record ends at launch_phase "launched" — the stamps exist
-    so a record stranded at "starting" by a killed launcher
-    names the phase it died in (uploading / launching), after
-    two plant launches stranded with no trace of how far the
-    launch got."""
+    """
     env = runner_env(tmp_path)
     out = _fire_smoke(env)
     rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())

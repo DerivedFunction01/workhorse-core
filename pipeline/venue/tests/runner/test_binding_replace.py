@@ -42,8 +42,7 @@ from module_loader import load_module  # noqa: E402
 class StubLease:
     """The lease seams acquire_session consults: acquire
     (scripted results, calls recorded), the pin's record
-    resolution, the tri-state session read, and the absence
-    stamp."""
+    """
 
     def __init__(self):
         self.acquire_calls = []
@@ -97,9 +96,7 @@ def _rec(pin="dead-name"):
 def test_replacement_on_a_recordless_binding():
     """The decprof form: the bound session was reaped and its
     record deleted on the confirmed-absent reading, so no
-    record exists for the name or its lineage — proven
-    absence. The resume re-places onto the pool's live
-    session, journals the move, and moves the record's pin."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(REFUSAL), dict(ADOPTED)]
     replace = load_replace(lease)
@@ -117,7 +114,7 @@ def test_replacement_on_a_recordless_binding():
 def test_replacement_on_a_confirmed_absent_reading():
     """The record still stands but its session reads absent
     with the absence stamped past the confirmation window —
-    the lease core's second proven form."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(REFUSAL), dict(ADOPTED)]
     lease.records = {"dead-name": {"session": "dead-name"}}
@@ -134,7 +131,7 @@ def test_replacement_on_a_confirmed_absent_reading():
 def test_unconfirmed_absence_refuses():
     """Absent from one live list, no stamp (or a young one):
     the flicker window, not a death — the refusal stands and
-    no second acquire is attempted."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(REFUSAL)]
     lease.records = {"dead-name": {"session": "dead-name"}}
@@ -150,7 +147,7 @@ def test_unconfirmed_absence_refuses():
 def test_live_but_unhealthy_pin_refuses():
     """A pin refused for a dead channel (the lineage is alive,
     its bind probe failed) is not absence: re-placing would
-    abandon a live binding on a channel verdict."""
+    """
     lease = StubLease()
     lease.acquire_results = [{"action": "pin-unavailable", "reason": "pin-lineage-unhealthy: bind probe failed"}]
     lease.records = {"dead-name": {"session": "dead-name"}}
@@ -166,8 +163,7 @@ def test_live_but_unhealthy_pin_refuses():
 def test_operator_pin_and_fresh_launch_are_never_replaced():
     """A pin named on this invocation is the caller's
     instruction even when its session is provably gone, and
-    a fresh launch has no recorded binding to cure: both
-    refusals stand after exactly one acquire."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(REFUSAL), dict(REFUSAL)]
     replace = load_replace(lease)
@@ -199,10 +195,7 @@ CREATION_REFUSAL = {"action": "caller-start-refused", "basis": "agent-creation-d
 def test_failover_on_a_creation_seam_refusal_recordless():
     """Leg (b), proven form one: the pinned target died
     inside the lease loop and was cleared there, so the
-    acquire fell through to creation and the gate refused
-    the caller. No lease record stands for the name — the
-    fresh fire fails over to the pool's live session, with
-    the journal standing and the record's pin moved."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(CREATION_REFUSAL), dict(ADOPTED)]
     replace = load_replace(lease)
@@ -220,10 +213,7 @@ def test_failover_on_a_creation_seam_refusal_recordless():
 def test_failover_on_a_creation_seam_refusal_confirmed_absent():
     """Leg (b), proven form two: the target's record still
     stands (another caller's lease, which the loop never
-    clears) but its session reads absent with the absence
-    stamped past the confirmation window. The resume's
-    acquire reaches the same creation refusal and fails
-    over on the confirmed-absent reading."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(CREATION_REFUSAL), dict(ADOPTED)]
     lease.records = {"dead-name": {"session": "dead-name"}}
@@ -241,8 +231,7 @@ def test_failover_on_a_creation_seam_refusal_confirmed_absent():
 def test_creation_seam_refusal_with_an_unreadable_target_stands():
     """The verification's bound: the target's record stands
     but its state reads unknown — an unreadable list
-    reconciles nothing, proves no death, and the creation
-    refusal stands after exactly one acquire, no journal."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(CREATION_REFUSAL)]
     lease.records = {"dead-name": {"session": "dead-name"}}
@@ -258,8 +247,7 @@ def test_creation_seam_refusal_with_an_unreadable_target_stands():
 def test_creation_seam_refusal_with_a_live_target_stands():
     """A live session under an expired lease is not a death:
     its record stands, its state reads alive, no absence
-    form proves, and the creation refusal stands — the
-    failover never swaps a session that exists."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(CREATION_REFUSAL)]
     lease.records = {"dead-name": {"session": "dead-name"}}
@@ -275,11 +263,7 @@ def test_creation_seam_refusal_with_a_live_target_stands():
 def test_a_fresh_fires_pin_unavailable_refusal_is_never_failed_over():
     """The decision point, pinned: a fresh fire's pin is the
     caller's own instruction through every seam that stands
-    at this base, so its pin-unavailable refusal stands even
-    when the target's absence is proven (here, recordless) —
-    exactly one acquire, no journal. The failover key on
-    this refusal awaits a machinery-chosen pin form the
-    runner can read as its own choice, not the caller's."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(REFUSAL)]
     replace = load_replace(lease)

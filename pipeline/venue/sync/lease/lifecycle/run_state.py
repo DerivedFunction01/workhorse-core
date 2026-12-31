@@ -3,12 +3,7 @@
 for the file cap): one tri-state read of a local run's
 container run dir, and the process-listing primitives
 the operator stop's tree selection stands on. The lease
-module re-exports read_run_state, so every standing caller
-(venue.read_run_state) reads through the same name.
-The reader's venue primitives — the run's target and
-the ssh argv — are the lease module's own, resolved
-at call time through the package, so the two modules
-never carry each other's import order."""
+"""
 
 import importlib
 import re
@@ -23,24 +18,7 @@ def read_run_state(repo: Path, rec: dict, target: dict | None = None) -> dict:
     """One tri-state read of a local run's container run dir
     (the remote account's runs/<run_id>, the dispatch's
     own layout):
-
-    - "exit": the exit file is present — exit_code, the
-      output tail, and finished_at from the exit file's own
-      mtime (the run's completion time, not the reader's).
-    - "running": the run dir is present with no exit file yet.
-    - "dead": the run dir is present with no exit file, and
-      root.pid stands naming a process that is not alive —
-      the launch wrapper is gone without writing the exit
-      file (an OOM kill, an external kill), so the run
-      cannot progress; the reading carries the pid. A
-      standing root.pid whose process lives, or no
-      root.pid at all (the launch window), reads "running".
-    - "absent": no run dir at all.
-    - "unknown": no target resolves, the run id is not
-      path-safe, or the read itself failed — a lost read is
-      never a verdict (the session_state rule).
-
-    A pure read: it never starts a transport."""
+    """
     run_id = rec.get("run_id")
     if not isinstance(run_id, str) or not _RUN_ID_SAFE.match(run_id):
         return {"reading": "unknown"}
@@ -141,11 +119,7 @@ def select_tree_pids(rows, run_dir: str, root_pid) -> list[int]:
     """The stop set from one /proc listing: rows of
     (pid, ppid, cwd). A process belongs to the run when
     its cwd is the run dir, when it is the record's root
-    pid, or when it descends from either — a detached
-    child may have moved its cwd out of the run dir, so
-    the cwd match alone under-collects. Pure: the listing
-    is data and the selection is this function alone, so
-    the set is testable without a venue."""
+    """
     children: dict[int, list[int]] = {}
     present = set()
     seeds = set()

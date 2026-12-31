@@ -178,9 +178,6 @@ def test_frozen_past_record_timeout_is_wedged():
 def test_never_launched_frozen_tree_is_pre_launch():
     # The bake-off shape: the record stands at starting
     # with no launch stamps, first seen long past the
-    # grace — the tree's frozen reading is the standing
-    # run directory's, and there is no job to wedge. The
-    # venue, holding no live tree at all, reads idle.
     prev = _sample([_job("run-a", 1000)], at=T_PREV)
     cur = _sample([_job("run-a", 1000)])
     state = classify(prev, cur, {"run-a": _rec(first_seen=SEEN_OLD, state="starting")})
@@ -194,9 +191,6 @@ def test_never_launched_frozen_tree_is_pre_launch():
 def test_never_launched_advancing_ticks_still_pre_launch():
     # Whatever the tree reads: ticks grew under the run
     # directory (the session's own housekeeping writes
-    # there), and the verdict is still the record's fact.
-    # The delta is reported as measured; the venue does
-    # not read advancing on a directory's accounting.
     prev = _sample([_job("run-a", 1000)], at=T_PREV)
     cur = _sample([_job("run-a", 1500)])
     state = classify(prev, cur, {"run-a": _rec(state="claiming")})
@@ -209,9 +203,6 @@ def test_never_launched_advancing_ticks_still_pre_launch():
 def test_pre_launch_beside_a_launched_wedged_job():
     # The mixed pair the specimen actually produced: the
     # never-launched corpse and a genuinely wedged
-    # launched job on one session. The venue wedges on
-    # the launched job alone; the corpse's verdict is its
-    # own and drives nothing.
     prev = _sample([_job("run-a", 1000), _job("run-b", 2000, pid=5151)], at=T_PREV)
     cur = _sample([_job("run-a", 1000), _job("run-b", 2000, pid=5151)])
     records = {
@@ -228,7 +219,6 @@ def test_pre_launch_beside_a_launched_wedged_job():
 def test_launched_frozen_past_grace_still_wedges():
     # The full-record shape of a launched run (state and
     # launch stamp both carried): frozen past grace, it
-    # wedges exactly as the enrichment-less record does.
     prev = _sample([_job("run-a", 1000)], at=T_PREV)
     cur = _sample([_job("run-a", 1000)])
     rec = _rec(first_seen=SEEN_OLD, state="running", launch_confirmed_at=SEEN_OLD)
@@ -251,9 +241,6 @@ def test_saturated_outranks_job_states():
 def test_saturation_floor_is_the_system_reserve():
     # Capacity 800: the ratio's line is 680, the reserve
     # floor is 800 - 128 = 672. A table at 675 reads
-    # saturated on the floor alone — program work is
-    # refused while the free remainder is inside the
-    # reserve, whatever the ratio's line says.
     prev = _sample([], at=T_PREV, pids_current=660, pids_declared=800)
     cur = _sample([], pids_current=675, pids_declared=800)
     state = classify(prev, cur, {})
@@ -299,7 +286,6 @@ def test_mixed_advancing_and_wedged():
 def test_first_sample_ever_no_deltas_no_wedged():
     # Even a job whose stamps are past grace and timeout
     # verdicts nothing on the first sample: no delta exists
-    # and a classification issues on two samples.
     cur = _sample([_job("run-a", 5000)])
     state = classify(None, cur, {"run-a": _rec(first_seen=SEEN_OLD, timeout_s=60)})
     (job,) = state["jobs"]
@@ -338,9 +324,6 @@ def test_sample_hz_overrides_default():
 def test_memory_faces_carry_through():
     # The sample's memory readings land on the faces as
     # read: the job's rss_bytes and the venue's cgroup
-    # current / max. They move no verdict — the pair
-    # verdicts exactly as the same ticks verdict without
-    # them (advancing here).
     prev = _sample(
         [_job("run-a", 1000, rss=200_000_000)],
         at=T_PREV,
@@ -363,10 +346,6 @@ def test_memory_faces_carry_through():
 def test_old_shape_sample_classifies_with_memory_absent():
     # The compatibility face: a sample in the pre-memory
     # shape — its job entries carry no rss_bytes key and
-    # the sample carries no memory keys at all (an
-    # old-shape store line, the record-projection leg's
-    # sample) — classifies entire, its memory faces None,
-    # never a crash, and its verdicts unmoved.
     bare_job = {
         "run_id": "run-a",
         "root_pid": 4242,
@@ -440,11 +419,6 @@ def _evidence_sample(jobs, at=T_NOW):
 def test_evidence_leg_frozen_pair_is_evidence_frozen_at_any_age():
     # The same frozen pair that verdicts wedged over
     # process ticks (test_frozen_past_grace_is_wedged)
-    # verdicts evidence-frozen on the projection leg: the
-    # record is old (first seen 1320 s before T_NOW) and
-    # the freeze composes no wedged verdict at any age.
-    # The face carries the evidence names and no process
-    # names — no cpu face, no tree face.
     prev = _evidence_sample([_evidence_job("run-a", 3540)], at=T_PREV)
     cur = _evidence_sample([_evidence_job("run-a", 3540)])
     state = classify(prev, cur, {"run-a": _rec(first_seen=SEEN_OLD)})
@@ -475,7 +449,7 @@ def test_evidence_leg_advancing_and_gone():
 def _process_job_on_projection(run_id, ticks, alive=True, hz=100, **extra):
     """A process face as the Colab process read lands it on
     a projection sample: the process names, at the job's
-    own hz, beside the leg's evidence faces."""
+    """
     job = {
         "run_id": run_id,
         "root_pid": 4242,
@@ -491,10 +465,6 @@ def _process_job_on_projection(run_id, ticks, alive=True, hz=100, **extra):
 def test_mixed_process_job_wedges_on_real_ticks():
     # The first honest Colab wedged: a projection sample
     # whose process-read job froze on real ticks past its
-    # grace verdicts wedged, in the process vocabulary,
-    # while its evidence sibling on the same sample
-    # verdicts evidence-frozen — each face keeping its own
-    # names, the state signal naming the mix.
     prev = _evidence_sample(
         [_process_job_on_projection("run-p", 5000), _evidence_job("run-e", 3540)],
         at=T_PREV,
@@ -529,10 +499,6 @@ def test_mixed_process_job_advancing_on_real_ticks():
 def test_mixed_face_change_breaks_the_delta():
     # A job whose face changed kind between samples has no
     # honest delta in either direction: evidence last pass
-    # and process now (a first read standing) verdicts
-    # stalled on its new face, never advancing on the
-    # difference between two quantities; process last pass
-    # and evidence now verdicts stalled likewise.
     prev = _evidence_sample([_evidence_job("run-p", 7200)], at=T_PREV)
     cur = _evidence_sample([_process_job_on_projection("run-p", 999999)])
     state = classify(prev, cur, {"run-p": _rec(first_seen=SEEN_OLD)})
@@ -550,8 +516,6 @@ def test_mixed_face_change_breaks_the_delta():
 def test_mixed_payload_face_carried_and_decides_nothing():
     # The payload's own progress stamp rides the face and
     # softens nothing: a tree frozen on real ticks past
-    # grace verdicts wedged with a payload stamp standing
-    # later than both samples.
     prev = _evidence_sample(
         [_process_job_on_projection("run-p", 5000)], at=T_PREV
     )

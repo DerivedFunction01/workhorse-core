@@ -13,8 +13,7 @@ def envelope_results_error(job) -> "str | None":
     """The envelope form's results verdict: the declaration's
     shape verdict, and a named refusal of any declaration
     itself — the grouped form's results leg is not built, so
-    a results declaration rides a solo fire, never an
-    envelope one whose record would carry no stamp."""
+    """
     err = results_error(job)
     if err is not None:
         return err
@@ -27,9 +26,7 @@ def envelope_payload_error(job) -> "str | None":
     """The envelope form's payload verdict, in the results
     verdict's form: the declaration's shape verdict, and a
     named refusal of any declaration itself — the grouped
-    form stages its members' legs through the staging seam,
-    where no clone drive stands, so a payload declaration
-    rides a solo fire, never an envelope one."""
+    """
     err = payload_error(job)
     if err is not None:
         return err

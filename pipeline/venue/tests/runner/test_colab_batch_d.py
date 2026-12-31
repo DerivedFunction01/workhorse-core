@@ -1,42 +1,6 @@
 """Batch D: the Colab entry's parity ports (venue parity
 census rows 1.8, 1.9, 1.10) plus the launch window's staged
 uploads.
-
-- Union dispatch (1.8): a Colab-tree union job validates
-  through the local form's own payload rule, stages the
-  generated constituents file (the payload plus the
-  dispatching checkout's clone source) into the launch
-  window's extra uploads, and stamps the constituents on
-  the record as a local birth does. The collision and
-  empty-origin refusals fire in the local shapes
-  (local_union's own texts).
-- Envelope (1.9): the shared composition
-  (envelope_dispatch) accepts Colab constituents and the
-  Colab launch leg (colab_envelope) births the one envelope
-  record — venue "colab", constituents in order, the
-  heartbeat declaration stamped — and hands the window a
-  wrapper payload that drives the constituents in order.
-  A mixed-venue envelope refuses in the composition's
-  existing shape.
-- Sealed jobs (1.10): a Colab-tree job standing in the
-  sealed register opens in memory at dispatch through the
-  shared leaf (local_seal.open_for_dispatch) and its opened
-  bytes ship through the window in place of the on-disk
-  script; the record stamps "sealed". A plaintext standing
-  beside the register refuses, as does a hash mismatch.
-
-The dispatch pins drive dispatch.launch against a stub
-foundation with the real records / claims / manifest /
-venue_actuate leaves and a stubbed acquire + execute (the
-Batch B fixture form); the execute pins drive
-execute.execute with stubbed launch / reader / pull leaves
-and capture what the window ships. The daemonize pins
-drive the pre-claim (claims.spawn_daemon, the standing
-fire form) over the same forms: it settles the union and
-sealed resolutions on the same evidence the attached
-pass does — the invocation's union tokens, the sealed
-register — while a plain manifest's pre-claim verdicts
-stay the canonical resolution's.
 """
 
 import importlib.util
@@ -75,7 +39,7 @@ def _epoch(value):
 class StubLease:
     """The lease seams the dispatch paths consult: shape /
     caller resolution, the config's lease switch, the shape
-    catalog, and the job touch."""
+    """
 
     def default_shape(self, repo):
         return "cpu-highram"
@@ -105,11 +69,7 @@ class StubLease:
 def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     """dispatch + its real records / claims / entry /
     manifest / venue_actuate leaves under a stub package
-    (the Batch B form). The execute stub also captures, at
-    call time, the staged payload of a grouped envelope:
-    the wrapper text and the extra uploads' bytes, which
-    the leg's staging cleanup removes after the window
-    returns."""
+    """
     package = types.ModuleType("runner_bd_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_bd_unit"] = package
@@ -130,9 +90,6 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     foundation.lease = StubLease()
     # The real env home (the venue root's env.py, loaded
     # the way the runner's own leaves load it): claims
-    # imports env from the foundation, and a stub
-    # without it rots every leaf that reads the
-    # environment through the foundation.
     _env_spec = importlib.util.spec_from_file_location(
         "pipeline_venue_env", REPO / "env.py")
     _env_mod = importlib.util.module_from_spec(_env_spec)
@@ -141,8 +98,6 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     foundation.mirror = lambda op: None
     # The real foundation binds the real registry module
     # (foundation.repo_registry = _load.sync("repo_registry"));
-    # the stub binds the same module, loaded by path — a None
-    # here reads as an unreadable registry at the fire legs.
     foundation.repo_registry = load_module(
         "repo_registry_bd", REPO / "sync" / "repo_registry.py")
     sys.modules["runner_bd_unit.foundation"] = foundation
@@ -165,11 +120,6 @@ def load_dispatch(repo_root: Path, execute_calls: list, session: str = SESSION):
     def close_launch_failure(rec, error, leg):
         # The real helper's semantics over this harness's
         # real records leaf, resolved at call time (the
-        # stub registers before records loads): the record
-        # closes failed through mark_terminal and stamps
-        # its consumption in the same act — the dispatch's
-        # error return to its launching caller is the
-        # delivery.
         records = sys.modules["runner_bd_unit.records"]
         records.mark_terminal(rec, "failed", error=error)
         records.stamp_consumption(
@@ -215,8 +165,6 @@ def _plant_job(repo_root: Path, name: str = JOB, manifest_over: dict | None = No
     manifest.update(manifest_over or {})
     # A None override removes the key: an envelope
     # constituent plants with no results declaration (the
-    # grouped form's results leg is not built — a results
-    # declaration rides a solo fire only).
     for key, value in (manifest_over or {}).items():
         if value is None:
             manifest.pop(key, None)
@@ -245,9 +193,7 @@ def _only_record(repo_root: Path) -> dict:
 def test_colab_union_stages_constituents_and_stamps_the_record(tmp_path, monkeypatch):
     """A union fire on a Colab-tree job: the constituents
     payload (constituents in order, the check paths, the
-    clone source) stages as the window's one extra upload
-    under its generated name, and the record carries the
-    constituents stamp a local birth carries."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_job(repo_root)
@@ -273,7 +219,7 @@ def test_colab_union_stages_constituents_and_stamps_the_record(tmp_path, monkeyp
 def test_colab_union_empty_origin_refuses_in_the_local_shape(tmp_path, monkeypatch, capsys):
     """The tmp repo is no git checkout: its origin reads
     empty and the staging refuses with the local form's
-    own text, before any record birth or launch."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_job(repo_root)
@@ -288,7 +234,7 @@ def test_colab_union_empty_origin_refuses_in_the_local_shape(tmp_path, monkeypat
 def test_colab_union_collision_refuses_in_the_local_shape(tmp_path, monkeypatch, capsys):
     """A manifest upload already claiming the generated
     file's basename refuses with local_union's collision
-    text, before any record birth."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_job(repo_root, manifest_over={"uploads": ["constituents.json"]},
@@ -306,7 +252,7 @@ def test_colab_union_collision_refuses_in_the_local_shape(tmp_path, monkeypatch,
 def test_colab_union_validation_and_resume_refusals(tmp_path, monkeypatch, capsys):
     """The payload rule and the resume rule refuse in the
     local shapes: fewer than two constituents, and a union
-    riding a resume."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_job(repo_root)
@@ -346,11 +292,7 @@ def _plant_envelope(repo_root: Path, spec: dict, job_b_over: dict | None = None)
 def test_colab_envelope_composes_births_and_drives_in_order(tmp_path, monkeypatch):
     """The grouped launch: one envelope record (venue
     "colab", constituents in declaration order with their
-    division stamps, the budget and the heartbeat
-    declaration), and one window whose payload is the
-    generated wrapper — the constituents' files staged
-    under their per-job subdirs, the wrapper driving them
-    in order."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_envelope(repo_root, ENVELOPE_SPEC)
@@ -387,8 +329,7 @@ def test_colab_envelope_composes_births_and_drives_in_order(tmp_path, monkeypatc
 def test_colab_envelope_mixed_venue_refuses(tmp_path, monkeypatch, capsys):
     """A constituent naming the local venue inside a Colab
     envelope refuses in the composition's shape — an
-    envelope is one launch on one venue — before any
-    record birth or launch."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_envelope(repo_root, ENVELOPE_SPEC, job_b_over={"venue": "local"})
@@ -437,9 +378,7 @@ def _plant_sealed(repo_root: Path, name: str = "sealed-job", plaintext: bool = F
 def test_sealed_colab_dispatch_ships_opened_bytes_and_stamps_sealed(tmp_path, monkeypatch):
     """The dispatch opens the register's blobs in memory
     (hash-checked): the window's ctx carries the opened
-    script bytes and the sealed upload's bytes, and the
-    record stamps "sealed" as a local birth does. No
-    plaintext stands in the job's tree."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     script_bytes = _plant_sealed(repo_root)
@@ -459,13 +398,7 @@ def test_sealed_colab_dispatch_ships_opened_bytes_and_stamps_sealed(tmp_path, mo
 def test_sealed_script_declared_as_upload_ships_its_opened_bytes(tmp_path, monkeypatch):
     """The raceproof shape: a sealed job
     whose manifest declares the script itself among its
-    uploads — the payload's run script invokes it from
-    the run's upload directory. The dispatch's exclusion
-    of the script name from the sealed upload bytes
-    yielded unconditionally and starved the upload leg
-    ("manifest upload missing locally: wrap.py" on a
-    correctly sealed job): the exclusion now holds only
-    where no declared upload names the script."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     sealed = _sealed_module()
@@ -495,7 +428,7 @@ def test_sealed_script_declared_as_upload_ships_its_opened_bytes(tmp_path, monke
 def test_sealed_colab_plaintext_standing_refuses(tmp_path, monkeypatch, capsys):
     """Plaintext standing beside the register is the gate
     defect state: the shared leaf's refusal fires at
-    dispatch, before any record birth or launch."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_sealed(repo_root, plaintext=True)
@@ -511,7 +444,7 @@ def test_sealed_colab_plaintext_standing_refuses(tmp_path, monkeypatch, capsys):
 def test_sealed_colab_corrupt_blob_refuses(tmp_path, monkeypatch, capsys):
     """A blob that no longer opens to the register's hash
     refuses at dispatch — the opened bytes are never
-    shipped on a failed check."""
+    """
     execute_calls = []
     dispatch, repo_root = _launch(tmp_path, monkeypatch, execute_calls)
     _plant_sealed(repo_root, corrupt=True)
@@ -598,10 +531,7 @@ def load_execute(repo_root: Path, uploads: list, subdir_calls: list):
 def test_execute_ships_extras_subdirs_and_sealed_bytes(tmp_path, capsys):
     """One detached launch window: the sealed script and
     upload ship their OPENED bytes (not the on-disk files),
-    the extra uploads ship under their dests with the
-    per-job subdir created first, the uploads stamp carries
-    every shipped name in order, the byte accounting sums
-    what shipped, and no staged plaintext stands after."""
+    """
     repo_root = tmp_path / "repo"
     (repo_root / "var").mkdir(parents=True)
     job_dir = tmp_path / "job"
@@ -687,7 +617,7 @@ def load_launch(tmp_path, colab):
 def test_ensure_run_subdirs_creates_every_subdir_in_one_exec(tmp_path, monkeypatch):
     """The grouped envelope's per-job dirs are created by
     the run dir's own discipline generalized: one exec,
-    every subdir in the one script, idempotent."""
+    """
     monkeypatch.setenv("VENUE_RUN_DIR_BACKOFF_S", "0")
     colab = _ScriptedColab([subprocess.CompletedProcess([], 0, '{"ok": true}\n', "")])
     launch = load_launch(tmp_path, colab)

@@ -1,17 +1,6 @@
 """Registration merge at save_record (sync/lease/core/records.py):
 the jobs list joins the pulse pair as a disk-merged field.
-
 The specimen (livec3): a run registered on a
-session at launch was erased from the lease record's jobs
-list by a later save from a writer whose load predated the
-registration, while the run's record stood polling and its
-tree stood alive — every projection consumer (the sampler
-face, the reap's idle test, the census) read the session
-without the job. The pins: a stale saver's unrelated save
-keeps a registration another writer appended; the saver's
-own appends and detaches stand; a registration whose
-backing record has gone terminal still prunes at the same
-save, so the merge never resurrects a settled job.
 """
 
 import importlib

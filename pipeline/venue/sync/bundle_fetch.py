@@ -1,26 +1,7 @@
 """Session-side bundle fetch with a prerequisite pre-flight.
-
 A gate wrap clones the on-session checkout and fetches a staged
 bundle for lineage. The fetch fails — and the gate dies before
 any verdict — when the clone lacks the bundle's prerequisite
-commit. That prerequisite is unobtainable session-side when it
-sits on unpushed local lineage, and obtainable from origin when
-the clone is merely stale. This module is the single seam for
-that step: it verifies the prerequisite is present, heals the
-stale-clone variant by fetching origin into the PRIVATE clone,
-and fails fast with a NAMED verdict (never a bare "bundle fetch
-failed") when the prerequisite is on no reachable remote.
-
-Stdlib only. It runs on the session, standalone — it must never
-import venue modules. The runner uploads it beside every job's
-wrap (main.py, on the wrap's own import marker); the wrap does
-`import bundle_fetch` and calls `fetch_bundle` in place of its
-bare `git fetch <bundle> <ref>`.
-
-The shared session checkout is never refreshed here: the
-substrate is shared state and a wrap must not move it under
-other lanes. The origin fetch lands in the wrap's private clone
-only.
 """
 
 import re
@@ -39,12 +20,8 @@ def _present(clone, sha):
 
 def _prerequisites(bundle_path):
     """The commits `git bundle verify` says the bundle requires.
-
     A root snapshot bundle requires none — the pre-flight is then
     vacuous and the fetch proceeds. On any verify failure the
-    empty list is returned and the caller falls back to the
-    declared base, so a verify quirk never blocks a fetch the
-    pre-flight cannot judge.
     """
     try:
         r = _run(["git", "bundle", "verify", str(bundle_path)], 120)
@@ -62,15 +39,8 @@ def _prerequisites(bundle_path):
 
 def fetch_bundle(clone, bundle_path, ref, base, origin_url, branch="main", log=None):
     """Fetch a bundle into a private clone, after its pre-flight.
-
     clone: the wrap's private clone path. bundle_path: the staged
     bundle. ref: the bundle ref to fetch. base: the declared delta
-    base (fallback prerequisite when verify names none).
-    origin_url: the repo's origin URL (from the resident checkout's
-    remote.origin.url); used only to heal a stale clone.
-    Returns (returncode, verdict) where verdict is a dict with at
-    least "verdict" in {"ok", "healed_via_origin",
-    "prereq_absent"}; on "prereq_absent" the fetch never ran.
     """
     log = log or (lambda msg: None)
     want = _prerequisites(bundle_path) or ([base] if base else [])

@@ -1,14 +1,6 @@
 """Runtime-identity unit tests with a stub colab callable.
-
 Pins the runtime-identity contract: a live
 lease's runtime identity (host endpoint + boot identity) is
-captured at first registration into a side-file stamp, the
-reap cycle's check baselines a stamp-less lease silently,
-an unreadable probe is unknown (never a verdict), and a
-confirmed replacement re-stamps — spooling a
-runtime-replaced event only when registered jobs or
-non-terminal run records name the session, so a recycle
-under live work surfaces instead of healing silently.
 """
 
 import importlib

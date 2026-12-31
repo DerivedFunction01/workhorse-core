@@ -1,19 +1,6 @@
 """Venue-state actuators (sync/runner/venue_actuate.py): the
 reap decisions, the process-table match, the saturation and
 share legs.
-
-Dummy-first, as the plan rules for the kill path: every pin
-runs over hand-built process tables and state dicts — no
-live venue, no SSH, no real process is ever signalled. The
-battery leads with the safety cases: a tree whose root is
-dead while descendants survive reparented to init (the
-root-pid read sees nothing; the run-dir name match is the
-only leg that finds them), a process naming another run's
-dir (never a subject), the caller's own chain (never a
-subject), and a reap that leaves a survivor (never a
-settle). The payload pins are textual: the command names
-its run and root, and its output parses back into the
-verdict the settle consumes.
 """
 
 import os
@@ -68,8 +55,6 @@ def _proc(ppid, pgid, cmdline="", cwd=""):
 def test_dead_root_reparented_descendants_match_by_run_dir_name():
     # The specimen shape: the root is gone, a shard and its
     # child survive reparented to init, outside the root's
-    # process group, still naming the run dir. The name and
-    # cwd legs are the only ones that can find them.
     procs = {
         1: _proc(0, 1, "/sbin/init"),
         900: _proc(1, 900, f"python shard.py --out {RUN_DIR}/part", "/root"),
@@ -109,7 +94,6 @@ def test_another_runs_process_is_never_a_subject():
 def test_self_chain_and_init_are_never_subjects():
     # The payload process and its ancestors: even standing
     # in the run dir (the checker exec's own cwd), the chain
-    # that runs the reap is excluded absolutely, as is pid 1.
     procs = {
         1: _proc(0, 1, f"/sbin/init --cwd {RUN_DIR}"),
         4242: _proc(1, 4242, f"bash {RUN_DIR}/run.sh", RUN_DIR),
@@ -124,7 +108,6 @@ def test_self_chain_and_init_are_never_subjects():
 def test_survivors_after_partial_kill_still_match_by_name_and_group():
     # Post-kill table: root gone, one group member and one
     # reparented name-match remain. The settle's verify reads
-    # them through the captured pgid and the name leg.
     procs = {
         1: _proc(0, 1, "/sbin/init"),
         4245: _proc(1, 4242, "surviving sibling", "/var"),
@@ -224,18 +207,12 @@ def test_wedged_job_decides_a_reap_with_its_samples_as_evidence():
     assert d["evidence"]["cpu_s"] == 120.0 and d["evidence"]["cpu_delta_s"] == 0.0
     # The licensing death evidence is stamped on the
     # decision: the settled record's `reaped` block
-    # carries which fresh face corroborated the kill.
     assert d["evidence"]["corroboration"] == "root-pid-dead"
 
 
 def test_evidence_face_job_licenses_no_wedged_decision():
     # A projection-leg face (the state marked "evidence",
     # its quantities under the evidence names) never
-    # selects the wedged leg — not even carrying the word
-    # itself, as a pre-cure state file would: a frozen
-    # evidence clock licenses nothing, and the job is not
-    # held as uncorroborated either (no wedged decision
-    # was proposed for the corroboration gate to withhold).
     job = {
         "run_id": "run-e",
         "caller": "lane-a",
@@ -273,7 +250,6 @@ def test_evidence_face_job_licenses_no_wedged_decision():
     assert decisions == [] and suspended == [] and uncorroborated == []
     # The timeout leg still keys off the record: past the
     # record's timeout the same face decides on timeout,
-    # its decision evidence under the evidence names.
     recs["run-e"]["timeout_s"] = 60
     decisions, suspended, uncorroborated = va.reap_decisions(
         state, recs, now_epoch=NOW, pidless=True
@@ -290,9 +266,6 @@ def test_evidence_face_job_licenses_no_wedged_decision():
 def test_unreachable_held_job_decides_no_reap_on_either_leg():
     # A job held at "unreachable" (its venue is dark) is
     # never reaped: not on the wedged leg, and not on the
-    # timeout leg even with its record long past timeout —
-    # the actuator cannot verify a tree it cannot see, and
-    # no timeout accrues across a dark window.
     state = _state(
         [_job("run-u", "unreachable"), _job("run-w", "wedged", pid=4343)],
         state="unreachable",
@@ -379,9 +352,6 @@ def _job_as(run_id, verdict, caller, **kw):
 def test_suspended_programme_wedged_job_decides_nothing_and_is_named():
     # The specimen's shape: a wedged verdict over frozen
     # evidence (cpu_delta_s 0.0) on a run of the suspended
-    # program. No decision is licensed; the run is named
-    # in the suspended set with the reason it would have
-    # decided, so the pass reports the hold.
     state = _state([_job_as("run-d", "wedged", "results-program:lane-02")])
     recs = {
         "run-d": {
@@ -397,7 +367,6 @@ def test_suspended_programme_wedged_job_decides_nothing_and_is_named():
     assert decisions == []
     # The suspension is named before corroboration is
     # ever consulted: a suspended run is not also
-    # reported uncorroborated.
     assert uncorroborated == []
     assert suspended == [
         {"run_id": "run-d", "caller": "results-program:lane-02", "reason": "wedged"}
@@ -429,7 +398,6 @@ def test_same_wedged_job_under_another_caller_decides():
 def test_suspended_programme_timeout_leg_is_suspended_too():
     # The suspension binds both legs: a live tree of the
     # program past its record's timeout is withheld on
-    # the timeout leg exactly as on the wedged leg.
     state = _state(
         [_job_as("run-t", "advancing", "results-program:lane-02", cpu=900.0, delta=5.0)],
         state="advancing",
@@ -494,8 +462,6 @@ def test_caller_without_a_colon_is_its_own_programme():
 def test_record_caller_governs_over_the_jobs_caller():
     # The decision's caller is the record's first (the
     # seam's standing resolution): a record of the
-    # program is suspended even when the state file's
-    # job row names another caller.
     state = _state([_job_as("run-r", "wedged", "lane-a")])
     recs = {
         "run-r": {
@@ -515,7 +481,6 @@ def test_record_caller_governs_over_the_jobs_caller():
 def test_suspension_leaves_the_state_and_its_verdicts_untouched():
     # Classification output is not the suspension's to
     # move: the state dict the seam read stands byte-for-
-    # byte as the classifier wrote it.
     import copy
 
     state = _state([_job_as("run-d", "wedged", "results-program:lane-02")])
@@ -541,8 +506,6 @@ def test_load_suspended_callers_reads_the_declaration(tmp_path):
 def test_missing_or_malformed_declaration_is_no_suspensions(tmp_path):
     # The standing behaviour: an absent declaration, an
     # unreadable one, and one of the wrong shape each read
-    # as the empty set — and a job that would decide under
-    # the empty set decides.
     assert va.load_suspended_callers(tmp_path / "absent.json") == frozenset()
     bad = tmp_path / "bad.json"
     bad.write_text("not json")
@@ -642,7 +605,6 @@ def test_share_without_a_fresh_state_is_unscaled_and_named():
 def test_gate_class_share_floors_on_missing_or_stale_evidence():
     # Stall-cure step 5 (audit V5): a gate-class job never
     # stamps full declared cores on missing evidence — it
-    # floors to one worker, basis naming the floor.
     share = va.share_for(None, 8, now_epoch=NOW, gate_class=True)
     assert share == {"workers": 1, "free_fraction": None, "basis": "no-state-gate-floor"}
     share = va.share_for(_share_state(0, at_epoch=NOW - 7200), 8, now_epoch=NOW, gate_class=True)
@@ -653,7 +615,6 @@ def test_gate_class_share_floors_on_missing_or_stale_evidence():
     assert share["workers"] == 1 and share["basis"] == "no-occupancy-gate-floor"
     # A fresh state sizes a gate job by the same free
     # fraction as any job — the floor is only for missing
-    # evidence, never a standing cap.
     share = va.share_for(_share_state(512), 8, now_epoch=NOW, gate_class=True)
     assert share["workers"] == 4 and share["basis"] == "state"
     # And a non-gate job keeps the standing unscaled form
@@ -665,11 +626,6 @@ def test_gate_class_share_floors_on_missing_or_stale_evidence():
 def test_share_divides_against_live_co_tenant_workers():
     # The oversubscription specimen: the state-based sizing
     # is capped at the cores the live tenants have not
-    # taken, on every evidence face — fresh state included
-    # (the pid fraction reads an empty host while two
-    # gates' workers oversubscribe it), stale state
-    # included (the store reading is fresh when the
-    # sampler's is not).
     share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=16)
     assert share["workers"] == 1 and share["basis"] == "state-divided"
     share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=10)
@@ -680,9 +636,6 @@ def test_share_divides_against_live_co_tenant_workers():
     assert share["workers"] == 1 and share["basis"] == "no-state-divided"
     # A division that does not bind changes nothing, basis
     # included; and no live workers under a certified set
-    # is the exact form — uncertified, the same sizing
-    # chunks to the ladder's top (the quantization test
-    # below carries that interaction in full).
     share = va.share_for(_share_state(512), 16, now_epoch=NOW, live_workers=4)
     assert share["workers"] == 8 and share["basis"] == "state"
     share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=0, known_exact=True)
@@ -698,8 +651,6 @@ def test_share_divides_against_live_co_tenant_workers():
 def test_share_quantizes_to_the_chunk_ladder_unless_the_set_is_known_exactly():
     # Owner direction, priced from the store: a share
     # whose active set is not certified falls to the
-    # ladder chunk at or below it (2/4/6/8, capped at 8);
-    # a certified set keeps the exact division.
     share = va.share_for(_share_state(0), 16, now_epoch=NOW)
     assert share["workers"] == 8 and share["basis"] == "state-chunked"
     share = va.share_for(_share_state(0), 16, now_epoch=NOW, known_exact=True)
@@ -723,11 +674,6 @@ def test_share_quantizes_to_the_chunk_ladder_unless_the_set_is_known_exactly():
 def test_share_floors_a_divided_birth_at_a_working_width_under_contention():
     # The contention floor: with the venue's core count
     # and the counted demand given, a divided birth floors
-    # at min(MIN_SHARE_FLOOR, declared, venue cores //
-    # demand) when the grant times the demand stays
-    # within the venue's cores.
-    # The specimen: 8 declared, 7 live workers on a
-    # 16-core host — the cap read 1; the floor grants 4.
     share = va.share_for(_share_state(0), 8, now_epoch=NOW, live_workers=7,
                          venue_cores=16, demand=2)
     assert share["workers"] == 4 and share["basis"] == "state-divided-floored"
@@ -737,7 +683,6 @@ def test_share_floors_a_divided_birth_at_a_working_width_under_contention():
     assert share["workers"] == 2 and share["basis"] == "state-divided-floored"
     # The guard: a demand whose equal share is one leaves
     # the division governing — the floor may not
-    # oversubscribe the host.
     share = va.share_for(_share_state(0), 16, now_epoch=NOW, live_workers=15,
                          venue_cores=16, demand=9)
     assert share["workers"] == 1 and share["basis"] == "state-divided"
@@ -755,7 +700,6 @@ def test_share_floors_a_divided_birth_at_a_working_width_under_contention():
     assert share["workers"] == 1 and share["basis"] == "state-divided"
     # The gate-class floor on missing evidence is a
     # separate protection: the contention floor never
-    # lifts it.
     share = va.share_for(None, 16, now_epoch=NOW, gate_class=True, live_workers=16,
                          venue_cores=16, demand=2)
     assert share["workers"] == 1 and share["basis"] == "no-state-gate-floor"
@@ -768,7 +712,6 @@ def test_share_floors_a_divided_birth_at_a_working_width_under_contention():
 def test_timeout_killed_fields_carry_the_reaper_verdict_and_progress():
     # Stall-cure step 5: a timeout settle's verdict is the
     # reaper's — TIMEOUT_KILLED — with the run's last
-    # progress counter attached from its record.
     decision = {
         "run_id": "job-a-20260101T000000Z",
         "reason": "timeout",

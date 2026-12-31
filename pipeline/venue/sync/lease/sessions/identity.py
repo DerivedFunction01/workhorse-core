@@ -1,32 +1,7 @@
 """Runtime identity per live lease: which machine actually
 sits behind a session name, stamped and re-checked.
-
 A session's runtime can be replaced under its lease name — a
 platform recycle, a renewal-adjacent swap — and before this
-module nothing recorded which runtime a lease was talking
-to: the cozy-pilot-61 recycle erased a running
-job's entire /content footprint and the keepalive's silence
-read as staleness and relaunched onto the new runtime, a
-silent self-heal masking the loss; the ember renewal swap the
-same day reproduced the signature from the other direction.
-Identity is the countermeasure: a boot identity captured at
-acquire/adopt, re-probed on the reap cycle, and a confirmed
-change with work in flight surfaces as a runtime-replaced
-event instead of healing silently.
-
-The stamp lives in a side file (var/identity-<session>.json),
-never on the lease record — the provisioning stamp's pattern,
-for the same reason: lease records are whole-record
-last-writer-wins saves, and an identity writer must not race
-them. The served state merges the stamp at read time.
-
-Identity is a boot identity: the runtime's
-/proc/sys/kernel/random/boot_id where readable, else a
-boot epoch (the probe's wall clock minus its uptime) — a
-replacement runtime booted later, so its epoch postdates the
-stamped one well beyond the tolerance. An unreadable probe is
-unknown, never a verdict: no comparison runs on evidence that
-could not be read, and nothing re-stamps on a guess.
 """
 
 import json
@@ -43,8 +18,6 @@ PROBE_TIMEOUT_S = 75
 # A boot-epoch replacement verdict needs the new boot to
 # postdate the stamped one by more than this: each reading's
 # epoch is a local wall clock minus a remote uptime, with
-# seconds of error between them — and a runtime that merely
-# aged moves its epoch not at all.
 BOOT_EPOCH_TOLERANCE_S = 120
 
 _PROBE_SOURCE = (
@@ -91,7 +64,7 @@ def probe_identity(colab, repo: Path, session: str) -> dict:
     """The session's current identity: {host, endpoint,
     boot_id, boot_epoch}, fields None where unreadable. The
     host/endpoint halves are the local binding's (no dial);
-    the boot half is one bounded exec. Never raises."""
+    """
     ident = {"host": sessions.session_host(session), "endpoint": sessions.session_endpoint(session), "boot_id": None, "boot_epoch": None}
     try:
         payload = foundation.var_dir(repo) / "identity-probe.py"
@@ -118,10 +91,7 @@ def ensure_identity(colab, repo: Path, session: str, source: str = "acquire") ->
     """Capture the session's identity at first registration
     (acquire's create, an adoption). A stamp that already
     carries a boot identity is left exactly as it is — capture
-    is a birth act, and re-checking belongs to the reap cycle
-    (check_identity). Returns {"identity": "captured" |
-    "present" | "unreadable"} for the caller's result; never
-    raises into the acquire it rides on."""
+    """
     if _boot_identity(read_stamp(repo, session)):
         return {"identity": "present"}
     ident = probe_identity(colab, repo, session)
@@ -135,10 +105,7 @@ def _changed(stamp: dict, current: dict) -> bool | None:
     """The replacement verdict between a stamped identity and
     a fresh reading: True / False when a comparison ran, None
     when neither half could be compared (no verdict). boot_id
-    is decisive where both readings carry it; the boot epoch
-    is the fallback — a replacement's epoch postdates the
-    stamped one by more than the tolerance, the same
-    runtime's epoch does not move."""
+    """
     stamped_id, current_id = stamp.get("boot_id"), current.get("boot_id")
     if stamped_id and current_id:
         return stamped_id != current_id
@@ -152,8 +119,7 @@ def _affected_work(repo: Path, rec: dict) -> tuple[list, list]:
     """The work a replacement puts at risk on this lease:
     (registered live jobs, non-terminal run records naming
     the session). The runs scan reaches runs whose
-    registration was lost — their records are exactly the
-    evidence a silent heal would bury."""
+    """
     jobs = [entry["id"] for entry in records.live_jobs(repo, rec)]
     runs = []
     for run in run_store.records(repo):
@@ -166,22 +132,9 @@ def _affected_work(repo: Path, rec: dict) -> tuple[list, list]:
 
 def check_identity(colab, repo: Path, rec: dict, now_dt: datetime | None = None) -> dict:
     """One reap-cycle identity check for a live lease.
-
     - No usable stamp yet (the lease predates identity, or
-      its capture read nothing): the fresh reading baselines
-      silently — a birth, like a first host capture.
-    - Unreadable probe, or no comparable half: "unknown", no
-      verdict, no re-stamp.
-    - Same runtime: "ok".
-    - Replaced runtime: the stamp re-stamps with the new
-      identity and the previous one preserved on it; when
-      registered jobs or non-terminal run records name the
-      session, a runtime-replaced event spools for the outbox
-      (foundation.append_reaper_event — the lease core's
-      drain pattern, the approval-needed host event's home)
-      and the result carries the affected ids. A replacement
-      with nothing in flight re-stamps quietly: nothing was
-      lost, and there is nothing to surface."""
+    its capture read nothing): the fresh reading baselines
+    """
     session = rec["session"]
     stamp = read_stamp(repo, session)
     current = probe_identity(colab, repo, session)

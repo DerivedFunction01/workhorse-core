@@ -1,13 +1,6 @@
 """Two-tier pricing unit tests with stub colab callables (no subprocess).
-
 Pins the shape-catalog pricing rules: a shape's measured
 rate_cu_per_hour prices its acquires, and an unconfirmed (null)
-rate passes the budget check with rate_unconfirmed and a null
-projection; no number is ever fabricated for such a shape. The
-extension tests pin the two-tier edge cases from the
-lease-extension plan: grant extension prices the standing delta
-only, burst extension is independent of the grant, direct standing
-extension is refused, and an expired grant refuses extension.
 """
 
 import json
@@ -31,7 +24,7 @@ import pytest
 def repo(tmp_path, monkeypatch):
     """A scratch repo carrying the authored fixture config (see
     tests/fixtures/repo_fixture.py): the suite must pass in a
-    bare clone, where the checkout has no operator config."""
+    """
     return repo_fixture.lease_repo(tmp_path, monkeypatch)
 
 
@@ -69,7 +62,7 @@ def make_stub(alive):
 def seed_cli_catalog(tmp_path):
     """Seed the scratch var's CLI catalog cache with one GPU shape
     whose rate is unconfirmed (no measured rate is seeded for it):
-    the null-rate shape these tests price."""
+    """
     var = tmp_path / "var"
     var.mkdir(parents=True, exist_ok=True)
     (var / "cli-catalog.json").write_text(json.dumps({"fetched_at": datetime.now(timezone.utc).isoformat(), "gpu": ["T4"], "tpu": ["v6e1"], "no_high_mem": []}))

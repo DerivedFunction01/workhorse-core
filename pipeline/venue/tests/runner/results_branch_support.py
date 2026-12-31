@@ -1,8 +1,7 @@
 """Shared helpers for the results-branch specimens:
 the stub-package loader, the fake-origin builders, the
 wrapper push drive, and the stamped record. Split from
-test_results_branch for the file cap; that file and its
-sibling specimens import these names here."""
+"""
 
 import os
 import subprocess as sp
@@ -29,20 +28,12 @@ def _epoch(value):
 def load_pkg(tmp: Path, *, colab=None):
     """The runner modules the form spans, under one stub
     package rooted at tmp: foundation (REPO/RUNS/JOBS in
-    tmp, a colab stub, a transfer stub), then records,
-    results_form, reap, output_names, pull,
-    results_verify, results_lifecycle, manifest_shape,
-    results_preclaim."""
+    """
     package = types.ModuleType("runner_results_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_results_unit"] = package
     # The results payload leg scans against the
     # provisioned denylists, fail-closed: every specimen
-    # package stands a provisioned fixture list (a
-    # fictional literal no clean payload carries) and
-    # points the seam at it, so a verified close is a
-    # scanned close. Specimens of the unprovisioned face
-    # clear the seam themselves.
     deny_dir = tmp / "denylist-state"
     deny_dir.mkdir(parents=True, exist_ok=True)
     (deny_dir / "denylist.txt").write_text("# fixture denylist\nbanned-fixture-token\n")
@@ -115,12 +106,7 @@ def _heads(origin: Path) -> list:
 def _push(mods, origin: Path, work: Path, run_id: str, files: dict, wiring: str = "full", spec_extra: dict | None = None) -> dict:
     """Run the wrapper's push source exactly as the
     wrapper carries it, in a tmp session root. The push
-    carries the plant's ssh wiring explicitly, so the
-    specimen stands a fake session home under the work
-    dir and points HOME at it: "full" plants both files
-    (dummy contents — a local-path origin never invokes
-    ssh), "key-only" plants the key alone, "none" plants
-    neither."""
+    """
     import os
 
     out_dir = work / f"job-out-{run_id}"

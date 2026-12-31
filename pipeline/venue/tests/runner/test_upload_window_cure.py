@@ -1,55 +1,6 @@
 """The upload-window cure: wall budgets, per-file
 progress stamps, the session stall gate, and the Colab
 stale-starting settle.
-
-The specimen: sixteen Colab launches sat in
-starting / uploading for hours — the session's exec
-channel stalled in an episode, each launch's retry
-discipline multiplied the stall into hours of silent
-burn (a chunked part upload alone priced at 3600 s × 3
-attempts × a whole-transfer retry), the record stamped
-nothing until the whole window completed, and no Colab
-settle existed for a starting record whose launcher had
-died with its window.
-
-The pins, per leg: (a) upload_one's probe loop consults
-its per-file wall budget between attempts and refuses
-the remaining attempts with the named channel-stall
-error; (b) chunked_upload's one budget spans its part
-attempts, its verify attempts, and its whole-transfer
-retry — a stall result short-circuits the retry, and a
-healthy transfer still completes at budget zero (the
-budget refuses retries, never single attempts);
-(c) execute's window stamps upload_progress per landed
-file, readable on the record before the next file
-ships; the degraded gate refuses a clustered session
-before any funnel call, waits and proceeds when the
-signal clears or never clustered; (d) the sweep's Colab
-stale-starting settle — its pins live in
-test_colab_starting_settle.py, split along the
-section's own seam when the heartbeat pins carried
-this file over the size cap; (e) is the standing suites' own pin —
-the healthy paths are byte-identical, proven by the
-existing transfer/launch/execute tests staying green.
-(f)–(h) the launch exec itself (leg 5, from lane 02's
-solo specimens: two resumes died on "launch exec timed
-out" inside one stall episode while the instance
-answered probes in seconds): a timed-out bootstrap is
-never re-fired blind — a fresh footprint read decides;
-landed, the launch confirms with no second exec;
-absent, exactly one re-fire inside the launch wall
-budget; still absent, the named channel-stall failure.
-(i) the window heartbeat: execute stamps the record's
-launch_window_at before every funnel call the window
-makes (its own execs, and — threaded as the helpers'
-heartbeat — every call inside upload_one and kin), so
-the stale-starting clock prices a live-but-slow window
-by its last call and a dead one ages from it; the pins
-here watch the beat land ahead of each funnel call at
-the launch seam and on the record at each file's ship
-moment in execute's window — the settle-side pins
-(fresh / aged heartbeats deciding the sweep) ride
-test_colab_starting_settle.py with leg (d).
 """
 
 import hashlib
@@ -116,9 +67,7 @@ class ScriptedColab:
 def _evict_package(pkg: str) -> None:
     """Drop a stub package and every submodule loaded
     under it: modules a loader pulls implicitly by import
-    (launch's upload_window, sweep's starting_settle)
-    cache in sys.modules across tests and would keep the
-    FIRST test's stub bindings — each load starts clean."""
+    """
     for name in [k for k in sys.modules if k == pkg or k.startswith(pkg + ".")]:
         del sys.modules[name]
 
@@ -171,9 +120,7 @@ def make_src(tmp_path):
 def test_probe_budget_refuses_the_remaining_attempts(tmp_path, monkeypatch):
     """Budget zero: the first probe attempt times out, and
     the budget — consulted between attempts — refuses the
-    second and third outright. The error is the named
-    channel stall carrying the phase; exactly one probe
-    exec was made; the journal keeps its one entry."""
+    """
     monkeypatch.setenv("VENUE_RUN_UPLOAD_BUDGET_S", "0")
     colab = ScriptedColab([("timeout",), ("timeout",), ("timeout",)])
     launch, journal = load_launch(tmp_path, colab)
@@ -188,9 +135,7 @@ def test_probe_budget_refuses_the_remaining_attempts(tmp_path, monkeypatch):
 def test_chunked_stall_maps_to_the_named_error(tmp_path, monkeypatch):
     """A chunked transfer's stall verdict surfaces from
     upload_one as the named channel-stall error (phase:
-    chunked upload) — the transfer's own wall budget
-    (transfer.UPLOAD_BUDGET_S) is what priced the verdict;
-    the window names it in its own form."""
+    """
     def chunked(session, src, slot, **kw):
         return {"ok": False, "channel_stall": True, "stage": "channel stall (upload part 0)",
                 "elapsed_s": 1.0, "budget_s": 1200}
@@ -208,9 +153,7 @@ def test_chunked_stall_maps_to_the_named_error(tmp_path, monkeypatch):
 def test_degraded_cluster_refuses_before_any_funnel_call(tmp_path):
     """The gate: the journal reads degraded with a failure
     cluster standing after the wait — the upload refuses
-    with the named error having made NO funnel call at
-    all, and journals nothing (a refusal is not channel
-    evidence)."""
+    """
     detail = lambda session: {"degraded": True, "fails_since_ok": 3}  # noqa: E731
     colab = ScriptedColab([("size", SIZE)])
     launch, journal = load_launch(tmp_path, colab, stall_detail=detail)
@@ -236,7 +179,7 @@ def test_degraded_gate_proceeds_when_the_signal_clears(tmp_path):
 def test_degraded_single_failure_leg_proceeds(tmp_path):
     """Degraded only by the lone-recent-failure leg (no
     cluster): the gate waits, re-reads, and proceeds —
-    one transient failure never refuses a launch."""
+    """
     detail = lambda session: {"degraded": True, "fails_since_ok": 1}  # noqa: E731
     colab = ScriptedColab([("absent",), ("size", SIZE)])
     launch, journal = load_launch(tmp_path, colab, stall_detail=detail)
@@ -247,13 +190,7 @@ def test_degraded_single_failure_leg_proceeds(tmp_path):
 def test_upload_one_beats_before_each_funnel_call(tmp_path):
     """The window heartbeat at the launch seam: a beat
     lands immediately before every funnel call of a
-    plain verified upload — the pre-probe exec, the
-    plain upload, and the verify-probe exec — so the
-    record's launch_window_at names the window's last
-    call, never an older phase's stamp. The kill
-    specimen landed inside the probe exec; the beat
-    ahead of it is the stamp that prices that window's
-    age."""
+    """
     events = []
     colab = ScriptedColab([("absent",), ("size", SIZE)])
     scripted = colab.__call__
@@ -274,8 +211,7 @@ def test_upload_one_beats_before_each_funnel_call(tmp_path):
 class StallColab:
     """The transfer fake, scripted by mode: "upload-stall"
     (every part upload times out), "verify-stall" (parts
-    land; the reassemble exec times out), "healthy" (a
-    minimal in-memory far side)."""
+    """
 
     def __init__(self, mode):
         self.mode = mode
@@ -330,9 +266,7 @@ def xfer_harness(tmp_path, monkeypatch, mode, budget):
 def test_chunked_budget_bounds_part_retries(tmp_path, monkeypatch):
     """Every part upload times out at budget zero: the
     first attempt runs, its retries are refused, the
-    result is the channel-stall verdict naming the part
-    phase, and the whole-transfer retry never fires —
-    exactly one upload call in total."""
+    """
     xfer, fake, local = xfer_harness(tmp_path, monkeypatch, "upload-stall", 0)
     r = xfer.chunked_upload("s", local, "big.bin")
     assert not r["ok"] and r["channel_stall"] is True
@@ -344,7 +278,7 @@ def test_chunked_budget_bounds_part_retries(tmp_path, monkeypatch):
 def test_chunked_budget_bounds_verify_retries(tmp_path, monkeypatch):
     """Parts land; the verify exec times out at budget
     zero: one reassemble attempt, then the stall verdict
-    naming the verify phase."""
+    """
     xfer, fake, local = xfer_harness(tmp_path, monkeypatch, "verify-stall", 0)
     r = xfer.chunked_upload("s", local, "big.bin")
     assert not r["ok"] and r["channel_stall"] is True
@@ -355,8 +289,7 @@ def test_chunked_budget_bounds_verify_retries(tmp_path, monkeypatch):
 def test_chunked_budget_never_refuses_a_single_attempt(tmp_path, monkeypatch):
     """The healthy control at budget zero: every phase
     lands on its first attempt, so nothing consults the
-    budget and the transfer completes — the budget
-    refuses retries, not attempts."""
+    """
     xfer, fake, local = xfer_harness(tmp_path, monkeypatch, "healthy", 0)
     r = xfer.chunked_upload("s", local, "big.bin")
     assert r["ok"] and fake.remote["big.bin"] == CONTENT
@@ -399,13 +332,10 @@ def load_execute(repo_root: Path, calls: list):
     def upload_one(session, src, dest_name, tag, remote_dir=None, heartbeat=None, batch=None):
         # The window's discipline, mirrored: the beat
         # lands before the file's funnel calls, so the
-        # record as held at ship time already carries this
-        # file's heartbeat.
         if heartbeat is not None:
             heartbeat()
         # The record as the window holds it at the moment
         # this file ships — the observable for the stamp
-        # the PREVIOUS file landed.
         calls.append({"dest": dest_name, "rec": json.loads(json.dumps(_current_rec[0]))})
         return None
 
@@ -437,7 +367,6 @@ def load_execute(repo_root: Path, calls: list):
             "save_record": save_record,
             # The collector's evidence save in miniature:
             # saves through the harness's own writer and
-            # returns the record, as the real one does.
             "save_collector_evidence": lambda rec, caller=None: (save_record(rec), rec)[1],
             "stamp_evidence": lambda rec, leg, **kw: rec.update(evidence_leg=leg),
             "stamp_collector": lambda rec, caller: None,
@@ -457,11 +386,7 @@ def load_execute(repo_root: Path, calls: list):
 def test_window_stamps_progress_per_landed_file(tmp_path, capsys):
     """Two manifest uploads behind the runner script:
     when the second upload ships, the record already
-    carries the first file's progress stamp (its name,
-    the cumulative bytes, the stamp time) — a reader of
-    the record alone can tell the window is alive and
-    how far it got. The final record's stamp names the
-    last file landed."""
+    """
     repo_root = tmp_path / "repo"
     (repo_root / "var").mkdir(parents=True)
     job_dir = tmp_path / "job"
@@ -498,11 +423,7 @@ def test_window_stamps_progress_per_landed_file(tmp_path, capsys):
 def test_window_heartbeat_stamps_before_each_upload(tmp_path, capsys):
     """The heartbeat on execute's side of the seam: the
     beat is threaded into every upload the window makes,
-    so at each file's ship moment the record already
-    carries launch_window_at — stamped by that file's
-    own beat, ahead of its funnel calls — and the final
-    record keeps the stamp. A reader of the record alone
-    prices the window's age from its last call."""
+    """
     repo_root = tmp_path / "repo"
     (repo_root / "var").mkdir(parents=True)
     job_dir = tmp_path / "job"
@@ -620,8 +541,7 @@ def _launch_ctx(tmp_path, run_id):
 def test_launch_timeout_with_footprint_confirms_without_refire(tmp_path, capsys):
     """(f) The bootstrap exec times out, but the fresh
     footprint read shows the spawn landed: the launch
-    confirms on that reading, proceeds to polling, and
-    no second exec ever fires."""
+    """
     run_id = "uwc-job-20261202T010000Z"
     repo_root, rec, ctx = _launch_ctx(tmp_path, run_id)
     calls = {}
@@ -636,7 +556,7 @@ def test_launch_timeout_with_footprint_confirms_without_refire(tmp_path, capsys)
 def test_launch_timeout_absent_footprint_refires_once(tmp_path, capsys):
     """(g) Timeout, footprint absent: exactly one
     re-fire. It lands, the fresh confirmation reads the
-    footprint, and the run proceeds with its root pid."""
+    """
     run_id = "uwc-job-20261202T010100Z"
     repo_root, rec, ctx = _launch_ctx(tmp_path, run_id)
     calls = {}
@@ -651,7 +571,7 @@ def test_launch_timeout_absent_footprint_refires_once(tmp_path, capsys):
 def test_launch_timeout_absent_and_refire_timeout_fails_named(tmp_path, capsys):
     """(h) Timeout, absent, re-fire times out, still
     absent: the launch fails with the named channel-
-    stall error — two execs, two reads, bounded."""
+    """
     run_id = "uwc-job-20261202T010200Z"
     repo_root, rec, ctx = _launch_ctx(tmp_path, run_id)
     calls = {}
@@ -667,8 +587,7 @@ def test_launch_timeout_absent_and_refire_timeout_fails_named(tmp_path, capsys):
 def test_launch_timeout_with_budget_spent_never_refires(tmp_path, capsys, monkeypatch):
     """The budget's edge of (h): the wall budget is
     already spent when the first timeout's footprint
-    reads absent — no re-fire is owed, and the launch
-    fails with the named error after the one exec."""
+    """
     monkeypatch.setenv("VENUE_RUN_LAUNCH_BUDGET_S", "0")
     run_id = "uwc-job-20261202T010300Z"
     repo_root, rec, ctx = _launch_ctx(tmp_path, run_id)

@@ -1,13 +1,6 @@
 """Session liveness: the checker (bin/venue-liveness) and the
 derived scheduler entries (sync/liveness_entry.py).
-
 The checker is driven as a subprocess against a fixture repo
-so the tests exercise the shipped script end to end: local
-fixtures for the lease record, the CLI binding, and the
-approval-gate state, with every path seam pointed at the
-fixture via the environment (the isolate-tests-from-live-
-state rule: nothing here may touch the real registry, the
-real binding, or the real gate state).
 """
 import json
 import os
@@ -189,7 +182,7 @@ def test_binding_damaged_speaks_once_and_clears(tmp_path):
 def _local_fx(tmp_path, with_target=True):
     """A local-venue record: no CLI binding exists for it by
     nature — its binding is the configured SSH target in the
-    lease config under the fixture root."""
+    """
     fx = Fixture(tmp_path)
     fx.record(venue="local", host=None, shape="local")
     fx.gate_state(contact_ok=True, blocked=False)
@@ -275,8 +268,7 @@ def test_venue_wedged_killed_speaks_for_the_reaped_run(tmp_path):
 def _reaped_run(fx, run_id, session=SESSION, state="complete"):
     """A run record in the s09 shape: terminal on its own
     completion, carrying the actuator's permanent reap
-    stamp and naming its session, as production records
-    do."""
+    """
     _seed_run(fx.root, {
         "run_id": run_id, "job": "countsjob", "caller": "lane-a",
         "session": session, "state": state,
@@ -287,7 +279,7 @@ def _reaped_run(fx, run_id, session=SESSION, state="complete"):
 def _second_session(fx, other):
     """A second healthy lease record and binding under
     another session name, so a checker pass can run for a
-    session that does not own the reaped run."""
+    """
     rec = {
         "session": other, "caller": "secforms", "shape": "cpu-highram",
         "host": HOST,
@@ -410,7 +402,7 @@ def test_venue_unreachable_carried_ok_reading_is_no_disk_finding(tmp_path):
 def _fwd_state(**over):
     """A forwarder state record in the shape
     local_compute_fwd.py writes: every credential source
-    failing, a streak open for twenty minutes."""
+    """
     failing = {"last_outcome": "proxy-407", "last_at": iso(now() - timedelta(minutes=20)), "attempts": 4, "failures": 4}
     state = {
         "target": "10.0.0.9:22",
@@ -434,9 +426,7 @@ def _fwd_state(**over):
 def _fwd_fx(tmp_path, state):
     """A local record whose target is a forwarder — the lease
     config names fwd_pin/fwd_dest — with the forwarder's
-    state file beside the pin (or none, when state is None).
-    The pulse is failing, as it is whenever the tunnel is
-    dark."""
+    """
     fx = Fixture(tmp_path)
     fx.record(venue="local", host=None, shape="local", last_pulse_result="failed")
     fx.gate_state(contact_ok=True, blocked=False)
@@ -470,13 +460,7 @@ def test_forwarder_exhaustion_replaces_pulse_failing(tmp_path):
 def test_forwarder_connect_error_only_streak_is_not_exhaustion(tmp_path):
     """Every attempted source failing on connect-error
     alone — the destination closed, no credential ever
-    refused (no proxy-407 anywhere in the streak) — is
-    not credential exhaustion: the bare pulse-failing
-    stands and the destination's own class carries the
-    route fact. Specimen: a local target off for days,
-    its forwarder's streak re-tripping the exhaustion
-    window after every pin restock, each restock only
-    resetting the streak's clock."""
+    """
     state = _fwd_state()
     for entry in state["sources"].values():
         entry["last_outcome"] = "connect-error"
@@ -548,9 +532,7 @@ def test_pulse_failing_and_stale(tmp_path):
 def test_tonight_shape_approval_escalates_once_per_episode(tmp_path):
     """The lilac specimen: gate blocked with a card recorded
     pending, pulse failing, jobs empty. The approval finding
-    stays unspoken below the threshold, escalates exactly
-    once past it, and the mechanical pulse finding speaks on
-    its own first sight."""
+    """
     fx = Fixture(tmp_path)
     fx.record(last_pulse_result="failed", jobs=[])
     fx.bind()
@@ -581,9 +563,7 @@ def test_tonight_shape_approval_escalates_once_per_episode(tmp_path):
 def test_unlatched_without_a_card_is_machinery_state(tmp_path):
     """Gate blocked past the threshold with NO card recorded
     pending: the face is the latch, not an approval. The
-    contact-unlatched finding speaks once as an ordinary
-    finding, carries no escalation episode, and clears when
-    contact proves."""
+    """
     fx = Fixture(tmp_path)
     fx.record(jobs=[])
     fx.bind()
@@ -607,8 +587,7 @@ def test_unlatched_without_a_card_is_machinery_state(tmp_path):
 def test_a_spent_approval_episode_rereads_as_the_latch(tmp_path):
     """A state file carrying an escalated approval episode,
     over gate state that records no card pending: the next
-    pass re-reads the blockage as the latch, speaks it once,
-    and forgets the stale episode."""
+    """
     fx = Fixture(tmp_path)
     fx.record(jobs=[])
     fx.bind()
@@ -648,8 +627,7 @@ def test_proven_contact_opens_neither_gate_kind(tmp_path):
 def lease_cli_env(tmp_path):
     """The test_lease_fake harness shape: scratch HOME with a
     fake token, the fake CLI, a scratch var — plus the jobs
-    seam pointed at a scratch registry so the lifecycle arms
-    and disarms entries the test can inspect."""
+    """
     env = env_fixtures.lease_env(tmp_path)
     jobs = tmp_path / "jobs"
     jobs.mkdir()
@@ -671,7 +649,6 @@ def test_render_entry_shape():
     assert "escalate_body: bodies/venue-liveness.md" in text
     # Amendment 3 (target registry format): the migration field
     # family does not exist — presence through the writer path
-    # is admission, so the render carries no migrated stamp.
     assert "migrated" not in text
     assert "${REPO}/../venue/bin/venue-liveness" in text
     assert SESSION in text
@@ -680,7 +657,7 @@ def test_render_entry_shape():
 def test_lease_lifecycle_arms_and_disarms(tmp_path):
     """Step 2's verify: acquire writes the session's entry via
     the record writers, release removes it — no seam calls in
-    the test, the lifecycle itself does it."""
+    """
     env, jobs = lease_cli_env(tmp_path)
     out = run_lease_cli(env, "acquire", "--shape", "cpu")
     session = out["record"]["session"]
@@ -700,12 +677,7 @@ def test_lease_lifecycle_arms_and_disarms(tmp_path):
 def test_arming_waits_for_the_escalate_body(tmp_path, monkeypatch):
     """Default-resolution arming refuses while the entry's
     shared escalate body is absent from the pipeline's
-    scheduling tree: an entry pointing at a missing body fails
-    registry validation, so the body lands first or nothing
-    arms. (S5: default resolution is tree-relative — the
-    pipeline's own scheduling registry beside the venue tree —
-    so the fixture lays out a miniature pipeline tree and
-    points the module's installed-repo root at it.)"""
+    """
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     monkeypatch.delenv("VENUE_LIVENESS_JOBS_DIR", raising=False)
     venue_root = tmp_path / "pipeline" / "venue"
@@ -747,9 +719,7 @@ def test_sync_and_reconcile(tmp_path):
 def test_busy_pulse_is_a_live_verdict(tmp_path):
     """kernel_pulse reads a local timeout as busy because the
     kernel is already executing — the activity the pulse
-    exists to prove, and the verdict the bind probe binds
-    on. A busy pulse is life: no pulse-failing finding
-    opens, however long the session keeps working."""
+    """
     fx = healthy(tmp_path)
     fx.record(last_pulse_result="busy", jobs=["some-run"])
     r = fx.run(SESSION)
@@ -761,9 +731,7 @@ def test_busy_pulse_is_a_live_verdict(tmp_path):
 def test_busy_pulse_clears_a_standing_episode(tmp_path):
     """An episode opened by a failed pulse resolves on the
     busy verdict that follows it: the checker speaks the
-    all-clear once and the open set empties, so consumers
-    of the open set (route-check first) stop reading the
-    working session as down."""
+    """
     fx = healthy(tmp_path)
     fx.record(last_pulse_result="failed")
     r = fx.run(SESSION)
@@ -777,7 +745,7 @@ def test_busy_pulse_clears_a_standing_episode(tmp_path):
 def test_busy_pulse_with_a_stale_stamp_still_speaks(tmp_path):
     """Busy is a verdict, not a freshness waiver: when the
     pulses themselves stop, the stale-stamp finding stands
-    in place of the failure finding."""
+    """
     fx = healthy(tmp_path)
     fx.record(last_pulse_result="busy", last_pulse_at=iso(now() - timedelta(hours=2)))
     r = fx.run(SESSION)

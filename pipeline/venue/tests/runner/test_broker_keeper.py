@@ -1,14 +1,6 @@
 """Broker keeper: the probe/mirror/restore pass over a fake
 venue transport.
-
 The keeper's ssh and scp are its only venue contact; the
-specimens patch both with a stateful fake venue whose broker
-answers the healthcheck only after a restore runs, and whose
-staging digests are whatever the fake was seeded with. The
-pass forms pinned: a healthy broker ships nothing and runs
-nothing; a down broker mirrors exactly the stale files, runs
-the restore once, and re-probes; a restore that does not
-bring the broker back is a down verdict, never a success.
 """
 
 import hashlib
@@ -26,9 +18,7 @@ _MOD = None
 def load_keeper(fresh=False):
     """The keeper module, cached across the file's passes:
     _run_pass replaces the module's _ssh/_scp seams with
-    the fake venue's, so a specimen whose subject is one
-    of those seams itself loads fresh (fresh=True) and
-    gets the keeper's own seam back."""
+    """
     global _MOD
     if _MOD is None or fresh:
         spec = importlib.util.spec_from_loader(
@@ -164,7 +154,7 @@ def test_failed_restore_is_a_down_verdict(tmp_path):
 class FlakyProbeVenue(FakeVenue):
     """The probe's first answer is transport garbage (a
     banner timeout's empty output); the second is the
-    broker's real answer."""
+    """
 
     def __init__(self):
         super().__init__(healthy=True)
@@ -182,8 +172,7 @@ class FlakyProbeVenue(FakeVenue):
 def test_unreadable_probe_retries_before_any_verdict(tmp_path):
     """Banner patience: a probe that produces
     no answer is retried once before it counts — a live
-    broker behind a slow banner is healthy, not restored,
-    and not reported down."""
+    """
     mod = load_keeper()
     bundle, asset = _bundle(tmp_path)
     venue = FlakyProbeVenue()

@@ -1,70 +1,8 @@
 #!/usr/bin/env python3
 """The local form's seal verbs for bin/venue-run: --seal
 and --verify-sealed over the sealed register.
-
 Split from the entry along the seal seam (the
 local_attach precedent): the entry keeps thin bindings
-that resolve the seams from its own globals at call time,
-so a monkeypatched entry global is the binding this leaf
-calls. Content is never printed by either verb — the
-output names files and hashes only.
-
-A seal lands whole or not at all. The pre-cure seal
-wrote each blob to its final name and unlinked its
-plaintext as it went, and wrote the register entry
-last: a failure partway (the specimen: a payload copy
-carrying a restrictive mode, unreadable after two
-state files had sealed) left blobs standing with no
-entry, plaintexts gone, and nothing on any face
-marking the seal incomplete — and a re-seal overwrote
-a standing entry's blob long before the entry moved,
-so an interruption left the old entry naming the old
-hash over the new blob. The seal therefore runs in
-two phases around the register's locked update:
-
-- Stage (no lock): every candidate is read, sealed,
-  and written to a staging sibling (<name>.sealed.stage)
-  and the staged blob is opened back and hash-checked
-  against its plaintext. A staging manifest
-  (.seal-manifest.json, staged-written, naming the
-  job, the phase, and each file's plaintext hash)
-  stands in the job dir from the first staged write.
-  No final blob, no plaintext, and no register byte
-  moves in this phase, so any failure or kill here
-  leaves the standing state exactly as it was.
-- Swap (inside sealed.update_register's flock, as the
-  mutator's act): the manifest's phase is first
-  restaged as "swapping"; then, per file, a standing
-  final blob is renamed to its backup sibling
-  (<name>.sealed.backup), the staged blob is renamed
-  over the final name, and the plaintext is unlinked;
-  the mutator then returns the register carrying the
-  new entry and update_register saves it — the save
-  is the commit. Renames are the only acts inside the
-  lock; the blob writes stay outside it, as the
-  register's discipline has always held.
-
-A failure raised anywhere after staging begins rolls
-the seal back before it propagates (the recovery
-below), and a kill leaves the manifest standing: the
-next seal of the same job runs the same recovery
-before it scans its candidates, so the interrupted
-seal's state is restored first and its restored
-plaintexts become that seal's candidates. Recovery
-reads the standing entry against the manifest: if
-the entry already names the manifest's exact file
-set, the swap committed and recovery only reaps the
-backups, the staging siblings, and the manifest; if
-not, no byte of it committed — a swapped-in blob is
-unswapped (its plaintext restored from the blob
-itself where the swap unlinked it), a backed-up blob
-is renamed back over the final name, and the staging
-siblings and the manifest are reaped. Staging and
-backup siblings never take an entry blob's exact
-name, so no orphan of an interrupted seal can
-masquerade as part of an entry: verify-sealed and
-dispatch resolve entry files by their exact
-<name>.sealed paths and never see them.
 """
 
 import json
@@ -123,10 +61,6 @@ def _recover_interrupted(sealed, repo, job_dir, key):
     """Restore the state an interrupted seal left in
     this job dir, per the module docstring: a
     committed swap is only reaped; an uncommitted one
-    is unswapped file by file, then reaped. Runs at
-    the head of every seal of the job, and again on
-    the failure path of the seal itself. A job dir
-    with no manifest standing has nothing to recover.
     """
     manifest = _read_manifest(job_dir)
     if manifest is None:
@@ -165,14 +99,7 @@ def seal_job(job_name: str, evidence: str | None, seams: dict) -> int:
     """Seal one job's script files in place, whole or
     not at all: every file beside the manifest except
     job.json and existing blobs is staged, verified,
-    and swapped in under the register's locked update
-    (sealed.update_register), so the register entry,
-    the blobs it names, and the plaintexts' removal
-    land as one act — see the module docstring for
-    the phase and recovery discipline. A re-seal
-    replaces the job's entry with the files this run
-    seals, as it always has; an interrupted re-seal
-    keeps the old entry whole."""
+    """
     fail = seams["fail"]
     sealed = seams["sealed"]
     repo = seams["repo"]
@@ -263,14 +190,7 @@ def open_for_dispatch(job_name: str, seal_entry: dict, script_name: str, manifes
     """Open a sealed job's blobs for a dispatch, in memory
     under the runner's server-side key; the plaintext is
     never written locally. A plaintext standing beside the
-    manifest is the gate defect state — refuse it, never
-    dispatch it. Every register file is opened and
-    hash-checked here, the script and the sealed uploads
-    alike: the staging seam ships the opened bytes for an
-    upload the register carries, under the same
-    verification the script has always had. Returns
-    {"sealed_bytes", "script_bytes", "error"} — error is
-    the dispatch's refusal text, or None."""
+    """
     sealed = seams["sealed"]
     for f in seal_entry["files"]:
         if (manifest_dir / f["name"]).exists():

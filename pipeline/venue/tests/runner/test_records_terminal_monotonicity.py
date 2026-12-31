@@ -1,30 +1,6 @@
 """Terminal monotonicity at the one write layer, and the
 collector's merge write (the one-root cure): a standing
 terminal record's terminal pair
-is never rewound by a later save, and the collector's
-evidence lands through save_collector_evidence, merged
-against the standing record.
-
-The specimens:
-
-- the displacement: a stale non-terminal dict (loaded
-  before a settle landed) saved against a standing
-  terminal record raises TerminalWriteRefused at the
-  write, and the standing record is untouched.
-- a different terminal state over a standing terminal
-  record refuses the same way.
-- the standing allowances pass: a same-state terminal
-  write (the disposition/consumption stamp form), a
-  resume re-drive on its own form (resumed stamped, the
-  terminal-event stamps cleared), and any write against
-  a non-terminal standing record.
-- the collector's merge: a stale non-terminal dict
-  written through save_collector_evidence against a
-  standing terminal record saves the MERGED record —
-  the terminal pair held from the standing side, the
-  writer's new evidence landed, attendance stamped —
-  and against a live record, fields the writer's dict
-  lacks are preserved from the standing side.
 """
 
 import json

@@ -146,7 +146,6 @@ def test_pinned_refusal_writes_the_refusals_face_and_mints_no_record(tmp_path):
     assert entry["at"]
     # No run record minted: the runs root gains no file,
     # and the refusal file never stands among the record
-    # glob the store's readers walk.
     assert sorted(p.name for p in runs.glob("*.json")) == before
 
 
@@ -169,8 +168,6 @@ def test_unnamed_fire_block_records_the_unnamed_form(tmp_path):
 def test_record_without_a_placement_block_reads_entire():
     # The old shape: a record born before the block takes
     # the bind's session stamp alone — no block is
-    # invented for it, and no key is gained or lost beyond
-    # the session the bind itself stamps.
     placement = load_placement()
     rec = {"run_id": "job-x-20261209T000000Z", "job": "job-x", "state": "complete", "session_pin": "sess-alpha"}
     before = json.loads(json.dumps(rec))
@@ -182,7 +179,6 @@ def test_record_without_a_placement_block_reads_entire():
 
 # --- Power-of-two-choices and expiring pins (Step 6) ---
 # All names below are fictional: no real session, job,
-# or payload specimens stand in these fixtures.
 
 
 def _run_rec(runs, run_id, session, job="job-x"):
@@ -280,7 +276,6 @@ def test_unexpired_complete_pin_is_honored_with_its_face(tmp_path):
 def test_honored_pin_still_refuses_on_a_stale_target(tmp_path):
     # A valid pin is an exception to the choice, never to
     # the route-check refusal: STALE still refuses, and
-    # the refusal names the P2C alternative.
     placement = load_placement()
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-pinned", {"open": {"pulse-failing": {

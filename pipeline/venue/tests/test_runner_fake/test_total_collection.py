@@ -1,20 +1,6 @@
 """Total collection shortfall (launch-path plan, Step 4):
 a run that collected none of its declared outputs has no
 complete verdict to give.
-
-The specimen: parallel runs on one session declaring the
-same output names — both lanes' drives wrote their one
-declared name cwd-relative, the shared root file was
-contended, and the loser closed complete with pulled []
-and an empty results dir, a record indistinguishable from
-a successful run that landed nothing. The cure is the
-terminal tail's partition: a partial collection still
-completes with its shortfall named (the pull-gap pins),
-but a total shortfall closes failed, the shortfall itself
-as the error. The positive half pins the specimen's other
-side: two parallel runs whose payloads honour the out-dir
-contract collect their own outputs, each in its own
-results dir.
 """
 
 import json
@@ -42,8 +28,7 @@ def _install(env, name, payload, outputs, timeout=300):
 def install_outdir_job(env, name):
     """A contract payload: its declared output lands in its
     own out dir, stamped with the out dir's name — so two
-    runs' copies of the same declared name are told apart
-    by content, not just by location."""
+    """
     return _install(env, name, (
         "import argparse, sys\n"
         "from pathlib import Path\n"
@@ -60,7 +45,7 @@ def install_outdir_job(env, name):
 def install_sleepy_root_job(env, name):
     """A live co-tenant: declares the shared root name and
     sleeps, writing nothing — its execution window is what
-    makes a co-tenant's root write of that name contended."""
+    """
     return _install(env, name, (
         "import argparse, sys, time\n"
         "from pathlib import Path\n"
@@ -77,7 +62,7 @@ def install_sleepy_root_job(env, name):
 def install_root_only_job(env, name):
     """The drive shape: the payload's one declared output
     is written cwd-relative, to the session's shared root,
-    and nothing lands in its out dir."""
+    """
     return _install(env, name, (
         "import argparse, sys\n"
         "from pathlib import Path\n"
@@ -117,8 +102,7 @@ def _poll_to_terminal(env, run_id):
 def test_parallel_runs_with_the_same_output_names_both_collect(tmp_path):
     """The specimen's positive half: two parallel runs of
     one job, one declared name between them — each collects
-    its own output into its own results dir and closes
-    complete on its own bytes."""
+    """
     env = runner_env(tmp_path)
     install_outdir_job(env, "parjob")
     runs = []
@@ -139,11 +123,7 @@ def test_parallel_runs_with_the_same_output_names_both_collect(tmp_path):
 def test_contended_total_shortfall_closes_failed_not_complete(tmp_path):
     """The loser of the specimen, exactly: its one declared
     output sits at the shared root, contended by a live
-    co-tenant, and nothing else it declared exists to
-    collect. Before the cure this closed complete with
-    pulled []; now it closes failed, the error naming the
-    output and the run it is contended with, and no file
-    lands in its results dir."""
+    """
     env = runner_env(tmp_path)
     install_sleepy_root_job(env, "holder")
     install_root_only_job(env, "drive")
@@ -168,9 +148,7 @@ def test_contended_total_shortfall_closes_failed_not_complete(tmp_path):
 def test_total_absence_closes_failed_not_complete(tmp_path):
     """The empty-collection-complete shape cannot be
     constructed by absence either: a payload that exits 0
-    and writes none of its declared outputs anywhere
-    closes failed with the shortfall as the error, not
-    complete over an empty collection."""
+    """
     env = runner_env(tmp_path)
     install_empty_job(env, "emptyjob")
     r = subprocess.run([sys.executable, str(run_bin(env)), "emptyjob"], capture_output=True, text=True, env=env, timeout=300)

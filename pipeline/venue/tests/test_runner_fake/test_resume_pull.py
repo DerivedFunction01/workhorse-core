@@ -1,8 +1,7 @@
 """Resume and the pull cadence, against the fake colab CLI:
 a resume preserves the record's launch facts, a torn prior
 starts fresh, declared outputs pull at every checkpoint
-during the run, a timed-out poll degrades instead of killing
-the poller, and a shrinking re-pull rotates the held copy."""
+"""
 
 import hashlib
 import json
@@ -17,9 +16,7 @@ from runner_harness import FAKE, cli_calls, logging_wrapper, run_bin, runner_env
 def _wait_for(predicate, what, timeout=180):
     """Rendezvous on a guaranteed effect: poll the predicate
     until it holds. The timeout is a hang guard only — every
-    predicate used below is an effect the choreography makes
-    inevitable, so the outcome never depends on how long the
-    machine takes to produce it."""
+    """
     deadline = time.time() + timeout
     while time.time() < deadline:
         if predicate():
@@ -31,11 +28,7 @@ def _wait_for(predicate, what, timeout=180):
 def _install_gated_job(env, name, payload_source, outputs):
     """Install one job whose payload advances only when the
     test opens a gate file in its out dir — the fake cadence
-    seam for this leaf. Mirrors the bare-job installer: the
-    fixture repo's jobs symlink gives way to a real dir
-    holding just this job. The payload speaks the runner's
-    completion protocol with its heartbeat's 'complete' line
-    as the terminal leg, written only after the last gate."""
+    """
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():
@@ -51,7 +44,7 @@ def _install_gated_job(env, name, payload_source, outputs):
 def _launched_record(env, job_name):
     """The foreground launcher saves the run record before
     its poll loop starts; discover it by job name (the runs
-    dir in a fresh env holds only this run's record)."""
+    """
     runs = runs_dir(env)
 
     def find():
@@ -64,7 +57,6 @@ def _launched_record(env, job_name):
                 continue
             # The record is saved progressively from launch;
             # only a save carrying the launch facts (session,
-            # remote_out) is the discovery this returns.
             if rec.get("job") == job_name and rec.get("session") and rec.get("remote_out"):
                 return rec
         return None
@@ -77,10 +69,7 @@ def _launched_record(env, job_name):
 def _rc_journal_wrapper(tmp_path):
     """A COLAB_BIN wrapper that journals every invocation's
     argv WITH its exit code (the harness's logging wrapper
-    journals argv only) and delegates to the real fake — so a
-    test can count the downloads that actually succeeded and
-    a failed attempt (e.g. a pull that raced a not-yet-written
-    output) can never inflate the count."""
+    """
     wrapper = tmp_path / "rc_wrapper_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"
@@ -162,9 +151,7 @@ _SHRINK_PAYLOAD = (
 def test_resume_preserves_the_original_started_at(tmp_path):
     """--resume continues a run; it does not relaunch it. The
     record's launch facts (started_at above all — the field
-    concurrency evidence reads) survive a resume byte-identical;
-    the resume adds its own facts. (Live defect: a
-    resumed hold came back stamped with the resume moment.)"""
+    """
     env = runner_env(tmp_path)
     runs = runs_dir(env)
     runs.mkdir(parents=True, exist_ok=True)
@@ -185,10 +172,7 @@ def test_resume_preserves_the_original_started_at(tmp_path):
 def test_resume_over_a_torn_record_starts_fresh_instead_of_crashing(tmp_path):
     """A flap-killed fire can leave a 0-byte run record. The
     sweep already skips torn records; the resume path must too
-    — a torn prior holds nothing to preserve, so the run starts
-    fresh (its damaged file replaced by a valid record) rather
-    than every later entry dying on JSONDecodeError (the
-    geodata lane's block)."""
+    """
     env = runner_env(tmp_path)
     runs = runs_dir(env)
     runs.mkdir(parents=True, exist_ok=True)
@@ -208,29 +192,7 @@ def test_resume_over_a_torn_record_starts_fresh_instead_of_crashing(tmp_path):
 def test_checkpoint_pull_lands_outputs_during_the_run(tmp_path):
     """checkpoint_pull_seconds is a pull cadence, not only a poll
     cadence: declared outputs download at every checkpoint while
-    the job runs, so a long job's growing outputs (the venue
-    keeper's log is the live case) reach local readers mid-run
-    instead of only at completion. (Live defect: the
-    relay waiting on the keeper's log starved for the job's whole
-    12 h timeout because pulls happened only after the loop.)
-
-    E6 change detection rides the same cadence: a CHANGING
-    output (heartbeat.log grows every unit) is pulled at multiple
-    cadences, while a STABLE output (unit-0.bin, written once at
-    its unit and never touched again) is pulled exactly once —
-    its reader stat never changes, so later cadences skip it.
-
-    The payload is gate-driven, not clock-driven (the determinism
-    cure): the smoke payload's 1 s units raced the
-    poll loop's cadence — on a slow machine the payload finished
-    before the first cadence pull fired, and heartbeat arrived
-    only at the final pull. Here the payload changes state only
-    when the test opens a gate, and the test opens the next
-    gate only after observing the pull the previous state
-    earned — so a mid-run pull is proven by observation while
-    the run is still gated, never inferred from wall-clock
-    ordering. Downloads are counted from the rc journal, so a
-    failed attempt can never inflate a count."""
+    """
     wrapper = _rc_journal_wrapper(tmp_path)
     env = runner_env(tmp_path)
     env.update(COLAB_BIN=str(wrapper), FAKE_COLAB_REAL=str(FAKE))
@@ -274,9 +236,7 @@ def test_checkpoint_pull_lands_outputs_during_the_run(tmp_path):
 def test_poll_timeout_degrades_instead_of_killing_the_poller(tmp_path):
     """A checkpoint poll whose CLI call exceeds its timeout is a
     failed poll, not a dead poller: the loop notes it on the
-    record and continues to the next cadence. (Live defect:
-    an uncaught TimeoutExpired killed the poller and
-    stranded the run at polling while its payload completed.)"""
+    """
     wrapper = tmp_path / "wrapper_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"
@@ -305,25 +265,7 @@ def test_poll_timeout_degrades_instead_of_killing_the_poller(tmp_path):
 def test_shrinking_repull_rotates_the_held_copy(tmp_path):
     """A remote output that restarts smaller must not erase the
     history already pulled: the re-pull rotates the held copy
-    aside under a stamped sibling name, the live file takes the
-    new content, and the rotation is noted on the pull entry and
-    the run record. (Live defect: after a wrapper
-    resume, the venue keeper's pulled log shrank to its first
-    line and the accumulated record was gone.)
-
-    The shrink is staged by the test, not by a download-counting
-    wrapper (the determinism cure): the old shape shrank
-    the remote on the first checkpoint.json download and needed
-    a whole cadence ordering — unit-0 pulled before that
-    download, then re-pulled after it — to occur inside one
-    run; on a slow machine the run's only pull pass was the
-    final one, the shrink fired mid-pass after unit-0 had
-    already been processed, and no re-pull ever happened. Here
-    the payload waits at a gate: the test shrinks the remote
-    file directly in the fake sandbox (the remote filesystem)
-    only after observing the original pull landed, then opens
-    the gate — the re-pull that follows is the loop's next
-    cadence or the final pull, and either rotates."""
+    """
     env = runner_env(tmp_path)
     _install_gated_job(env, "shrinkprobe", _SHRINK_PAYLOAD, ["unit-0.bin", "heartbeat.log"])
     proc = subprocess.Popen([sys.executable, str(run_bin(env)), "shrinkprobe"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)

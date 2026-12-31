@@ -1,64 +1,8 @@
 #!/usr/bin/env python3
 """funnel_grant: the funnel route's enable act.
-
 Applies the tailnet policy grant the funnel route needs
 (docs/funnel-transport.md, setup step 1) through the
 Tailscale API, never a console edit. The script reads the
-live policy file, verifies or inserts the nodeAttrs
-funnel grant scoped to the venue host nodes, writes it
-back only when absent, and verifies by read-back:
-
-  GET  /api/v2/tailnet/-/acl            (Accept: application/hujson)
-  POST /api/v2/tailnet/-/acl/validate   (the candidate, whole)
-  POST /api/v2/tailnet/-/acl            (If-Match: the GET's ETag)
-  GET  /api/v2/tailnet/-/acl            (the read-back verify)
-
-The policy grammar prices nodeAttrs targets as
-addresses: a bare node name, and its full DNS name
-alike, read "invalid address" at the validator. The
-script therefore resolves the configured node names to
-their tailnet IPv4 addresses through the devices read
-(GET /api/v2/tailnet/-/devices) on every run, and the
-grant stands or is inserted by address; a re-enrolled
-node's new address reads absent and re-applies, so the
-scope follows the nodes rather than their old
-addresses.
-
-Idempotent: a grant already standing is a verify-only
-run. The write preserves the policy's own bytes outside
-the inserted block (the file is HuJSON — comments and
-trailing commas are the owner's text, not noise), and a
-candidate that does not survive the validate call is
-never written.
-
-The verdict is one JSON line on stdout, recorded at
-var/funnel-grant-last.json like any venue act's face:
-{"grant": "standing" | "applied" | "absent" |
-"unconfigured" | "error", ...}. Exit codes: 0 standing
-or applied, 2 absent or unconfigured on a check run,
-3 an error (its stage named), 64 usage.
-
-Configuration is untracked instance state, of the pin
-class: the environment, else the pin file named by
-TAILSCALE_API_PIN, else ${HOME}/.tailscale-api.env.
-Lines: TAILSCALE_API_KEY=<the credential>
-and FUNNEL_GRANT_NODES=<node,node> (the venue host
-nodes' tailnet names, from docs/funnel-transport.md).
-The credential is an owner-side setup item, created once
-in the console and held as env/config in the venue
-machinery's own terms (an untracked, mode-600 env file
-of the transport pins' class, or an environment
-variable) so the script works with or without any one
-harness around it; it is never printed, never logged,
-and never carried in tracked text. The grant's node
-names are likewise instance state: tracked code carries
-no node names, so a run without them configured refuses
-by name.
-
-Run form: a shell whose egress answers (the API is a
-public endpoint; the standing agent shell's proxy is the
-priced path). --check (the default) prices only;
---apply is the enable act.
 """
 
 import importlib.util
@@ -146,8 +90,6 @@ def _config():
 # --- HuJSON -------------------------------------------------------------
 # The policy file is HuJSON: JSON plus // and /* */
 # comments and trailing commas. Parsing rides a
-# string-aware transform to strict JSON; writing rides a
-# textual insertion that leaves every other byte alone.
 
 
 def _strip_comments(text):
@@ -223,7 +165,7 @@ def parse_policy(text):
     """The policy as a dict, from its HuJSON text. Raises
     ValueError on a file that does not parse even after
     the transform — the script never writes to a policy
-    it cannot read."""
+    """
     return json.loads(_strip_trailing_commas(_strip_comments(text)))
 
 
@@ -231,7 +173,7 @@ def grant_stands(policy, nodes):
     """Whether a nodeAttrs entry already grants the
     funnel attribute to every named node (its target may
     name more: a standing grant is verified, never
-    narrowed by this act)."""
+    """
     attrs = policy.get("nodeAttrs") if isinstance(policy, dict) else None
     if not isinstance(attrs, list):
         return False
@@ -255,7 +197,7 @@ def _top_level_value_span(text, key):
     """(start, end) offsets of the top-level key's value
     in the HuJSON text, string- and comment-aware, or
     None when the key does not stand at the top level.
-    Depth counts braces and brackets outside strings."""
+    """
     i, n = 0, len(text)
     depth = 0
     in_str = False
@@ -369,9 +311,7 @@ def insert_grant(text, nodes):
     """The policy text with the funnel grant inserted,
     every other byte preserved. With a standing nodeAttrs
     array the entry joins it; without one, a nodeAttrs
-    key opens the document. The result is re-parsed
-    before it is returned: an insertion that does not
-    parse is an error, never a write."""
+    """
     entry = _grant_entry_text(nodes)
     span = _top_level_value_span(text, "nodeAttrs")
     if span is not None:
@@ -400,9 +340,7 @@ def _api(key, method, path, body=None, headers=None):
     """One API call: (status, response headers, text).
     The credential rides the Authorization header only;
     the default opener honors the shell's proxy, which is
-    the priced egress to the public API. HTTP errors are
-    answers, not exceptions: their status and body are
-    the caller's evidence."""
+    """
     url = _API_BASE + path
     data = body.encode() if isinstance(body, str) else body
     req = urllib.request.Request(url, data=data, method=method)
@@ -436,8 +374,7 @@ def _resolve_addresses(key, nodes):
     """Each configured node's tailnet IPv4 address, from
     the devices read: a node matches by its hostname, its
     full DNS name, or that name's first label. A name no
-    device carries is a resolve error, named: the script
-    never guesses an address."""
+    """
     status, _h, text = _api(key, "GET", "/tailnet/-/devices")
     if status != 200:
         raise RuntimeError("resolve: the devices read answered %d" % status)

@@ -1,10 +1,7 @@
 """Collection hold (the specimen): a run whose
 payload completed and whose declared outputs sit probed-present
 remotely — one in its out dir, one at the session root — must
-not close while the transfer of those outputs is failing. The
-poll answers collecting (exit 3) with the outputs named, the
-record stays non-terminal, and the next poll after the channel
-recovers collects both and closes complete."""
+"""
 
 import json
 import subprocess
@@ -26,15 +23,9 @@ def test_poll_holds_a_complete_payload_whose_outputs_fail_to_transfer(tmp_path):
     first_rec = json.loads((runs / f"{first['run_id']}.json").read_text())
     # The first run is only the fixture builder for the payload
     # state; remove its record so the seeded record stands
-    # alone over the payload, as in the specimen — a second
-    # record of the same job declaring the same root name
-    # would make the stray a contended co-tenant file (the
-    # attribution guard's own tests pin that behavior, and
-    # contended entries never hold a run).
     (runs / f"{first['run_id']}.json").unlink()
     # A second record over the same finished payload, in the
     # specimen's shape: polling, nothing pulled, the outputs
-    # still sitting where the payload left them.
     seeded_id = "seeded-hold-20261114T000000Z"
     seeded = runs / f"{seeded_id}.json"
     seeded.write_text(json.dumps({
@@ -77,8 +68,7 @@ def test_poll_holds_a_complete_payload_whose_outputs_fail_to_transfer(tmp_path):
 def _seed_held_record(tmp_path):
     """The specimen's held record, built the same way as
     the hold test above: a finished payload, a seeded
-    polling record over it, and a truncating download
-    channel that puts the record into its hold."""
+    """
     env = runner_env(tmp_path)
     install_stray_job(env, "holdlane", results_route="pull")
     r1 = subprocess.run([sys.executable, str(run_bin(env)), "holdlane"], capture_output=True, text=True, env=env, timeout=300)
@@ -120,10 +110,7 @@ def _backdate(rec_path, keys, seconds):
 def test_stale_collection_hold_settles_through_the_collector_pass(tmp_path):
     """The r4 specimen's cure: the held record's poller is
     gone (its hold and collector stamps aged past the hold
-    bound), the channel still fails — the standing
-    collector's stale-hold pass drives one decline-hold
-    poll and the record closes with the collection failure
-    named on it, instead of standing at polling forever."""
+    """
     env, seeded = _seed_held_record(tmp_path)
     _backdate(seeded, ["collection_since", "collector_at", "last_evidence_at"], 3600)
     r = run_verb(env, "--collect-stale")
@@ -137,8 +124,7 @@ def test_stale_collection_hold_settles_through_the_collector_pass(tmp_path):
 def test_fresh_collection_hold_is_not_settled_by_the_collector_pass(tmp_path):
     """A live hold keeps its alibi: inside the bound, with
     a fresh collector stamp, the pass leaves the record
-    exactly as the hold left it — the settle never
-    pre-empts a retry that is still being driven."""
+    """
     env, seeded = _seed_held_record(tmp_path)
     r = run_verb(env, "--collect-stale")
     assert r.returncode == 0, r.stdout + r.stderr

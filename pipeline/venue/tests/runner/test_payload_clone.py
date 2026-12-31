@@ -91,10 +91,7 @@ def _json_from_output(out):
 def load_pkg(tmp: Path, *, entries=None, content=None, env_extra=None):
     """payload_clone under one stub package rooted at tmp:
     foundation (REPO in tmp with its var drivers, a funnel
-    stub execing drivers in the fake content dir, a lease
-    stub recording outcomes, a registry stub over
-    `entries`), and a launch stub carrying the run-dir
-    name and a healthy plant verdict."""
+    """
     package = types.ModuleType("runner_payload_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_payload_unit"] = package
@@ -159,7 +156,7 @@ def _git(cwd, *args):
 def test_declaration_shapes_and_parse(tmp_path):
     """Origin declarations parse to their source
     dicts keyed by basename; the parse drops an incomplete
-    entry without raising (payload_error names it)."""
+    """
     clone = load_pkg(tmp_path)["payload_clone"]
     job = _job(payload={"payload.bin": ORIGIN_SOURCE,
                         "part01.parquet": {
@@ -183,8 +180,7 @@ def test_declaration_shapes_and_parse(tmp_path):
 def test_payload_error_verdicts(tmp_path):
     """Every malformed declaration shape refuses named:
     not an object, a key naming no declared leg, an
-    unknown kind, a missing or empty field, and a local
-    manifest's declaration (the form is the Colab form)."""
+    """
     clone = load_pkg(tmp_path)["payload_clone"]
     assert "must be an object" in clone.payload_error(_job(payload=["x"]))
     err = clone.payload_error(_job(payload={"nope.bin": ORIGIN_SOURCE}))
@@ -206,12 +202,7 @@ def test_payload_error_verdicts(tmp_path):
 def test_routing_face_is_not_a_leg_declaration(tmp_path):
     """The payload object is shared: its `route` and
     `partition` keys are payloadcheck's routing face, not
-    leg declarations — this validator reserves them and
-    the parse never surfaces them as sources, while a
-    source object (a dict carrying `kind`) under either
-    key still reads as a leg declaration and refuses as
-    one when it names no declared leg. A routing face and
-    leg declarations coexist on the one object."""
+    """
     clone = load_pkg(tmp_path)["payload_clone"]
     for face in ({"route": "transfer"}, {"route": "data-manifest"}):
         assert clone.payload_error(_job(payload=face)) is None
@@ -232,13 +223,7 @@ def test_routing_face_is_not_a_leg_declaration(tmp_path):
 def test_both_validators_accept_a_routing_declared_over_cap_leg(tmp_path):
     """The schema contradiction's specimen: a manifest
     leg over the channel cap declaring its transfer
-    routing validates clean through BOTH validators —
-    payload_clone's payload_error (the routing key is not
-    a leg) and payloadcheck's refusal_for_uploads (the
-    declared routing stands the SINGULAR refusal down).
-    The same leg with no routing declaration still
-    refuses SINGULAR, and the partition face validates
-    through both the same way."""
+    """
     clone = load_pkg(tmp_path)["payload_clone"]
     pc = load_module("payloadcheck", REPO / "sync" / "runner" / "payloadcheck.py")
     big = tmp_path / "big.bin"
@@ -290,7 +275,7 @@ def test_payload_fire_error_registry(tmp_path):
 def test_presence_exempts_clone_declared_legs(tmp_path):
     """A clone-declared leg is present at its source: the
     presence pass demands no local file for it, while an
-    undeclared leg's absence still refuses named."""
+    """
     shape = load_pkg(tmp_path)["manifest_shape"]
     base = tmp_path / "base"
     base.mkdir()
@@ -308,8 +293,7 @@ def test_presence_exempts_clone_declared_legs(tmp_path):
 def test_drive_origin_clone_lands_the_leg(tmp_path):
     """An origin leg clones on-session and lands in the
     run's upload directory: the bytes are the source
-    repo's, and the readback names the cloned head — the
-    record face folds both in as clone-origin."""
+    """
     seed = tmp_path / "seed"
     seed.mkdir()
     _git(seed, "init", "-q", "-b", "main")
@@ -339,7 +323,7 @@ def test_drive_origin_clone_lands_the_leg(tmp_path):
 def test_drive_origin_clone_names_a_missing_path(tmp_path):
     """A path that does not stand in the clone is the
     leg's named launch failure, not a missing file
-    discovered inside the job."""
+    """
     seed = tmp_path / "seed"
     seed.mkdir()
     _git(seed, "init", "-q", "-b", "main")
@@ -361,9 +345,7 @@ def test_drive_origin_clone_names_a_missing_path(tmp_path):
 def test_probe_clone_convertible_and_size_verdicts(tmp_path):
     """The probe's manifest mode: a declared leg reads
     CLONE with its source named; an undeclared leg the
-    census shows on origin reads CONVERTIBLE with the
-    origin named; a leg in neither reads its size verdict
-    (here SINGULAR, path not found) and the exit is 2."""
+    """
     job_dir = tmp_path / "specimen"
     job_dir.mkdir()
     (job_dir / "job.json").write_text(json.dumps({

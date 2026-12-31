@@ -1,28 +1,6 @@
 """Colab venue-state process read (cure (2)):
 sync/lease/lifecycle/venue_state.py's merge of the
 kernel-exec process read (sync/runner/colab_sample.py)
-over the record projection.
-
-The pins drive pass_colab over a fixture repo with a
-fake channel — a callable standing in for the funnel,
-returning recorded probe output in the payload's exact
-line format, or raising as a stalled channel does. No
-venue is touched. The faces must hold: a candidate (a
-live job past its progression grace) the read reports
-carries the process names and verdicts on real ticks —
-advancing as they grow, wedged as they freeze past
-grace, the first honest Colab wedged — while a job the
-read cannot report, or a pass whose read fails, keeps
-the evidence face entire. The traffic bound is pinned
-with the faces: one exec per session per pass however
-many candidates stand, and no exec at all when no
-candidate stands. The d2d4 specimen rides in record+read
-form: a record whose evidence froze at launch, a tree
-advancing on real ticks, and the payload's own heartbeat
-stamp standing after the record's stamps — the faces
-read as the determination measured them, and the
-payload stamp decides nothing (its companion: frozen
-ticks with an advancing payload stamp still wedge).
 """
 
 import importlib
@@ -57,7 +35,7 @@ class _Result:
 class _FakeColab:
     """The funnel as a stub: each call pops one canned
     outcome — probe output text, a nonzero result, or an
-    exception to raise — and records the call."""
+    """
 
     def __init__(self, outcomes):
         self.outcomes = list(outcomes)
@@ -165,7 +143,6 @@ def test_frozen_tree_past_grace_verdicts_wedged(repo):
     venue_state.pass_colab(repo, [rec], {SESSION: True}, _iso(BASE), colab=colab)
     # The classifier's age anchor is the first sample that
     # saw the run, so the frozen pair is read again past
-    # the grace from that sighting.
     venue_state.pass_colab(
         repo, [rec], {SESSION: True}, _iso(BASE + timedelta(seconds=1200)), colab=colab
     )
@@ -238,9 +215,6 @@ def test_two_candidates_take_one_exec(repo):
 def test_d2d4_specimen_faces_read_as_measured(repo):
     # Record+read form of the d2d4 determination: the
     # record's evidence froze at launch (its latest
-    # evidence stamp is its launch confirmation), the
-    # tree advances on real ticks, and the payload's own
-    # heartbeat stamp stands after every record stamp.
     run_id = "gatejob-20261126T170000Z"
     started = BASE - timedelta(hours=3)
     _run_record(
@@ -300,8 +274,6 @@ def test_d2d4_companion_payload_advance_does_not_soften_a_frozen_tree(repo):
 def test_prelaunch_candidate_keeps_its_evidence_face(repo):
     # A run that never launched has no root.pid for the
     # read to report: the read answers with its ERR line
-    # only, the job keeps the evidence face, and the
-    # verdict is the record's fact — pre-launch.
     run_id = "gatejob-20261126T180000Z"
     _run_record(
         repo,

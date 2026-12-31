@@ -1,13 +1,7 @@
 """The adoption measure's counting pins (branch-transport
 plan, Step 4): a launched run counts by its transport
 stamp — branch only when the stamp names it, bundle
-otherwise, the unstamped pre-stamp era included; a fired
-run with no launch stamp is never-launched; program is
-the program the caller registry declares for the
-caller's base (read from a fixtured scratch registry, the
-suite's form — the machine's local registry never leaks
-in), with an undeclared caller keeping its own row and a
-callerless record reading unknown."""
+"""
 
 from __future__ import annotations
 
@@ -36,8 +30,7 @@ def _load():
 def _programmes(tmp_path):
     """The declaration map under test: a scratch repo whose
     caller registry declares a shortened program row for
-    each of its fictional callers, read back through the
-    lease core's own reader (the module the report binds)."""
+    """
     m = _load()
     cfg = tmp_path / "config"
     cfg.mkdir(parents=True, exist_ok=True)
@@ -129,8 +122,6 @@ def test_counting_over_fixture_records(tmp_path):
 def test_end_to_end_over_a_sandbox_store(tmp_path):
     # The callers here are fictional and unregistered in any
     # registry, so no declaration applies and each reports
-    # under its own name — the subprocess reads the store's
-    # own registry, which is not this test's fixture.
     runs = tmp_path / "runs"
     runs.mkdir()
     (runs / "a.json").write_text(json.dumps(_rec(

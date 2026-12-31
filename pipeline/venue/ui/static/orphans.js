@@ -1,21 +1,11 @@
 "use strict";
 /* Orphaned sessions: live runtimes with no lease record, served
  * by the core's orphans portion of /api/state. The section renders
- * only what the portion serves — the derived deadline with its
- * evidence source, the conflicts the derivation found, the
- * evidenced shape or the candidate list — and Adopt posts to the
- * core's adopt verb through the panel endpoint. Rendering lives
- * here rather than in app.js: this module loads after the app.js
- * split (app.js, logs.js, controls.js, poll.js, theme.js) and
- * uses app.js's helpers and the merged state S; poll.js's
- * renderSections calls renderOrphans when the orphans or specs
- * portion lands. */
+ * only what the portion serves — the derived deadline with its */
 
 /* The operator's shape pick for a class-ambiguous orphan lives
  * outside the render (same rule as the extend pickers), keyed by
- * the row's key, so a poll re-render never loses it. A nameless
- * row (an assigned endpoint whose name was lost) keys by its
- * endpoint — it has no session name to key by. */
+ * the row's key, so a poll re-render never loses it. A nameless */
 const orphanShapePick = {};
 
 function orphanKey(o) {
@@ -24,8 +14,7 @@ function orphanKey(o) {
 
 /* The jobs-expander open state, keyed by session — the same
  * rule as the shape pick: a portion re-render never collapses
- * an expander the operator opened, and one card's state never
- * renders on another. */
+ * an expander the operator opened, and one card's state never */
 const orphanJobsOpen = {};
 
 /* Age of a served timestamp, in countdownText's grammar
@@ -48,9 +37,7 @@ function jobRowsHTML(entries) {
 
 /* The in-flight jobs block: the served count as a disclosure
  * line, the kinded entries listed in place when opened. The
- * count is a number the server computed — the client never
- * derives it from the entries, and the entries render only
- * inside this expander. */
+ * count is a number the server computed — the client never */
 function orphanJobsHTML(o) {
   const open = orphanJobsOpen[orphanKey(o)] ? " open" : "";
   return `<details class="jobs" data-jobs-for="${esc(orphanKey(o))}"${open}>
@@ -136,9 +123,7 @@ function orphanCardHTML(o) {
   }).join("");
   /* The headline: a future deadline counts down (the ticker
    * owns [data-countdown] elements); a past one is a fact, not
-   * a countdown — the deadline itself as a time with a
-   * past-deadline chip, and no data-countdown attribute, so
-   * the ticker never overwrites it with "expired". */
+   * a countdown — the deadline itself as a time with a */
   const dl = o.derived_deadline;
   const past = dl && new Date(dl).getTime() <= Date.now();
   const headline = !dl
@@ -149,8 +134,7 @@ function orphanCardHTML(o) {
   const jobsCount = o.jobs_in_flight ?? 0;
   /* A nameless row has no session name to headline: the
    * endpoint is its identity, with the recovered prior name
-   * as a fact line — adoption by endpoint mints a fresh name
-   * and restores the record under it. */
+   * as a fact line — adoption by endpoint mints a fresh name */
   const title = o.nameless
     ? `<div class="row"><b>${esc(o.endpoint || "endpoint")}</b><span class="chip warn">Nameless</span><span class="chip warn">Orphaned</span></div>
     ${o.prior_session ? `<p class="kvline">Name lost server-side — was <b>${esc(o.prior_session)}</b></p>` : `<p class="kvline">No name on the server and none ever recorded</p>`}`

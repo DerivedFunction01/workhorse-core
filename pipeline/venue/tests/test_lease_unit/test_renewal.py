@@ -116,11 +116,7 @@ def test_failed_renewal_retries_next_cycle_deadline_untouched(repo, tmp_path, mo
 def test_renewal_retires_the_superseded_generations_record(repo, tmp_path, monkeypatch):
     """The swap retires the old generation's record in its
     own act: out of the live namespace, so no
-    reader can mistake it for the lease's current pin — the
-    specimen failure was a resume priced against a
-    superseded generation whose record still stood while
-    the server no longer held the session — and preserved
-    as a tombstone pointing at the new generation."""
+    """
     seed_window_record(repo)
     monkeypatch.setenv("HOME", str(tmp_path))
     alive, calls = {"standard"}, []
@@ -155,7 +151,7 @@ def test_retire_superseded_stamps_the_pointer(repo):
 def test_renewal_spools_a_lease_renewed_event_for_the_outbox(repo, tmp_path, monkeypatch):
     """Renewals happen in reap(), outside the companion server — the
     outbox's only writer — so the core spools the event and the
-    server drains it (see drain_reaper_events in ui/server.py)."""
+    """
     seed_window_record(repo)
     monkeypatch.setenv("HOME", str(tmp_path))
     alive, calls = {"standard"}, []

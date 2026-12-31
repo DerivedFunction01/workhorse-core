@@ -1,13 +1,6 @@
 """Adoption liveness against the fake colab CLI:
 a pin written before a renewal adopts the lineage's live
 generation, a pin on a dead kernel channel fails fast at the
-bind with the probe on the run record, and a resume keeps its
-recorded lineage without being re-pinned by hand.
-
-The renewal is simulated at the record level — the swap's own
-footprint: the lease record stands under the child's name,
-the parent's record is a superseded tombstone pointing at it,
-and the fake venue holds the child (the parent stopped).
 """
 
 import json
@@ -60,7 +53,7 @@ def test_pin_named_before_a_renewal_adopts_the_live_generation(tmp_path):
 def _dead_probe_wrapper(tmp_path):
     """A COLAB_BIN wrapper whose bind-probe execs refuse —
     the dead kernel channel — delegating everything else to
-    the real fake (the flaky wrappers' shape)."""
+    """
     wrapper = tmp_path / "dead_probe_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"

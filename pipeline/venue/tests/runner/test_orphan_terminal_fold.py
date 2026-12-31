@@ -1,23 +1,6 @@
 """The orphan terminal fold: every terminal transition
 lands a finished_at.
-
 The defect: records.mark_terminal stamped no finished_at
-of its own, so every settle caller had to pass one — and
-the orphan-class callers did not. sweep._orphan wrote the
-state bare, bypassing mark_terminal entirely; the
-daemon-orphan settle and unknown_settle's dead-letter
-call marked terminal without finished_at. The specimen
-of record stood state orphaned with its terminal event
-stamped and finished_at NULL, so outcome-column consumers
-read a run that never terminated.
-
-The pins: the orphan settle, the daemon-orphan settle,
-and the dead-letter settle each land finished_at and
-outcome_class on a store round-trip, and a caller-supplied
-(or already-carried) finished_at is never overwritten by
-the default. All fixtures are fabricated records for
-fictional jobs; the store is a tmp dir behind a stub
-foundation, in the suites' standing form.
 """
 
 import importlib.util

@@ -1,8 +1,7 @@
 """The envelope budget leaf (sync/runner/envelope.py):
 the budget division over declared capacity fixtures, the
 remainder order, the burst-priced worker count, and the
-per-job connection-pool worst cases. Pure arithmetic —
-the leaf loads by path, with no package context."""
+"""
 
 import sys
 from pathlib import Path
@@ -17,8 +16,6 @@ env = load_module("envelope_unit", REPO / "sync" / "runner" / "envelope.py")
 def test_declared_capacities_are_the_two_local_shapes():
     # The local shapes price against the local template's
     # live ceiling (4096, the compose's COMPUTE_PIDS
-    # default) — the stale pre-template 1024 survives only
-    # as the labelled fallback (next test).
     assert env.declared_capacity("local") == {
         "cores": 16,
         "pids": 4096,
@@ -35,7 +32,6 @@ def test_declared_capacities_are_the_two_local_shapes():
 def test_live_pids_read_wins_over_the_declared_table():
     # A deployment whose COMPUTE_PIDS override sets a
     # different ceiling prices against its real ceiling:
-    # the sampler's live read beats the table's default.
     resolved = env.declared_capacity("local", live_pids=2048)
     assert resolved["pids"] == 2048 and resolved["pids_basis"] == "live"
     assert resolved["cores"] == 16
@@ -54,7 +50,6 @@ def test_fallback_pids_is_labelled_and_local_only():
 def test_budget_is_the_named_fraction_net_of_the_system_reserve():
     # The reserve (128) comes off the ceiling before the
     # fraction: (1024 - 128) * fraction, at any fraction —
-    # a fraction of 1.0 still never budgets the reserve.
     assert env.SYSTEM_RESERVE_THREADS == 128
     assert env.envelope_budget(1024) == 672
     assert env.envelope_budget(1024, 0.5) == 448
@@ -65,9 +60,6 @@ def test_budget_is_the_named_fraction_net_of_the_system_reserve():
 def test_divide_default_burst_prices_one_worker_at_these_shares():
     # The default worst case (860) exceeds every share the
     # 672 budget divides into at N >= 1, so the burst term
-    # binds everywhere: one worker per job, its pool cap
-    # the whole share. A share of 336 pricing exactly 1
-    # worker is the coordinator's hand-set form, pinned.
     expected_shares = {
         1: [672],
         2: [336, 336],
@@ -79,7 +71,6 @@ def test_divide_default_burst_prices_one_worker_at_these_shares():
     for shape, cores in (("local", 16), ("local-compact", 8)):
         # A fabricated 1024 ceiling: the division arithmetic
         # pins stand on their own numbers, not on whatever
-        # the declared-capacity table currently carries.
         budget = env.envelope_budget(1024)
         for n, shares in expected_shares.items():
             divisions = env.divide(budget, cores, n)
@@ -123,8 +114,6 @@ def test_connection_worst_case_is_connections_times_per_plus_overhead():
 def test_duckdb_declared_and_undeclared_both_price_one_worker_by_different_routes():
     # Declared route: 384 // 345 == 1. Undeclared route:
     # 384 // 860 == 0, floored to 1. Same bound, and the
-    # routes must not be conflated — the declared figure
-    # scales with connections, the flat one does not.
     divisions = env.divide(768, 16, 2, worst_cases=[345, None])
     assert divisions[0]["workers"] == 1
     assert divisions[1]["workers"] == 1

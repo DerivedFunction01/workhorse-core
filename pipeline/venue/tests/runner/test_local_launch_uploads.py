@@ -1,24 +1,6 @@
 """Local launch uploads (the mfa-drop binding): a manifest's
 "uploads" stage beside the script into the run dir, each
 under its own warmup-disciplined step, between the script
-upload and the launch — the local form of the Colab job's
-uploads, whose standing consumer is the code drop (the code
-file must reach the container as a staged file, and a drop
-fired without it must fail loud, never land as a no-op).
-
-Since the chunked-upload cure each upload rides a part
-step: the part is staged into the content-addressed parts
-set (runs-parts/<set digest>/) through a verified put —
-a verify-first SHA-256 read of the staged copy, the byte
-write, a read-back that must hash to the sent bytes — and
-copied into the run dir under its basename. The fake
-below models the remote as a byte store keyed by path,
-so the production read-backs verify against what the
-writes actually landed, exactly as on a real venue.
-
-The entry point is loaded by path and its SSH seam scripted,
-as in the warmup suite: a timeout is TimeoutExpired out of
-the seam, an answered failure is a non-zero return.
 """
 
 import hashlib
@@ -42,10 +24,7 @@ UPLOAD_NAMES = tuple(name for name, _data in UPLOADS)
 def _step_of(remote: str, staged: set) -> str:
     """The launch's step names over one remote command: a
     part's passes are its verify-first probe (a SHA-256
-    read of the staged copy before any write of it), its
-    stage (the byte write into the parts set), its verify
-    (the read-back after the write), and its upload (the
-    copy into the run dir under the part's basename)."""
+    """
     if "mkdir" in remote:
         return "mkdir"
     for name in UPLOAD_NAMES:
@@ -64,16 +43,7 @@ def _step_of(remote: str, staged: set) -> str:
 class FakeSSH:
     """A scripted _ssh seam, as in the warmup suite, keyed
     on the finer step names above and recording the bytes
-    each step carried. Unscripted calls act on a byte
-    store standing as the remote filesystem: a `cat >`
-    write lands its input at the path, a `sha256sum` read
-    answers the stored bytes' digest (a non-zero "No such
-    file" for an unstored path), a `cp` copies the stored
-    bytes. Scripted outcomes ride over that model: a
-    "timeout" is an episode and is consumed; an answered
-    ("fail", message) failure is a standing condition of
-    the venue — a full disk does not heal between a step's
-    attempts — so it answers every call of its step."""
+    """
 
     def __init__(self, script=None):
         self.script = {k: list(v) for k, v in (script or {}).items()}
@@ -127,9 +97,7 @@ def load_launch(monkeypatch, fake):
 def test_uploads_stage_in_order_between_script_and_launch(monkeypatch):
     """The sequence is mkdir, script, each upload in
     manifest order as a part step — probe, stage, verify,
-    then the copy into the run dir under its basename
-    with its own bytes — then the launch: the payload
-    starts only once every staged file is in the run dir."""
+    """
     fake = FakeSSH()
     mod = load_launch(monkeypatch, fake)
     assert mod._launch(REC, SCRIPT, TARGET, UPLOADS) is None
@@ -165,7 +133,7 @@ def test_uploads_stage_in_order_between_script_and_launch(monkeypatch):
 def test_upload_timeout_retries_under_the_warmup_discipline(monkeypatch):
     """An upload step that times out once is retried inside
     the same fire, like every launch step; the steps that
-    answered are not repeated."""
+    """
     fake = FakeSSH({"upload:mfa-code.txt": ["timeout"]})
     mod = load_launch(monkeypatch, fake)
     assert mod._launch(REC, SCRIPT, TARGET, UPLOADS) is None
@@ -179,7 +147,7 @@ def test_upload_timeout_retries_under_the_warmup_discipline(monkeypatch):
 def test_upload_failure_refuses_naming_the_file_and_never_launches(monkeypatch):
     """An answered upload failure refuses the launch,
     naming the file that failed; the launch step never
-    runs, so no payload starts half-staged."""
+    """
     fake = FakeSSH({"upload:extra.txt": [("fail", "disk full")]})
     mod = load_launch(monkeypatch, fake)
     err = mod._launch(REC, SCRIPT, TARGET, UPLOADS)

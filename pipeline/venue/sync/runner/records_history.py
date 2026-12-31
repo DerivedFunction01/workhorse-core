@@ -3,10 +3,7 @@
 venue class is the prior, the run-record store's own
 history is the evidence. Leafed out of records.py along
 the history seam (the records_shards.py precedent);
-records re-exports every name here, so existing
-importers of records.<name> are unchanged. The store
-read rides the store wrapper, so the leaf never reaches
-back into the module it was leafed from."""
+"""
 
 from datetime import datetime, timezone
 
@@ -16,15 +13,6 @@ from .records_shards import TERMINAL_STATES
 # Venue fragility classes: the shard form's trigger is
 # the venue's fragility, never job length alone. A
 # persistent venue — the local machines: standing hosts,
-# no session deadline, no drop horizon — never triggers
-# the form, whatever a job's duration; native local work
-# fires whole and the machinery does not tax it with a
-# shard form. A fragile venue — a Colab-class session,
-# with a deadline and observed drop/restart behaviour —
-# is where a caller declares granularity, priced against
-# that horizon. Venue kinds outside the mapping are
-# persistent by default: the form is opt-in per class,
-# never assumed.
 VENUE_FRAGILITY = {"local": "persistent", "colab": "fragile"}
 
 
@@ -37,12 +25,6 @@ def venue_fragility(venue) -> str:
 # Failure-history pricing: the venue class is the prior;
 # the run-record store's own history is the evidence, and
 # evidence outranks the prior. A venue or session that
-# has dropped similar work repeatedly prices as fragile
-# whatever its class; a clean recent history prices down.
-# The seam serves the reading — counts, rates, and a
-# derived class with its thresholds named here — and the
-# caller's granularity price stands on it; the price is
-# never a guess where a record exists.
 HISTORY_WINDOW_DAYS = 7
 HISTORY_FRAGILE_MIN_EVENTS = 2
 HISTORY_FRAGILE_MIN_RATE = 0.25
@@ -62,13 +44,7 @@ def failure_history(records, *, job=None, venue=None, session=None,
     """The failure-history reading over a record set:
     records in scope (same job family; venue, session, or
     target when named) inside the recent window, counted
-    by outcome. Orphaned records are the pure drop signal
-    — the venue vanished under the run; failed records
-    count as events beside them. The derived class:
-    fragile when the event count and rate both clear
-    their floors, steady when enough runs completed with
-    no events, no-history when the window holds nothing,
-    mixed otherwise."""
+    """
     if now_dt is None:
         now_dt = datetime.now(timezone.utc)
     cutoff = now_dt.timestamp() - days * 86400
@@ -131,9 +107,7 @@ def store_failure_history(runs_dir, **scope) -> dict:
     """failure_history over a run-record store itself:
     every record the store carries, read for the reading
     (an unreadable record is skipped, never fatal). The
-    read rides the store's own iteration over the
-    database; runs_dir is the retired file store's
-    address, kept in the signature."""
+    """
     if __package__:
         from . import records_store
         return records_store.store_failure_history(**scope)

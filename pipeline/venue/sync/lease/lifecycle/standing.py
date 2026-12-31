@@ -9,13 +9,7 @@ def standing_duty(colab, repo: Path, now_dt: datetime | None = None) -> dict:
     """Hook duty for the two-tier grant. While a grant is active, keep
     the standing lease live: acquire it when absent or dead, with a
     session deadline of min(grant end, now + standing
-    .max_session_hours); a created standing lease is marked
-    "standing": true on its record, plus "warm": "pending" when
-    standing.warm_on_renew is set (the warm run itself is a later
-    step). When the grant has expired, release the standing lease,
-    clear the grant, and report standing-expired. With no grant on
-    file the duty is inert — an orphaned standing record is the
-    reaper's to enforce."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     cfg = foundation.load_config(repo)
     standing_cfg = cfg.get("standing", {})
@@ -36,7 +30,6 @@ def standing_duty(colab, repo: Path, now_dt: datetime | None = None) -> dict:
         # A live lease at the standing shape held by another caller
         # already satisfies "up"; it is not adopted into standing
         # semantics (the pre-retirement single-slot behaviour, kept
-        # for the standing shape only).
         others = [r for r in records.all_records(repo) if r.get("shape") == shape_id]
         other = max(others, key=lambda r: r.get("deadline") or "", default=None)
         if other is not None and now_dt < foundation.parse_dt(other["deadline"]) and sessions.session_alive(colab, other["session"]):

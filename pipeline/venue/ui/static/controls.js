@@ -1,8 +1,7 @@
 "use strict";
 /* Start controls: the spec pickers and projected cost for the
  * normal and two-tier modes, and their wiring. Loads after
- * app.js — uses sel, the specs helpers and renderGrant from
- * app.js; theme.js calls the wire* functions at bootstrap. */
+ * app.js — uses sel, the specs helpers and renderGrant from */
 
 function renderSpecList(containerId, key) {
   const specs = specsFromState();

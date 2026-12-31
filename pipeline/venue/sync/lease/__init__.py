@@ -1,33 +1,8 @@
 #!/usr/bin/env python3
 """The Colab lease: a session held by a caller at a shape, treated as a VM.
-
 All session-lifecycle logic for the lease model lives here (plans:
 the colab-lease-model plan for the model, the
 profile-retirement plan for the current shape of it).
-The module is written against an injected `colab` callable with
-bin/venue-run's signature — `colab(*args, timeout=...) ->
-CompletedProcess` — so the fake CLI tests it with no network.
-bin/venue-lease is the thin CLI; bin/venue-run and bin/colab-check
-call acquire/finish_job; the reaper hook calls reap and, when
-enabled in config, auto_acquire.
-
-A lease is {session, caller, shape, window}: the session's name is
-generated at creation (sync/naming.py) and never reused, the caller
-is the governed attribution claim, and the shape is a catalog shape
-descriptor from the CLI-parsed catalog. State: one record per
-lease, var/lease-<session>.json (override the var dir with
-$VENUE_RUNNER_VAR, used by tests). There is no legacy model: a
-record, grant, or journal segment is read exactly as written, in
-the current shape/caller vocabulary, and anything written in the
-retired profile vocabulary is simply not interpreted. A two-tier
-grant lives in var/grant.json. The budget
-guard's spend is attributed: completed session segments are
-journaled to var/lease-spend-journal.jsonl and live records
-contribute their running segment, so spend counts only this repo's
-own leases. Config: config/lease.json. Nothing here prints file
-contents from the transient registry; the sessions binding is read
-for its endpoint on the release fallback path, and for its tunnel
-host when a session is born (acquire / renewal swap / adoption).
 """
 
 from .core import foundation, catalog, callers, records, spend, accounts

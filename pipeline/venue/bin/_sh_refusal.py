@@ -2,11 +2,7 @@
 """colab-sh's refusal text: the claim gate's evidence rendering,
 the detached alternative a refusal prints, and the bridge-busy
 classifier (E3).
-
 Extracted from bin/colab-sh (consolidation Lane B step 5) with
-no behaviour change; bin/colab-sh binds these names from here,
-so its module surface is unchanged. Pure functions of their
-arguments — no local state, no channel use.
 """
 
 import shlex

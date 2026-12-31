@@ -1,24 +1,6 @@
 """Shard-set composition pins (shard-composition build,
 steps 2-4): the submission leaf, the parent reading, and
 selective re-fire, driven against in-memory record stores
-and a scripted fire seam — the fake-venue form.
-
-- Submission claims the parent first (its run id is the
-  set's name), fires every shard as a solo dispatch under
-  the VENUE_SHARD_* trio, and stamps the claimed run ids
-  onto the parent in index order; a shard whose fire
-  fails to launch leaves a null slot, its error on the
-  parent, and the parent born failed.
-- The parent reading polls each live shard through the
-  standing single-run poll and derives the set from the
-  shard records alone: complete only when every shard is
-  complete; a settled failure marks the parent failed
-  with "shard k of M failed" naming the first failure.
-- Re-fire touches only the incomplete shards — missing,
-  failed, orphaned; complete and running shards keep
-  their runs — and returns the parent to running with
-  its terminal-event stamp cleared, so a set that
-  settles again announces afresh.
 """
 
 import sys
@@ -64,7 +46,6 @@ class Store:
     def stamp_consumption(self, rec, note, collector=None, save=True):
         # The in-memory form of records.stamp_consumption:
         # terminal-only, first stamp wins, the record dict
-        # itself is the store so there is nothing to save.
         if rec.get("state") not in records.TERMINAL_STATES:
             return False
         if rec.get("collected_at"):
@@ -188,7 +169,6 @@ def test_set_state_derivations():
 def test_fragility_classes_and_the_persistent_refusal(monkeypatch, tmp_path):
     # The trigger is the venue's fragility class: local
     # (standing hosts, no session deadline) is persistent
-    # and never takes the form; colab is fragile.
     assert records.venue_fragility("local") == "persistent"
     assert records.venue_fragility("colab") == "fragile"
     assert records.venue_fragility("anything-else") == "persistent"
@@ -221,7 +201,6 @@ def _parent_with_shards(store, states):
 def test_parent_derivation_and_settle(monkeypatch):
     # The Colab reading: the derivation over the shard
     # records, settling the parent the first time the
-    # set settles — a failure names its first shard.
     store = Store()
     parent = _parent_with_shards(store, ["complete", "failed", "complete"])
     monkeypatch.setattr(verbs, "load_run_record", store.load_run_record)
@@ -299,8 +278,6 @@ def test_failure_history_derivations():
     assert out["runs"] == 0 and out["history_class"] == "no-history"
     # Repeated drops of the same family price fragile:
     # orphanings are the pure venue signal, failures
-    # count beside them; a sibling variant job is the
-    # same family.
     recs = [
         _hist_rec("gatejob", "orphaned"),
         _hist_rec("gatejob2", "failed"),
@@ -323,7 +300,6 @@ def test_failure_history_derivations():
 def test_a_fragile_history_admits_a_set_on_a_persistent_venue(monkeypatch, tmp_path):
     # Evidence outranks the prior: a persistent-class
     # venue whose family history reads fragile admits
-    # the set, and the parent carries the reading.
     store = Store()
     seams = _seams(store, None)
     seams["jobs_dir"] = tmp_path

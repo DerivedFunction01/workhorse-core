@@ -1,45 +1,8 @@
 #!/usr/bin/env python3
 """Lease control UI server — the operator's manual control surface for the
 venue lease.
-
 Standard library only (repo rule). Binds 127.0.0.1 (default port 8903,
 see ui/config.json). The server contains no lease logic: every read and
-mutation shells out to bin/venue-lease, whose JSON is passed through to
-the page — all derivation stays core-side; the page's only client-side
-derivation is countdown arithmetic on served timestamps.
-
-Mutations append events to var/ui-outbox.jsonl (this
-server, plus the runner core's run-terminal appends).
-The notify hook (colab-lease-notify) tails that file and wakes
-the main chat; GET /api/outbox reads never acknowledge anything.
-
-The HTTP plumbing rides the platform serving core
-(pipeline/platform/serving.py) — the one serving
-implementation for the whole mega app (owner ruling).
-This module owns the panel's routes and
-their core-shelling behavior; the wire, the reply
-framing, and the containment are the core's.
-
-This surface serves in its OWN process (owner ruling,
-extending the workbench split: process
-boundaries follow coupling) — run.py serve-venue, under
-its own unit — because its state reads shell out
-synchronously to the lease core and the panel faces the
-heaviest polling of the surfaces, so its saturation
-must never starve the coupled scheduler+attention
-process. Inside this process the reads are hardened for
-that load: state reads serve stale-while-recompute
-under a read-scoped timeout (state_reads.py) and the
-listener's handler threads are bounded
-(bounded_server.py), so a hung core call degrades the
-panel alone.
-
-Env overrides (used by the tests):
-  VENUE_LEASE_BIN   lease CLI path (default <repo>/bin/venue-lease)
-  VENUE_LEASE_UI_SH UI control script path (default <repo>/ui/ui.sh)
-  VENUE_RUNNER_VAR  var dir (default <repo>/var)
-  VENUE_LEASE_UI_HOST / VENUE_LEASE_UI_PORT
-  VENUE_LEASE_UI_STACKDUMP  "0" disables the stack-dump watchdog
 """
 
 import importlib.util
@@ -71,9 +34,7 @@ def _load_by_location(name: str, path: Path):
     """Load one module by location, registered before it
     executes: the platform serving core and this panel's
     own sibling seams (state_reads, bounded_server) all
-    load this one way, in every entry form — the
-    standalone script, run.py's by-location load, and the
-    test fixture's copied tree alike."""
+    """
     spec = importlib.util.spec_from_file_location(
         name, path)
     module = importlib.util.module_from_spec(spec)
@@ -102,10 +63,6 @@ CORE_TIMEOUT_S = 1800
 # The state-read bounds live with the state-read wiring
 # in state_surface.py; these
 # aliases keep the names this module's own readers use.
-# They are import-time snapshots, NOT live knobs:
-# state_surface.build_state_reads reads its own module
-# global, so a test that patches a cadence patches
-# state_surface.STATE_REFRESH_AFTER_S, never this alias.
 STATE_READ_TIMEOUT_S = state_surface.STATE_READ_TIMEOUT_S
 STATE_COMPUTE_TIMEOUT_S = state_surface.STATE_COMPUTE_TIMEOUT_S
 STATE_REFRESH_AFTER_S = state_surface.STATE_REFRESH_AFTER_S
@@ -153,10 +110,9 @@ def run_core(*args: str,
              timeout: float = CORE_TIMEOUT_S
              ) -> tuple[int, dict | None, str]:
     """Run the lease CLI; return (returncode, parsed_json, stderr_tail).
-
     The timeout defaults to the action bound
     (CORE_TIMEOUT_S); the state/read path passes
-    STATE_COMPUTE_TIMEOUT_S instead."""
+    """
     try:
         proc = subprocess.run(
             [lease_bin(), *args],
@@ -166,8 +122,6 @@ def run_core(*args: str,
             # The panel's actor identity for the core's session
             # shape gate: claimed in the child env on every call
             # (unconditionally — a stale inherited value must never
-            # speak for the panel), paired with the --via panel tag
-            # on the action calls. The core's bypass requires both.
             env={**env_home.mapping(), "VENUE_LEASE_ACTOR": "panel"},
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -177,45 +131,9 @@ def run_core(*args: str,
 
 class Outbox:
     """Append-only event log with a stored-shape read path.
-
     The file is the durable record; this class also keeps
     the parsed events as the shape reads serve (the venue
-    state parts' discipline: serve the stored shape, never
-    recompute it per request — a read used to re-read and
-    re-parse the whole file on every poll, 200 ms at N=1
-    growing to ~2 s at N=8 on the profiled payload).
-
-    The shape is kept current by the write paths. append()
-    — this server's own writes, panel mutations and the
-    drained reaper spool alike — first refreshes the shape
-    from the file if it changed, then extends it with the
-    event it just wrote, re-parsed from the written line
-    so the stored dicts are exactly what a file read
-    yields. The runner core's run-terminal appends write
-    the file directly and cannot touch this memory, so
-    after() stats the file first (one stat, never a
-    payload recompute) and the refresh follows an (inode,
-    byte_offset) cursor over the file: an append since
-    the shape was built parses only the bytes past the
-    offset; only a truncation, a replacement, or an inode
-    change rebuilds the shape from byte 0. The recorded
-    signature is the stat taken BEFORE the build's read,
-    so a write landing mid-build leaves the signature
-    older than the file and the next read refreshes
-    again: a read never serves a shape older than the
-    file state its signature check saw.
-
-    The shape also persists across this process's
-    restarts (shape_store): at every point
-    the shape is (re)built — construction, a signature
-    rebuild, an append — it is stored under the
-    signature it was built from, and construction primes
-    from the store when the stored signature still
-    equals the file's, skipping the parse. The file
-    remains the durable record; the stored shape is its
-    materialised copy, and any doubt (no store, a moved
-    signature, an undecodable payload) falls back to
-    the parse, which is the pre-persistence behaviour."""
+    """
 
     def __init__(self, path: Path, store=None):
         self.path = path
@@ -244,13 +162,7 @@ class Outbox:
         """The persisted shape (shape_store), served in
         place of the construction parse when the store
         holds one under the file's CURRENT signature:
-        the signature is the freshness proof, so a match
-        means the persisted events are exactly what a
-        parse of the file would yield. Any other state —
-        no store, no row, a signature the file has moved
-        past, a payload that does not decode — returns
-        None and construction takes the parse path, which
-        is today's behaviour."""
+        """
         if self._shape_store is None \
                 or self._signature is None:
             return None
@@ -272,13 +184,7 @@ class Outbox:
         """Persist the current shape under the signature
         it was built from (the shape store's materialised
         copy, so the next process primes instead of
-        re-parsing). Only a shape with a signature is
-        persisted: a None signature means the shape's
-        provenance is uncertain and the next read must
-        rebuild — a persisted copy of it would prime a
-        shape the file may not hold. The store contains
-        its own failures; a failed persist costs only
-        the next boot's parse."""
+        """
         if self._shape_store is None \
                 or self._signature is None:
             return
@@ -385,10 +291,6 @@ class Outbox:
             # Bring the shape current with the file first:
             # the growth check below is sound only against
             # a shape the pre-write signature describes —
-            # an external append that landed since the last
-            # read must be in the shape before this write
-            # extends it, or the write would adopt a
-            # signature for a shape missing that event.
             self._refresh_locked()
             self.seq += 1
             event = {
@@ -441,7 +343,7 @@ def stackdump_health() -> bool:
     """The watchdog's health probe (state_surface.py);
     run_core resolves here at call time, so the probe is
     this module's own state path — and the test suites'
-    patched run_core is the one it calls."""
+    """
     return state_surface.stackdump_health(run_core)
 
 
@@ -470,10 +372,7 @@ def drain_reaper_events() -> None:
     """Fold core-spooled events (var/reaper-events.jsonl — written by
     reap(), e.g. lease-renewed, which happens outside this server)
     into the outbox, keeping this server the outbox's only writer.
-    The marker is a byte offset and only complete lines are consumed,
-    so a writer mid-append is never half-read. Runs before state and
-    outbox reads so a renewal shows in the first poll that could
-    carry it."""
+    """
     if OUTBOX is None:
         return
     with DRAIN_LOCK:
@@ -535,7 +434,6 @@ def repo_config() -> dict:
         # Caps are tied per (venue, account) in the budgets block
         # (the core's accounts.caps_for is the source of truth);
         # the served keys keep their names, the values are the
-        # home venue's primary account's resolved caps.
         budgets = lease_cfg.get("budgets")
         per_venue = budgets.get("colab") if isinstance(budgets, dict) else None
         primary = per_venue.get("primary") if isinstance(per_venue, dict) else None
@@ -557,7 +455,6 @@ def _ensure_runtime() -> None:
         # One shape store for both persisted shapes (the
         # outbox's stored shape, the state cache's builds):
         # the panel's assembled state survives this
-        # process's restarts in the venue var dir.
         SHAPE_STORE = state_surface.shape_store.ShapeStore(
             var_dir() / "panel-shapes.db")
     if OUTBOX is None:
@@ -592,8 +489,6 @@ def build_mount():
     # The route surface lives in route_surface.py;
     # its dependencies resolve
     # at call time through this env, so the suites'
-    # monkeypatched run_core — and a reset OUTBOX /
-    # STATE_READS global — is what a request calls.
     env = types.SimpleNamespace(
         run_core=lambda *a, **k: run_core(*a, **k),
         outbox=lambda: OUTBOX,
@@ -613,8 +508,6 @@ def build_mount():
 # The declared surface, parsed by the unified argv
 # module (pipeline/platform/argv.py): both value forms
 # are one flag, unknown flags and surplus positionals
-# refuse at exit 2, and help is generated from this
-# declaration.
 UI_DECL = {
     "name": "venue-ui",
     "flags": {

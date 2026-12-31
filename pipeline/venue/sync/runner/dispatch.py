@@ -3,12 +3,6 @@
 daemonize form, manifest and shape settlement, the
 run-record claim (resume / adopt / first save), seed and
 transport setup, and lease acquire — everything before the
-launch window (execute.execute), which it hands a ctx dict.
-The union (--union/--check-path), envelope (--envelope),
-and sealed forms ride this front end in the local entry's
-own shapes (local_union's payload and refusals,
-envelope_dispatch's composition over this entry's seams,
-local_seal's open for a sealed job's bytes).
 """
 
 import json
@@ -57,8 +51,6 @@ def launch(args: list[str]) -> int:
     # Flags travel in pairs and may sit on either side of the job
     # name — extract them first and take the first remaining token
     # as the job. (Job-first-only parsing read a leading --caller
-    # as a job name; it bit a consumer following shorthand in a
-    # message.)
     resume = caller_flag = session_flag = envelope_flag = repeat_override = None
     seed_flag = detach_flag = daemonize_flag = False
     union_values: list[str] = []
@@ -175,7 +167,6 @@ def launch(args: list[str]) -> int:
         # A launch names one job: a further positional is
         # an accident the old parse silently dropped — a
         # session named positionally never pinned (T212313Z),
-        # an unrecognized flag launched anyway (T212618Z).
         extras = ", ".join(repr(e) for e in positional[1:])
         print(f"venue-run: unexpected argument(s) {extras} — a launch "
               "names one job and its declared flags; a session pin "
@@ -184,13 +175,10 @@ def launch(args: list[str]) -> int:
     # Union form (the local entry's union dispatch, ported):
     # the payload validates here, before any dispatch work —
     # the daemonize pre-claim included — in the local form's
-    # own shapes (local_union.union_payload): at least two
-    # BRANCH=SHA constituents and at least one check path.
     if not daemonize_flag and not resume:
         # The foreground channel face, before any record
         # is born (the daemonize form prices it in its
         # pre-claim): a launcher that cannot resolve the
-        # funnel binary died mid-upload (T212618Z).
         refusal = channel_preclaim_refusal("colab", act="launch")
         if refusal is not None:
             print(f"venue-run: {refusal}", file=sys.stderr)
@@ -210,16 +198,10 @@ def launch(args: list[str]) -> int:
         # --daemonize: the fire must survive its firing context
         # (a bounded context's pipes and timeout killpg take a
         # merely-nohup'd runner with it). The parent claims the
-        # record itself BEFORE spawning the child in its own
-        # session (claims.py single-flight): pollable from the
-        # instant the parent prints, claim loss decidable at
-        # its deadline.
         if resume:
             # The daemonize-resume combination: the held fire.
             # The parent verifies the named record stands held
             # and spawns the child, which adopts the record and
-            # re-reads the predicate at fire time. Only a held
-            # record may be fired this way.
             try:
                 claimed, log_path = _spawn_held_daemon(job_name, args, resume)
             except ValueError as exc:
@@ -233,11 +215,6 @@ def launch(args: list[str]) -> int:
         # The pre-claim resolves the manifest through the
         # entry classification's own rule (entry_dispatch.
         # resolve_job over both adapter trees) — never the
-        # Colab tree alone, so the claim's venue and the
-        # execution agree by construction. (The Colab-tree-only
-        # resolution refused every local-only name outright and
-        # claimed peel4 against the Colab manifest, stamping
-        # the claim "colab".)
         try:
             kind, manifest_path = resolve_job(
                 job_name, {"local_jobs": LOCAL_JOBS, "colab_jobs": JOBS},
@@ -271,10 +248,6 @@ def launch(args: list[str]) -> int:
     # Pre-dispatch validation (wall-clock plan, step 2):
     # the one pass, settled at load before any session
     # work — its substance stands in dispatch_validate.
-    # The validation and admission pass itself stands in
-    # dispatch_validate (its phase seam): it reads the
-    # loaded manifest and this entry's helpers through the
-    # namespace below and writes the admitted state back.
     _admission = {
         "job": job, "job_name": job_name,
         "manifest_path": manifest_path,
@@ -316,8 +289,6 @@ def launch(args: list[str]) -> int:
     # Session pin: flag over the env seam, mirroring the caller
     # claim's precedence. A pin is a preference with one
     # failover (C6): a refusal moves the fire to the next
-    # validating venue, and the record carries the requested
-    # pin plus the move's placement_failover stamp.
     pin_session = session_flag if session_flag is not None else env.get("VENUE_RUN_SESSION")
     # The job's shape, resolved before the placement leg
     # it constrains: a manifest may name it, else the
@@ -331,8 +302,6 @@ def launch(args: list[str]) -> int:
     # Venue-state saturation leg (venue-state mechanism,
     # step 4; held-state plan, step 1): a fresh fire to a
     # saturated venue is parked in its record as held —
-    # the reading taken here, the park landing at the
-    # claim below, the record born held.
     _var_dir = Path(env.get("VENUE_RUNNER_VAR", REPO / "var"))
     _hold = None if resume else _hold_reading(_var_dir, pin_session, now_epoch=time.time())
     _requested_pin = None
@@ -341,8 +310,6 @@ def launch(args: list[str]) -> int:
         # Placement leg (route-check semantics, tracked):
         # the fire's placement face is composed once here
         # and stamped on the record at birth below; a
-        # refusal-grade verdict refuses here, before any
-        # upload or claim, its face in the refusal store.
         if pin_session:
             # The pinned fire's whole placement read (placement.pinned_dispatch_face, C6 + C7).
             _requested_pin = pin_session
@@ -354,8 +321,6 @@ def launch(args: list[str]) -> int:
                 # The placement read's one failover, which
                 # wrote no journal of its own (the acquire
                 # seam's form is failover_acquire's): the
-                # move is stamped here so the requested pin
-                # stands on the record beside the binding.
                 _pin_failover = {"from": _requested_pin,
                                  "to": pin_session,
                                  "verdict": "placement-refusal"}
@@ -363,7 +328,6 @@ def launch(args: list[str]) -> int:
             # An unnamed fire is machinery-chosen, never
             # unplaced: power-of-two-choices over the load
             # face (placement.choose_face) names the session
-            # the fire adopts — the pin below IS that choice.
             _placement = _placement_choose_face(
                 var_dir=_var_dir, runs_dir=RUNS, now_epoch=time.time(), tree=job_name, require_shape=shape_id
             )
@@ -381,12 +345,6 @@ def launch(args: list[str]) -> int:
         # Repeat-failure leg (repeat-check semantics,
         # tracked): a fresh fire standing convicted by
         # executed failures in the record store refuses
-        # here, before any upload or claim; change
-        # evidence admits it as a half-open probe and an
-        # override admits one fire — both stamped on the
-        # record at birth below (repeatcheck.dispatch_gate
-        # composes verdict, override, and refusal). A
-        # resume is a continuation, never a re-fire.
         _repeat_block = lease.load_config(REPO).get("repeat_refusal")
         _repeat_verdict, _repeat_override, _repeat_refusal = _repeat_dispatch_gate(
             job_name, {**job, "extra_args": extra_args}, runs_dir=RUNS,
@@ -405,7 +363,6 @@ def launch(args: list[str]) -> int:
     # A daemonized fire's parent mints the id and hands it to
     # the child through the env (see --daemonize above); the
     # claim below suffixes it on a collision exactly as for a
-    # self-minted id.
     daemon_id = env.get("VENUE_RUN_ID") if env.get("VENUE_RUN_DAEMON_CHILD") else None
     run_id = resume or daemon_id or f"{job_name}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     rec = None
@@ -414,16 +371,11 @@ def launch(args: list[str]) -> int:
         # A resume continues the run on disk: its launch facts
         # (started_at above all) are the run's history, never
         # re-stamped — the resume adds its own facts alone.
-        # The standing record's probe is the store's own:
-        # no record file ever stands, so the load attempt
-        # itself is the probe and an absent row is a fresh
-        # start.
         rec = load_run_record(run_id)
         if rec is not None:
             # Single-flight (claims.py): a resume attaches
             # to a possibly-live execution and never
             # relaunches it; only a decidable-lost claim
-            # proceeds, stamped as a takeover.
             attach = attach_verdict(rec)
             if attach is not None:
                 print(json.dumps({"run_id": run_id, **attach}))
@@ -434,10 +386,6 @@ def launch(args: list[str]) -> int:
                 # The held exits (held-state plan;
                 # Decision 3): held.resume_outcome composes
                 # them — the fire-time re-read governs, a
-                # saturating reading re-holds, the terminal
-                # bound closes failed, a clearing reading
-                # proceeds exit-stamped; the pin is the
-                # hold's target, a re-placement excepted.
                 _held_child = bool(daemon_id) and daemon_id == run_id
                 _kind, _payload = _held_resume_outcome(
                     rec, _var_dir, child=_held_child,
@@ -468,8 +416,6 @@ def launch(args: list[str]) -> int:
             # A run that already launched keeps its launched
             # state across a resume (re-stamping "starting"
             # leaves confirmed-launch facts under a pre-launch
-            # state when the resume dies before its own
-            # launch); its own launch re-stamps "running".
             if rec.get("state") in ("polling", "running"):
                 rec.update(resumed=True, resumed_at=now())
             else:
@@ -477,9 +423,6 @@ def launch(args: list[str]) -> int:
             # The driver stamp follows the execution: this
             # resume is the driver now — the sweep's
             # daemon-orphan test reads the stamp as the
-            # driver's identity, and the dead daemon's pid
-            # must not condemn a run a live resume is driving
-            # (claims.stamp_takeover, same for the claim path).
             if rec.get("daemon_child_pid") is not None:
                 rec["daemon_child_pid"] = os.getpid()
     preclaimed = False
@@ -492,15 +435,10 @@ def launch(args: list[str]) -> int:
         # The venue is stamped explicitly at birth, as the
         # local entry stamps its own: records._prepare's
         # setdefault survives only as the backstop for
-        # records born before the stamp — a living birth
-        # path that leaned on it stamped this package's
-        # identity onto a claim built for another venue
-        # (the peel4 mis-stamp class).
         rec = {"run_id": run_id, "job": job_name, "shape": shape_id, "state": "starting", "started_at": now(), "resumed": bool(resume), "venue": "colab"}
         # The shard stamp: a fire carrying the VENUE_SHARD_*
         # trio stamps its coordinates on the record at
         # creation; a defective trio raises here, before
-        # any claim, rather than half-applying.
         _shard_stamp = shard_stamp_from_env(env.mapping())
         if _shard_stamp is not None:
             rec.update(_shard_stamp)
@@ -519,7 +457,6 @@ def launch(args: list[str]) -> int:
         # A fresh launch claims its id with this first save:
         # a same-second parallel launch of the same job gets
         # the next suffix instead of absorbing this run's
-        # record (claim_first_save).
         run_id = claim_first_save(rec)
     if _hold is not None:
         _park_held(rec, _hold[1], state_key=_hold[0], target=pin_session, held_at=now())
@@ -528,8 +465,6 @@ def launch(args: list[str]) -> int:
     # The share stamp (venue-state mechanism, step 4): the
     # job's parallelism share, sized from the venue-state
     # surface against the shape's declared cores, recorded
-    # on the run record. The launch window stamps it into
-    # the run environment as GATE_WORKERS (execute's seam).
     if union is not None:
         # The constituents stamp, as a local union birth stamps it.
         rec["constituents"] = union["constituents"]
@@ -545,8 +480,6 @@ def launch(args: list[str]) -> int:
         # The probe / override stamp: a fire admitted
         # against a convicted history carries the verdict
         # it was admitted under, so its own terminal
-        # record reads as the probe that re-arms or
-        # clears the refusal, never as an ordinary fire.
         rec["repeat_check"] = {
             "verdict": _repeat_verdict["verdict"],
             "fingerprint": _repeat_verdict["fingerprint"],
@@ -566,10 +499,6 @@ def launch(args: list[str]) -> int:
     # Bundle seed (--seed — env-build's private-repo route): the
     # job's target repo reaches the VM as a snapshot bundle, never
     # as a VM-side clone — a private repo's plain HTTPS clone
-    # cannot authenticate on the VM (no credential lives there by
-    # design). The bundle is built locally before any session is
-    # held, uploaded in the window below, and seeded into the dest;
-    # the job then runs with --skip-clone.
     seed_ctx = None
     if seed_flag and not resume:
         seed_err, seed_ctx = build_seed_ctx(extra_args, rec)
@@ -588,8 +517,6 @@ def launch(args: list[str]) -> int:
     # Results: stamp the record's results face beside
     # the transport stamp — the declaration the preflight
     # resolved, in its form: the branch form with the
-    # registry entry's clone URL the venue-side push
-    # rides, or the declared-pull form on its face.
     _results_registry = repo_registry.load_local_registry(REPO)
     _results_decl, _results_source = resolve_results(job, rec.get("caller"), _results_registry, home_repo=home_repo_key(REPO, _results_registry))
     if _results_decl is not None:
@@ -614,7 +541,6 @@ def launch(args: list[str]) -> int:
         # --detach leaves the job running with no poller; the
         # lease-disabled fallback's per-run session is stopped by
         # the poller's own finally, so a detached launch there
-        # would kill the job it just started.
         close_launch_failure(rec, "--detach requires the lease path (lease.enabled); the fallback per-job session dies with the poller", "--detach lease-path refusal")
         print(json.dumps({"run_id": run_id, "state": "failed", "error": rec["error"]}, indent=2))
         return 2
@@ -628,8 +554,6 @@ def launch(args: list[str]) -> int:
         # A resume keeps its recorded lineage: the session the
         # launch actually bound (replace.record_pin) is this
         # fire's pin when the caller names none — never a
-        # fresh per-invocation resolution, and never the
-        # record's re-stampable current binding.
         pin_session = record_pin(rec)
     session = run_id  # the lease-disabled fallback's per-run session
     if use_lease:
@@ -678,7 +602,6 @@ def launch(args: list[str]) -> int:
         # Session shape gate for the fallback's own `new` below (the
         # lease path is gated inside acquire): a job run is an agent
         # actor unless the env claim says otherwise. A refusal fails
-        # the run before any session is created.
         refusal = lease.enforce_session_admission(REPO, shape_id, via="runner", shape=shape, seam="runner", caller=caller, work_class=job.get("work_class"))
         if refusal is not None:
             close_launch_failure(rec, json.dumps(refusal)[:300], "session admission")
@@ -693,12 +616,6 @@ def launch(args: list[str]) -> int:
         # Venue-state saturation leg, the acquired session's
         # own file (venue-state mechanism, step 4; held-state
         # plan, step 1): the pre-birth leg reads the fleet's
-        # file and a pin's, but the acquire may adopt or
-        # create a session neither names — its state file is
-        # read here, before the launch window opens. A
-        # saturating reading parks the record held: the run
-        # un-registers, that session is named the hold's
-        # target, and the record's session field clears.
         _reading = _held_reading(
             _venue_load_state(_var_dir, session), now_epoch=time.time()
         )

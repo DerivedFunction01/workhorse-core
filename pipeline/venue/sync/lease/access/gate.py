@@ -49,9 +49,7 @@ def work_allowed(policy: dict, work_class: str | None, cls: str) -> bool:
     """Whether the work-type allowance admits this shape:
     the standard class only, for a declared work class the
     policy names (thread-bound / light compute — work that
-    gains nothing from High-RAM capacity). Compute-bound
-    work declares itself so and keeps the strong shapes;
-    an undeclared work class admits nothing (fail-closed)."""
+    """
     if cls != "standard":
         return False
     if not isinstance(work_class, str) or not work_class:
@@ -67,7 +65,7 @@ def append_gate_journal(repo: Path, event: dict) -> bool:
     """Append one gate event (a refusal, a bypass or infra
     admission, a shape mismatch) to var/session-gate-journal.jsonl.
     Best-effort like the grant ledger — a failed journal write
-    never breaks the admission decision it records."""
+    """
     try:
         p = gate_journal_path(repo)
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -82,20 +80,7 @@ def check_session_admission(repo: Path, shape_id: str, via: str | None = None, s
     """Admission verdict for creating a session of `shape_id`
     (pure: no journaling, no colab calls). The verdict names the
     shape, its class, the actor evidence, and the basis:
-    disabled / agent-allowed / work-allowed / bypass /
-    infra / refused. The caller rides the verdict as
-    attribution evidence only — it never changes the shape
-    decision. The declared work class does, for the standard
-    shape alone: thread-bound and light-compute work (the
-    policy's standard_work_classes) rides standard sessions
-    under any program; compute-bound work keeps High-RAM.
-
-    Bypass: the env claim names a whitelisted bypass actor; the
-    panel claim additionally requires the via tag to corroborate
-    it (the panel's two halves — see the section note). Infra: the
-    standing exemption — the infra actor admitting the standing
-    duty's own lease creation (standing=True, a marker only the
-    standing duty's acquire passes), nothing else."""
+    """
     if shape is None:
         shape = catalog.catalog_shapes(repo).get(shape_id) or {}
     policy = session_gate_policy(repo)
@@ -119,21 +104,7 @@ def enforce_session_admission(repo: Path, shape_id: str, via: str | None = None,
     """check_session_admission plus journaling, for the creation
     seams: a refusal returns the verdict (action shape-refused) for
     the caller to surface; an admission returns None, journaling
-    first when it rode a bypass or the infra exemption —
-    agent-allowed admissions are the common case and stay
-    unjournaled. Journal events carry the resolved caller beside
-    the actor evidence (attribution joins, never replaces).
-
-    Creation authority (caller-attribution plan): past the shape
-    check, a fresh creation (creation=True) by an agent-class actor
-    is refused regardless of shape or claim — creation belongs to
-    the panel (bypass basis), the standing exemption (infra
-    basis), and the lease duty consuming demands (duty=True, an
-    internal marker only auto_acquire passes). The refusal is
-    journaled as caller-start-refused naming the caller and seam.
-    With the gate disabled the whole admission layer is off, this
-    refusal included. Non-creation consults (a demand write) pass
-    creation=False and see the shape check only."""
+    """
     verdict = check_session_admission(repo, shape_id, via=via, shape=shape, caller=caller, standing=standing, work_class=work_class)
     if not verdict["allowed"]:
         append_gate_journal(repo, {"kind": "shape-refused", "seam": seam, "shape": shape_id, "shape_class": verdict["shape_class"], "via": via, "env_actor": verdict["env_actor"], "caller": caller, "agent_classes": verdict.get("agent_classes")})
@@ -151,12 +122,7 @@ def _actor_privileged(repo: Path, via: str | None, verdict: dict, standing: bool
     """Whether the presenting actor carries creation authority
     independent of the shape class. The shape verdict's basis
     cannot answer this: an agent-allowed shape admits on basis
-    agent-allowed without ever consulting the bypass list, so a
-    bypass actor creating an agent-class shape would read as a
-    plain agent. The evidence rules mirror
-    check_session_admission's: a whitelisted env claim (the panel
-    claim additionally needing its via half), or the infra actor
-    admitting the standing duty's own creation."""
+    """
     policy = session_gate_policy(repo)
     env = verdict.get("env_actor")
     if env is not None and env in policy.get("bypass_actors", []) and (env != foundation.PANEL_ACTOR or via == foundation.PANEL_ACTOR):
@@ -168,10 +134,7 @@ def renewal_admission(repo: Path, shape_id: str | None, shape: dict, work_class:
     """Admission for a renewal re-creation: no actor bypass applies
     (a renewal is the system's continuation of an existing window,
     never a panel or probe act) and standing records never reach
-    the renewal drivers, so this is the bare class check under the
-    policy — the global classes, plus the work-type allowance
-    for the record's own declared work class (a session admitted
-    as thread-bound/light renews as what it was created as)."""
+    """
     policy = session_gate_policy(repo)
     cls = shape_class(shape)
     allowed = (

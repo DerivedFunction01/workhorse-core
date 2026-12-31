@@ -1,15 +1,6 @@
 """bin/venue-run's _record_target resolution chain: the
 target a record carries, else its shape's binding, else the
 venue's only target.
-
-The defect specimen is the rename shape: a record written
-before its target was renamed carries the old id ("local"
-against a config keyed "host-a"); its poll died with "no
-local venue target resolves for this run" although the
-record's shape binding resolves. The chain's legs are
-stubbed at the local_venue seam — venue_target and
-shape_target keep their own specimens — so these pins hold
-_record_target's fall-through alone.
 """
 
 import sys
@@ -27,7 +18,7 @@ SOLE = {"host": "sole.invalid", "user": "agent"}
 class FakeVenue:
     """venue_target resolves only the ids in `targets` (a
     no-id call serves the sole fallback); shape_target
-    serves `bound` for the shape id "local"."""
+    """
 
     def __init__(self, targets, bound):
         self.targets = targets

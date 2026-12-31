@@ -1,29 +1,6 @@
 """The seal register's race: two seals in flight at
 once must both land.
-
 The specimen: a lane sealed a job from an agent shell
-while another lane's seal was in flight; both seals'
-blobs and printed hashes stood, but the first seal's
-register entry was gone — each seal had loaded the
-same register base, appended its own entry, and saved,
-and the second save erased the first entry. Only
---verify-sealed's refusal named the loss.
-
-The cure is the register's one locked update form
-(sealed.update_register): an flock held across the
-load, the mutation, and the save. These pins drive
-the real seal verb (local_seal.seal_job) from two
-threads whose register loads are widened and
-rendezvoused so the pre-cure interleave — both loads
-before either save — is the one the threads take:
-against the unlocked form the racing pin loses an
-entry deterministically; against the locked form
-both entries stand, the register's count is the two
-jobs, and verify-sealed passes on both. The single
-seal's shape is pinned unchanged: the register file
-stays the one whole-JSON document its readers parse,
-and a re-seal replaces its job's entry rather than
-duplicating it.
 """
 
 import json
@@ -71,19 +48,7 @@ def seams_for(sealed, repo: Path) -> dict:
 def widen_loads(monkeypatch, sealed) -> None:
     """Widen the read-modify-write window the specimen
     hit: the first two register loads rendezvous (so
-    both seals hold the same base before either saves,
-    the pre-cure interleave) and every load sleeps
-    briefly on its return. The rendezvous is
-    best-effort with a timeout: under the locked form
-    the second load cannot start until the first
-    seal's whole update has landed, so it must not
-    wait for a partner that cannot arrive.
-
-The racing pin plants the master key before the
-threads start, as the specimen's tree stood: the
-key is a once-ever creation, and this pin's subject
-is the register every seal writes, not the key's
-creation."""
+    """
     real_load = sealed.load_register
     rendezvous = threading.Barrier(2)
     calls = []

@@ -1,11 +1,6 @@
 """Shared harness for the lease unit leaves (the split of the
 former tests/test_lease_unit.py, consolidation Lane A).
-
 Owns the one lease-package load for the folder (under the name
-"lease", registered as the stanzas registered it), the fixed
-clock, the folder's pytest fixtures, and the stub/record
-builders several leaves share. Subject helpers used by a
-single leaf live in that leaf.
 """
 
 import importlib
@@ -28,7 +23,6 @@ NOW = datetime(2026, 10, 29, 18, 0, tzinfo=timezone.utc)
 
 # --- The dynamic spec catalog ------------------------------------
 # The picker options are parsed from `colab new --help`, never
-# hand-listed; measured rates live in var/shape-rates.json.
 
 HELP_TEXT = """
  Usage: colab new [OPTIONS]
@@ -55,7 +49,7 @@ HELP_TEXT = """
 def repo(tmp_path, monkeypatch):
     """A scratch repo carrying the authored fixture config (see
     tests/fixtures/repo_fixture.py): the suite must pass in a
-    bare clone, where the checkout has no operator config."""
+    """
     monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
     return repo_fixture.lease_repo(tmp_path, monkeypatch)
 
@@ -63,7 +57,7 @@ def repo(tmp_path, monkeypatch):
 def plant_run(repo, rec):
     """Plant one run record through the run store's wrapper
     (the conversion form: a seeded scratch database, never a
-    record file)."""
+    """
     run_store = importlib.import_module("lease.core.run_store")
     run_store.store(Path(repo)).append_with_outbox(rec)
 
@@ -72,9 +66,7 @@ def plant_run(repo, rec):
 def gate_permissive(monkeypatch):
     """Session shape gate: these units pin lease mechanics against
     the fixture repo's authored config, so they declare the
-    permissive fixture state explicitly — the same explicit
-    disable a fixture-owned config would carry. The gate's own
-    tests live in test_lease_fake."""
+    """
     monkeypatch.setattr(lease.gate, "session_gate_policy", lambda repo: {"enabled": False, "agent_classes": ["high_ram"], "bypass_actors": ["panel"], "infra_actor": "standing"})
 
 
@@ -113,7 +105,6 @@ def seed_window_record(repo, **over):
     rec.update(over)
     # run-1's registration holds through its backing record
     # (the pruned projection): plant it live BEFORE the save,
-    # or the save's own pruning drops the registration.
     plant_run(repo, {"run_id": "run-1", "session": "standard", "state": "running", "started_at": "2026-10-29T06:00:00+00:00"})
     lease.save_record(repo, rec)
     return rec

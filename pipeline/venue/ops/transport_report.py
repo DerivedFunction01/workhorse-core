@@ -3,52 +3,6 @@
 plan, Step 4): per-program transport counts read from the
 run records, so a bundle fallback is a visible, countable
 event rather than a silent habit.
-
-Every run record (results/runs/<run_id>.json) carries its
-fire stamp (started_at), its launch stamp (launch_at), its
-caller attribution, and — since the branch-transport build
-landed — the transport the runner used (transport.kind,
-with the claim→launch span the launch measured). This
-report reads records only; it launches nothing and writes
-nothing.
-
-Counting, over the window (records whose started_at falls
-inside it):
-
-- fired: a record exists — the run was claimed.
-- launched: launch_at is stamped.
-- never-launched: fired with no launch stamp.
-- branch / bundle: a launched run counts as branch when
-  its transport stamp names kind "branch"; every other
-  launched run counts as bundle — the explicit "bundle"
-  stamp, or no stamp at all (the pre-stamp era, when the
-  snapshot bundle was the only transport that existed).
-- program: the program the caller registry declares
-  for the caller (config/callers.json's "programmes"
-  object, read through the lease core's callers module):
-  the caller string ahead of any ":" sub-attribution is
-  the registry key, so a lane suffix reports under its
-  base's program. A caller with no declared program
-  keeps its own name as its row, and a record with no
-  caller reads "unknown".
-
-The median claim→launch span is reported per program
-and kind from the stamps that carry one (transport.
-claim_to_launch_s); unstamped runs contribute counts,
-never a fabricated span.
-
-Windows: --day YYYY-MM-DD reads that UTC calendar day;
---end ISO with --hours N (default 24) reads the rolling
-window ending at that instant; no arguments read the last
-24 hours. --runs-dir reads a records directory other than
-the store's own (a mirror, an archive, a test sandbox).
-Output is one JSON object on stdout.
-
-The argument surface parses through the unified argv
-contract (pipeline/platform/argv.py): --hours converts
-after the parse (a non-number is a usage refusal,
-exit 2), and an unknown or malformed token is a usage
-refusal, never a report over a misread window.
 """
 
 from __future__ import annotations
@@ -71,7 +25,6 @@ _env_spec.loader.exec_module(env)
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form. The
 # VENUE_RUNNER_HOME override stays here: it re-roots the
-# whole store, mirror-side, by design (as in store_prune).
 _paths_spec = _ilu.spec_from_file_location(
     "venue_paths", Path(__file__).resolve().parent.parent / "paths.py")
 _paths = _ilu.module_from_spec(_paths_spec)
@@ -118,7 +71,6 @@ _foundation_spec.loader.exec_module(foundation)
 # The lease core's callers module carries the registry's
 # program declarations; it imports its foundation as a
 # package sibling, so it is bound under a synthetic package
-# whose foundation is the instance above.
 _core_pkg = types.ModuleType("venue_lease_core")
 _core_pkg.__path__ = [str(REPO / "sync" / "lease" / "core")]
 _core_pkg.foundation = foundation
@@ -136,9 +88,7 @@ def programme(caller, programmes=None) -> str:
     """The report row for one record's caller: the registry's
     declared program for the caller's base (the string ahead
     of any ":" sub-attribution), else the base itself; a record
-    with no caller reads "unknown". `programs` is the
-    declaration map (callers.caller_programmes); None resolves
-    it from this store's registry."""
+    """
     if not caller or not isinstance(caller, str):
         return "unknown"
     head = caller.split(":")[0]
@@ -158,8 +108,7 @@ def summarize(records, start_epoch: float, end_epoch: float,
     """The pure count: an iterable of record dicts and the
     window [start_epoch, end_epoch) over started_at.
     `programs` is the registry's declaration map
-    (callers.caller_programmes); None resolves it from this
-    store's registry, once, before counting."""
+    """
     if programmes is None:
         programmes = callers.caller_programmes(REPO)
     programmes_out: dict[str, dict] = {}

@@ -38,12 +38,6 @@ def load_json(path: Path, default):
 # --- Dial caches (E14) -------------------------------------------------------
 # A state read should not re-dial the account for a value it
 # read seconds ago. A cache file in var/ beside the liveness
-# files: a {fetched_at, value} stamp; a missing, unreadable,
-# or stale cache falls back to the dial; only a successful
-# dial refreshes the stamp (a failed dial is never cached, so
-# recovery is never masked). One home for the mechanism —
-# state.py's portions and access.access_list share it, and
-# the live-list cache file itself.
 
 DIAL_CACHE_TTL_S = 30
 
@@ -52,7 +46,7 @@ def dial_cache_read(repo: Path, name: str, now_dt: datetime):
     """One dial's cached value, or None when the cache is
     missing, unreadable, or older than the TTL. A cached
     value is never itself None (failures are not cached), so
-    None unambiguously means: dial."""
+    """
     data = load_json(var_dir(repo) / name, None)
     if not isinstance(data, dict) or "value" not in data:
         return None
@@ -72,7 +66,7 @@ def dial_cache_write(repo: Path, name: str, value, now_dt: datetime) -> None:
     """Refresh one dial cache (staged sibling + rename, the
     record discipline). Best-effort by design: a failed cache
     write costs a re-dial on the next read, never a failed
-    read."""
+    """
     p = var_dir(repo) / name
     try:
         staged_write(
@@ -89,11 +83,6 @@ def load_config(repo: Path) -> dict:
 # --- Venue identity (S5, plan §7 V1) ------------------------------------------
 # The extracted core serves one venue per store: this instance's
 # records are written through the Colab adapter, so the stamp is
-# the adapter's name. The stamp is applied at WRITE time only
-# (records.save_record, the runner's save_record) — no reader
-# defaults a missing key (plan §10.3: legacy records are stamped
-# once by the migration, never defaulted at read). A second
-# venue's core instance carries its own name here.
 
 VENUE = "colab"
 ADAPTER = "colab"
@@ -117,23 +106,6 @@ def adapter_jobs_dir(repo: Path) -> Path:
 # --- Unified writer seam (S5, plan §4.15 / contract 15) -----------------------
 # Record writes ride the pipeline platform's unified writer,
 # PERFORMED by the scheduler /ops service. The writer's own
-# design (its header) is that mutations are performed by the
-# long-lived server class, never a deniable caller process:
-# the write-denial flap kills short-lived processes at their
-# first write (the reaper deaths at exit 120 died
-# inside an in-process staged_write). So where the platform
-# tree exists, this seam hands each write to the platform
-# /ops client (loaded by path from beside the writer), which
-# POSTs it to the service under the venue machinery caller;
-# the service runs the stage → fsync → read-back → rename
-# protocol server-side. A service failure raises the
-# writer's WriterError with the target byte-identical —
-# there is NO local fallback on failure: a local write in a
-# denied process is the death being cured. Where no
-# platform tree exists (the pinned source repo's own
-# layout, where no /ops service exists either), the
-# fallback below is the same protocol inline, so behaviour
-# never differs by home.
 
 
 def _load_writer():
@@ -162,9 +134,6 @@ OPS_CLIENT = _load_ops_client()
 # The seam's /ops caller: a machinery caller (code
 # constant, the venue AGENTS.md rule), registered in the
 # scheduler's connector registry with the write-state
-# scope alone — the seam performs writes, never exec. Its
-# raw token lives in the ops token home like every
-# caller's (contract 04, §10.1).
 OPS_CALLER = "venue"
 
 
@@ -172,13 +141,7 @@ def staged_write(path: Path, data: bytes, mode: int | None = None) -> None:
     """Write bytes to path through the unified writer's
     protocol, performed by the /ops service: stage to a
     fresh sibling, flush + fsync, read back and compare,
-    rename over, directory fsync — all server-side. A
-    denial or failure at any stage leaves the target
-    byte-identical. This seam is the venue's ONE writer
-    (register E5): every session/lease state write in the
-    tree rides it. An explicit `mode` (credential-class
-    targets) is stamped by the writer; without one, the
-    target's existing mode carries."""
+    """
     if OPS_CLIENT is not None:
         try:
             OPS_CLIENT.staged_write(OPS_CALLER, str(path), data, mode=mode)
@@ -186,7 +149,6 @@ def staged_write(path: Path, data: bytes, mode: int | None = None) -> None:
             # Normalize onto the writer module this seam
             # loaded: a caller catching the seam's
             # WriterError sees one class, whichever module
-            # instance raised it.
             raise WRITER.WriterError(exc.name, exc.detail) from exc
         return
 
@@ -211,9 +173,6 @@ def staged_write(path: Path, data: bytes, mode: int | None = None) -> None:
 # --- Session shape gate -------------------------------------------------------
 # Local why: a bare panel tag is not a bypass — the bypass needs the
 # server-carried env claim too — and the gate is admission only,
-# never eviction. It is a journaled guardrail at the same trust
-# level, not a security boundary. Mechanics:
-# docs/lease-workflow.md.
 
 ACTOR_ENV_CLAIM = "VENUE_LEASE_ACTOR"
 PANEL_ACTOR = "panel"
@@ -262,8 +221,6 @@ def parse_balance(usage_text: str) -> float | None:
 # --- Attributed spend accounting ----------------------------------------------
 # Local why: the balance carries no per-source breakdown, so spend
 # is built only from this repo's own lease segments; a late-detected
-# death overcounts by at most the detection lag, and an unconfirmed
-# rate contributes nothing. Mechanics: docs/lease-workflow.md.
 
 
 def spend_journal_path(repo: Path) -> Path:
@@ -278,8 +235,7 @@ def append_reaper_event(repo: Path, event: dict) -> bool:
     """Spool a core-side lifecycle event for the companion server to
     drain into the UI outbox. The outbox has exactly one writer (the
     server, which owns seq allocation), so reap() never writes it
-    directly. Best-effort: a failed spool write never breaks reap —
-    the reap result itself still carries the outcome."""
+    """
     try:
         p = reaper_events_path(repo)
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -293,12 +249,6 @@ def append_reaper_event(repo: Path, event: dict) -> bool:
 # Absence confirmation: a lease record is deleted
 # only on a confirmed-absent session reading, and one reading
 # inside one flicker window is not a confirmation — the session
-# list renders live sessions unnamed for whole minutes under
-# load. The stamp is shared by both delete legs (the reap's
-# cleared-dead leg and acquire's candidate-clearing leg): the
-# first absent observation stamps and spares the record; an
-# observation still absent at least ABSENT_CONFIRM_S after the
-# first stamp confirms; any live read clears the stamp.
 ABSENT_CONFIRM_S = 900
 
 

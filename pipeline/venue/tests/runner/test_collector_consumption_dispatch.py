@@ -1,11 +1,6 @@
 """Collector consumption stamps, third formation —
 the dispatch front end's failure legs, split from
 test_collector_consumption.py along the formation seam:
-the parent suite carries the primitive and the first
-two formations' pins; this sibling carries the third
-formation's (dispatch's seed / branch / refusal legs
-and the grouped envelope's branch / acquire legs, each
-closing through execute.close_launch_failure).
 """
 
 import importlib.util
@@ -56,25 +51,6 @@ def _read(runs: Path, run_id: str) -> dict:
 
 # --- the third formation: the dispatch front end's failure legs --------
 #
-# The dispatch front end (dispatch.launch) and the grouped
-# envelope's Colab leg (colab_envelope.launch_grouped) held
-# the same failed-launch class one layer earlier than the
-# launch window: the seed build, the branch transport
-# setup, the lease-path refusals, the acquire / admission /
-# saturation verdicts terminalized the claimed record with
-# a bare update + save — no outbox event, no consumption
-# stamp. Their delivery is the dispatch's own return: the
-# printed failed JSON and the exit code the launching
-# caller reads in the same act (stamp_consumption's own
-# named form, a dispatch handing its launch failure to the
-# launching caller), so each leg now closes through
-# execute.close_launch_failure — mark_terminal plus the
-# stamp — keeping its own print and exit code verbatim.
-# The pins below drive five of the legs (dispatch seed,
-# dispatch branch, a dispatch refusal leg, envelope branch,
-# envelope acquire verdict) through the real records leaf
-# and the real helper, with the front end's other seams
-# stubbed in this file's stub-package shape.
 
 PKG3 = "runner_consumption_dispatch"
 
@@ -133,10 +109,7 @@ class _ManifestUnreadable(Exception):
 def _load_dispatch_package(tmp_path):
     """The dispatch front end under a stub package in this
     file's shape: the REAL records, execute, dispatch and
-    colab_envelope leaves over a tmp-rooted stub foundation,
-    with the front end's remaining siblings stubbed (their
-    failure legs armed per test through monkeypatched
-    module attributes, in the local-dispatch pin's form)."""
+    """
     runs = tmp_path / "runs"
     runs.mkdir(parents=True, exist_ok=True)
     os.environ["VENUE_RUNNER_VAR"] = str(tmp_path / "var")
@@ -257,7 +230,7 @@ def _load_dispatch_package(tmp_path):
 def _arm_dispatch(monkeypatch, dispatch):
     """The front end's standing seams for a plain solo
     dispatch in the pins below: a clean manifest, a clean
-    preflight, no seal, no saturation."""
+    """
     monkeypatch.setattr(dispatch, "load_manifest", lambda path: {
         "script": "run.py", "caller": "workhorse", "shape": "cpu", "timeout_s": 60})
     monkeypatch.setattr(dispatch, "_venue_load_state", lambda var_dir, key: None)
@@ -269,9 +242,7 @@ def _arm_dispatch(monkeypatch, dispatch):
 def _assert_dispatch_close(tmp_path, run_id, leg, error):
     """The converted dispatch leg's close, read off disk:
     terminal through mark_terminal (its outbox stamp on the
-    record, the run-terminal event in the outbox), the
-    error verbatim, and the consumption pair naming the
-    leg and the caller the dispatch delivered to."""
+    """
     rec = _read(tmp_path / "runs", run_id)
     assert rec["state"] == "failed"
     assert rec["error"] == error, "the leg's error text changed in the conversion"
@@ -313,8 +284,7 @@ def test_dispatch_branch_failure_stamps(tmp_path, monkeypatch, capsys):
 def test_dispatch_detach_refusal_stamps(tmp_path, monkeypatch, capsys):
     """A refusal leg: --detach on the lease-disabled
     fallback. The refusal keeps its exit 2 and its print;
-    the claimed record closes through the helper instead
-    of the bare write."""
+    """
     mods = _load_dispatch_package(tmp_path)
     dispatch = mods["dispatch"]
     mods["lease"].config = {"enabled": False}
@@ -343,8 +313,7 @@ def test_envelope_branch_failure_stamps(tmp_path, monkeypatch, capsys):
 def test_envelope_acquire_verdict_stamps(tmp_path, monkeypatch, capsys):
     """The envelope's acquire verdict: the record's error
     is the verdict's JSON exactly as the bare leg wrote
-    it, the print keeps its lease shape, and the close
-    rides the helper."""
+    """
     mods = _load_dispatch_package(tmp_path)
     envelope = mods["colab_envelope"]
     got = {"action": "refused-budget", "detail": "cap reached"}

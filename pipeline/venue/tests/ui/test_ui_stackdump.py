@@ -1,11 +1,6 @@
 """Stack-dump contract tests for the lease panel
 (stackdump-contract: v1, clause 5): (a) a health path parked
 past the threshold produces a dump naming the parked frame,
-with the watchdog never blocking on the parked path's locks;
-(b) a healthy server produces no dump over several cadences;
-(c) the dump file's size cap holds under repeated lag events.
-Plus the panel's seams: the config loader's defaults/overrides
-and the state-payload timestamp field's health callable.
 """
 
 import importlib.util

@@ -1,11 +1,6 @@
 """Single-flight claims: one run id, one execution.
-
 The twin-execution root: a daemonized claim landed
 after its parent's wait had declared it dead, and a resume
-relaunched the id — two executions, one record. These pins
-drive claims.py against a stub foundation rooted in a tmp dir:
-the parent's pre-claim, the decidable-lost test, the resume
-attach verdict, and the child's adoption.
 """
 
 import importlib.util
@@ -67,10 +62,6 @@ def load_claims(runs: Path):
     def _epoch(value):
         # The production foundation's epoch, mirrored: a
         # served stamp -> epoch seconds, a missing or
-        # malformed stamp -> None (an honest unknown). The
-        # claim-deadline paths claims.py grew import it; the
-        # stub that predates them never grew it back, and
-        # every test in this file died at the load.
         try:
             return datetime.fromisoformat(str(value)).timestamp()
         except (TypeError, ValueError):
@@ -173,8 +164,7 @@ def test_stamp_takeover_keeps_the_prior_claims_facts(tmp_path):
 def test_attach_verdict_reads_held_as_the_redrive_case(tmp_path):
     """A held record is the re-drive case (held-state plan,
     Decision 4, row 10): no claim outstanding, no confirmed
-    launch — the resume proceeds to the adoption's own
-    reading."""
+    """
     claims = load_claims(tmp_path)
     assert claims.attach_verdict({"run_id": BASE, "state": "held"}) is None
 
@@ -182,9 +172,7 @@ def test_attach_verdict_reads_held_as_the_redrive_case(tmp_path):
 def test_adopt_held_returns_only_a_held_record(tmp_path):
     """claims.adopt_held (held-state plan, step 2): the held
     record is returned standing held — the adoption does
-    not move it; the fire-time re-read decides whether it
-    proceeds or re-holds. Any other standing, and no record
-    at all, returns None."""
+    """
     claims = load_claims(tmp_path)
     held = {"run_id": BASE, "job": "job", "state": "held",
             "started_at": STARTED, "hold": {"target": None, "exit": None}}
@@ -200,10 +188,7 @@ def test_adopt_held_returns_only_a_held_record(tmp_path):
 def test_pre_claim_declares_the_daemonize_birth_form(tmp_path):
     """The daemonize parent's claim declares its birth
     form on the record, so the birth face never reads a
-    daemon claim as a foreground fire: the claim stamps
-    the parent's pid (dead by design once the child
-    spawns — claims' own classes govern the record), and
-    the form stands on disk beside claim_by."""
+    """
     claims = load_claims(tmp_path)
     rec = claims.pre_claim("job", BASE, None, "workhorse")
     assert rec["birth_form"] == "daemonize"

@@ -1,11 +1,6 @@
 """Funnel plant-resolution units (register C8): colab_bin()
 resolves the durable workspace plant home ahead of the
 per-user uv tool venv, and never resolves the removed
-per-user shim. Every specimen runs against a fixture home:
-the durable home is re-pointed by COLAB_PLANT_HOME and the
-fixture HOME carries no per-user local dir at all unless
-the specimen plants one, so its absence is simulated,
-never real.
 """
 
 import importlib.util

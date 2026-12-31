@@ -1,20 +1,6 @@
 """Panel shape persistence: the assembled
 shapes the panel serves — the state-read cache's builds
 and the outbox's stored shape — persist in the venue
-var dir's SQLite shape store, so a panel restart serves
-the current shape at once while the refresh disciplines
-recompute behind it.
-
-The pins, from the plan: a primed state build serves
-byte-identical to the build that landed pre-restart,
-with zero compute calls before the first refresh lands,
-and primed builds are born refresh-eligible; a primed
-outbox shape serves without a file parse exactly when
-its stored signature still equals the file's; absent,
-corrupt, or failing stores degrade to today's cold
-behaviour everywhere — cold compute on first read, the
-parse on construction, an append the store cannot
-break.
 """
 
 import importlib.util
@@ -71,7 +57,6 @@ def test_store_round_trips_both_shapes(tmp_path):
     assert store.load_outbox() == ((123, 456), '[{"seq": 1}]', 1)
     # A second instance over the same file sees the same
     # shapes: the persistence is the file's, not the
-    # object's.
     again = ShapeStore(tmp_path / "shapes.db")
     assert again.load_all_states() == store.load_all_states()
     assert again.load_outbox() == store.load_outbox()
@@ -116,7 +101,6 @@ def test_state_build_persists_and_primes_byte_identical(tmp_path):
 
     # A fresh cache over the same store (the restart):
     # the first read serves the persisted build with the
-    # compute untouched at return time, byte-identical.
     compute2 = CountingCompute({"leases": []})
     reads2 = server.state_surface.build_state_reads(
         compute2, store=store)
@@ -125,7 +109,6 @@ def test_state_build_persists_and_primes_byte_identical(tmp_path):
     assert json.dumps(result) == served_before
     # The primed build was born refresh-eligible: the
     # read kicked the recompute, whose landing replaces
-    # it under the existing discipline.
     assert wait_for(lambda: compute2.calls >= 1)
     assert wait_for(
         lambda: reads2.read(("state",))[1] == {"leases": []})

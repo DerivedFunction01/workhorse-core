@@ -2,7 +2,7 @@
 local shape, pin, or default names. Reads the untracked
 lease config at run time — tracked code names no standing
 target id. Split from local_venue along the resolution
-seam; local_venue re-exports every name here."""
+"""
 
 from pathlib import Path
 
@@ -15,8 +15,7 @@ def default_target(repo: Path):
     """(target id, target) of the fleet's primary local machine:
     the target the default local shape binds, else any shape's
     binding, else the venue's only target. The name is read from
-    the untracked lease config at run time — tracked code names
-    no standing target id. (None, None) when nothing resolves."""
+    """
     _shape, tid, target = shape_target(repo, VENUE)
     if target is not None:
         return tid, target

@@ -53,15 +53,7 @@ def _json_object_from_output(text):
 
 class ScriptedColab:
     """Uploads always land; exec outcomes follow the script.
-
     Each script entry is ("timeout",), ("stdout", text),
-    ("size", n), ("hash", hex), or ("absent",) — the size
-    entry renders the probe's own output for a remote file
-    of n bytes of the source's own content (b"x" * n,
-    matching make_src); the hash entry renders the probe
-    output for a same-size file carrying the given SHA-256
-    instead; the absent entry renders the probe's output
-    for an empty slot (size and hash both null).
     """
 
     def __init__(self, script):

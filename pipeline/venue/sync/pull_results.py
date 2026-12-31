@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
 """Verify downloaded results against their manifest before trusting them.
-
 A result manifest lists {path, sha256, bytes} per file, as produced on the
 VM. Every downloaded file must match on size and SHA-256; a mismatch is a
 hard rejection (exit 1) — a corrupted download is never accepted silently.
-With --session, files are first fetched with `colab download`.
-
-The argument surface parses through the unified argv
-contract (pipeline/platform/argv.py): an unknown or
-malformed token is a usage refusal (exit 2), and
---help prints the generated help.
 """
 
 import hashlib
@@ -81,8 +74,6 @@ def main() -> int:
         # The CLI funnel is sync/cli.py's, the one implementation
         # every consumer loads (consolidation Lane B step 5; this
         # script used to carry its own inline resolution). Loaded
-        # only on the --session path, so manifest verification
-        # against already-downloaded files never touches it.
         spec = importlib.util.spec_from_file_location("cli", Path(__file__).resolve().parent / "cli.py")
         cli = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cli)

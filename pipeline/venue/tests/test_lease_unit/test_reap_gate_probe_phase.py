@@ -1,23 +1,6 @@
 """Lease unit tests: the reap's gate probe pulse against
 the cycle budget.
-
 Pins the probe-starvation cure: a pending record's one
-gate probe pulse rides the pass's pulse phase, ahead of
-the budget-gated furniture loop, in the same ungated form
-as the cadenced pulse. Standing inside the scoped
-furniture, the probe inherited the furniture's gate: the
-loop walks the records in acquisition order and enters a
-record's furniture only while budget remains, so a probe
-pass whose earlier records' furniture dials burned past
-the budget never dialed the pending record at all — its
-stamp never landed, the approval gate's contact latch
-never engaged, and every actuation gated on the latch
-stood blocked while the session's channel answered in
-seconds. The gate's reservation is unchanged entire: the
-phase dials exactly the records the pass's scope names
-as probe — a pending record whose host is not the due
-one, and any pending record on a non-probe pass, takes
-no dial at all.
 """
 
 import json
@@ -93,11 +76,7 @@ class _FakeTime:
 def test_starved_furniture_still_dials_the_pending_records_probe(repo, monkeypatch):
     """A probe pass: the proven record walks first and its
     freshness download burns the whole budget mid-furniture,
-    so the pending record's furniture is skipped at the gate,
-    named in its entry and in the budget report. Its due
-    probe pulse stands anyway — dialed once by the pulse
-    phase, ahead of the loop — and the stamp lands on its
-    record: the contact evidence the gate's latch reads."""
+    """
     import time as real_time
 
     fake = _FakeTime(real_time)
@@ -123,13 +102,11 @@ def test_starved_furniture_still_dials_the_pending_records_probe(repo, monkeypat
     assert pending["action"] == "kept"
     # The pending record's furniture never ran — the skip
     # is named in its entry and in the budget report, and
-    # the spend shows past the budget line.
     assert pending["furniture"] == "skipped-budget"
     assert f"furniture:{PENDING}" in out["budget"]["skipped"]
     assert out["budget"]["spent_s"] > out["budget"]["budget_s"]
     # Its probe stands anyway: dialed exactly once, the
     # only dial the record took, and stamped at the pass's
-    # own time.
     assert pending["pulse"] == "ok"
     assert pending["gate"] == "probe"
     assert len(pulse_execs(calls, PENDING)) == 1
@@ -143,10 +120,7 @@ def test_starved_furniture_still_dials_the_pending_records_probe(repo, monkeypat
 def test_pending_record_takes_no_dial_until_its_own_host_is_due(repo):
     """The reservation, entire: on a non-probe pass the
     pending records take no dial at all — the cadenced-pulse
-    exemption stands even though no stamp stands on them —
-    and on a probe pass for one host, that host's record is
-    dialed exactly once while the other pending record,
-    not yet due on its own hourly clock, still takes none."""
+    """
     seed(repo, PENDING, PENDING_HOST)
     seed(repo, DUE, DUE_HOST)
     alive = {PENDING, DUE}
@@ -186,9 +160,7 @@ def test_pending_record_takes_no_dial_until_its_own_host_is_due(repo):
 def test_probe_pass_dials_exactly_once_across_phase_and_furniture(repo):
     """The ordinary probe pass, budget ample: the pending
     record's furniture runs — and the record is still
-    dialed exactly once, by the phase; the furniture marks
-    the probe, never a second dial. The freshness read,
-    the identity probe, and any launch stay reserved."""
+    """
     seed(repo, PROVEN, PROVEN_HOST)
     seed(repo, PENDING, PENDING_HOST)
     calls = []

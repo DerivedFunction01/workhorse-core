@@ -1,19 +1,6 @@
 """The Colab process read leaf (sync/runner/colab_sample.py):
 the kernel-exec payload's builder and its parser.
-
 Dummy-first by construction: every fixture below is
-recorded-shape probe output in the payload's exact line
-format — no venue, no kernel, no network. The pins hold
-the read's shape: a JOB line lands the process face in
-the sampler's field order, a PROGRESS line lands the
-payload-progress stamp on its run's entry (an entry the
-line alone creates carries the payload face and no
-process face), HZ lands the session's clock rate, ERR
-lines collect, and malformed lines are ignored, never
-fatal — kernel noise rides the same stdout. The builder
-pins hold the census it stamps in: the candidates with
-their records' output-tree names, and the walk's form
-(/proc, root.pid membership, the descendant sum).
 """
 
 import sys
@@ -93,7 +80,6 @@ def test_builder_stamps_the_census_and_the_walk_form():
     assert "gate-b-20260101T000000Z" in script
     # The walk's form: one /proc snapshot, root.pid
     # membership, the descendant sum — and the payload
-    # compiles as the standalone script it is shipped as.
     assert 'Path("/proc")' in script
     assert "root.pid" in script
     assert "children" in script

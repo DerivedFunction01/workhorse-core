@@ -1,24 +1,8 @@
 #!/usr/bin/env python3
 """Kill-matrix support kit: the probe drivers' tiny in-VM helpers, in one file.
-
 The founding kill-matrix and low-tier OOM measurements drove a heartbeat
 job on the VM through small one-purpose snippets; the four helpers live
 here as modes instead of separate files:
-
-  alive   print the session-reusable marker (the OOM probe greps stdout for it)
-  reset   remove the kill-matrix job dir so each cell starts clean
-  launch  start the heartbeat job detached (nohup) and print its pid
-  state   print a heartbeat job's observable state as JSON
-
-The drivers exec this file in the session kernel (colab exec -f), where
-sys.argv carries the CLI's own flags, so they select the mode with
---env KM_KIT_MODE=<mode> (the state mode's job dir rides $KM_KIT_JOB_DIR).
-Run as a plain process, the mode is the first positional argument:
-kill_matrix_kit.py state /content/km-job.
-
-The fold is a kit, not modes on heartbeat_job.py: that payload is
-uploaded alone by name and its argv is the job contract itself, while
-these helpers share the drivers' exec -f shape, not the job shape.
 """
 
 import json

@@ -1,19 +1,6 @@
 """Fictional preflight payload: a reference implementation of
 the hosted-payload contract the runner's venue jobs follow —
 assert, by name, every component a held session needs; one
-PASS/FAIL line per component, all components reported even when
-one fails, exit non-zero on any FAIL, repairs nothing.
-
-This fixture is shape-only by design. The production payloads
-are workload code owned by their lane and tracked in their own
-repo; their workload-specific checks (a named instance's extract
-shape, portal verdicts) are the contract of record there. What
-this fixture pins is the generic skeleton those payloads share:
-checkout HEAD reads, registry venv resolution, a venv whose
-interpreter actually imports its browser stack, browser revisions
-derived from the package's own metadata with a real launch probe
-(presence is not launchability), a planted-extract shape check,
-a creatable state seam, and a registry that resolves.
 """
 
 import json
@@ -31,10 +18,7 @@ REGISTRY_PATH = CONTENT_ROOT / "env-registry.json"
 def extract_shape(data, required_id="portal", forbidden_key="egress"):
     """A planted instances extract is well-shaped: the required
     instance is present and carries no forbidden binding key (an
-    undeclared binding resolves to the default route; a forbidden
-    binding fails closed at session open, so its presence here is
-    a defect to catch early). Parameterised: each workload binds
-    its own required id in its own payload."""
+    """
     if not isinstance(data, dict):
         return False, "instances extract is not a JSON object"
     instances = data.get("instances")
@@ -51,7 +35,6 @@ def extract_shape(data, required_id="portal", forbidden_key="egress"):
 def expected_browser_dirs(browsers: dict) -> list[tuple[str, str]]:
     """(name, cache dir) for every Chromium-family entry in a
     Playwright browsers.json payload — revisions derived from the
-    venv's own package metadata, never hardcoded here.
     """
     out: list[tuple[str, str]] = []
     entries = browsers.get("browsers") if isinstance(browsers, dict) else None
@@ -72,8 +55,6 @@ def expected_browser_dirs(browsers: dict) -> list[tuple[str, str]]:
 def registry_venv(registry, content_root: Path, repo_name: str) -> tuple[Path | None, str]:
     """Resolve the registry's record for one repo dest to its venv
     interpreter path. The registry is keyed by dest (the clone's
-    basename); a record's venv_python may be absolute or relative
-    to the content root or the clone.
     """
     if not isinstance(registry, dict):
         return None, "env registry is not a JSON object"
@@ -155,7 +136,6 @@ def check_chromium(repo_dir: Path, browsers_root: Path) -> tuple[bool, str]:
     found = ", ".join(f"{name} ({dirname})" for name, dirname in expected)
     # Presence is not launchability: an image can carry the bundle
     # but lack its system libraries, so the browser cannot start.
-    # Probe a real headless launch.
     venv_python = repo_dir / "var" / "venv" / "bin" / "python"
     # portability-exception: p:\ — scanner artifact in the probe payload text below (an `as p:` binding colon followed by a string-escape backslash), not a path
     probe = (

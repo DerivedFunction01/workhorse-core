@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 """Fake `colab` CLI for offline tests of the runner and wrappers.
-
 State lives under $FAKE_COLAB_STATE (default /tmp/fake-colab). Each session
 gets a sandbox dir acting as the VM working directory: upload copies in,
-exec runs the given file with python3 there, download copies out.
-Implements: version, new, stop, sessions, status, usage, exec, run,
-upload, download, install. Unknown flags are ignored.
 """
 
 # Portability exception (gate component directive):
@@ -58,17 +54,10 @@ def main() -> int:
         (root / "ACTIVE").write_text("1")
         # The real CLI records a local binding for a session it
         # creates; the fake does the same, with an endpoint whose
-        # class names the shape it was handed (m-hm- for a
-        # --high-mem create, m-s- otherwise). FAKE_COLAB_FORCE_CLASS
-        # ("hm"/"s") overrides the class, for the post-start shape
-        # assertion's mismatch tests.
         cls = os.environ.get("FAKE_COLAB_FORCE_CLASS") or ("hm" if "--high-mem" in sys.argv else "s")
         binding_path = Path.home() / ".config" / "colab-cli" / "sessions.json"
         # Belt and braces against a leaked HOME: the binding is
         # written only into a test home, recognised by the dummy
-        # token every harness plants beside it. Under a real home
-        # the write is skipped — a fake create must never touch
-        # the real binding file (the pollution incident).
         try:
             token_text = (binding_path.parent / "token.json").read_text()
         except OSError:
@@ -128,9 +117,6 @@ def main() -> int:
         if Path(f).name == "misplaced-probe.py":
             # Production shape: the real CLI's exec stdout
             # opens with its update-check preamble, whose
-            # first line starts with "[colab]" — a consumer
-            # slicing from the first "[" reads the preamble,
-            # not the payload (the live specimen).
             sys.stdout.write("\n[colab] A new version of Colab CLI is available: 0.8.0 (current: 0.7.5)\n[colab] Run 'colab update' to update.\n\n")
         sys.stdout.write(r.stdout)
         sys.stderr.write(r.stderr)

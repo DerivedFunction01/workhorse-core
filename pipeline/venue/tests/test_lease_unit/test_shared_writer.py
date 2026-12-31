@@ -1,22 +1,6 @@
 """Register E5 — session/lease state has ONE shared writer.
-
 The defect class: several component processes hand-rolling
 their own staging onto shared state files — the lease core's
-stamps, the funnel's binding heals, the liveness writers —
-each a private tmp+replace away from tearing a file another
-process reads (the binding loss: a sessions file
-recreated empty under concurrent recovery writers). The cure
-pinned here: every one of those writes rides the lease
-foundation's seam onto the platform writer (contract 15),
-and two writers interleaved at the rename seam can never
-leave a torn or empty target — a reader at any point sees
-one writer's complete payload or the other's.
-
-Determinism: the interleave is driven by a threading
-barrier at the service boundary, never by clocks or
-sleeps; the waits carry hang-guard timeouts only, and no
-assertion depends on elapsed time or on which writer
-lands last. All fixtures are generic.
 """
 
 import importlib
@@ -54,8 +38,7 @@ def _load(name, path):
 class _RecordingWriter:
     """A staged_write double: records every call and performs
     it plainly, so file assertions still hold. Paths record
-    in the string form the writer surface itself receives —
-    the route hands the platform writer str(path)."""
+    """
 
     def __init__(self):
         self.calls = []
@@ -71,15 +54,7 @@ class _RecordingWriter:
 def test_seam_delegates_to_the_platform_writer():
     """In this tree the venue seam's writes are performed
     through the /ops client seam — the delegation the
-    consolidation rests on, proven rather than assumed.
-    The platform writer module itself still loads beside
-    it: it is the standalone-layout fallback's protocol
-    source and the seam's WriterError. In the suite the
-    client bound into the seam is the conftest's in-process
-    fake (tests/ops_fake.py), which performs the genuine
-    endpoint logic; the production binding — the platform
-    ops_client module in the seam — is a fresh-interpreter
-    fact, proven by probe, not from inside the suite."""
+    """
     assert foundation.WRITER is not None
     assert (
         Path(foundation.WRITER.__file__).resolve()
@@ -99,7 +74,7 @@ def test_seam_delegates_to_the_platform_writer():
 def test_stamp_writers_ride_the_seam(repo, monkeypatch):  # noqa: F811
     """The per-session stamp writers that used to hand-roll
     tmp+replace — absence stamps, listener census, identity,
-    provisioning — all call the one seam."""
+    """
     calls = []
     monkeypatch.setattr(
         foundation,
@@ -126,15 +101,7 @@ def test_stamp_writers_ride_the_seam(repo, monkeypatch):  # noqa: F811
 def test_interleaved_writers_never_tear(tmp_path):
     """Two writers, one target, racing through the seam:
     the service performs each write whole (its staged
-    rename is atomic), so the standing content at every
-    moment is one writer's complete payload or the
-    other's — never torn, never empty — and no staging
-    litter survives. The interleave used to be driven at
-    the in-process rename seam; the seam's writes are
-    performed by the /ops service now, so the race runs
-    at the service boundary and the invariant is what is
-    pinned. The barrier makes the two writers concurrent;
-    no assertion depends on which one lands last."""
+    """
     target = tmp_path / "shared.json"
     original = b'{"seat": "original", "seq": 0}'
     payload_a = b'{"seat": "first", "seq": 1}'
@@ -170,7 +137,7 @@ def test_interleaved_writers_never_tear(tmp_path):
 def test_mode_discipline_through_the_seam(tmp_path):
     """The seam's mode contract: an explicit mode is stamped
     (a recreated credential-class file is never left at the
-    umask default); without one, the target's mode carries."""
+    """
     fresh = tmp_path / "fresh.json"
     foundation.staged_write(fresh, b"{}", mode=0o600)
     assert stat.S_IMODE(os.stat(fresh).st_mode) == 0o600
@@ -189,8 +156,7 @@ def test_mode_discipline_through_the_seam(tmp_path):
 def test_funnel_heals_ride_the_writer(tmp_path, monkeypatch):
     """The CLI funnel's recovery writers — the binding
     restore, the pruned-entry merge, the token restore —
-    write through the writer seam at 0600, never a private
-    staging (the concurrent-recovery-writer class)."""
+    """
     cli = _load("e5_cli", REPO_ROOT / "sync" / "cli.py")
     fake = _RecordingWriter()
     monkeypatch.setattr(cli, "_staged_write", fake.staged_write)
@@ -241,8 +207,7 @@ def test_funnel_heals_ride_the_writer(tmp_path, monkeypatch):
 def test_sh_liveness_cache_rides_the_writer(tmp_path, monkeypatch):
     """bin/colab-sh's two writes onto shared liveness state —
     the cache merge into the checker's file and the mirror
-    freshness stamp — ride the lease seam, not a private
-    staging."""
+    """
     sh_state = _load("e5_sh_state", REPO_ROOT / "bin" / "_sh_state.py")
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     calls = []

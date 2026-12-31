@@ -1,14 +1,6 @@
 """Payload-leg partition validation (payloadcheck): the
 verdict matrix and the job-face exemptions.
-
 Pins: a file at or under the cap is PARTITIONED, over it
-SINGULAR; a directory leg is PARTITIONED only when every
-part measures at or under the cap; a singular leg refuses
-at dispatch unless the job's face carries a transfer or
-data-manifest route, or a partition whose per-part size
-is at or under the cap — a partition naming parts over
-the cap is singular in disguise and still refuses; a
-missing upload path is not this leg's refusal.
 """
 
 import sys

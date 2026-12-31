@@ -39,13 +39,10 @@ def load_records(runs: Path):
     foundation.now = lambda: STARTED
     # Mega's records leaf binds the venue key and the unified
     # writer from its foundation; the stub binds both so the
-    # import surface is satisfied (the claim stages its bytes
-    # through the writer, then claims the name by hard link).
     foundation.VENUE = "test-venue"
     foundation.staged_write = lambda path, data: Path(path).write_bytes(data)
     # The records face leaf (records_face) also binds the
     # foundation's stamp-to-epoch read; the stub binds it
-    # with the same semantics (a naive stamp reads as UTC).
     def _epoch(value):
         if value is None:
             return None
@@ -126,10 +123,7 @@ def test_exhaustion_raises_and_restores_the_base_id(tmp_path):
 def test_denied_claim_consumes_no_id_and_leaves_no_file(tmp_path, monkeypatch):
     """The atomicity pin: a claim that writes directly
     into the claimed file leaves, when a write is denied
-    mid-write, a 0-byte record at the claimed name —
-    the id consumed, the record a phantom. The link claim
-    denied creates nothing: no file, no stage residue, and
-    the same id answers the launch's retry."""
+    """
     runs = tmp_path / "runs"
     records = load_records(runs)
     monkeypatch.setattr(records, "CLAIM_LINK_RETRY_S", 0)
@@ -150,7 +144,7 @@ def test_denied_claim_consumes_no_id_and_leaves_no_file(tmp_path, monkeypatch):
 def test_transient_link_denial_retries_the_same_candidate(tmp_path, monkeypatch):
     """The wave denies single operations: a link refused
     twice and then allowed still claims the base id —
-    the retries spend no suffixes."""
+    """
     runs = tmp_path / "runs"
     records = load_records(runs)
     monkeypatch.setattr(records, "CLAIM_LINK_RETRY_S", 0)
@@ -174,9 +168,7 @@ def test_transient_link_denial_retries_the_same_candidate(tmp_path, monkeypatch)
 def test_claim_stamps_the_birth_face(tmp_path):
     """The claim stamps the record's birth face — the
     claiming process's pid and the foreground default
-    form — on the record and on disk: the stamps
-    birth.launch_lost later decides a dead launcher
-    from, written at the one moment both are known."""
+    """
     runs = tmp_path / "runs"
     records = load_records(runs)
     rec = fresh_rec()
@@ -191,9 +183,7 @@ def test_claim_stamps_the_birth_face(tmp_path):
 def test_claim_keeps_the_claim_sites_declared_form(tmp_path):
     """A record arriving with its form declared (the
     daemonize parent's, a local birth's, an envelope's)
-    keeps the declaration through the claim: the claim
-    stamps the pid, never overwrites the form it was
-    handed."""
+    """
     runs = tmp_path / "runs"
     records = load_records(runs)
     rec = fresh_rec()
@@ -208,10 +198,7 @@ def test_claim_keeps_the_claim_sites_declared_form(tmp_path):
 def test_plain_save_never_rewrites_the_birth_face(tmp_path):
     """save_record leaves the birth stamps exactly as
     they stand: an adopted record's plain save (the
-    daemon child's form) keeps the birth it was claimed
-    with — here a foreign pid standing in for the
-    parent's claim — instead of re-stamping the saving
-    process's own."""
+    """
     runs = tmp_path / "runs"
     records = load_records(runs)
     rec = fresh_rec()

@@ -29,8 +29,6 @@ REPO = _paths.REPO_RESOLVED
 # The CLI funnel — resolution, the NO_PROXY environment, and the
 # guarded invocation — is sync/cli.py's, the one implementation
 # every consumer loads (consolidation Lane B step 5; this module
-# used to carry its own unguarded copies). The names stay bound
-# here because this module's own invocation below uses them.
 _cli_spec = importlib.util.spec_from_file_location("cli", REPO / "sync" / "cli.py")
 cli = importlib.util.module_from_spec(_cli_spec)
 _cli_spec.loader.exec_module(cli)
@@ -57,11 +55,6 @@ def colab(*args: str, timeout: int = 18000, check: bool = False) -> subprocess.C
     # The invocation stays this module's own (the gate wrapper
     # plus a direct subprocess.run through the module's
     # subprocess — the seam the driver tests patch); only the
-    # resolution (colab_bin / colab_env, bound from sync/cli.py
-    # above) is single-sourced. Delegating the call itself to
-    # cli.colab would add the funnel's stored-token guard and
-    # change the check=True failure shape — a behaviour change,
-    # not a migration.
     _sync_gate(args)
     return subprocess.run(
         [colab_bin(), "--auth", "oauth2", *args],
@@ -72,16 +65,6 @@ def colab(*args: str, timeout: int = 18000, check: bool = False) -> subprocess.C
 # --- Synchronous claim gate (sync-channel design, option 3) -------------------
 # The probes' session-targeted work calls (exec / install / upload /
 # download) are the long synchronous consumers this module exists
-# to run, so they pass the lease core's sync_rights verdict first —
-# the same gate bin/colab-sh applies, with the same refusal shape
-# (holder, evidence, expiry, exit 2). Short reads (list / status /
-# usage), lifecycle (new / stop), and everything without a session
-# target are not gated.
-#
-# Exemption, by construction rather than by flag: lease-internal
-# and runner-internal calls never pass through this module — they
-# dial through sync/cli.py's funnel and bin/venue-run — so the
-# machinery's own calls are never gated and need no bypass.
 
 _GATED_VERBS = ("exec", "install", "upload", "download")
 
@@ -150,9 +133,6 @@ def record(probe: str, data: dict) -> Path:
 # The fallback's unassign replay, run under the CLI's own interpreter:
 # the client's stock unassign POST carries no body and the tunnel
 # endpoint answers 411 Length Required, so the
-# client's own two steps (GET for the XSRF token, then POST) are
-# replayed with an explicit empty-JSON body attached. Same form as
-# sync/lease/sessions/sessions.py's UNASSIGN_FALLBACK_SCRIPT.
 _UNASSIGN_SCRIPT = """
 import os
 from urllib.parse import urljoin
@@ -175,8 +155,7 @@ def stop_session(name: str) -> None:
     """Stop a session; never raise. `colab stop` hangs when the kernel is
     wedged (measured after the OOM probe: 120 s timeout, session leaked),
     because it first tries a graceful kernel shutdown. Fall back to a
-    direct server-side unassign through the CLI's own library, which does
-    not touch the kernel."""
+    """
     try:
         r = colab("stop", "-s", name, timeout=120)
         if r.returncode == 0:

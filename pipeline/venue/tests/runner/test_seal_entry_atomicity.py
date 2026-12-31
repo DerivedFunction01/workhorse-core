@@ -1,50 +1,6 @@
 """The seal entry's atomicity: a seal lands whole
 or not at all.
-
 The specimen: firing a job's seal, a payload copy
-carrying a restrictive mode (220, inherited from its
-Colab source file) died mid-seal — two state files
-had sealed when the copy failed. The pre-cure seal
-wrote each blob to its final name and unlinked its
-plaintext as it went, and wrote the register entry
-last, so the partial seal left the entry holding
-only the files that run sealed, blobs orphaned
-outside it, and nothing on the register's face
-marking the seal incomplete; the executor recovered
-by hand (blobs removed, plaintexts restored
-byte-exact, one clean re-seal). The register and
-key formations closed the store's concurrency
-surface (the flock discipline); this is its
-crash/interruption surface.
-
-The cure is stage-then-swap (local_seal.seal_job):
-every blob is staged to a staging sibling and
-verified against its plaintext before anything
-standing moves, and the swap — renames and
-plaintext unlinks, no content writes — rides
-inside sealed.update_register's flock, the register
-save as the commit. A staging manifest stands in
-the job dir from the first staged write, so a kill
-leaves the interruption named on a face, and the
-next seal of the job recovers it before scanning:
-an uncommitted swap is unswapped (backed-up blobs
-renamed back, swapped-in blobs removed, unlinked
-plaintexts restored from the blobs themselves), a
-committed one is only reaped.
-
-These pins inject each staged failure
-deterministically (a counted raise at the blob
-write, at the plaintext unlink, at the register
-save — no sleeps, no races) and craft the post-kill
-states by hand: against the pre-cure seal each
-specimen pin leaves the partial state the specimen
-left (a blob standing with its plaintext gone and
-no entry, or the old entry naming the old hash over
-a new blob); against the cured seal the standing
-state after every failure is byte-identical to the
-state before it — the prior entry whole and
-verify-sealed green on it, every plaintext standing,
-and no staging, backup, or manifest residue.
 """
 
 import json
@@ -122,7 +78,7 @@ def assert_plaintexts_standing(job_dir: Path, bodies: dict):
 def fail_nth_blob_write(monkeypatch, sealed, n):
     """Raise at the nth blob staged_write (the
     manifest's and register's .json writes and the
-    key write are not blob writes)."""
+    """
     real_write = sealed.staged_write
     calls = {"count": 0}
 
@@ -160,7 +116,7 @@ def fail_register_save(monkeypatch, sealed):
 def test_blob_write_failure_leaves_no_partial_seal(tmp_path, monkeypatch):
     """The specimen's own shape: the seal dies at the
     second file's blob write. Nothing standing moves:
-    no entry, no final blob, every plaintext intact."""
+    """
     sealed, local_seal = load_seal_machinery()
     repo = tmp_path / "tree"
     job_dir = write_job(repo, "atomic", FILES)
@@ -178,10 +134,7 @@ def test_blob_write_failure_leaves_no_partial_seal(tmp_path, monkeypatch):
 def test_read_failure_leaves_no_partial_seal(tmp_path, monkeypatch):
     """The specimen's literal point: a candidate's
     read fails (the restrictive-mode copy class) after
-    the first file has been read. The pre-cure seal
-    had already blobbed and unlinked that first file;
-    the cured seal reads every candidate before the
-    first staged write, so nothing standing moves."""
+    """
     sealed, local_seal = load_seal_machinery()
     repo = tmp_path / "tree"
     job_dir = write_job(repo, "atomic", FILES)
@@ -206,9 +159,7 @@ def test_read_failure_leaves_no_partial_seal(tmp_path, monkeypatch):
 def test_unlink_failure_leaves_no_partial_seal(tmp_path, monkeypatch):
     """The seal dies at the second plaintext unlink,
     inside the swap: the register save never runs, so
-    the swap rolls back — unlinked plaintexts are
-    restored from their staged blobs, swapped-in
-    blobs are removed, the entry never appears."""
+    """
     sealed, local_seal = load_seal_machinery()
     repo = tmp_path / "tree"
     job_dir = write_job(repo, "atomic", FILES)
@@ -226,8 +177,7 @@ def test_unlink_failure_leaves_no_partial_seal(tmp_path, monkeypatch):
 def test_register_save_failure_leaves_no_partial_seal(tmp_path, monkeypatch):
     """The seal dies at the register save, after the
     whole swap: the commit never lands, the swap
-    rolls back, and the job stands exactly as it did
-    before the seal was attempted."""
+    """
     sealed, local_seal = load_seal_machinery()
     repo = tmp_path / "tree"
     job_dir = write_job(repo, "atomic", FILES)
@@ -245,8 +195,7 @@ def test_register_save_failure_leaves_no_partial_seal(tmp_path, monkeypatch):
 def test_register_save_failure_keeps_prior_entry_whole(tmp_path, monkeypatch):
     """The re-seal boundary: a re-seal dying at the
     register save keeps the old entry byte-identical
-    — register file, blobs, and verify verdict — with
-    the re-seal's plaintexts restored standing."""
+    """
     sealed, local_seal = load_seal_machinery()
     repo = tmp_path / "tree"
     job_dir = write_job(repo, "atomic", FILES)
@@ -277,8 +226,7 @@ def test_register_save_failure_keeps_prior_entry_whole(tmp_path, monkeypatch):
 def test_blob_write_failure_keeps_prior_entry_whole(tmp_path, monkeypatch):
     """The re-seal form of the specimen: the old
     entry's blobs are not overwritten before the
-    commit, so a staging failure leaves the prior
-    entry whole and verify-sealed green on it."""
+    """
     sealed, local_seal = load_seal_machinery()
     repo = tmp_path / "tree"
     job_dir = write_job(repo, "atomic", FILES)
@@ -310,7 +258,7 @@ def craft_manifest(local_seal, sealed, job_dir, bodies, phase):
 def test_kill_during_staging_recovers_at_next_seal(tmp_path):
     """A kill in the staging phase leaves the manifest
     and one staging sibling standing and nothing else
-    moved; the next seal reaps both and seals clean."""
+    """
     sealed, local_seal = load_seal_machinery()
     repo = tmp_path / "tree"
     job_dir = write_job(repo, "atomic", FILES)
@@ -330,13 +278,7 @@ def test_kill_during_staging_recovers_at_next_seal(tmp_path):
 def test_kill_mid_swap_recovers_at_next_seal(tmp_path):
     """A kill inside the swap, crafted by hand at the
     specimen's points: file a fully swapped (backup
-    standing, new blob at the final name, plaintext
-    unlinked), file b staged only, file c untouched.
-    The register still holds the v1 entry. The next
-    seal first unswaps a (plaintext restored from the
-    swapped-in blob, the v1 blob renamed back), reaps
-    b's staging sibling, and then seals the v2 set
-    whole."""
+    """
     sealed, local_seal = load_seal_machinery()
     repo = tmp_path / "tree"
     job_dir = write_job(repo, "atomic", FILES)
@@ -367,10 +309,7 @@ def test_kill_mid_swap_recovers_at_next_seal(tmp_path):
 def test_kill_after_commit_reaps_at_next_seal(tmp_path, monkeypatch):
     """A kill after the register save, before the
     backups are reaped: the entry stands committed,
-    the backups and the manifest stand beside it. The
-    next seal reads the entry against the manifest,
-    sees the commit, and reaps only — no byte of the
-    committed state moves."""
+    """
     sealed, local_seal = load_seal_machinery()
     repo = tmp_path / "tree"
     job_dir = write_job(repo, "atomic", FILES)
@@ -419,9 +358,7 @@ def test_kill_after_commit_reaps_at_next_seal(tmp_path, monkeypatch):
 def test_completed_seal_shape_unchanged(tmp_path):
     """A completed seal's faces are the pre-cure
     faces: the entry's keys and file set, the blob
-    set exactly the entry's files, the plaintexts
-    gone, no residue, and a re-seal replacing the
-    entry rather than duplicating it."""
+    """
     sealed, local_seal = load_seal_machinery()
     repo = tmp_path / "tree"
     job_dir = write_job(repo, "atomic", FILES)

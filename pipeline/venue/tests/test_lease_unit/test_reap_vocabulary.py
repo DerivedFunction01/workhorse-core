@@ -1,14 +1,6 @@
 """The reap surfacing vocabulary (sync/reap_vocabulary.py):
 the reaper hook's decision section renders the reap pass's
 top-level action through this classification, and every
-designed action must render as designed — kept-unknown and
-kept-absent-unconfirmed are read-health notes, not the
-catch-all "unexpected action" alarm they used to wake as.
-
-The mirror discipline: the vocabulary here is pinned to the
-reaper's own _REAP_PRIORITY and the lease foundation's home
-venue, so a reap action the surfacing layer has not
-classified fails this suite until it is.
 """
 
 import importlib

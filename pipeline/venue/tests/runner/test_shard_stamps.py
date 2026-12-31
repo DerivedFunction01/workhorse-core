@@ -1,19 +1,6 @@
 """Shard record stamps (shard-composition build, step 1):
 the stamps are the composition's whole contract, defined
 in records.py so every reader reads one shape.
-
-- a SHARD record carries shard_parent / shard_index /
-  shard_count; the PARENT carries shard_run_ids (index
-  order) and shard_count; a plain run carries neither;
-- the stamps enter a solo run through the dispatch
-  environment's VENUE_SHARD_* trio, read by the one reader
-  (shard_stamp_from_env): no trio, no stamp; a defective
-  trio — partial, empty parent, non-integer, count under
-  1, index outside the set — raises, never half-applies;
-- a shard's launch environment carries its coordinates
-  back to its script as SHARD_PARENT / SHARD_INDEX /
-  SHARD_COUNT, stamped from the record by the launch
-  wrapper beside the TMPDIR and share stamps.
 """
 
 import subprocess
@@ -107,8 +94,7 @@ class FakeSSH:
 def test_launch_env_carries_the_shard_coordinates(monkeypatch):
     """A shard record's coordinates ride its launch
     environment: the job's script reads SHARD_INDEX /
-    SHARD_COUNT / SHARD_PARENT without knowing the set
-    was composed for it."""
+    """
     fake = FakeSSH()
     mod = load_module("venue_run_shard_unit", REPO / "bin" / "venue-run")
     monkeypatch.setattr(mod, "_ssh", fake)

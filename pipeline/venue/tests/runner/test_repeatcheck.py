@@ -436,7 +436,6 @@ def test_dispatch_gate_refuses_and_admits_under_override(tmp_path):
     assert override["reason"] == "fictional diagnosis attached"
     # The override is a record in the run-record store itself:
     # one override record stands there, born consumed, and no
-    # separate journal file exists anywhere.
     override_records = [
         rec
         for rec in _store_handle(tmp_path).iter_all()

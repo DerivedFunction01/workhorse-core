@@ -1,40 +1,7 @@
 """The grouped envelope's dispatch form: compose the
 declared jobs into ONE launch on the envelope's venue,
 under the budget the envelope leaf (envelope.py) divides.
-
 Placement: bin/venue-run routes its --envelope form here
-with its own seams passed in (the manifest_shape pattern —
-this module imports nothing from the package), because the
-bin entry stands near the file cap and the composition is
-a seam of its own. Every seam is a callable or value the
-entry already holds: the manifest loader and preflight
-pass, the lease module, the sealed register, the record
-machinery, the SSH and warmup seams, the wait form. The
-Colab entry (dispatch.py) routes here the same way with
-its own seams: the venue seam names "colab", the
-declared_capacity seam resolves a Colab shape's capacity
-from the declaration's own capacity field (a Colab
-catalog entry declares no ceiling), and the
-launch_grouped seam replaces the local launch leg — the
-composition above the leg (declaration, divisions,
-manifests, preflight, constituents) is one venue fact,
-shared.
-
-The launch: one run record for the envelope (constituents
-recorded in declaration order, the union form's recording
-generalized from branch tips to jobs), one run dir per job
-under the envelope's run dir on the venue (the runs root,
-then the envelope run id, then the job name), per-job exit
-files, and the envelope's own exit —
-written by the launch wrapper from the launcher's exit
-code, the first non-zero job exit in order or 0. The
-grouped jobs run CONCURRENTLY: the generated launcher
-starts every job tree, then waits for all of them. Each
-job's root pid is stamped by the launcher (the exec'd
-tree's $!) into its run dir's root.pid. A poll of the
-envelope run id attaches through the entry's standing poll
-form — the envelope record settles when its exit file
-lands, which is when its last job settles.
 """
 
 import json
@@ -46,16 +13,7 @@ def envelope_launcher(jobs) -> bytes:
     """The generated venue-side launcher for one envelope:
     start every job tree under its stamps, stamp each
     tree's root pid, wait for all, write each job's exit
-    file, and exit with the first non-zero job exit in
-    envelope order (0 when all are green). Job names are
-    declaration-validated path-safe names and every stamp
-    value is an integer the leaf computed, so the text is
-    interpolated directly. Each job's env also stamps
-    TMPDIR=$PWD/tmp — expanded by the job's subshell after
-    its cd, so it names the job's own run subdir (created
-    by the launch's mkdir step, disk-backed): the solo
-    launch's scratch discipline, per job — a job script's
-    own TMPDIR export overrides it for its children."""
+    """
     lines = [
         "#!/bin/bash",
         "# Grouped envelope launcher (generated): every job",
@@ -101,10 +59,7 @@ def launch_envelope(rec, jobs, target, ssh, launch_step) -> "str | None":
     """Ship the envelope to the venue and launch it: the
     run dirs, each job's script and uploads into its own
     subdir, the generated launcher, and the marker-guarded
-    launch — every step under the entry's warmup discipline
-    (launch_step), exactly as the solo launch composes its
-    steps. Returns an error string, or None on a confirmed
-    launch."""
+    """
     base = f"runs/{rec['run_id']}"
 
     def mkdir() -> "str | None":
@@ -183,8 +138,7 @@ def dispatch(name, flags, seams) -> int:
     """The --envelope dispatch, routed from bin/venue-run's
     main with the entry's seams. Exit codes mirror the solo
     dispatch: 2 for a defective declaration or manifest, 1
-    for a launch failure or a failed run, 0 complete, 3
-    still running at the wait bound."""
+    """
     fail = seams["fail"]
     envelope = seams["envelope"]
     jobs_dir = seams["jobs_dir"]
@@ -258,13 +212,6 @@ def dispatch(name, flags, seams) -> int:
             # A launch-leg entry's members (the Colab leg's)
             # carry their files as a manifest-local set, as
             # the union and sealed forms do (manifest_shape.
-            # form_local_entries, arriving as a seam so the
-            # local entry's composition — which carries no
-            # such seam — is untouched): an entry naming a
-            # file beside the manifest re-bases to its
-            # manifest-local name, so the presence pass, the
-            # staging, and the leg's per-job staging resolve
-            # the member's files in the one way.
             rebase(job, manifest_path.parent)
         script_name = job.get("script") or "run.sh"
         script_path = manifest_path.parent / script_name
@@ -323,11 +270,6 @@ def dispatch(name, flags, seams) -> int:
         # A non-local launch leg (the Colab entry's): the
         # composition is complete — the leg births the one
         # envelope record on its venue and drives the
-        # grouped launch through its own channel. An
-        # envelope is one launch on one venue: the per-job
-        # venue check above already refused any constituent
-        # naming another venue, so a mixed-venue envelope
-        # never reaches a leg.
         facts = {
             "name": name,
             "spec": spec,
@@ -382,8 +324,6 @@ def dispatch(name, flags, seams) -> int:
     # Record birth rides the core claim when the seam
     # carries it (the entry's does), so an envelope record
     # is claimed and collector-visible exactly as a plain
-    # local dispatch's; a seam without the claim keeps the
-    # plain save.
     claim = seams.get("claim_first_save")
     if claim is not None:
         run_id = claim(rec)

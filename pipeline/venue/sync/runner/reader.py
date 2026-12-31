@@ -23,12 +23,10 @@ _env_spec.loader.exec_module(env)
 # E11: consecutive poll failures before the poller classifies the
 # session. The classification itself uses the reap pass's reduced
 # read budget (2 attempts x 45 s), so one classification costs a
-# bounded ~90 s worst case, never the standard ~370 s.
 POLL_FAILURE_BOUND = 3
 # A launched job's footprint (its launcher log, opened by the
 # stamp wrapper at spawn) exists from the launch instant; total
 # absence of footprint this long after the launch exec is a
-# launch that never landed, not a slow start.
 LAUNCH_ABSENCE_GRACE_S = 600
 
 
@@ -43,7 +41,7 @@ def _launch_age_s(rec: dict) -> float:
     """Seconds since the launch exec fired (launch_at), falling
     back to the run's start for records that predate the stamp.
     Unparseable stamps read as 0 — an absence verdict never
-    fires on a clock it cannot read."""
+    """
     try:
         return (datetime.now(timezone.utc) - datetime.fromisoformat(rec.get("launch_at") or rec.get("started_at"))).total_seconds()
     except (TypeError, ValueError):
@@ -54,9 +52,7 @@ def write_reader(run_id: str, remote_out: str, outputs: list) -> Path:
     """The per-run reader payload: checkpoint, heartbeat tail,
     launcher log tail, payload pids — plus each declared output's
     size/mtime, the change evidence pull_outputs skips on (E6),
-    and the machine block (nproc, MemTotal, cgroup limits) the
-    launch confirmation stamps on the run record as its
-    measured shape."""
+    """
     reader = REPO / "var" / f"read-{run_id}.py"
     reader.parent.mkdir(parents=True, exist_ok=True)
     reader.write_text(
@@ -126,7 +122,7 @@ def read_reader(session: str, reader: Path, poll_timeout: int) -> tuple[dict | N
     """One bounded reader exec. Returns (state, None) on a
     readable poll, (None, error) on a failed one — a subprocess
     timeout and an unparseable answer are the same class here:
-    this poll produced no evidence (E11 counts both)."""
+    """
     try:
         chk = colab("exec", "-s", session, "--timeout", "120", "-f", str(reader), timeout=poll_timeout)
     except subprocess.TimeoutExpired:
@@ -141,12 +137,7 @@ def launch_reading(rec: dict) -> str:
     """One reader pass over the session the run's launch
     landed on, for the sweep's stale-"running" verdict:
     "footprint" (the launch landed — job pids, an exit
-    stamp, a log tail, or a checkpoint, the launch
-    confirmation's own test), "absent" (a readable pass
-    with no footprint at all: the launch provably never
-    landed), or "unknown" (the pass itself could not be
-    read — a timeout is a lost response, never a proven
-    negative)."""
+    """
     session = rec.get("launch_session") or rec.get("session")
     remote_out = rec.get("remote_out")
     if not session or not remote_out:
@@ -165,20 +156,7 @@ def register_poll_failure(rec: dict, session: str, error: str, collector: "str |
     """Count one consecutive poll failure (E11) and, at the
     bound, classify the session at the reap pass's reduced read
     budget. Confirmed absent fails the run fast — the payload
-    died with its session, and the record carries the resume
-    note. Alive means the reader, not the session, is flaky: the
-    count resets. Unknown resolves nothing: the count stands,
-    so the next failure classifies again — but the unresolved
-    classifications accumulate on their own counter, and at
-    the same bound the run closes on a collection-failure
-    face (the polls kept failing and no read ever resolved
-    the session — a fact about the collection, never a
-    verdict on the payload). The counter is anchored on the
-    evidence stamp: a successful poll advances
-    last_evidence_at, which this leg never stamps, so a
-    streak whose anchor has since advanced was broken by a
-    read that landed and restarts. Returns "failed" when
-    this failure ended the run, else "continue"."""
+    """
     rec["last_poll_error"] = error
     rec["poll_failures"] = int(rec.get("poll_failures") or 0) + 1
     # A failed read is still a collector touch (the collector
@@ -209,13 +187,6 @@ def register_poll_failure(rec: dict, session: str, error: str, collector: "str |
         # The classification resolved nothing either, and
         # the count standing is not a bound: a failed poll
         # stamps collector_at, so the record never reads
-        # collector-stale and no settlement leg's staleness
-        # gate ever engages — a run in this state polled
-        # indefinitely (the stuck-polling class). The
-        # unresolved classifications count toward the
-        # poll-failure bound on their own counter, anchored
-        # on the evidence stamp: a read that lands advances
-        # the stamp and breaks the streak.
         evidence = rec.get("last_evidence_at")
         if rec.get("poll_unresolved_anchor") != evidence:
             rec["poll_unresolved_classifications"] = 0

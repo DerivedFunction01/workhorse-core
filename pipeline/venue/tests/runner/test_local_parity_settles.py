@@ -114,9 +114,7 @@ class _Reading:
 class _FakeAdapter:
     """The local adapter's two seams the reconcile reads,
     both scripted: confirm_launch (the footprint verdict)
-    and read_run (the container reading). Confirm calls
-    are counted, so a test can pin that a record outside
-    a branch's gate never enters it."""
+    """
 
     def __init__(self, verdict, reading, root_pid=None):
         self._verdict = verdict
@@ -192,8 +190,7 @@ def _stale() -> str:
 def test_local_claiming_dead_daemon_past_deadline_settles(tmp_path):
     """A local claiming record whose claim is decidable as
     lost (deadline passed, child pid dead) settles failed /
-    launch-lost through the local reconcile — the settle
-    the census branches could never give a local record."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261201T071821Z"
@@ -216,9 +213,7 @@ def test_local_claiming_dead_daemon_past_deadline_settles(tmp_path):
 def test_local_starting_dead_daemon_settles_before_the_launch_test(tmp_path):
     """A local starting record with a dead daemon pid and
     no launch stamps settles on the daemon verdict alone —
-    the stronger verdict, taken first: the record is
-    seconds old (the stale-starting clock cannot fire) and
-    the footprint pass never runs."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261201T071900Z"
@@ -240,8 +235,7 @@ def test_local_starting_dead_daemon_settles_before_the_launch_test(tmp_path):
 def test_local_claiming_live_daemon_never_settles(tmp_path):
     """The negative half: the deadline has passed but the
     daemon child is alive — a slow claim is not a dead one,
-    and the reconcile leaves the record exactly as it stood,
-    governed by the ordinary reading handling."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261201T072000Z"
@@ -263,11 +257,7 @@ def test_local_claiming_live_daemon_never_settles(tmp_path):
 def test_collector_ride_settles_the_peel4_stub_shape(tmp_path):
     """The peel4 stub's exact shape: a claiming record that
     is NOT detached_launch, venue "colab", session None —
-    outside the collector's candidate set and outside the
-    never-evidenced pass's states — settles on the
-    collector ride's daemon-orphan pass, because its claim
-    is already decidable as lost. A live claim in the same
-    pass stands untouched."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid_stub = "job-20261201T071821Z"
@@ -293,14 +283,7 @@ def test_collector_ride_settles_the_peel4_stub_shape(tmp_path):
 def test_collector_ride_settles_a_birth_lost_record(tmp_path):
     """The azure2 shape on the collector ride: a foreground
     fire's record, seconds old, no launch stamps, no
-    session, its birth pid provably dead — outside the
-    collector's candidate set (not detached_launch) and
-    below every time proxy — settles on the ride's
-    birth-lost pass from its birth face alone, under the
-    summary's own key. Its live-birth twin in the same
-    pass stands untouched: a launcher still inside its
-    pre-acquire stretch is healthy exactly as long as it
-    lives."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid_dead = "job-20261204T162341Z"
@@ -335,10 +318,7 @@ def _running_rec(run_id: str, started_at: str, **over) -> dict:
 def test_stale_running_footprint_rescues_in_place(tmp_path):
     """A running local record with no launch confirmation,
     stale on both clocks, whose container pass reads a
-    footprint: the launch is confirmed in place (the pid
-    adopted), and the same pass's reading handling then
-    governs the record — here a running reading freshens
-    its evidence."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261201T100000Z"
@@ -359,8 +339,7 @@ def test_stale_running_footprint_rescues_in_place(tmp_path):
 def test_stale_running_absent_settles_launch_lost(tmp_path):
     """The proven no-launch: the container pass reads a
     readable absence, so the stale-running write-off
-    proceeds in the census branch's form — failed,
-    launch-lost, the error naming the read."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261201T100100Z"
@@ -382,8 +361,7 @@ def test_stale_running_absent_settles_launch_lost(tmp_path):
 def test_stale_running_unknown_pass_leaves_the_record(tmp_path):
     """An unreadable container pass is never a verdict: the
     record stands at "running", unconfirmed and unwritten
-    off, and the ordinary reading handling freshens it for
-    a later pass to decide."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261201T100200Z"
@@ -403,9 +381,7 @@ def test_stale_running_unknown_pass_leaves_the_record(tmp_path):
 def test_running_confirmed_or_young_never_enters_the_test(tmp_path):
     """The branch's gates: a running record WITH a launch
     confirmation never takes the pass, however stale; and
-    a young unconfirmed record is inside both clocks, so
-    its launcher is still confirming — the confirm seam is
-    never called for either."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid_confirmed = "job-local-20261201T100300Z"

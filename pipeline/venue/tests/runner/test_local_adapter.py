@@ -1,15 +1,6 @@
 """The local venue's adapter (sync/runner/local_adapter.py):
 the contract surface over the lease core's local legs.
-
 Dummy-first, in the tree's style: the venue module is a
-hand-built fake (its primitives keep their own specimens),
-the SSH seam is scripted, and no live venue is touched. The
-pins: resolve_target's equivalence with both retired twin
-chains' cases (the entry's _record_target suite holds the
-same five), the read_run / probe vocabulary mappings,
-put_file's verified receipt and its failure path, the
-extracted launch sequence's receipt, and the adapter's
-declared policies.
 """
 
 import base64
@@ -37,8 +28,7 @@ def load_adapter():
 class FakeVenue:
     """The local_venue seam: venue_target resolves only the
     ids in `targets` (a no-id call serves the sole fallback),
-    shape_target serves `bound` for the shape id "local",
-    and the probe / read legs serve scripted values."""
+    """
 
     def __init__(self, targets=None, bound=None, probe_result=True, reading=None):
         self.targets = targets or {}
@@ -188,7 +178,7 @@ def test_declared_policies():
 class FakeSSH:
     """A scripted adapter _ssh seam: outcomes keyed on the
     remote's step (cat > upload vs sha256sum read-back),
-    recording the bytes each call carried."""
+    """
 
     def __init__(self, script=None):
         self.script = {k: list(v) for k, v in (script or {}).items()}
@@ -251,8 +241,6 @@ def test_put_file_large_rides_chunks_and_verifies(monkeypatch):
     uploads = [c for c in fake.calls if c[0] == "upload"]
     # Three chunks cross in order: the first by cat
     # (creating the file), the rest by dd seeks at
-    # their offsets — the slices the calls carried
-    # reassemble to the sent bytes exactly.
     assert [c[2] for c in uploads] == [data[:1024], data[1024:2048], data[2048:]]
     assert uploads[0][1] == "cat > runs/x/f.bin"
     assert "dd of=runs/x/f.bin" in uploads[1][1] and "seek=1" in uploads[1][1]
@@ -293,15 +281,7 @@ def test_put_file_chunk_exhaustion_raises_naming_the_chunk(monkeypatch):
 class FakeReadSSH:
     """A scripted _ssh seam for read_file, serving a held
     venue file in the read's own wire forms: the probe pass
-    answers the size-guarded form (the whole file base64'd
-    at or under the module's chunk size, the large report
-    above it), and a dd pass answers its byte range
-    base64'd. `failures` maps a chunk index to the outcomes
-    its attempts serve in order ("timeout", "short",
-    "garbled"); `probe_outcome` scripts the probe pass
-    ("timeout", or a raw (rc, stdout, stderr) tuple);
-    `served` overrides the bytes the chunks carry, apart
-    from the bytes the probe reports on."""
+    """
 
     def __init__(self, mod, data=None, served=None, probe_outcome="ok", failures=None):
         self.mod = mod
@@ -488,11 +468,7 @@ def _step_of(remote: str) -> str:
 class FakeLaunchSSH:
     """The launch sequence's ssh seam, with a small
     venue file store: a `cat >` records its payload
-    under its path, a sha256sum answers from the store
-    (rc 1 when nothing stands there), and a cp carries
-    the stored bytes to the destination — the part
-    steps' verify-first form needs all three to behave
-    as the venue's would."""
+    """
 
     def __init__(self, script=None):
         self.script = {k: list(v) for k, v in (script or {}).items()}
@@ -535,8 +511,6 @@ def test_launch_receipt_carries_root_pid_and_marker(monkeypatch):
     assert rec["root_pid"] == 4242
     # The upload rides the part form: the staged copy is
     # probed (sha, absent), put (upload), proven by the
-    # put's own read-back (sha), and copied into the run
-    # dir (cp) before the launch.
     assert fake.calls == ["mkdir", "upload", "sha", "upload", "sha", "cp", "launch"]
 
 
@@ -556,7 +530,6 @@ def test_launch_redrive_clears_the_prior_launchs_artifacts_first(monkeypatch):
     assert receipt["launched"] is True
     # The clear runs before the mkdir/upload/launch spine:
     # without it the launch step's .launched guard would
-    # answer over the old run and start nothing.
     base = "runs/job-20261129T000000Z"
     assert remotes[0] == (f"rm -f ~/{base}/exit "
                           f"~/{base}/.launched "
@@ -624,14 +597,7 @@ def test_confirm_launch_absent_and_unknown(monkeypatch):
 class FakeVenueFS:
     """A stateful _ssh seam modelling the venue home as a
     dict of home-relative path -> bytes: mkdir, cat >,
-    dd seeks, sha256sum, cp, rm -f, and the launch marker
-    command behave as the venue's would. `resets` maps a
-    path fragment to the number of payload writes to a
-    matching path that answer 255 (a connection reset,
-    landing nothing) before writes land — the phase3
-    failure form. Every payload write is recorded in
-    payload_calls as (path, bytes), so a test can prove
-    which parts' bytes crossed the channel."""
+    """
 
     def __init__(self, resets=None, setup_failures=None):
         self.files = {}
@@ -713,7 +679,6 @@ def test_launch_part_reset_is_retried_within_the_fire(monkeypatch):
     mod = load_adapter()
     # Two resets on part-001's writes: the chunk
     # attempts inside the part's put absorb them and
-    # the one fire launches whole.
     fake = FakeVenueFS(resets={"part-001": 2})
     receipt = _launch_parts(mod, monkeypatch, fake, "job-20261206T000000Z")
     assert receipt["launched"] is True
@@ -725,9 +690,6 @@ def test_launch_parts_resume_across_fires(monkeypatch):
     mod = load_adapter()
     # part-002's writes reset through every attempt of
     # the first fire (3 chunk attempts x 3 part
-    # attempts): the fire refuses, naming the part —
-    # but parts 000 and 001 stand verified in the
-    # staging set it shares with the next fire.
     fake = FakeVenueFS(resets={"part-002": 9})
     first = _launch_parts(mod, monkeypatch, fake, "job-20261206T000000Z")
     assert first["launched"] is False
@@ -736,8 +698,6 @@ def test_launch_parts_resume_across_fires(monkeypatch):
     assert len(staged) == 2
     # The fresh fire (a new run dir, the same sealed
     # set): parts 000/001 are verified in the staging
-    # set and copied in — no payload bytes cross for
-    # them — and only part-002 uploads.
     before = len(fake.payload_calls)
     second = _launch_parts(mod, monkeypatch, fake, "job-20261206T010000Z")
     assert second["launched"] is True
@@ -752,8 +712,6 @@ def test_launch_corrupt_staged_part_is_resent(monkeypatch):
     fake = FakeVenueFS()
     # A staged copy whose bytes are not the part's:
     # position alone never certifies it — the fire
-    # re-sends the part and the run dir lands the
-    # true bytes.
     receipt = _launch_parts(mod, monkeypatch, fake, "job-20261206T000000Z")
     assert receipt["launched"] is True
     staged_path = next(p for p in fake.files if "part-000" in p and p.startswith("runs-parts/"))
@@ -769,13 +727,7 @@ def test_launch_corrupt_staged_part_is_resent(monkeypatch):
 def test_launch_part_copy_setup_failures_retry_past_the_part_loop(tmp_path, monkeypatch):
     """Route cure, second leg: a staged
     part's copy into the run dir dying at connection
-    setup (banner exchange) is a warmup outcome, not
-    the part's verdict — when the copy fails through
-    the part loop's whole count, the launch warmup
-    retries the step in place and the fire launches.
-    Without the cure the fire died on the copy error
-    (the g17pools specimen: a 41-byte part, one banner
-    timeout, launch-lost)."""
+    """
     mod = load_adapter()
     fake = FakeVenueFS(setup_failures={"part-001": 3})
     receipt = _launch_parts(mod, monkeypatch, fake, "run-setup-retry")
@@ -786,8 +738,7 @@ def test_launch_part_copy_setup_failures_retry_past_the_part_loop(tmp_path, monk
 def test_launch_part_copy_setup_exhaustion_names_the_warmup(tmp_path, monkeypatch):
     """Setup failures on every attempt end in the
     warmup refusal, with the step's own error named
-    after it — the failure stays named when the
-    retries exhaust."""
+    """
     mod = load_adapter()
     fake = FakeVenueFS(setup_failures={"part-001": 99})
     receipt = _launch_parts(mod, monkeypatch, fake, "run-setup-exhaust")

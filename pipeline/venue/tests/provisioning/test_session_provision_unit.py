@@ -1,13 +1,6 @@
 """Unit tests for the session-provisioning payload
 (snippets/lease/session_provision.py), with a scripted subprocess.
-
 Pins the lock-tolerance contract (specimen: ember r1794417373
-— the first post-landing provisioning attempt died
-at install rc 100 on a dpkg frontend lock held by a concurrent
-apt-get, missing set unchanged): the apt calls wait on the
-lock, a lock failure retries a bounded number of times, and a
-verdict that still fails on the lock names the contention
-(lock_contended) instead of reading as a package failure.
 """
 
 import json
@@ -35,8 +28,7 @@ def cp(rc=0, stdout="", stderr=""):
 class ScriptedRun:
     """A subprocess.run stand-in: dpkg-query reports the
     scripted installed set; apt-get update succeeds; apt-get
-    install walks the scripted outcomes, marking the missing
-    set installed on a success."""
+    """
 
     def __init__(self, install_outcomes, plain_candidates=True):
         self.calls = []
@@ -111,7 +103,6 @@ def test_non_lock_failure_does_not_retry(tmp_path, monkeypatch):
 def test_t64_only_distro_installs_the_t64_names(tmp_path, monkeypatch):
     # Noble's shape: the plain names have no candidate at all;
     # the install must name the t64 alternatives or it aborts
-    # atomically and installs nothing (ember specimen).
     verdict, fake, _sleeps = run_payload(tmp_path, monkeypatch, [cp(0)], plain_candidates=False)
     assert verdict["chromium"] == "installed"
     assert verdict["install_names"] == [pkg + "t64" for pkg in MISSING]

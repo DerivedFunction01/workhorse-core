@@ -246,9 +246,6 @@ def test_pass_stamps_the_record_and_settles_nothing(tmp_path):
     def read(session, rec):
         # The one read the cured pass takes before the
         # decision: the corroboration pre-read, whose
-        # empty pid face licenses the wedged decision.
-        # The held-heartbeat path must take no second
-        # (settle) read behind it.
         reads.append(rec["run_id"])
         return {"job_pids": [], "exit_stamp": None}
 
@@ -302,9 +299,6 @@ def load_venue_actuate():
 
 # A root pid above every pid_max: the payload's table read
 # finds no such process, so the match is the name leg over
-# the real table — and nothing real names the fabricated
-# run dir. The verdict's shape is the pin, as in the
-# Colab driver's fabricated root.
 LOCAL_ROOT_PID = 9999999
 
 
@@ -439,7 +433,6 @@ def test_local_pass_supplies_the_declaration_and_stamps_the_hold(
     va = load_venue_actuate()
     # Derived from a datetime (the Colab section's NOW
     # form): microsecond-exact, so the heartbeat_at stamp
-    # the entry writes round-trips to the same epoch.
     now = datetime.now(timezone.utc).timestamp()
     sampled_at = datetime.fromtimestamp(now - 30, timezone.utc).isoformat()
     started_at = datetime.fromtimestamp(now - 7200, timezone.utc).isoformat()
@@ -492,12 +485,6 @@ def test_local_pass_supplies_the_declaration_and_stamps_the_hold(
         "records": records,
         # The entry's fresh-face probe of the target, in
         # miniature: the command is a marker (the fake ssh
-        # answers every call with the reap line), and the
-        # parse returns the fresh face this specimen stands
-        # on — the candidate's root no longer stands in the
-        # fresh table (the root-pid-dead evidence that
-        # licenses the reap attempt; the payload's own
-        # heartbeat reading is what then holds it).
         "sample": types.SimpleNamespace(
             build_probe_command=lambda: "probe-command",
             parse_sample=lambda stdout, venue, now: {
@@ -629,7 +616,6 @@ def test_local_launch_record_carries_the_heartbeat_declaration(
     )
     # The birth record — the one the actuator later reads —
     # carries the manifest's declaration, as the Colab
-    # launch's record does.
     assert saved[0]["heartbeat"] == "heartbeat.json"
     assert saved[0]["heartbeat_max_age_s"] == 1800
     assert saved[-1]["heartbeat"] == "heartbeat.json"
@@ -647,6 +633,5 @@ def test_local_launch_record_without_a_declaration_stamps_none(
     )
     # Undeclared: the keys stand with None, the Colab
     # stamp's form — the actuator's read distinguishes
-    # "no declaration" from a missing stamp.
     assert saved[0]["heartbeat"] is None
     assert saved[0]["heartbeat_max_age_s"] is None

@@ -71,16 +71,12 @@ def _epoch(value):
 def load_pkg(tmp: Path):
     """The finalize leg's modules under one stub package
     rooted at tmp: foundation (REPO/RUNS in tmp, a colab
-    stub), then outcome, records, results_verify."""
+    """
     package = types.ModuleType("runner_finalize_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_finalize_unit"] = package
     # The results payload leg scans against the
     # provisioned denylists, fail-closed: every specimen
-    # package stands a provisioned fixture list (a
-    # fictional literal no clean payload carries) and
-    # points the seam at it, so a verified close is a
-    # scanned close (test_results_branch's loader shape).
     deny_dir = tmp / "denylist-state"
     deny_dir.mkdir(parents=True, exist_ok=True)
     (deny_dir / "denylist.txt").write_text("# fixture denylist\nbanned-fixture-token\n")
@@ -131,8 +127,7 @@ def _bare_origin(tmp: Path) -> Path:
 def _push_run(tmp: Path, origin: Path, run_id: str, files: dict) -> str:
     """Land a run's results tree on the results branch
     with plain git — <run_id>/ files beside a
-    result-manifest.json carrying size and SHA-256, the
-    venue push's own layout — and return the tip."""
+    """
     work = tmp / f"push-{run_id}"
     sp.run(["git", "clone", "-q", str(origin), str(work)], check=True)
     _git(work, "checkout", "-q", "-B", BRANCH)
@@ -169,10 +164,7 @@ def _stamped_rec(origin: Path, run_id: str) -> dict:
 def test_none_reader_state_finalizes_on_the_branch_face(tmp_path):
     """THE CONVICTED CONSTRUCTION: reader_state is None —
     the foreground loop's deadline exit after a failed
-    poll. The finalize does not raise; it verdicts on the
-    branch face that stands (the origin verification),
-    closes complete, and names the checkpoint's absence
-    on the results stamp."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     tip = _push_run(tmp_path, origin, RUN_ID, FILES)
@@ -193,9 +185,7 @@ def test_none_reader_state_finalizes_on_the_branch_face(tmp_path):
 def test_checkpoint_none_finalizes_without_raising(tmp_path):
     """The commissioned case: a reader state whose
     checkpoint key holds None explicitly (the reader's
-    own construction for a payload that wrote none), no
-    exit stamp, no push verdict. Same close as the None
-    state: verified from origin, absence named."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     tip = _push_run(tmp_path, origin, RUN_ID, FILES)
@@ -211,9 +201,7 @@ def test_checkpoint_none_finalizes_without_raising(tmp_path):
 def test_no_checkpoint_with_nothing_on_origin_fails_named(tmp_path):
     """No silent green: with no checkpoint and no results
     standing on origin, the finalize closes failed,
-    results-push-failed — the verdict of the face that
-    stands — and the checkpoint's absence is still named
-    on the stamp."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     rec = _stamped_rec(origin, RUN_ID)
@@ -228,8 +216,7 @@ def test_no_checkpoint_with_nothing_on_origin_fails_named(tmp_path):
 def test_no_checkpoint_holds_on_unreadable_origin(tmp_path):
     """An origin that cannot be read holds the record in
     the standing collection-hold form — non-terminal,
-    collection_pending named — and the checkpoint's
-    absence is named on the stamp on that path too."""
+    """
     mods = load_pkg(tmp_path)
     rec = _stamped_rec(tmp_path / "no-such-origin.git", RUN_ID)
     rc, result = mods["results_verify"].finalize_results_branch(rec, {"outputs": ["counts.json"]}, "sess", "job-out-x", None, "")
@@ -244,9 +231,7 @@ def test_no_checkpoint_holds_on_unreadable_origin(tmp_path):
 def test_checkpoint_present_path_unchanged(tmp_path):
     """The control: a checkpoint carrying its exit_code
     and a standing push verdict finalize exactly as
-    before the cure — complete on the verified commit,
-    the push verdict on the stamp, and no absence named,
-    because a checkpoint stands."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     tip = _push_run(tmp_path, origin, RUN_ID, FILES)
@@ -267,10 +252,7 @@ def test_checkpoint_present_path_unchanged(tmp_path):
 def test_completion_without_a_push_verdict_holds_for_the_push(tmp_path):
     """The race (defect 1): the payload's completion
     stands (checkpoint exit_code 0) but the wrapper's
-    push has not landed and no verdict stands — the
-    finalize holds in the collection form instead of
-    convicting the push; once the push lands and its
-    verdict stands, the next finalize closes complete."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     rec = _stamped_rec(origin, RUN_ID)
@@ -294,10 +276,7 @@ def test_completion_without_a_push_verdict_holds_for_the_push(tmp_path):
 def test_declared_output_the_payload_never_wrote_is_missing_not_push_failed(tmp_path):
     """The shortfall partition: the push landed and
     its verdict reads ok, carrying one of two declared
-    outputs — the unwritten one is the payload's
-    shortfall, named in missing_outputs on a complete
-    close (the pull form's accounting), never a
-    results-push-failed conviction."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     _push_run(tmp_path, origin, RUN_ID, FILES)

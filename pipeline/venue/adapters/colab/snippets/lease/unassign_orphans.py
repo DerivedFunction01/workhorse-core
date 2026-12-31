@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
 """Release server-side Colab assignments that have no local session binding.
-
 Why this exists: `colab run -s <name>` creates its own
 VM, releases it, and removes the local binding for <name> — orphaning any
 still-live assignment that `colab new -s <name>` created. `colab stop` then
-reports the session "not found" while the assignment keeps billing. The
-server list (shown by `colab sessions` with a [?] marker) is the truth.
-
-Run with the CLI's own interpreter so colab_cli is importable:
-  ~/.local/share/uv/tools/google-colab-cli/bin/python snippets/lease/unassign_orphans.py [--apply]
-Without --apply it only lists. Contents of credentials are never printed.
 """
 
 # Portability exception (gate component directive):
@@ -24,9 +17,7 @@ def unassign_with_body(client, endpoint: str) -> None:
     """The client's unassign flow with a body on the POST. The stock
     call sends the POST bodiless and the tunnel endpoint answers
     411 Length Required, so the client's own
-    two steps — GET the unassign URL for an XSRF token, then POST it
-    with the token header — are replayed here with an explicit
-    empty-JSON body attached (data=b"{}"), the form that succeeds."""
+    """
     from urllib.parse import urljoin
 
     from pydantic import BaseModel

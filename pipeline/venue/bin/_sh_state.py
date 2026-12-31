@@ -2,12 +2,7 @@
 """colab-sh's local-state helpers: session resolution, the
 lease-module seam, the liveness cache, and the transient-mirror
 freshness stamp.
-
 Extracted from bin/colab-sh (consolidation Lane B step 5) with
-no behaviour change; bin/colab-sh binds these names from here,
-so its module surface is unchanged. This module is deliberately
-self-contained: it never imports bin/colab-sh (the dependency
-runs the other way).
 """
 
 import importlib.util as _ilu
@@ -49,9 +44,7 @@ def resolve_session(flag: str | None) -> str | None:
     """-s flag, then $COLAB_SH_SESSION, then the most recently
     used lease record — the core's own definition (records
     .load_record), the one every other consumer resolves by.
-    The retired single-record var/lease.json is never read (E9):
-    a copy resurrected by a transient restore would name a stale
-    session."""
+    """
     if flag:
         return flag
     if env.get("COLAB_SH_SESSION"):
@@ -66,12 +59,6 @@ def resolve_session(flag: str | None) -> str | None:
 # Rapid successive attaches reuse a short-TTL liveness cache
 # (E4): a burst of small ops pays one dial, not one per op. The
 # cache lives in the session's liveness file (var/liveness-
-# <session>.json — the checker's file; the wrapper keeps one key
-# of its own in it and preserves the rest, written with the same
-# staged-sibling discipline the checker uses). Only a just-dialed
-# "alive" is ever cached, and only inside the TTL: a stale or
-# absent entry always falls back to the dial. That bounds the
-# minting window the connect guard exists to close to the TTL.
 LIVENESS_CACHE_TTL_S = 60
 _CACHE_KEY = "colab_sh_cache"
 
@@ -95,8 +82,7 @@ def _liveness_cache_write(session: str) -> None:
     """Record a just-dialed alive verdict in the liveness file.
     Best-effort: a lost cache write costs one dial, never more.
     The write rides the lease core's writer seam (register
-    E5): this file is shared with the liveness checker, and
-    both writers stage through the one platform writer."""
+    """
     try:
         path = _var_dir() / f"liveness-{session}.json"
         try:

@@ -3,34 +3,6 @@
 the contract surface for the local venues, wrapping the
 lease core's local legs (sync/lease's local_venue) and the
 launch sequence extracted from bin/venue-run's local twin.
-
-The contract's shape types (ProbeResult, RunReading,
-AdapterCapabilities) are adapter_contract.py's, loaded
-below: package-relative in package context, by file path
-when this module is itself loaded by path — the types are
-the contract's, in both load forms.
-
-Policy declarations (the contract's adapter-declared fields):
-- CONFIRMATION_READS = 2: an exit verdict is believed only
-  on a second agreeing read. The double-read itself stays
-  in the attach consumer (local_attach) for now; this is
-  the adapter's declared policy, not a second implementation.
-- ABSENCE_WINDOW_S = None: venue_alive carries no absence
-  window on local — one resolved reading is the verdict,
-  where Colab's census confirms absence across a window.
-
-Target resolution has ONE home here: resolve_target. The
-lease core's local_venue.run_target and the attach leaf's
-local_attach.record_target both delegate to it; the chain's
-primitives (venue_target / shape_target) stay in the lease
-core, and a caller that holds its own venue module (a test's
-fake, the attach seams) passes it in.
-
-This module is loadable two ways: as a runner package
-module (its production form), and by file path (the lease
-core's delegation loads it so) — so its top level is
-stdlib-only and the package handles (foundation's REPO and
-lease) resolve lazily, inside _default_venue().
 """
 
 import base64
@@ -44,10 +16,7 @@ def _contract_types():
     """adapter_contract.py (the sibling module), loaded
     package-relative in package context and by file path
     when this module is itself loaded by path — the lease
-    core's delegation form, where no package context
-    exists. adapter_contract is stdlib-only, so both loads
-    are safe; every consumer duck-types the shapes, so the
-    two load forms never need class identity."""
+    """
     try:
         from . import adapter_contract
 
@@ -73,7 +42,7 @@ def _bridge_types():
     """surrogate_bridge.py (the sibling module), loaded the
     same two ways as the contract types: it is stdlib-only
     and this module only calls its functions, so the two
-    load forms never need identity."""
+    """
     try:
         from . import surrogate_bridge
 
@@ -120,8 +89,6 @@ ABSENCE_WINDOW_S = None
 # The launch warmup discipline, carried verbatim from
 # bin/venue-run's local twin (launch-path plan, Step 3): a
 # launch step that times out retries with bounded backoff
-# inside the same fire; only a step that times out on every
-# attempt refuses, and its refusal names the warmup.
 LAUNCH_ATTEMPTS = 3
 LAUNCH_BACKOFF_S = (10, 30)
 
@@ -130,16 +97,6 @@ _RUN_ID_SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 # The read form's size discipline (sync/transfer.py's
 # chunked-download discipline, ported to the SSH channel):
 # a file that fits one chunk rides one base64 pass, exactly
-# as reads always have; a larger file is first reported by
-# the venue with its size and SHA-256, then read in
-# byte-range chunks — each chunk attempted READ_ATTEMPTS
-# times and length-checked, the assembly verified whole
-# against the venue's report before it reads ok. The chunk
-# is 8 MiB, not transfer.py's 32 MB: the Colab ceiling is a
-# file-API size limit, the local ceiling is one 90 s SSH
-# pass over a channel measured under ~1.6 MB/s — 8 MiB raw
-# (~11 MB of base64) fits a pass with wide margin where the
-# specimen's 46 MB single pass did not answer at all.
 READ_CHUNK_BYTES = 8 * 1024 * 1024
 READ_ATTEMPTS = 3
 _READ_LARGE = "__VENUE_LARGE__"
@@ -147,14 +104,6 @@ _READ_LARGE = "__VENUE_LARGE__"
 # The upload leg's part discipline (sync/transfer.py's
 # PART_ATTEMPTS, ported): a launch's manifest uploads
 # are parts of the job's sealed input set, and a part
-# whose transfer resets mid-sequence is retried at
-# the part grain, PART_ATTEMPTS times, inside the
-# fire — and resumed across fires from the venue-side
-# staging set the parts' content address names
-# (local_upload.parts_digest): the runs-parts/<digest>/
-# directory under the venue home holds each part under
-# its name, verified by SHA-256 before it is ever
-# skipped or copied into a run dir.
 PART_ATTEMPTS = 3
 PARTS_ROOT = "runs-parts"
 
@@ -169,11 +118,7 @@ def _default_venue():
     """The lease core's local_venue module, resolved lazily:
     the runner package's foundation handle in package
     context; outside it, the lease package already loaded
-    in this process (the path-load contexts are all
-    lease-initiated: the lease core's own delegation, and
-    the entry, which loads the lease package before this
-    leaf). Roots come from the spine or a loaded package,
-    never from climbing this file's path."""
+    """
     try:
         from .foundation import lease
 
@@ -191,9 +136,7 @@ def _default_repo():
     """The venue tree root from the spine: the runner
     foundation's REPO — directly in package context, or
     from the loaded runner package when this module is
-    loaded by path in a process that carries it (the
-    entry). Every in-tree construction passes repo
-    explicitly; this default is the defensive form."""
+    """
     try:
         from .foundation import REPO
 
@@ -211,10 +154,7 @@ def resolve_target(repo, rec: dict, venue=None) -> dict | None:
     """THE target-resolution rule for a local run record:
     the target the record itself carries, else its shape's
     binding, else the venue's only target. A carried id that
-    no longer resolves — a record written before its target
-    was renamed or the venue split — falls through to the
-    same legs rather than ending the chain: the record's
-    shape binding names the machine it ran on."""
+    """
     if venue is None:
         venue = _default_venue()
     target_id = rec.get("target")
@@ -241,10 +181,6 @@ SETUP_FAILURE_FORMS = ("timed out during banner exchange",
 # The connection-setup signature: the ssh client's own
 # failure forms for a connection that never carried the
 # remote command (the banner never arrived, the key
-# exchange died, the peer closed at setup). A step that
-# fails this way did not run venue-side, so repeating it
-# is safe — it belongs to the warmup, not to the step's
-# own verdicts.
 
 
 def _setup_failure(error: str | None) -> bool:
@@ -255,11 +191,7 @@ def _launch_step(step) -> tuple[str | None, bool]:
     """Run one launch step under the warmup discipline.
     Returns (error, timed_out): error is the step's own
     refusal for an answered failure; timed_out marks a
-    step that never got through on any attempt — a pass
-    that timed out, or a connection that failed at
-    setup (the step's last error rides along so the
-    refusal names it). OSError propagates — it is not
-    the warmup signature."""
+    """
     last_setup: str | None = None
     for attempt in range(LAUNCH_ATTEMPTS):
         try:
@@ -306,10 +238,7 @@ class LocalAdapter:
         """The lease core's SSH probe, in the shared verdict
         vocabulary: True -> ok, False -> failed, None (no
         target resolves; liveness unverified) -> unknown.
-        The local probe emits ok / failed / unknown only —
-        route-blocked is a Colab-side verdict (an egress
-        approval), a distinction SSH to a local target
-        cannot make."""
+        """
         result = self.venue.probe(self.repo, target_id=target_id, shape=shape)
         if result is None:
             return ProbeResult(live=None, result="unknown", detail="no local target resolves")
@@ -338,11 +267,7 @@ class LocalAdapter:
         """present | absent-confirmed | unknown (the
         contract's aliveness vocabulary) for the venue a
         record belongs to, from the probe for the record's
-        own machine. No absence window on local
-        (ABSENCE_WINDOW_S is None): one resolved probe is
-        the verdict — False is "absent-confirmed", the
-        unreachable-or-unconfigured None is "unknown",
-        never a verdict."""
+        """
         result = self.venue.probe_for_record(self.repo, rec)
         if result is None:
             return "unknown"
@@ -363,15 +288,7 @@ class LocalAdapter:
         """Ship bytes to a venue path and verify them:
         the chunked verified put (local_upload.put_bytes)
         — byte-range chunks above one chunk, per-chunk
-        attempts, and a read-back `sha256sum` of the
-        landed file that must match the sent bytes'
-        digest. Returns the verified receipt {path,
-        bytes, sha256, verified: True}; any failure —
-        a chunk's attempts exhausted, the read-back
-        failing, a digest mismatch — raises PutFileError
-        and issues no receipt. The launch sequence's
-        part steps ride the same verb through the
-        launch's own ssh binding (launch(), below)."""
+        """
         digest = hashlib.sha256(data).hexdigest()
 
         def ssh(remote, input_bytes=None, timeout=90):
@@ -389,32 +306,7 @@ class LocalAdapter:
         """Read one file from the run's venue dir, in the
         pull path's verdict vocabulary: {"status": "ok",
         "data": bytes} when the file stands and its bytes
-        arrived whole; {"status": "absent"} when a readable
-        pass proves no such file stands; {"status":
-        "unknown", "error": ...} when the pass itself could
-        not be read — an unreadable channel is never an
-        absence. The bytes ride base64: the SSH channel's
-        stdout is the file's only road home, and a declared
-        output is binary-arbitrary, so the text form is the
-        transport's, decoded here or the read is unknown.
-        A name that is absolute or climbs out of the run
-        dir is "invalid" — a manifest defect, named apart
-        from both absence and channel failure.
-
-        Two wire forms, one verdict vocabulary: a file at
-        or under READ_CHUNK_BYTES rides the single base64
-        pass above, exactly as reads always have; a larger
-        file is reported by that same pass with its size
-        and SHA-256 and then read in byte-range chunks
-        (_read_file_large) — a declared output's size alone
-        must not make it unpullable, which the single pass
-        did: the specimen's 90 MB output timed the 90 s
-        pass out, and its 46 MB checkpoint form already
-        had. A file that changes under the read (a growing
-        checkpoint output) fails the large form's whole-
-        file verification and reads unknown — the pull
-        legs' next cadence is its retry, never a truncated
-        ok."""
+        """
         run_id = rec.get("run_id")
         if not isinstance(run_id, str) or not _RUN_ID_SAFE.match(run_id):
             return {"status": "unknown", "error": "the record carries no safe run id"}
@@ -450,14 +342,7 @@ class LocalAdapter:
         """The large form of read_file: the venue's report
         (the marker line's size, the sha256sum line's
         digest) parsed, the file read in READ_CHUNK_BYTES
-        ranges, and the assembly verified whole — size and
-        SHA-256 against the report — before it reads ok.
-        Any failure is "unknown" with its error: an
-        unparseable report, a chunk that cannot be read
-        whole in its attempts, an assembly that disagrees
-        with the report (the file moved under the read).
-        A partial or disagreeing read is never ok, and
-        never absent."""
+        """
         lines = report.splitlines()
         fields = lines[0].split()
         size = None
@@ -496,10 +381,7 @@ class LocalAdapter:
         """One byte-range chunk of a large read, attempted
         READ_ATTEMPTS times (transfer.py's PART_ATTEMPTS
         discipline): each pass must answer, decode, and
-        carry exactly the range's length — a short or
-        garbled pass is a failed attempt, retried, never
-        assembled. Returns (data, None) on a whole chunk,
-        (None, error) when every attempt failed."""
+        """
         remote = (
             f'f="$HOME/runs/{run_id}/{name}"; '
             f"dd if=\"$f\" bs={READ_CHUNK_BYTES} skip={index} count=1 status=none | base64 -w 0; echo"
@@ -531,44 +413,7 @@ class LocalAdapter:
         """The local launch sequence — the one home of the
         sequence bin/venue-run's local twin used to carry
         (the fan-in deleted the twin): ship the script and
-        launch it detached on the venue, each step under
-        the warmup discipline — a step that answered is
-        never repeated, so a retry resumes the sequence
-        where the timeout fell. The manifest's uploads ride
-        as their own steps, between the script upload and
-        the launch, each staged under its basename in the
-        run dir — as parts (make_part): staged first into
-        the upload set's content-addressed set under
-        the runs-parts set, verified there by SHA-256, and
-        copied into the run dir, so a part a prior fire
-        already landed moves no payload bytes in this one.
-
-        A re-drive (redrive=True — a --resume of an
-        existing run) prepends one step: the prior launch's
-        own artifacts (the exit file, the .launched guard,
-        root.pid) are cleared, so the launch step's marker
-        guard passes and the job starts afresh in its
-        existing run dir; without the clear, the guard
-        would answer "launched" over the old run and start
-        nothing. Only the launch sequence's own artifacts
-        are cleared — the job's outputs in the dir are the
-        job's business, as on the Colab form's re-drive
-        into its remote run dir.
-
-        The receipt carries the launch's stamp facts:
-        {launched, error, root_pid, launched_marker} —
-        root_pid is also stamped on the record;
-        launched_marker names the venue-side .launched
-        guard the launch step sets.
-
-        ssh / launch_step inject the step primitives
-        (ssh(remote, input_bytes=None, timeout=90) ->
-        CompletedProcess; launch_step(step) -> (error,
-        timed_out)): the dispatch entry hands in its own
-        _ssh / _launch_step bindings, so the primitives the
-        envelope launch also consumes stay the bindings
-        every caller shares; the defaults are this module's
-        own forms."""
+        """
         venue, repo = self.venue, self.repo
         base = f"runs/{rec['run_id']}"
         if ssh is None:
@@ -586,7 +431,6 @@ class LocalAdapter:
         # The upload set's content address (local_upload.
         # parts_digest): the staging set every fire of
         # this sealed job shares, keyed by the manifest's
-        # ordered (name, digest) lines.
         set_digest, part_digests = _upload.parts_digest(uploads) if uploads else ("", {})
         parts_dir = f"{PARTS_ROOT}/{set_digest}" if uploads else ""
 
@@ -618,19 +462,6 @@ class LocalAdapter:
             # Marker-guarded on the venue, exactly as the
             # twin's step: an attempt that timed out
             # client-side may still have started the job,
-            # and the retry must confirm that launch — the
-            # guard answers "launched" without starting a
-            # second copy. The job starts in the background
-            # so its pid is stamped to root.pid before the
-            # wrapper waits on it; output.log is the job's
-            # redirected output, and the exit file lands
-            # only when the job finishes. The launch
-            # environment: TMPDIR names the run dir's own
-            # tmp subdir (a default a job's script may
-            # override), and GATE_WORKERS rides from the
-            # record's share when the venue-state surface
-            # sized it at dispatch; a shard's coordinates
-            # ride from its record likewise.
             share = rec.get("share") or {}
             env_prefix = "TMPDIR=$PWD/tmp "
             # Priced sizings ride (state, -divided, -chunked forms); missing-evidence forms stamp nothing (V5).
@@ -642,22 +473,6 @@ class LocalAdapter:
                 # The surrogate bridge's launch environment
                 # (sync/runner/surrogate_bridge.py), shaped
                 # by the record stamp's broker mode: a
-                # unix-socket-proxy stamp carries the
-                # bridged auth-daemon socket in the run dir under
-                # the broker's registered socket variable
-                # (the stamp's socket_env_var — the name is
-                # registry data, never a constant here), the
-                # egress proxy retargeted at the bridged
-                # port, and the CA variables at the bundle
-                # the dispatch staged; an env-passthru stamp
-                # passes the dispatch environment's own
-                # value under that variable through; a
-                # direct stamp stamps nothing. The proxy URL
-                # is computed here, in the dispatch process
-                # — it never rides the record. A stamp with
-                # no mode predates broker stamps and reads
-                # as the socket-proxy form it was launched
-                # under.
                 from pathlib import Path
 
                 surrogate_bridge = _bridge
@@ -732,11 +547,7 @@ class LocalAdapter:
         """The launch-footprint verdict over the run's venue
         dir, in the sweep's vocabulary: "footprint" (the
         launch landed — the .launched marker, a root.pid, or
-        an exit file), "absent" (a readable pass with no
-        footprint at all), or "unknown" (the pass itself
-        could not be read — never a verdict). Carries the
-        root pid when the stamp landed, and the exit code
-        when the run already finished."""
+        """
         run_id = rec.get("run_id")
         if not isinstance(run_id, str) or not _RUN_ID_SAFE.match(run_id):
             return {"verdict": "unknown", "root_pid": None}

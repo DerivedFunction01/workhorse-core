@@ -36,10 +36,7 @@ def test_acquire_dynamic_profiles_pass_their_cli_flags(repo, tmp_path, monkeypat
 def test_acquire_honors_an_explicit_window_over_max_hours(repo, tmp_path, monkeypatch):
     """Regression: acquire silently clamped every
     explicit hours value to the config max_hours, so an ordered 24 h
-    endurance window came up as 8 h, unflagged for renewal, and the
-    budget priced the clamped window. An explicit window is honored
-    as given; past the session cap the lease is a window lease from
-    birth (renew flagged, delta priced on the full window)."""
+    """
     monkeypatch.setenv("HOME", str(tmp_path))  # no token here: the kit install reports token-missing, non-fatally
     out = lease.acquire(_acquire_stub, repo, "cpu", now_dt=NOW, hours=24)
     assert out["action"] == "created"
@@ -62,7 +59,7 @@ def test_acquire_default_window_is_config_max_hours(repo, tmp_path, monkeypatch)
 def test_acquire_max_hours_cap_still_clamps_its_caller(repo, tmp_path, monkeypatch):
     """The standing duty passes max_hours_cap explicitly for its own
     windows; that parameter — and only that parameter — still
-    clamps."""
+    """
     monkeypatch.setenv("HOME", str(tmp_path))
     out = lease.acquire(_acquire_stub, repo, "cpu", now_dt=NOW, hours=24, max_hours_cap=12)
     assert out["action"] == "created"
@@ -72,7 +69,7 @@ def test_acquire_max_hours_cap_still_clamps_its_caller(repo, tmp_path, monkeypat
 def test_acquire_never_destroys_record_on_unreadable_sessions(repo, tmp_path, monkeypatch):
     """The record loss, pinned: a live lease whose session
     list comes back as the auth prompt (or any unreadable output) must
-    survive acquire untouched — no stop, no delete, no recreate."""
+    """
     rec = seed_record(repo)
     prompt = lambda *a, **k: cp("Enter the authorization code:")  # noqa: E731
     out = lease.acquire(prompt, repo, "cpu", now_dt=NOW)
@@ -86,9 +83,7 @@ def test_acquire_never_destroys_record_on_unreadable_sessions(repo, tmp_path, mo
 def test_acquire_never_clears_record_on_unconfirmed_absence(repo, tmp_path, monkeypatch):
     """The record losses, pinned: a candidate whose
     only fault is an absent reading with its deadline ahead is
-    skipped, never stopped or deleted — the absence must first
-    sustain past the confirmation window (the reap's discipline,
-    one shared stamp). Once confirmed, clearing proceeds."""
+    """
     seed_record(repo)
     out = lease.acquire(_acquire_stub, repo, "cpu", now_dt=NOW)
     assert out["action"] == "created"
@@ -106,8 +101,7 @@ def test_acquire_never_clears_record_on_unconfirmed_absence(repo, tmp_path, monk
 def test_pin_on_unconfirmed_absence_refuses_as_pin_unavailable(repo, tmp_path, monkeypatch):
     """A pin named the record: the pin check's read flickers
     unknown, the candidate loop's read lands absent — an
-    unconfirmed absence refuses with the pin's own verdict (and
-    the record intact), never the creation gate's."""
+    """
     seed_record(repo)
     calls = {"n": 0}
 
@@ -124,13 +118,6 @@ def test_pin_on_unconfirmed_absence_refuses_as_pin_unavailable(repo, tmp_path, m
 
 # --- Concurrent leases (profile retirement) ------------------------------------
 # Use is shared, capacity is per request: any caller's acquire may
-# use (ride) a live lease at the shape, whoever created it — the
-# ride is journaled as the rider's claim and the record keeps its
-# creator's stamp. A second concurrent lease at the same shape
-# comes from a capacity request (the demand duty), never from an
-# ordinary acquire that could have ridden. (The retired
-# parallel-instance derivation — one extra session per profile,
-# named by rule — is gone; this is its successor behaviour.)
 
 
 def test_two_callers_hold_concurrent_leases_at_one_shape(repo, tmp_path, monkeypatch):
@@ -159,9 +146,7 @@ def test_two_callers_hold_concurrent_leases_at_one_shape(repo, tmp_path, monkeyp
 def test_generated_names_never_reuse_a_claimed_name(repo, tmp_path, monkeypatch):
     """A name in the caller-claims journal is never handed out
     again: a stale claim can then never misattribute a later lease
-    (the caller-attribution proof's defect, closed by
-    construction). Live sessions, records, and the spend journal
-    feed the same taken set."""
+    """
     lease.append_caller_claim(repo, "amber-otter-42", "alpha", "test")
     assert "amber-otter-42" in lease._taken_session_names(repo)
     for _ in range(50):
@@ -171,8 +156,7 @@ def test_generated_names_never_reuse_a_claimed_name(repo, tmp_path, monkeypatch)
 def test_default_shape_absent_without_the_config_key(tmp_path):
     """Executable code resolves the default shape only from
     config/lease.json's default_shape; a config without the key
-    resolves to None and callers fail loudly rather than
-    substituting a shape (the hardcode strip)."""
+    """
     cfg_dir = tmp_path / "config"
     cfg_dir.mkdir(parents=True)
     (cfg_dir / "lease.json").write_text(json.dumps({"enabled": True}))

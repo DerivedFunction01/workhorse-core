@@ -1,15 +1,6 @@
 """Lease unit tests: the reap's approval-gate scope.
-
 Pins the blast radius: one renewed session's
 unproven tunnel host made the reaper hook skip the whole reap
-between hourly probes, so two proven hosts lost their kernel
-pulses, keepalive maintenance, and deadline enforcement for an
-hour at a time and read as stalled. The gate now scopes inside
-the pass: a record on a pending host gets no network contact
-except its one probe pulse on a probe pass, and every other
-record gets full duties. The protection itself is unchanged —
-a pending host is still dialed at most once an hour, and only
-by the probe.
 """
 
 import json
@@ -82,9 +73,7 @@ def entry(out, session):
 def test_pending_record_gets_no_dial_off_probe(repo):
     """(a) Off a probe pass, the pending record is not dialed
     at all — no pulse, no heartbeat read, no identity probe,
-    no keepalive launch — while the proven record pulses on
-    cadence and gets its keepalive launch: (b) and the
-    keepalive half of (c)."""
+    """
     seed_pair(repo)
     calls = []
     gate = lease.GateScope(pending_hosts=frozenset({PENDING_HOST}))
@@ -107,9 +96,7 @@ def test_pending_record_gets_no_dial_off_probe(repo):
 def test_pending_record_probe_pass_dials_exactly_one_pulse(repo):
     """(a) On a probe pass the pending record gets exactly
     one network contact — the kernel pulse, the gate's contact
-    test — stamped on its record like a cadenced pulse; the
-    freshness read, the identity probe, and any launch stay
-    reserved."""
+    """
     seed_pair(repo)
     calls = []
     gate = lease.GateScope(pending_hosts=frozenset({PENDING_HOST}), probe_hosts=frozenset({PENDING_HOST}))
@@ -129,8 +116,7 @@ def test_pending_record_probe_pass_dials_exactly_one_pulse(repo):
 def test_proven_deadline_enforced_while_pending_waits(repo):
     """(c) Deadline enforcement is a dial (the stop), so it
     runs for the proven record while gated and waits for the
-    pending record, whose lease stands past its deadline with
-    the gate marker naming why."""
+    """
     past = "2026-10-29T17:30:00+00:00"
     seed(repo, PROVEN, PROVEN_HOST, deadline=past)
     seed(repo, PENDING, PENDING_HOST, deadline=past)
@@ -149,8 +135,7 @@ def test_proven_deadline_enforced_while_pending_waits(repo):
 def test_pending_absent_record_still_clears(repo):
     """The absent path is local bookkeeping over the pass's
     shared snapshot, not a dial: a pending record whose
-    session is confirmed absent is cleared on the usual
-    two-pass confirmation, gate or no gate."""
+    """
     seed_pair(repo)
     calls = []
     gate = lease.GateScope(pending_hosts=frozenset({PENDING_HOST}))
@@ -178,7 +163,7 @@ def test_unscoped_pass_is_unchanged(repo):
 def test_malformed_gate_scope_refuses():
     """(d) A malformed pending set is a refusal at parse
     time, never a silent pass: bad tokens raise, and a probe
-    host that is not pending raises."""
+    """
     with pytest.raises(ValueError):
         lease.parse_gate_scope("bad host", None)
     with pytest.raises(ValueError):

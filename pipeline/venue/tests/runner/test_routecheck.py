@@ -50,7 +50,7 @@ def _stamp(age_s):
 def _roots(tmp_path):
     """A fresh stub package per test: foundation bound
     to tmp, the records chain and routecheck loaded
-    under it. Rebinds rc to the test's own leaf."""
+    """
     global rc
     var = tmp_path / "var"
     runs = tmp_path / "runs"
@@ -131,9 +131,6 @@ def _pulse_lease(var, name, stamp_iso):
 def test_pulse_episode_overridden_by_reverified_idle_file(tmp_path):
     # The teal r1797208045 specimen: the pulse and idle
     # episodes opened in the same checker pass (equal since
-    # stamps, so the since-comparison never fires), the
-    # pulse stamp froze at its birth dial, and the checker
-    # kept re-verifying the venue idle in a fresh file.
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-main", {"open": {
         "pulse-failing": {"since": "2027-01-15T07:00:00Z", "detail": "last pulse 'failed'"},
@@ -146,7 +143,6 @@ def test_pulse_episode_overridden_by_reverified_idle_file(tmp_path):
 def test_pulse_block_with_latch_episode_overridden_by_reverified_idle(tmp_path):
     # The full teal form: the latch episode rides the pulse
     # episode (its own clearing condition names the pulse
-    # stamp), so the pair prices as the pulse-class block.
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-main", {"open": {
         "pulse-failing": {"since": "2027-01-15T07:00:00Z", "detail": "last pulse 'failed'"},
@@ -184,7 +180,6 @@ def test_pulse_episode_stands_when_its_stamp_is_fresher_than_the_idle_file(tmp_p
 def test_pulse_episode_stands_when_the_idle_file_is_stale(tmp_path):
     # An idle finding in a file older than the freshness
     # bound is not re-verified evidence, however old the
-    # pulse stamp is.
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-main", {"open": {
         "pulse-failing": {"since": "2027-01-15T06:00:00Z", "detail": "last pulse 'failed'"},
@@ -250,8 +245,6 @@ def test_refusal_names_the_live_alternative(tmp_path):
 def test_renewed_generation_resolves_and_verdicts_ok(tmp_path):
     # The sampler-stall specimen: a renewal renamed the
     # session and the old name's liveness file froze; the
-    # placement naming the family verdicts on the live
-    # generation, never STALE against the leftovers.
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-gamma", {"open": {}}, age_s=7200)  # frozen at the rename
     _liveness(var, "sess-gamma-r1000000001", {"open": {}}, age_s=30)
@@ -326,7 +319,6 @@ def test_verdict_face_carries_the_verdict_entire(tmp_path):
 def test_verdict_face_refusal_line_is_refusal_fors_line(tmp_path):
     # The face a refusal stamps and the line a refusal
     # prints are one verdict: the face's refusal line is
-    # refusal_for's line, byte for byte.
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-main", {"open": {"pulse-failing": {"since": "2026-12-08T01:49:40Z", "detail": "unreachable"}}})
     _liveness(var, "sess-alpha", {"open": {}}, age_s=30)
@@ -357,13 +349,12 @@ def test_idle_capacity_with_work_in_flight_falls_through(tmp_path):
 
 # --- Power-of-two-choices placement (Step 6) ---
 # All names below are fictional: no real session, job,
-# or payload specimens stand in these fixtures.
 
 
 class _StubRng:
     """A sampler that returns a fixed pair, so a test can
     prove the choice is made over the sample, never over
-    a scan of every session."""
+    """
 
     def __init__(self, pair):
         self._pair = pair
@@ -431,7 +422,6 @@ def test_p2c_never_scans_for_the_global_minimum(tmp_path):
     _run(runs, "b-0", "sess-b", "running")
     # sess-c is the global minimum (load 0) but stands
     # outside the sample: the choice is sess-b, the less
-    # loaded of the two sampled — P2C, not a herd scan.
     choice = rc.choose_session(var_dir=var, runs_dir=runs, now=NOW,
                                rng=_StubRng(["sess-a", "sess-b"]))
     assert choice["session"] == "sess-b"
@@ -441,9 +431,6 @@ def test_p2c_never_scans_for_the_global_minimum(tmp_path):
 def test_p2c_funnel_seven_same_tree_jobs_spread(tmp_path):
     # The funnel specimen: seven jobs of one tree placed
     # in sequence, each landing written as a run record
-    # before the next choice (the dispatch order). Before
-    # the cure they stacked on one session while another
-    # stood idle; P2C under the spread cap spreads them.
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-a", {"open": {}}, age_s=30)
     _liveness(var, "sess-b", {"open": {}}, age_s=30)

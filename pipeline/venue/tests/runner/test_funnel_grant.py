@@ -1,15 +1,6 @@
 """funnel_grant specimens: the funnel route's enable act.
-
 The script is the grant's only form: it reads the live
 tailnet policy as HuJSON, verifies or inserts the
-nodeAttrs funnel grant scoped to the venue host nodes,
-writes only when absent, and verifies by read-back. The
-specimens pin the HuJSON handling (comments and trailing
-commas are the owner's text; strings are never touched),
-the insertion forms, and the API walk against a fake
-API: a standing grant is verify-only, a candidate that
-fails validation is never written, and the write carries
-the read's ETag.
 """
 
 import importlib.util

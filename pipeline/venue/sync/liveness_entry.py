@@ -1,47 +1,7 @@
 """Machine-written scheduler entries for live leases.
-
 Session liveness plan: every live lease carries a derived schedule in
 the scheduler server's registry — jobs/venue-liveness-
 <session>.yaml, a scripted entry running bin/venue-liveness
-every 15 minutes. The lease record is the record of truth and
-the entry is its derived schedule, exactly the relationship
-the workbench harness keeps between a todo and its
-wb-progress entry.
-
-The writer seams are the lease core's own record writers:
-save_record arms (or refreshes) the entry, delete_record
-removes it, so coverage holds by construction at every birth
-(acquire, adoption, renewal swap, reconcile) and every death
-(release, reap-terminal, clear). A sync failure never fails
-the lease operation — reconcile (driven by the reaper hook's
-janitor duty and by bin/venue-liveness --sync) repairs any
-drift, and a leaked entry self-deletes on the checker's first
-run that finds no live record.
-
-Jobs-dir resolution: $VENUE_LIVENESS_JOBS_DIR when set (the
-deliberate override — tests, tooling). Otherwise the real
-registry is used only when the repo being operated on is
-this module's own installed repo: the registry is the
-pipeline's own scheduling registry (S5, plan §7 V5 — the
-generator is a pipeline writer under contract 02, writing
-into pipeline/scheduling/jobs beside this venue tree, no
-longer a sibling repo under the process HOME). Test suites
-operate on scratch repos, so the installed-repo guard keeps
-a suite run from writing entries for fixture sessions into
-the live registry (the test-isolation rule, learned from
-the binding pollution). One more guard rides
-here: under pytest (PYTEST_CURRENT_TEST set — in-process
-tests, and the subprocesses they spawn from os.environ) the
-default resolution always refuses, because in-process tests
-drive the real repo against the fake CLI. No scheduler on
-the machine means the sync is a silent no-op, as with the
-workbench harness's seam.
-
-Writes ride the shared writer route (sync/writer_route.py,
-contract 15): performed by the /ops service where it
-answers, else the platform writer's staged protocol under
-denial retry, so a denied write leaves the standing entry
-byte-identical.
 """
 from __future__ import annotations
 
@@ -85,7 +45,6 @@ def jobs_dir(repo: Path) -> Path | None:
     # Composed from _MODULE_REPO at call time, not bound
     # from the spine: the module root is a patchable seam
     # (the suite points it at a miniature pipeline tree),
-    # and the scheduling dir is a function of that root.
     sibling = _MODULE_REPO.parent / "scheduling" / "jobs"
     return sibling if sibling.is_dir() else None
 
@@ -133,9 +92,7 @@ def sync_for_record(repo: Path, rec: dict) -> str:
     """Arm (or refresh) the entry for a live record. Returns a
     status word; never raises. Arming is refused while the
     entry's shared escalate body is absent from the scheduler
-    repo (default resolution only): an entry pointing at a
-    missing body fails registry validation, so the body lands
-    first or nothing arms."""
+    """
     session = (rec or {}).get("session")
     if not session:
         return "no-session"
@@ -160,8 +117,7 @@ def write_state(path: Path, state: dict) -> None:
     """Write one checker's state file through the writer
     seam (register E5): the liveness-<session>.json file is
     shared with bin/colab-sh's cache writer, and both stage
-    through the one platform-writer protocol — never a
-    hand-rolled staging per component."""
+    """
     _route.staged_write(path, json.dumps(state, indent=1).encode())
 
 
@@ -214,8 +170,7 @@ def load_records(repo: Path) -> list:
     """The repo's lease records, read plainly (this module is
     imported by the lease core, so it cannot import it back).
     Mirrors the core's record-file rules: lease-*.json plus
-    the legacy lease.json, minus the spend/request ledgers,
-    keeping only bodies that carry a session."""
+    """
     var = var_dir(repo)
     files = sorted(var.glob("lease-*.json"))
     legacy = var / "lease.json"

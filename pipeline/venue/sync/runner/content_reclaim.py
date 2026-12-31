@@ -1,65 +1,8 @@
 #!/usr/bin/env python3
 """The governed mid-session /content reclamation leg
 (the --reclaim-content verb in main.py).
-
 The standing doctrine (run_dir.run_upload_dir) is that a
 run's remote upload directory is never cleaned
-mid-session; it dies with the session. That doctrine
-protects live work, but it left the fleet with no
-governed way to recover a session whose disk filled with
-dead runs' trees: both live Colab sessions stood full —
-gate fires dying at run-dir create (Errno 28) before any
-upload — and wedged entire, while the owner's store
-prune reclaims only the local store on this machine and
-no leg in the runner, the lease machinery, the sampler,
-or the actuator deletes a session's trees mid-session.
-
-This leg is the doctrine's one governed exception, and
-its guards are its design:
-
-- PREDICATE: a run's tree under /content/runs/<run_id>
-  is reclaimable exactly when the run's record in the
-  local store stands TERMINAL (records.TERMINAL_STATES)
-  and names this session. A non-terminal run's tree is
-  never reclaimed at any age; a tree no record resolves
-  is never reclaimed (absence admits nothing); a tree
-  whose record names another session is not that run's
-  tree on this session and is never reclaimed. The
-  predicate governs a second range in the same words:
-  a run's detached output tree at the session root —
-  the /content/<job>-out-<run_id> tree the record's
-  own remote_out field names (execute's remote_out
-  form) — is reclaimable exactly when that same record
-  stands terminal and names this session, joined by
-  the record's remote_out field: a top-level tree whose
-  record does not resolve, whose record's remote_out
-  names another tree, or whose record names another
-  session is held with its reason, never removed.
-- ACT: one census exec reads every tree's byte size in
-  both ranges; the plan joins the census against the
-  store; the removal execs remove exactly the planned
-  trees — each far-side payload removes only the trees
-  it is handed, each validated in its range's form (a
-  bare run id under runs/; a bare top-level name for an
-  output tree). Nothing outside /content/runs/<run_id>
-  for a terminal record, and that record's own
-  remote_out tree, is ever touched: not a non-terminal
-  tree, not the session's plant or runtime trees.
-- JOURNAL: each removal outcome stamps the run's own
-  record through the records layer (the venue's
-  existing store — no new log): content_reclaim carries
-  the stamp time, the session, the removed face, the
-  byte count, and the error when the removal failed.
-  An exec whose answer never arrives journals nothing —
-  no outcome is known, and the next pass re-censuses.
-- FACES: the dry face (--dry-run) reports both ranges —
-  the reclaimable set and its bytes in each, under the
-  report's own face and its out_trees face — and
-  removes and journals nothing; the live face removes
-  and journals.
-  A census channel failure reports its error and admits
-  nothing, exactly as the run-dir create's read-back
-  treats an unanswered probe.
 """
 
 import json
@@ -71,7 +14,6 @@ from .records import TERMINAL_STATES, load_run_record, save_record
 # The census walks every tree under runs/ — on a full
 # session that is a real walk, so its bounds are wider
 # than a probe's: the kernel bound rides inside the
-# subprocess bound, as the run-dir create's do.
 CENSUS_KERNEL_TIMEOUT_S = 300
 CENSUS_TIMEOUT_S = 360
 # A removal deletes bytes; a large tree's rmtree is the
@@ -95,9 +37,7 @@ def _exec_payload(session: str, script, kernel_timeout_s: int, timeout_s: float)
     """One bounded kernel exec of a staged payload.
     Returns (parsed, error): the parsed JSON object and
     None, or None and the error string. A timeout, a
-    nonzero return, or an unreadable response is an
-    error — no evidence either way — and the caller
-    admits nothing on it."""
+    """
     try:
         r = colab(
             "exec", "-s", session, "--timeout", str(kernel_timeout_s),
@@ -121,14 +61,7 @@ def census(session: str):
     """The session's tree census, in both ranges:
     {run_id: bytes} for every directory standing under
     the session root's runs/, and {tree: bytes} for
-    every top-level directory carrying the detached
-    output form (a name containing '-out-'), read by
-    one kernel exec. The output range is censused
-    generously and joined strictly (plan_out): the
-    '-out-' marker admits a tree to the census, never
-    to a removal. Returns (trees, out_trees, error) —
-    on any channel failure both censuses are None and
-    the error names it, and the caller admits nothing."""
+    """
     body = (
         "import json, os\n"
         "n = os.getcwd\n"
@@ -178,10 +111,7 @@ def plan(session: str, trees: dict):
     """Join the census against the record store: the
     reclaimable set (a terminal record naming this
     session) and the skipped trees with their reasons.
-    Each tree's name resolves through the records
-    layer's own reader; a name no record resolves, or
-    whose record the reader cannot read, admits
-    nothing."""
+    """
     reclaimable = []
     skipped = []
     for run_id in sorted(trees):
@@ -207,12 +137,7 @@ def plan_out(session: str, out_trees: dict):
     """Join the output range's census against the record
     store, under the predicate's same words. A tree's
     name carries its run id after the last '-out-'
-    (execute's remote_out form, <job>-out-<run_id>);
-    the join is the record's own remote_out field — the
-    record must name this tree exactly, stand terminal,
-    and name this session. Any failure holds the tree
-    with its reason named; a held tree is never handed
-    to a removal."""
+    """
     reclaimable = []
     skipped = []
     for tree in sorted(out_trees):
@@ -248,11 +173,7 @@ def _remove(session: str, run_ids: list):
     """Remove exactly the named runs' trees on the
     session, by one kernel exec. The payload removes
     only the ids it is handed — each revalidated far-side
-    as a bare run id under runs/ — and reports each id's
-    own outcome. Returns (outcomes, error): outcomes maps
-    run_id -> {"removed": bool, "bytes": int,
-    "error": str | None}; on a channel failure outcomes
-    is None and no outcome is known for any id."""
+    """
     body = (
         "import json, os, shutil\n"
         "n = os.getcwd\n"
@@ -295,13 +216,7 @@ def _remove_out(session: str, trees: list):
     """Remove exactly the named output trees at the
     session root, by one kernel exec — _remove's form
     for the second range. The payload removes only the
-    trees it is handed, each revalidated far-side as a
-    bare top-level name carrying the output form, and
-    reports each tree's own outcome. Returns (outcomes,
-    error): outcomes maps tree -> {"removed": bool,
-    "bytes": int, "error": str | None}; on a channel
-    failure outcomes is None and no outcome is known
-    for any tree."""
+    """
     body = (
         "import json, os, shutil\n"
         "n = os.getcwd\n"
@@ -345,13 +260,7 @@ def stamp_reclaim(rec: dict, *, session: str, removed: bool, bytes_count: int,
     """Journal one removal outcome on the run's own
     record, through the records layer: the content_reclaim
     stamp carries when, on which session, whether the
-    tree was removed, the bytes the removal accounted,
-    and the error when it failed; an output range outcome
-    also carries its tree's name, so the stamp names
-    which of the run's trees it journals. The latest
-    outcome stands — a reclaimed run has no tree left to
-    census, so its stamp is never rewritten by a later
-    pass."""
+    """
     stamp = {"at": now(), "session": session, "removed": removed, "bytes": bytes_count}
     if tree is not None:
         stamp["tree"] = tree
@@ -366,7 +275,7 @@ def _settle_range(session: str, planned: list, outcomes: dict, face: dict,
     """Journal and report one range's removal outcomes:
     each outcome stamps its run's own record (an output
     range stamp carries its tree's name) and lands on
-    the range's face as reclaimed or failed."""
+    """
     for entry in planned:
         run_id = entry["run_id"]
         key = entry["tree"] if out_range else run_id
@@ -397,11 +306,7 @@ def reclaim(session: str, dry_run: bool = False) -> dict:
     """The leg's one pass over a session: census, plan,
     and — on the live face — remove and journal, in both
     ranges. The report is the verb's whole output: each
-    range's reclaimable set with its bytes, its skipped
-    trees with their reasons, and its reclaimed and
-    failed faces on a live pass — the runs/ range on the
-    report's own face, the output range under out_trees —
-    and the channel error when a face admits nothing."""
+    """
     report = {
         "session": session,
         "dry_run": dry_run,
@@ -450,9 +355,6 @@ def reclaim(session: str, dry_run: bool = False) -> dict:
             # No outcome is known for any tree in this
             # range: journal nothing for it, and the
             # next pass re-censuses. The runs/ range's
-            # outcomes above already stand journaled —
-            # they are known, and a later range's channel
-            # failure does not un-know them.
             report["error"] = error
             return report
         _settle_range(session, out_reclaimable, outcomes, out_face, out_range=True)
@@ -463,9 +365,7 @@ def reclaim_content(session: str, dry_run: bool = False) -> int:
     """The --reclaim-content verb: print the pass's
     report as JSON; the exit code is 1 exactly when a
     channel face failed (the report's error face names
-    it; a range the failure kept from running admitted
-    nothing), 0 otherwise (a per-run removal failure
-    rides the report's failed face, not the exit code)."""
+    """
     report = reclaim(session, dry_run=dry_run)
     print(json.dumps(report, indent=2))
     return 1 if report["error"] is not None else 0

@@ -1,63 +1,6 @@
 """The held state's local entry (held-state plan,
 step 6): the local dispatch's saturation disposition
 and the held record's resume at the local form.
-
-The entry specimens drive bin/venue-run's main over the
-local resume suite's stub-foundation form — the claims
-seam faked at the module's claims binding with the REAL
-claims verdict helpers, the lease and transport faked
-at their bindings, the launch captured at the entry's
-_launch, the record store a dict, and the held
-machinery's own records binding folded onto the same
-dict so the composition's saves land where the drive
-reads. The venue-state face is a fixture file under a
-tmp var dir, its sampled_at computed at test time.
-Fictional machine and job throughout; no live venue,
-no SSH, no real session is ever touched.
-
-Fresh fires —
-1. a fresh fire onto a saturated local target is born
-   held (the plan's named specimen): the held print,
-   one record in the store standing held with its hold
-   block entire and its placement block stamped in the
-   unnamed form, and no lease registration or launch
-   behind it. Pre-cure the legs refused the fire at
-   exit 2 and no record was born.
-2. a fresh fire onto a drained target proceeds entire,
-   in the standing form (registration, launch, the
-   detach print).
-3. a fresh fire whose target's saturated file is stale
-   proceeds entire — the surface's silence is not a
-   verdict, at the local seam as at the fleet's.
-4. a pinned fire onto a saturated target holds with
-   the pinned placement face: the record carries
-   target_pin / pin_resolved and the pinned block the
-   placement seam composed, and still nothing registers
-   or launches.
-
-Resumes —
-5. a caller's own resume of a held record over a
-   drained face proceeds with the resume exit stamped
-   on the hold, into the standing re-drive.
-6. a caller's own resume over a still-saturated face
-   re-holds: the reheld face printed, held_count and
-   attempts advanced on the record, nothing launched.
-   Pre-cure the re-drive launched into the saturated
-   venue, carrying no exit stamp and no fire-time
-   re-read.
-7. a daemon-child admission fire (the driver's
-   daemonize-resume combination, routed by the
-   manifest's kind to this entry) proceeds with the
-   admission exit stamped, and the binding names the
-   exit's session.
-8. a daemon-child fire carrying the terminal directive
-   is served as the close: the entry prints the birth
-   leaf's pre-launch failure close and the record
-   stands failed, its hold closed terminal-bound.
-9. a non-held record's resume over a saturated face
-   keeps the legs' refusal, byte-identical: exit 2,
-   the saturation line, nothing launched — the refusal
-   survives for the resumes the hold does not govern.
 """
 
 import json
@@ -208,7 +151,6 @@ def _drive(tmp_path, monkeypatch, capsys, *, argv, record=None, state=None,
     ))
     # The held machinery saves and adopts through its own
     # records binding: fold it onto the drive's store, so
-    # the composition's acts land where the drive reads.
     monkeypatch.setattr(mod.held.records, "save_record", fake_save)
     monkeypatch.setattr(mod.held.records, "load_run_record", fake_load)
     if placement is not None:

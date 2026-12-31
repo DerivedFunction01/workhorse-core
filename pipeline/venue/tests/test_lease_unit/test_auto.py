@@ -9,9 +9,7 @@ from unit_harness import NOW, _auto_stub, gate_permissive, lease, repo  # noqa: 
 def test_auto_timed_start_waits_then_fires(repo, tmp_path, monkeypatch):
     """A demand with a future not_before survives an auto pass
     untouched (not consumed, not failed, no lease), then acquires on
-    the first pass after its time — a timed start as data, with the
-    request's tag (written here in its legacy via spelling) read as
-    the caller claim and stamped on the created record."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_AUTO_ACQUIRE", "1")
     alive = set()
     stub = _auto_stub(alive)

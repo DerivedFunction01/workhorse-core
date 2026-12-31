@@ -1,14 +1,6 @@
 """Binding-damage read-side units.
-
 Pins the read half of the binding cure: a
 sessions listing dialed against a damaged binding store
-(missing, empty, or unparseable sessions.json) is not
-evidence. The CLI's empty-store view is indistinguishable
-from "no sessions" at the text seam, and reading it as
-absence served every live lease as recorded-but-dead —
-twice in one night. Such a read now classifies unknown,
-never absent; a parseable store, even {}, classifies
-exactly as before.
 """
 
 import importlib

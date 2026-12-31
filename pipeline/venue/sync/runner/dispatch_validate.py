@@ -2,11 +2,6 @@
 admission pass (wall-clock plan, step 2), split from
 dispatch.py along its phase seam: the one pass, settled
 at load before any session work — the field shapes, the
-transport declaration, the script field, the shape's
-resolvability, the declared files' presence, the caller
-claim's registration, and the branch pin's resolution.
-A defect refuses named, in seconds, with no run record
-written; outputs normalize after the pass.
 """
 
 from pathlib import Path
@@ -16,8 +11,7 @@ def admission(ns):
     """The pass over ns's loaded manifest. Returns the
     refusal line to print (after the caller's prefix), or
     None with the admitted state written back into ns:
-    script, script_bytes, sealed_upload_bytes,
-    union_staged."""
+    """
     job = ns["job"]
     job_name = ns["job_name"]
     manifest_path = ns["manifest_path"]
@@ -32,30 +26,17 @@ def admission(ns):
     # Sealed form (the local entry's seal, ported): a job
     # standing in the sealed register dispatches from its
     # blob, never from plaintext — the preflight reads the
-    # blob's presence and exempts the register's files from
-    # the declared-files check; the open itself rides
-    # local_seal.open_for_dispatch below.
     sealed_mod = ns["sealed_module"]()
     seal_entry = ns["seal_entry_for"](job_name, repo)
     if ns["union"] is not None or seal_entry is not None:
         # The grouped (union) and sealed forms carry their
         # payload as a manifest-local set, as the local
         # entry's forms do (manifest_shape.form_local_entries):
-        # an entry naming a file that stands beside the
-        # manifest re-bases to its manifest-local name before
-        # the pass, so the presence verdicts, the union
-        # staging, and the launch window resolve the job's
-        # files in the one way the forms consume them.
         ns["form_local_entries"](job, manifest_path.parent, sealed=seal_entry is not None)
         script = job.get("script")
     # Job-form admission (manifest v1, stall-cure step 2):
     # the form contract's defaults are injected here, at
     # admission, where a default exists (the footprint's
-    # pool fields, a progress contract the job's own
-    # declarations already evidence) — the notes ride the
-    # manifest's load-time note list like the loader's
-    # own conversions, and the form verdict itself enters
-    # the preflight pass below as a settled string.
     _form_notes = ns["inject_form_defaults"](job)
     if _form_notes:
         job.setdefault("manifest_notes", []).extend(_form_notes)
@@ -79,7 +60,6 @@ def admission(ns):
     # Payload leg (payload-check semantics, tracked): a
     # declared upload leg singular over the channel cap,
     # with no partition form or transfer routing on the
-    # job's face, refuses here — priced at dispatch.
     _payload_refusal = ns["payload_refusal_for_uploads"](job, ns["manifest_base"](job, repo))
     if _payload_refusal:
         return f"job {job_name}: {_payload_refusal}"
@@ -99,10 +79,6 @@ def admission(ns):
         # The script's opened bytes are not an upload —
         # unless the manifest declares the script itself
         # among its uploads (a payload whose run script
-        # invokes the runner script from the run's upload
-        # directory: the raceproof shape). The exclusion
-        # then starves the upload leg, which has no other
-        # source: the seal removed the plaintext.
         declared_uploads = {
             Path(u).name for u in job.get("uploads") or [] if isinstance(u, str)
         }
@@ -116,9 +92,6 @@ def admission(ns):
         # The union's generated constituents file stages
         # here, before any record birth, under the local
         # form's own refusals (local_union.stage_constituents);
-        # its bytes ship through the launch window's extra
-        # uploads, and the record stamps the constituents
-        # below as a local birth does.
         seen = set()
         if isinstance(script, str) and script:
             seen.add(Path(script).name)

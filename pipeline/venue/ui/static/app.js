@@ -1,16 +1,7 @@
 "use strict";
 /* Lease panel. Everything displayed is served by the lease core via
  * /api/state; the only client-side derivations are countdown
- * arithmetic on served timestamps and projected-cost arithmetic over
- * the served rate table. Layout and content follow the approved
- * mockup (the approved lease-lifecycle mockup).
- *
- * Split by intent: this file keeps the core state and helpers,
- * the served-contract tables (the logs vocabulary and the
- * state-portion table) and the lease-section renderers (budget,
- * lease cards and pickers, access, grant). logs.js, controls.js,
- * poll.js and theme.js are sibling modules loaded after it in
- * that order; orphans.js loads last. */
+ * arithmetic on served timestamps and projected-cost arithmetic over */
 
 let S = null; // merge of the state portions landed so far
 const sel = {
@@ -30,21 +21,14 @@ const extOpen = new Set(); // state keys whose picker is open
 
 /* Shorten pickers (lease cards): open state, the chosen pull-in
  * hours and any absolute-deadline draft live outside the render,
- * the same rule as the extend pickers. The last input touched
- * wins: choosing hours clears the deadline draft, and typing a
- * deadline supersedes the hours. */
+ * the same rule as the extend pickers. The last input touched */
 const shortOpen = new Set(); // sessions whose shorten picker is open
 const shortHours = {}; // session -> hours
 const shortDeadline = {}; // session -> datetime-local string
 
 /* In-flight action labels, keyed exactly per picker — the
  * extend key for extend, `shorten:<session>` for shorten. A
- * picker renders its busy label only when its own key is
- * present, so one session's extend or shorten never paints
- * progress onto another session's card. The map lives outside
- * the render for the same reason the picker state does: a poll
- * re-render must neither lose the label nor resurrect the
- * apply button mid-flight. */
+ * picker renders its busy label only when its own key is */
 const actBusy = {}; // picker key -> busy label
 
 /* Budget cap editor: open state and the typed drafts live outside
@@ -113,10 +97,7 @@ async function api(path, body) {
 
 /* Adopt and shorten answer a core refusal as 409 with the
  * verdict JSON in the body; api() would reduce that to
- * "HTTP 409" and lose the reason, so their callers post through
- * apiResult: the parsed body returns on 200 and 409 alike, and
- * only a request error (400) or an unreachable core (502)
- * throws, with the server's error text. */
+ * "HTTP 409" and lose the reason, so their callers post through */
 async function apiResult(path, body) {
   const resp = await fetch(path, {
     method: "POST",
@@ -153,8 +134,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /* Specs come from the core's state.specs — every grantable shape
  * with its served label and rate (null when the core cannot price
- * it). There is no client-side fallback catalog: the core serves
- * the shapes or the section shows its load state. */
+ * it). There is no client-side fallback catalog: the core serves */
 function specsFromState() {
   if (S && Array.isArray(S.specs) && S.specs.length) return S.specs;
   return [];
@@ -332,10 +312,7 @@ function reportExtend(res, kind, key) {
 
 /* The shorten picker: extend's mirror on the lease cards. The
  * operator picks a pull-in from the shared duration set (chips +
- * custom hours) or an absolute deadline (a datetime-local input,
- * read as local wall-clock and posted as an ISO instant); the
- * apply posts through apiResult and the refusal text reads the
- * verdict's action, as reportExtend does for extend. */
+ * custom hours) or an absolute deadline (a datetime-local input, */
 function shortenPickerHTML(session) {
   const hours = shortHours[session] ?? 8;
   const deadline = shortDeadline[session] || "";
@@ -505,7 +482,6 @@ function listenerLines(session) {
   // The listeners portion is keyed by session and served ready
   // (suspect derivation included); the card names each listener
   // and flags suspects — honest absence (no census yet, or a
-  // census with no listeners) renders no line at all.
   const census = (S && S.listeners && S.listeners[session]) || null;
   if (!census) return "";
   if (census.error) return `<p class="kvline">Listeners <b>census failed</b></p>`;
@@ -516,8 +492,6 @@ function bindingBanner() {
   // The core serves the funnel's binding finding in the
   // records portion (S.binding); the panel renders it as
   // served — a damaged CLI session-binding store means
-  // session readings are unreliable, and that must be
-  // visible where the leases are, not buried in a log.
   const b = S && S.binding;
   if (!b || b.state !== "damaged") return "";
   return `<div class="card">
@@ -580,8 +554,6 @@ function renderAccess() {
   // The access list is served ready by the core (the records
   // portion): every live session with its caller, or flagged
   // unattributed. Unattributed entries carry the one-tap release;
-  // attributed ones render without it — their lifecycle belongs
-  // to their lease record or their owning thread.
   const box = $("access-list");
   if (!box) return;
   const access = (S && S.access) || [];
@@ -651,14 +623,11 @@ function renderGrant() {
 
 /* ---------- served-contract tables ----------
  * The logs vocabulary (consumed by logs.js) and the
- * state-portion table below it (consumed by poll.js) stay in
- * this file: they are the two places the panel encodes the
- * core's served contracts. */
+ * state-portion table below it (consumed by poll.js) stay in */
 
 /* The logs vocabulary is closed: exactly the contract's eight
  * kinds (owner's ruling, 2026-11-03). The outbox records other
- * kinds server-side; they are not part of this surface and do
- * not render here. */
+ * kinds server-side; they are not part of this surface and do */
 const LOG_LEVEL_BY_KIND = {
   "lease-started": "ok",
   "lease-adopted": "ok",

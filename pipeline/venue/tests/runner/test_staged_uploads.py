@@ -47,7 +47,7 @@ def load_shape():
 def load_claims(root: Path, runs: Path):
     """claims.py over a stub foundation rooted at a scratch
     venue tree, so load_manifest's normalization computes
-    the canonical form against that tree."""
+    """
     package = types.ModuleType("runner_staged_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_staged_unit"] = package
@@ -73,7 +73,7 @@ def load_claims(root: Path, runs: Path):
 def scratch_tree(tmp_path):
     """A scratch venue root carrying the specimen form: a
     local job whose uploads are declared venue-root-relative
-    under var/, as the lanes and the harvest declare them."""
+    """
     root = tmp_path / "venue"
     job_dir = root / "adapters" / "local" / "jobs" / "spec-job"
     job_dir.mkdir(parents=True)
@@ -97,8 +97,7 @@ def scratch_tree(tmp_path):
 def test_venue_root_uploads_stage_after_normalization(tmp_path):
     """The specimen: the loader canonicalizes the declared
     uploads into ..-carrying manifest-relative entries, and
-    the staging seam stages them under their basenames with
-    their bytes — no refusal."""
+    """
     shape = load_shape()
     root, job_dir = scratch_tree(tmp_path)
     claims = load_claims(root, tmp_path / "runs")
@@ -118,7 +117,6 @@ def test_resolution_escaping_the_venue_root_refuses(tmp_path):
     outside.write_bytes(b"SECRET")
     # The job dir stands five levels under the scratch
     # parent (venue/adapters/local/jobs/spec-job), so five
-    # climbs from it land outside the venue root.
     job = {"uploads": ["../../../../../outside.txt"]}
     uploads, error = shape.staged_uploads(
         job, manifest_dir=job_dir, venue_root=root, reserved={"run.sh"}
@@ -159,8 +157,7 @@ def test_absolute_and_nonstring_entries_refuse(tmp_path):
 def sealed_tree(tmp_path):
     """A sealed job's tree: the script files stand only as
     <name>.sealed blobs beside the manifest; the data
-    uploads stand in plaintext. The manifest declares its
-    uploads in the venue-root form the lanes use."""
+    """
     root = tmp_path / "venue"
     job_dir = root / "adapters" / "local" / "jobs" / "sealed-job"
     job_dir.mkdir(parents=True)
@@ -185,12 +182,7 @@ def sealed_tree(tmp_path):
 def test_sealed_uploads_stage_from_opened_blobs(tmp_path):
     """The sealed specimen (specimen-stream-batch2):
     a sealed job whose manifest uploads name
-    its own sealed files refused pre-dispatch — presence
-    read only plaintext, and staging raised on the absent
-    file behind it. Presence now accepts the standing
-    blob for a register-carried name, and staging ships
-    the caller's opened, hash-verified blob bytes beside
-    the plaintext uploads."""
+    """
     shape = load_shape()
     root, job_dir = sealed_tree(tmp_path)
     claims = load_claims(root, tmp_path / "runs")
@@ -217,7 +209,7 @@ def test_sealed_uploads_stage_from_opened_blobs(tmp_path):
 def test_sealed_upload_without_blob_or_bytes_refuses(tmp_path):
     """A register name alone stages nothing: no standing
     blob fails presence, and no opened bytes fails staging
-    as a refusal — never a raised absence."""
+    """
     shape = load_shape()
     root, job_dir = sealed_tree(tmp_path)
     claims = load_claims(root, tmp_path / "runs")

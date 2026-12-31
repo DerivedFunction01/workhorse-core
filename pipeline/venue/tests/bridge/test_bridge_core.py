@@ -1,9 +1,6 @@
 """Standing bridge core behaviour (plan: the lobby-bridge plan):
 the shared command builder validates under the agent's own rules,
 the duty installs under a grant and cools down, and an armed pass
-ferries the log (mirror, outbox acknowledgement, re-plant) and
-folds bridge-child segments into the attributed spend journal.
-In-process against a dict-backed fake colab.
 """
 
 import importlib.util
@@ -151,8 +148,6 @@ def test_bridge_block_serves_agent_status(tmp_path):
     repo, fake = armed_setup(tmp_path)
     # _bridge_block reads the wall clock (it is called from the state
     # assembly), so the grant must be live at wall-now: armed_setup's
-    # grant is written against the file's frozen NOW for the duty
-    # tests, which pass their clock in explicitly.
     lease.write_grant(repo, 3)
     block = lease._bridge_block(fake, repo)
     assert block["armed"] is True and block["generation"] == "gen-test" and block["children"] == []

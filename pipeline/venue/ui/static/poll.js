@@ -1,16 +1,12 @@
 "use strict";
 /* Progressive loading: the section render dispatch and the
  * portion poll machinery. Loads after app.js and logs.js —
- * consumes the PARTS table from app.js (the portion URLs are
- * the served contract), merges landed portions into S, and
- * feeds logs.js its outbox portion. theme.js starts the first
- * poll at bootstrap. */
+ * consumes the PARTS table from app.js (the portion URLs are */
 
 function renderSections(names) {
   // Sections render the moment their own portion lands; renders
   // are idempotent reads of the merged S, so a cross-dependent
   // section (controls read records + specs, leases read specs for
-  // labels) simply re-renders when the other portion arrives.
   if (names.includes("budget")) renderBudget();
   if (names.includes("records") || names.includes("specs") || names.includes("listeners")) {
     renderLeases();
@@ -28,13 +24,7 @@ function renderSections(names) {
 
 /* ---------- progressive loading ----------
  * Each portion of the state read loads, fails and retries on its
- * own cadence; S is the merge of the portions landed so far, and a
- * section renders the moment its portion lands — no section waits
- * on another portion's read. A failed refresh after a successful
- * load keeps the section's data with an age label (labeled
- * staleness, never stale-as-live); a portion that has never loaded
- * shows its own error with a retry. The degraded card is only the
- * everything-down state, and it no longer hides the layout. */
+ * own cadence; S is the merge of the portions landed so far, and a */
 const partState = {};
 for (const name of Object.keys(PARTS)) {
   partState[name] = { data: null, loadedAt: 0, failed: false, due: 0 };

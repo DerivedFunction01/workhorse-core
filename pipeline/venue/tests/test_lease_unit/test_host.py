@@ -135,8 +135,7 @@ def _foreign_stub(*a, **k):
 def test_acquire_never_adopts_a_foreign_session(repo, tmp_path, monkeypatch):
     """Successor to the retired adopt-foreign path: a live session
     the lease model did not create is never adopted by an acquire.
-    Names are generated unique, so a create mints a fresh session
-    beside the foreign one and the record names only its own."""
+    """
     monkeypatch.setenv("HOME", str(tmp_path))
     out = lease.acquire(_foreign_stub, repo, "cpu-highram", now_dt=NOW)
     assert out["action"] == "created"
@@ -147,10 +146,7 @@ def test_acquire_never_adopts_a_foreign_session(repo, tmp_path, monkeypatch):
 def test_reap_reconciles_a_missing_host_silently(repo, tmp_path, monkeypatch):
     """Regression: a concurrent writer holding a
     pre-capture copy of the record restored a hostless record after
-    the adopt-foreign capture saved — the acquire output was fine
-    and nothing re-asserted the host, so the approval gate never
-    saw the adopted host. Reap re-derives it from the binding; a
-    fill baselines silently (the birth event already spooled)."""
+    """
     seed_record(repo)  # no host key
     home = _write_sessions_binding(tmp_path, {"standard": {"url": f"https://{HOST_A}"}})
     monkeypatch.setenv("HOME", str(home))

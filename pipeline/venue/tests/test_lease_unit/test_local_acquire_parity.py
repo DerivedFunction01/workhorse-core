@@ -1,20 +1,6 @@
 """Lease unit tests: acquire_local's parity ports (venue
 parity Batch B1; census 5.9, 5.3, 1.6/5.2).
-
 The pins, against the scratch fixture repo:
-
-1. every local acquire journals one caller-claims line —
-   seam "acquire" on a registration, "adopt" on an
-   adoption — carrying the Colab journal line's fields
-   (ts, session, caller, seam);
-2. an adoption first verifies its target's transport
-   (the bind-probe analog): a transport that does not
-   answer refuses the adoption, named; a live one proceeds;
-3. a target pin (target_id) is a preference: an unknown
-   pin refuses pin-unavailable, journaling nothing; a
-   known pin refused on transport fails over like an
-   unpinned acquire, its outcome on the result; only a
-   binding pin holds its refusal.
 """
 
 import json
@@ -139,10 +125,7 @@ def test_acquire_local_pin_binds_the_named_target(repo, tmp_path, monkeypatch):
 def test_adopt_over_a_flapping_transport_retries_the_ensure(repo, tmp_path, monkeypatch):
     """Route cure, second leg: the adoption
     ensure is consulted under a bounded retry — a route
-    whose establishment flaps at minute scale answers
-    False inside the window and True on the next ensure,
-    and the adoption takes the second answer instead of
-    refusing on the first."""
+    """
     var = _var(tmp_path, monkeypatch)
     _bound_config(repo)
     out = lease.acquire_local(repo, "local", caller="alpha", now_dt=NOW)

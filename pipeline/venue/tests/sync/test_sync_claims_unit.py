@@ -1,12 +1,6 @@
 """Synchronous channel claim unit tests (design of record:
 the sync-channel design, option 3 composite).
-
 The claim core against a scratch fixture repo: grants at sole
-occupancy, refusals naming the holder (a live foreign claim, or
-foreign activity with no claim), auto-claim on first attach, TTL
-and holder-quiet lapse, the block-new-calls-but-claim-survives
-transition, and release. Time is injected (now_dt) throughout —
-no wall clock, no network.
 """
 
 import importlib
@@ -119,7 +113,6 @@ def test_job_registered_on_the_record_is_activity(tmp_path, monkeypatch):
     root = repo(tmp_path, monkeypatch)
     # The backing record precedes the registration (the runner's
     # own order — and the pruned projection's premise): plant
-    # the run first, then save the record that registers it.
     write_run(root, "run-b1", "beta", state="running")
     save_lease_record(root, caller="alpha", jobs=["run-b1"])
     verdict = lease_mod.sync_rights(root, SESSION, "alpha", now_dt=T0)
@@ -213,7 +206,6 @@ def test_claim_moves_onto_the_record_when_one_appears(tmp_path, monkeypatch):
     save_lease_record(root)
     # The record-less claim still reads (the file is its home
     # until the next store), and the holder's next attach moves
-    # it onto the record and retires the file.
     assert lease_mod.read_sync_claim(root, SESSION, now_dt=T0)["caller"] == "alpha"
     lease_mod.sync_rights(root, SESSION, "alpha", now_dt=T0 + timedelta(minutes=1))
     assert not claim_file.exists()
@@ -255,7 +247,7 @@ def test_config_knobs_resize_ttl_and_window(tmp_path, monkeypatch):
 class _FakeColab:
     """A colab callable whose list reads empty: every recorded
     session reads recorded-but-dead, which is all the status
-    shape needs — the sync claim rides independent of liveness."""
+    """
 
     def __call__(self, *args, timeout=None):
         import subprocess as _sp
@@ -285,7 +277,7 @@ import pytest
 def test_max_sync_seconds_policy_default_override_and_invalid(tmp_path, monkeypatch):
     """E3: the policy resolves max_sync_seconds beside the TTL and
     window — 300 by default, config-overridable, and a non-positive
-    value falls back to the default rather than disabling the cap."""
+    """
     root = repo(tmp_path, monkeypatch)
     assert lease_mod.sync_claim_policy(root)["max_sync_seconds"] == 300
     cfg = json.loads((root / "config" / "lease.json").read_text())
@@ -300,9 +292,7 @@ def test_max_sync_seconds_policy_default_override_and_invalid(tmp_path, monkeypa
 def test_long_hold_survives_quiet_and_the_original_ttl(tmp_path, monkeypatch):
     """E3 (decision 1, amended): while the hold is unexpired the
     claim is live evidence — it does not lapse when the holder
-    goes quiet, and it does not die at the original TTL either;
-    a second caller is still refused by it. Past the hold's end
-    the claim is gone."""
+    """
     root = repo(tmp_path, monkeypatch)
     save_lease_record(root)
     lease_mod.claim_sync(root, SESSION, "alpha", now_dt=T0)
@@ -335,7 +325,7 @@ def test_note_long_hold_requires_the_callers_own_claim(tmp_path, monkeypatch):
 def test_refresh_degrades_under_write_denial(tmp_path, monkeypatch):
     """E12: the holder's refresh whose store write fails is
     allowed on the stored claim and journaled as a degradation —
-    never a refusal."""
+    """
     root = repo(tmp_path, monkeypatch)
     save_lease_record(root)
     lease_mod.claim_sync(root, SESSION, "alpha", now_dt=T0)
@@ -374,7 +364,7 @@ def test_grant_stays_strict_under_write_denial(tmp_path, monkeypatch):
 def test_journal_tail_read_matches_full_read_verdicts(tmp_path, monkeypatch):
     """E15(b): with a journal far larger than the tail bound, the
     verdicts are the full-read verdicts — stale callers beyond the
-    window are absent, the fresh attach inside it is evidence."""
+    """
     root = repo(tmp_path, monkeypatch)
     save_lease_record(root)
     stale = T0 - timedelta(days=2)
@@ -437,7 +427,7 @@ def test_detached_evidence_dedupes_record_jobs_and_scan(tmp_path, monkeypatch):
 def mark_active(root, *names):
     """Rewrite the scratch registry with an "active" marking
     (the fixture writes the base shape; the marking is the
-    registry's optional sibling list)."""
+    """
     path = root / "config" / "callers.json"
     data = json.loads(path.read_text())
     data["active"] = list(names)
@@ -456,7 +446,6 @@ def test_active_caller_refused_sync_on_a_quiet_session(tmp_path, monkeypatch):
     assert verdict["evidence"] == [{"kind": "active-caller", "caller": "alpha"}]
     # No claim is granted to an active caller, even at sole
     # occupancy — the refusal is the standing marking, not a
-    # contention outcome.
     assert lease_mod.read_sync_claim(root, SESSION, now_dt=T0) is None
     out = lease_mod.claim_sync(root, SESSION, "alpha", now_dt=T0)
     assert out["action"] == "sync-claim-refused-active-caller" and out["holder"] == "alpha"
@@ -490,7 +479,7 @@ def test_unmarked_caller_syncs_as_before(tmp_path, monkeypatch):
 def _write_lease_record_raw(root, caller="alpha", jobs=()):
     """The lease record written without save_record's pruning —
     the shape a record that has not been re-saved since its
-    runs closed still carries on disk."""
+    """
     rec = {
         "session": SESSION,
         "caller": caller,
@@ -508,15 +497,11 @@ def _write_lease_record_raw(root, caller="alpha", jobs=()):
 def test_stale_run_record_is_not_activity(tmp_path, monkeypatch):
     """Run-record evidence carries a freshness bound: a
     non-terminal record nothing has re-saved inside the bound
-    is a dead launcher's residue and does not hold its caller
-    active (the consol lane's dead feat records
-    refused other lanes' sync plants for hours). A freshly
-    tended record of the same shape is activity (control)."""
+    """
     root = repo(tmp_path, monkeypatch)
     save_lease_record(root)
     # The freshness stamp rides the record under the store
     # backend (the file form read it from the file's mtime):
-    # evidence two hours old is residue, five minutes is live.
     write_run(root, "run-dead", "beta", state="running", evidence_at=T0 - timedelta(hours=2))
     verdict = lease_mod.sync_rights(root, SESSION, "alpha", now_dt=T0)
     assert verdict["allowed"] is True
@@ -528,8 +513,7 @@ def test_stale_run_record_is_not_activity(tmp_path, monkeypatch):
 def test_registered_job_with_closed_or_missing_backing_is_not_activity(tmp_path, monkeypatch):
     """Registrations resolve through the pruned projection: a
     job id whose backing run is terminal — or has no record at
-    all — is not evidence, however the record carrying it was
-    written. A live backing is (control)."""
+    """
     root = repo(tmp_path, monkeypatch)
     write_run(root, "run-done", "beta", state="complete")
     _write_lease_record_raw(root, caller="alpha", jobs=["run-done", "run-ghost"])
@@ -546,8 +530,7 @@ def test_registered_job_with_closed_or_missing_backing_is_not_activity(tmp_path,
 def test_detached_record_older_than_a_session_lifetime_is_not_activity(tmp_path, monkeypatch):
     """A free detached record stays evidence at most one
     session lifetime (12 h): nothing outlives the cap of the
-    session it runs on, so an older 'running' detached record
-    is residue, not activity."""
+    """
     root = repo(tmp_path, monkeypatch)
     save_lease_record(root)
     rec = detached_rec("d-old")

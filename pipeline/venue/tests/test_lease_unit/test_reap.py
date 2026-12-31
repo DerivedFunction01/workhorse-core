@@ -1,10 +1,6 @@
 """Lease unit tests: reap, release, heartbeat, and status reads
 with stub colab callables (no subprocess).
-
 Pins the failure mode: an unreadable sessions list is
-UNKNOWN, never death — reap must not clear the record, and a
-failed release must keep the record so the lease is never
-forgotten while it may still bill.
 """
 
 import json
@@ -29,8 +25,7 @@ def test_reap_keeps_record_when_sessions_unreadable(repo, tmp_path, monkeypatch)
 def test_reap_clears_only_on_confirmed_absent(repo, tmp_path, monkeypatch):
     """Confirmation is across passes: one absent
     read can be the session list's flicker, so the first absent
-    reap stamps and keeps; only a pass still absent past the
-    confirmation window clears the record."""
+    """
     seed_record(repo)
     out = lease.reap(lambda *a, **k: cp("[]"), repo, now_dt=NOW)
     assert out["action"] == "kept-absent-unconfirmed"
@@ -88,15 +83,7 @@ def test_reap_pulses_kernel_when_due_and_skips_when_fresh(repo, tmp_path, monkey
 def test_reap_pulse_precedes_identity_and_stamps_the_fresh_record(repo, tmp_path, monkeypatch):
     """The liveness cure, two pins. (1) Order: the
     kernel pulse is the liveness heartbeat — under a sick
-    CLI every furniture dial burns tens of seconds, and
-    queued behind the identity exec the pulse starved for
-    hours while the sessions executed fine; the pulse exec
-    must precede the identity probe. (2) Freshness: the
-    stamp lands on a fresh load of the record, not the
-    pass's minutes-old copy — a concurrent writer's change
-    made during the pulse exec must survive the stamp's
-    save (the 07:23Z pass reported a pulse ok whose stamp
-    never persisted)."""
+    """
     seed_record(repo)
     calls = []
 
@@ -145,8 +132,7 @@ def test_release_keeps_record_when_stop_fails(repo, tmp_path, monkeypatch):
 def test_heartbeat_age_stall_degrades_to_unknown_with_short_bound(repo, tmp_path, monkeypatch):
     """A stalled heartbeat download (the file channel can hang on the
     egress proxy's IPv4 endpoint) must degrade
-    to age-unknown quickly — never wedge a status/state read behind
-    the old 120 s bound."""
+    """
     seen = {}
 
     def stall(*a, **k):
@@ -193,7 +179,7 @@ def test_status_survives_a_stalled_heartbeat_download(repo, tmp_path, monkeypatc
 def test_ensure_keepalive_stalled_upload_is_a_result_not_an_exception(repo, tmp_path, monkeypatch):
     """The keepalive upload rides the stall-prone file channel: a stall
     must come back as launch-failed (lease stands, caller carries on),
-    bounded well under the old 300 s — never as a raised timeout."""
+    """
     seen = {}
 
     def stall_upload(*a, **k):
@@ -222,8 +208,7 @@ def test_ensure_keepalive_stalled_launch_is_a_result_not_an_exception(repo, tmp_
 def test_reap_pulses_even_when_keepalive_relaunch_stalls(repo, tmp_path, monkeypatch):
     """Regression: reap died inside the keepalive
     relaunch's stalled upload before ever reaching the kernel pulse,
-    leaving the lease with no activity channel at all. The pulse is
-    an exec — it must not be starved by a file-channel failure."""
+    """
     seed_record(repo)
 
     def stub(*a, **k):
@@ -250,7 +235,6 @@ def test_specs_serves_catalog_labels_with_id_fallback(tmp_path):
     specs = {s["id"]: s for s in lease.specs(tmp_path)}
     # No CLI cache in the scratch repo: the CPU shapes always serve,
     # with their mechanical labels; a measured rate joins from the
-    # rate table, an unmeasured shape's rate stays unconfirmed.
     assert specs["cpu"]["label"] == "CPU"
     assert specs["cpu"]["rate_cu_per_hour"] == 0.5
     assert specs["cpu-highram"]["label"] == "CPU High-RAM"
@@ -266,8 +250,7 @@ def test_specs_real_catalog_labels(repo):
 def test_live_sessions_empty_listing_has_no_phantom(repo):
     """The CLI answers an empty account with '[colab] No active
     sessions.' — its own log prefix is not a session name, and the
-    listing must read as empty, never as a session named 'colab'
-    (the phantom the access list stamped unattributed)."""
+    """
 
     def stub(*a, **k):
         if a and a[0] == "sessions":

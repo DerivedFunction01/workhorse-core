@@ -1,26 +1,7 @@
 """Venue-state sampler leaf: the probe payload, its parser, the store.
-
 One SSH exec per local venue per cycle runs the probe payload
 (build_probe_command) on the venue and prints line-based facts:
 the container's pid occupancy, its cgroup memory reading, the
-disk occupancy of the root store and the workspace mount, and,
-for every run dir carrying a root.pid stamp, the root's
-liveness, the CPU ticks summed over its whole process tree,
-and the tree's resident memory summed over the same walk.
-parse_sample turns that text into
-the sample dict the classification consumes; SampleStore keeps
-the samples as JSON lines, one file per venue, so the last two
-samples are always at hand for the two-sample rule. The disk
-helpers here (disk_block, carried_disk_block,
-load_disk_thresholds) turn a sample's disk reading into the
-state surface's disk block: the host-side disk guard's WARN
-was a line in a log nothing reads, so the warning lives on
-this surface instead.
-
-This leaf is stdlib-only at import time (the standalone module
-loaders in the test suites load it by path); the venue paths
-spine and the platform writer are loaded lazily, by path, only
-when a SampleStore needs its default root or its write seam.
 """
 
 import json
@@ -29,19 +10,6 @@ from pathlib import Path
 # Declared pid budgets by venue shape id, used only when the
 # venue's live pids.max cannot be read (the probe reports it
 # whenever the cgroup files answer, and the live value always
-# wins). lease.json is untracked operator config, so the
-# declaration lives here rather than in a tracked config file.
-#
-# The local shapes' declared value is the local template's
-# ceiling — the template compose stamps ${COMPUTE_PIDS:-4096}
-# (adapters/local/template), the same declaration envelope's
-# declared_capacity prices from. The pre-template value, 1024,
-# survives only as the labelled fallback for a local-class
-# shape this table does not carry (FALLBACK_LOCAL_PIDS) —
-# never as the budget a standing local venue is priced
-# against, and never unstamped: pids_capacity_face names
-# which value priced (live / declared / fallback), in
-# envelope's cured form.
 TEMPLATE_LOCAL_PIDS = 4096
 FALLBACK_LOCAL_PIDS = 1024
 DEFAULT_PIDS_BY_SHAPE = {
@@ -52,18 +20,11 @@ DEFAULT_PIDS_BY_SHAPE = {
 # Byte bound on a venue's retained sample log. An append rides
 # the staged-write seam as one combined write of the retained
 # tail plus the new line, and the transport under that seam
-# caps request bodies at 4 MiB (the scheduler server's ops
-# cap); half of that leaves room for the write's own encoding
-# overhead and one large line. The classifier needs only the
-# last two samples, so the tail the bound drops is history no
-# consumer reads.
 MAX_STORE_BYTES = 2 * 1024 * 1024
 
 # The probe payload's embedded interpreter script. It mirrors
 # parse_stat / parse_statm / sum_tree_cpu / sum_tree_rss below:
 # the venue side cannot import this module (it runs as a lone
-# exec payload), so the walk is spelled out there and the
-# parser is pinned here by fixtures.
 _PROBE_SCRIPT = """\
 import os
 import sys
@@ -227,12 +188,8 @@ def build_probe_command() -> str:
 
 def parse_stat(text: str):
     """One /proc/<pid>/stat line -> (pid, (ppid, utime, stime)).
-
     The comm field may contain spaces and parentheses, so the
     fixed fields are read after the last ')': the remainder
-    starts at field 3 (state), putting ppid at index 1, utime
-    (field 14) at index 11 and stime (field 15) at index 12.
-    Returns None for a malformed line.
     """
     rparen = text.rfind(")")
     head = text[: text.find(" ")] if " " in text else ""
@@ -252,11 +209,8 @@ def parse_stat(text: str):
 
 def sum_tree_cpu(stat_by_pid: dict, roots=None) -> dict:
     """Sum utime+stime over each root's whole descendant tree.
-
     stat_by_pid maps pid -> (ppid, utime, stime). With roots
     given, returns {root: ticks} for exactly those roots (a root
-    absent from the map sums to 0); without, the roots are the
-    pids whose parent is absent from the map.
     """
     children = {}
     for pid, (ppid, _utime, _stime) in stat_by_pid.items():
@@ -287,12 +241,8 @@ def sum_tree_cpu(stat_by_pid: dict, roots=None) -> dict:
 
 def parse_statm(text: str):
     """One /proc/<pid>/statm line -> resident pages.
-
     statm's fields are page counts: total program size
     first, resident set size second. Returns None for a
-    malformed line. Mirrors the probe payload's statm
-    reader (which reads the same field off the live file
-    and takes a vanished or unreadable file as zero).
     """
     fields = text.split()
     if len(fields) < 2:
@@ -306,14 +256,7 @@ def parse_statm(text: str):
 def sum_tree_rss(resident_by_pid: dict, stat_by_pid: dict, roots=None) -> dict:
     """Sum resident pages over each root's whole descendant
     tree.
-
     The tree's shape comes from stat_by_pid (pid -> (ppid,
-    utime, stime)), read exactly as sum_tree_cpu reads it;
-    resident_by_pid maps pid -> resident pages. A pid in
-    the tree with no resident reading — it vanished
-    between the probe's stat and statm reads of it —
-    contributes 0, never an error. Roots resolve as in
-    sum_tree_cpu.
     """
     children = {}
     for pid, (ppid, _utime, _stime) in stat_by_pid.items():
@@ -351,13 +294,7 @@ def pids_capacity_face(sample: dict, shape_id=None) -> dict:
     """The venue's pid capacity with its basis stamped
     (envelope.declared_capacity's form): the sample's live
     pids_max when it was readable ("live"), else the
-    declared budget for the shape ("declared"), else — for
-    a local-class shape the table does not carry — the
-    labelled FALLBACK_LOCAL_PIDS ("fallback"), else no
-    capacity at all (pids and basis both None). A reader
-    pricing work against a fallback can see that it is
-    one; the value never stands in for a declaration
-    silently."""
+    """
     live = sample.get("pids_max")
     if live is not None:
         return {"pids": live, "pids_basis": "live"}
@@ -373,8 +310,7 @@ def effective_pids_capacity(sample: dict, shape_id=None):
     """The venue's pid capacity: the sample's live pids_max
     when it was readable, else the declared budget for the
     shape, else the labelled local fallback, else None.
-    The scalar face over pids_capacity_face, for the
-    readers that price with the number alone."""
+    """
     return pids_capacity_face(sample, shape_id)["pids"]
 
 
@@ -393,11 +329,7 @@ def load_disk_thresholds(var_dir) -> dict:
     """Per-target disk budgets from the untracked seed
     (var/disk-thresholds.json): {target: {"warn_gb": ...,
     "stop_gb": ...}} — each instance's DISK_WARN_GB /
-    DISK_STOP_GB from its own environment record, seeded by
-    the operator, never hardcoded here. An absent or
-    unreadable seed, and any malformed entry, yields no
-    budget for that target: unmeasured is the honest state,
-    never a default."""
+    """
     try:
         data = json.loads((Path(var_dir) / "disk-thresholds.json").read_text())
     except (OSError, ValueError):
@@ -419,14 +351,7 @@ def disk_block(sample: dict, thresholds):
     """One sample's disk block for the state surface, or
     None when the venue carries no budget (thresholds
     missing) or the probe read no root store.
-
-    The verdict rides the root store: it is the store that
-    fills and kills the venue — the workspace image can sit
-    near-empty while the root store rides to the cap. The
-    evaluation reads the same one-decimal GB figure the
-    block publishes, so the surface never contradicts
-    itself: at the warn figure the state is "warn", at the
-    stop figure "stop"."""
+    """
     if not thresholds:
         return None
     root_gb = _gb(sample.get("disk_root_used_kb"))
@@ -453,9 +378,7 @@ def carried_disk_block(prev_state):
     """The disk block an unreachable state carries: the
     previous state file's block, stamped with the last
     successful sample's time as disk_sampled_at — a venue
-    dark reads with its last disk reading, never with none.
-    A block already carried keeps its original stamp.
-    None when the previous state carried no block."""
+    """
     if not isinstance(prev_state, dict):
         return None
     block = prev_state.get("disk")
@@ -472,12 +395,7 @@ def carried_jobs_block(prev_state):
     """The jobs an unreachable state carries: the previous
     state file's jobs, each re-verdicted "unreachable" —
     a dark venue reads with its jobs held at their last
-    known state, never with an empty list (an empty list
-    is an idle venue's truth, not a dark one's: the jobs
-    are neither live nor terminal, their state is unknown
-    until the venue answers again). A job already carried
-    keeps its held form. [] when the previous state
-    carried no jobs."""
+    """
     if not isinstance(prev_state, dict):
         return []
     jobs = prev_state.get("jobs")
@@ -497,7 +415,7 @@ def unreachable_since(prev_state, at):
     """When the venue went dark: the previous state's own
     unreachable_since when it was already dark — the anchor
     is the FIRST dark sample, not the latest — else this
-    sample's time, the moment the darkness was first read."""
+    """
     if isinstance(prev_state, dict) and prev_state.get("state") == "unreachable":
         since = prev_state.get("unreachable_since")
         if since is not None:
@@ -514,23 +432,8 @@ def _int_or_none(token):
 
 def parse_sample(text: str, venue: str, at) -> dict:
     """Probe output -> the sample dict.
-
     {venue, at, pids_current, pids_max, cores,
     memory_current_bytes, memory_max_bytes, jobs: [{run_id, root_pid, tree_alive,
-    cpu_ticks, rss_bytes}], errors: [...]}.
-    pids_max is None when the venue reports "max" (unlimited)
-    or the value is unreadable; ERR lines collect into errors;
-    malformed lines are ignored, never fatal. The DISK lines
-    land as disk_root_used_kb / disk_workspace_used_kb (used
-    KB of the root store and the workspace mount); a store
-    the probe could not read is absent from its output and
-    stays None here — honest absence, never 0-for-missing.
-    The MEM line lands the same way (the cgroup's memory
-    current and limit, in bytes; a "max" limit or an
-    unreadable file stays None), and a JOB line's sixth
-    field is the tree's resident bytes. A five-field JOB
-    line (the pre-memory probe form, still standing in
-    recorded output) parses with rss_bytes None.
     """
     sample = {
         "venue": venue,
@@ -587,17 +490,7 @@ def parse_sample(text: str, venue: str, at) -> dict:
 class SampleStore:
     """JSON-lines sample store: var/venue-samples-<target>.jsonl
     under the venue root, one line per sample.
-
     Appends ride the foundation seam's staged_write (read the
-    current bytes, stage the combined write) — the same writer
-    the run records ride — so a reader never sees a partial
-    line. The retained log is bounded by MAX_STORE_BYTES: an
-    append drops the oldest lines until the combined write
-    fits, always keeping the newest two samples, so the write
-    stays under the seam's transport cap however large the
-    samples grow. A load context without the package (the
-    by-path unit tests) passes its own writer= callable; there
-    is no local write idiom in this module.
     """
 
     def __init__(self, root=None, writer=None):

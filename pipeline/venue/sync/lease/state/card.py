@@ -1,39 +1,7 @@
 """The served lease card: one lease's card shape,
 assembled in the state build beside the record it
 describes (the lease-card unification plan, Step 1).
-
 Both frontends used to derive this card client-side
-from the same records — the panel's projections and
-the platform's view model, two stacks over one
-payload, disagreeing in places (countdown grammar,
-time zone, state derivation). The card is the union
-of what both computed, with the panel's derivation
-canonical where they disagreed, computed here where
-the record, the shape catalog, and the grant state
-are all in hand. A frontend renders the card as
-served; it derives nothing and branches on nothing.
-
-The card's capability set states, per action verb,
-whether the lease core would accept that action on
-this lease — computed from the core's own refusal
-rules, so a frontend disables the action before the
-click instead of learning from a refusal:
-
-- adopt applies only where a session listing exists
-  (the home venue's CLI can show sessions); another
-  venue's lease registers its session directly and
-  has nothing to adopt (reason "venue").
-- extend / shorten refuse while a grant manages the
-  lease — the record's standing stamp under an
-  active grant, the core's standing-managed refusal
-  (reason "grant-managed").
-- exec is in the frontend interface's verb set but
-  no route serves it (reason "unserved").
-
-Everything here is a pure function of the served
-entry, the specs list, the grant verdict, and the
-build's clock — no file reads; the one dial is
-the display zone's environment binding.
 """
 
 import math
@@ -54,9 +22,7 @@ def _display_tz():
     """The served-time zone for card labels: the
     instance's zone, named by the VENUE_CARD_TZ
     environment binding (an untracked instance
-    value); UTC when unbound. Labels are computed
-    in it so a card reads the same on every
-    surface."""
+    """
     return ZoneInfo(env.get("VENUE_CARD_TZ") or "UTC")
 
 _VENUE_LABELS = {"colab": "Colab", "local": "Local"}
@@ -77,8 +43,7 @@ def _parse(iso):
     """A served timestamp as an aware datetime,
     over the foundation's homed parse (served
     stamps carry their offset; a bare one reads
-    as UTC — the coercion the home itself pairs
-    with the parse, as in dial_cache_read)."""
+    """
     dt = foundation.parse_dt(iso)
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
@@ -108,8 +73,7 @@ def _time_label(iso):
     """An optional stamp's served label (fmt_time),
     or None when the stamp is absent or unparseable
     — honest absence, matching the card's other
-    labels: the row renders nothing rather than a
-    client-side formatting of the raw stamp."""
+    """
     if not iso:
         return None
     try:
@@ -175,7 +139,7 @@ def _shape_descriptor(spec) -> str:
     """The panel's spec descriptor: "CPU" alone when
     a plain CPU shape's name is its label, otherwise
     kind and shape joined ("CPU · High-RAM",
-    "GPU · T4")."""
+    """
     gpu = spec.get("gpu")
     tpu = spec.get("tpu")
     kind = "GPU" if gpu else "TPU" if tpu else "CPU"
@@ -190,7 +154,7 @@ def lease_capabilities(record, grant_active_now: bool) -> dict:
     """One lease's capability set: per verb,
     {"applicable": bool, "reason": str | None} —
     the core's refusal rules, stated ahead of the
-    click (see the module docstring)."""
+    """
     venue = record.get("venue") or foundation.VENUE
     grant_managed = bool(record.get("standing")) \
         and grant_active_now
@@ -218,10 +182,7 @@ def lease_card(entry, index, grant_active_now: bool,
     """One record-carrying state entry's card: the
     identity the card shows, the panel's derived
     labels as served strings, the deadline's
-    presentation values, and the capability set.
-    `entry` is the state build's own entry (its
-    served record copy — never mutated here);
-    `index` is spec_index over the build's specs."""
+    """
     record = entry["record"]
     venue = record.get("venue") or foundation.VENUE
     shape = record.get("shape")
@@ -295,11 +256,7 @@ def _diagnostics(entry, record, rate_label, now_dt):
     """The card's diagnostics block (the panel's V7
     derivations that the records portion can serve):
     heartbeat and pulse labels, the burn label, and
-    the sync claim. Serves None when nothing is
-    known — no heartbeat age, no pulse result, no
-    claim (honest absence, the panel's rule; its
-    listener-census branch rides the listeners
-    portion, which is not this build's input)."""
+    """
     heartbeat_age = entry.get("keepalive_heartbeat_age_s")
     pulse = record.get("last_pulse_result")
     claim = entry.get("sync_claim")

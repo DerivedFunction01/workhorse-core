@@ -1,16 +1,8 @@
 #!/usr/bin/env python3
 """Capture/restore transient files between canonical homes and the repo mirror.
-
 Registry: config/transient.json; runbook: ops/restore-cron.md. Canonical
 paths resolve against $HOME, or $VENUE_RUNNER_HOME when set; under
 that override the mirror resolves under the same root, so a
-sandboxed run (the test suite) never touches the real mirror.
-Reports carry only existence, size, mtime, and action taken.
-
-The argument surface parses through the unified argv
-contract (pipeline/platform/argv.py): the op is a verb,
-an unknown verb or flag is a usage refusal (exit 2),
-and --help prints the generated help.
 """
 
 import importlib.util as _ilu
@@ -75,14 +67,6 @@ def load_registry() -> list[dict]:
 # The registry above mirrors fixed home-dir files one by one.
 # Repo var/ holds a second transient population: per-session
 # file CLASSES (a name pattern, not a fixed path), which ride
-# the transient set as classes — they are restored with var/
-# as a whole rather than item by item, so no registry item
-# can name them. This manifest names the classes so the set
-# stays enumerable: (prefix, suffix, class). The
-# session-evidence class joins with the E2 evidence
-# projection: a verbatim copy of each lease record's
-# deadline fields, refreshed on every record save, kept so
-# orphan derivation survives the record's own loss.
 VAR_FILE_CLASSES = (
     ("lease-", ".json", "lease-record"),
     ("renewal-config-", ".json", "renewal-config"),
@@ -113,8 +97,6 @@ def resolve(item: dict) -> tuple[Path, Path]:
     # The mirror's root is the repo — except under the
     # VENUE_RUNNER_HOME override, where both sides resolve
     # under the override root (the suite's mirror
-    # tests shared the one real mirror file through this seam
-    # and raced under parallel workers).
     root = home() if env.get("VENUE_RUNNER_HOME") else REPO
     return canonical, root / item["mirror"]
 
@@ -149,7 +131,7 @@ def token_valid(path: Path) -> bool:
     """The colab-token validation: parses as JSON and carries a
     refresh_token of plausible length. The interactive flow's stub (a
     lone 15-char refresh_token) fails it. Contents are never printed.
-    Mirrors bin/venue-run's guard check."""
+    """
     try:
         parsed = json.loads(path.read_text())
     except Exception:
@@ -184,8 +166,6 @@ def capture(item: dict) -> str:
         # A clobbered credential must never propagate into the mirror
         # (the flow's stub overwrote the canonical token
         # and a capture carried the stub into the mirror, destroying
-        # the last good copy). An invalid canonical with a valid
-        # mirror heals from the mirror instead of capturing.
         if not token_valid(canonical):
             if mirror.exists() and token_valid(mirror):
                 atomic_copy(mirror, canonical, item.get("mode"))
@@ -195,10 +175,6 @@ def capture(item: dict) -> str:
         # A live binding clobbered to {} by a CLI side effect must not
         # overwrite the last good mirror copy (a
         # `colab run` emptied sessions.json while its assignment lived on).
-        # An unparseable file counts as empty on both sides: the
-        # guarded failure was a 0-byte canonical, which raised in
-        # json.loads, fell through the old guard's except, and was
-        # captured over the last good mirror in the same minute.
 
         def _is_empty(path: Path) -> bool:
             try:
@@ -227,7 +203,6 @@ def restore(item: dict) -> str:
         # An invalid mirror copy (a stub captured before the
         # validation rule, or a clobber that reached the mirror) never
         # overwrites the canonical file, whatever the mtimes say:
-        # newest-wins applies to valid credentials only.
         return "mirror-invalid-kept"
     if canonical.exists():
         if item["rule"] == "restore-if-missing":

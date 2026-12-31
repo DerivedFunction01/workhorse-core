@@ -1,12 +1,6 @@
 """Lease unit tests: the reap cycle budget.
-
 Pins the cure for the exit-124s: a pass classifies
 every record from ONE shared listing, lifecycle legs complete
-before any furniture starts, furniture runs under a monotonic
-budget that skips-and-reports instead of being killed
-mid-flight, and keepalive launches execute as a deferred
-phase of their own — a deferral costs one cycle, never a
-lease, and never another record's renewal.
 """
 
 import subprocess
@@ -28,7 +22,7 @@ def _seed_second(repo):
 def test_one_listing_serves_every_verdict(repo):
     """Two records, one pass: exactly one sessions call — the
     snapshot — serves both records' state verdicts and the
-    unattributed detection riding on it."""
+    """
     _seed_second(repo)
     calls = []
 
@@ -49,7 +43,7 @@ def test_one_listing_serves_every_verdict(repo):
 def test_failed_snapshot_costs_one_retry_sequence(repo):
     """An unreadable listing classifies every record
     kept-unknown (never dead) and costs the reap retry
-    sequence once — not once per record."""
+    """
     seed_record(repo)
     calls = []
 
@@ -91,13 +85,7 @@ def test_budget_never_skips_lifecycle(repo, monkeypatch):
 def test_budget_skips_furniture_whole(repo, monkeypatch):
     """Budget zero on a kept record: the furniture is
     skipped whole — no identity exec, no freshness
-    download — and the skip is on the record's entry and
-    in the pass's budget report. The cadenced pulse is
-    not the gate's to skip: it runs as the pass's own
-    phase ahead of the furniture loop, so the record's
-    stamp still lands at budget zero (the starvation the
-    pulse-phase cure removes — skipped with the furniture,
-    the pulse left a working session reading pulse-stale)."""
+    """
     monkeypatch.setenv("VENUE_LEASE_REAP_BUDGET_S", "0")
     seed_record(repo)
     calls = []
@@ -157,8 +145,7 @@ def _stale_keepalive_stub(calls, on_download=None):
 def test_stale_keepalive_launch_deferred_when_budget_expires(repo, monkeypatch):
     """The freshness read happens inside the budget; by the
     launch phase the budget is gone, so no upload is attempted
-    and the record carries launch-deferred — while the pulse,
-    furniture in its own right, still ran."""
+    """
     import time as real_time
 
     fake = _FakeTime(real_time)
@@ -178,7 +165,7 @@ def test_stale_keepalive_launch_deferred_when_budget_expires(repo, monkeypatch):
 def test_stale_keepalive_launches_in_the_deferred_phase(repo):
     """Ample budget: the launch the furniture phase owed
     executes in the launch phase and its verdict lands on the
-    record, exactly as the inline launch used to report it."""
+    """
     seed_record(repo)
     calls = []
     stub = _stale_keepalive_stub(calls)

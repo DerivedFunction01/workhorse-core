@@ -114,11 +114,7 @@ def load_claims(runs: Path):
 def fleet(tmp_path, monkeypatch):
     """The fleet faces in a tmp var dir, read through the
     VENUE_RUNNER_VAR seam: the STALE target carries an
-    open episode, the OK and BUSY targets fresh faces
-    with no findings (the BUSY target's live tree stands
-    as a run record in the runs dir, written by its
-    specimen), and the UNKNOWN target has no face at
-    all. No session pin rides the environment."""
+    """
     var = tmp_path / "var"
     var.mkdir()
     (var / f"liveness-{STALE_TARGET}.json").write_text(json.dumps(
@@ -140,7 +136,7 @@ def manifest(tmp_path):
 def fake_child(claims):
     """The daemon child faked, everything else real (the
     form suite's form): returns (patcher, spawned), the
-    venue-run argv list the parent handed its child."""
+    """
     child = mock.Mock()
     child.pid = 4242
     real_popen = claims.subprocess.Popen
@@ -169,22 +165,15 @@ def test_spawn_daemon_refuses_a_stale_pinned_target_before_claiming(tmp_path, mo
             raise AssertionError("expected the placement refusal")
     # The refusal is dispatch's own line entire: the
     # verdict, the episode it read, and the live
-    # alternative the same face names.
     assert refusal.startswith(f"placement refused: {STALE_TARGET} verdicts STALE")
     assert "open episode pulse-failing" in refusal
     assert f"live alternative: {OK_TARGET}" in refusal
     # No child spawned, and no record written: the claim
     # the child would have stranded on was never born.
-    # (Pre-cure this fire proceeded at the parent and its
-    # record stranded in "claiming".)
     assert spawned == []
     assert not runs.exists() or list(runs.glob("*.json")) == []
     # The refusal store face stands, as dispatch's leg
     # writes it: the verdict entire beside the records.
-    # A refusal is not a run record, so the store's
-    # subdirectory is its home. The stub foundation
-    # carries no lease seam, so the entry's caller
-    # stands None.
     entries = list((runs / "refusals").glob("*.json"))
     assert len(entries) == 1
     entry = json.loads(entries[0].read_text())
@@ -233,7 +222,6 @@ def test_spawn_daemon_proceeds_on_an_ok_pinned_target(tmp_path, monkeypatch):
     assert rec["daemon_child_pid"] == 4242
     # The parent stamps no placement block: the
     # composition is a birth gate, and the child's own
-    # leg stamps the block at its birth, as before.
     assert "placement" not in rec
     assert not (runs / "refusals").exists()
 
@@ -260,8 +248,6 @@ def test_spawn_daemon_proceeds_on_a_busy_target(tmp_path, monkeypatch):
     assert not (runs / "refusals").exists()
     # The face the leg composes for a busy target, read
     # direct: the sampler face composes OK at the leg's
-    # read — BUSY is never refusal-grade at this leg, so
-    # no refusal rides the face.
     placement = load_module(
         "runner_preclaim_placement_unit.placement",
         REPO / "sync" / "runner" / "placement.py", register=True)
@@ -282,7 +268,6 @@ def test_spawn_daemon_proceeds_unnamed_untouched(tmp_path, monkeypatch):
     rec = _store(runs).read(claimed)
     # The standing birth entire: the unnamed form runs
     # no leg, so the parent's composition leaves the
-    # claim exactly as it stood before the cure.
     assert rec["state"] == "claiming"
     assert rec["claim_by"] == "daemonize-parent"
     assert rec["birth_form"] == "daemonize"
@@ -295,13 +280,7 @@ def test_spawn_daemon_proceeds_unnamed_untouched(tmp_path, monkeypatch):
 def test_spawn_daemon_repeat_override_reaches_the_parent_gate(tmp_path, monkeypatch):
     """The daemonize form's inert override (lane 02's d1
     re-fire specimen): --repeat-override reached only the
-    child's dispatch gate, which a convicted fire never lives
-    to see — the parent's pre-claim gate called dispatch_gate
-    with no override reason and refused, and the fire
-    proceeded only on a journaled store grant. The parent now
-    forwards the presented reason: without the flag the
-    convicted fire refuses at the parent (no claim, no
-    child); with it, the gate admits and the claim proceeds."""
+    """
     import pytest
 
     runs = tmp_path / "runs"
@@ -336,9 +315,7 @@ def test_spawn_daemon_repeat_override_reaches_the_parent_gate(tmp_path, monkeypa
 def load_placement():
     """The placement leaf loaded under the suite's stub
     package, registered so the pre-claim's call-time
-    seam read (from . import placement) returns this
-    same module object — the object a specimen patches
-    is the object the composition prices through."""
+    """
     return load_module(
         "runner_preclaim_placement_unit.placement",
         REPO / "sync" / "runner" / "placement.py", register=True)
@@ -347,7 +324,7 @@ def load_placement():
 def counting_choice(placement_mod):
     """The machinery's own choose_face wrapped in a
     counting delegate: returns (patcher, calls), each
-    call's kwargs recorded, the real choice composed."""
+    """
     real = placement_mod.choose_face
     calls = []
 
@@ -361,8 +338,7 @@ def counting_choice(placement_mod):
 def composed_choice_naming(session, sampled, tree="job"):
     """A choice face in placement.choose_face's own
     stamp form, composed by the machinery over the load
-    face as it stood when the named session's evidence
-    read eligible."""
+    """
     loads = {name: 0 for name in sampled}
     basis = "power-of-two-choices: less loaded of two sampled"
     return {
@@ -383,13 +359,6 @@ def test_spawn_daemon_refuses_a_machinery_chosen_refusal_grade_session(tmp_path,
     placement = load_placement()
     # The choice seam stands in for the machinery's own
     # composition over the load face as it stood when
-    # the STALE target's evidence read eligible (an
-    # idle, load-free session on the sampler's face);
-    # the face moved before the parent's verdict read —
-    # the target's liveness file now carries its open
-    # episode entire, the lineage-rolling specimen's
-    # shape compressed into the suite. The verdict read
-    # itself is the real face over the real fleet.
     choice = composed_choice_naming(STALE_TARGET, [STALE_TARGET, OK_TARGET])
     patcher_choice = mock.patch.object(
         placement, "choose_face", lambda **kwargs: choice)
@@ -403,20 +372,15 @@ def test_spawn_daemon_refuses_a_machinery_chosen_refusal_grade_session(tmp_path,
             raise AssertionError("expected the placement refusal")
     # The refusal is the leg's own line for the chosen
     # session, entire: the verdict, the episode it read,
-    # and the live alternative the same face names.
     assert refusal.startswith(f"placement refused: {STALE_TARGET} verdicts STALE")
     assert "open episode pulse-failing" in refusal
     assert "live alternative:" in refusal
     # No child spawned, and no record written: the
     # claim the child would have stranded on was never
-    # born. (Pre-cure this fire proceeded at the parent
-    # and the refusal was discovered over its record.)
     assert spawned == []
     assert not runs.exists() or list(runs.glob("*.json")) == []
     # The refusal store face stands, as the leg writes
     # it: the chosen session's verdict entire beside
-    # the records, the entry's caller None on the stub
-    # foundation, as on the named form.
     entries = list((runs / "refusals").glob("*.json"))
     assert len(entries) == 1
     entry = json.loads(entries[0].read_text())
@@ -440,9 +404,6 @@ def test_spawn_daemon_proceeds_on_a_machinery_chosen_admitting_session(tmp_path,
             "job", ["job"], manifest(tmp_path), venue="colab")
     # The composition ran at the parent, on the child's
     # own terms: the machinery's choice form over the
-    # fleet faces, the job's tree its argument. The
-    # eligible face (the OK and busy targets) admits
-    # either sample, so the fire proceeds.
     assert len(calls) == 1
     assert calls[0]["tree"] == "job"
     assert len(spawned) == 1
@@ -450,7 +411,6 @@ def test_spawn_daemon_proceeds_on_a_machinery_chosen_admitting_session(tmp_path,
     assert rec["state"] == "claiming"
     # The parent stamps no placement block on this form
     # either: the composition is a birth gate, and the
-    # child's own leg stamps the choice at its birth.
     assert "placement" not in rec
     assert not (runs / "refusals").exists()
 
@@ -471,8 +431,6 @@ def test_spawn_daemon_proceeds_when_the_choice_cannot_be_composed(tmp_path, monk
             "job", ["job"], manifest(tmp_path), venue="colab")
     # The fallback, as named on the code's face: the
     # pre-claim never invents a refusal, so the fire
-    # proceeds to the child untouched — its own
-    # composition is the standing read.
     assert len(spawned) == 1
     rec = _store(runs).read(claimed)
     assert rec["state"] == "claiming"
@@ -484,8 +442,6 @@ def test_spawn_daemon_proceeds_when_no_session_is_eligible(tmp_path, monkeypatch
     claims = load_claims(runs)
     # A load face with no eligible session: the one
     # standing face verdicts STALE, and no other
-    # evidence stands. The machinery's choice composes
-    # and chooses nothing.
     var = tmp_path / "var"
     var.mkdir()
     (var / f"liveness-{STALE_TARGET}.json").write_text(json.dumps(
@@ -499,8 +455,6 @@ def test_spawn_daemon_proceeds_when_no_session_is_eligible(tmp_path, monkeypatch
             "job", ["job"], manifest(tmp_path), venue="colab")
     # A choice of nothing is not a verdict on a
     # session: the fire proceeds unpinned, the child's
-    # standing form — no refusal is composed and no
-    # store face is written.
     assert len(spawned) == 1
     rec = _store(runs).read(claimed)
     assert rec["state"] == "claiming"
@@ -515,9 +469,6 @@ def test_spawn_daemon_composes_no_choice_off_the_colab_kind(tmp_path, monkeypatc
     patcher_choice, calls = counting_choice(placement)
     # A local fire's unnamed face runs no leg in its
     # child (its birth reads fire_face's no-leg-ran
-    # face), so the parent composes no choice for it:
-    # pricing the Colab choice here would refuse or
-    # admit a fire on a session its child never binds.
     patcher, spawned = fake_child(claims)
     with patcher_choice, patcher:
         claimed, _log_path = claims.spawn_daemon(
@@ -537,9 +488,6 @@ def test_spawn_daemon_reads_no_pin_past_the_job_args_break(tmp_path, monkeypatch
     with patcher:
         # A --session token in the job's own argv (after
         # --) is not the runner's pin: the child reads
-        # none there, so the parent composes none — the
-        # STALE face standing for that name does not
-        # refuse this unnamed fire.
         claimed, _log_path = claims.spawn_daemon(
             "job", ["job", "--", "--session", STALE_TARGET], manifest(tmp_path))
     assert len(spawned) == 1

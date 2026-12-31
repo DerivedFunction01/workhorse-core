@@ -1,17 +1,6 @@
 """bin/venue-run's auth guard, exercised end to end.
-
 The failure class: a failed token refresh drops the Colab CLI into
 its interactive login flow mid-automation; the flow overwrites the
-stored token with a stub and prints its prompt where callers expect
-data, and a live lease's record is deleted under the junk reading.
-The guard in bin/venue-run's colab() is the cure: never invoke the
-CLI on an invalid token, snapshot + atomically restore around every
-call, and turn any prompt-carrying result into an auth-required
-refusal.
-
-The fake CLI here is an executable on PATH, NOT $COLAB_BIN — the
-guard is deliberately inert under COLAB_BIN so the fake-CLI suites
-keep their old behaviour.
 """
 
 import json
@@ -135,8 +124,7 @@ def test_timed_out_flow_still_restores_token(tmp_path):
 def test_binding_truncated_by_call_is_restored(tmp_path):
     """The CLI rewrites sessions.json non-atomically;
     a write denied after the truncate left 0 bytes and every
-    recorded session read absent. The funnel restores its
-    snapshot whenever a call leaves the binding unparseable."""
+    """
     env, driver, _token, _marker, _log = setup_env(tmp_path, "bind-truncate", VALID_TOKEN, BINDING)
     out = run_driver(env, driver)
     assert out["rc"] == 0
@@ -155,7 +143,7 @@ def test_binding_deleted_by_call_is_restored(tmp_path):
 def test_binding_rewritten_valid_is_the_clis_own_view(tmp_path):
     """A rewrite that still parses is the CLI's validated view
     (it drops entries it rejects): the guard never overrides it
-    for a session no live lease record backs (none seeded here)."""
+    """
     env, driver, _token, _marker, _log = setup_env(tmp_path, "bind-rewrite", VALID_TOKEN, BINDING)
     out = run_driver(env, driver)
     assert out["rc"] == 0
@@ -166,9 +154,7 @@ def test_binding_rewritten_valid_is_the_clis_own_view(tmp_path):
 def test_pruned_entry_with_live_lease_record_is_restored(tmp_path):
     """Under recovery traffic the CLI's
     rewrites dropped individual entries from a parseable binding
-    and runs orphaned mid-flight. An entry whose lease record
-    still lives is restored verbatim from the snapshot, merged
-    into the CLI's surviving view."""
+    """
     live = '{"session": "dawn-test-1", "deadline": "2999-01-01T00:00:00+00:00"}'
     env, driver, _token, _marker, _log = setup_env(tmp_path, "bind-rewrite", VALID_TOKEN, BINDING, {"dawn-test-1": live})
     out = run_driver(env, driver)

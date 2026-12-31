@@ -1,43 +1,7 @@
 """Route fault classification for forwarder targets.
-
 A dark tunnel has three different faults behind one face,
 and each carries a different act:
-
 - "credential-refused": a CONNECT was answered 407 — the
-  proxy rejects the credential itself. The cure is a fresh
-  credential (refresh_pin's stocking, once a live shell
-  offers one); no host act speaks to it.
-- "destination-closed": the tailnet route establishes to
-  at least one destination — a peer, or the target's own
-  CONNECT with its banner dark — but not to the target's
-  service. The fault is at the destination side: the
-  venue/host acts apply.
-- "proxy-tailnet-leg": no tailnet destination establishes
-  while the same credential establishes on the general
-  route (the public control). The fault is the proxy's
-  tailnet leg, which no venue-side or host-side act
-  reaches; placements hold and the leg's return is the
-  cure.
-- "unknown": nothing priced establishes or refuses —
-  no classification is claimed.
-
-classify_route prices a forwarder target's route from the
-caller's own faces: the tunnel banner, the CONNECT
-verdicts on the target's destination and any peer
-destinations, and the public control. It reads no state
-and changes none; the verdicts are the calling moment's,
-never a standing claim about the venue.
-
-The funnel leg (funnel_verdict, docs/funnel-transport.md)
-prices the target's second route: the host's Tailscale
-Funnel endpoint, a public ts.net name dialed through the
-proxy's general route and wrapped in TLS. Its verdicts
-are "established" (an SSH banner read through the funnel
-stream), "refused" (every priced credential answered
-407), "inconclusive" (nothing priced decided), and
-"unconfigured" (the target names no funnel pin, or the
-pin names no endpoint — the route does not stand for
-this target, which is a configuration fact, not a fault).
 """
 
 import base64
@@ -56,19 +20,12 @@ _env_spec.loader.exec_module(env_home)
 # The public control destination: a public host the proxy's
 # general route serves, priced when every tailnet verdict is
 # inconclusive. It judges the credential only — established
-# there proves the credential alive and the tailnet leg the
-# fault; a 407 there is the same definite death as on any
-# route; inconclusive there judges nothing.
 PUBLIC_CONTROL_DEST = ("api.github.com", 443)
 
 
 # The proxy family's general-route port: the tailnet
 # route's sibling. A candidate addressed to the tailnet
 # port is the rewritten (pin) form of a credential whose
-# general-route form rides this port — the pin stores only
-# the rewritten form, and a caller without the shell's
-# offered value (the scheduler's shells carry none) prices
-# the credential through it.
 _PROXY_GENERAL_PORT = 3128
 
 
@@ -89,11 +46,7 @@ def public_control_verdict(candidate):
     """The candidate's verdict against the public control,
     ridden on the candidate's own (general-route) port. A
     candidate addressed to the tailnet port — the pin's
-    rewritten form — is also priced on the general port:
-    established or refused on either route decides (a 407
-    is the credential's death on any route), inconclusive
-    on both judges nothing. A candidate naming no port
-    cannot be priced and reads inconclusive."""
+    """
     from . import local_venue
 
     u = urllib.parse.urlparse(candidate or "")
@@ -109,9 +62,7 @@ def _priced_credential(local_venue, target, env):
     """(route-priced credential, general-route value): the
     freshest credentialed value to price with — the
     caller's offered credential rewritten onto the
-    target's route, else the standing pin's value. The
-    general-route value is the same credential in its
-    unrewritten form, the form the public control prices."""
+    """
     offered = (env_home.mapping() if env is None else env).get("HTTPS_PROXY", "")
     dest = local_venue._fwd_dest(target)
     if offered and dest is not None:
@@ -128,7 +79,7 @@ def classify_route(target, peer_dests=(), env=None):
     """The route fault class for one forwarder target, as
     this module's header names them. A target with no
     forwarder destination classifies "unknown": the
-    classification prices forwarder routes only."""
+    """
     from . import local_venue
 
     dest = local_venue._fwd_dest(target)
@@ -164,9 +115,6 @@ def classify_route(target, peer_dests=(), env=None):
 # --- the funnel leg -------------------------------------------------
 # The funnel endpoint is instance state, never tracked
 # code: the target's untracked `funnel_pin` field names a
-# pin file of the .local-fwd pin class whose FUNNEL_HOST /
-# FUNNEL_PORT lines carry the endpoint the host side
-# published (docs/funnel-transport.md, host-side setup).
 
 
 def funnel_endpoint(target):
@@ -199,12 +147,7 @@ def _funnel_once(candidate, endpoint):
     """One priced funnel attempt with one credential:
     CONNECT to the endpoint through the proxy at the
     candidate's own port (the general route — the funnel
-    endpoint is a public destination), TLS to the
-    endpoint's name on a 200, and the SSH banner behind
-    it. "established" only on the banner; a 407 is
-    "refused"; everything else is "inconclusive" — a
-    funnel that does not answer judges the route, never
-    the host behind it."""
+    """
     from . import local_venue
 
     host, port = endpoint
@@ -254,8 +197,7 @@ def _general_form(candidate):
     """The candidate rewritten onto the general route's
     port when it carries the tailnet port (the pin's
     stored form): the funnel endpoint is a public
-    destination, which the tailnet port silently closes.
-    Any other candidate stands as written."""
+    """
     from . import local_venue
 
     u = urllib.parse.urlparse(candidate or "")
@@ -275,9 +217,7 @@ def funnel_verdict(target, env=None):
     """The funnel route's verdict for one target, as this
     module's header names them. Credentials priced: the
     caller's offered value in its general form, then the
-    standing pin's value in its general form — established
-    on either proves the route; refused stands only when
-    every priced candidate was refused."""
+    """
     from . import local_venue
 
     endpoint = funnel_endpoint(target)

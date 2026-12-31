@@ -1,11 +1,6 @@
 """R-2 refusals: the panel's actuating endpoints must
 refuse a body that names no target, exactly like their siblings —
 an empty-body POST /api/lease/stop released the standing lease
-live during the usability audit, because the handler built
-`release` with no session and the core released the standing
-lease. The stub lease CLI is the only core these tests reach
-(the ui harness boots the server against it); the assertions
-check both the 400 and that the core was never invoked.
 """
 
 import sys

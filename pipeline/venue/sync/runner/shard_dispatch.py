@@ -1,51 +1,7 @@
 """The shard set's submission form: compose one job into
 a SET of solo runs under one parent record, so a long job
 fails — and re-fires — at shard granularity.
-
 The form's trigger is the venue's fragility class, never
-job length alone (records.VENUE_FRAGILITY): a persistent
-venue — the local machines, standing hosts with no
-session deadline — never triggers it, whatever a job's
-duration, and native local work fires whole through the
-solo form, untaxed by any shard machinery. Only a
-fragile venue — a Colab-class session, priced by its
-deadline and drop behaviour — takes a set, and the count
-is the caller's declaration against that horizon: the
-leaf imposes no minimum and no preferred size.
-
-Placement: the Colab router (sync/runner/main.py) routes
-its --shards / --refire forms here with its own seams
-passed in (the envelope_dispatch pattern — this module
-imports nothing from the package), because the bin entry
-stands near the file cap and the composition is a seam
-of its own.
-
-The composition: the leaf first claims a PARENT record
-(job <job>-shardset-<ts>; the stamps records.py defines —
-shard_run_ids in index order, shard_count), then fires
-each shard as an ordinary detached solo dispatch of the
-same entry, with the VENUE_SHARD_* trio in its environment
-stamping the shard's record and the SHARD_* coordinates
-riding its launch environment. Each shard is a full solo
-run — its own lease, record, run dir, and verdict — so
-the fleet's standing machinery (poll, sweep, collector,
-restart reconciliation) works every shard unchanged, and
-shards may land on different targets as the solo form
-routes them. A shard whose fire fails to launch leaves a
-hole in the set (a null slot, its error on the parent);
-the parent is born failed in that case, and --refire is
-the cure.
-
-Re-fire (--refire <parent run id>): the failed shard
-alone re-runs. Slots whose record is missing, or terminal
-and not complete (failed / orphaned), are re-fired under
-the same parent and index; complete and still-running
-shards are never touched. The re-fired slot's run id
-replaces the old one in the parent's shard_run_ids (the
-old record stands as history), the parent returns to
-running, and its terminal-event stamp clears — the
-resumed-run precedent in records.py: a set that settles
-again announces its new terminal state afresh.
 """
 
 import json
@@ -115,7 +71,7 @@ def _new_parent(job_name, count, flags, seams):
     """Claim the parent record and return it (its run_id
     claimed atomically through the record machinery, so
     two sets submitted in the same second never share a
-    parent)."""
+    """
     run_id = f"{job_name}-shardset-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     rec = {
         "run_id": run_id,
@@ -134,9 +90,7 @@ def dispatch(job_name, flags, seams) -> int:
     """The --shards dispatch, routed from bin/venue-run's
     main with the entry's seams. Exit codes mirror the
     solo dispatch: 2 for a defective declaration, 1 for a
-    launch failure, 0 for a submitted set (submission is
-    detached by construction — the parent's --poll/--wait
-    is the reading form)."""
+    """
     fail = seams["fail"]
     if flags.get("refire") is not None:
         return refire(job_name, flags["refire"], flags, seams)
@@ -150,20 +104,6 @@ def dispatch(job_name, flags, seams) -> int:
     # Granularity is the caller's pricing, never the
     # machinery's: sharding is conditional on the venue's
     # failure horizon against the job's duration, so the
-    # leaf imposes no minimum count and no preferred size
-    # — a set of one is a declared form like any other,
-    # and a job short against a durable venue fires whole
-    # through the solo form and pays no shard tax.
-    # Admission prices the venue twice: its fragility
-    # class is the prior, and the record store's failure
-    # history for this job family on this venue is the
-    # evidence — evidence outranks the prior. A venue
-    # whose class is fragile admits; a persistent-class
-    # venue whose recent history reads fragile (repeated
-    # drops, failures, orphanings of similar work) admits
-    # on that evidence; a persistent venue with no such
-    # history refuses — its work fires whole through the
-    # solo form, untaxed, whatever the job's duration.
     history = seams["failure_history"](job_name, seams["venue_kind"])
     if (
         seams["venue_fragility"](seams["venue_kind"]) != "fragile"
@@ -180,8 +120,6 @@ def dispatch(job_name, flags, seams) -> int:
         # A job the load's dispatch-state guards refuse
         # (a diverged tracked job, an unsealed plaintext
         # job) refuses under its own name, not the
-        # missing-manifest form: the manifest stands; its
-        # directory's state is the refusal.
         if getattr(exc, "diverged", None) or getattr(exc, "unsealed", None):
             return fail(f"job {job_name}: {exc}")
         return fail(f"no job manifest at {manifest_path}")
@@ -189,7 +127,6 @@ def dispatch(job_name, flags, seams) -> int:
     # The parent carries its pricing evidence: the
     # failure-history reading the set's granularity was
     # declared against, so the price is auditable from
-    # the record, never a guess where a record existed.
     parent["pricing_history"] = history
     seams["save_record"](parent)
     run_ids = []
@@ -224,7 +161,7 @@ def refire(job_name, parent_id, flags, seams) -> int:
     """The --refire dispatch: re-fire only the parent's
     incomplete shards (missing record, or terminal and not
     complete). Complete and running shards keep their runs;
-    a set with nothing to re-fire is a stated no-op."""
+    """
     fail = seams["fail"]
     parent = seams["load_run_record"](parent_id)
     if parent is None:
@@ -283,10 +220,7 @@ def build_local_seams(p: dict) -> dict:
     """The seams the dispatch consumes on the local entry,
     built from that entry's primitives (its manifest
     loader, the record machinery, its own path for the
-    per-shard solo fires, the store's failure-history
-    reading the admission price stands on). The builder
-    lives with the leaf it serves; the entry keeps only
-    the call, bound from its own globals."""
+    """
     return {
         "fail": p["fail"],
         "jobs_dir": p["jobs_dir"],

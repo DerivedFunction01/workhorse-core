@@ -8,16 +8,6 @@ bin/venue-run and bound by the entry at load."""
 # The operator surface, declared once for the unified
 # argument parser (pipeline/platform/argv.py): help is
 # generated from this declaration, and anything outside it
-# — an unknown flag, a surplus positional, a value flag
-# with no value — is a usage refusal at exit 2, never
-# silently ignored or forwarded (BT5). The five modes are
-# one mutually exclusive mode group; --detach and --caller
-# ride the dispatch mode, --max bounds the --wait mode,
-# and --union/--check-path ride it as repeatable value
-# flags whose occurrences the parse collects in order for
-# the union validator. Declared verdict code: 3 is the
-# still-running exit the two run twins share (a --poll, or
-# a bounded --wait, that finds the run still running).
 DECL = {
     "name": "venue-run",
     "summary": "The local form of the unified venue-run entry: job dispatch to the local venue, over SSH. A bare job name dispatches; --poll/--wait/--stop attach to an existing run and never dispatch.",

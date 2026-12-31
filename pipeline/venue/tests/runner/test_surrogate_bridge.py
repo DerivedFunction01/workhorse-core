@@ -1,15 +1,6 @@
 """The surrogate bridge's contract pins: the manifest
 declaration is allowlist-bound at preflight, the proxy
 URL retargets at the bridged port with its userinfo
-riding through, port claims exclude live bridges and
-reclaim dead ones, and the local adapter's launch
-environment carries the bridge's stamps exactly when
-the record carries a surrogate block. The declaration
-names a generic key only: the staging resolves it to
-the deployment's registration in the untracked config,
-verifies the registered wire name, and stages the
-registration into the run dir — an unmapped key
-refuses before anything starts.
 """
 
 import json
@@ -40,9 +31,6 @@ def load_bridge():
 
 # The fictional broker profile the registry resolution
 # returns in these tests (broker_profile is patched to
-# it): every endpoint fact the bridge consumes — socket,
-# proxy host and port, CA bundle, socket variable — is
-# this row's data, never a constant in the bridge.
 TEST_BROKER = {
     "id": "test-broker",
     "mode": "unix-socket-proxy",
@@ -67,9 +55,6 @@ def test_surrogate_declaration_validates_against_the_allowlist():
     assert shape.manifest_shape_error({"surrogate": {"credential": "llm-provider"}}) is None
     # An unlisted credential refuses: it joins the bridge
     # by a runner change, not by declaration. A credential's
-    # registered wire name is not a declaration either —
-    # tracked manifests name the generic key, never the
-    # registered name.
     err = shape.manifest_shape_error({"surrogate": {"credential": "custom.wire-name"}})
     assert err is not None and "custom.wire-name" in err
     # The form is exactly one key.
@@ -115,7 +100,6 @@ def test_credential_registration_resolves_from_the_untracked_config(tmp_path, mo
     })
     # The registration resolves its declared broker
     # through the registry: the profile's mode and socket
-    # variable ride the registration the staging stages.
     assert bridge.credential_registration(repo, "llm-provider") == {
         "name": "custom.test-provider",
         "probe_url": "https://example.invalid/api/v1/models",
@@ -126,9 +110,6 @@ def test_credential_registration_resolves_from_the_untracked_config(tmp_path, mo
     assert bridge.registered_name(repo, "llm-provider") == "custom.test-provider"
     # Fail-closed on the broker leg: a bare-string entry
     # declares no broker, a dict entry without one names
-    # none, and an unregistered broker id resolves to
-    # nothing — no built-in profile stands behind any of
-    # them.
     assert bridge.credential_registration(repo, "bare-key") is None
     assert bridge.credential_registration(repo, "brokerless-key") is None
     assert bridge.credential_registration(repo, "ghost-broker-key") is None
@@ -140,7 +121,7 @@ def test_credential_registration_resolves_from_the_untracked_config(tmp_path, mo
 def test_stage_bridge_refuses_an_unmapped_key(tmp_path):
     """An unmapped key refuses at staging, in the same
     refusal form as every staging failure: nothing starts,
-    nothing is staged, no venue call is made."""
+    """
     bridge = load_bridge()
     staging = load_staging()
     repo = tmp_path / "venue"
@@ -168,9 +149,7 @@ def test_stage_bridge_verifies_the_registered_name_and_stages_the_registration(
 ):
     """The full staging seam: the verify drive receives
     the registered wire name (never the generic key), the
-    record's stamp names the declared key, and the
-    registration rides the uploads into the run dir for
-    the job itself."""
+    """
     bridge = load_bridge()
     staging = load_staging()
     _patch_broker(bridge, monkeypatch)
@@ -222,7 +201,6 @@ def test_stage_bridge_verifies_the_registered_name_and_stages_the_registration(
     registration = json.loads(staged[bridge.REGISTRATION_NAME])
     # The staged registration carries the broker
     # resolution — id, mode, and the socket variable the
-    # job reads its socket path through.
     assert registration == {
         "name": "custom.test-provider",
         "probe_url": "https://example.invalid/api/v1/models",
@@ -279,9 +257,7 @@ def test_stop_bridge_releases_the_claim(tmp_path):
 def test_stop_bridge_reports_liveness(tmp_path):
     """The settle learns whether the bridge outlived its
     run: a live pid reports True (and is stopped), a
-    dead one False, and a record with no bridge pid
-    None — the stamp that names a mid-run bridge death
-    on the record instead of leaving it silent."""
+    """
     import subprocess
     import time
 
@@ -308,8 +284,7 @@ def test_stop_bridge_reports_liveness(tmp_path):
 def test_start_bridge_stamps_the_bridge_log(tmp_path, monkeypatch):
     """The bridge's stderr lands in a per-run log beside
     the run's daemon log, and the log's path rides the
-    stamp: a bridge that dies mid-run names its own
-    exit reason there."""
+    """
     bridge = load_bridge()
     repo = tmp_path / "venue"
     spawned = {}
@@ -343,10 +318,7 @@ def test_start_bridge_stamps_the_bridge_log(tmp_path, monkeypatch):
 def _venue_ssh_run(home, held_ports=()):
     """The venue channel's fake for bridge starts: the
     $HOME probe (the bridge resolves its socket path from
-    the venue account's home, read venue-side) answers
-    with the test's own tmp venue home — a runtime value,
-    never a written home literal — and a bind probe
-    answers held exactly for held_ports."""
+    """
 
     class R:
         def __init__(self, rc, stdout=b""):
@@ -370,8 +342,6 @@ def test_start_bridge_skips_a_port_held_venue_side(tmp_path, monkeypatch):
     repo = tmp_path / "venue"
     # The bind test fails for the first candidate port
     # (an orphaned listener holds it venue-side) and
-    # passes for any other — the hold is a property of
-    # the port, not of the call count.
     ssh_run = _venue_ssh_run(str(tmp_path / "venue-home"), held_ports={bridge.PORT_BASE})
 
     spawned = {}
@@ -441,8 +411,7 @@ def test_start_bridge_retries_the_next_port_when_the_bind_dies(tmp_path, monkeyp
 def test_start_bridge_refuses_without_a_venue_channel(tmp_path):
     """The bridge socket path is the venue account's own
     $HOME, resolved venue-side: with no channel to resolve
-    it, the start refuses rather than constructing a home
-    path locally from the target's user name."""
+    """
     bridge = load_bridge()
     out = bridge.start_bridge(
         tmp_path / "venue", {"user": "agent"}, "run-x", 600,
@@ -455,7 +424,7 @@ def test_start_bridge_refuses_without_a_venue_channel(tmp_path):
 def test_start_bridge_socket_path_is_the_venues_home(tmp_path, monkeypatch):
     """The -R forward's socket path is built from the
     home the venue itself answered, under runs/<run_id>
-    — the run dir the dispatch created there."""
+    """
     bridge = load_bridge()
     repo = tmp_path / "venue"
     home = str(tmp_path / "venue-home")
@@ -481,8 +450,6 @@ def test_start_bridge_socket_path_is_the_venues_home(tmp_path, monkeypatch):
     joined = " ".join(spawned["argv"])
     # Both forwards name the broker profile's endpoints:
     # the socket forward targets its registered auth-daemon
-    # socket, and the TCP forward its registered egress
-    # proxy host and port.
     assert f"{home}/runs/run-x/{bridge.SOCKET_NAME}:{TEST_BROKER['socket_path_vm']}" in joined
     assert f"127.0.0.1:{out['port']}:egress-proxy.invalid:3130" in joined
     # The stamp carries the broker resolution for the
@@ -515,7 +482,7 @@ def test_start_bridge_names_the_bind_when_every_candidate_dies(tmp_path, monkeyp
 def test_start_bridge_refuses_without_a_resolved_broker(tmp_path, monkeypatch):
     """Fail-closed: with no broker argument and no
     staging resolution remembered, the start refuses —
-    there is no built-in profile to fall back to."""
+    """
     bridge = load_bridge()
     monkeypatch.setattr(bridge, "_resolved_broker", None)
     out = bridge.start_bridge(
@@ -529,9 +496,7 @@ def test_start_bridge_refuses_without_a_resolved_broker(tmp_path, monkeypatch):
 def test_start_bridge_direct_mode_starts_nothing(tmp_path, monkeypatch):
     """A direct broker declares no socket proxy: the
     start spawns no bridge, claims no port, and stamps
-    the mode alone — the job launches unbridged by the
-    registration's own declaration, and there is no
-    bridged socket for the verify drive to refuse on."""
+    """
     bridge = load_bridge()
     monkeypatch.setattr(
         bridge.subprocess, "Popen",
@@ -554,10 +519,7 @@ def test_start_bridge_direct_mode_starts_nothing(tmp_path, monkeypatch):
 def test_start_bridge_env_passthru_stamps_the_variable(tmp_path, monkeypatch):
     """An env-passthru broker starts no forwards: its
     socket rides the dispatch environment under its
-    registered variable, the stamp names that variable
-    for the adapter to pass through, and a dispatch
-    environment that does not carry the variable
-    refuses the start."""
+    """
     bridge = load_bridge()
     monkeypatch.setattr(
         bridge.subprocess, "Popen",

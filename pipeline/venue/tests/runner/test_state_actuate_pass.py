@@ -230,8 +230,6 @@ def test_match_reads_the_table_once_with_all_three_legs():
 def test_tree_walk_crosses_a_name_matched_intermediate():
     # The intermediate names the run dir (the name leg
     # matches it before the walk); its child, in another
-    # group naming nothing, is reachable only through
-    # the tree leg crossing that intermediate.
     procs = {
         1: _proc(0, 1, "/sbin/init"),
         4242: _proc(1, 4242, "bash run.sh", "/root"),

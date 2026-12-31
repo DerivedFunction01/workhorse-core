@@ -1,24 +1,6 @@
 """Per-run remote upload directories, end to end against
 the fake CLI (branch transport plan, Step 5).
-
 Two runs on ONE session whose manifests upload the SAME
-basename with DIFFERENT bytes: each run's launch must read
-its own run's bytes. Before Step 5 both uploads landed in
-the shared /content/<basename> slot and the second launch
-overwrote the first's file — sequential fires could not
-show it in the outputs (each launch read after its own
-upload), so the pins are the session's own state after
-both fires: both runs' copies coexist under runs/<run_id>/
-with their own bytes, and the shared root slot holds
-nothing. The payloads also record the path they were
-handed, pinning that the runner's args rewrite delivered
-the per-run address. Those two leaves are deterministic
-by construction: no concurrency, no timing. The third
-leaf is the lock strip's: two fires driven
-concurrently at one session, one launch window held open
-by a slowed upload, the other fire completing inside it —
-the overlap the stripped launch lock used to forbid, and
-the fake form of the parent's live multi-fire proof.
 """
 
 import hashlib
@@ -33,11 +15,7 @@ from runner_harness import FAKE, install_bare_job, run_verb, runner_env, runs_di
 def _install_data_job(env, name):
     """A bare job whose payload hashes the file its --data
     arg names and records both the arg and the hash. The
-    payload resolves the /content address against its
-    working directory when the absolute form does not
-    resolve — the fake CLI's dual-world seam, the same one
-    shell_job itself uses; on a real VM the absolute path
-    resolves directly."""
+    """
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():
@@ -80,8 +58,7 @@ def _fire(env, name):
 def _install_named_data_job(env, name, basename):
     """The data job of _install_data_job with its upload's
     basename as a parameter, so two jobs on one session can
-    carry distinct upload names (the overlap leaf below
-    slows one job's upload by name)."""
+    """
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():
@@ -150,11 +127,7 @@ def test_two_runs_same_named_upload_each_read_their_own_bytes(tmp_path):
 def test_shell_job_pair_resolves_sibling_uploads_per_run(tmp_path):
     """The shell_job form of the same pin: the manifest's
     --script names the bare contract path, shell_job runs
-    the run's own gate.sh copy, and the payload reads its
-    sibling upload through $SHELL_JOB_UPLOADS — each fire's
-    result is its own key's hash, and the run's script copy
-    is the bytes that fire uploaded (the var/ sources are
-    rewritten between fires)."""
+    """
     env = runner_env(tmp_path)
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
@@ -194,26 +167,7 @@ def test_shell_job_pair_resolves_sibling_uploads_per_run(tmp_path):
 def test_two_fires_overlap_on_one_session(tmp_path):
     """The lock strip's live-form pin (owner ruling:
     no sync blocker on the venue job path): two
-    fires at ONE session proceed concurrently — neither
-    launch waits for the other's launch window. The slow
-    fire's manifest upload is held by the channel wrapper
-    (a dead-slow channel's shape) until this leaf releases
-    it; the fast fire, started while the slow one is inside
-    that upload, must run to completion before the slow
-    fire's upload even returns. Under any per-session
-    launch lock covering the upload→launch window the fast
-    fire could not launch until the slow fire's window
-    closed, and this leaf would watch it wait. Both fires
-    then complete on the same session, each reading its own
-    run's bytes. The interleaving is a barrier, never a
-    clock: the fast fire starts on the wrapper's
-    entered stamp (by which point the slow fire's acquire
-    has recorded the session, so the fast fire's acquire
-    adopts it) and the hold ends on the release the leaf
-    writes after the fast fire returns — a fixed sleep
-    guessed at both, and under load the guess was the
-    flake (the fast fire outlasting the slow one's window
-    read as a lock that was never there)."""
+    """
     env = runner_env(tmp_path)
     root = Path(env["TEST_REPO_ROOT"])
     (root / "var").mkdir(exist_ok=True)

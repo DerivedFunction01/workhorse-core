@@ -1,96 +1,7 @@
 """Reaper self-healing on venue replacement.
-
 When a session is replaced — a lease roll, a renewal
 successor, a fresh acquisition standing up — the reaper
 setup re-establishes itself for the new identity with no
-agent in the loop. The venue-state actuation pass detects
-a session identity with no current rebind record and runs
-this leg for it in that pass (the trigger); bin/venue-
-reap-rebind is the same leg in operator form. The leg is
-idempotent, keyed by (session, generation): a re-run
-against a standing record is a no-op read. A standing
-record whose coverage is disarmed is the exception: it
-marks a failed rebind, not a completed one, so the next
-trigger re-runs the leg for that identity and the fresh
-record replaces it, naming the retry on its face — the
-re-arm path the disarm always named.
-
-The rebind, in order:
-
-1. Liveness sampling bound to the new identity: the
-   checker's derived scheduler entry is re-synced from
-   the lease record (liveness_entry.sync_for_record, the
-   records module's own seam) and the session's liveness
-   file standing is read.
-2. Run-record settle coverage bound entire: the standing
-   settle passes are enumerated against the new session —
-   the session-scoped actuator leg (its iteration is
-   state-file-driven, so no enrollment step can omit the
-   session) and the record-store passes, which are
-   session-agnostic by construction. The claimed-but-dead
-   class is named among them (the daemon-orphan and
-   launch-lost passes); the dead-resume settle cure stays
-   booked in the machinery book — this leg re-binds the
-   standing passes, it does not add one.
-3. The cured classifier's death-evidence verdicts wired
-   against the new session: the decision seam
-   (venue_actuate.reap_decisions with its corroboration
-   parameter) and the vocabulary (venue_classify
-   .DEATH_EVIDENCES) are the landed cure's, imported
-   here, never restated.
-4. The GitHub plant: its standing on the session is
-   verified on the runner's own face (launch
-   .verify_git_plant); where it does not stand, the
-   plant-github-key job is fired at the session and the
-   standing re-verified. A plant that cannot be
-   established is a failed coverage element, named in
-   the record. (Acquisition itself planting is the
-   deeper cure, named in the machinery book, not built
-   here — this leg's first-sight trigger covers fresh
-   acquisitions, so coverage is complete without it.)
-5. Suspension state re-read as evidence: for each
-   program in the reap-suspension declaration, its named
-   specimens are re-checked against fresh faces. Every
-   specimen dead or its venue state gone — the
-   suspension lapses for this session, lapsed by name in
-   the record. Any specimen carrying as binding — it
-   carries by that named specimen. An unread specimen
-   blocks a lapse: no silent carry, no silent lapse.
-
-Self-verification, before coverage is declared: against
-the new session, the canonical probe specimens classify
-through the cured seam — l14-ir (frozen projection, root
-pid alive, heartbeat advancing) must classify
-non-reapable, and the dead-tree specimen
-(root pid absent, run directory gone) must convict; the
-plant's standing is read as a coverage element of the
-same probe. A failed probe posts a DEFECT item on the
-attention surface naming the session, the failed leg,
-and the disposition, and leaves reap DISARMED for that
-session (the actuation pass reads the disarm from the
-standing rebind records and skips the session's reap) —
-never armed-and-wrong.
-
-The record per replacement stands at
-var/reap-rebind-<session>.json and is the leg's only
-routine output; the named hard failure is its only
-agent-visible one.
-
-Two homes are named plainly. The suspension declaration
-(config/reap-suspensions.json) names programs only; the
-specimen data — the probe specimens and each program's
-standing set — is program data and stands in the
-untracked config (config/reap-specimens.json, seeded
-from the tracked example beside it), loaded below as
-FALSE_REAP_PROBE / DEAD_PROBE / SPECIMENS_BY_PROGRAMME.
-A missing or malformed file is the unprovisioned state:
-the probes record their absence and the re-read carries
-on no specimens, never a crash of the pass. And the
-re-read decides per replacement session
-and records its verdict by name; the declaration itself
-remains the actuator's input until an owning act edits
-it — the leg records the lapse, it does not rewrite the
-declaration.
 """
 
 import importlib.util as _ilu
@@ -116,8 +27,6 @@ liveness_entry = lease_records.liveness_entry
 # The renewal generation a session name carries: renewal
 # mints "<base>-r<epoch>", so the suffix epoch is the
 # generation; a base name's generation is its lease's
-# birth epoch. Names are never reused, so (session,
-# generation) names one identity exactly.
 _GENERATION_SUFFIX = re.compile(r"-r(\d+)$")
 
 
@@ -141,7 +50,7 @@ def disarmed_sessions(repo: Path) -> set[str]:
     """The sessions whose standing rebind record leaves
     reap disarmed: the actuation pass's read of this
     leg's verdicts. A session re-arms only when a later
-    rebind for the same (session, generation) arms it."""
+    """
     var = foundation.var_dir(repo)
     out = set()
     for path in sorted(var.glob("reap-rebind-*.json")):
@@ -155,11 +64,6 @@ def disarmed_sessions(repo: Path) -> set[str]:
 # --- the cured classifier seam, loaded by spec ---------
 # venue_actuate's imports are package-relative (foundation,
 # venue_classify, reap_payload), so the leaves load under
-# a private package whose path is the runner tree — the
-# wedged-corroboration suite's form, in production dress.
-# Lazy and cached: importing this module loads nothing
-# heavy, and a tree without the cure fails at the leg
-# that needs it, named.
 
 _RUNNER_LEAVES = None
 
@@ -198,13 +102,6 @@ def _runner_leaves():
 # --- the probe specimens, in the classifier specimens' --
 # form (the wedged-corroboration suite's faces): a wedged
 # job over the specimen's recorded evidence, classified
-# through the cured seam against the new session. The
-# data is program data: it stands in the untracked
-# config (config/reap-specimens.json, seeded from the
-# tracked example beside it) and loads here; a missing
-# or malformed file leaves the probes unprovisioned
-# (None / empty), which the probe pass records as
-# absence rather than failing on.
 
 _SPECIMENS_PATH = _paths.REPO_RESOLVED / "config" / "reap-specimens.json"
 
@@ -225,9 +122,6 @@ SPECIMENS_BY_PROGRAMME = _SPECIMEN_DATA.get("specimens_by_programme") or {}
 # The standing settle passes the rebind enumerates, with
 # the class each one closes. The record-store passes are
 # session-agnostic by construction — they iterate the
-# whole store, so a new session's runs stand inside their
-# coverage without an enrollment step; the session-scoped
-# actuator leg is bound per session below.
 SETTLE_PASSES = [
     {
         "name": "claims.settle_daemon_orphans",
@@ -266,9 +160,7 @@ def _probe_verdicts(leaves, session_rec, specimen_rec, *, now_epoch):
     """Classify one probe specimen through the cured seam
     against the new session: a wedged job carrying the
     specimen's recorded evidence face, in the new
-    session's own form (pidless on Colab, where the state
-    files carry no process table). Returns reap_decisions'
-    three elements."""
+    """
     actuate = leaves["venue_actuate"]
     run_id = specimen_rec["run_id"]
     pidless = (session_rec or {}).get("venue") == "colab"
@@ -363,8 +255,6 @@ def _run_probe(leaves, session_rec, *, now_epoch):
 # --- the suspension re-read's evidence faces ------------
 # Fresh faces from the var files, behind one seam so the
 # gate's specimens inject fixtures: which sessions stand
-# (lease records), whether a session's liveness file
-# stands, and a session's venue-state jobs by run id.
 
 
 def _var_faces(repo: Path):
@@ -397,20 +287,7 @@ def specimen_read(specimen, *, leaves, faces):
     """One standing specimen's evidence read, in the
     canonical hand's semantics. Returns (read, basis) with
     read in {"dead", "gone", "binding", "unread"}:
-
-    - dead: the fresh sample reads its root pid absent
-      and its run directory gone (the state face's
-      tree_alive False is the sampler's own read of both).
-    - gone: the session identity it stood on no longer
-      stands — no liveness file and no lease record, a
-      successor of its lineage standing in its place, or
-      its run tree absent from its standing session's
-      fresh state.
-    - binding: its root pid alive with the tree advancing,
-      or its venue state present for the specimen.
-    - unread: the evidence cannot be taken (the record is
-      absent from the store, or its session stands but no
-      fresh state face stands to read)."""
+    """
     rec = leaves["records"].load_run_record(specimen["run_id"])
     if rec is None:
         return "unread", "the specimen's record is absent from the store"
@@ -447,7 +324,7 @@ def _suspension_reread(leaves, faces):
     """The evidence-keyed re-read of every standing
     suspension: lapse only when every specimen reads dead
     or gone; carry by the named binding specimen, or by
-    the named unread specimen blocking the lapse."""
+    """
     actuate = leaves["venue_actuate"]
     declared = sorted(actuate.load_suspended_callers())
     verdicts = []
@@ -481,19 +358,7 @@ def rebind(repo: Path, lease_rec: dict, *, trigger: str, seams: dict | None = No
     """Run the rebind for one lease record's identity and
     write its record. Idempotent: a standing record for
     the same (session, generation) is returned as a no-op
-    read (marked "noop": True on the returned copy only).
-    The one exception is a standing record whose coverage
-    is disarmed: it is not a completed rebind, so the
-    rebind re-runs for the same identity and the fresh
-    record replaces it, naming the retry on its face
-    (retry_of_disarmed: the standing record's failed leg
-    and stamp).
-    The seams dict carries the venue-touching acts the
-    caller wires — verify_git_plant(session, run_id),
-    fire_plant(session) -> run_id, wait_plant(run_id) ->
-    terminal record or None, post_defect(title, detail) —
-    so the gate's specimens drive the leg without a venue;
-    the bin entry wires the production forms."""
+    """
     seams = seams or {}
     session = lease_rec["session"]
     generation = generation_of(session, lease_rec)
@@ -509,8 +374,6 @@ def rebind(repo: Path, lease_rec: dict, *, trigger: str, seams: dict | None = No
         # A disarmed record is not a completed rebind: the
         # failure's causes may since be cured, so this
         # rebind re-runs for the same identity and the
-        # fresh record replaces the standing one, naming
-        # the retry on its face (retry_of_disarmed below).
         retry_of = standing
 
     now_dt = datetime.now(timezone.utc)
@@ -668,14 +531,7 @@ def ensure_rebound(repo: Path, *, trigger: str, seams: dict | None = None) -> li
     """The trigger's enumeration: every standing Colab
     lease record whose identity has no current rebind
     record gets its rebind in this call; identities with
-    a standing armed record are no-op reads, and a
-    standing disarmed record is retried — one re-run per
-    call, its fresh record replacing the standing one.
-    Returns the fresh records only (a no-op read is not a
-    finding). Local
-    targets carry no lease-record generation and stand
-    outside this leg's trigger; the plant and the demand
-    path are Colab faces."""
+    """
     fresh = []
     for rec in lease_records.all_records(repo):
         if not isinstance(rec.get("session"), str):

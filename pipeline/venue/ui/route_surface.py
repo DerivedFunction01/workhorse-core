@@ -2,17 +2,6 @@
 ui/server.py mounts, extracted ahead of
 server.py's file-size cap on the state_surface
 precedent.
-
-Behaviour-preserving by construction: the handlers are
-server.py's own, moved whole. Their dependencies arrive
-as one env namespace of callables the server supplies,
-and every dependency resolves AT CALL TIME through it —
-run_core, the outbox, and the state-read cache are the
-server module's globals, so the test suites'
-monkeypatched run_core (and a reset OUTBOX / STATE_READS)
-is exactly what a dispatched request calls, as before
-the extraction. The route table, the reply shapes, and
-the outbox event vocabulary are unchanged.
 """
 
 import json
@@ -45,9 +34,7 @@ def register_routes(r, env) -> None:
     """Register the panel's route table on the serving
     core's router. `env` carries the server's call-time
     dependencies: run_core, outbox() and state_reads()
-    (the server's current globals), drain_reaper_events,
-    repo_config, stackdump_last_at, ui_sh, static_dir,
-    and the serving module itself."""
+    """
 
     def reply(status, payload):
         return status, payload
@@ -122,7 +109,7 @@ def register_routes(r, env) -> None:
         """Ask ui.sh to restart this server (the panel's degraded-state
         recovery). The restart is spawned detached — it stops this very
         process — and the answer goes out immediately; ui.sh's restart
-        pauses briefly so this response lands before the stop does."""
+        """
         try:
             subprocess.Popen(
                 [env.ui_sh(), "restart"],
@@ -161,10 +148,6 @@ def register_routes(r, env) -> None:
         # Panel-started leases carry the panel's requester tag, so a
         # lease record shows who started it (envelope attribution),
         # and its caller claim — the machinery caller "panel", which
-        # is also the creation authority the gate's bypass rides.
-        # Start is a creation, never a ride (--create): clicking
-        # start mints a parallel lease; using the current lease at
-        # the shape is the extend endpoint's job.
         args += ["--via", "panel", "--caller", "panel"]
         rc, result, err = env.run_core(*args)
         if result is None:
@@ -178,12 +161,7 @@ def register_routes(r, env) -> None:
         """One-tap release of an unattributed session from the access
         list: the core's release-session verb (a record-backed
         session is refused there — it releases per session). The
-        body names the session — or, for a nameless census row,
-        the endpoint (the core's --endpoint form, the adopt
-        endpoint's discipline beside it). The outcome is appended
-        to the outbox under a server-side kind the notify hook
-        counts like any lease event; the UI log's kind vocabulary
-        is untouched."""
+        """
         data = body(request)
         session = data.get("session")
         endpoint = data.get("endpoint")
@@ -246,16 +224,7 @@ def register_routes(r, env) -> None:
         """Adopt one orphaned session from the census: the core
         adopt verb with the panel caller. The body names the
         session — or, for a nameless census row, the endpoint
-        (the core's --endpoint form: a fresh name is minted and
-        bound, and the record restores under it) — and
-        optionally plants a deadline (an ISO
-        timestamp, or a positive hours count — with neither, the
-        derived evidence plants itself) and a shape for a
-        class-ambiguous orphan. A core refusal is a 409 with the
-        verdict (the access-release mapping); an unreachable
-        core is a 502. The outcome is appended to the outbox
-        under server-side kinds, as the other one-tap actions
-        do; the UI log vocabulary is untouched."""
+        """
         data = body(request)
         session = data.get("session")
         endpoint = data.get("endpoint")
@@ -302,8 +271,6 @@ def register_routes(r, env) -> None:
             # An endpoint-keyed adoption mints the session's
             # name in the core; the event's subject is that
             # minted name (the result's own stamps), never
-            # the request's endpoint token — the resolved
-            # views title-case the subject as a display name.
             minted = (result.get("adopted_nameless") or {}).get("session") \
                 or (result.get("record") or {}).get("session")
             env.outbox().append("lease-adopted", {"session": minted or subject, "result": result})
@@ -315,10 +282,7 @@ def register_routes(r, env) -> None:
         """Shorten one lease from the panel: the core shorten
         verb with the panel caller. The body names the session
         and exactly one target — an ISO deadline or a positive
-        hours count to pull in by. The outcome mapping mirrors
-        the adopt endpoint beside it: 200 shortened, 409 core
-        refusal, 502 core unreachable, with exactly one outbox
-        event per call (lease-shortened / lease-shorten-failed)."""
+        """
         data = body(request)
         session = data.get("session")
         if not session or not isinstance(session, str):
@@ -400,7 +364,6 @@ def register_routes(r, env) -> None:
         # Ungrant actuates on no target field, so an empty body
         # would end the standing grant on a bare POST (the R-2
         # class): the call must carry an explicit
-        # confirmation, as the panel's confirm dialog sends.
         if body(request).get("confirm") is not True:
             return reply(400, {"error": "confirm is required"})
         rc, result, err = env.run_core("ungrant")
@@ -414,13 +377,12 @@ def register_routes(r, env) -> None:
         """Update the budget caps (the operator's throttle, editable
         from the panel): the core validates and persists them to
         config/lease.json. Only the caps present in the body change;
-        a null clears its cap (no cap)."""
+        """
         data = body(request)
         args = ["budget-caps"]
         # Addressing (venue rework): an optional venue/account
         # pair targets one adapter's one account; absent, the
         # core's default target (this venue's primary account)
-        # is addressed, exactly as before accounts existed.
         for field in ("venue", "account"):
             if field in data:
                 if not isinstance(data[field], str) or not data[field]:

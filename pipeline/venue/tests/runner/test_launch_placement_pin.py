@@ -33,8 +33,7 @@ from module_loader import load_module  # noqa: E402
 class StubLease:
     """The lease seams acquire_session consults: acquire
     (scripted results, calls recorded), the pin's record
-    resolution, the tri-state session read, and the absence
-    stamp."""
+    """
 
     def __init__(self):
         self.acquire_calls = []
@@ -84,11 +83,7 @@ ADOPTED = {"action": "adopted", "record": {"session": "live-peer"}}
 def test_resume_pin_is_the_launch_session():
     """Specimen (a): the record carries all three session
     fields with distinct values — launch_session is the
-    session the launch bound, session_pin an earlier
-    invocation's request, session a later resume's
-    re-stamped binding. The derived pin is launch_session:
-    the resume acquires against S, never the shape's shared
-    session and never either stale field."""
+    """
     replace = load_replace(StubLease())
     rec = {"run_id": "run-1", "launch_session": "bound-at-launch", "session_pin": "requested-earlier", "session": "restamped-later"}
     assert replace.record_pin(rec) == "bound-at-launch"
@@ -97,10 +92,7 @@ def test_resume_pin_is_the_launch_session():
 def test_launch_session_alone_still_pins():
     """Specimen (a), the adoption face: a record carrying
     launch_session and neither fallback field still derives
-    its pin — the derivation never comes back empty for a
-    launched run, so the resume's acquire is pinned to the
-    launch's session instead of running unpinned and
-    adopting the shape's shared session."""
+    """
     replace = load_replace(StubLease())
     assert replace.record_pin({"run_id": "run-1", "launch_session": "bound-at-launch"}) == "bound-at-launch"
 
@@ -108,11 +100,7 @@ def test_launch_session_alone_still_pins():
 def test_launch_session_pin_replaces_on_proven_absence():
     """Specimen (a), composed with re-placement: the resume
     derives its pin from launch_session, the bound session
-    is proven gone (no lease record for the name or its
-    lineage), and the re-placement fires — the guard
-    recognizes a launch_session-derived pin as the record's
-    own binding, journals the move from it, and the retry
-    acquires unpinned against the pool."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(REFUSAL), dict(ADOPTED)]
     replace = load_replace(lease)
@@ -128,9 +116,7 @@ def test_launch_session_pin_replaces_on_proven_absence():
 def test_caller_named_pin_is_never_replaced_with_launch_session_present():
     """The guard's other face, with launch_session on the
     record: a pin the caller names on this invocation that
-    matches none of the record's session fields is an
-    instruction — its pin-unavailable refusal stands after
-    exactly one acquire, even with absence provable."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(REFUSAL)]
     replace = load_replace(lease)
@@ -144,10 +130,7 @@ def test_caller_named_pin_is_never_replaced_with_launch_session_present():
 def test_fresh_launch_derives_no_pin():
     """Specimen (b): a fresh launch's record — the dict the
     launch path builds, and the daemonize parent's claim
-    record — carries no session field of any kind at
-    derivation time, so the derivation contributes no pin
-    and the launch's unpinned acquire proceeds exactly as
-    before the cure."""
+    """
     replace = load_replace(StubLease())
     fresh = {"run_id": "job-20261124T130000Z", "job": "job", "shape": "shape-a", "state": "starting", "started_at": "2026-11-24T13:00:00+00:00", "resumed": False}
     claim = {"run_id": "job-20261124T130000Z", "job": "job", "shape": None, "state": "claiming", "started_at": "2026-11-24T13:00:00+00:00", "resumed": False, "claim_by": "daemonize-parent"}
@@ -159,8 +142,7 @@ def test_fresh_launch_derives_no_pin():
 def test_unpinned_acquire_is_untouched():
     """Specimen (b), the acquire itself: with no pin and no
     resume, acquire_session returns the lease's result
-    as-is after exactly one unpinned acquire — the fresh
-    launch's behaviour is byte-for-byte the current one."""
+    """
     lease = StubLease()
     lease.acquire_results = [dict(ADOPTED)]
     replace = load_replace(lease)
@@ -172,11 +154,7 @@ def test_unpinned_acquire_is_untouched():
 def test_pre_cure_record_falls_back_to_the_prior_resolution():
     """Specimen (c): a record with no launch_session — a
     pre-cure record, or a run that never launched — falls
-    back to the resolution that predates the launch_session
-    authority, in its own order: session_pin (the recorded
-    request) first, then session (the recorded binding).
-    The fallback is the named behaviour, not an accident of
-    the new derivation."""
+    """
     replace = load_replace(StubLease())
     assert replace.record_pin({"run_id": "run-1", "session_pin": "recorded-request", "session": "recorded-binding"}) == "recorded-request"
     assert replace.record_pin({"run_id": "run-1", "session": "recorded-binding"}) == "recorded-binding"

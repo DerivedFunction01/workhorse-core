@@ -2,15 +2,7 @@
 """Listener census probe: runs in-session, prints one JSON
 object naming every listening TCP socket's port, owning pid,
 cwd, start time, and command name.
-
 The census exists because a leaked server (a gate's dev serve
-whose job ended, parented to init, cwd deleted) is invisible
-to every run record — it outlives the run that started it and
-holds its port against the next tenant. Reading /proc only,
-stdlib only; the proc root is overridable via
-LISTENER_CENSUS_PROC for fixture tests. A process that
-vanishes mid-scan is skipped, never fatal: the census is a
-snapshot, not a transaction.
 """
 
 import json

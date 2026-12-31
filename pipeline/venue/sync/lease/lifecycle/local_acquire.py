@@ -1,11 +1,8 @@
 """Local lease acquisition: register (or adopt) a lease on
 one local target, with unpinned failover across the fleet.
-
 Split from local_venue along the acquisition seam;
 local_venue re-exports acquire_local. The transport and
-identity probes stay in local_venue and are reached lazily
-at call time, so neither module's import order carries
-the other."""
+"""
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -33,8 +30,7 @@ def _acquire_on_target(repo: Path, shape: dict, shape_id: str, target_id: str | 
     """Adopt the standing registration on one target's
     session, or register a fresh lease there. An adoption
     is verified against its target's transport first and
-    refused (refused-transport) when the transport does
-    not answer."""
+    """
     session = (target or {}).get("session") or shape.get("session") or default_session(repo)
     existing = records.load_record(repo, session)
     if existing and (existing.get("venue") or foundation.VENUE) == VENUE:
@@ -43,14 +39,6 @@ def _acquire_on_target(repo: Path, shape: dict, shape_id: str, target_id: str | 
                 # The bind-probe analog (census 5.3): an
                 # adoption is verified against its target's
                 # transport before it is taken — the local
-                # channel's liveness proof is
-                # ensure_transport, and an adoption over a
-                # transport that does not answer is refused
-                # with the failure named, never taken blind.
-                # No target resolves → nothing to verify
-                # against: the venue registers unverified
-                # (this module's standing rule), and the
-                # adoption proceeds as it always has.
                 adopt_target = target
                 if isinstance(existing.get("target"), str) and existing["target"]:
                     adopt_target = venue_target(repo, existing["target"]) or target
@@ -60,11 +48,6 @@ def _acquire_on_target(repo: Path, shape: dict, shape_id: str, target_id: str | 
                 # The identity check (census 5.7): the
                 # adopted record's baseline is re-read
                 # against its target over the transport just
-                # verified; a baseline birth or a confirmed
-                # replacement re-stamps the record (a
-                # replacement also stamps identity_drift),
-                # an unchanged or unreadable reading leaves
-                # it exactly as it stands.
                 identity_verdict = "unreadable"
                 if adopt_target is not None:
                     current = _local_venue().probe_identity(repo, adopt_target, now_dt=now)
@@ -94,9 +77,6 @@ def _acquire_on_target(repo: Path, shape: dict, shape_id: str, target_id: str | 
     # The identity capture (census 5.7): the target's boot
     # identity baselines into the record at its first
     # acquire (local_identity.capture); an unreadable probe
-    # stamps nothing and the next acquire retries. With no
-    # target there is nothing to read — the venue registers
-    # unverified, this module's standing rule.
     identity_verdict = "unreadable"
     if target is not None:
         current = _local_venue().probe_identity(repo, target, now_dt=now)
@@ -110,10 +90,7 @@ def _failover_attempt(repo: Path, shape: dict, shape_id: str, cand_id: str, cand
     """One failover candidate: adopt its standing
     registration under the same transport verification, or
     — with no live registration standing — register there
-    only over a transport that answers. None when the
-    candidate does not validate; a refused-transport dict
-    when its standing adoption was refused (the caller
-    moves on either way)."""
+    """
     session = (cand or {}).get("session") or shape.get("session") or default_session(repo)
     existing = records.load_record(repo, session)
     live = False
@@ -133,38 +110,7 @@ def acquire_local(repo: Path, shape_id: str, caller: str | None = None, hours: f
     """Register (or adopt) a lease on the local venue for one
     caller and shape. Mirrors the home acquire's result shape:
     {"action": "created"|"adopted", "record"} on success, a
-    refusal dict otherwise.
-
-    A target pin (target_id — the dispatch's --target) is a
-    preference, not a lock: an unknown pin refuses
-    pin-unavailable here, as at the dispatch's own pre-birth
-    check, never silently substituted; a known pin whose
-    target refuses on transport fails over exactly as an
-    unpinned acquire does, the result carrying the pin's
-    face (pin_outcome). Only a binding pin holds.
-
-    An acquire whose bound target's standing registration
-    is refused on transport fails over in the same call:
-    the remaining configured targets are priced in config
-    order and the first that validates — its standing
-    registration adopts, or it registers over an answering
-    transport — takes the lease. The refusal stands only
-    when no configured target validates.
-
-    Both outcomes journal the caller's claim
-    (core.callers.append_caller_claim, the Colab
-    journal's own line: seam "acquire" on a registration,
-    "adopt" on an adoption), so a local acquire leaves the
-    same attribution evidence a Colab one does (census
-    5.9).
-
-    Both outcomes also carry the target's identity verdict
-    (census 5.7, local_identity): a registration captures
-    the baseline into the record, an adoption re-checks it
-    — the result's "identity" key is identity.py's
-    vocabulary ("captured" on a registration; "baselined" /
-    "ok" / "replaced" / "unknown" / "unreadable" on an
-    adoption)."""
+    """
     try:
         shapes = catalog.catalog_shapes(repo, venue=VENUE)
     except ValueError:

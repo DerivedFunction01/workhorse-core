@@ -3,12 +3,7 @@
 tail (execute.py holds the window through the detached
 return). Polls the confirmation reader on the job's
 cadence until a completion signal, the absence-grace
-launch-lost verdict, or the exited-early verdict closes
-the run; then finalize — with the bounded collection
-hold when only the output transfer failed — the
-consumption stamp on the delivery, the settle-time
-branch retirement, and the result print. Returns the
-exit code execute() returns."""
+"""
 
 import json
 import sys
@@ -34,9 +29,6 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
     # A checkpoint poll that outlives its subprocess timeout
     # is a failed poll, not a dead poller (an
     # uncaught TimeoutExpired killed the poller mid-run and
-    # stranded the record at polling while the payload
-    # completed). The timeout is env-tunable for the same
-    # reason the cadence is a manifest value: tests shrink it.
     poll_timeout = int(env.get("VENUE_RUN_POLL_TIMEOUT_S", "300"))
     state = {}
     while time.time() < deadline:
@@ -44,8 +36,6 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
         # A failed poll — subprocess timeout or unreadable
         # answer — is counted, not fatal (an
         # uncaught TimeoutExpired killed the poller and
-        # stranded the record at polling while the payload
-        # completed); E11 bounds the count and classifies it.
         state, poll_error = read_reader(session, reader, poll_timeout)
         if state is None:
             if register_poll_failure(rec, session, poll_error, collector=rec.get("caller")) == "failed":
@@ -71,14 +61,12 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
         # The checkpoint exit_code leg mirrors --poll's: a
         # payload whose checkpoint is its last act while its
         # process lingers has already decided its outcome,
-        # and finalize reads that code as authoritative.
         if any("complete" in ln for ln in log) or (job.get("units") and done_units >= job["units"]) or state.get("exit_stamp") is not None or (state.get("checkpoint") or {}).get("exit_code") is not None:
             break
         if not state.get("job_pids") and not state.get("job_log_tail") and state.get("exit_stamp") is None and not state.get("checkpoint") and _launch_age_s(rec) > _absence_grace_s():
             # Total absence past the grace bound: no process,
             # no log, no checkpoint, no stamp — the launch
             # never landed (the confirmation read's one pass
-            # can race a slow kernel; a grace of polls cannot).
             mark_terminal(rec, "failed", launch_lost=True, error=f"no job footprint on {session} {_absence_grace_s()}s after launch: the launch never landed; relaunch with --resume {run_id} to retry")
             stamp_consumption(
                 rec,
@@ -92,13 +80,6 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
             # The launched process is gone and its launcher log
             # is all that exists: the job died before producing
             # a checkpoint — shell_job refusing a never-uploaded
-            # --script file is the proven case (its
-            # one-line refusal sat in this log while the poller
-            # polled an empty out dir through two timeouts,
-            # ~40 min of apparent progress). A completed job
-            # always trips the completion check above in the
-            # same poll, so reaching here means death, not
-            # completion: fail with the log tail in hand.
             tail = "\n".join(state["job_log_tail"])
             mark_terminal(rec, "failed", error=(f"job exited before completing; remote log tail: {tail}")[-500:])
             stamp_consumption(
@@ -116,12 +97,6 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
         # The payload is done; only the output transfer
         # failed. The finally below tears the session down
         # when this call returns, so the retries live here,
-        # on the poll cadence inside a bounded hold: each
-        # pass re-reads the session and finalize retries
-        # the pull. On expiry one last finalize closes
-        # without the hold and names the collection failure
-        # on the record — closing is honest there because
-        # the teardown ends collection either way.
         hold_deadline = time.time() + int(env.get("VENUE_RUN_COLLECTION_HOLD_S", "900"))
         while result.get("state") == "collecting" and time.time() < hold_deadline:
             time.sleep(cadence)
@@ -136,7 +111,6 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
         # finalize_run terminalized the record and its
         # result returns to the launching caller here —
         # the delivery is the consumption, payload
-        # exit 1 included.
         stamp_consumption(
             rec,
             f"closed by venue-runner: {result.get('state') or rec.get('state')} verdict "
@@ -146,9 +120,6 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
         # The settle-time retirement (the transport
         # cure): a branch-route run consumed at this
         # delivery retires its branch in the same act
-        # when no unconsumed run stands on it. Best-
-        # effort around the delivery — a failure is a
-        # finding on the result, never a broken close.
         try:
             from .results_lifecycle import retire_branch_at_settle
 

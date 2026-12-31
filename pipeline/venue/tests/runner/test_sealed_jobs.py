@@ -1,33 +1,6 @@
 """Sealed venue job scripts.
-
 The construction's pins: a sealed blob round-trips its
 plaintext exactly (empty, small, and multi-block), a
-tampered ciphertext or tag refuses to open, a wrong
-key refuses to open, and a non-blob refuses to open.
-
-The register's enforcement pin — the venue gate leg
-the build stands on: for every job in the register
-(the untracked var store's sealed-register.json, read
-where it lives; a tree with no register seals nothing
-and the pin is vacuous there), no registered
-plaintext stands in the tree, and every registered
-blob exists in sealed form (magic present, no script
-content markers). Planting a registered plaintext in
-the tree turns this test red; removing it restores
-green.
-
-The population pin extends the same standing to the
-whole job population (the owner's non-readable call
-over the venue script population): an untracked script
-file under either adapter's jobs/ tree must not stand
-in readable plaintext form — a local job's scripts
-seal (the plaintext leaves the tree), a colab job's
-payload scripts carry no read permission. Tracked
-files are the repo's own source form and stand
-outside the population; in a fresh clone every file
-present is tracked, the population is empty, and the
-pin is vacuous there — the serve tree, where the
-population lives, is where it bites.
 """
 
 import os

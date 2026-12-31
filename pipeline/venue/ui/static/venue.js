@@ -1,13 +1,7 @@
 "use strict";
 /* Venue identity for the panel: the display labels for the
  * served venue set and the budget section's other-venue rows.
- * The core serves one budget entry per (venue, account); the
- * home snapshot in app.js covers the home venue's primary
- * account, and every other entry renders here as a named row —
- * a budget-less venue with no figures at all, a foreign
- * account with its caps only (its balance is dialed on its own
- * venue, not from here). Loads after app.js and uses its
- * helpers (esc, capText) and the merged state S. */
+ * The core serves one budget entry per (venue, account); the */
 
 const VENUE_LABELS = { colab: "Colab", local: "Local" };
 

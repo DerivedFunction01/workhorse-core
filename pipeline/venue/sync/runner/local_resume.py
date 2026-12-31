@@ -3,92 +3,6 @@
 re-drive form; census 1.4): the verdict half of a local
 resume, decided before any launch work, under the claims
 discipline the Colab form's resume path (dispatch.py)
-already stands on.
-
-The preparation returns one of three decisions:
-
-- {"action": "exit", "code"} — the resume is fully
-  decided here: an attach to a live execution (claims'
-  attach verdict, printed in the Colab form's shape), a
-  refusal (an option-like id, a foreign-venue or
-  foreign-job record, a completed run, a venue state
-  that could not be read), a finalize of a run that
-  finished on the venue while its record stood
-  unconfirmed, or a held record's re-hold (below).
-- {"action": "proceed", "record", "held_child"} — the
-  record, stamped for its re-drive (the takeover /
-  resumed stamps below), or None when no record stands
-  under the id: the entry then births a fresh record
-  under the resume id, the Colab form's torn-or-absent-
-  prior case, its birth a plain save under the named id.
-  held_child names a held record's admission by the
-  driver's daemon-child fire, for the entry's
-  exit-session naming at the bind.
-- {"action": "terminal", "record", "error"} — a held
-  record's terminal bound (below): the composition has
-  closed the hold at its bound, and the entry serves
-  the close in the birth leaf's pre-launch failure form.
-
-A held record's resume is decided by the held
-composition (held.resume_outcome, held-state plan
-step 6) before every verdict below the attach: the
-fire-time re-read of the hold's own surface governs —
-a saturating reading re-holds (an exit decision, the
-reheld face printed), the terminal directive on the
-daemon child's env seam closes at the bound (a
-terminal decision), and a clearing reading proceeds
-exit-stamped (admission for the driver's fire, resume
-for a caller's own) into the re-drive stamps. The
-driver's admission fire reaches this leaf routed by
-the manifest's kind, as a replacement's fire does: the
-daemonize-resume parent verified the held record and
-spawned the child, and the child's own routing hands
-the invocation here.
-
-The verdict order, mirroring dispatch.py's resume block
-over claims' helpers:
-
-- claims.attach_verdict decides the live boundary: an
-  outstanding claim or a confirmed launch ATTACHES (the
-  resume reports the live state and never relaunches);
-  only a decidable-lost claim proceeds, stamped as a
-  takeover through claims.stamp_takeover.
-- A completed run refuses: a resume re-drives an
-  unfinished run, and a completed run's outputs stand —
-  there is nothing to resume. (A failed run is the
-  re-drive case proper: every launch-lost settle names
-  this verb as its retry.)
-- A non-terminal record whose launch was never
-  confirmed is the ambiguous case — the launch may have
-  landed without the record learning. One footprint
-  pass (the adapter's confirm_launch, the stale-running
-  rescue's own test) decides before any re-drive: a
-  footprint whose root pid still lives on the venue is
-  the missed confirmation itself (the record is stamped
-  confirmed and the resume attaches); an exit footprint
-  finalizes the record from the container's own reading;
-  a readable absence, or a footprint whose job is gone,
-  proceeds to the re-drive (which clears the prior
-  launch's artifacts first); an unreadable pass refuses
-  — a resume never re-drives blind.
-
-The re-drive stamps, dispatch.py's own: a decidable-lost
-claim takes stamp_takeover; so does a failed launch-lost
-record still carrying its dead daemon driver stamp (the
-daemon-orphan specimen — the resume takes over the dead
-claim's run); any other carried driver stamp re-stamps
-to the resuming process; the terminal-event stamps pop
-(a resurrected run announces its new terminal state
-afresh); a record that already launched keeps its
-launched state across the resume, a record that never
-launched re-stamps "starting"; resumed / resumed_at
-always land. The entry's shared tail then re-drives the
-launch against the record's existing run dir.
-
-Loaded by path from bin/venue-run (the entry's
-_load_runner_leaf form, like local_attach): everything
-it needs arrives in the seams dict, bound from the entry
-module's globals at call time.
 """
 
 import json
@@ -99,7 +13,7 @@ def _remote_pid_alive(seams, target, pid):
     """Whether pid lives on the venue, read over the
     entry's ssh binding: True / False from the probe's own
     answer, None when the read itself could not be carried
-    out — an unreadable pass is never a verdict."""
+    """
     try:
         r = seams["ssh"](
             target,
@@ -121,7 +35,7 @@ def _confirm_unconfirmed(rec, seams):
     """One footprint pass over a non-terminal record whose
     launch was never confirmed. Returns an exit decision,
     or None when the re-drive proceeds (a readable absence,
-    or a footprint whose job is already gone)."""
+    """
     fail = seams["fail"]
     run_id = rec["run_id"]
     target = seams["record_target"](rec)
@@ -140,7 +54,6 @@ def _confirm_unconfirmed(rec, seams):
         # The run finished on the venue while its record
         # stood unconfirmed: finalize from the container's
         # own reading (the reconcile's form) and report the
-        # derived state, at the poll's exit codes.
         reading = seams["local_venue"].read_run_state(
             seams["repo"], rec, target=target)
         if reading.get("reading") != "exit":
@@ -163,8 +76,6 @@ def _confirm_unconfirmed(rec, seams):
                 # The launch landed and its job still runs:
                 # the record missed its confirmation, nothing
                 # more. Stamp the confirmation the launch
-                # pass would have written and attach, in
-                # the attach verdict's own shape.
                 rec["launch_confirmed_at"] = seams["now"]()
                 rec["root_pid"] = pid
                 if rec.get("state") == "starting":
@@ -216,9 +127,6 @@ def prepare_resume(job_name, run_id, seams) -> dict:
         # The held exits (held-state plan, step 6;
         # Decision 3), composed by held.resume_outcome as
         # on the Colab form: the daemon child's fire
-        # adopts the record through the composition and
-        # carries the driver's directive on the env seam;
-        # a caller's own resume carries none.
         environ = seams["environ"]
         daemon_id = environ.get("VENUE_RUN_ID") if environ.get("VENUE_RUN_DAEMON_CHILD") else None
         child = bool(daemon_id) and daemon_id == run_id
@@ -260,7 +168,6 @@ def prepare_resume(job_name, run_id, seams) -> dict:
     # A run that already launched keeps its launched state
     # across a resume; a record that never launched
     # re-stamps "starting" as before. The entry's launch
-    # re-stamps "running" when the re-drive lands.
     if rec.get("state") in ("polling", "running"):
         rec.update(resumed=True, resumed_at=seams["now"]())
     else:

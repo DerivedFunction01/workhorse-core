@@ -1,46 +1,7 @@
 """Payload-leg partition validation: the payload-check
 semantics, tracked.
-
 The venue contract's measured channel limits: single-file
 transfers over the Colab exec channel are reliable to
-~50 MB (pull.py's SINGLE_FILE_CEILING_BYTES, the same
-ceiling) and unreliable above; anything above moves as
-32 MB chunks via sync/transfer.py, reassembled and
-SHA-256-verified, resuming per part. A payload leg
-authored as one singular file over the cap is a form
-defect — priced at authoring, never discovered at launch
-as a stalled leg that kills the fire with nothing banked
-(the 15.66 GB singular bodies.jsonl behind four monolith
-conversion attempts; the conversion fires staging 12 GB
-as one launch).
-
-The dispatch path measures every declared upload leg of
-a Colab fire in its preflight family. A leg over the cap
-refuses unless the job's face carries its routing:
-
-  "payload": {"route": "transfer"}       the leg rides
-      transfer.py's chunking (the launch window's form
-      for plain uploads, declared so the pricing stands
-      on the face, not in a reader's memory);
-  "payload": {"route": "data-manifest"}  the leg is a
-      data-manifest move (sync/data_manifest.py, the
-      routing home for priced artifact routes);
-  "payload": {"partition": {"parts": N, "part_bytes": M,
-      "resume": "..."}}  the job stages its own
-      partitioned data, part_bytes at or under the cap —
-      and a directory leg's parts measure at or under
-      the cap on disk.
-
-The payload object is shared: its remaining keys are
-payload_clone's per-leg clone declarations, which this
-leg never reads — and payload_clone reserves the two
-routing keys above, so a face carrying either family
-(or both) validates under both modules.
-
-The local channel is exempt by venue kind: SSH carries
-singular files, and the refusal lives only in the Colab
-dispatch. Missing upload paths are the standing
-preflight's refusal, not this leg's.
 """
 
 import os
@@ -89,8 +50,6 @@ def _face_exemption(job, verdict):
             # A directory leg's on-disk parts are the
             # partition's proof; a file leg under a
             # partition declaration is the job's own
-            # staging contract (its wrap partitions at
-            # stage time), taken on the face.
             return True
     return False
 

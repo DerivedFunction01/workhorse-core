@@ -1,17 +1,6 @@
 """Local forwarder credential agility (tunnel transport cure).
-
 The defect class: the runtime proxy issues a fresh credential
 per shell and issued credentials die at unpredictable times, so
-a forwarder trusting one baked credential goes dark mid-service
-while its process and port stay up; and a proxy response chunk
-that coalesces the CONNECT headers with the first tunneled
-bytes (the sshd banner) corrupts the banner if the leftover is
-dropped. The specimens pin the forwarder's answers against a
-scripted fake proxy: leftover bytes reach the caller, a refused
-credential falls through to the next candidate inside the same
-connection attempt, a refreshed pin is picked up with no module
-reload, and all candidates dead closes cleanly (None), never a
-half-open socket.
 """
 
 import importlib.util
@@ -226,8 +215,7 @@ def test_state_file_all_failing_opens_a_streak(monkeypatch, tmp_path):
 def test_state_handover_preserves_the_previous_instance(monkeypatch, tmp_path):
     """An instance death reads as a started_at reset whose
     predecessor left clean outcomes: the successor's fresh
-    state carries the predecessor's final summary, so the
-    reset and its health are visible in one read."""
+    """
     mod, pin = load_fwd(monkeypatch, tmp_path, URL_A, pin_url=URL_B)
     script_proxy(monkeypatch, mod, [FakeSocket([REFUSED]), FakeSocket([OK])])
     assert mod.connect_remote() is not None
@@ -251,10 +239,6 @@ def test_state_handover_preserves_the_previous_instance(monkeypatch, tmp_path):
 
 # --- the funnel route -------------------------------------------------
 # The second route's specimens: the proxy tailnet route
-# dead on every credential, the connection still lands
-# through the funnel endpoint — CONNECTed on the general
-# route, TLS-wrapped (the wrap is the module's seam,
-# replaced here), the endpoint named in the state face.
 
 FUNNEL_PIN = "FUNNEL_HOST=funnel.invalid\nFUNNEL_PORT=10000\n"
 URL_G = "http://a:a@proxy.invalid:3128"
@@ -304,9 +288,6 @@ def test_funnel_attempt_rewrites_a_tailnet_port_candidate_to_the_general_port(
         monkeypatch, tmp_path):
     # The standing candidates carry the tailnet port
     # (the pin's form); the funnel attempt must dial the
-    # proxy's general port, not the candidate's own —
-    # the tailnet port silently closes public
-    # destinations (the dial form, funnel-transport.md).
     url_t = "http://a:a@proxy.invalid:3130"
     url_u = "http://b:b@proxy.invalid:3130"
     mod, pin = load_fwd(monkeypatch, tmp_path, url_t, pin_url=url_u,

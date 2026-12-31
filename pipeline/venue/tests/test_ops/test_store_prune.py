@@ -1,7 +1,7 @@
 """The store prune's protections (owner ruling):
 records are never candidates, work in flight keeps its
 staging, a complete transfer's parts and an old snapshot
-bundle are the first reclaim classes."""
+"""
 
 from __future__ import annotations
 
@@ -88,10 +88,6 @@ def _sandbox(tmp_path: Path) -> Path:
     (root / "results" / "xfers").mkdir(parents=True)
     # The script loads its foundation module (and the paths
     # spine it binds) from the store root it is pointed at —
-    # a real store is a full venue tree, so the sandbox
-    # carries those files or the module never loads; the
-    # foundation module's env loader climbs to the same
-    # root, so the venue env home stands there too.
     core = root / "sync" / "lease" / "core"
     core.mkdir(parents=True)
     shutil.copy(REPO / "sync" / "lease" / "core" / "foundation.py", core / "foundation.py")
@@ -106,8 +102,6 @@ def _sandbox(tmp_path: Path) -> Path:
         shutil.copy(RUNNER / f"{name}.py", runner / f"{name}.py")
     # The terminal-job class's exclusion config,
     # provisioned with no exclusions: the class runs in
-    # the sandbox by default, and the named-exclusion
-    # test writes its own list over it.
     (root / "var" / "store-prune-excluded-dirs.json").write_text("[]")
     return root
 
@@ -172,9 +166,6 @@ def test_records_and_in_flight_work_are_never_candidates(tmp_path):
 def test_terminal_payload_inside_a_day_is_kept_and_removed_dirs_are_named(tmp_path):
     # The specimen: a whole evening's gate
     # pulls swept at the two-hour grace during a low-free
-    # window, invisibly. Inside a day a terminal payload
-    # is evidence, not cold storage; past it, the pass
-    # names what it removed.
     import importlib.util
 
     root = _sandbox(tmp_path)
@@ -223,10 +214,6 @@ def test_job_payload_archives_and_staging_tarballs_past_48h(tmp_path):
 def test_staging_subdir_bundles_and_suffixed_tree_tarballs_past_48h(tmp_path):
     # The measured store gap: formations staging in a named
     # var/ subdir drop snapshot bundles beside their tree
-    # tarballs, and the tarballs often carry a suffixed name
-    # (lane01-tree-<hash>.tar.gz). Neither matched a class:
-    # class 2 globs only the var/ top level, and class 7's
-    # glob reached only the plain *-tree.tar.gz form.
     root = _sandbox(tmp_path)
     staging = root / "var" / "program-gates"
     _write(staging / "task-next-085.bundle", age_s=85 * 3600)         # staging bundle past the floor: prunable
@@ -304,7 +291,6 @@ def test_named_excluded_payload_dir_untouched_other_payload_dirs_reclaim(tmp_pat
     root = _sandbox(tmp_path)
     # The exclusion list is the store's untracked
     # config: the sandbox's copy names the fixture's
-    # shared input store.
     (root / "var" / "store-prune-excluded-dirs.json").write_text(
         json.dumps(["specimen-ci-sampleform-payload"]))
     _job_record(root, "sample-20260101T000000Z", "specimen-ci-sampleform-payload", "complete", age_s=72 * 3600)
@@ -321,8 +307,6 @@ def test_named_excluded_payload_dir_untouched_other_payload_dirs_reclaim(tmp_pat
 def test_terminal_job_class_does_not_run_without_the_exclusion_config(tmp_path):
     # The honest degradation: with the exclusion
     # config not provisioned the class cannot prove a
-    # payload dir is not a shared input store, so it
-    # does not run at all — and the report says so.
     import importlib.util
 
     root = _sandbox(tmp_path)
@@ -381,9 +365,6 @@ def _job_manifest(root: Path, job: str, manifest: dict, adapter: str = "colab") 
 def test_declared_staging_for_a_job_with_no_terminal_run_survives(tmp_path):
     # The pre-fire specimen: staging dropped for a gate
     # not yet fired carries no terminal run, so the prune
-    # cannot tell it from dead staging by age. Declared
-    # staging survives past the 48h floor in all three
-    # declaration forms.
     root = _sandbox(tmp_path)
     # The "staging_dirs" field; the job has no run
     # records at all (declared, not yet fired).
@@ -392,7 +373,6 @@ def test_declared_staging_for_a_job_with_no_terminal_run_survives(tmp_path):
     _write(root / "var" / "declared-gates" / "seed.bundle", age_s=72 * 3600)
     # An "uploads" entry under var/<dir>/ — the form
     # existing manifests already use; the job's only
-    # run is non-terminal.
     _job_manifest(root, "upload-job", {"name": "upload-job", "uploads": ["var/shared-gates/upload-job-tree.tar.gz"]})
     _job_record(root, "upload-job-20260101T000000Z", "upload-job", "running", age_s=72 * 3600)
     _write(root / "var" / "shared-gates" / "upload-job-tree.tar.gz", age_s=72 * 3600)
@@ -413,8 +393,6 @@ def test_declared_staging_for_a_job_with_no_terminal_run_survives(tmp_path):
 def test_declared_staging_prunes_once_the_latest_run_is_terminal(tmp_path):
     # The same declarations as the survival specimen,
     # but the declaring job's latest run is terminal:
-    # the declaration lapses and every form prunes
-    # under the existing 48h floor.
     root = _sandbox(tmp_path)
     _job_manifest(root, "declared-job", {
         "name": "declared-job",
@@ -468,9 +446,6 @@ def _load_module(root: Path):
 def test_no_payload_tree_is_sized_when_the_target_is_already_met(tmp_path, monkeypatch):
     # The F-15 sizing specimen: directory sizes resolve
     # at selection, so a pass whose free-space target is
-    # already met never walks a payload tree — and the
-    # same tree is a live candidate, sized exactly, once
-    # the target bites.
     root = _sandbox(tmp_path)
     _record(root, "runs", "run-cold.json", {"state": "complete", "session": "s1", "finished_at": _iso_aged(25 * 3600)})
     _write(root / "results" / "run-cold" / "out.bin", data=b"y" * 128)
@@ -489,8 +464,6 @@ def test_no_payload_tree_is_sized_when_the_target_is_already_met(tmp_path, monke
 def test_prune_log_rotates_by_size(tmp_path, monkeypatch):
     # The F-15 log specimen: past its cap the standing
     # prune log renames to a gzipped archive beside it
-    # and the live path starts fresh; below the cap the
-    # append is the standing single open.
     import gzip
 
     root = _sandbox(tmp_path)
@@ -512,7 +485,6 @@ def test_prune_log_rotates_by_size(tmp_path, monkeypatch):
 def test_undeclared_staging_keeps_the_existing_grace_rules(tmp_path):
     # A declaration elsewhere in the store changes
     # nothing for staging no live job declares: past
-    # the floor it prunes, inside the floor it is kept.
     root = _sandbox(tmp_path)
     _job_manifest(root, "unrelated-job", {"name": "unrelated-job", "staging_dirs": ["var/other-gates"]})
     _write(root / "var" / "orphan-gates" / "old-tree.tar.gz", age_s=72 * 3600)

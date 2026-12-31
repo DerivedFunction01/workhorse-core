@@ -1,28 +1,6 @@
 """The results-branch transport cure (owner commission):
 publish-time hygiene and settle-time retirement, pinned
 by leg.
-
-- the publisher relativizes text outputs before the
-  push: the venue's absolute run paths (which embed
-  the repo name the origin audit bans) land as a
-  stable placeholder, the manifest hashes the staged
-  bytes, and the payload's own files are never
-  rewritten;
-- the publisher's census backstop: when the run's
-  destination binds the denylist leg, the staged
-  outputs scan against the provisioned list standing
-  on the session before the push may land — a hit
-  refuses the push naming the file and the list,
-  never the literal, and a binding leg with no list
-  standing refuses fail-closed;
-- the settle: a payload-failed run's collection face
-  settles too — the origin verification runs on that
-  path, stamping verified (or push-failed on the
-  results stamp, the payload's error untouched);
-- the settle-time retirement: a branch whose every
-  naming record is terminal, settled, and consumed
-  retires in the settle act; an unconsumed run or the
-  plant-key branch stands untouched.
 """
 
 import json
@@ -59,10 +37,7 @@ def _env(name, value):
 def test_publisher_relativizes_text_outputs(tmp_path):
     """A log naming its own absolute paths publishes
     with the venue prefixes replaced by the stable
-    placeholder; the manifest on the branch hashes the
-    staged bytes (so settle verification still
-    verifies), and the payload's own file on the
-    session is byte-identical to what it wrote."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path, branches=("master",))
     work = tmp_path / "session"
@@ -87,9 +62,7 @@ def test_publisher_relativizes_text_outputs(tmp_path):
 def test_publisher_census_refuses_a_banned_output(tmp_path):
     """With the leg bound and a provisioned list
     standing on the session, an output carrying a
-    banned literal does not land: the verdict names
-    the file and the list, never the literal, and no
-    branch is created on origin."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path, branches=("master",))
     work = tmp_path / "session"
@@ -114,7 +87,7 @@ def test_publisher_census_refuses_a_banned_output(tmp_path):
 def test_publisher_census_fail_closed_without_a_list(tmp_path):
     """A binding leg with no provisioned list standing
     on the session refuses the push unscanned — the
-    workhorse form — rather than landing unexamined."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path, branches=("master",))
     work = tmp_path / "session"
@@ -136,16 +109,7 @@ def test_publisher_census_fail_closed_without_a_list(tmp_path):
 def test_publisher_census_reads_the_gated_tree_plant(tmp_path):
     """The branch-gate geometry (workhorse specimens
     branch-gate-goals-face-20261217T153105Z and
-    siblings): the provisioned lists stand in the
-    gated tree the payload cloned (out_dir/work/tree),
-    the env names nothing, and no plant stands at the
-    session root — the cwd-relative resolution read
-    the session root alone and every push failed
-    closed on "no provisioned list stands on the
-    session" after its checks had run. Cured: the
-    census prices the gated tree's state beside the
-    session root's — a banned output is refused
-    naming the list, and a clean output lands."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path, branches=("master",))
     work = tmp_path / "session"
@@ -182,8 +146,7 @@ def test_publisher_census_reads_the_gated_tree_plant(tmp_path):
 def test_publisher_census_unbound_leg_pushes(tmp_path):
     """Without the binding flag the census leg does not
     stand in the push's way — the leg binds by
-    destination, and a foreign destination's payload is
-    its own repo's law."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path, branches=("master",))
     work = tmp_path / "session"
@@ -196,9 +159,7 @@ def test_publisher_census_unbound_leg_pushes(tmp_path):
 def test_payload_failed_settle_stamps_the_verified_face(tmp_path):
     """A payload that exits red still gets its
     collection face settled: the origin verification
-    runs on the payload-failed path, the results stamp
-    gains verified_at + commit, and the record's error
-    stays the payload's."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path, branches=("master",))
     work = tmp_path / "session"
@@ -224,10 +185,7 @@ def test_payload_failed_settle_stamps_the_verified_face(tmp_path):
 def test_payload_failed_settle_stamps_push_failed_on_the_stamp(tmp_path):
     """When the verification refuses a payload-failed
     run's push (here the payload denylist leg, on the
-    fixture list the package provisions), the refusal
-    lands on the results stamp as push_outcome —
-    the record's error stays the payload's — and the
-    lifecycle reads the face as settled."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path, branches=("master",))
     work = tmp_path / "session"
@@ -277,7 +235,7 @@ def _settle_rec(origin: Path, run_id: str, *, consumed: bool = True, branch: str
 def test_settle_retirement_deletes_a_consumed_branch(tmp_path):
     """Every record naming the branch terminal, settled,
     and consumed: the settle act deletes the branch
-    from origin and returns the finding."""
+    """
     mods = load_pkg(tmp_path)
     lifecycle = mods["results_lifecycle"]
     origin = _bare_origin(tmp_path, branches=("master", BRANCH))
@@ -293,7 +251,7 @@ def test_settle_retirement_deletes_a_consumed_branch(tmp_path):
 def test_settle_retirement_stands_behind_an_unconsumed_run(tmp_path):
     """One unconsumed run on the branch: the act does
     not fire and the branch stands — the unconsumed
-    run's consumer may still fetch from it."""
+    """
     mods = load_pkg(tmp_path)
     lifecycle = mods["results_lifecycle"]
     origin = _bare_origin(tmp_path, branches=("master", BRANCH))
@@ -307,7 +265,7 @@ def test_settle_retirement_stands_behind_an_unconsumed_run(tmp_path):
 def test_settle_retirement_never_touches_the_plant_key_branch(tmp_path):
     """results/plant-github-key stands with its prior
     ruled reason — out of the settle act's scope even
-    when every record naming it is consumed."""
+    """
     mods = load_pkg(tmp_path)
     lifecycle = mods["results_lifecycle"]
     origin = _bare_origin(tmp_path, branches=("master", "results/plant-github-key"))
@@ -320,10 +278,7 @@ def test_settle_retirement_never_touches_the_plant_key_branch(tmp_path):
 def test_settle_retirement_on_an_already_absent_branch_retires(tmp_path):
     """The branch already gone from origin (deleted at
     settle, or by an earlier pass): the delete's
-    ref-does-not-exist answer is the act's desired end
-    state, so the finding reads retired, not
-    retire-failed — the due set drains instead of
-    re-issuing the same delete every cadence."""
+    """
     mods = load_pkg(tmp_path)
     lifecycle = mods["results_lifecycle"]
     origin = _bare_origin(tmp_path, branches=("master",))

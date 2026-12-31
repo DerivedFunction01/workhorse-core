@@ -1,17 +1,6 @@
 """The pre-dispatch validation pass (wall-clock plan,
 step 2): manifest_shape.preflight_error and the branch
 pin's resolution (manifest_shape.pin_resolution_error).
-
-The deaths this cures: fires that discovered their own
-defects minutes in — a manifest whose script field was
-absent crashed the launch window on a KeyError with the
-lease held; a declared upload missing on disk failed the
-run after the session was acquired; a branch pin naming a
-commit the source repo never held died at the session-side
-clone. These pins hold the pass to its contract: every
-verdict a dispatch can know locally settles before any
-upload, lease, or launch work, refusing named and in
-seconds — and a sound manifest passes untouched.
 """
 
 import subprocess
@@ -56,9 +45,6 @@ def test_local_script_field_verdict():
 def test_script_verdict_for_prices_the_manifests_own_form():
     # The daemonize pre-claim's specimen: a local gate
     # manifest in the standing form (no script field by
-    # design) passes the form-priced verdict and the whole
-    # preflight composition, while a Colab manifest
-    # without the field still refuses.
     steam = {"outputs": ["gate.log"], "shape": "local",
              "timeout_s": 3600, "uploads": ["var/kit-denylist/denylist.txt"],
              "venue": "local"}

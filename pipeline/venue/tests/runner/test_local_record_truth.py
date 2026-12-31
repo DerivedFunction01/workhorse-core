@@ -150,7 +150,6 @@ def _read(runs: Path, run_id: str) -> dict:
 def _local_rec(run_id: str, job: str, started_at: str, **over) -> dict:
     # detached_launch is the local dispatch's birth stamp
     # since the fan-in (the claim stamps it like the Colab
-    # detach form); the collector's candidate set keys on it.
     rec = {"run_id": run_id, "job": job, "venue": "local", "session": "local-fixture",
            "state": "running", "started_at": started_at, "last_evidence_at": started_at,
            "timeout_s": 18000, "caller": "specimen", "detached_launch": True}
@@ -161,10 +160,7 @@ def _local_rec(run_id: str, job: str, started_at: str, **over) -> dict:
 def test_u1_specimen_finalizes_from_exit_file(tmp_path):
     """specimen-u1-gate: run dir complete at 17:16Z
     with exit 0, record frozen at "running", session absent
-    from the live census — the old sweep's orphan condition.
-    The cure finalizes it complete in one pass, stamping the
-    exit code and the exit file's mtime (17:16Z), not the
-    sweep's clock."""
+    """
     runs = tmp_path / "runs"
     rid = "specimen-u1-gate-local-20261124T171326Z"
     readings = {rid: {"reading": "exit", "exit_code": 0, "finished_at": "2026-11-24T17:16:00+00:00", "output_tail": "gate ok\n"}}
@@ -183,7 +179,7 @@ def test_u1_specimen_finalizes_from_exit_file(tmp_path):
 def test_probe3_specimen_finalizes_failed_with_code(tmp_path):
     """specimen-probe3: same freeze, exit 1 in the
     run dir at 17:20Z. The cure finalizes it failed with
-    its exit code and completion time — never orphaned."""
+    """
     runs = tmp_path / "runs"
     rid = "specimen-probe3-local-20261124T171607Z"
     readings = {rid: {"reading": "exit", "exit_code": 1, "finished_at": "2026-11-24T17:20:00+00:00", "output_tail": "probe failed\n"}}
@@ -200,7 +196,7 @@ def test_probe3_specimen_finalizes_failed_with_code(tmp_path):
 def test_local_record_finalizes_while_live_list_unreadable(tmp_path):
     """The local truth is local: an unreadable Colab census
     reconciles nothing Colab-side, but a local record still
-    finalizes from its container in the same pass."""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-20261124T170000Z"
     readings = {rid: {"reading": "exit", "exit_code": 0, "finished_at": "2026-11-24T17:05:00+00:00", "output_tail": ""}}
@@ -218,8 +214,7 @@ def test_local_record_finalizes_while_live_list_unreadable(tmp_path):
 def test_running_reading_freshens_evidence_only(tmp_path):
     """A live run dir: the record stays "running", but its
     last_evidence_at advances on the real read — the stamp
-    that never advanced is what let finished records read
-    as abandoned."""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-20261124T171000Z"
     readings = {rid: {"reading": "running"}}
@@ -235,7 +230,7 @@ def test_running_reading_freshens_evidence_only(tmp_path):
 def test_absent_within_own_timeout_bound_spared(tmp_path):
     """No run dir yet (a launch still landing, a container
     mid-start): inside the record's own timeout_s the
-    absence orphans nothing."""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-20261124T173900Z"
     readings = {rid: {"reading": "absent"}}
@@ -250,14 +245,7 @@ def test_absent_within_own_timeout_bound_spared(tmp_path):
 def test_absent_past_own_timeout_bound_orphans(tmp_path):
     """No run dir and the record's own budget spent: the
     timeout settle lands — keyed to timeout_s, not the
-    Colab absence-confirm window (900 s in the stub, far
-    below this record's age either way; the bound that
-    governs is the record's 600 s). The settle is the
-    TIMEOUT_KILLED form: a run closed by its own timeout
-    produced no verdict of its own, so the record
-    terminalizes failed carrying the sweep's verdict and
-    its last progress counter, never a verdictless
-    orphan write."""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-20261124T100000Z"
     readings = {rid: {"reading": "absent"}}
@@ -277,10 +265,7 @@ def test_absent_past_own_timeout_bound_orphans(tmp_path):
 def test_unknown_reading_reconciles_nothing(tmp_path):
     """An unreadable container (SSH down, transport cold)
     is never a verdict over a record whose evidence HAS
-    advanced: a live run whose reads now fail stands
-    exactly as written, however old. (The specimen's
-    evidence advanced to 17:00 — a reader saw this run
-    alive; the unresolved read protects it.)"""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-20261124T100000Z"
     readings = {rid: {"reading": "unknown"}}
@@ -297,12 +282,7 @@ def test_unknown_reading_reconciles_nothing(tmp_path):
 def test_unknown_reading_never_evidenced_past_bound_orphans(tmp_path):
     """The never-evidenced backstop: a record no reader has
     ever seen alive (its evidence stamp still reads its
-    birth) whose own budget expired is terminal on its own
-    clocks even when its container read resolves nothing —
-    the specimen class of the gate whose evidence stream
-    died at launch and whose record read "running" ~100 min
-    past its timeout expiry. The read is not the verdict;
-    the record's own clocks are."""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-20261124T100000Z"
     readings = {rid: {"reading": "unknown"}}
@@ -320,11 +300,7 @@ def test_unknown_reading_never_evidenced_past_bound_orphans(tmp_path):
 def test_local_reconcile_backstop_on_unresolved_read(tmp_path):
     """The backstop inside the local reconcile itself (the
     fast pass covers the launched states at sweep level;
-    this is the same verdict on the reconcile path, which
-    also serves states the pass does not claim): an
-    unresolved read over a never-evidenced, past-bound
-    record settles it TIMEOUT_KILLED, with the finding
-    naming the unresolved read."""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-20261124T100000Z"
     readings = {rid: {"reading": "unknown"}}
@@ -341,12 +317,7 @@ def test_local_reconcile_backstop_on_unresolved_read(tmp_path):
 def test_never_evidenced_pass_reads_before_it_terminals(tmp_path):
     """The terminal pass closes through the container read,
     never read-free: a past-bound never-evidenced record
-    whose run completed finalizes from its exit file (the
-    consumer form — exit standing, record orphaned by the
-    read-free form), one whose read resolves nothing still
-    settles TIMEOUT_KILLED on its own clocks, the inside-bound twin stands,
-    and a Colab-venue record of the same shape stands (the
-    census discipline governs those, never this pass)."""
+    """
     runs = tmp_path / "runs"
     rid_done = "job-local-done-20261124T100000Z"
     rid_dead = "job-local-dead-20261124T100000Z"
@@ -380,11 +351,7 @@ def test_never_evidenced_pass_reads_before_it_terminals(tmp_path):
 def test_collect_pass_settles_a_completed_local_record(tmp_path):
     """The standing collector's local leg: a local record
     inside its timeout bound (the backstop spares it) but
-    collector-stale, whose run completed on its host, is
-    finalized by collect_stale_detached — the settlement
-    the consumer gates never got, their records frozen at
-    "running" while their gates stood complete. A live
-    local run in the same pass only freshens."""
+    """
     runs = tmp_path / "runs"
     rid_done = "job-local-done-20261124T100000Z"
     rid_live = "job-local-live-20261124T100000Z"
@@ -412,7 +379,7 @@ def test_collect_pass_settles_a_completed_local_record(tmp_path):
 def _collect_sweep(tmp_path, readings):
     """load_sweep plus the verbs stub the collector's
     lazy poll import needs (no Colab candidates stand in
-    these pins, so the stub is never called)."""
+    """
     runs = tmp_path / "runs"
     sweep = load_sweep(runs, tmp_path / "var", {"some-colab-session"}, readings)
     verbs = types.ModuleType("runner_local_truth_unit.verbs")
@@ -424,11 +391,7 @@ def _collect_sweep(tmp_path, readings):
 def test_collect_pass_evidences_the_rd3_form(tmp_path):
     """The rd3 specimen form: a running local record whose
     evidence stands exactly at its last collector
-    attendance (collector_at == last_evidence_at, both
-    stale) with a live container writer behind it. The
-    collector pass evidences it again — the evidence
-    advances to the pass's clock, the state does not
-    move."""
+    """
     rid = "job-local-rd3-20261124T100000Z"
     sweep, runs = _collect_sweep(tmp_path, {rid: {"reading": "running"}})
     _plant(runs, _local_rec(rid, "job", "2026-11-24T10:00:00+00:00", timeout_s=10**9,
@@ -448,10 +411,7 @@ def test_collect_pass_evidences_the_rd3_form(tmp_path):
 def test_collect_pass_evidences_the_beacon_form(tmp_path):
     """The beacon7b specimen form: no collector fields at
     all and last_evidence_at still reading its birth
-    (== started_at) — never attended by anyone. The
-    collector pass attends it for the first time: the
-    attendance stamp lands and the live reading advances
-    the evidence; the state does not move."""
+    """
     rid = "job-local-beacon-20261124T100000Z"
     sweep, runs = _collect_sweep(tmp_path, {rid: {"reading": "running"}})
     _plant(runs, _local_rec(rid, "job", "2026-11-24T10:00:00+00:00", timeout_s=10**9))
@@ -467,10 +427,7 @@ def test_collect_pass_evidences_the_beacon_form(tmp_path):
 def test_collect_pass_absent_reading_evidences_nothing(tmp_path):
     """A genuinely absent local run inside its own bound:
     the collect pass's attendance stamp lands (the pass
-    did attend), but absence is not evidence — the
-    evidence stamp does not advance and the record is
-    not orphaned inside its bound. The absence path is
-    exactly as it stood."""
+    """
     rid = "job-local-absent-20261124T100000Z"
     sweep, runs = _collect_sweep(tmp_path, {rid: {"reading": "absent"}})
     _plant(runs, _local_rec(rid, "job", "2026-11-24T10:00:00+00:00", timeout_s=10**9))
@@ -485,13 +442,7 @@ def test_collect_pass_absent_reading_evidences_nothing(tmp_path):
 def test_collect_pass_evidences_despite_a_backstop_backlog(tmp_path):
     """The landing-night starvation, pinned: a terminal
     record the consumption backstop would stamp stands
-    in the same store as a live local candidate. At a
-    zero budget the pass attends nothing AND stamps
-    nothing — the backstop is budget-bound like every
-    other phase, so a backlog can no longer burn the
-    pass ahead of the evidence loop. On a funded pass
-    both land: the running record is evidenced and the
-    backlog record takes its stamp."""
+    """
     rid = "job-local-live-20261124T100000Z"
     backlog = "aaa-backlog-20261124T090000Z"
     sweep, runs = _collect_sweep(tmp_path, {rid: {"reading": "running"}})
@@ -515,8 +466,7 @@ def test_collect_pass_evidences_despite_a_backstop_backlog(tmp_path):
 def test_never_evidenced_terminals_before_unreadable_census(tmp_path):
     """The local verdict never waits on the census: with
     the live list unreadable, a local never-evidenced
-    record past its bound still terminals in the same pass
-    that reconciles nothing Colab-side."""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-20261124T100000Z"
     sweep = load_sweep(runs, tmp_path / "var", None, {})
@@ -532,11 +482,7 @@ def test_never_evidenced_terminals_before_unreadable_census(tmp_path):
 def test_dead_container_settles_failed_on_its_confirming_read(tmp_path):
     """The OOM-kill form (d1g7-20261207T082756Z): the
     container stands with no exit file and its root
-    process verified gone. The reading is "dead", a
-    second read confirms it, and the record settles
-    failed in one pass — not at its 8-hour timeout,
-    and not as running-forever, which is what the
-    tri-state read's missing verdict left it."""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-dead-20261207T082756Z"
     readings = {rid: {"reading": "dead", "root_pid": 491770}}
@@ -557,8 +503,7 @@ def test_dead_container_settles_failed_on_its_confirming_read(tmp_path):
 def test_dead_reading_unconfirmed_settles_nothing(tmp_path):
     """One dead read is not a verdict: when the
     confirming read disagrees (the container reads
-    running — a pid reused, a read raced), the record
-    stands exactly as written."""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-dead-race-20261207T090000Z"
     readings = {rid: [{"reading": "dead", "root_pid": 4242},
@@ -576,11 +521,7 @@ def test_dead_reading_unconfirmed_settles_nothing(tmp_path):
 def test_vanished_confirmed_record_orphans_inside_its_timeout(tmp_path):
     """The vanishing form (d1g7-20261207T092056Z): a
     launch-confirmed run whose evidence stopped over
-    the stale bound ago and whose run dir a second
-    read confirms absent orphans in this pass, hours
-    inside its 28,800 s timeout — the frozen
-    "running" face the collector visited without
-    settling is the defect this pins."""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-vanished-20261207T092056Z"
     readings = {rid: {"reading": "absent"}}
@@ -599,10 +540,7 @@ def test_vanished_confirmed_record_orphans_inside_its_timeout(tmp_path):
 def test_absent_confirmed_record_with_fresh_evidence_spared(tmp_path):
     """The negative half of the vanishing rule: a
     launch-confirmed record whose evidence is fresh
-    (a read saw the run alive moments ago) does not
-    orphan on an absent reading inside its timeout —
-    the absence must be confirmed AND the evidence
-    stale."""
+    """
     runs = tmp_path / "runs"
     rid = "job-local-absent-fresh-20261207T100000Z"
     readings = {rid: {"reading": "absent"}}

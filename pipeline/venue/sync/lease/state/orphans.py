@@ -8,9 +8,6 @@ from ..sessions import identity, sessions
 # --- Orphaned sessions: evidence and adoption ----------------------------------
 #
 # Local why: a live session with no lease record is invisible to
-# budget attribution and deadline enforcement; its history lives
-# only in the journals and kit configs the lifecycle left behind.
-# Mechanics: docs/lease-workflow.md.
 
 
 def _jsonl_events(path: Path):
@@ -53,19 +50,7 @@ def orphan_evidence(repo: Path, session: str) -> dict:
     """Every local source's contribution to one unrecorded
     session's history: {session, sources, kit_installed,
     handover_pending}, each source a {source, deadline,
-    acquired_at, shape, spec, caller, at} contribution (None
-    where the source carries nothing). Reads are local-only and
-    tolerant: a missing or unparseable source contributes
-    nothing, never an exception (the load_json pattern).
-    Deadline evidence lives in three places — the renewal
-    kit's config and the session-evidence file (both verbatim
-    copies of the record: the kit's at install, the evidence
-    file's at every record save) and the panel outbox's
-    lease-extended chain — and nowhere else: claims, liveness
-    state, and run records carry caller/shape/first-seen
-    evidence only. Detached shell records (results/detached/,
-    the shell channel's async path) carry job evidence the
-    same way run records do."""
+    """
     var = foundation.var_dir(repo)
     sources: list[dict] = []
     kit = foundation.load_json(var / f"renewal-config-{session}.json", None)
@@ -120,30 +105,11 @@ def derive_orphan(repo: Path, live_entry: dict, evidence_session: str | None = N
     """One orphan census entry, composed from the session's
     evidence by the priority ruling: the renewal-config's
     deadline/acquired_at/shape first (a verbatim copy of the
-    record at kit install), the session-evidence projection
-    ranked with it (the same record's copy at every save;
-    E2), any later lease-extended outbox event applied over
-    the base, and nothing else carrying a deadline. The record's creator is the renewal-origin
-    caller in the reaper events, never the earliest claim — a
-    claim is a ride, and a rider may predate nothing but their
-    own attach. Every conflicting value is served with its
-    source; the operator can always override at adoption.
-    Shape from evidence first, else the live entry's class
-    cross-checked against the catalog: candidates are the
-    entries consistent with the class evidence (a high-RAM
-    endpoint names high memory, not an accelerator, so its
-    candidates span the high-memory CPU and accelerator
-    shapes); more than one candidate is ambiguity, never a
-    guess. `evidence_session` overrides the name the evidence
-    is read under (nameless adoption: the minted live name
-    has no history; the endpoint's prior name does)."""
+    """
     session = live_entry.get("session")
     # The evidence is read under the live entry's own name,
     # except in the nameless-adoption flow: there the live
     # entry carries a freshly minted name with no history,
-    # and the caller names the prior name the endpoint's
-    # identity stamps recovered — the same evidence chain,
-    # read under the name it was written for.
     evidence = orphan_evidence(repo, evidence_session or session)
     by_source: dict[str, list[dict]] = {}
     for contribution in evidence["sources"]:
@@ -159,8 +125,6 @@ def derive_orphan(repo: Path, live_entry: dict, evidence_session: str | None = N
     # The base is a verbatim copy of the record: the renewal
     # kit's config first, the session-evidence projection
     # ranked with it (E2) — the two are copies of the same
-    # record, so either serves when the other is gone, and a
-    # disagreement between them is served as a conflict below.
     kit_cfg = (by_source.get("renewal-config") or [None])[0]
     base_cfg = kit_cfg
     base_source = "renewal-config"
@@ -189,7 +153,6 @@ def derive_orphan(repo: Path, live_entry: dict, evidence_session: str | None = N
             # An extension the config cannot reflect (extend does
             # not rewrite it once the kit is installed) whose
             # outbox event carries no usable new deadline: the
-            # derived value may be stale, and says so.
             deadline_stale_possible = True
 
     conflicts: list[dict] = []
@@ -216,8 +179,6 @@ def derive_orphan(repo: Path, live_entry: dict, evidence_session: str | None = N
         # The session-evidence file is the record's own
         # projection, so its caller is the record's creator
         # stamp — not a claim. It ranks below the reaper
-        # events' renewal-origin caller, which stays the
-        # authority when both speak.
         creator_caller = evidence_cfg["caller"]
         creator_source = "session-evidence"
     first_claim = None
@@ -241,11 +202,6 @@ def derive_orphan(repo: Path, live_entry: dict, evidence_session: str | None = N
     # In-flight jobs: the pruned-jobs projection (records)
     # resolved over the census's own contributions — a run or
     # detached record counts only while it exists and is
-    # non-terminal. The count is served as a count; the entries
-    # ride under their own name, each kinded with its backing
-    # record's state and start. Detached work (E8) enters under
-    # its detached:<id> name, the name the shell lane registers
-    # it by.
     jobs_entries: list[dict] = []
     seen_job_ids: set[str] = set()
     contributions = (by_source.get("run-record") or []) + (by_source.get("detached-record") or [])
@@ -287,13 +243,6 @@ def derive_orphan(repo: Path, live_entry: dict, evidence_session: str | None = N
 # --- Nameless assignments: the endpoint-keyed census ----------------------------
 #
 # Local why: an assignment whose name is lost server-side is
-# invisible to the name-keyed census above — it bills on with
-# no row anywhere (the first-rotation pair stood
-# assigned for hours before a human read the assignments list
-# by hand). The reap pass detects them (detect_nameless,
-# beside unattributed detection) and the census serves them
-# as rows the moment they are seen: adoptable by endpoint, or
-# surfaced for release — never a standing idle-billing state.
 
 
 def nameless_census_path(repo: Path) -> Path:
@@ -304,8 +253,7 @@ def recorded_endpoints(repo: Path, recorded: set) -> set:
     """The endpoints the lease records already account for:
     each record's identity-stamp endpoint, plus its local
     binding endpoint — the two places a record's runtime
-    address is written. Raw forms are kept (URL, host, bare);
-    callers compare with sessions.endpoints_match."""
+    """
     out: set = set()
     for name in recorded:
         if not name:
@@ -324,14 +272,7 @@ def nameless_census(repo: Path, assignments: list, live: list | None, recorded: 
     """One census row per assigned-but-unaccounted endpoint:
     an assignment is accounted when a live entry with a usable
     name carries its endpoint (a named orphan's row, or a
-    recorded session) or a lease record's stamp/binding names
-    it. Each row is the derive_orphan composition read under
-    the endpoint's prior name when an identity stamp recovers
-    one — the same evidence, the same priority — re-keyed to
-    the endpoint: session None, nameless True, prior_session
-    the recovered name or None, and the burn rate the resolved
-    shape carries (None when no shape resolves: an unconfirmed
-    rate projects nothing)."""
+    """
     accounted: set = set()
     for entry in live or []:
         name = entry.get("session")
@@ -371,9 +312,7 @@ def clear_nameless(repo: Path, endpoint: str) -> None:
     """Drop one endpoint's stored census row — the release
     verb's clear, the clear_unattributed pattern. The reap
     pass recomputes the census wholesale each pass, so the
-    clear lasts exactly as long as the assignment stays
-    gone; a row whose assignment survives reappears on the
-    next pass rather than staying hidden by hand."""
+    """
     data = foundation.load_json(nameless_census_path(repo), None)
     if not isinstance(data, dict) or not isinstance(data.get("rows"), list):
         return
@@ -391,12 +330,7 @@ def detect_nameless(repo: Path, live: list | None, now_dt: datetime) -> dict:
     """Nameless detection, run by reap() each pass beside
     unattributed detection: read the server's assignments (one
     bounded library read), compose the nameless census, store
-    it for the served census, and spool a reaper event per
-    endpoint as it appears (nameless-assignment) and clears
-    (nameless-cleared) — the unattributed pattern, keyed by
-    endpoint. An unreadable live list or assignments read
-    detects nothing and keeps the stored census: detection
-    never acts on a list it could not read."""
+    """
     if live is None:
         return {"detected": [], "cleared": [], "unreadable": True}
     assignments = sessions.assignments_list(timeout=45)

@@ -22,10 +22,7 @@ def report_for(result, item_id):
 def test_capture_keeps_mirror_when_canonical_is_torn(tmp_path):
     """The flap truncated the canonical sessions.json
     to 0 bytes; json.loads raised on it, the never-capture-empty
-    guard fell through, and the capture overwrote the last good
-    mirror in the same minute. A torn (unparseable) canonical
-    counts as empty: the good mirror is kept, byte for byte —
-    and the same holds for the older {} clobber shape."""
+    """
     home = tmp_path / "home"
     canonical = home / ".config" / "colab-cli" / "sessions.json"
     canonical.parent.mkdir(parents=True)
@@ -82,7 +79,7 @@ def _token_paths(home):
 def test_capture_heals_stub_canonical_from_valid_mirror(tmp_path):
     """The interactive flow's stub overwrote the canonical
     token and a capture carried the stub into the mirror, destroying
-    the last good copy. Capture must now heal instead of propagate."""
+    """
     home = tmp_path / "home"
     canonical, mirror = _token_paths(home)
     backup = mirror.read_bytes() if mirror.exists() else None

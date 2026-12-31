@@ -87,13 +87,7 @@ ABSENT = {"size": None, "sha256": None}
 class BatchFunnel:
     """Upload outcomes follow the upload script (item
     2's form: ok / timeout / rc). Exec outcomes follow
-    the exec script, whose entries name their channel:
-    ("batch", {slot: reading}) answers a batched read,
-    ("probe", reading) answers a per-leg probe, and
-    ("timeout",) raises on either. The staged script's
-    name is asserted against the entry's channel, so a
-    per-leg probe where a batched read belongs (or the
-    reverse) fails the pin instead of answering it."""
+    """
 
     def __init__(self, upload_script, exec_script):
         self.upload_script = list(upload_script)
@@ -223,8 +217,6 @@ def load_leaf(tmp_path, colab):
     foundation.json_object_from_output = _json_object_from_output
     # The transfer seam in the stub form production names:
     # no _session_stall_detail read, so the launch-health
-    # gate reads no signal from it; the cluster bound is
-    # the real transfer's.
     foundation.transfer = types.SimpleNamespace(HEALTH_FAILURE_CLUSTER=2)
     foundation.lease = types.SimpleNamespace(
         append_launch_outcome=lambda *a, **k: None)
@@ -249,7 +241,6 @@ def test_read_slots_parses_and_names_its_slots(tmp_path):
 def test_read_slots_unanswered_reads_none(tmp_path):
     # A stall, a refusal, and noise are the same face:
     # no evidence. One attempt, never a retry, never an
-    # error — the caller falls back.
     for outcome in [("timeout",), ("fail", "boom"), ("stdout", "channel noise\n")]:
         colab = ScriptedColab([outcome])
         leaf = load_leaf(tmp_path, colab)
@@ -273,9 +264,7 @@ def test_matches_is_the_probes_own_compare():
 def test_window_of_three_legs_spends_two_probe_execs(tmp_path):
     """The item's specimen entire: three plain legs ship
     under one face — one batched pre read, three uploads,
-    one batched post read. Two probe execs for the
-    window; the per-leg form spends six. Each leg
-    journals its probe verdict once, at the post read."""
+    """
     legs = [make_leg(tmp_path, "a.py", b"a" * 100),
             make_leg(tmp_path, "b.py", b"b" * 200),
             make_leg(tmp_path, "c.py", b"c" * 300)]
@@ -295,8 +284,7 @@ def test_window_of_three_legs_spends_two_probe_execs(tmp_path):
 def test_leg_already_verified_skips_inside_the_batch(tmp_path):
     """The batched pre read finds b.py's slot holding its
     verified bytes: item 2's skip, on the batched
-    reading — no byte moves for b.py, the journal names
-    the skip, and the window still spends two execs."""
+    """
     legs = [make_leg(tmp_path, "a.py", b"a" * 100),
             make_leg(tmp_path, "b.py", b"b" * 200),
             make_leg(tmp_path, "c.py", b"c" * 300)]
@@ -320,10 +308,7 @@ def test_leg_already_verified_skips_inside_the_batch(tmp_path):
 def test_pre_mismatch_leg_uploads_under_its_own_retry_discipline(tmp_path):
     """A leg whose batched pre reading mismatches still
     uploads under its own discipline: the transient
-    timeout retries inside the budget and lands, and
-    the leg verifies at the batched post read — it is
-    not failed on the pre reading, and its verify is
-    not a per-leg probe."""
+    """
     legs = [make_leg(tmp_path, "a.py", b"a" * 100)]
     slot = legs[0][1]
     pre = {slot: {"size": 100, "sha256": _sha(b"z" * 100)}}
@@ -340,9 +325,7 @@ def test_pre_mismatch_leg_uploads_under_its_own_retry_discipline(tmp_path):
 def test_post_mismatch_fails_finish_with_the_standing_faces(tmp_path):
     """A leg whose batched post reading carries foreign
     bytes fails the window at finish() with the per-leg
-    form's own error string, its journal entry False —
-    and the window's other legs journal their true
-    verdicts beside it."""
+    """
     legs = [make_leg(tmp_path, "a.py", b"a" * 100),
             make_leg(tmp_path, "c.py", b"c" * 300)]
     pre = {slot: ABSENT for _src, slot, _spec in legs}
@@ -363,7 +346,7 @@ def test_post_mismatch_fails_finish_with_the_standing_faces(tmp_path):
 def test_post_size_mismatch_names_the_landed_size(tmp_path):
     """The size face of the same rule: the error names
     the landed size against the expected, exactly as
-    the per-leg probe's does."""
+    """
     legs = [make_leg(tmp_path, "a.py", b"a" * 100)]
     slot = legs[0][1]
     funnel = BatchFunnel([("ok",)], [("batch", {slot: ABSENT}),
@@ -378,9 +361,7 @@ def test_post_size_mismatch_names_the_landed_size(tmp_path):
 def test_pre_read_stall_abstains_to_the_per_leg_form(tmp_path):
     """The batched pre read stalls: the face abstains
     and the leg rides item 2's form entire — its own
-    pre-probe, its upload, its own post verify. The
-    failed batched read costs one exec and fails
-    nothing."""
+    """
     legs = [make_leg(tmp_path, "a.py", b"a" * 100)]
     funnel = BatchFunnel(
         [("ok",)],
@@ -397,8 +378,7 @@ def test_pre_read_stall_abstains_to_the_per_leg_form(tmp_path):
 def test_post_read_stall_falls_back_to_per_leg_verifies(tmp_path):
     """The batched post read stalls: no deferred leg is
     left unverified — each falls back to its own
-    probe_slot verify under the standing discipline,
-    and the window completes on those verdicts."""
+    """
     legs = [make_leg(tmp_path, "a.py", b"a" * 100),
             make_leg(tmp_path, "b.py", b"b" * 200)]
     pre = {slot: ABSENT for _src, slot, _spec in legs}
@@ -418,8 +398,7 @@ def test_post_read_stall_falls_back_to_per_leg_verifies(tmp_path):
 def test_unpriced_leg_rides_the_standing_form_beside_batched_legs(tmp_path):
     """A leg the face did not price is never consulted:
     driven with the face in hand, it runs the per-leg
-    form (its own two probes) while the priced leg
-    batches around it."""
+    """
     priced = make_leg(tmp_path, "a.py", b"a" * 100)
     unpriced = make_leg(tmp_path, "u.py", b"u" * 50)
     funnel = BatchFunnel(
@@ -439,9 +418,7 @@ def test_unpriced_leg_rides_the_standing_form_beside_batched_legs(tmp_path):
 def test_threshold_boundary_leg(tmp_path):
     """The split's boundary is the standing threshold:
     a leg at exactly 50 MiB rides the plain path and
-    batches; a leg one byte over rides the chunked
-    transfer inside upload_one, and the face is never
-    consulted for it — no probe exec at all."""
+    """
     at = tmp_path / "at.bin"
     at.write_bytes(b"a" * THRESHOLD)
     over = tmp_path / "over.bin"
@@ -463,9 +440,6 @@ def test_threshold_boundary_leg(tmp_path):
     assert funnel.exec_calls == 2 and funnel.upload_calls == 1
     # The journal order is the production face's: the
     # transfer leg journals its upload outcome as it lands,
-    # while the batched leg's probe outcome journals at the
-    # face's post read (finish) — the deferred verify's
-    # outcome is not known, or journaled, before then.
     assert journal == [{"stage": "upload", "ok": True, "detail": "over.bin"},
                        {"stage": "probe", "ok": True, "detail": "at.bin"}]
 
@@ -476,8 +450,7 @@ def test_threshold_boundary_leg(tmp_path):
 def load_leaf_with_pricing(tmp_path, colab, clone_names):
     """The leaf with its call-time pricing helpers
     stubbed at their contracts (manifest entries resolve
-    against the job's manifest dir; the payload sources
-    are the scripted clone set)."""
+    """
     leaf = load_leaf(tmp_path, colab)
     shape = types.ModuleType("runner_batch_leaf.manifest_shape")
     shape.manifest_entry_path = lambda job, entry, venue_root=None: Path(job["manifest_dir"]) / entry
@@ -491,13 +464,7 @@ def load_leaf_with_pricing(tmp_path, colab, clone_names):
 def test_window_batch_prices_only_the_legs_it_can_stand_behind(tmp_path):
     """The priced set is execute's upload_one leg set
     minus the exclusions: a payload-clone leg (never
-    reaches upload_one), a sealed-byte leg (its shipped
-    bytes are not the on-disk file's), a leg over the
-    chunk threshold (rides the transfer), and a leg
-    whose source does not stand (execute's own failure
-    names it). What remains: the script, the plain
-    manifest leg, and the staged extra — each priced at
-    its slot with its size and hash."""
+    """
     job_dir = tmp_path / "job"
     job_dir.mkdir()
     (job_dir / "payload.py").write_bytes(b"script-bytes")
@@ -527,7 +494,7 @@ def test_window_batch_prices_only_the_legs_it_can_stand_behind(tmp_path):
 def test_window_batch_with_no_priceable_leg_is_none(tmp_path):
     """A window whose only manifest leg rides the
     payload clone carries no batch face at all — the
-    window runs exactly as before."""
+    """
     job_dir = tmp_path / "job"
     job_dir.mkdir()
     (job_dir / "clone.bin").write_bytes(b"c" * 10)
@@ -621,7 +588,6 @@ def load_execute(repo_root: Path, calls: list):
             "save_record": save_record,
             # The collector's evidence save in miniature:
             # saves through the harness's own writer and
-            # returns the record, as the real one does.
             "save_collector_evidence": lambda rec, caller=None: (save_record(rec), rec)[1],
             "stamp_evidence": lambda rec, leg, **kw: rec.update(evidence_leg=leg),
             "stamp_collector": lambda rec, caller: None,
@@ -666,8 +632,7 @@ def _rec(run_id, **kw):
 def test_fresh_window_builds_the_batch_threads_it_and_finishes(tmp_path, capsys):
     """A fresh window builds the face once, threads it
     to every upload_one leg, and finishes it inside the
-    window — the batched post read is the window's
-    verify, and the launch proceeds on its verdict."""
+    """
     run_id = "batch-job-20261202T000000Z"
     rec = _rec(run_id)
     StubBatchFace.constructed = []
@@ -689,8 +654,7 @@ def test_fresh_window_builds_the_batch_threads_it_and_finishes(tmp_path, capsys)
 def test_finish_error_fails_the_window_before_launch(tmp_path, capsys):
     """The batched post read's verdict is the window's:
     a finish error fails the launch pre-launch with the
-    standing verify error, and no launch is attempted
-    on unverified legs."""
+    """
     run_id = "batch-job-20261202T000100Z"
     rec = _rec(run_id)
     StubBatchFace.constructed = []
@@ -706,8 +670,7 @@ def test_finish_error_fails_the_window_before_launch(tmp_path, capsys):
 def test_resumed_window_builds_no_batch(tmp_path, capsys):
     """A resumed window abstains entire: item 4's resume
     face owns its evidence, the batch face is never
-    built, and the legs ride upload_one with no batch
-    in hand."""
+    """
     run_id = "batch-job-20261202T000200Z"
     rec = _rec(run_id, resumed=True)
     StubBatchFace.constructed = []

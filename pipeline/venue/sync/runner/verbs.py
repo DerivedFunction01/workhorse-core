@@ -3,9 +3,6 @@
 launched run — a held run's poll is the hold's own read,
 the held-state plan's row 6), --wait (a bounded wait over
 the local record only), --stop (the operator stop: end a
-run's venue-side execution and settle its record), and
-the lease close-out a reconciled run's terminal
-transition performs.
 """
 
 import json
@@ -32,10 +29,7 @@ def plant_git_identity(session: str, repo_ref: str, tree: str, caller: "str | No
     """The plant verb, beside the key plant: set the source
     repo's configured git identity repo-locally in a session
     tree formed outside the seed path (a key clone, a branch
-    transport), read it back, and record the plant on its own
-    run record. Exit 0 planted, 1 the plant or its readback
-    failed on the session, 2 no complete identity is
-    configured at the source repo (nothing is planted)."""
+    """
     from .foundation import colab, git_identity, repo_registry
 
     local_path = None
@@ -92,7 +86,7 @@ def close_out_lease(rec: dict) -> None:
     """The terminal close-out for a run reconciled by --poll:
     what the foreground poller's finally does — release the job
     registration (finish_job no-ops when none matches) and
-    capture the transient state."""
+    """
     if lease.load_config(REPO).get("enabled"):
         lease.finish_job(REPO, rec["run_id"])
     mirror("capture")
@@ -113,10 +107,7 @@ def _settle_parent(rec: dict, derived: dict) -> dict:
     """Mark a shard parent terminal from its derivation
     the first time the set settles: a failed set's error
     names its first failed shard, and the full failed
-    set rides the record as failed_shards. The settle
-    itself is the attach leaf's one implementation
-    (local_attach.settle_parent); this binding hands it
-    this module's own bindings, resolved at call time."""
+    """
     from . import local_attach
 
     return local_attach.settle_parent(rec, derived, {
@@ -137,9 +128,7 @@ def _local_attach_seams() -> dict:
     """The attach leaf's seams bound from this package's
     machinery: the binding the unified attach verbs route
     a local record through, whichever entry served the
-    invocation. poll_shard routes each shard to its own
-    venue kind's poll (poll_run itself, which routes a
-    local shard back here)."""
+    """
     from . import local_attach
 
     seams = {
@@ -185,12 +174,7 @@ def _poll_parent(rec: dict) -> int:
     """The --poll form for a shard-set parent: the core
     parent implementation (local_attach.attach_parent)
     with this package's seams — every live shard polled
-    through its own kind's poll, the set's verdict the
-    derivation over the shard records. Exit codes mirror
-    poll_run: 0 complete, 1 settled short of complete, 3
-    still running (the leaf's poll form returns 0 for any
-    settle; the mapping to this verb's codes reads the
-    settled record back)."""
+    """
     from . import local_attach
 
     rc = local_attach.attach_parent(
@@ -207,20 +191,7 @@ def poll_run(run_id: str, decline_hold: bool = False) -> int:
     """One bounded reconcile of a launched run (E5): orphan
     sweep, one reader exec, one pull, one record update — nothing
     here waits, so any caller (an agent, a scheduler job) can
-    drive a detached run to its terminal state by repeating the
-    verb. Exit 0 complete, 1 failed/orphaned, 2 no such run or
-    not staged, 3 still running — a held run included: its
-    poll prints the hold face and settles nothing.
-
-    decline_hold is the stale-hold settle's seam (the sweep's
-    collection-hold pass): the finalize first runs under the
-    hold as usual, so a residue that collects on this pass
-    closes clean; only when it still stands collecting does
-    the settle re-run the finalize with the hold declined, on
-    the same reader state — the close then proceeds with the
-    collection failure named on the record, the foreground
-    poller's own bound-expiry form, driven by the standing
-    collector for a record whose poller is gone."""
+    """
     rec = load_run_record(run_id)
     if rec is None:
         # The target may name a job rather than a run: its
@@ -236,9 +207,6 @@ def poll_run(run_id: str, decline_hold: bool = False) -> int:
         # A shard-set parent has no session of its own:
         # its poll is the derivation over its shards,
         # never the single-run channel path below. A
-        # held parent takes the held read below instead
-        # (row 12): it has fired no shards and derives
-        # nothing.
         return _poll_parent(rec)
     if rec.get("venue") == "local":
         # One core attach verb: a local record polls
@@ -259,8 +227,6 @@ def poll_run(run_id: str, decline_hold: bool = False) -> int:
         # The poll load executes nothing — it reads the
         # manifest of a run already launched, for its
         # outputs — so it opts out of the load's
-        # tracked-state guard by name: a job edited after
-        # its launch must not strand the run's collection.
         job = load_manifest(manifest_path, check_tracked_state=False)
     except ManifestUnreadable as exc:
         print(f"venue-run --poll: {exc}", file=sys.stderr)
@@ -274,11 +240,6 @@ def poll_run(run_id: str, decline_hold: bool = False) -> int:
         # The consumption stamp: this poll read a terminal
         # record and returns its verdict to the poll's
         # caller — that delivery is the consumption the
-        # record has been waiting for (lane-03's diagnosed
-        # mechanism: this early return was a pure no-op read,
-        # so a terminal record polled after its settle never
-        # stamped, however often it was read). First stamp
-        # wins, so a record consumed earlier keeps its note.
         stamp_consumption(
             rec,
             f"closed by venue-runner: terminal {rec['state']} verdict delivered to the "
@@ -291,24 +252,11 @@ def poll_run(run_id: str, decline_hold: bool = False) -> int:
         # The held read (held-state plan, row 6): a held
         # record was never launched — no launch_session,
         # no remote_out — so the channel path below would
-        # read it as a launch that never landed. The
-        # poll prints the state and the hold block
-        # entire, in the held faces' own form, and
-        # returns this verb's not-terminal code; nothing
-        # settles and the record is not saved — the
-        # driver's fires are the hold's only writers.
-        # orphan_sweep above cannot reach the record:
-        # its settles gate on claiming/starting
-        # (rows 1–2). A held shard parent lands here
-        # too, past the guarded parent branch (row 12).
         print(json.dumps({"run_id": run_id, "state": "held", "hold": rec.get("hold")}, indent=2))
         return 3
     # Collection routes by the launch record: the session the
     # launch landed on, not the record's current binding — a
     # resume that died mid-window re-stamps "session" with its
-    # own acquire while remote_out still names the earlier
-    # launch's out dir, and polling the re-stamped name read
-    # total absence on a healthy run (VENUE DEFECT 2, leg c).
     session = rec.get("launch_session") or rec.get("session")
     remote_out = rec.get("remote_out")
     if not session or not remote_out:
@@ -344,18 +292,11 @@ def poll_run(run_id: str, decline_hold: bool = False) -> int:
     # The checkpoint's exit_code is a terminal leg of its own:
     # finalize treats it as the authoritative outcome, and a
     # payload that writes its checkpoint as its last act while
-    # its process lingers (a booted server holding the process
-    # open) never produces a wrapper stamp or a 'complete'
-    # line — without this leg such runs polled as "still
-    # running" forever after their outcome was already written
-    # (specimens: exit_code 0 and 92 alike).
     complete = any("complete" in ln for ln in log) or (job.get("units") and done_units >= job["units"]) or state.get("exit_stamp") is not None or (state.get("checkpoint") or {}).get("exit_code") is not None
     if not complete and not state.get("job_pids") and not state.get("job_log_tail") and state.get("exit_stamp") is None and not state.get("checkpoint") and _launch_age_s(rec) > _absence_grace_s():
         # Total absence past the grace bound: the launch never
         # landed, and the record closes as launch-lost instead
         # of reading "still running" forever (the
-        # consol-featall specimen: planted run.py, no out dir, no process,
-        # record "running" for hours).
         mark_terminal(rec, "failed", launch_lost=True, error=f"no job footprint on {session} {_absence_grace_s()}s after launch: the launch never landed; relaunch with --resume {run_id} to retry")
         stamp_consumption(
             rec,
@@ -394,16 +335,11 @@ def poll_run(run_id: str, decline_hold: bool = False) -> int:
             # Not a close: outputs probed present remotely
             # failed to transfer on this pass, so the record
             # stays non-terminal (finalize saved it with the
-            # hold stamped), the lease stays, and the next
-            # poll — this verb's whole design — retries the
-            # pull. Exit 3 is this verb's still-running code.
             print(json.dumps(result, indent=2))
             return 3
         # finalize_run terminalized the record and its
         # result returns to this poll's caller — the
         # delivery is the consumption, payload exit 1
-        # included (a ran-red finalize was the class that
-        # never stamped).
         stamp_consumption(
             rec,
             f"closed by venue-runner: {result.get('state') or rec.get('state')} verdict "
@@ -431,10 +367,7 @@ def _stop_parent(rec: dict, reason: str | None) -> int:
     """The stop form for a shard-set parent: stop each
     non-terminal shard through its own kind's stop verb,
     then derive and settle the parent through the standing
-    derivation — the poll parent's form, with stops in
-    place of polls. Exit codes mirror poll_run: 0
-    complete, 1 settled short of complete, 3 still
-    running."""
+    """
     for shard_id in rec.get("shard_run_ids") or []:
         shard = load_run_record(shard_id) if shard_id else None
         if shard is not None and shard.get("state") not in TERMINAL_STATES:
@@ -450,21 +383,7 @@ def stop_run(run_id: str, reason: str | None = None) -> int:
     """The operator stop: end a launched run's venue-side
     execution and settle its record. Resolution mirrors
     poll_run (a run id, or a job name's newest run). Each
-    kind's adapter performs its declared stop form — the
-    local tree-term, the Colab session-stop — and returns
-    a verdict; the adapter never touches the record. A
-    verdict of not stopped prints the face and returns 3
-    with the record standing exactly as it stood. On a
-    confirmed stop the run's own faces get one chance (the
-    local confirmed poll; one poll_run for Colab), and a
-    record still non-terminal settles through the one stop
-    settle (local_attach.settle_stopped): operator_stop
-    provenance, failed/143, the consumption stamp, the
-    lease close-out. Exit 0 only when the run stands
-    complete (its own finish in the same window), 1 on a
-    stop settle, 2 no such run — a held run included: it
-    was never launched and refuses here — 3 stop
-    unconfirmed."""
+    """
     from . import local_attach
 
     rec = load_run_record(run_id)
@@ -512,16 +431,7 @@ def wait_run(run_id: str, max_seconds: int) -> int:
     """A bounded wait over the LOCAL run record only (E13): zero
     channel use — no CLI call, no lease read — so waiting never
     becomes the polling loop it replaces. The loop is the
-    unified attach wait_loop; this verb's cycle is the pure
-    record watch (a parent's cycle reads the derivation over
-    its shard records and settles it here, still zero channel
-    use), and settlement itself is guaranteed by the unified
-    sweep and the standing collector. The target is a run id
-    or a job name (its newest run in the core store); a local
-    record routes to the local attach leg, whose cycle is
-    the confirmed container poll. Exit 0 complete, 1
-    failed/orphaned, 2 no such record, 3 still running when
-    the bound runs out."""
+    """
     from . import local_attach
 
     rec = load_run_record(run_id)
@@ -541,7 +451,6 @@ def wait_run(run_id: str, max_seconds: int) -> int:
             # A parent's wait reads the derivation over its
             # shard records (still zero channel use — the
             # wait contract): the parent settles here when
-            # its shards' records have settled elsewhere.
             derived = _settle_parent(current, _parent_derivation(current))
             if derived["state"] != "running":
                 return (0 if derived["state"] == "complete" else 1), {

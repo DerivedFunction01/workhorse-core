@@ -1,106 +1,7 @@
 """Venue-state actuators: the decisions and payloads that act
 on the classification (venue-state mechanism, step 4).
-
 The classifier (sync/runner/venue_classify.py) verdicts; this
 leaf turns verdicts into the mechanism's three acts:
-
-- Reap: a wedged job — and any live tree past its record's
-  timeout, the classifier's advancing-past-timeout case
-  included, since the timeout reap keys off the record —
-  is killed venue-side by the reap payload and its record
-  settles failed with the two CPU samples as evidence. The
-  payload sweeps by run-dir match across the whole process
-  table, not only the root's process group: a tree can
-  outlive its root (descendants reparented to init keep the
-  run dir in their command line or cwd while the root-pid
-  read sees nothing), so the kill set is the union of the
-  root's descendants, the root's process-group members, and
-  every process naming the run dir — and the settle is
-  licensed only by a verified-empty table: a reap that
-  leaves a survivor never writes the exit file and never
-  settles the record.
-- Reap suspension: a program named in the reap-
-  suspension declaration (config/reap-suspensions.json,
-  seeded from the tracked example beside it) is never
-  reaped, on either leg — the decision seam withholds
-  the decision and names the run suspended instead, so
-  no consumer of reap_decisions can bypass it, and the
-  passes report the suspension rather than skipping in
-  silence. Classification, sampling, and reporting for
-  the population are untouched; only the kill is held.
-  The standing suspension is one program
-  population's, commissioned after the
-  actuator reaped a run of that population
-  on a frozen-evidence
-  "wedged" verdict (cpu_delta_s 0.0) while the sampler
-  read the same tree alive 54 s earlier — nine of that
-  night's local-target kills carry the actuator's own
-  reap stamp on the same evidence class. The suspension
-  lifts only when the classifier cure lands and is
-  proven against that night's reap set — the lift is a
-  later act on the same declaration, never a date.
-- Corroboration for a wedged reap: a decision on the
-  classifier's wedged verdict — and only that leg; the
-  timeout reap keys off the record and is unbound —
-  requires corroborating death evidence from a fresh
-  face (venue_classify.death_evidence): the tree's root
-  pid dead or absent from a fresh sample, the run
-  directory gone, or the job's liveness probe showing
-  no advance. The decision seam withholds a wedged
-  candidate whose supplied face carries no death
-  evidence and returns it named in the third element,
-  so no consumer of reap_decisions can reap on the
-  frozen projection alone, and the passes report the
-  hold rather than skipping in silence. The requirement
-  is general, not population-scoped: the frozen face is
-  an evidence-class defect, and the specimens that
-  convict it are one population's only because that is
-  where the shape occurred. The evidence is supplied
-  per leg — the local pass takes one fresh sampler
-  probe of the target; the Colab pass reads the run's
-  reader state in-session — and a face that was never
-  taken corroborates nothing. On the record-projection
-  leg the classifier issues no wedged verdict at all
-  (its frozen face is evidence-frozen, a statement about
-  the record's attendance), so no Colab candidate
-  reaches this requirement from the projection, and the
-  decision seam refuses the wedged leg on an evidence
-  face outright: the corroboration route stands for
-  genuine process faces, whose kills it already governs.
-- Hold on a fresh heartbeat: a run whose record declares
-  a heartbeat (the manifest's declaration, stamped on the
-  record at launch) is checked before any signal — the
-  payload stats the file in the run's own directories,
-  and a heartbeat inside its freshness window holds the
-  reap: the payload is alive by its own proof, the entry
-  stamps the record's heartbeat_at / last_evidence_at
-  from the reading, and nothing settles. The Colab leg's
-  form (colab_actuate), ported here verbatim in substance.
-- Saturation refusal: a fresh state file reading
-  "saturated" refuses a new dispatch to that venue, naming
-  the state; a stale or absent file refuses nothing — a
-  measure's silence is not a verdict.
-- Share sizing: a dispatch stamps the job's parallelism
-  share — the shape's declared cores scaled by the venue's
-  free pid fraction from the state file — into the run
-  environment and onto the record. A gate-class job on
-  missing or stale evidence floors to one worker instead
-  of stamping full declared cores (share_for's gate
-  floor), and a timeout reap settles with the reaper's
-  own TIMEOUT_KILLED verdict and the run's last progress
-  counter attached (timeout_killed_fields).
-
-The decision functions are pure over their inputs (state
-dicts, record dicts, process-table dicts, and the reap-
-suspension set); the one shared helper they need is the
-foundation's epoch, bound at import like the classifier's.
-reap_decisions reads the standing suspension declaration
-when its caller supplies no set — the read is deployment
-data, refreshed per call, so a lift lands with the
-declaration's edit and no restart. The venue-side reap script is an
-embedded payload whose matching logic mirrors the pure
-functions here — the venue cannot import this module, so
-the walk is spelled out there and pinned here by fixtures.
 """
 
 import json
@@ -118,7 +19,6 @@ from .reap_payload import (
 # A state file older than this is not evidence: the sampler
 # writes every 120 s, so three missed cycles mean the
 # surface is dark, and a dark surface refuses nothing and
-# sizes no share.
 STATE_FRESH_S = 360
 
 
@@ -151,7 +51,7 @@ def saturation_refusal(state, *, now_epoch, max_age_s=STATE_FRESH_S):
     """The preflight refusal for a dispatch to a saturated
     venue, or None. Only a fresh "saturated" verdict
     refuses, and the refusal names the state and the table
-    that produced it."""
+    """
     if not _fresh(state, now_epoch, max_age_s):
         return None
     if state.get("state") != "saturated":
@@ -169,9 +69,6 @@ SHARE_CHUNKS = (2, 4, 6, 8)
 # The contention floor: the minimum parallel width a
 # contended birth is granted when the counted demand
 # can carry it (the division's floor of one made a
-# contended job serial while cores stood free). The
-# runner's config surface is its environment, as with
-# its other bounds: VENUE_SHARE_MIN_FLOOR overrides.
 MIN_SHARE_FLOOR = 4
 
 
@@ -186,8 +83,7 @@ def _chunk_for(workers: int) -> int:
     """The conservative chunk a not-exactly-known share
     falls to: the largest ladder chunk (SHARE_CHUNKS) at
     or below the computed share, capped at the ladder's
-    top; a computed share of one stays one — the floor is
-    never inflated by quantization."""
+    """
     for chunk in reversed(SHARE_CHUNKS):
         if workers >= chunk:
             return chunk
@@ -196,74 +92,8 @@ def _chunk_for(workers: int) -> int:
 
 def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=False, live_workers=0, known_exact=False, venue_cores=None, demand=None, min_floor=None):
     """The parallelism share a dispatch stamps for one job.
-
     With a fresh state file carrying the table's occupancy,
     the share is the declared cores scaled by the free pid
-    fraction, floored at one worker: a contended venue
-    divides its cores, an empty one lends them all. Without
-    a fresh reading the share is the declared cores
-    unscaled and the basis names why — the dispatch still
-    records the share it used, never a silent default.
-
-    A gate-class job (gate_class=True — the caller names
-    the class; this leaf does not guess it from a name) is
-    the exception (stall-cure step 5, audited defect V5):
-    on no state, stale state, or a state with no occupancy
-    reading it does NOT stamp the full declared cores on
-    missing evidence — it floors to one worker, with the
-    basis suffixed "-gate-floor" so the record shows the
-    share was a floor on missing evidence, not a sizing.
-    A gate is the job class whose burst starves a venue,
-    so it is the class that may not size itself blind.
-
-    Co-tenancy division (live_workers — the workers the
-    record store shows already committed on this birth's
-    venue binding, records.live_share_workers): whatever
-    the state-based sizing above computes, the share is
-    capped at the cores the live tenants have not taken
-    (declared cores minus live_workers, floored at one),
-    and the basis gains "-divided" when the cap binds.
-    The pid fraction cannot see this commitment — two
-    gate jobs at a handful of pids apiece read as an
-    empty host while their workers oversubscribe every
-    core (specimen: three local gates stamped 16, 16,
-    and 15 workers onto one 16-core host inside eight
-    minutes, two of them on stale state at full cores).
-    The store reading is the runner's own, so the
-    division prices even on stale sampler state; with
-    no live workers it changes nothing.
-
-    Quantization (owner direction, priced from the
-    store's own history): unless the caller certifies
-    the active set is known exactly (known_exact — the
-    birth's census found every live tenant stamped and
-    the set stable across its pricing window), the
-    granted share falls to the ladder's chunk at or
-    below the computed share (SHARE_CHUNKS 2/4/6/8),
-    basis suffixed "-chunked" when it binds. The store's
-    repeated-job history prices the conservatism: across
-    ten thousand stamped local runs no repeated job
-    class shows a wall-time gain from shares above the
-    ladder's top, while summed live workers exceeded
-    the host's cores at over half of local births — an
-    uncertain set is worth a chunk, never a near-full
-    share. A known-exact set keeps the exact division.
-    The contention floor (venue_cores + demand given):
-    when the division binds, the grant floors at
-    min(MIN_SHARE_FLOOR, declared cores, venue cores //
-    demand) whenever that grant times the demand stays
-    within the venue's cores — a contended job keeps a
-    working parallel width instead of running serial at
-    the cap's floor of one while cores stand free. The
-    floored grant is not chunked below the floor. With
-    no venue core count or no demand count the floor
-    cannot be certified and the division governs, and
-    the gate-class floor on missing evidence is
-    untouched: it prices a different absence.
-
-    Returns {"workers", "free_fraction", "basis"}; workers
-    is None when no core count is declared (nothing to
-    stamp — the job form's own default stands).
     """
     if not cores:
         return {"workers": None, "free_fraction": None, "basis": "no-cores-declared"}
@@ -301,8 +131,6 @@ def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=Fa
         # The contention floor (see MIN_SHARE_FLOOR):
         # the grant times the counted demand stays
         # within the venue's cores, else the division
-        # governs; the floor never exceeds the declared
-        # cores, and missing evidence earns no floor.
         floor = _min_share_floor() if min_floor is None else int(min_floor)
         grant = min(floor, cores, int(venue_cores) // max(1, int(demand)))
         if grant > result["workers"] and grant * int(demand) <= int(venue_cores):
@@ -319,17 +147,7 @@ def divided_share(state, cores, *, now_epoch, gate_class=False, runs_dir, sessio
     """share_for with the co-tenancy division priced from
     the record store: the live workers on the fire's
     session binding (records_share.live_share_workers)
-    feed the division directly. The caller naming no
-    session prices no division — an unbound fire's
-    substrate probe prices its session at gate time
-    instead. The division here is certified exact
-    (known_exact): the Colab dispatch claims its record
-    before it prices, and a session's tenancy is admitted
-    by the lease, not by open birth — the chunk fallback
-    is the local hosts' rule, where admission is open
-    and the birth race lives. The gate class is the
-    caller's to name, exactly as share_for's is: this
-    leaf guesses neither."""
+    """
     from .records_share import live_share_census
 
     census = live_share_census(runs_dir, session=session, exclude_run_id=exclude_run_id) if session else {"workers": 0, "tenants": 0}
@@ -344,8 +162,7 @@ def _names_run_dir(proc, run_dir):
     """Whether a process names the run dir: its command line
     carries the dir, or its cwd is the dir or under it. This
     leg is what catches a descendant reparented to init —
-    invisible to both the root's tree walk and its process
-    group, still holding the run's files and ports."""
+    """
     cmdline = proc.get("cmdline") or ""
     if run_dir in cmdline:
         return True
@@ -356,16 +173,7 @@ def _names_run_dir(proc, run_dir):
 def matching_pids(procs, root_pid, run_dir, *, pgid=None, exclude=frozenset()):
     """The pids a reap acts on, from a process table of
     pid -> {"ppid", "pgid", "cmdline", "cwd"}.
-
     The union of three legs: the root's descendant tree
-    (the root included), the root's process-group members,
-    and every process naming the run dir. The exclusions
-    are absolute: pid 1 and below are never subjects, the
-    caller's own chain (the payload's pid and its
-    ancestors, passed as exclude) never is, and a process
-    naming a DIFFERENT run dir is another job's — it enters
-    only through this tree's own structural legs, never
-    through the name match.
     """
     excluded = set(exclude) | {0, 1}
     matched = set()
@@ -399,9 +207,7 @@ def survivors(procs, root_pid, run_dir, *, pgid=None, exclude=frozenset()):
     """The pids still matching after a reap: the same match
     over the post-kill table. The root's pgid is passed from
     the pre-kill read — once the root is gone its group can
-    still hold survivors, and they are found by the group
-    leg or the name leg, never by a root that no longer
-    exists. An empty list is the only licence to settle."""
+    """
     return matching_pids(procs, root_pid, run_dir, pgid=pgid, exclude=exclude)
 
 
@@ -412,8 +218,6 @@ def _age_anchor(rec):
     # The incarnation birth, as the classifier's anchor
     # (venue_classify._first_seen_epoch): a resumed run
     # is judged — for the timeout leg here and for the
-    # age stamped as evidence — from its resume stamp,
-    # never the original run's cumulative start.
     for key in ("resumed_at", "first_seen_at", "started_at", "launch_at", "launch_confirmed_at"):
         value = epoch(rec.get(key))
         if value is not None:
@@ -425,8 +229,7 @@ def programme_of(caller):
     """A caller's program segment: the text before the
     first ":" (program:lane-02 -> program).
     A caller with no colon is its own program; no caller
-    at all resolves to the empty segment, which no
-    declaration names."""
+    """
     if not caller:
         return ""
     return str(caller).split(":", 1)[0]
@@ -436,11 +239,7 @@ def load_suspended_callers(path=None):
     """The reap-suspension declaration's program set:
     the suspended_callers rows of the untracked config
     (paths.REAP_SUSPENSIONS, seeded from the tracked
-    example beside it). A missing or malformed declaration
-    is no suspensions — the standing behaviour — never a
-    crash of the pass that reads it: the declaration is
-    deployment data, and its absence is the unsuspended
-    state, not an error."""
+    """
     from pathlib import Path
 
     if path is None:
@@ -477,77 +276,7 @@ def reap_decisions(
 ):
     """The reap decisions one venue's state file licenses,
     and the runs it withholds, suspended and uncorroborated.
-
     A decision per live tree the actuator must kill: every
-    job the classifier verdicts wedged, and every live tree
-    past its record's timeout (the classifier verdicts a
-    still-advancing tree past its timeout "advancing" by
-    design — the timeout reap keys off the record, here).
-    Terminal records and gone trees decide nothing. A job
-    held at "unreachable" decides nothing either, on either
-    leg: the actuator cannot verify a tree on a venue it
-    cannot see, and no timeout accrues across a dark window.
-    Each decision carries its evidence: the verdict and the
-    two CPU samples the record settles with.
-
-    A job whose caller's program stands in the reap-
-    suspension set decides nothing either — on either leg —
-    and is returned in the second element, named with the
-    reason it would have decided, so the passes report the
-    hold (a silent skip would be a reporting defect).
-    suspended_callers omitted reads the standing declaration
-    (load_suspended_callers); a caller passes a set only to
-    decide against a declaration of its own (the suite).
-
-    A wedged decision — and only a wedged decision; the
-    timeout leg keys off the record and is unbound —
-    additionally requires corroborating death evidence
-    from a fresh face (venue_classify.death_evidence),
-    supplied by the caller per run in `corroboration`
-    ({run_id: face}). A wedged candidate whose face
-    carries no death evidence — a face that reads the
-    tree alive, and equally a face that was never taken
-    (corroboration omitted, or the run absent from it) —
-    decides nothing and is returned in the third element,
-    named with how its face read, so the passes report
-    the hold. A licensed wedged decision stamps the
-    death evidence's name in its evidence as
-    "corroboration", and the settled record's `reaped`
-    block carries it.
-
-    An evidence-face job — the record-projection leg's
-    face, known by the state's or the job's evidence
-    signal and its quantities named evidence_s /
-    evidence_delta_s — never selects the wedged leg at
-    all: the classifier no longer issues that verdict on
-    the leg, and this seam does not key on the word where
-    an evidence face carries it anyway (a pre-cure state
-    file, a foreign writer) — a frozen evidence clock
-    licenses nothing. Such a job decides only on the
-    timeout leg, which keys off the record; its liveness
-    for that leg is its projection standing (the session
-    live and the record standing), and its decision
-    evidence carries the evidence quantities under their
-    own names.
-
-    A run named in `ungated` is exempt from the gate:
-    the caller settles it on evidence of its own that
-    this seam cannot read (a run born on an instance the
-    lease no longer stands on — its tree died with its
-    birth instance, and the caller's leg verifies the
-    close itself). An ungated wedged candidate decides
-    with no corroboration stamp; the caller's leg owns
-    its settle-or-hold verdict.
-
-    A job with no root pid decides nothing on the local
-    form — the SSH reap payload keys its match on the root.
-    The Colab form's state files carry no process table, so
-    their jobs stand pidless by construction; with
-    pidless=True they decide on the same verdicts, and the
-    in-session reap payload scopes its kill by the run's
-    own directories instead of a root pid.
-
-    Returns (decisions, suspended, uncorroborated).
     """
     decisions = []
     suspended = []
@@ -565,9 +294,6 @@ def reap_decisions(
         # Liveness under the names the job's own leg
         # carries: a process face's tree_alive, or a
         # projection face's standing (the session live
-        # and the record standing). A job carrying
-        # neither face reads not alive, as a falsy
-        # tree_alive read before.
         if "tree_alive" in job:
             if not job.get("tree_alive"):
                 continue
@@ -650,9 +376,7 @@ def settle_action(parsed):
     """What a reap outcome licenses: ("settle", exit_code)
     only when the payload verified the table empty and an
     exit code stands (written by the reap, or already
-    standing from the job's own finish); ("hold", survivors)
-    otherwise — a reap that leaves a survivor, or whose
-    reading never arrived, settles nothing."""
+    """
     if not parsed:
         return "hold", []
     left = parsed.get("survivors") or []
@@ -665,19 +389,7 @@ def timeout_killed_fields(decision, rec, *, at):
     """The mark_terminal fields for a TIMEOUT reap settle
     (stall-cure step 5): the verdict is the reaper's, not
     the job's — a job killed past its timeout produced no
-    verdict of its own, so the record carries
-    verdict="TIMEOUT_KILLED" issued by the reaper, with
-    the run's last progress counter attached
-    (last_progress_units: the record's monotonic progress
-    counter, the legacy checkpoint-units stamp its
-    fallback — records.progress_units' reading, inlined
-    here because this leaf loads without the records
-    module in the suites' stub packages). The decision's
-    evidence rides in the `reaped` block beside the
-    verdict, so a reader prices the kill from the record
-    alone: how long it ran, what bound it crossed, and
-    how far its progress had reached when the reaper
-    acted."""
+    """
     units = None
     for key in ("progress_units", "last_checkpoint_units"):
         value = (rec or {}).get(key)
@@ -698,7 +410,6 @@ def timeout_killed_fields(decision, rec, *, at):
         # The classifier's verdict the timeout leg acted
         # on (an advancing tree past its bound, by design)
         # is preserved under its own name — the reaped
-        # block's "verdict" is the settle's verdict.
         reaped["state_verdict"] = evidence["verdict"]
     return {
         "exit_code": REAP_EXIT_CODE,

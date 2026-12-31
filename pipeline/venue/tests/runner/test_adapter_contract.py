@@ -1,15 +1,6 @@
 """The venue adapter contract (sync/runner/adapter_contract.py):
 shapes, vocabularies, and capability declarations — pure
 definitions, no behavior.
-
-The pins: the probe shape is today's bind_probe dict
-exactly ({"live", "result", "detail"}), with route-blocked
-a verdict of its own in the one vocabulary; the reading
-shape is the local reader's dict ({"reading", ...}), with
-an exit reading carrying its code or not existing at all;
-capability declarations validate their vocabularies; the
-protocol surface is checkable, and the base class refuses
-every unimplemented leg loudly.
 """
 
 import sys

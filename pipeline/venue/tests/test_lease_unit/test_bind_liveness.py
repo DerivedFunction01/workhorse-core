@@ -1,15 +1,6 @@
 """Lease unit tests: bind liveness and pin lineage
 (adoption-liveness cure), with stub colab callables
 (no subprocess).
-
-The defect these pin: adoption bound launches on the session
-list's word alone. A renewed lease whose kernel channel was
-dead read "alive" and absorbed launch after launch at their
-first exec, while a pin written against the pre-renewal name
-refused pin-unavailable though the lease stood renewed under
-a new name. The cure: a pin resolves to its lineage's live
-generation, and one bounded kernel probe (keepalive
-.bind_probe) gates every adoption bind.
 """
 
 import json
@@ -39,11 +30,7 @@ def _seed_named(repo, session, deadline_h, caller=None):
 def _channel_stub(alive, dead_channels=(), busy_channels=()):
     """The _auto_stub world with per-session kernel channels:
     the session list (control plane) reports every alive name,
-    but a dead channel's bind-probe exec refuses — the renewed
-    noble shape, alive on the list and dead at the first exec —
-    and a busy channel's probe exec times out locally (the
-    channel carried the request; the kernel is executing).
-    Every other call answers as the healthy stub answers."""
+    """
 
     def stub(*a, **k):
         cmd = a[0] if a else ""
@@ -123,15 +110,7 @@ def test_pin_probe_failure_refuses_pin_lineage_unhealthy(repo, tmp_path, monkeyp
 def test_pin_route_blocked_refuses_with_the_episode_named(repo, tmp_path, monkeypatch):
     """The bind gate consumes the Colab adapter's probe
     (W5 item 5): a route-blocked verdict refuses the pin
-    as pin-route-blocked with the contact-unlatched
-    episode named — the form the adapter's gate-state
-    fallback returns when the gate meta carries no
-    card_pending_since — distinct from
-    pin-lineage-unhealthy, so the caller waits on the
-    route rather than re-pinning. The fake runner
-    package rides in sys.modules, the form the venue-run
-    entries present; its adapter answers the episode
-    verdict."""
+    """
     import sys
     import types
 
@@ -165,10 +144,7 @@ def test_pin_route_blocked_refuses_with_the_episode_named(repo, tmp_path, monkey
 def test_pin_route_blocked_with_card_pending_names_the_approval_episode(repo, tmp_path, monkeypatch):
     """The approval form of the same refusal: the episode
     the adapter's gate-state fallback returns when the
-    gate meta carries card_pending_since — unchanged
-    approval-outstanding wording, still route-blocked,
-    so the caller waits on the approval rather than
-    re-pinning."""
+    """
     import sys
     import types
 
@@ -228,9 +204,6 @@ def test_bind_probe_timeout_reads_busy_and_binds(repo, tmp_path, monkeypatch):
 def test_bind_idle_unpinned_skips_a_busy_channel_lease(repo, tmp_path, monkeypatch):
     # The launch-bind idle rule (gold staging seam): a fresh
     # fire's uploads execute through the kernel, so under
-    # bind_idle a busy candidate is not adopted — it is
-    # skipped without being cleared, exactly as a failed
-    # probe is treated, and the idle candidate binds.
     monkeypatch.setenv("HOME", str(tmp_path))
     busy, idle = "busy-chan-01", "idle-chan-02"
     stub = _channel_stub({busy, idle}, busy_channels={busy})
@@ -248,10 +221,6 @@ def test_bind_idle_unpinned_skips_a_busy_channel_lease(repo, tmp_path, monkeypat
 def test_bind_idle_pin_to_a_busy_session_binds_as_cotenant(repo, tmp_path, monkeypatch):
     # The venue contract binds a job fired at a session
     # immediately, never serial behind another job —
-    # co-tenancy is the machine's nature — so a launch
-    # pin to a busy session binds as a co-tenant, its
-    # busy verdict riding the bind probe; pin-busy is
-    # not a refusal form.
     monkeypatch.setenv("HOME", str(tmp_path))
     stub = _channel_stub({NEW}, busy_channels={NEW})
     _seed_named(repo, NEW, 6)
@@ -270,10 +239,7 @@ RESET_TEXT = ("ConnectionError: ('Connection aborted.', "
 def _reset_stub(alive, resets):
     """The channel stub with a transport-reset flake: the
     first `resets` bind-probe execs fail with the CLI's
-    connection-reset error text (the harbor-fable-63
-    specimen: resets interleaved with ok verdicts on a
-    live kernel); later probe execs answer. Probe calls
-    are counted on the stub for the attempt assertions."""
+    """
     calls = {"probe": 0}
 
     def stub(*a, **k):
@@ -309,7 +275,6 @@ def test_bind_probe_reset_retries_once_and_binds(repo, tmp_path, monkeypatch):
 def test_bind_probe_persistent_reset_still_refuses(repo, tmp_path, monkeypatch):
     # The retry is exactly one: a channel that resets
     # every attempt is refused as before, and no third
-    # probe is spent on it.
     monkeypatch.setenv("HOME", str(tmp_path))
     stub = _reset_stub({NEW}, resets=99)
     _seed_named(repo, NEW, 6)

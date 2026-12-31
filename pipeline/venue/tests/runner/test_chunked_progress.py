@@ -34,7 +34,7 @@ CHUNKED_SIZE = 50 * 1024 * 1024 + 1
 class FakeTransfer:
     """chunked_upload on the production signature: captures
     the call, emits the progress contract (part count known,
-    then one emission per part), and lands."""
+    """
 
     def __init__(self):
         self.calls = []
@@ -87,9 +87,7 @@ def make_big_src(tmp_path):
 def test_chunked_branch_beats_once_per_part(tmp_path):
     """The captured progress callback is wired to the
     window's heartbeat: the pre-transfer beat, then one
-    restamp per part emission — the record's
-    launch_window_at now prices the window by its last
-    part."""
+    """
     transfer = FakeTransfer()
     launch, journal = load_launch(tmp_path, transfer)
     beats = []
@@ -106,7 +104,7 @@ def test_chunked_branch_beats_once_per_part(tmp_path):
 def test_chunked_branch_without_heartbeat_passes_no_progress(tmp_path):
     """No heartbeat threaded in (the direct-call form):
     the transfer receives progress=None and runs exactly
-    as before the wiring."""
+    """
     transfer = FakeTransfer()
     launch, _journal = load_launch(tmp_path, transfer)
     err = launch.upload_one("sess", make_big_src(tmp_path), "big.bin", "tag")

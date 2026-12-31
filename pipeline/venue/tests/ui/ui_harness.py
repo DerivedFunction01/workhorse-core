@@ -1,13 +1,6 @@
 """The lease-UI test harness: a UiServer fixture-repo boot
 of ui/server.py against a stub lease CLI (no login, no
 network, no real lease state), plus the free-port pick.
-
-Split from test_ui_server.py at the file-size cap:
-the harness is one seam, the tests that
-drive it are the other. The boot copies the server into
-a fixture repo rooted like the consolidated tree (the
-platform serving core linked as a pipeline sibling) so
-repo_config() serves fixture caps, never the checkout's.
 """
 
 import json
@@ -44,8 +37,6 @@ class UiServer:
         stub.chmod(0o755)
         # The server derives its repo root from its own location:
         # run a copy rooted at a fixture repo (authored config in
-        # the test tree) so repo_config() serves the fixture caps,
-        # never the checkout's operator config.
         root = tmp_path / "repo"
         ui_dir = root / "ui"
         ui_dir.mkdir(parents=True)

@@ -1,14 +1,6 @@
 """Reconciliation-evidence and last-use unit tests.
-
 Pins the record-truth contracts: a
 records-vs-channel disagreement (live session, no lease
-record / live record, channel-absent session) lands as a
-journal line carrying both readings — throttled per
-(session, kind, readings) inside the window, re-journaled
-when a reading changes — from its producers (the lease
-state reads, colab-sh's orphan advisory); and the served
-last-use line folds detached-record activity in, so
-detached shell work counts as session use.
 """
 
 import importlib

@@ -1,48 +1,8 @@
 #!/usr/bin/env python3
 """File operations on a Colab session — the payload behind bin/colab-fs.
-
 One JSON spec arrives on stdin:
-
-    {"op": "write",  "path": P, "content_b64": B}
-    {"op": "patch",  "path": P, "old_b64": B, "new_b64": B}
-    {"op": "delete", "path": P, "missing_ok": false}
-    {"op": "read",   "path": P, "offset": 1, "max_lines": 900,
-     "max_bytes": N}
-
-Text fields travel base64 so the spec survives the shell channel
-byte-exact; patch also accepts plain "old_text"/"new_text" fields.
-Semantics mirror the agent file tools: write creates or overwrites
-(creating missing parents), patch replaces exactly one occurrence
-of the old text (zero or several occurrences are errors), delete
-unlinks (a missing file is an error unless missing_ok), read
-mutates nothing. A read is paged: "offset" is the 1-based first
-line (default 1) and "max_lines" caps the lines returned (default
-DEFAULT_READ_MAX_LINES; 0 means no cap), so a read never returns a
-monolith unasked. "max_bytes" caps the returned window's bytes
-(default DEFAULT_READ_MAX_BYTES; 0 means no cap): a window over
-the cap is an error verdict naming bin/colab-xfer, the bulk-move
-verb — a read is a window onto a file, never a transfer. The read
-streams the file in bounded chunks and splits lines as it goes:
-the file's lines are never materialized in-session, however large
-it is; only the returned window is held. Writes land atomically —
-a fresh sibling temp in the same directory, then os.replace over
-the target.
-
-Exactly one JSON verdict line goes to stdout:
-
-    {"ok": bool, "op": ..., "path": ...,
-     "before_sha256": hex|null, "after_sha256": hex|null,
-     "bytes_before": int|null, "bytes_after": int|null,
-     "content_b64": ... (read only), "error": ... (failures only)}
-
-For a read, before_* describe the whole file, after_* describe
-the returned slice, and the verdict adds "total_lines",
-"lines_returned", "offset", and "truncated" (true when lines
-exist beyond the returned window).
-
-Failures are verdicts with ok=false, never tracebacks. Exit code
-is 0 when the verdict is ok, 1 otherwise. Standard library only;
-runs wherever python3 runs, in-session in practice.
+{"op": "write",  "path": P, "content_b64": B}
+{"op": "patch",  "path": P, "old_b64": B, "new_b64": B}
 """
 
 import base64
@@ -59,13 +19,11 @@ OPS = ("write", "patch", "delete", "read")
 # A read returns at most this many lines unless the spec says
 # otherwise (0 lifts the cap) — a monolith read is never the
 # default. The driver mirrors this default and can override it
-# per call or via its environment.
 DEFAULT_READ_MAX_LINES = 900
 
 # A read's window is also capped in bytes (0 lifts the cap): the
 # measured single-file channel ceiling, above which bulk movement
 # rides bin/colab-xfer's chunked route instead. The driver mirrors
-# this default the same way.
 DEFAULT_READ_MAX_BYTES = 50 * 1024 * 1024
 
 # One streaming-read chunk in the read pass: the payload reads and
@@ -86,9 +44,7 @@ def _iter_lines(chunks):
     """Yield the lines of a byte stream, split exactly as
     bytes.splitlines(keepends=True) splits — the boundaries are
     \\n, \\r, and \\r\\n (one boundary); bytes have no others —
-    from an iterable of byte chunks. Only one partial line plus
-    one chunk is ever held: the file's line list is never
-    materialized."""
+    """
     buf = bytearray()
     pos = 0  # scan cursor: buf[:pos] is the current line's scanned prefix
 
@@ -133,12 +89,8 @@ def _iter_lines(chunks):
 
 def _run_read(spec: dict, path: Path, raw_path: str, verdict: dict) -> None:
     """Execute a read spec into verdict, streaming the file once.
-
     The pass hashes and counts the whole file (before_* describe
     it, as the verdict contract states) while collecting only the
-    requested window's lines. A window past the byte cap fails the
-    read after the pass — the verdict still describes the file,
-    and the error names the bulk-move verb.
     """
     offset = spec.get("offset", 1)
     if not isinstance(offset, int) or isinstance(offset, bool) or offset < 1:

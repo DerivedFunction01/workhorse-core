@@ -1,20 +1,7 @@
 """Per-session listener census: the panel's standing hygiene
 for leaked servers.
-
 A leaked listener — a gate's dev serve whose job ended,
 parented to init, cwd deleted — outlives every run record and
-holds its port against the session's next tenant (two
-leaked next-servers on one session, one of which voided a
-consumer's draw by answering its health check). Collection
-rides the reap pass, throttled per session: the probe snippet
-(snippets/lease/listener_census.py) execs in-session and its JSON is
-stamped to var/listener-census-<session>.json. The state
-portion reads only the stamps — the panel renders served
-state, never probes. A failed collection stamps its failure
-and backs off the same interval, so a dead channel is not
-retried every pass. Nothing here kills: a census that cannot
-tell a leak from a deliberate serve names suspects and the
-operator disposes.
 """
 
 import json
@@ -31,17 +18,10 @@ PREDATE_SKEW_S = 120
 # The runtime's own platform cohort (kernel manager, jupyter,
 # the ssh and fileshim bridges, node) starts within seconds of
 # the runtime's boot — which predates the lease record whenever
-# the record was written by a renewal or adoption after boot.
-# A start inside this window after boot is the platform, never
-# a predecessor's leftover.
 BOOT_COHORT_S = 300
 # A session whose census probe fails this many collections in
 # a row while its lease record reads live has a dead work
 # channel under a live-looking record (velvet:
-# listed and status-readable all evening, zero bytes ever
-# moved, 11 launches dead at upload). One failure is a busy
-# session's weather; two in a row, an interval apart, is the
-# channel.
 CHANNEL_SUSPECT_FAILURES = 2
 
 
@@ -119,8 +99,7 @@ def maybe_collect(colab, repo: Path, rec: dict, now_dt: datetime | None = None) 
     """The reap pass's hook: collect at most once per interval
     per live lease. Returns the fresh stamp, or None when the
     standing stamp is still inside its interval (or the lease
-    is past its deadline — a draining record's census is its
-    successor's concern)."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     session = rec.get("session")
     if not session:
@@ -147,9 +126,7 @@ def channel_verdict(repo: Path, session: str) -> dict:
     """One session's work-channel verdict, derived from its
     census stamps: the census probe is an exec, so its failures
     measure the very channel launches ride. suspect names the
-    dead-channel-under-a-live-record condition for whoever
-    steers by the records — it disposes nothing, and unknown /
-    unproven keep an unread or once-failed channel honest."""
+    """
     stamp = read_census(repo, session)
     if stamp is None:
         return {"verdict": "unknown", "at": None}
@@ -171,7 +148,6 @@ def _suspect_reasons(entry: dict, acquired_epoch: float | None, boot_epoch: floa
         # The platform cohort starts with the runtime itself and
         # predates any record a renewal wrote; it is not a
         # leftover, so the reason stands only for a start clear
-        # of the boot window.
         if boot_epoch is None or started > boot_epoch + BOOT_COHORT_S:
             reasons.append("predates-lease")
     return reasons
@@ -181,7 +157,7 @@ def listeners_state(repo: Path, rec: dict, now_dt: datetime | None = None) -> di
     """One session's served census: the stamp's listeners with
     their suspect derivation, ready for the panel to render.
     No stamp yet reads as an honest empty (at: None), never as
-    zero listeners."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     session = rec.get("session") or ""
     stamp = read_census(repo, session) if session else None

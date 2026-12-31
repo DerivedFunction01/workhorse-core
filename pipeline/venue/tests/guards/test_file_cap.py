@@ -1,30 +1,6 @@
 """File-size cap guard (the standing rule, AGENTS.md): no covered
 source file exceeds 800 lines, and approaching the cap is itself
 the defect — a file that grows large by absorbing different
-behaviours becomes a serialization point, so bulk is decomposed
-along the file's real seams rather than routed around. This test
-is the enforcement: it walks the tree as it stands (no file list
-to rot, no new file missed) and names every offender with its
-line count.
-
-Coverage: every *.py and *.js in the repo, plus the extensionless
-Python entry points under bin/ (no suffix, a python shebang —
-the shape a suffix glob alone would miss). Directories that are
-not tracked source are pruned, all gitignored: VCS internals and
-caches, runtime state (var/, results/), and harness working state
-(.plans/, workbench/) — counting them would measure the machine,
-not the repo. Job payload directories (jobs/) are pruned on the
-same rule: a thread-owned job's payload scripts are local cargo
-that lives on this machine only (the .gitignore jobs rule), not
-tracked machinery source — the repo's own tracked job files are
-the manifest form, and a payload's size is its owning program's
-measure, not this tree's cap. Line counts are wc -l counts
-(newline characters).
-
-The self-check tests are part of the guard: a walker that found
-nothing would pass the cap test vacuously, so the suite pins that
-the covered set is large, contains named sentinels, and classifies
-a miniature tree correctly.
 """
 
 import os
@@ -51,7 +27,6 @@ SOURCE_SUFFIXES = {".py", ".js"}
 
 # Files the covered set must contain for the walk to be believed:
 # one from each coverage class (extensionless bin entry, package
-# module, static JS, and this test itself).
 SENTINELS = {
     "bin/colab-sh",
     "sync/cli.py",

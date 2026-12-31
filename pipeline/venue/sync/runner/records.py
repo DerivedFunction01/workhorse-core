@@ -46,8 +46,7 @@ def is_terminal_face(rec: dict) -> bool:
     """A record's terminal face: its state is terminal,
     or it carries finished_at. A disposition can stamp
     the terminal facts (finished_at, error, a verdict)
-    without moving the state; readers take the face,
-    not the state field alone."""
+    """
     return rec.get("state") in TERMINAL_STATES or bool(
         rec.get("finished_at"))
 
@@ -55,7 +54,6 @@ def is_terminal_face(rec: dict) -> bool:
 # The terminal pair: the fields a terminal transition
 # stamps and no later write rewinds — state, its error
 # and exit code, the finish stamp, the terminal-event
-# stamps, and the derived outcome class.
 TERMINAL_PAIR = ("state", "error", "exit_code", "finished_at", "terminal_event_state", "terminal_event_at", "outcome_class")
 
 
@@ -63,7 +61,7 @@ def write_record(rec: dict, runs_dir) -> None:
     """Write one record into the record store: the
     wrapper's save (runs_dir is the retired file store's
     address, kept in the signature; the database is the
-    store whatever it names)."""
+    """
     records_store.save_record(rec)
 
 
@@ -71,22 +69,12 @@ def save_record(rec: dict) -> None:
     # Through the unified writer (S5, plan §4.15): the plain
     # in-place write this was is exactly the truncate-then-
     # denied class the writer's protocol makes impossible —
-    # a denied save now leaves the standing record intact.
     write_record(rec, RUNS)
 
 
 # A fresh launch's id is minted from a second-resolution
 # timestamp, so two launches of the same job inside one
 # second mint the same id — and with unconditional saves,
-# the second run silently absorbed the first's record and
-# results dir (specimen: parallel shards of one job
-# launched in the same second; one record survived, the
-# other shard's outputs were lost, no error at either
-# launch). The first save therefore CLAIMS the id: the
-# store inserts only under a free id, suffixing -2, -3, …
-# until one answers. The claim is the first save — no
-# placeholder window — and the common case keeps the
-# unsuffixed id byte-identical.
 CLAIM_ATTEMPTS = 100
 
 
@@ -94,27 +82,15 @@ def claim_first_save(rec: dict) -> str:
     """Write a fresh run's record for the first time, claiming
     its run_id atomically; returns the claimed id (rec updated
     to match). Raises RuntimeError when no suffix within
-    CLAIM_ATTEMPTS is free — loud, never an overwrite."""
+    """
     # The birth face (birth.py): the claim stamps the
     # claiming process's pid and the form the record was
     # claimed under — the claim site's own declaration
-    # (claims.pre_claim's daemonize, local_birth's local,
-    # colab_envelope's envelope), defaulting to the
-    # foreground dispatch's — so a launcher that dies
-    # after the claim, before any launch stamp lands, is
-    # decidable from the record alone. Stamped here and
-    # nowhere else: save_record never rewrites the birth
-    # stamps, so an adopted or resumed record keeps the
-    # birth it was claimed with.
     rec["birth_pid"] = os.getpid()
     rec.setdefault("birth_form", "foreground")
     # Claim-to-advance binding (consolidation C2): the
     # claim carries its launch-confirmation deadline,
     # priced from the venue type's write-off clock
-    # (venue_write_off_s) off the record's birth. A
-    # claimant silent past it is decidable as dead by
-    # claims.settle_expired_claim; a confirmed launch
-    # inside it clears the deadline's work.
     born_epoch = datetime.fromisoformat(
         str(rec.get("started_at") or now())).timestamp()
     rec["advance_deadline_s"] = venue_write_off_s(rec.get("venue"))
@@ -128,11 +104,7 @@ def settle_from_terminal_face(rec: dict, face: "dict | None") -> bool:
     """Settle a record from a venue-side terminal face
     (checkpoint_terminal_face): the face's state and
     exit code land through mark_terminal, with the
-    face stamped on the record as its evidence. False
-    when no face stands — the caller's own settle then
-    governs. The one terminal-face settle: a run that
-    completed venue-side never settles as a launch
-    death because its record face froze."""
+    """
     if not face:
         return False
     stamp_evidence(rec, face.get("leg") or "checkpoint",
@@ -172,42 +144,18 @@ def newest_record_for_job(job_name: str) -> dict | None:
     """The newest run record a job name resolves to, across
     every venue kind in the core store: greatest started_at
     wins, run id breaks a tie. The attach verb's target
-    resolution lives here — an attach addressed by job name
-    names the job's latest run wherever it ran; the
-    venue-specific leaves keep their own scoped forms for
-    their own guards. None when the job has no record."""
+    """
     return records_store.newest_record_for_job(job_name)
 
 
 # Shard composition: a long job's work splits into a SET of
 # solo runs under one parent record, so the set fails — and
 # re-fires — at shard granularity. The stamps are the
-# composition's whole contract, defined here so every
-# reader (the set's submission leaf, the parent reading in
-# the attach path, and the callers building against the
-# set) reads one shape:
-#
-# - a SHARD record carries shard_parent (the parent's run
-#   id), shard_index (0-based within the set), and
-#   shard_count (the set's size);
-# - the PARENT record carries shard_run_ids (the shard run
-#   ids in index order) and shard_count;
-# - a plain run carries neither.
-#
-# The env stamp reader, the shard predicates, and the
-# set's derived state live in records_shards.py and are
-# re-exported above; a shard's own script reads the
-# indices back as SHARD_PARENT / SHARD_INDEX /
-# SHARD_COUNT in its launch environment (the launch
-# wrapper stamps them from the record).
 
 
 # Venue fragility and failure-history pricing live in
 # records_history.py (leafed along the history seam, the
 # records_shards.py precedent) and are re-exported here,
-# so existing importers of records.<name> are unchanged.
-# The store read is this module's one wrapper over the
-# store's database.
 from .records_history import (  # noqa: E402
     HISTORY_FRAGILE_MIN_EVENTS,
     HISTORY_FRAGILE_MIN_RATE,
@@ -236,32 +184,7 @@ def stamp_terminal_consumption_evidence(collector: str, deadline: "float | None"
     """The collector's consumption backstop, over the
     record store (the store_failure_history precedent: a
     store-wide pass homed here): a terminal record that
-    never took a consumption stamp at a delivery point,
-    but whose collection stands on the record itself — a
-    non-empty pulled accounting, or pulled outputs
-    standing in results/<run_id>/ — is stamped from that
-    on-record evidence, naming it, under the standing
-    collector's name. This is the backstop for the
-    completes whose finalize pulled their outputs before
-    the delivery-point stamps existed. A terminal record
-    with no on-record evidence (a failed diag with
-    pulled=False and no results dir) stays unstamped for
-    its owning lane: the backstop never blanket-stamps.
-    Per-record non-raising, like every pass the reap
-    cycle hosts (the sweep's collector pass calls it).
-
-    A deadline (time.monotonic form) bounds the scan:
-    at the deadline the pass stops and returns what it
-    stamped, and the unstamped remainder is a later
-    pass's work. The bound is the pass's honesty about
-    its backlog: these records are already terminal, so
-    a deferred stamp costs nothing, while an unbounded
-    scan at the head of the collector pass starved the
-    evidence loop behind it for over an hour on the
-    landing night (a ~5,900-record pre-cure backlog,
-    nine consecutive collector passes killed at the
-    reap's command budget before their candidate loop
-    ran — the rd3 / beacon7b evidence freeze)."""
+    """
     stamped = []
     for rec in _pass_records():
         if deadline is not None and time.monotonic() >= deadline:
@@ -304,18 +227,9 @@ def outbox_path() -> Path:
 
 def emit_terminal_event(rec: dict) -> bool:
     """Append the run's one run-terminal event to the UI outbox.
-
     The lease core already appends its own kinds there (the
     lease-extended chain the adoption census reads is the
-    precedent); a run's terminal transition is the runner's kind.
-    Guarded on the record: terminal_event_state stamps the state
-    the event announced, so a second terminal observation of the
-    same run (a --poll after the foreground poller finished, a
-    sweep after a finalize) never double-announces — while a
-    resumed run, whose resume clears the stamp, announces its new
-    terminal state afresh. Best-effort: a failed append stamps
-    nothing, so a later transition may retry it. Returns True
-    when it appended."""
+    """
     if rec.get("terminal_event_state") == rec.get("state"):
         return False
     return records_store.emit_terminal_event(rec)
@@ -324,9 +238,6 @@ def emit_terminal_event(rec: dict) -> bool:
 # Post-terminal hooks: work a terminal transition itself
 # triggers, registered by the module that owns the work
 # (pull registers the collection contention re-offer). A
-# hook runs after the transition's saves, on the terminal
-# record; a hook that raises never breaks the transition
-# it rides — the terminal write already landed.
 _TERMINAL_HOOKS: list = []
 
 
@@ -340,14 +251,7 @@ def mark_terminal(rec: dict, state: str, **fields) -> None:
     """Move a launched run to a terminal state: record update,
     save, and its exactly-one run-terminal outbox event. The
     transition stamps finished_at itself when neither the
-    call nor the record carries one — a terminal record
-    without a finish stamp reads as never terminated to
-    outcome-column consumers, and the orphan-class callers
-    (the sweep's orphan write, the daemon-orphan settle,
-    the dead-letter settle) carried none. A supplied face
-    or reading value always wins, as does a finish the
-    record already carries (the correction form's kept
-    stamp)."""
+    """
     if not fields.get("finished_at") and not rec.get("finished_at"):
         fields["finished_at"] = now()
     rec.update(state=state, **fields)
@@ -365,20 +269,7 @@ def correct_terminal(rec: dict, state: str, *, evidence: str, exit_code=None) ->
     """Correct a terminal record's verdict on named
     evidence: the standing terminal state was the
     machinery's own error (a collector or harvest miss
-    that terminalized as the payload's verdict — the
-    T010000Z / T220126Z shape), and the evidence outside
-    the record establishes the true one. The correction
-    carries its provenance on the record's face
-    (terminal_correction: the prior state and error, the
-    evidence, the time), keeps the run's own finished_at
-    — the payload's finish, not the correction's — and
-    announces the corrected state afresh through the
-    terminal event, on the resume form (the event stamps
-    cleared first), so the outbox trail reads both
-    verdicts in order. The write passes the terminal
-    guard on the correction form only; a correction
-    without evidence, onto a non-terminal record, or to
-    the standing state itself is refused here, named."""
+    """
     standing = rec.get("state")
     if standing not in TERMINAL_STATES:
         raise ValueError(f"record {rec.get('run_id')}: correct_terminal on a non-terminal record (state {standing!r})")
@@ -402,23 +293,13 @@ def finalize_local_record(rec: dict, reading: dict) -> str:
     """Finalize one local-venue record from its container
     reading (an "exit" reading): the terminal state derives
     from the exit code, the completion time is the exit
-    file's own mtime (the reading's finished_at), and the
-    record lands through mark_terminal like every terminal
-    transition. The one finalize path for local records —
-    shared by the sweep's local branch and bin/venue-run's
-    poll pass (launch-path plan, Step 2). Returns the
-    derived state."""
+    """
     code = reading["exit_code"]
     state = "complete" if code == 0 else "failed"
     mark_terminal(rec, state, exit_code=code, output_tail=reading.get("output_tail", ""), finished_at=reading.get("finished_at") or now())
     # The declared-output pull (venue-parity census 3.5):
     # a settled local run's declared outputs land in
     # results/<run_id>/ through the pull leaf, with the
-    # declared-vs-pulled accounting stamped on the record
-    # — the Colab finalize's collection leg, on the local
-    # finalize every local settle reaches. Best-effort by
-    # design, like the bridge teardown below: a pull
-    # failure never breaks the finalize it rides.
     try:
         from . import local_pull
 
@@ -428,15 +309,6 @@ def finalize_local_record(rec: dict, reading: dict) -> str:
     # The consumption stamp (records.stamp_consumption):
     # this finalize is a local record's collection point —
     # the declared outputs it pulled into results/<run_id>/
-    # are the delivery the owning caller collects. Stamp
-    # when the pull landed at least one declared output, or
-    # when the job declares no outputs at all (the finalize
-    # itself is then the whole delivery). A pull that
-    # landed nothing stamps nothing: the record stays
-    # visibly unconsumed, the t19b shape (payload exited 0,
-    # its declared tar never collected). An unreadable
-    # manifest establishes neither leg, so it stamps
-    # nothing either. Best-effort, like the pull above.
     try:
         from . import local_pull
         from .pull import declared_outputs
@@ -465,14 +337,6 @@ def finalize_local_record(rec: dict, reading: dict) -> str:
         # The surrogate bridge's lifetime is the run's: the
         # settle that finalizes the record stops it (the
         # self-expire bound is the backstop for a record no
-        # settle ever reads). Best-effort by design — a
-        # teardown failure never breaks the finalize. The
-        # stop reports whether the bridge was still alive
-        # when the settle reached it; that liveness is
-        # stamped on the record, so a bridge that died
-        # mid-run is a named fact (its stderr stands in
-        # the record's bridge_log) rather than a caller's
-        # unexplained stall.
         try:
             from . import surrogate_bridge
 

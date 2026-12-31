@@ -16,9 +16,6 @@ BRIDGE_HEARTBEAT_STALE_S = 45
 # --- The standing bridge -------------------------------------------------------
 #
 # Local why: bridge children hold no lease record, so their stop
-# segments fold into the attributed spend journal here — without
-# the fold-in their burn would be invisible to the guard.
-# Mechanics: docs/lease-workflow.md.
 
 
 def bridge_limits(cfg: dict) -> dict:
@@ -36,7 +33,7 @@ def bridge_command(verb: str, cid: str | None = None, **fields) -> dict:
     """Build a signed bridge command (protocol v1): the sha256 covers
     the canonical JSON of every other field, so a partially planted
     file never validates in-VM. Shared by the client and the tests;
-    the agent re-derives the same hash."""
+    """
     import hashlib
     import uuid
 
@@ -54,8 +51,7 @@ def _bridge_arm(repo: Path, rec: dict) -> dict:
     """The arm record ties a bridge generation to one standing session
     lifetime: a recycled or renewed standing lease (new session or new
     acquired_at) starts a new generation; an agent death inside the
-    same session re-installs under the same generation, so the
-    agent resumes its log segments and registry."""
+    """
     import uuid
 
     arm = foundation.load_json(_bridge_arm_path(repo), None)
@@ -95,11 +91,7 @@ def install_bridge_kit(colab, repo: Path, rec: dict, generation: str) -> dict:
     """Install the bridge beachhead into the standing lease's session
     (the renewal kit's pattern): the agent snippet plus its guard,
     the bridge config (session, generation, limits, the full shape
-    catalog for mints), and the account token, staged under
-    /content/bridge-kit; the snippet's --setup places the token,
-    builds the CLI venv, and spawns the agent. Bounded and
-    non-raising: a failure is a result, and the duty retries after
-    its cooldown."""
+    """
     session = rec["session"]
     token_src = Path.home() / ".config" / "colab-cli" / "token.json"
     if not token_src.exists():
@@ -113,14 +105,12 @@ def install_bridge_kit(colab, repo: Path, rec: dict, generation: str) -> dict:
     # Session shape gate: the bridge agent mints children in-VM,
     # beyond the core's reach, so the install stamps the shapes
     # an agent mint may create under the current policy; the agent
-    # refuses any other shape at mint time.
     gate = _mod_gate.session_gate_policy(repo)
     agent_allowed = sorted(sid for sid, entry in shapes.items() if not gate["enabled"] or _mod_gate.shape_class(entry) in gate["agent_classes"])
     cfg_local = var / "bridge-config.json"
     # Caller attribution: the bridge mints children in-VM under
     # this install's authority, so the config stamps the standing
     # record's caller (the machinery caller when the record
-    # predates attribution); child reports inherit it.
     foundation.staged_write(cfg_local, json.dumps({"session": session, "generation": generation, "limits": bridge_limits(cfg), "shapes": shapes, "agent_allowed_shapes": agent_allowed, "caller": rec.get("caller") or "lease"}, indent=2).encode())
     if not renewal._ensure_remote_dirs(colab, repo, session, [BRIDGE_KIT_REMOTE, f"{BRIDGE_REMOTE}/queue", f"{BRIDGE_REMOTE}/log", f"{BRIDGE_REMOTE}/results"], "bridge"):
         return {"bridge_install": "install-failed", "stage": "mkdir"}
@@ -158,8 +148,7 @@ def _bridge_fold_stop(repo: Path, line: dict, folded: set) -> bool:
     """Fold one completed bridge-child segment into the attributed
     spend journal, once per child stop line (the ferry's folded set
     is the guard). The stop line carries its shape + minted_at,
-    which is everything the journal's segment writer needs; a line
-    naming no shape folds nothing."""
+    """
     if line.get("kind") != "stop" or not line.get("minted_at") or not line.get("name"):
         return False
     shape_id = line.get("shape")
@@ -184,10 +173,7 @@ def _bridge_ferry(colab, repo: Path, session: str, status: dict, now_dt: datetim
     """One ferry pass: mirror new log lines (by generation, segment,
     byte offset — only complete lines advance the offset), fold
     child stop lines into the spend journal, drop outbox commands
-    whose terminal line reached the mirror, and plant the rest.
-    The outbox is the source of truth: a command leaves it only on
-    acknowledgement, and a generation change re-plants everything
-    unacknowledged. Bounded and non-raising throughout."""
+    """
     var = foundation.var_dir(repo)
     var.mkdir(parents=True, exist_ok=True)
     outbox = var / "bridge-outbox"
@@ -282,8 +268,7 @@ def bridge_duty(colab, repo: Path, now_dt: datetime | None = None) -> dict:
     """Hook duty (rides the standing pass): while a grant is active,
     keep the bridge armed in the standing lease — install or re-arm when the
     agent's heartbeat is missing or stale (cooldown-bounded), and
-    run one ferry pass when it is live. Never raises: the bridge is
-    an auxiliary surface and must not take the standing duty down."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     try:
         cfg = foundation.load_config(repo)

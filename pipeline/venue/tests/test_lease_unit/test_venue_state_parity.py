@@ -1,20 +1,6 @@
 """Colab venue-state parity (sync/lease/lifecycle/venue_state.py):
 the reap pass's classification of Colab sessions from its
 existing reads, into the local mechanism's state-file shape.
-
-The pins drive pass_colab over a fixture repo: a lease
-record whose live-jobs projection is backed by run records
-on disk, the session snapshot's verdict passed in as the
-live map — no Colab traffic, exactly the reap pass's own
-inputs. The verdicts must be the classifier's own, in the
-evidence vocabulary this leg's quantity supports:
-evidence advancing across two passes is evidence-advancing,
-evidence frozen at any age is evidence-frozen and never
-wedged, no live jobs is idle, an absent session's jobs are
-gone. The fleet aggregate lands
-at the "colab" key the dispatch entry reads. A session
-whose lease record has left the store terminalizes gone
-in place, and a file already gone is not rewritten.
 """
 
 import importlib
@@ -84,9 +70,6 @@ def test_advancing_evidence_verdicts_evidence_advancing(repo):
 def test_evidence_s_is_the_span_and_no_cpu_face_stands(repo):
     # The diagnosis's arithmetic, pinned in record form: a
     # record whose evidence stamps froze at launch (started
-    # BASE-1h, latest evidence BASE-60s) composes the exact
-    # span — 3540 seconds, never the epoch — under the
-    # evidence name, and no cpu face stands on the leg.
     run_id = "gatejob-20261126T190000Z"
     _run_record(repo, run_id, evidence_at=BASE - timedelta(seconds=60))
     rec = _lease_rec([run_id])
@@ -124,9 +107,6 @@ def test_frozen_evidence_verdicts_evidence_frozen_at_any_age(repo):
 def test_heartbeat_stamp_advances_the_evidence_counter(repo):
     # The actuator's heartbeat proof is evidence of the
     # same standing as the evidence clock: a run whose
-    # last_evidence_at stands frozen while its heartbeat_at
-    # advances across two passes verdicts evidence-advancing,
-    # not evidence-frozen — the sleeping-by-design job's case.
     run_id = "gatejob-20261126T190000Z"
     _run_record(repo, run_id, evidence_at=BASE - timedelta(seconds=60))
     rec = _lease_rec([run_id])
@@ -176,8 +156,6 @@ def _write_state_file(repo, session, state):
 def test_gone_terminal_carries_the_memory_face(repo):
     # The gone state is written in the state file's exact
     # schema: the previous file's memory readings carry
-    # into it beside pids_capacity, so the face a session
-    # died on stays readable in its terminal state.
     _write_state_file(repo, "sess-phantom", {
         "venue": "sess-phantom",
         "state": "wedged",

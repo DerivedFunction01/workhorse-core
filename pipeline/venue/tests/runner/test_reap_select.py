@@ -90,8 +90,7 @@ def test_sibling_run_dir_does_not_scope():
 def test_group_member_outside_scope_is_left_and_reported():
     """The job's own process the dir test cannot scope — the
     payload's server started at the session root with no run
-    files open — is left alive and named unscoped, never
-    signalled on a guess."""
+    """
     select = _select(load_launch())
     procs = [_proc(14, cwd="/vm", fds=["/vm/shared.log"], pgid=GROUP)]
     reaped, left = select(procs, SCOPE, own_pid=99, group_pid=GROUP)

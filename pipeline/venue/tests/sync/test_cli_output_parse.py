@@ -1,7 +1,7 @@
 """Funnel output-parse units: json_object_from_output reads one
 JSON object from CLI exec stdout and ignores whatever trails it
 (the CLI's update nag trailing a probe's object made
-launch upload-verifies read as unreadable on landed uploads)."""
+"""
 
 import importlib.util
 from pathlib import Path

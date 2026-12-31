@@ -1,33 +1,8 @@
 #!/usr/bin/env python3
 """Renewal kit: the in-VM half of window-lease renewal (driver 1).
-
 Installed into a renew-flagged lease's session by the lease core
 (sync/lease/sessions/renewal.py's install_renewal_kit) alongside _remote_guard.py, the
 window config (renewal.json), and the account token. Two modes:
-
-  --setup   one-shot: place the staged token at its canonical path
-            (mode 600), build the CLI venv — create --without-pip
-            (the VM image's venv ensurepip defect), seed pip after,
-            install the official CLI with --ignore-installed (the
-            env_build.sh lessons) — then spawn the daemon detached
-            and exit. Readiness is the ready.json marker; a failure
-            lands in setup-error.json instead, and the reaper's
-            driver 2 covers a kit that never comes up.
-  (daemon)  sleep until the renewal threshold (session start + cap -
-            margin), re-checking the window end as it goes; then mint
-            the child session with the same shape via the in-VM CLI,
-            install the kit in the child, and write the handover file
-            /content/lease-handover.json (the child's binding entry +
-            the window record) for the reaper to pull. Single-shot:
-            after a handover — or a failure — the daemon exits.
-
-Standard library only. Refuses to run off a Colab VM via the
-_remote_guard pattern (the guard ships beside this file in the kit
-dir; the same check is inlined as a fallback so a missing sibling can
-never make the snippet runnable locally by accident). The token and
-the sessions file are never printed or logged — the handover carries
-the child's binding entry as data for the reaper's programmatic
-merge, and the logs name sessions and stages only.
 """
 
 import argparse
@@ -98,7 +73,6 @@ def place_token() -> None:
         # Atomic placement (owner ruling): stage to a .tmp
         # sibling and rename over the live file — the token is never
         # written in place under its live name, so an interrupted
-        # placement cannot destroy or expose a half-written credential.
         tmp = TOKEN_CANONICAL.with_name(TOKEN_CANONICAL.name + ".tmp")
         shutil.copyfile(staged, tmp)
         os.chmod(tmp, 0o600)
@@ -110,7 +84,7 @@ def build_venv() -> bool:
     """The CLI venv, per the measured image defects: create
     --without-pip, seed pip via ensurepip with get-pip.py as the
     fallback, then install with --ignore-installed so the venv owns
-    its copy even with system site-packages inherited."""
+    """
     venv = KIT / "venv"
     vpy = venv / "bin" / "python"
     if cli_bin().exists():

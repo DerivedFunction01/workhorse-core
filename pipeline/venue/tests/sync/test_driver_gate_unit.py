@@ -1,10 +1,6 @@
 """adapters/colab/probes/_driver.py sync-gate unit tests (sync-channel design,
 step D): the probes' long synchronous consumers (exec / install /
 upload / download) pass the lease core's sync_rights verdict
-before dialing; short reads, lifecycle calls, and session-less
-calls do not. The lease core is the checkout's own package; var
-state is a scratch dir (VENUE_RUNNER_VAR), and the gate's session
-name is unique to this file so no real run record can name it.
 """
 
 import importlib.util

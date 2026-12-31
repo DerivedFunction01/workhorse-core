@@ -2,30 +2,6 @@
 lease is extended before it lapses, so a venue is standing when
 work fires. Extending an existing lease is lifecycle, never a
 fresh start — the guard creates nothing.
-
-The policy (the extend-guard policy) lives in
-the lease config's `extend_guard` block — tracked example,
-untracked live file. Each shape, and optionally each caller,
-carries a mode: `active-only` (extend only a lease with work
-signals), `active-or-first` (active leases always; idle leases
-up to a per-shape cap, warmest first), `always`, or `never`.
-Activity is read from the lease record and the run records
-only — registered jobs, an in-flight run, or a `last_used_at`
-inside the idle window; the keepalive heartbeat is not
-activity. An idle lease is extended at most once per idle
-episode (an episode is a constant `last_used_at`): extended
-while idle and still idle at the same stamp, it is skipped and
-lapses at its deadline. Unknown mode values fail closed to
-`never` with a finding line.
-
-The scheduler runs `bin/venue-extend-guard` on a cadence. A
-clean pass exits 0 (extensions and policy skips print one JSON
-line each; skips are records, not speech). A refusal, an error,
-or a bad policy value exits 3 with finding lines, refusals
-episode-tracked in `var/extend-guard-state.json` so the
-escalation speaks once per episode. The state file also carries
-the resolved policy and one verdict per live lease for the
-core's `state` serving.
 """
 
 from __future__ import annotations
@@ -67,7 +43,7 @@ def load_policy(block) -> tuple[dict, list[dict]]:
     """Resolve the guard policy from the lease config's
     `extend_guard` block (or None). Returns (policy, findings):
     an unknown mode anywhere resolves that entry to `never` and
-    produces a policy finding line."""
+    """
     if not isinstance(block, dict):
         block = {}
     policy = dict(POLICY_DEFAULTS)
@@ -127,7 +103,6 @@ def _is_active(lease_mod, repo: Path, rec: dict, inflight: set, now_dt: datetime
     # Registered jobs count as activity through the pruned
     # projection (records.live_jobs): a registration whose
     # backing record ended is not activity, however long the
-    # raw list still names it.
     if lease_mod.live_jobs(repo, rec):
         return True
     if rec.get("session") in inflight:
@@ -239,8 +214,6 @@ def run_guard(lease_mod, colab, repo: Path, now_dt: datetime | None = None, poli
                 # Operator-shrunk lease: the guard never
                 # re-extends what the operator deliberately
                 # pulled in. The stamp is not a cap — an
-                # operator extend clears it, and the guard
-                # treats the lease normally again.
                 skip(rec, "skipped-shortened")
             elif mode == "never":
                 skip(rec, "skipped-caller" if source == "caller" else "skipped-shape")

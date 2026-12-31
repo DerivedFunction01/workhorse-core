@@ -1,45 +1,6 @@
 """Local --resume and --target (venue parity Batch B1;
 census 1.4, 1.6, 5.2): the local entry's re-drive form
 and its target pin.
-
-The pins drive bin/venue-run's main over the daemon-adopt
-suite's stub-foundation form — the claims seam faked at
-the module's claims binding with the REAL claims verdict
-helpers (attach_verdict / stamp_takeover /
-option_like_refusal are the discipline under test) over a
-dict store, the lease and transport faked at their
-bindings, the launch captured at the entry's _launch:
-
-Resume —
-1. a failed launch-lost record re-drives against the
-   same run id: the launch is a re-drive (redrive=True),
-   the takeover is stamped (claim_takeover_from names
-   the dead daemon driver, the driver stamp moves to the
-   resuming process), resumed is stamped, and no fresh
-   record is born;
-2. a decidable-lost claim takes the same takeover path;
-3. a completed record refuses — nothing to resume — and
-   nothing is launched or saved;
-4. a live-driver record (a confirmed launch still
-   running) attaches in claims' own shape, without a
-   takeover and without a launch;
-5. a starting record whose launch was never confirmed
-   takes the footprint pass: a live job is the missed
-   confirmation (stamped, attached, never relaunched);
-   a readable absence re-drives;
-6. an option-like resume id refuses at the preparation.
-
-Pin —
-7. an unknown --target refuses before the lease
-   registration and before any record birth, naming the
-   pin;
-8. a --target whose transport does not answer refuses
-   the same way, as pin-unavailable;
-9. a binding pin reaches the registration as its
-   target_id and stamps target_pin / pin_resolved on
-   the record;
-10. an unpinned launch carries no pin stamps and its
-    registration call is the pre-port call, unchanged.
 """
 
 import json
@@ -141,17 +102,11 @@ def _drive(tmp_path, monkeypatch, capsys, *, argv, record=None,
     real_claims = mod.claims
     # The pin's placement leg (routecheck over the sampler's
     # liveness files and the run records) reads fleet state
-    # through the entry's var/runs seams: seed the fixture's
-    # own state for every target that names a session — a
-    # fresh liveness file with no open findings — and point
-    # both seams at the fixture tree, so the verdict never
-    # reads this machine's live fleet state.
     seeded_sessions = {t["session"] for t in (targets or {}).values()
                        if isinstance(t, dict) and t.get("session")}
     if targets:
         # A target naming no session falls to the entry's
         # default session for the same leg; seed that name
-        # too, so no pin test reads the live fleet.
         seeded_sessions.add("local-fixture")
     if seeded_sessions:
         var_dir = tmp_path / "var"
@@ -216,7 +171,6 @@ def test_resume_failed_launch_lost_record_redrives_with_takeover(tmp_path, monke
     assert rec["resumed"] is True and rec["resumed_at"]
     # The takeover: the dead daemon driver is named as the
     # claim taken over from, and the driver stamp now
-    # names the resuming process.
     assert rec["claim_takeover_from"] == dead
     assert rec["claim_takeover_at"]
     assert rec["daemon_child_pid"] == os.getpid()

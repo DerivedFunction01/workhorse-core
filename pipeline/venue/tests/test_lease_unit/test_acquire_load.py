@@ -1,9 +1,7 @@
 """Lease unit tests: load-aware acquire —
 the pool sort spreads unpinned fires across live
 sessions instead of concentrating them on the
-longest deadline: warm before cold, least in-flight
-load next, and a window floor that skips (never
-clears) a lease too short for the fire."""
+"""
 
 from unit_harness import NOW, _auto_stub, gate_permissive, lease, plant_run, repo  # noqa: F401
 
@@ -33,8 +31,7 @@ def _seed_run(repo, run_id, session, state="running", started="2026-10-29T17:30:
 def test_unpinned_acquire_spreads_to_the_unloaded_session(repo, tmp_path, monkeypatch):
     """The loaded session holds the later deadline —
     the old sort's winner. The load term outranks the
-    deadline tiebreak, so the fire lands on the idle
-    session."""
+    """
     monkeypatch.setenv("HOME", str(tmp_path))
     _seed(repo, "loaded-late", "2026-10-30T02:00:00+00:00")
     _seed(repo, "idle-early", "2026-10-30T01:00:00+00:00")
@@ -49,7 +46,7 @@ def test_unpinned_acquire_spreads_to_the_unloaded_session(repo, tmp_path, monkey
 def test_terminal_and_stale_runs_do_not_count_as_load(repo, tmp_path, monkeypatch):
     """A terminal run and a run started outside the
     load window are not in flight: the session they
-    name reads unloaded."""
+    """
     monkeypatch.setenv("HOME", str(tmp_path))
     _seed(repo, "busy-late", "2026-10-30T02:00:00+00:00")
     _seed(repo, "free-early", "2026-10-30T01:00:00+00:00")
@@ -64,8 +61,7 @@ def test_terminal_and_stale_runs_do_not_count_as_load(repo, tmp_path, monkeypatc
 def test_a_warm_loaded_session_beats_a_cold_idle_one(repo, tmp_path, monkeypatch):
     """Warmth ranks before load: a session whose
     provisioning is still in flight pays an env build
-    on landing, so a warm session carrying work still
-    wins over a cold idle one."""
+    """
     monkeypatch.setenv("HOME", str(tmp_path))
     _seed(repo, "warm", "2026-10-30T01:00:00+00:00", provisioning={"state": "verdict"})
     _seed(repo, "cold", "2026-10-30T02:00:00+00:00", provisioning={"state": "launched"})
@@ -90,7 +86,7 @@ def test_a_cold_session_is_adopted_when_it_is_the_only_candidate(repo, tmp_path,
 def test_the_window_floor_skips_without_clearing(repo, tmp_path, monkeypatch):
     """A live lease whose remaining window cannot
     cover the fire is skipped and left standing — the
-    call creates a lease that covers instead."""
+    """
     monkeypatch.setenv("HOME", str(tmp_path))
     _seed(repo, "short", "2026-10-29T18:30:00+00:00")
     alive = {"short"}
@@ -104,7 +100,7 @@ def test_the_window_floor_skips_without_clearing(repo, tmp_path, monkeypatch):
 def test_a_pin_adopts_its_session_regardless_of_load(repo, tmp_path, monkeypatch):
     """The pin narrows the pool before any ranking:
     the named session is adopted even while it is the
-    loaded one."""
+    """
     monkeypatch.setenv("HOME", str(tmp_path))
     _seed(repo, "loaded-late", "2026-10-30T02:00:00+00:00")
     _seed(repo, "idle-early", "2026-10-30T01:00:00+00:00")
@@ -119,7 +115,7 @@ def test_a_pin_adopts_its_session_regardless_of_load(repo, tmp_path, monkeypatch
 def test_a_pin_on_a_window_short_session_refuses_by_name(repo, tmp_path, monkeypatch):
     """A pin the window floor cannot honour refuses
     pin-unavailable naming the window — never a silent
-    retarget to another session."""
+    """
     monkeypatch.setenv("HOME", str(tmp_path))
     _seed(repo, "short", "2026-10-29T18:30:00+00:00")
     _seed(repo, "long", "2026-10-30T02:00:00+00:00")

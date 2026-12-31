@@ -11,11 +11,6 @@ from unit_harness import NOW, _acquire_stub, cp, gate_permissive, lease, make_ex
 
 # --- Orphan evidence and adoption ---------------------------------------------
 #
-# An orphan is a live session with no lease record. These tests
-# pin the derivation priority (renewal-config first, the panel
-# outbox's lease-extended chain over it, nothing else carrying a
-# deadline), the creator-over-claims caller rule, and the adopt
-# refusal classes.
 
 
 def append_jsonl(path, obj):
@@ -78,7 +73,6 @@ def test_orphan_derivation_no_sources(repo):
 def test_adopt_orphan_restores_evidenced_window(repo):
     # A 200-hour evidenced remainder at the high-memory rate
     # would bust the daily cap if it were priced: adoption of
-    # the evidenced window is a restore, exempt by ruling.
     plant_kit_config(repo, "reborn", deadline=NOW + timedelta(hours=200), acquired_at=NOW - timedelta(hours=26))
     append_jsonl(lease.reaper_events_path(repo), {"kind": "approval-needed", "shape": "cpu-highram", "session": "reborn", "host": "m-hm-x", "origin": "renewal", "caller": "alpha"})
     out = lease.adopt_orphan(orphan_stub(["reborn"]), repo, "reborn", caller="beta", now_dt=NOW)
@@ -232,7 +226,6 @@ def test_adopt_orphan_shape_override_adopts(repo, tmp_path, monkeypatch):
     assert out["record"]["shape"] == "t4-highram"
     # No measured or catalog rate exists for the shape: the
     # restore proceeds with the rate unconfirmed, projecting
-    # nothing (the shape_rate contract).
     assert out["record"]["rate_cu_per_hour"] is None
 
 
@@ -283,8 +276,7 @@ def test_state_orphans_portion_lists_unrecorded_live_sessions(repo):
 def test_state_orphans_portion_stamps_deadline_past(repo):
     """E4 (ruled): the portion serves the
     past-deadline determination with the census — an evidenced
-    deadline at or before the served now is past; a future
-    deadline and an absent one are not."""
+    """
     plant_kit_config(repo, "gone-1", deadline=NOW - timedelta(hours=1), acquired_at=NOW - timedelta(hours=4))
     plant_kit_config(repo, "live-1", deadline=NOW + timedelta(hours=1), acquired_at=NOW - timedelta(hours=1))
     portion = lease.state_orphans(orphan_stub(["gone-1", "live-1", "bare-9"]), repo, now_dt=NOW)
@@ -315,12 +307,7 @@ def test_adopt_orphan_quarantines_torn_record_and_preserves_bytes(repo):
 def test_orphan_derivation_falls_back_to_session_evidence(repo, tmp_path, monkeypatch):
     """E2's proof: acquire + extend write the evidence file as
     a side effect of the lifecycle itself (no renewal kit —
-    the window never crosses the session cap at acquire, and
-    the extend's kit install fails on the missing token
-    without planting a config). Delete the record, every
-    journal, and any renewal-config: derivation still returns
-    the evidenced (extended) deadline, from the evidence file
-    alone."""
+    """
     monkeypatch.setenv("HOME", str(tmp_path))  # no token: kit installs report token-missing, non-fatally
     out = lease.acquire(_acquire_stub, repo, "cpu", now_dt=NOW, caller="alpha")
     assert out["action"] == "created"
@@ -350,8 +337,7 @@ def test_orphan_derivation_falls_back_to_session_evidence(repo, tmp_path, monkey
 def test_orphan_census_counts_live_detached_work(repo):
     """E8's census half: a live detached record for the
     session counts in jobs_in_flight under its detached:<id>
-    entry and seeds the adopted record's jobs list; a
-    finished one and another session's do not."""
+    """
     plant_kit_config(repo, "busy-det", deadline=NOW + timedelta(hours=5), acquired_at=NOW - timedelta(hours=1))
     det_dir = repo / "results" / "detached"
     det_dir.mkdir(parents=True)
@@ -369,7 +355,7 @@ def test_orphan_census_counts_live_detached_work(repo):
 def test_orphan_census_run_entries_kinded(repo):
     """The census serves run work the same way: a run record
     in a non-terminal state counts with its kind, state, and
-    start; a terminal one does not count at all."""
+    """
     plant_run(repo, {"run_id": "run-live", "session": "busy-run", "caller": "alpha", "state": "polling", "started_at": NOW.isoformat()})
     plant_run(repo, {"run_id": "run-done", "session": "busy-run", "caller": "alpha", "state": "complete", "started_at": NOW.isoformat()})
     entry = lease.derive_orphan(repo, {"session": "busy-run", "endpoint": None, "shape_class": "high_ram"})

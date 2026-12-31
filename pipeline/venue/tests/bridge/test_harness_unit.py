@@ -1,15 +1,6 @@
 """Unit tests for the harness connector venue support
 (sync/harness.py) and the bootstrap payload
 (jobs/harness-bootstrap/bootstrap.py).
-
-The relay's request execution is tested against a stub HTTP
-server on loopback; the ferry channel scripts are executed
-against a local tree (the scripts take their dirs as
-parameters for exactly this); the payload is installed into a
-fabricated content root with a stub client. No session, no
-service, no real token anywhere — the tokens in these tests
-are literals on purpose, to prove they move through the
-envelope and nowhere else.
 """
 
 import importlib.util
@@ -96,8 +87,7 @@ def test_execute_request_performs_with_bearer(stub_service):
 def test_execute_request_carries_the_envelope_id_for_dedupe(stub_service):
     """The connector's dedupe contract: the ferry envelope id
     (the request-file stem) rides as a sibling of args, so a
-    repeat performance of the same envelope returns the
-    existing bridge request instead of queueing a twin."""
+    """
     url, seen = stub_service
     resp = harness.execute_request(
         {"id": "cafe0123abcd", "method": "POST", "path": "/tools/chat_list",
@@ -109,7 +99,7 @@ def test_execute_request_carries_the_envelope_id_for_dedupe(stub_service):
 def test_execute_request_omits_an_out_of_shape_envelope_id(stub_service):
     """An id outside the connector's validation shape is
     omitted rather than risking a bad_args refusal of the
-    whole call."""
+    """
     url, seen = stub_service
     harness.execute_request(
         {"id": "bad id/with spaces", "method": "POST", "path": "/tools/chat_list",
@@ -250,8 +240,7 @@ def test_payload_failed_smoke_fails_the_run(tmp_path):
 def test_relay_lock_refuses_a_second_holder(tmp_path):
     """One relay per session: two relays cycling one ferry both
     perform the same envelope (live-proven duplication — a
-    hand-started relay overlapped the driver's). The second
-    holder is refused while the first holds the lock."""
+    """
     import pytest as _pytest
     with harness.relay_lock(tmp_path, "sess-1"):
         with _pytest.raises(harness.RelayBusy):
@@ -264,7 +253,7 @@ def test_relay_lock_refuses_a_second_holder(tmp_path):
 def test_relay_until_runs_reconcile_only_when_the_lock_is_held(tmp_path):
     """The bootstrap's fallback: another relay holds the ferry,
     so the driver serves nothing itself but still reconciles
-    and finishes on the run's terminal state."""
+    """
 
     def forbidden_colab(*argv, **_kw):
         raise AssertionError("no channel use in reconcile-only mode")
@@ -294,7 +283,7 @@ def test_mint_token_never_prints_and_stages_0600(tmp_path, monkeypatch):
 def test_relay_until_survives_failed_cycles(stub_service, tmp_path):
     """A channel exec failure is a skipped cycle, never the
     relay's death: the first live proof's smoke starved when
-    the relay exited on its first failed cycle."""
+    """
     url, _seen = stub_service
     out_dir = tmp_path / "out"
     in_dir = tmp_path / "in"
@@ -327,7 +316,7 @@ def test_relay_until_survives_failed_cycles(stub_service, tmp_path):
 class _FakeClock:
     """A stand-in for harness's time module: monotonic()
     advances only through recorded sleep() calls, and the
-    wall clock time() reports a fixed unrelated value."""
+    """
 
     def __init__(self):
         self.now = 1000.0
@@ -384,7 +373,7 @@ def test_relay_until_floors_a_negative_interval(tmp_path, monkeypatch):
 def test_relay_until_deadline_ignores_wall_clock_jumps(tmp_path, monkeypatch):
     """The deadline rides time.monotonic(): a wall clock
     reporting the far future must not end the relay early,
-    and the sleep is clamped to the remaining bound (F-08)."""
+    """
     clock = _FakeClock()
     clock.time = lambda: 10**12
     monkeypatch.setattr(harness, "time", clock)
@@ -398,7 +387,7 @@ def test_relay_until_deadline_ignores_wall_clock_jumps(tmp_path, monkeypatch):
 def test_exec_script_guards_empty_stdout(tmp_path):
     """An exec that answers with no stdout at all is a relay
     failure in the relay's own shape, never an IndexError
-    from splitlines()[-1] (F-08)."""
+    """
 
     def silent_colab(*argv, **_kw):
         return subprocess.CompletedProcess(argv, 0, "", "")
@@ -410,8 +399,7 @@ def test_exec_script_guards_empty_stdout(tmp_path):
 def test_concurrent_relays_stage_distinct_scripts(tmp_path):
     """Two relays on different sessions in flight at once
     stage their exec scripts at distinct per-session,
-    per-PID paths — neither overwrites the other's payload
-    mid-exec (F-08)."""
+    """
     staged = {}
     barrier = threading.Barrier(2)
 
@@ -449,9 +437,7 @@ def test_concurrent_relays_stage_distinct_scripts(tmp_path):
 def test_bootstrap_launch_survives_pipe_holding_descendants(tmp_path):
     """The runner's detached launch leaves a background poller
     holding the launch's stdout; a captured pipe would keep the
-    driver waiting for that descendant's EOF (the first live
-    bootstrap hung exactly so). The driver reads a file instead
-    and must return promptly."""
+    """
     import time
     import types
 
@@ -502,11 +488,6 @@ def test_bootstrap_launch_survives_pipe_holding_descendants(tmp_path):
 
 # --- service URL resolution ---------------------------------------------
 #
-# The relay's service URL resolves the scheduler port
-# from the scheduling live config (SCHEDULER_PORT
-# override first), never a standing literal: the keeper
-# defect class the scheduler-side cures closed — a
-# guessed port performs against a silent service.
 
 
 def test_service_url_resolves_from_the_scheduler_config(

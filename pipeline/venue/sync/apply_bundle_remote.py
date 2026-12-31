@@ -1,31 +1,8 @@
 #!/usr/bin/env python3
 """Apply a snapshot bundle inside a base clone (runs on the Colab VM, or
 locally against a scratch clone for verification).
-
 Verifies the bundle's SHA-256 against the manifest BEFORE touching git,
 fetches the snapshot commit, fast-forwards, and prints the resulting tree
-hash, which must equal the manifest's tree.
-
-The clone is a scratch copy whose only job is to become the snapshot
-tree, so before the fast-forward the apply resets it to the snapshot's
-parent and cleans untracked non-ignored files: residue a previous
-gate's overlay work left at paths the snapshot tracks would otherwise
-make the ff-merge refuse ("would be overwritten") and the apply fail
-closed on a stale clone (the Wingdings seam gate). Ignored
-files — the repo venv, caches — are the gate substrate and survive
-(no -x on the clean).
-
-The argument surface is declared on the unified argv contract
-(pipeline/platform/argv.py): two required positionals (bundle,
-repo) and four optional value flags. Parse refusals (unknown
-flag, missing value or positional, surplus positional) exit 2
-with the generated usage; the domain verdicts stay the main
-logic's own 0/1. This file executes in two homes — in-tree,
-where tests run it by path, and on a venue as a lone uploaded
-payload — so the contract module is loaded by location: the
-copy uploaded beside the payload first, then the in-tree
-platform home derived from this file's own location. No paths
-spine exists at the payload home, and none is imported.
 """
 
 import hashlib
@@ -110,8 +87,6 @@ def main() -> int:
         # The git identity plant (sync/git_identity.py): a
         # formed tree carries the source repo's configured
         # identity, never the forming shell's inheritance.
-        # Both flags or no plant; a plant failure is reported
-        # in the verdict JSON, never fatal to the apply.
         if user_name is None or user_email is None:
             return None
         try:
@@ -149,9 +124,6 @@ def main() -> int:
         # Seed mode: no base clone exists. A private repo's plain
         # HTTPS clone cannot authenticate on the VM (no credential
         # lives there by design), so the bundle is the code route:
-        # init the repo, fetch the snapshot, and put main on it.
-        # The tree is verified against the manifest exactly as the
-        # apply path verifies it.
         repo.mkdir(parents=True, exist_ok=True)
         subprocess.run(["git", "-C", str(repo), "init"], capture_output=True, text=True)
         if origin_url:
@@ -176,9 +148,6 @@ def main() -> int:
     # The base clone's main may have moved since the bundle was built
     # (parallel work pushing to origin) or sit on a sibling commit, which
     # makes the ff-only merge refuse as "diverging". The clone is a
-    # scratch copy whose only job is to become the snapshot tree, so pin
-    # it to the snapshot's parent first — the parent object is present
-    # after the fetch — then fast-forward.
     git(repo, "reset", "--hard", "FETCH_HEAD^")
     git(repo, "clean", "-fd")
     git(repo, "merge", "--ff-only", "FETCH_HEAD")

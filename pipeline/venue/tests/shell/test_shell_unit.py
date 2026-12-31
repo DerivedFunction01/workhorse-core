@@ -1,11 +1,6 @@
 """colab-sh unit tests with a stubbed subprocess (no network, no ssh).
-
 Pins the shell channel's construction rules: the ProxyCommand goes
 through the CLI venv python by absolute path (PATH is not trusted in
-automation), --auth oauth2 is passed explicitly, the identity is the
-ed25519 key, remote scripts arrive on stdin to `bash -s` with env
-exports shlex-quoted ahead of them, and exit codes propagate (124 on
-timeout).
 """
 
 import importlib.util
@@ -26,23 +21,11 @@ spec.loader.exec_module(sh)
 def load_fixture_sh(tmp_path):
     """colab-sh loaded from the fixture repo copy (the
     cli_repo form), with the fixture root it derives:
-    bin scripts derive their repo root from their own
-    file location, so the copy's root is the fixture
-    root and its detached-record registry
-    (results/detached under the root) lives in scratch.
-    The detached-record tests run against the copy —
-    never against the checkout's own registry, whose
-    writer route cannot reach outside the suite's
-    scratch roots."""
+    """
     root = repo_fixture.cli_repo(tmp_path / "repo", tmp_path)
     bin_dir = root / "bin"
     # The entry point binds its root from the sibling
     # _load module at exec time (REPO = _load.REPO), and
-    # _load is already in sys.modules from the checkout
-    # load above — the fixture copy's _load must be the
-    # registered one while the copy execs, or the copy
-    # silently roots at the checkout. The copy keeps its
-    # own reference after; the registry entry is restored.
     saved = sys.modules.get("_load")
     fload_spec = importlib.util.spec_from_loader("_load", SourceFileLoader("_load", str(bin_dir / "_load.py")))
     fload = importlib.util.module_from_spec(fload_spec)
@@ -108,8 +91,6 @@ def _plant_record(var, session, last_used):
 def test_resolve_session_precedence(tmp_path, monkeypatch):
     # E9: the default resolves through the lease core's records —
     # the most recently used per-session record wins; the retired
-    # var/lease.json is not a source (the legacy-name plant below
-    # would have won under the old read).
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     _plant_record(tmp_path, "older-one", "2026-11-08T10:00:00+00:00")
     _plant_record(tmp_path, "newer-one", "2026-11-08T12:00:00+00:00")
@@ -153,13 +134,9 @@ def run_main(monkeypatch, fake, argv, tmp_path, live_state=None, mod=None):
     monkeypatch.setattr(mod.subprocess, "run", fake)
     # The main() scenarios below target a live session; the connect
     # guard's own refusal paths are pinned by the tests after them.
-    # The fake takes the budget kwargs too: the async path passes
-    # the reduced read budget through this seam.
     monkeypatch.setattr(mod, "live_state", live_state or (lambda session, **kw: "alive"))
     # main() refuses before connecting when the local identity or
     # the CLI venv python is absent; point both seams at scratch
-    # files so the scenarios never depend on the real HOME's key
-    # or this machine's uv tool install.
     identity = tmp_path / "id_ed25519"
     identity.write_text("fake-test-identity")
     venv_python = tmp_path / "venv-python"
@@ -196,8 +173,7 @@ def test_main_no_session_is_2(tmp_path, monkeypatch):
 def test_main_refuses_a_dead_session_without_connecting(tmp_path, monkeypatch):
     """The connect guard: a target that does not read alive server-side
     is refused before any ssh invocation — the CLI's ssh flow would
-    otherwise assign a fresh default-shape runtime for the dead name
-    (the lane-probe mints)."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     fake = FakeRun()
     monkeypatch.setattr(sh.subprocess, "run", fake)
@@ -223,8 +199,6 @@ def test_main_refuses_when_liveness_is_unknown(tmp_path, monkeypatch):
 
 # --- Caller claims (caller-attribution plan, Step 2) --
 # Resolution runs against the repo's real registry: only machinery
-# callers are safe to name here (thread callers live in the local
-# untracked registry and must never leak into tests).
 
 
 def test_claim_caller_flag_env_and_refusal(monkeypatch):
@@ -268,7 +242,7 @@ REFUSAL = {"blocked_by": "claim", "holder": "alpha",
 def test_main_refused_by_the_sync_gate_before_connecting(tmp_path, monkeypatch, capsys):
     """The gate runs before any ssh invocation: a refusal exits 2,
     names the holder and the expiry, and prints the detached form
-    of the refused command."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     monkeypatch.delenv("VENUE_CALLER", raising=False)
     fake = FakeRun()
@@ -293,8 +267,7 @@ def test_detached_alternative_renders_the_callers_own_command():
 def test_detach_launch_returns_an_id_and_plants_the_script(tmp_path, monkeypatch, capsys):
     """The fake-world detach round trip, launch half: one ssh call
     whose stdin is the launcher (nohup, the sync-detached dir, the
-    caller's script base64-planted), and a JSON receipt with the
-    new id on stdout."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     monkeypatch.delenv("VENUE_CALLER", raising=False)
     fake = FakeRun(rc=0)
@@ -324,7 +297,7 @@ class StdoutRun(FakeRun):
 def test_poll_round_trip_states(tmp_path, monkeypatch, capsys):
     """The poll half: the probe's framed output parses into the
     verdict JSON — running exits 0, done exits with the job's own
-    exit code, an unknown id is a not-found 2."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     monkeypatch.delenv("VENUE_CALLER", raising=False)
     meta = '{"id": "x1", "session": "alpha", "caller": "lease", "started_at": "2026-11-08T15:00:00+00:00", "state": "running"}'
@@ -355,7 +328,7 @@ BUSY = (255, "", "ssh: connect: 429 Too Many Requests")
 class SeqRun(FakeRun):
     """Answers ssh from a scripted sequence of (rc, stdout, stderr).
     Non-ssh subprocess calls (the mirror restore) succeed silently
-    without consuming the sequence."""
+    """
 
     def __init__(self, results):
         super().__init__(rc=0)
@@ -380,7 +353,7 @@ def _detached_path(did, root=None):
 def test_over_cap_sync_refuses_before_any_dial(tmp_path, monkeypatch, capsys):
     """E3 + E15(a): an over-cap sync call refuses on local reads
     alone — the liveness dial is never consulted, ssh never runs,
-    and the refusal names the cap and prints the detached form."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     monkeypatch.delenv("VENUE_CALLER", raising=False)
     dials = []
@@ -427,7 +400,7 @@ def test_default_sync_timeout_is_the_cap(tmp_path, monkeypatch):
 def test_long_call_journals_the_hold_on_the_claim(tmp_path, monkeypatch):
     """E3: --long connects over the cap, and the hold lands on the
     claim with its bound — long_hold_until at now + the timeout,
-    the claim's expiry extended to match."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     monkeypatch.delenv("VENUE_CALLER", raising=False)
     fake = FakeRun(rc=0)
@@ -445,8 +418,7 @@ def test_long_call_journals_the_hold_on_the_claim(tmp_path, monkeypatch):
 def test_sync_busy_answer_becomes_a_named_verdict(tmp_path, monkeypatch, capsys):
     """E3: a bridge-busy failure is translated — channel busy,
     the claim holder and its expiry — never the raw ssh result.
-    (The gate auto-claims for 'lease' first, so the claim the
-    verdict names is the caller's own fresh claim.)"""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     monkeypatch.delenv("VENUE_CALLER", raising=False)
     fake = SeqRun([BUSY])
@@ -558,7 +530,7 @@ def test_mirror_restore_skips_while_fresh(tmp_path, monkeypatch, capsys):
 def test_orphan_advisory_names_the_adopt_verb(tmp_path, monkeypatch, capsys):
     """E1(a): a live target with no lease record draws the
     advisory — the state named, the adopt command printed — and
-    the attach proceeds."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     monkeypatch.delenv("VENUE_CALLER", raising=False)
     fake = FakeRun(rc=0)
@@ -570,10 +542,7 @@ def test_orphan_advisory_names_the_adopt_verb(tmp_path, monkeypatch, capsys):
 def test_orphan_advisory_silent_when_record_stands_under_rotation_name(tmp_path, monkeypatch, capsys):
     """The bare-name defect (compiler successor 10's resolution
     specimen): the advisory resolved the name exactly, so a
-    lease standing under its rotation name read as no record and
-    a healthy lease drew a false orphan note naming adoption as
-    the cure. The advisory resolves the lineage's live record —
-    a bare name whose rotation record stands draws no note."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     monkeypatch.delenv("VENUE_CALLER", raising=False)
     _plant_record(tmp_path, "alpha-r1234567890", "2026-11-08T12:00:00+00:00")
@@ -588,8 +557,7 @@ def test_orphan_advisory_silent_when_record_stands_under_rotation_name(tmp_path,
 def test_detach_launch_registers_and_poll_unregisters(tmp_path, monkeypatch, capsys):
     """E8: the launch writes the local detached record in the
     run-record vocabulary and registers detached:<id> on the
-    lease record's jobs; the poll that observes the end marks
-    the record terminal and unregisters."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     monkeypatch.delenv("VENUE_CALLER", raising=False)
     _plant_record(tmp_path, "alpha", "2026-11-08T12:00:00+00:00")
@@ -630,8 +598,7 @@ def _plant_detached(did, state, exit_code=None, root=None):
 def test_wait_reads_only_the_local_record(tmp_path, monkeypatch):
     """E13: --wait's exit codes come from the local detached
     record alone — the channel seams are rigged to explode, and
-    a missing record is a failed outcome (1), a running one at
-    the bound is 3."""
+    """
     fsh, froot = load_fixture_sh(tmp_path)
     monkeypatch.setattr(fsh.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("channel used")))
     monkeypatch.setattr(fsh, "live_state", lambda session, **kw: (_ for _ in ()).throw(AssertionError("dialed")))

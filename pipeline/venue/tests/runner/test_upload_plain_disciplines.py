@@ -65,8 +65,7 @@ def _json_object_from_output(text):
 class ScriptedFunnel:
     """Upload outcomes and probe readings follow the two
     scripts. An upload call past its script is an
-    assertion failure — the skip pins script no upload
-    at all."""
+    """
 
     def __init__(self, upload_script, exec_script):
         self.upload_script = list(upload_script)
@@ -147,9 +146,7 @@ def make_src(tmp_path):
 def test_transient_upload_timeout_retries_inside_the_budget(tmp_path):
     """One attempt dies on a transient write timeout,
     the retry lands, the post-upload probe verifies:
-    the launch proceeds, with two upload calls and the
-    journal's one probe entry — pre-cure the first
-    timeout was the launch's terminal face."""
+    """
     funnel = ScriptedFunnel([("timeout",), ("ok",)], [("absent",), ("size", SIZE)])
     launch, journal = load_launch(tmp_path, funnel)
     assert launch.upload_one("sess", make_src(tmp_path), DEST, "tag") is None
@@ -160,7 +157,7 @@ def test_transient_upload_timeout_retries_inside_the_budget(tmp_path):
 def test_transient_upload_failure_retries(tmp_path):
     """A nonzero return is a failed attempt in the
     transfer's form: it retries the same way a timeout
-    does, inside the same budget."""
+    """
     funnel = ScriptedFunnel([("rc", 3), ("ok",)], [("absent",), ("size", SIZE)])
     launch, journal = load_launch(tmp_path, funnel)
     assert launch.upload_one("sess", make_src(tmp_path), DEST, "tag") is None
@@ -171,9 +168,7 @@ def test_transient_upload_failure_retries(tmp_path):
 def test_slot_already_verified_skips_the_byte_upload(tmp_path):
     """The re-entry case: the pre-probe reads the slot
     holding the expected size and hash, so no byte
-    moves at all — the leg proceeds on the probe's
-    verdict, and the journal's one entry names the
-    skip on the probe stage."""
+    """
     funnel = ScriptedFunnel([], [("size", SIZE)])
     launch, journal = load_launch(tmp_path, funnel)
     assert launch.upload_one("sess", make_src(tmp_path), DEST, "tag") is None
@@ -184,7 +179,7 @@ def test_slot_already_verified_skips_the_byte_upload(tmp_path):
 def test_slot_holding_a_wrong_hash_uploads(tmp_path):
     """The skip is hash-keyed, never name-keyed: a slot
     holding same-size foreign bytes is overwritten by
-    the upload and verified after it."""
+    """
     foreign = hashlib.sha256(b"y" * SIZE).hexdigest()
     funnel = ScriptedFunnel([("ok",)], [("hash", foreign), ("size", SIZE)])
     launch, journal = load_launch(tmp_path, funnel)
@@ -196,7 +191,7 @@ def test_slot_holding_a_wrong_hash_uploads(tmp_path):
 def test_slot_holding_a_wrong_size_uploads(tmp_path):
     """A definitive size mismatch on the pre-probe is
     information, not a verdict: the upload proceeds
-    and the post-upload probe gates."""
+    """
     funnel = ScriptedFunnel([("ok",)], [("size", 1069), ("size", SIZE)])
     launch, journal = load_launch(tmp_path, funnel)
     assert launch.upload_one("sess", make_src(tmp_path), DEST, "tag") is None
@@ -207,8 +202,7 @@ def test_slot_holding_a_wrong_size_uploads(tmp_path):
 def test_persistent_upload_timeout_exhausts_with_the_standing_face(tmp_path):
     """Every attempt times out: the bound holds at the
     transfer's three attempts, and the terminal face
-    is the one the one-shot path returned — the error
-    string and the journal detail are unchanged."""
+    """
     funnel = ScriptedFunnel([("timeout",)] * 3, [("absent",)])
     launch, journal = load_launch(tmp_path, funnel)
     err = launch.upload_one("sess", make_src(tmp_path), DEST, "tag")
@@ -221,7 +215,7 @@ def test_persistent_upload_timeout_exhausts_with_the_standing_face(tmp_path):
 def test_persistent_upload_failure_exhausts_with_the_standing_face(tmp_path):
     """Every attempt returns nonzero: the last
     attempt's error stands as the terminal face, in
-    the one-shot path's own form."""
+    """
     funnel = ScriptedFunnel([("rc", 7)] * 3, [("absent",)])
     launch, journal = load_launch(tmp_path, funnel)
     err = launch.upload_one("sess", make_src(tmp_path), DEST, "tag")
@@ -233,9 +227,7 @@ def test_persistent_upload_failure_exhausts_with_the_standing_face(tmp_path):
 def test_upload_budget_refuses_retries_and_names_the_stall(tmp_path, monkeypatch):
     """At budget zero the first attempt's timeout is
     met by the between-attempts budget check: the
-    remaining attempts are refused and the error is
-    the window's named channel stall, phase upload —
-    one upload call in total."""
+    """
     monkeypatch.setenv("VENUE_RUN_UPLOAD_BUDGET_S", "0")
     funnel = ScriptedFunnel([("timeout",), ("ok",)], [("absent",)])
     launch, journal = load_launch(tmp_path, funnel)
@@ -250,8 +242,7 @@ def test_upload_budget_refuses_retries_and_names_the_stall(tmp_path, monkeypatch
 def test_preprobe_stall_fails_on_the_probe_faces(tmp_path):
     """The pre-probe's phase exhausts on stall
     signatures: the file fails on the probe's own
-    faces and no upload is stacked on the channel
-    that just proved stalling."""
+    """
     funnel = ScriptedFunnel([], [("timeout",)] * 3)
     launch, journal = load_launch(tmp_path, funnel)
     err = launch.upload_one("sess", make_src(tmp_path), DEST, "tag")

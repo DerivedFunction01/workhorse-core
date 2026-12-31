@@ -1,16 +1,6 @@
 """Host-key reconciliation (C11): one act, fixtures only.
-
 The specimens: a local venue's rebuild rolls its SSH host
 key (and can roll its endpoint with it). The reconcile act
-in local_identity prices that face against injected faces
-only — a fake keyscan, a recording pin refresh, a stub
-plant verify — never a live host: a presented key matching
-the pin is "ok"; a changed key with a rebuild basis stands
-re-pins from the scan, refreshes the forwarder pin (whose
-own stocking rule carries the tailnet route-port
-transform), verifies the plant, and stamps the record; a
-changed key with no basis, or whose fingerprint is not
-the attested one, leaves the pin untouched.
 """
 
 import base64

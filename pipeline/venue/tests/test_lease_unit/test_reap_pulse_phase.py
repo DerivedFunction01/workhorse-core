@@ -1,21 +1,6 @@
 """Lease unit tests: the reap pass's pulse phase against
 the cycle budget.
-
 Pins the furniture-gate starvation cure: a kept record's
-cadenced kernel pulse is dialed by the pass's own phase,
-ahead of the budget-gated furniture loop and ungated like
-the lifecycle and parity phases. Standing inside the
-furniture, the pulse inherited the loop's gate: the loop
-walks the records in acquisition order and enters a
-record's furniture only while budget remains, so on
-passes the earlier records' furniture dials burned past
-the budget against sick channels, the last record's
-furniture never ran, and its pulse stamp aged past the
-liveness checker's staleness bound while its session
-executed fine. The budget report stays honest
-throughout: the phase calls no budget check, so it adds
-no skip names; its spend is inside the pass's elapsed
-time, and the furniture the budget ate is still named.
 """
 
 import sys
@@ -60,10 +45,7 @@ class _FakeTime:
 def test_starved_furniture_still_stamps_the_last_records_pulse(repo, monkeypatch):
     """Two kept records in acquisition order; the first
     record's freshness download burns the whole budget
-    mid-furniture. The second record's furniture is
-    skipped at the gate, named in the budget report —
-    and its due pulse is still dialed and stamped,
-    because the pulse phase ran ahead of the loop."""
+    """
     import time as real_time
 
     fake = _FakeTime(real_time)
@@ -87,7 +69,6 @@ def test_starved_furniture_still_stamps_the_last_records_pulse(repo, monkeypatch
     assert entries["second"]["action"] == "kept"
     # The second record's furniture never ran — the skip
     # is named in its entry and in the budget report, and
-    # the spend shows past the budget line.
     assert entries["second"]["furniture"] == "skipped-budget"
     assert "furniture:second" in out["budget"]["skipped"]
     assert out["budget"]["spent_s"] > out["budget"]["budget_s"]
@@ -103,9 +84,7 @@ def test_starved_furniture_still_stamps_the_last_records_pulse(repo, monkeypatch
 def test_not_due_record_takes_no_dial_and_its_furniture_proceeds(repo):
     """A record whose last stamp is inside the pulse
     cadence takes no dial in the pulse phase — and none
-    in the furniture either — while its remaining
-    furniture (the freshness read, the identity check)
-    proceeds exactly as before."""
+    """
     seed_record(repo)
     rec = lease.load_record(repo)
     rec["last_pulse_at"] = NOW.isoformat()
@@ -128,7 +107,6 @@ def test_not_due_record_takes_no_dial_and_its_furniture_proceeds(repo):
     assert _pulse_execs(calls, "standard") == []
     # The furniture proceeded: the freshness read ran and
     # found the loop stale, so a launch was owed and —
-    # the budget ample — executed in the deferred phase.
     assert [c for c in calls if c and c[0] == "download"]
     assert entry["keepalive"] == "launched"
     assert out["budget"]["skipped"] == []
@@ -137,9 +115,7 @@ def test_not_due_record_takes_no_dial_and_its_furniture_proceeds(repo):
 def test_in_budget_pass_pulses_each_due_record_once(repo):
     """The ordinary pass, unchanged entire: ample budget,
     two due records — each pulse dialed exactly once (the
-    phase dialed it; the furniture does not dial it
-    again), the freshness read standing on each entry,
-    and nothing skipped."""
+    """
     _seed_second(repo)
     calls = []
 

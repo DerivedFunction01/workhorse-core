@@ -57,7 +57,7 @@ def _sha(data: bytes) -> str:
 class ScriptedColab:
     """Exec outcomes follow the script: ("stdout", text)
     returns text, ("timeout",) raises, ("fail", err)
-    returns rc 1. Uploads are not this leaf's channel."""
+    """
 
     def __init__(self, script):
         self.script = list(script)
@@ -115,7 +115,6 @@ def test_read_window_evidence_parses_the_walk(tmp_path):
 def test_read_window_evidence_unreadable_reads_none(tmp_path):
     # A stall, a refusal, and noise are all the same face:
     # no evidence — the caller falls back to the full form.
-    # The read never raises and never retries.
     for outcome in [("timeout",), ("fail", "boom"), ("stdout", "channel noise\n")]:
         colab = ScriptedColab([outcome])
         leaf = load_leaf(tmp_path, colab)
@@ -172,13 +171,11 @@ def test_window_resume_skips_only_exact_matches(tmp_path):
     assert face.skip_if_verified(slot, "a.bin", src) is True
     # The face is stamped, the slot named, the progress
     # stamp advanced with the bytes the prior attempt
-    # already counted — unmoved by the skip.
     assert rec["window_resume"] == {"evidence": "read", "skipped": [slot]}
     assert rec["upload_progress"] == {"file": "a.bin", "bytes_moved": 22, "at": STARTED}
     assert logs and "already verified" in logs[0]
     # A size mismatch and a hash mismatch both ride the
     # standing upload; the evidence is read once for the
-    # whole window, not per leg.
     big = tmp_path / "big.bin"
     big.write_bytes(b"b" * 11)
     assert face.skip_if_verified(slot, "big.bin", big) is False
@@ -214,9 +211,7 @@ def test_window_resume_fallback_faces(tmp_path):
 class StubWindowResume:
     """The leaf's contract, scripted: the evidence is a
     {slot: (size, sha256)} map (or None for unreadable);
-    a skip stamps the record exactly as the real face
-    does. Constructions are recorded on the class so the
-    fresh-fire pin can assert the face is never built."""
+    """
 
     constructed = []
 
@@ -352,13 +347,7 @@ def _rec(run_id, **kw):
 def test_resumed_window_ships_only_the_unverified_remainder(tmp_path, capsys):
     """The item's specimen entire: the prior attempt
     landed the runner script and a.bin verified, then
-    stalled on b.bin. The resume re-enters the window,
-    skips both verified legs, and ships only b.bin —
-    the re-fire is a delta. The skipped legs' bytes,
-    already counted by the prior attempt, are not
-    counted again; the record names the face and the
-    skipped slots; the launch stamp still accounts
-    every shipped file."""
+    """
     run_id = "wr-job-20261202T000000Z"
     rec = _rec(run_id, resumed=True)
     rec["transport"]["bytes_moved"] = len(b"script-bytes") + 10
@@ -384,7 +373,7 @@ def test_resumed_window_ships_only_the_unverified_remainder(tmp_path, capsys):
 def test_resumed_window_unreadable_evidence_replays_in_full(tmp_path, capsys):
     """No readable evidence: every leg ships, exactly
     today's form, and the record names the fallback —
-    the fallback never fails the launch."""
+    """
     run_id = "wr-job-20261202T000100Z"
     rec = _rec(run_id, resumed=True)
     StubWindowResume.constructed = []
@@ -402,8 +391,7 @@ def test_resumed_window_unreadable_evidence_replays_in_full(tmp_path, capsys):
 def test_fresh_window_consults_nothing(tmp_path, capsys):
     """A fresh fire's window creation is the ordinary
     path unmoved: the resume face is never constructed,
-    no evidence is read, no window_resume face stands
-    on the record, and every leg ships."""
+    """
     run_id = "wr-job-20261202T000200Z"
     rec = _rec(run_id)
     StubWindowResume.constructed = []

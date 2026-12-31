@@ -54,8 +54,7 @@ def _json_object_from_output(text):
 class ScriptedColab:
     """Uploads land and are recorded; exec outcomes follow
     the script: ("size", n) renders the verify probe's own
-    output for the fixture source (b"x" * n), ("stdout",
-    text) returns text, ("timeout",) raises."""
+    """
 
     def __init__(self, script):
         self.script = list(script)
@@ -133,8 +132,6 @@ def test_upload_one_remote_dir_plain_lands_in_the_run_dir(tmp_path):
     assert err is None, err
     # The upload addressed the run's slot; the execs are
     # the pre-probe's absence reading and the post-upload
-    # verify; the journal keeps naming the bare dest,
-    # exactly as the no-directory form does.
     assert colab.uploads[0][-1] == "/content/runs/run-9/wrap.py"
     assert colab.exec_calls == 2
     assert journal == [{"stage": "probe", "ok": True, "detail": DEST}]
@@ -160,7 +157,7 @@ def test_upload_one_remote_dir_chunked_carries_the_prefixed_name(tmp_path):
 def _create_calls(colab):
     """The fake's exec calls that were creates, as opposed
     to the verify-before-retry existence read-backs (the
-    read-back's script name carries the -exists- infix)."""
+    """
     return [a for a in colab.exec_argv if "run-dir-exists-" not in a[-1]]
 
 
@@ -172,18 +169,10 @@ def test_ensure_run_dir_ok_and_timeout(tmp_path, monkeypatch):
     assert colab.exec_calls == 1
     # The far-side create is idempotent: an existing directory
     # is success (makedirs exist_ok), so a retry after a
-    # timed-out create completes rather than failing on the
-    # partial directory the first attempt may have left.
     script_text = (tmp_path / "var" / "run-dir-run-9.py").read_text()
     assert "exist_ok=True" in script_text
     # A timeout is a stall signature, retried to the attempt
     # bound (default 3) before the stage fails — with one
-    # existence read-back between attempts (the cure's
-    # verify-before-retry), each of which stalls here too:
-    # 3 creates + 2 read-backs, then the standing timed-out
-    # error. (Pre-cure this pin asserted 3 exec calls: the
-    # read-back is the cure's addition, and the pin moves
-    # with it.)
     colab2 = ScriptedColab([("timeout",)] * 5)
     launch2, _journal2 = load_launch(tmp_path, colab2)
     err = launch2.ensure_run_dir("sess", "run-9")
@@ -195,12 +184,7 @@ def test_ensure_run_dir_ok_and_timeout(tmp_path, monkeypatch):
 def test_ensure_run_dir_timed_out_create_that_landed_succeeds_on_readback(tmp_path, monkeypatch):
     """The convicted case: the create attempt times out —
     its answer lost — but the create itself landed far-side.
-    The verify-before-retry read-back sees the directory
-    standing and the leg succeeds WITHOUT a second create.
-    Pre-cure the leg re-issued the create blind (a second
-    and third create exec) before succeeding on a later
-    answer, and against a channel that never answered
-    again it failed a launch whose directory stood ready."""
+    """
     monkeypatch.setenv("VENUE_RUN_DIR_BACKOFF_S", "0")
     colab = ScriptedColab([
         ("timeout",),
@@ -216,10 +200,7 @@ def test_ensure_run_dir_timed_out_create_that_landed_succeeds_on_readback(tmp_pa
 def test_ensure_run_dir_budget_refuses_stacked_retries(tmp_path, monkeypatch):
     """The phase wall budget, consulted between attempts:
     with the budget spent (zero), the first attempt's stall
-    is the phase's whole story — the named channel-stall
-    error, no read-back spent, no second create stacked.
-    Pre-cure nothing consulted a wall, so three full
-    attempt bounds burned before the timed-out error."""
+    """
     monkeypatch.setenv("VENUE_RUN_DIR_BACKOFF_S", "0")
     monkeypatch.setenv("VENUE_RUN_DIR_BUDGET_S", "0")
     colab = ScriptedColab([("timeout",)] * 5)
@@ -234,11 +215,7 @@ def test_ensure_run_dir_budget_refuses_stacked_retries(tmp_path, monkeypatch):
 def test_ensure_run_dir_retries_stalls_then_lands(tmp_path, monkeypatch):
     """VENUE DEFECT 2, leg b: the exec proxy's read timeout
     (~10 s, inside the CLI's HTTP transport) killed launches
-    whose sessions were healthy — one attempt, no retry. Each
-    stall form now retries and the create lands. Between the
-    stall and the retry stands the cure's existence read-back:
-    each sequence below answers it {"exists": false} — the
-    create did not land — before the retry's create lands."""
+    """
     monkeypatch.setenv("VENUE_RUN_DIR_BACKOFF_S", "0")
     # A subprocess timeout, a read-back that finds nothing,
     # then success.
@@ -266,7 +243,7 @@ def test_ensure_run_dir_retries_stalls_then_lands(tmp_path, monkeypatch):
 def test_ensure_run_dir_real_failure_returns_at_once(tmp_path, monkeypatch):
     """A far-side failure with no stall signature is a real
     refusal: it returns on the first attempt, never retried
-    into a different verdict."""
+    """
     monkeypatch.setenv("VENUE_RUN_DIR_BACKOFF_S", "0")
     colab = ScriptedColab([("fail", "PermissionError: [Errno 13] Permission denied\n")])
     launch, _journal = load_launch(tmp_path, colab)
@@ -296,14 +273,6 @@ def test_prepare_branch_addresses_the_run_dir(tmp_path):
         {"size": src.stat().st_size, "sha256": hashlib.sha256(src.read_bytes()).hexdigest()}) + "\n"
     # prepare_branch verifies the session's git plant before
     # the substrate upload (verify_git_plant): the plant
-    # probe's exec is the drive's first, and its verdict is
-    # the {"failed": [...]} form. The script predates the
-    # plant gate — the upload-verify answer landed in the
-    # plant probe's slot and read as a malformed verdict.
-    # The substrate upload then opens with its own
-    # probe-before-upload read of the run-dir slot — an
-    # absent reading for the fresh directory — before the
-    # upload and its post-upload verify (probe_ok).
     plant_ok = json.dumps({"failed": [], "greeting": "Hi x! You have successfully authenticated"}) + "\n"
     colab = ScriptedColab([("stdout", plant_ok), ("absent",), ("stdout", probe_ok), ("stdout", f"base clone at {SHA} tree abc\n")])
     launch, _journal = load_launch(tmp_path, colab)
@@ -316,18 +285,12 @@ def test_prepare_branch_addresses_the_run_dir(tmp_path):
     assert "runs/run-1/base_clone.sh" in driver
     # The clone itself lands in the run's own dest under its
     # directory — never the shared per-registry dest two
-    # drives would interleave on. The returned dest keeps
-    # naming the registry dest (the stamp's shape).
     assert "'/content/runs/run-1/dest'" in driver
 
 
 def test_launch_path_takes_no_session_lock():
     # The strip's pin (owner ruling: no sync
     # blocker on the venue job path): neither the launch
-    # front end nor main() defines or takes a per-session
-    # launch lock, in any form — the flock Step 5 narrowed
-    # is gone, not renamed. A source pin because an absence
-    # has no other observable.
     launch_text = (REPO / "sync" / "runner" / "launch.py").read_text()
     main_text = (REPO / "sync" / "runner" / "main.py").read_text()
     for text in (launch_text, main_text):

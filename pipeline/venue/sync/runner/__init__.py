@@ -1,41 +1,8 @@
 #!/usr/bin/env python3
 """The job runner: sync in, execute detached, poll, pull results.
-
 bin/venue-run is the thin entry point; its body lives in this
 package, split by seam (consolidation Wave 2, Lane B5 — the code
 moved verbatim, no behaviour change):
-
-- foundation: repo roots, the CLI funnel binding, the lease /
-  registry / transfer module handles, now(), mirror().
-- records: run-record persistence and the terminal-event outbox
-  (save/load, mark_terminal).
-- birth: the birth face's verdict — a starting record whose
-  claiming launcher is provably dead on its birth stamps
-  settles launch-lost (launch_lost, settle_launch_losts).
-- reader: the per-run reader payload and the poll-failure
-  classification (write_reader, read_reader, register_poll_failure).
-- pull: output pulls and the terminal finalize (pull_outputs,
-  finalize_run).
-- sweep: the orphan / stale-record reconcile (orphan_sweep).
-- replace: re-placement of a run whose recorded session
-  binding is proven absent (acquire_session).
-- launch: verified pre-launch uploads and the acquire-refusal
-  orphan notes (upload_one, orphan_notes).
-- verbs: the non-launch verbs (poll_run, wait_run) and the
-  poller's lease close-out.
-- dispatch: the launch front end — flag and claim
-  resolution, manifest and shape settlement, the run-record
-  claim, seed / transport setup, and lease acquire.
-- execute: the launch window — uploads, the seed and branch
-  windows, the confirmed detached launch, the foreground
-  poll loop, and finalize under the close-out finally.
-- main: argument parsing and verb routing.
-
-The package re-exports the former bin/venue-run module's whole
-surface under its existing names: consumers load bin/venue-run
-by path (as "venue_run") and address colab / load_run_record /
-TERMINAL_STATES / main on it, and the thin entry binds these
-names from here.
 """
 
 from . import foundation

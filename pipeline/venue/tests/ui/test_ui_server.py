@@ -1,10 +1,6 @@
 """Lease UI server against a stub lease CLI (no login, no network,
 no real lease state).
-
 Covers the contract the page depends on: /api/state passes the core
-JSON through (plus caps), mutations invoke bin/venue-lease with the
-right argv and append the right outbox events with increasing seq,
-and /api/outbox?after= filters without acknowledging.
 """
 
 import json
@@ -52,7 +48,6 @@ def test_state_passes_core_json_through(ui):
     assert data["budget"]["balance"] == 571.7
     # The caps are the fixture repo's authored panel settings
     # (tests/fixtures/repo_fixture.py), compared against the
-    # fixture constants, never the operator's live config.
     assert data["caps"]["daily_cu_budget"] == repo_fixture.FIXTURE_DAILY_CAP
     assert data["caps"]["monthly_cu_budget"] == repo_fixture.FIXTURE_MONTHLY_CAP
     assert "state" in ui.invocations()
@@ -61,7 +56,7 @@ def test_state_passes_core_json_through(ui):
 def test_state_part_endpoints_serve_their_slice(ui):
     """Progressive loading: each portion endpoint invokes only its
     own core portion and returns only its slice (plus the repo-file
-    config on the portions whose sections render it)."""
+    """
     records = ui.get_json("/api/state/records")
     assert records["records"][0]["session"] == "amber-otter-42"
     assert "budget" not in records and "specs" not in records
@@ -91,7 +86,7 @@ def test_state_part_endpoints_serve_their_slice(ui):
 def test_state_payloads_carry_stackdump_last_at(ui):
     """stackdump-contract: v1, clause 6: every state response
     reports the last dump's timestamp (one field, no content);
-    the harness runs with the watchdog disabled, so it is null."""
+    """
     data = ui.get_json("/api/state")
     assert data["stackdump_last_at"] is None
     records = ui.get_json("/api/state/records")
@@ -116,7 +111,7 @@ def test_state_part_failure_is_isolated(tmp_path):
 def test_frontend_loads_state_in_portions(ui):
     """The panel never makes the composed read: app.js polls the
     portion endpoints, and every section carries its own load-state
-    line in the served page."""
+    """
     _, js = ui.get("/static/app.js")
     for part in ("records", "specs", "budget", "grant", "orphans"):
         assert f"/api/state/{part}" in js
@@ -180,7 +175,6 @@ def test_start_invokes_acquire_and_appends_event(ui):
 def test_start_carries_panel_actor_claim(ui):
     # Session shape gate: the server claims the panel actor in the
     # child env on every core call, so a panel start can ride the
-    # core's bypass (env claim + --via panel together).
     status, _result = ui.post("/api/lease/start", {"shape": "cpu", "hours": 1})
     assert status == 200
     assert "acquire --shape cpu --create --hours 1 --via panel --caller panel" in ui.invocations()
@@ -268,8 +262,7 @@ def test_extend_grant_endpoint_invokes_core_and_appends_event(ui):
 def test_extend_refusals_are_failures_with_events(tmp_path):
     """A core refusal (exit 1 + refusal action) is classified as a
     failure by is_success and lands in the outbox as the *-failed
-    kind; the refusal body still passes through to the page so the
-    reason surfaces."""
+    """
     server = UiServer(tmp_path, extra_env={"STUB_EXTEND_REFUSE": "1"})
     try:
         status, result = server.post("/api/lease/extend", {"session": "amber-otter-42", "hours": 2})
@@ -296,8 +289,7 @@ def test_extend_validation(ui):
 def test_server_restart_spawns_ui_sh_detached(tmp_path):
     """POST /api/server/restart answers immediately with
     restart-requested and spawns `ui.sh restart` detached (via the
-    VENUE_LEASE_UI_SH override); the answering server itself is not
-    blocked or stopped by the spawn."""
+    """
     sh_log = tmp_path / "ui-sh.log"
     stub_sh = tmp_path / "stub_ui.sh"
     stub_sh.write_text(f'#!/usr/bin/env bash\necho "$@" >> "{sh_log}"\n')
@@ -326,8 +318,7 @@ def test_server_restart_spawns_ui_sh_detached(tmp_path):
 def test_reaper_spool_drains_into_the_outbox_once(ui):
     """Core-side events (lease-renewed, spooled by reap() into
     var/reaper-events.jsonl) are folded into the outbox by the
-    server — its only writer — exactly once, and a line the writer
-    has not finished appending is left for the next drain."""
+    """
     spool = ui.var / "reaper-events.jsonl"
     spool.parent.mkdir(parents=True, exist_ok=True)
     spool.write_text(json.dumps({"kind": "lease-renewed", "session": "amber-otter-42", "shape": "cpu-highram", "driver": 2, "old_session": "amber-otter-42", "new_session": "amber-otter-42-r123"}) + "\n")
@@ -348,7 +339,7 @@ def test_reaper_spool_drains_into_the_outbox_once(ui):
 def test_envelope_state_passes_through(tmp_path):
     """With a grant active the core serves an envelope block (scope,
     snapshot caps, attributed leases); the server passes it through
-    untouched for the grant card to render."""
+    """
     server = UiServer(tmp_path, extra_env={"STUB_GRANT": "1"})
     try:
         data = server.get_json("/api/state")
@@ -366,9 +357,7 @@ def test_envelope_state_passes_through(tmp_path):
 def test_records_serve_the_sync_claim_and_the_card_renders_it(tmp_path):
     """The records portion carries each lease's live sync claim
     (the state leaf serves it on the status entry); the server
-    passes it through untouched, and the lease card renders the
-    holder + expiry from the served field — nothing when the
-    claim is absent (the default stub entry serves null)."""
+    """
     server = UiServer(tmp_path, extra_env={"STUB_SYNC_CLAIM": "1"})
     try:
         data = server.get_json("/api/state")
@@ -444,7 +433,7 @@ def test_frontend_has_budget_cap_editor():
 def test_access_release_endpoint_and_outbox(ui):
     """Step 5: the one-tap release routes through the core verb; a
     released session lands in the outbox, a record-backed one is
-    refused with the core's answer."""
+    """
     status, result = ui.post("/api/access/release", {"session": "stray-1"})
     assert status == 200 and result["action"] == "session-released"
     assert "release-session stray-1" in ui.invocations()
@@ -486,8 +475,7 @@ def test_state_listeners_part_served(ui):
 def test_records_carry_the_channel_verdict(ui):
     """The channel verdict rides the records portion: a
     live-looking record whose census channel keeps failing
-    serves suspect where consumers steer (the velvet shape —
-    active record, dead channel)."""
+    """
     data = ui.get_json("/api/state/records")
     by_session = {e["session"]: e for e in data["records"]}
     channel = by_session["amber-otter-42"]["channel"]
@@ -507,7 +495,7 @@ def test_frontend_names_a_suspect_channel():
 def test_frontend_polls_listeners_and_renders_them():
     """app.js polls the listeners portion and the lease card
     renders the served census fields; poll.js merges the
-    portion into S and re-renders leases when it lands."""
+    """
     js = (REPO / "ui" / "static" / "app.js").read_text()
     assert "/api/state/listeners" in js
     assert "listenerLines" in js
@@ -651,8 +639,7 @@ def test_shorten_endpoint_validation(ui):
 def test_frontend_polls_orphans_portion_and_loads_module(ui):
     """The orphan census reaches the page as its own state portion
     and its renderer ships as a sibling module: app.js polls the
-    portion, index.html carries the section (with its own
-    load-state line) and loads orphans.js after app.js."""
+    """
     _, js = ui.get("/static/app.js")
     assert "/api/state/orphans" in js
     _, html = ui.get("/")
@@ -664,9 +651,7 @@ def test_frontend_polls_orphans_portion_and_loads_module(ui):
 def test_frontend_renders_orphans_and_posts_adoptions():
     """orphans.js renders only the served census fields (derived
     deadline with its source and stale flag, conflicts, evidenced
-    or candidate shape, creator caller, in-flight jobs, handover
-    flag) and posts the adoption to the panel endpoint, carrying
-    the picked shape for a class-ambiguous orphan."""
+    """
     js = (REPO / "ui" / "static" / "orphans.js").read_text()
     assert "renderOrphans" in js
     assert "/api/lease/adopt" in js
@@ -678,10 +663,7 @@ def test_frontend_renders_orphans_and_posts_adoptions():
 def test_frontend_orphan_jobs_expander_and_headline():
     """The orphan card's jobs truth: the count renders as a
     number from the served field, the kinded entries render
-    only inside the keyed-state expander (never interpolated
-    as a raw list), and a past-deadline headline is the
-    deadline time with a past-deadline chip — carrying no
-    data-countdown attribute for the ticker to overwrite."""
+    """
     js = (REPO / "ui" / "static" / "orphans.js").read_text()
     assert "orphanJobsOpen" in js  # open state keyed per session, outside the render
     assert "orphanJobsHTML" in js and "jobRowsHTML" in js
@@ -696,8 +678,7 @@ def test_frontend_orphan_jobs_expander_and_headline():
 def test_frontend_shorten_picker_beside_extend():
     """The lease cards carry a Shorten toggle beside Extend; the
     picker posts hours or an absolute deadline to the shorten
-    endpoint through the verdict-returning helper and surfaces
-    the core's refusal actions."""
+    """
     js = (REPO / "ui" / "static" / "app.js").read_text()
     assert "/api/lease/shorten" in js
     assert "apiResult" in js
@@ -709,10 +690,7 @@ def test_frontend_shorten_picker_beside_extend():
 def test_frontend_busy_labels_are_keyed_per_picker():
     """An in-flight extend or shorten paints its busy label only
     on the picker it was submitted from: the label map is keyed
-    by the extend key / the shorten session key, each picker
-    renders the label only for its own key, and each apply
-    handler sets and clears its own key around the call — one
-    session's action never shows progress on another's card."""
+    """
     js = (REPO / "ui" / "static" / "app.js").read_text()
     assert "const actBusy = {}" in js
     assert "actBusy[extKey(kind, key)]" in js
@@ -724,6 +702,6 @@ def test_frontend_busy_labels_are_keyed_per_picker():
 def test_deploy_syncs_the_orphans_module():
     """deploy.sh's client file list is the artifact's source set:
     a static file it does not name never reaches the published
-    page, and check would flag the deployed copy as drift."""
+    """
     deploy = (REPO / "ui" / "deploy.sh").read_text()
     assert "orphans.js" in deploy

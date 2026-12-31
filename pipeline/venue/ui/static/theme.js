@@ -1,15 +1,11 @@
 "use strict";
 /* Theme (below) plus the page bootstrap: this module loads
  * last among the app.js split (orphans.js follows it), so the
- * control wiring, first poll and tickers at its tail run with
- * every module defined. */
+ * control wiring, first poll and tickers at its tail run with */
 
 /* ---------- theme (palette + mode; on-device only) ----------
  * Presentation state, not lease state: stored in localStorage,
- * applied as data-palette / data-mode (resolved) on <html>. The
- * boot script in index.html applies it before first paint; this
- * module owns changes and keeps the top-bar menu and the Settings
- * card in sync. The server never sees the theme. */
+ * applied as data-palette / data-mode (resolved) on <html>. The */
 
 const THEME_PALETTES = [
   { id: "olive", name: "Olive — current default", dots: ["#edeee3", "#556b2f", "#22251a"] },

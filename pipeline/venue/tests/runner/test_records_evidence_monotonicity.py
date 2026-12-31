@@ -1,17 +1,6 @@
 """Evidence-face monotonicity at the one write layer:
 a save whose copy carries an older evidence stamp than
 the standing record's never rewinds the face.
-
-The specimens:
-
-- the rewind: a record stamped fresh by a named leg
-  (a venue-process read), then saved again from a stale
-  copy loaded before the stamp (a run's monitor parent
-  on its own cadence), keeps the fresh stamp and its
-  leg on disk.
-- the advance: a saving copy carrying a fresher stamp
-  than the standing record's moves the face forward.
-- a first write with no standing record lands as-is.
 """
 
 import json

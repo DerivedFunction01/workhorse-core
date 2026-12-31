@@ -1,9 +1,7 @@
 """Lease unit tests: nameless-assignment adoption — the
 endpoint form of adopt, with the assignments/bind seams
 stubbed at the sessions module (no subprocess, no library).
-The production shapes are the rotated pair: an
-endpoint whose listing line wears "?", an identity stamp and
-a renewal config surviving under its prior name."""
+"""
 
 import json
 from datetime import timedelta
@@ -20,10 +18,7 @@ sessions_mod = getattr(lease.sessions, "sessions", lease.sessions)
 class NamelessWorld:
     """A stateful stub colab: the assignment stands throughout;
     the listing shows the endpoint wearing "?" (or under
-    `named`, a usable name) until the bind lands, then the
-    minted name. `verify` False models a bind the library
-    confirms but the listing never shows — the clobber class
-    the verification re-read exists to catch."""
+    """
 
     def __init__(self, named=None, verify=True):
         self.bound_name = None

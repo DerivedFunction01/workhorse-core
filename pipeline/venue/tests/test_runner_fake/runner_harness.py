@@ -1,13 +1,6 @@
 """Shared harness for the runner fake leaves (the split of the
 former tests/test_runner_fake.py, consolidation Lane A).
-
 Owns the fixtures import (the CLI environment builder lives in
-tests/fixtures/), the deterministic control hash, the CLI
-driver helpers, the wrapper factories (logging, flaky,
-upload-fail), the bare-job installer several leaves share, and
-the in-process fake venue (FakeVenue + runner_inprocess) the
-determinism-cured leaves drive. Subject helpers used by a
-single leaf live in that leaf.
 """
 
 import hashlib
@@ -94,8 +87,6 @@ def _write_run_record(runs, run_id, session, state="running"):
     p = runs / f"{run_id}.json"
     # The venue stamp every real record carries (records
     # ._prepare stamps it at birth): the unified entry's
-    # classification decides an attach by it, and a record
-    # carrying none determines no venue.
     p.write_text(json.dumps({"run_id": run_id, "job": "smoke", "venue": "colab", "session": session, "state": state, "started_at": "2000-01-01T00:00:00+00:00"}))
     return p
 
@@ -103,10 +94,7 @@ def _write_run_record(runs, run_id, session, state="running"):
 def flaky_wrapper(tmp_path):
     """A COLAB_BIN wrapper with a test-controlled failure budget,
     steered by a JSON control file in the fake state dir:
-    {"fail_reads": N} makes the next N reader execs exit 1;
-    {"sessions_mode": "auth"} makes `sessions` answer with the
-    CLI's auth prompt (the lease core's definitive-unknown read).
-    Everything else delegates to the real fake."""
+    """
     wrapper = tmp_path / "flaky_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"
@@ -157,10 +145,7 @@ def _detach_smoke(env):
 def install_bare_job(env, name, exit_code, uploads=None, payload_route=None):
     """Replace the fixture repo's jobs symlink with a real dir
     holding one checkpoint-less job: its payload writes its
-    declared output and exits with the given code, speaking
-    none of the runner's completion protocol (no checkpoint,
-    no 'complete' line) — the shape the remainder
-    gate jobs had when green runs recorded failed."""
+    """
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():
@@ -190,16 +175,7 @@ def install_bare_job(env, name, exit_code, uploads=None, payload_route=None):
 def upload_sleep_wrapper(tmp_path):
     """A COLAB_BIN wrapper that holds before delegating an
     upload of one named file (ctl {"sleep_upload_named":
-    "name", "sleep_seconds": N} in the fake state dir) — a
-    dead channel's shape: the upload neither lands nor fails,
-    it simply never answers. The hold is a barrier, not a
-    clock: entering it stamps `uploadsleep-entered` in the
-    state dir, and it ends when an `uploadsleep-release`
-    file appears there or the ctl's seconds elapse,
-    whichever comes first. A test that needs an exact
-    interleaving waits on the stamp and writes the release;
-    a test that only needs a dead channel never writes one
-    and the seconds govern, exactly as before."""
+    """
     wrapper = tmp_path / "uploadsleep_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"
@@ -222,22 +198,6 @@ def upload_sleep_wrapper(tmp_path):
 
 # --- The in-process fake venue (the determinism cure) -----------------
 # Two leaves' end-to-end fires were live-process/timing-shaped:
-# the payload ran as a detached host process while a poller
-# raced it on a wall clock, and the reader payload's pgrep read
-# the HOST process table (box-global under xdist), so under
-# full-suite contention the verdicts moved. The owner's
-# determinism ruling prohibits that shape: no
-# live-server or timing tests — a test pins against fakes.
-# FakeVenue is the funnel seam faked: the same verbs and output
-# shapes as tests/fixtures/fake_colab.py, answered in-process.
-# Its one defining fiction is the launch: a detached launch
-# runs to completion INSIDE the launch exec (the payload's
-# Popen is synchronous), so by the time any reader looks, the
-# job's whole footprint — outputs, checkpoint, exit stamp —
-# already exists, exactly as a finished venue job's does. And
-# the process table a reader payload consults is the venue's
-# own: no job process is ever alive at a read, and no foreign
-# host process can impersonate one.
 
 FAKE_NEW_HELP = """
  Usage: colab new [OPTIONS]
@@ -260,7 +220,7 @@ FAKE_NEW_HELP = """
 def _parse_cli(argv):
     """fake_colab.parse, minus the --auth strip (the funnel's
     callers pass verb-first argv; FakeVenue sits where the
-    funnel sits, not where the binary sits)."""
+    """
     args = list(argv)
     if args[:1] == ["--auth"]:
         args = args[2:]
@@ -285,10 +245,7 @@ def _parse_cli(argv):
 def _venue_subprocess(root):
     """The subprocess module as a venue payload sees it: real,
     except the process table is the venue's own (a pgrep finds
-    nothing — a synchronously-launched job is finished, never
-    alive at a read) and a detached spawn (Popen) runs to
-    completion before it returns, which is what makes the
-    venue's launch deterministic."""
+    """
     real = subprocess
     shim = types.ModuleType("subprocess")
     for name in ("PIPE", "STDOUT", "DEVNULL", "CompletedProcess", "TimeoutExpired", "CalledProcessError", "SubprocessError"):
@@ -345,9 +302,7 @@ def _venue_subprocess(root):
 class FakeVenue:
     """An in-process fake of the colab CLI, callable with the
     funnel's own signature (colab(*args, timeout=...) ->
-    CompletedProcess). State mirrors fake_colab.py's: one
-    sandbox dir per session under the state root, playing the
-    session's /content."""
+    """
 
     def __init__(self, state_dir):
         self.state = Path(state_dir)
@@ -365,9 +320,6 @@ class FakeVenue:
     def _write_binding(self, name, argv):
         # The real CLI records a local binding for a session it
         # creates, with an endpoint whose class names the shape
-        # it was handed — fake_colab.py's form, including its
-        # guard: the binding is written only into a test home,
-        # recognised by the dummy token planted beside it.
         cls = os.environ.get("FAKE_COLAB_FORCE_CLASS") or ("hm" if "--high-mem" in argv else "s")
         binding_path = Path.home() / ".config" / "colab-cli" / "sessions.json"
         try:
@@ -388,8 +340,7 @@ class FakeVenue:
     def _exec(self, session, file_arg):
         """Run one exec'd payload inside the session sandbox,
         in-process: the payload's prints are its stdout, its
-        SystemExit is its return code, and the subprocess
-        module it imports is the venue's (see _venue_subprocess)."""
+        """
         root = self.session_dir(session)
         root.mkdir(parents=True, exist_ok=True)
         local_f = root / Path(file_arg).name
@@ -420,7 +371,6 @@ class FakeVenue:
         if local_f.name == "misplaced-probe.py":
             # Production shape, as in fake_colab.py: the real
             # CLI's exec stdout opens with its update-check
-            # preamble.
             out = "\n[colab] A new version of Colab CLI is available: 0.8.0 (current: 0.7.5)\n[colab] Run 'colab update' to update.\n\n" + out
         return rc, out, err_buf.getvalue()
 
@@ -490,13 +440,7 @@ _INPROC_SEQ = itertools.count()
 def runner_inprocess(tmp_path, monkeypatch):
     """The in-process runner fake: the fixture environment
     applied to THIS process, a fresh sync/runner package loaded
-    from the fixture repo the environment names (the same
-    symlinked-sync fixture the subprocess form boots), and its
-    funnel bound to a FakeVenue. Returns (env, venue, package).
-    The transient-mirror subprocess is stood down (its restore
-    / capture is orthogonal to every verdict these leaves pin,
-    and it is the one subprocess the close-out would otherwise
-    still pay)."""
+    """
     env = runner_env(tmp_path)
     for key, value in env.items():
         monkeypatch.setenv(key, value)
@@ -504,8 +448,6 @@ def runner_inprocess(tmp_path, monkeypatch):
     root = Path(env["TEST_REPO_ROOT"])
     # A previous load's registrations would serve this load the
     # FIRST fixture's modules: bin/_load is imported by name,
-    # and the lease package registers itself under its bare
-    # name on every load. Both are re-bound by the fresh load.
     for stale in ("_load", "lease"):
         sys.modules.pop(stale, None)
     name = f"runner_inproc_{next(_INPROC_SEQ)}"
@@ -525,8 +467,7 @@ def runner_inprocess(tmp_path, monkeypatch):
 def upload_fail_wrapper(tmp_path):
     """A COLAB_BIN wrapper that fails uploads of one named file
     (ctl {"fail_upload_named": "name"} in the fake state dir),
-    delegating everything else to the real fake — flaky_wrapper's
-    shape, aimed at the upload verb."""
+    """
     wrapper = tmp_path / "uploadfail_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"

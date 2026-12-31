@@ -1,15 +1,6 @@
 """Shared harness for the lease fake leaves (the split of the
 former tests/test_lease_fake.py, consolidation Lane A).
-
 Owns the fixtures imports (the CLI environment builder and the
-repo builders live in tests/fixtures/), the one in-process
-lease-package load (under the name "lease_mod", registered as
-the stanza registered it), the fixed clock, the CLI driver
-helpers, the stateful FakeColab, and the planting helpers
-several leaves share. Subject helpers used by a single leaf
-live in that leaf. tests/test_extend_guard.py loads this module
-by path as "lease_fake_harness" and reads lease_mod, FakeColab,
-scratch_repo, and PNOW from it.
 """
 
 import importlib
@@ -33,7 +24,6 @@ PNOW = datetime(2026, 10, 29, 18, 0, tzinfo=timezone.utc)
 
 # The repo builders live in tests/fixtures/repo_fixture.py (the
 # consolidation's single home); these names are the harness's
-# surface for them.
 _fake_scratch_repo = repo_fixture.fake_scratch_repo
 gate_repo = repo_fixture.gate_repo
 
@@ -47,7 +37,7 @@ def scratch_repo(tmp_path, monkeypatch, **kwargs):
 def plant_run(repo, rec):
     """Plant one run record through the run store's wrapper
     (the conversion form: a seeded scratch database, never a
-    record file)."""
+    """
     run_store = importlib.import_module("lease_mod.core.run_store")
     run_store.store(Path(repo)).append_with_outbox(rec)
 

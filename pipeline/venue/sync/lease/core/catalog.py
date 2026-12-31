@@ -8,7 +8,7 @@ def shape_id_for(gpu, tpu, high_mem) -> str:
     """The mechanical catalog id for a shape's fields — the same
     derivation the dynamic catalog always used (a GPU variant's
     lowercased name, a TPU's prefixed name, "cpu" for plain CPU;
-    "-highram" appended for a high-memory variant)."""
+    """
     if gpu:
         return str(gpu).lower() + ("-highram" if high_mem else "")
     if tpu:
@@ -19,8 +19,6 @@ def shape_id_for(gpu, tpu, high_mem) -> str:
 # --- The dynamic shape catalog ------------------------------------------------
 # Local why: the option set is parsed, never hand-listed, so a CLI
 # format change surfaces as `catalog_error` instead of an invented
-# or missing catalog; CPU shapes serve even when parsing fails.
-# Mechanics: docs/lease-workflow.md.
 
 CLI_CATALOG_TTL_S = 24 * 3600
 SHAPE_TIMEOUT_S = 18000  # the configured accelerator shapes' timeout
@@ -30,8 +28,7 @@ def parse_cli_shapes(help_text: str) -> dict | None:
     """The accelerator space from `colab new --help`: {"gpu": [...],
     "tpu": [...], "no_high_mem": [...]}. The help is a wrapped,
     box-drawn table, so the text is flattened before matching. None
-    when either variant list is absent — a format change must shrink
-    the catalog loudly (catalog_error), never silently invent shapes."""
+    """
     flat = re.sub(r"\s+", " ", help_text.replace("│", " "))
 
     def variants(kind: str) -> list[str] | None:
@@ -57,8 +54,7 @@ def _cli_shapes(repo: Path, colab=None):
     """(shapes, error): the parsed CLI space, from the day-cache when
     fresh, else by running `colab new --help` through the injected
     callable. Without a callable only the cache can serve. A failed
-    refresh falls back to any cache and reports the failure; with no
-    cache at all the dynamic catalog is empty and the error stands."""
+    """
     cache = foundation.load_json(_catalog_cache_path(repo), None)
     cached = None
     if isinstance(cache, dict) and cache.get("gpu") and cache.get("tpu"):
@@ -86,7 +82,6 @@ def _cli_shapes(repo: Path, colab=None):
         # The cache rides the unified writer (S9/P4 closure,
         # contract 15), as the dial cache does — best-effort
         # still: any failure (the writer's error class is not
-        # OSError) costs a re-dial, never a failed read.
         foundation.staged_write(
             p, json.dumps({"fetched_at": datetime.now(timezone.utc).isoformat(), **shapes}, indent=2).encode())
     except Exception:  # noqa: BLE001 - best-effort cache write
@@ -98,9 +93,7 @@ def _shape_entries(shapes: dict | None) -> dict:
     """Catalog entries for every CLI shape: {id: {id, label, gpu,
     tpu, high_mem, timeout}} — identity, label, and shape fields
     only; the rate joins in catalog_shapes (it has another home).
-    Ids and labels are mechanical. With no parsed CLI space, the
-    two CPU shapes still serve — plain CPU and High-RAM CPU exist
-    in every Colab shape space the CLI has ever printed."""
+    """
     out: dict = {}
 
     def add(label, gpu, tpu, high_mem):
@@ -132,7 +125,6 @@ def _shape_entries(shapes: dict | None) -> dict:
 # --- Per-venue shape catalog (S5, plan §7 V2) ------------------
 # The catalog source is per-venue: colab's is the CLI help-text
 # parser above (day-cached); a second venue registers a source
-# that does not parse this CLI's help. Unknown venue = error.
 
 _CATALOG_SOURCES = {"colab": _cli_shapes}
 
@@ -151,12 +143,7 @@ def _config_shape_entries(repo: Path, venue: str) -> dict:
     """Catalog entries for a venue whose shapes are declared in
     config, not parsed from a CLI: config/lease.json's
     `venue_shapes` block, {venue: [{"id", "label"?, "timeout"?,
-    ...}]}. A machine venue's shape set is what its instance
-    config declares (the local venue serves the one shape its
-    container is configured as) — no allocation literal lives in
-    tracked code. Extra declared fields (cores, memory) ride the
-    entry as served. Entries carry no GPU/TPU/high_mem fields:
-    those are Colab shape vocabulary."""
+    """
     cfg = foundation.load_config(repo)
     block = cfg.get("venue_shapes")
     declared = block.get(venue) if isinstance(block, dict) else None
@@ -204,11 +191,7 @@ def catalog_shapes(repo: Path, colab=None, venue: str = "colab") -> dict:
     """The full shape catalog for one venue: every shape with its
     measured rate joined (null = unconfirmed). The home venue's
     catalog is the CLI space (callers without a colab callable get
-    whatever the day-cache holds, plus the CPU shapes, which
-    always serve); a config-declared venue (local) serves its
-    `venue_shapes` entries. A venue with neither a registered
-    CLI source nor a config declaration is an error, never a
-    silent fall back to the home catalog."""
+    """
     if venue in _CATALOG_SOURCES:
         shapes, _err = _cli_shapes(repo, colab)
         entries = _shape_entries(shapes)
@@ -225,7 +208,7 @@ def default_shape(repo: Path) -> str | None:
     """The config's default shape id (config/lease.json's
     `default_shape`) — the fallback a manifest or wrapper resolves
     when it names no shape. None when the key is absent: callers
-    fail loudly rather than substituting a shape."""
+    """
     name = foundation.load_config(repo).get("default_shape")
     return name if isinstance(name, str) and name else None
 
@@ -234,7 +217,7 @@ def standing_caller(repo: Path) -> str:
     """The standing duty's caller: config/lease.json's
     standing.caller, defaulting to the machinery infra actor —
     the standing lease is identified by its caller (and its
-    record's standing flag), never by a profile name."""
+    """
     raw = foundation.load_config(repo).get("standing", {}).get("caller")
     return raw if isinstance(raw, str) and raw else foundation.GATE_DEFAULT_INFRA_ACTOR
 

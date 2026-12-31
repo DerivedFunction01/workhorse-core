@@ -1,10 +1,6 @@
 """S5 venue-keying unit tests (plan §7, §10.3, §4.15).
-
 The extracted core's venue semantics, exercised against
 scratch stores: records gain the venue key at write time and
-never at read time; the funnel dispatch refuses an
-unregistered venue; the served event split derives from the
-record alone. No network, no session is dialed.
 """
 
 import importlib.util
@@ -54,7 +50,7 @@ def test_lease_save_stamps_venue_and_evidence(tmp_path):
 def test_no_read_time_venue_default(tmp_path):
     """A legacy record read back carries no venue: readers read
     records exactly as written (§10.3 — the stamp is the
-    migration's act, never a reader's default)."""
+    """
     repo = _scratch(tmp_path)
     legacy = {"session": "legacy-lease-7", "shape": "cpu",
               "acquired_at": "2026-11-01T10:00:00+00:00",

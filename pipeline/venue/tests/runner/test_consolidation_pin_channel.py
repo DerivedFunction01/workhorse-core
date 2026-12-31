@@ -107,7 +107,7 @@ def _seams(tmp_path, local_jobs=(), colab_jobs=(), declared=None):
 def test_dual_plant_undecided_refuses_by_name(tmp_path):
     """A job planted in both trees with no declared venue
     refuses by name instead of silently re-routing to
-    either kind's form."""
+    """
     seams = _seams(tmp_path, local_jobs=("dual-job",), colab_jobs=("dual-job",))
     with pytest.raises(entry_dispatch.VenueIndeterminate) as exc:
         entry_dispatch.classify(["dual-job"], seams)
@@ -119,9 +119,7 @@ def test_dual_plant_undecided_refuses_by_name(tmp_path):
 def test_dual_plant_session_flag_is_honored_explicitly(tmp_path):
     """--session is the caller's own declaration of the
     Colab kind: classification routes Colab, and a
-    consumer resolving ahead of dispatch with the
-    explicit kind gets the Colab manifest — the plant
-    population never re-routes it to the local form."""
+    """
     seams = _seams(tmp_path, local_jobs=("dual-job",), colab_jobs=("dual-job",))
     assert entry_dispatch.classify(["dual-job", "--session", "s1"], seams) == "colab"
     kind, path = entry_dispatch.resolve_job("dual-job", seams, explicit_kind="colab")
@@ -146,8 +144,7 @@ def test_dual_plant_declared_venue_still_decides(tmp_path):
 def test_listing_absent_generation_composes_no_capacity(tmp_path):
     """The named generation's sampler face reads fresh
     and idle, but the server-side listing does not carry
-    it: the verdict is UNKNOWN with the absence named,
-    and the load face excludes it entire."""
+    """
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-ghost", {"open": {}}, age_s=30)
     _liveness(var, "sess-live", {"open": {}}, age_s=30)
@@ -166,11 +163,7 @@ def test_listing_absent_generation_composes_no_capacity(tmp_path):
 def test_listing_does_not_bind_a_local_target(tmp_path):
     """A local target's lease record carries the local
     venue stamp, and the Colab server's listing never
-    carries it: absent from the listing, the local name
-    verdicts on its own face and stands in the load face
-    — the listing binds only names the Colab server could
-    carry (the c05l specimen: pinned local fires refused
-    at the pre-claim whenever the listing read succeeded)."""
+    """
     var, runs = _roots(tmp_path)
     _liveness(var, "local-fixture", {"open": {}}, age_s=30)
     (var / "lease-local-fixture.json").write_text(
@@ -212,9 +205,7 @@ def test_no_listing_leaves_the_standing_faces_alone(tmp_path):
 def test_channel_stall_face_convicts_and_refuses_by_name(tmp_path):
     """A kernel-exec round-trip face reading stalled
     convicts the channel: the session verdicts STALE on
-    the channel's evidence, and channel_verdict's refusal
-    names the channel — the one dispatch refusal, instead
-    of 75 fires dying at run-dir create."""
+    """
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-stall", {"open": {}, "channel": {"exec": "stalled"}}, age_s=30)
     verdict, why = rc.session_verdict("sess-stall", var_dir=str(var),
@@ -231,7 +222,7 @@ def test_channel_stall_face_convicts_and_refuses_by_name(tmp_path):
 def test_channel_pid_face_at_capacity_convicts(tmp_path):
     """The local form: a pid face at capacity (the
     local-aux exhaustion wave's face) convicts the local
-    channel."""
+    """
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-local", {"open": {}, "pids_current": 4096,
                                   "pids_capacity": 4096}, age_s=30)
@@ -273,8 +264,7 @@ def _failover_fleet(var, runs):
 def test_pin_refusal_fails_over_once_to_the_shape_validating_venue(tmp_path):
     """The pinned target refuses (aged evidence); the
     failover lands on the live venue whose declared
-    shape is the job's required shape — never on the
-    equally live venue declaring another shape."""
+    """
     var, runs = _roots(tmp_path)
     shapes = _failover_fleet(var, runs)
     fo = rc.failover_for("sess-local", var_dir=str(var), runs_dir=str(runs),
@@ -288,7 +278,7 @@ def test_pin_refusal_fails_over_once_to_the_shape_validating_venue(tmp_path):
 def test_pin_refusal_is_terminal_only_on_a_fleet_wide_refusal(tmp_path):
     """No live venue validates the required shape: the
     failover is exhausted and the refusal is the
-    fleet-wide line."""
+    """
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-local", {"open": {}, "shape": "local"}, age_s=3600)
     _liveness(var, "sess-wrong", {"open": {}, "shape": "cpu"}, age_s=30)
@@ -342,10 +332,7 @@ def test_failover_face_moves_the_block_and_stamps_the_move(tmp_path):
 def test_pinned_dispatch_face_refuses_a_convicted_channel(tmp_path):
     """Dispatch's pinned read, composed in placement: a
     convicted channel verdicts the target STALE on the
-    channel's evidence, so with no other venue standing
-    the refusal is the fleet-wide line carrying the
-    channel conviction — the fire refuses at dispatch on
-    the channel's name, once."""
+    """
     placement = load_placement()
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-stall", {"open": {}, "channel": {"exec": "stalled"}}, age_s=30)
@@ -359,7 +346,7 @@ def test_pinned_dispatch_face_refuses_a_convicted_channel(tmp_path):
 def test_pinned_dispatch_face_fails_over_off_a_convicted_channel(tmp_path):
     """With a clean venue standing, the convicted
     channel's fire moves to it in the same composition:
-    the channel conviction is the failover's evidence."""
+    """
     placement = load_placement()
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-stall", {"open": {}, "channel": {"exec": "stalled"}}, age_s=30)
@@ -387,8 +374,7 @@ def test_pinned_dispatch_face_fails_over_and_returns_the_new_pin(tmp_path):
 def test_failover_acquire_retries_once_on_the_validating_venue(tmp_path):
     """The acquire seam's failover: a fresh fire's
     shape-mismatch on its pin retries exactly once, on
-    the venue whose declared shape is the job's, and the
-    move is stamped on the record."""
+    """
     placement = load_placement()
     var, runs = _roots(tmp_path)
     shapes = _failover_fleet(var, runs)
@@ -464,7 +450,7 @@ def load_preclaim(listing_sessions):
 def test_preclaim_refuses_a_listing_absent_pin_before_any_claim(tmp_path, monkeypatch):
     """The daemonize parent reads the server-side listing
     through the lease seam: a pin the listing does not
-    carry refuses at the parent, before the claim."""
+    """
     preclaim = load_preclaim([{"session": "sess-live"}])
     var, runs = _roots(tmp_path)
     _liveness(var, "sess-ghost", {"open": {}}, age_s=0)

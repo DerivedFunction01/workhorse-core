@@ -1,14 +1,6 @@
 """Lease unit tests: the pulse-stamp merge at save_record.
-
 Pins the writer-side lost update: the reap
 stamps last_pulse_at/last_pulse_result onto a fresh load on
-its own cadence, but every other lease writer saves a whole
-record from a copy loaded for its own mutation — a save
-whose load straddled the reap's stamp overwrote the stamp
-with stale values, so the records read pulse-stale for
-hours while the reap reported pulse ok. save_record is the
-one funnel: a fresher on-disk stamp is carried into the
-saver's copy; the saver's own stamp, when fresher, wins.
 """
 
 from datetime import timedelta

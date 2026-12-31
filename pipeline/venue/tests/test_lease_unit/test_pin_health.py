@@ -9,10 +9,6 @@ from unit_harness import NOW, _auto_stub, gate_permissive, lease, repo  # noqa: 
 
 # --- Session pin + launch health (funnel-hardening) ----------------
 # The pin is the runner's --session seam: adopt the named lease
-# or refuse pin-unavailable — never substitute, never clear the
-# named record. Launch health demotes a session within its
-# caller tier when the funnel's recent launch operations failed
-# on it; it never reorders tiers and never blocks adoption.
 
 
 def _seed_named(repo, session, deadline_h, caller=None):

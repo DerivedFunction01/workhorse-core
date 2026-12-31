@@ -1,28 +1,6 @@
 """The results push's plant-standing resolution (the
 plant-standing cure, proof fire
 run-20261101-0001T175652Z): the
-launch stamp wrapper's push prologue resolves the
-plant's ssh pair from where the plant actually stands
-on the session — a candidate home's recorded global
-config (core.sshCommand naming the planted pair), or
-the pair standing in a candidate home's .ssh — over
-the candidate homes in order (the process home, the
-process user's passwd home, then every passwd home),
-never from the wrapper's ambient home alone, and never
-from a foreign config naming a different key. A plant
-standing in no home fails with the standing pre-flight
-face, named, before any network step.
-
-The specimens exec reap.RESULTS_PUSH_SOURCE exactly as
-the wrapper carries it, with the candidate homes under
-the specimen's control: HOME points at a fixture
-ambient home and the passwd database is stubbed to the
-fixture census. The loader and the origin helpers are
-test_results_branch's, shared by import (the suite's
-own cross-test form). Split from test_results_branch
-along the file's seam: that file stands in the cap's
-growth band, and the cure's specimens land here rather
-than grow it past the cap.
 """
 
 import types
@@ -41,11 +19,7 @@ def _db_backend(monkeypatch):
 def _push_homes(mods, origin: Path, work: Path, run_id: str, files: dict, *, ambient: Path, passwd_homes: list, monkeypatch) -> dict:
     """Run the push source with the candidate homes under
     the specimen's control: HOME points at ambient (the
-    wrapper process's own home), and the passwd database
-    the prologue consults is stubbed — the process user's
-    entry is passwd_homes[0] and the full census is
-    passwd_homes, so the fixture homes are the only homes
-    the resolution may consult."""
+    """
     import os
     import pwd
 
@@ -82,9 +56,7 @@ def _push_homes(mods, origin: Path, work: Path, run_id: str, files: dict, *, amb
 def test_push_resolves_plant_in_non_expanduser_home(tmp_path, monkeypatch):
     """The resolution binds to the plant's standing form,
     not the wrapper's ambient home: the ambient home —
-    also the process user's passwd home — carries no
-    plant, the pair stands in a later passwd home's .ssh,
-    and the push resolves on it and lands."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     work = tmp_path / "session"
@@ -106,9 +78,7 @@ def test_push_resolves_plant_in_non_expanduser_home(tmp_path, monkeypatch):
 def test_push_resolves_plant_from_recorded_config(tmp_path, monkeypatch):
     """A candidate home's recorded global config governs:
     its core.sshCommand names the planted pair under a
-    different root than the home's own .ssh (which stands
-    empty), both named files stand, and the push resolves
-    on the config's named paths and lands."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     work = tmp_path / "session"
@@ -135,10 +105,7 @@ def test_push_resolves_plant_from_recorded_config(tmp_path, monkeypatch):
 def test_push_foreign_config_is_not_the_plant(tmp_path, monkeypatch):
     """A recorded config naming a different key is not
     the plant: a candidate home's sshCommand names a
-    foreign key (both of its files standing), the plant's
-    own file names stand nowhere, and the push fails
-    named on the plant's key — a foreign config never
-    resolves the plant's wiring."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     work = tmp_path / "session"
@@ -164,9 +131,7 @@ def test_push_foreign_config_is_not_the_plant(tmp_path, monkeypatch):
 def test_push_plant_nowhere_fails_named(tmp_path, monkeypatch):
     """With the candidate census stubbed to the ambient
     home alone and no plant standing in it, the push
-    fails with the pre-flight face entire — the missing
-    path named under the ambient home, the plant named
-    as its installer — and nothing lands on the branch."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     work = tmp_path / "session"

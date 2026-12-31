@@ -2,16 +2,6 @@
 plan's step 2): the footprint / progress / timeout
 declarations a job must carry to be schedulable, the
 defaults injected at admission where a default exists,
-and the ratchet that exempts the frozen legacy forms
-while their entries stand.
-
-The leaf imports nothing from the package, like
-manifest_shape, so the standalone module loaders in
-the test suite reach it without the runner's
-foundation. manifest_shape's composed preflight pass
-takes this leaf's verdict as a settled string
-(form_error), exactly as it takes the other entries'
-verdicts; the dispatch entries compute it here.
 """
 
 import fnmatch as _fnmatch
@@ -25,7 +15,7 @@ def ratchet_entries() -> list:
     """The job-form ratchet: the legacy forms frozen at
     the stall-cure audit, as data beside this check
     (form_ratchet.json). Closed — an entry leaves only
-    when its form is cured, and no new entry joins."""
+    """
     try:
         data = _json.loads(_RATCHET_PATH.read_text())
     except (OSError, ValueError):
@@ -40,9 +30,7 @@ def ratchet_match(job, job_name=None) -> "dict | None":
     """The ratchet entry a job stands under, or None:
     an entry matches on its glob against the job's name
     or its script's basename. A form-only entry (match
-    null) names a defect class, never a job, and matches
-    nothing here — it stands in the list as the audit's
-    record, cured at its own home."""
+    """
     names = [str(job_name or job.get("name") or "")]
     script = job.get("script")
     if isinstance(script, str) and script:
@@ -60,16 +48,7 @@ def inject_form_defaults(job) -> list:
     """Inject the form contract's defaults at admission,
     in place; returns the notes naming each injection.
     A default exists for: a footprint's pool fields
-    (one connection, one thread per connection, where
-    the footprint declares its workers and names
-    neither), and the progress contract where the job
-    already carries its evidence (a declared heartbeat,
-    or declared outputs with a checkpoint pull cadence
-    — the standing forms the runner already reads).
-    No default exists for the footprint itself, for a
-    progress contract with no evidence on the face, or
-    for the timeout: those absences are form_error's
-    refusals, not values this pass invents."""
+    """
     notes = []
     footprint = job.get("footprint")
     if isinstance(footprint, dict) and footprint.get("workers") is not None:
@@ -95,15 +74,7 @@ def form_error(job, job_name=None) -> "str | None":
     """The job-form contract's refusal (manifest v1,
     the stall-cure plan's step 2): a job is schedulable
     only with a footprint declaration (its workers, and
-    its pool fields where a pool exists), a progress
-    contract (heartbeat plus a progress signal, a
-    terminal record, declared outputs pulled at cadence
-    — in any of the forms inject_form_defaults derives),
-    and a declared timeout. A missing declaration
-    refuses here, naming the defect; a ratchet-listed
-    legacy form stands exempt while its entry stands.
-    Callers run inject_form_defaults first — this
-    verdict reads the admitted form."""
+    """
     if ratchet_match(job, job_name) is not None:
         return None
     footprint = job.get("footprint")

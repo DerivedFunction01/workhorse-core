@@ -1,33 +1,6 @@
 """Registration session naming at the claim (machinery
 item 10): a claim registers its run on the lease of the
 session it just adopted — never on whichever lease was
-most recently used.
-
-The specimen (gate-a-20260101T000002Z):
-a gate fire's claim adopted the renewed teal session while
-hazel's lease was the most recently used; the claim-time
-registration call named no session, so the lease's job
-resolution — the record already tracking the run, else the
-most recently used lease — landed the registration on
-hazel's record. Teal's lease stood empty, its sampler face
-truthfully read idle under a live tenant, and hazel carried
-a phantom registration. The basis was cured by hand (the
-registration moved to teal's record, the phantom removed);
-this specimen pins the code cure: both claim paths — the
-solo dispatch and the envelope leg — pass the adopted
-session to the registration call.
-
-The drives run the real dispatch / colab_envelope modules
-against the parity harness's stub foundation, with one
-difference from the parity file: the lease seam's job
-verbs delegate to the REAL lease package (its records and
-endings over the scratch repo), and two lease records
-stand planted — the adopted session's, and another
-lease's with the newest last_used_at, the standing
-condition at the specimen's claim. Pre-cure, the unnamed
-call registers on the recent lease and both cases fail;
-cured, the run stands on the adopted session's record and
-the recent lease's jobs list does not gain it.
 """
 
 import importlib
@@ -71,9 +44,7 @@ def _epoch(value):
 class RegistrationLease:
     """The lease seams the claim paths consult, with the
     job verbs delegated to the real lease package: the
-    registration leg runs production resolution and
-    records, so an unnamed call lands where the real
-    machinery would put it."""
+    """
 
     def default_shape(self, repo):
         return "cpu-highram"
@@ -103,11 +74,7 @@ class RegistrationLease:
 def _load(repo_root: Path, execute_calls: list, session: str):
     """dispatch + colab_envelope and their real records /
     claims / entry / manifest / venue_actuate leaves under
-    a stub package, the parity harness's form: the
-    foundation rooted at the tmp repo, the registration
-    lease above, inert stubs for the sibling leaves the
-    claim paths hand off to (execute, launch setup, pull
-    normalize, replace's acquire)."""
+    """
     package = types.ModuleType("runner_reg_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_reg_unit"] = package
@@ -128,8 +95,6 @@ def _load(repo_root: Path, execute_calls: list, session: str):
     foundation.mirror = lambda op: None
     # The real foundation binds the real registry module
     # (foundation.repo_registry = _load.sync("repo_registry"));
-    # the stub binds the same module, loaded by path — a None
-    # here reads as an unreadable registry at the fire legs.
     foundation.repo_registry = load_module(
         "repo_registry_reg", REPO / "sync" / "repo_registry.py")
     sys.modules["runner_reg_unit.foundation"] = foundation
@@ -166,8 +131,6 @@ def _load(repo_root: Path, execute_calls: list, session: str):
         sys.modules[f"runner_reg_unit.{leaf}"] = stub
     # The real leaves re-load and re-register on every call:
     # records and venue_actuate bind the stub foundation at
-    # import, so a copy left in sys.modules by an earlier
-    # load would read and write an earlier test's repo.
     for leaf in ("records", "manifest_shape", "venue_actuate", "entry_dispatch", "claims"):
         load_module(f"runner_reg_unit.{leaf}", REPO / "sync" / "runner" / f"{leaf}.py", register=True)
     dispatch = load_module("runner_reg_unit.dispatch", REPO / "sync" / "runner" / "dispatch.py", register=True)
@@ -191,9 +154,7 @@ def _plant_job(repo_root: Path):
 def _plant_leases(var_dir: Path):
     """Two lease records on disk: the adopted session's,
     and the other lease's carrying the newest last_used_at
-    — the standing condition at the specimen's claim, where
-    the unnamed resolution's fallback points at the other
-    lease."""
+    """
     var_dir.mkdir(parents=True, exist_ok=True)
     for session, caller, used_at in (
         (ADOPTED, "panel", "2026-12-09T10:00:00+00:00"),
@@ -250,8 +211,6 @@ def test_envelope_claim_registers_on_the_adopted_session_not_the_recent_lease(tm
              "constituents": [{"name": JOB}], "budget": 100, "fraction": 0.5}
     # The composed per-job entry envelope_dispatch hands
     # launch_grouped: the manifest, its declaration index,
-    # and its division's env stamps (a sole constituent
-    # carries the envelope's whole share).
     jobs = [{"name": JOB, "index": 0, "script_name": "run.sh",
              "script": b"#!/bin/sh\n", "job": {}, "uploads": [],
              "stamps": {"workers": 1, "thread_share": 1, "pool_cap": 1}}]

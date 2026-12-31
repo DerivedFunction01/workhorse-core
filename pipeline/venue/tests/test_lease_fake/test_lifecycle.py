@@ -1,7 +1,7 @@
 """Lease lifecycle against the fake colab CLI (no login, no
 network): acquire/adopt/status, the reaper's hard deadline,
 manual release, extend, and window renewal — driven through
-the CLI as a subprocess."""
+"""
 
 import json
 import subprocess
@@ -93,8 +93,6 @@ def test_extend_cli_rejects_bad_hours(tmp_path):
 def test_reap_renews_window_lease_with_fresh_session(tmp_path):
     # The subject shape is the High-RAM one: renewal re-checks
     # the shape with no actor bypass (session shape gate), so a
-    # Standard window lease's renewal is refused by design — that
-    # refusal is covered in the gate tests below.
     env = dummy_home_env(lease_env(tmp_path), tmp_path)
     run_lease(env, "acquire", "--shape", "cpu-highram", "--hours", "2")
     rec_path = record_path(env)

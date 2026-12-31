@@ -1,19 +1,6 @@
 """Manifest v1 job-form preflight (manifest_shape's
 form contract): the verdict matrix over fabricated
 manifests.
-
-Pins: a complete manifest clears; a missing footprint,
-a footprint with no usable workers, a missing progress
-contract, and a manifest with no timeout each refuse
-with the defect named; the defaults that exist are
-injected at admission (a footprint's pool fields, a
-progress contract the job's own declarations already
-evidence) and an injected form then clears; a
-ratchet-listed legacy form stands exempt while its
-entry stands, and a non-listed form gets no exemption.
-Every job and script name in this file is fictional,
-except the ratchet's own in-repo wrapper name, which
-the list itself carries.
 """
 
 import sys

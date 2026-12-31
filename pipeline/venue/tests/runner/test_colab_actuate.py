@@ -149,7 +149,6 @@ def test_wedged_run_reaps_end_to_end(tmp_path):
     ]
     # Settled through mark_terminal: failed at the reap
     # exit code, the decision's evidence stamped as
-    # `reaped`.
     assert len(marks) == 1
     state, fields = marks[0]
     assert state == "failed"
@@ -178,10 +177,6 @@ def test_standing_exit_stamp_settles_by_the_stamp(tmp_path):
 def test_timeout_settle_carries_the_reaper_verdict(tmp_path):
     # Stall-cure step 5: a timeout reap with no standing
     # exit stamp settles failed with the reaper's own
-    # verdict — TIMEOUT_KILLED — and the run's last
-    # progress counter attached from its record; a wedged
-    # reap on the same reader state keeps the standing
-    # form (no verdict field is invented for it).
     ca = load_colab_actuate(tmp_path)
     decision = {
         "run_id": RUN_ID,
@@ -213,8 +208,6 @@ def test_timeout_settle_carries_the_reaper_verdict(tmp_path):
     assert state == "failed" and "verdict" not in fields
     # A standing stamp still settles by the stamp, even
     # on a timeout decision — the payload's own finish
-    # racing the reap is the payload's verdict, not the
-    # reaper's.
     state, fields = ca.settle_fields(
         {"job_pids": [], "exit_stamp": 0},
         decision,
@@ -243,12 +236,6 @@ def test_payload_survivors_hold_the_settle(tmp_path):
 def test_reader_naming_pids_holds_at_the_decision(tmp_path):
     # The corroboration cure moved this hold upstream: a
     # reader read naming pids under the run's directories
-    # is the fresh face reading the tree alive, so the
-    # wedged decision is withheld as reap-uncorroborated
-    # and no reap payload ever executes. (The settle-side
-    # hold on a pid-naming reader stands for the
-    # instance-lost leg, whose own read the pass takes in
-    # the loop — pinned in test_colab_wedged_cure.py.)
     ca = load_colab_actuate(tmp_path)
     _state_file(tmp_path)
     executed = []
@@ -279,8 +266,6 @@ def test_reader_naming_pids_holds_at_the_decision(tmp_path):
 def test_unread_reader_holds_at_the_decision(tmp_path):
     # An unread reader supplies no face, and no face
     # corroborates nothing: the wedged decision is
-    # withheld as reap-uncorroborated (face "unread") and
-    # nothing executes or settles.
     ca = load_colab_actuate(tmp_path)
     _state_file(tmp_path)
     executed = []
@@ -363,11 +348,6 @@ def test_execute_reap_timeout_is_an_unread_hold(tmp_path):
 def test_suspended_programme_run_reports_reap_suspended_and_never_executes(tmp_path):
     # The shared seam's suspension binds this leg too: a
     # wedged run of the suspended program is named
-    # reap-suspended in the pass's results, no payload
-    # executes, and nothing settles. The set is injected
-    # at the seam the pass reads (the standing declaration
-    # is the seat's live file, absent from the suite's
-    # tree by design).
     ca = load_colab_actuate(tmp_path)
     _state_file(tmp_path)
     record = _record()

@@ -2,94 +2,7 @@
 """The runner store prune (owner ruling: "Auto
 prune, don't wait for me to state it — else it becomes too
 late and I get locked out").
-
 The store's growth driver is transfer staging: every seeded
-launch uploads a ~109 MB snapshot bundle in 32 MB parts, and
-the parts (plus the bundles themselves) accumulate in var/
-long after their transfers complete. This prune reclaims,
-in order:
-
-  1. parts of COMPLETE transfers (var/*.part-*, var/chunks/*)
-     — residue the moment the transfer lands;
-  2. snapshot bundles at var/*.bundle (+ their manifests)
-     older than the bundle age floor — every launch rebuilds
-     its own from the source repo, which holds the truth;
-  3. parts of failed / stale-running transfers and
-     record-less parts past the resume window (24 h) — a
-     failed transfer's parts are resume state, kept a day;
-  4. results/<run-id>/ payload dirs of terminal runs;
-  5. gate scratch bundles/patches in the workspace's
-     tmp-gate directory;
-  6. payload archives inside adapters job dirs
-     (adapters/colab/jobs/*/*.tar.gz, *.bundle) past a
-     48 h floor — the job's definition (job.json, wrap.py)
-     is never a candidate, only the staged payload
-     archives beside it (by precedent);
-  7. launch-staging tree tarballs in named var/ subdirs
-     (var/*/*-tree*.tar.gz — the plain and suffixed forms,
-     e.g. lane01-tree-<hash>.tar.gz) and snapshot bundles in
-     the same staging subdirs (var/*/*.bundle), past the
-     same 48 h floor — formation staging a lane dropped
-     in the store's own namespace (a program's
-     gate-staging pattern); class 2's rationale (every launch rebuilds
-     its own from the source repo, which holds the truth)
-     applies to the bundles, and the top-level class's
-     shorter floor does not apply here, where formations
-     stage beside their tarballs;
-  8. job payload files of terminal jobs: the top-level
-     files of adapters/colab/jobs/<job>/ when every run
-     record stamped with that job is terminal (complete,
-     failed, orphaned) and the job's newest record
-     activity is past this class's evidence grace
-     (6 h — terminality is the protection, so the
-     archive classes' 48 h floor does not apply here).
-     Never
-     candidates even there: job.json, any *.json or
-     *.jsonl file, files git tracks, and protected
-     names. A job with no run records, a job with any
-     live record, and the job dirs the store's
-     untracked config names as excluded
-     (var/store-prune-excluded-dirs.json — shared
-     input stores for in-flight lanes) are never
-     entered. This class does not run at all when
-     that config is not provisioned, and the report
-     says so: without the operator's own exclusion
-     list the class cannot prove a payload dir is
-     not a shared store.
-
-Protected staging: a var/ subdir a live job declares as
-its gate staging is never a candidate, whatever the
-staged files' age — staging dropped for a gate not yet
-fired carries no run record, so age alone cannot tell
-it from dead staging. A job declares a staging dir in
-its own manifest (adapters/*/jobs/<job>/job.json)
-three ways: the "staging_dirs" field (a "var/<dir>"
-path or a bare "<dir>" name), an "uploads" entry under
-var/<dir>/ (the form existing manifests already use),
-and its own home var/<job-name>/ (the job's directory
-name or its manifest "name"). A job is live while it
-has no run records at all (declared, not yet fired)
-or its latest run record is not terminal; once the
-latest run is terminal the declaration lapses and
-the dir prunes under the ordinary class rules.
-Undeclared staging is unchanged.
-
-Never touched: run and transfer RECORDS (the runs
-database, results/xfers — metadata and verdicts are the
-evidence the programs cite), lease records, anything a non-terminal
-run or a fresh non-terminal transfer references, declared
-staging of a live job, anything younger than the class
-floors, and anything outside the classes above. The prune
-stops as soon as the free-space target is met. --dry-run
-reports the plan without deleting. Every execution appends
-its report to the size-rotated var/prune-log.jsonl.
-
-The argument surface parses through the unified argv
-contract (pipeline/platform/argv.py): --dry-run is a
-safety flag (a boolean given a value refuses), the
-numeric flags convert after the parse (a non-number is
-a usage refusal, exit 2), and an unknown or malformed
-token is a usage refusal, never a live prune.
 """
 
 from __future__ import annotations
@@ -114,7 +27,6 @@ _env_spec.loader.exec_module(env)
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form. The
 # VENUE_RUNNER_HOME override stays here: it re-roots the
-# whole store, mirror-side, by design.
 _paths_spec = _ilu.spec_from_file_location(
     "venue_paths", Path(__file__).resolve().parent.parent / "paths.py")
 _paths = _ilu.module_from_spec(_paths_spec)
@@ -157,40 +69,21 @@ SCRATCH_AGE_FLOOR_S = 3600
 # A completed run's outputs are at their hottest while its
 # collector assembles the verdict from them (a
 # prune pass swept an M1 gate's outputs mid-collection).
-# Terminal alone is not cold: a run's payload dir is a
-# candidate only once its last activity — collector
-# heartbeat first, the record's own stamps as fallback —
-# is older than this grace. The grace is a day, not two
-# hours: gate outputs are landing evidence, cited and
-# re-read across the working day that lands them —
-# the two-hour grace once swept a whole evening's
-# gate pulls (gates A–U, the wd-diag verdict log) during
-# the low-free window before their consumers re-read
-# them, invisibly, because the prune log named no paths.
 OUTPUT_GRACE_S = 24 * 3600
 
 # The terminal-job payload class's evidence grace: a
 # job's payload files are candidates once its newest
 # record activity is older than this. Terminality is
-# the protection — every record terminal means no run
-# of the job is in flight — so this class does not
-# ride the 48 h archive floor; the grace only leaves
-# room for a terminal run's last evidence to land in
-# its record before the job's payloads read as cold.
 TERMINAL_JOB_EVIDENCE_GRACE_S = 6 * 3600
 
 # Job dirs the terminal-job payload class never enters:
 # shared input stores for in-flight lanes, named by the
 # operator in the store's untracked config (the sealed
-# register's form: a name list in the var store, never
-# tracked). The live names are operational data; tracked
-# code carries none of them.
 EXCLUDED_DIRS_REL = ("var", "store-prune-excluded-dirs.json")
 
 # The prune log's rotation cap: past it the standing
 # file renames to a timestamped gzipped archive beside
 # it and the live path starts fresh, so the append-only
-# log stops growing monotonically.
 PRUNE_LOG_MAX_BYTES = 8 * 1024 * 1024
 
 
@@ -198,10 +91,7 @@ def _terminal_job_excluded_dirs() -> frozenset | None:
     """The excluded job dirs from the untracked config,
     or None when it is not provisioned (absent,
     unreadable, or not a JSON list of names). None is
-    the honest degradation: without the operator's
-    list the terminal-job payload class cannot prove
-    a payload dir is not a shared input store, so the
-    class does not run — never a baked-in fallback."""
+    """
     try:
         data = json.loads(REPO.joinpath(*EXCLUDED_DIRS_REL).read_text())
     except (OSError, json.JSONDecodeError):
@@ -272,9 +162,7 @@ def _record_snapshot() -> dict:
     """One pass over the record store, extracting every
     consumer's fields: the protected names and transfer
     records, the record stems, the per-job activity /
-    liveness / latest maps, and the terminal-cold set.
-    Run records enumerate from the store's database;
-    transfer records remain files under results/xfers."""
+    """
     protected: set = set()
     xfers: list = []
     stems: set = set()
@@ -332,7 +220,7 @@ def _dir_size(path: Path) -> int:
     """A directory's recursive size, walked with
     scandir. Selection calls this only for a class it
     actually reaches, so an unselected payload tree is
-    never walked."""
+    """
     total = 0
     try:
         entries = list(os.scandir(path))
@@ -359,8 +247,7 @@ def _tracked_job_paths(jobs_root: Path) -> set:
     """Absolute paths under the jobs root that git tracks
     — definitions (wrap scripts, manifests), never
     payloads. An unreadable or non-git store tracks
-    nothing the prune can prove, so it yields the empty
-    set rather than guessing."""
+    """
     try:
         rel = jobs_root.relative_to(REPO)
     except ValueError:
@@ -384,9 +271,7 @@ def _staging_dir(raw, min_parts: int) -> "Path | None":
     """One manifest staging reference -> the var/ subdir
     it names. References are store-relative ("var/<dir>"
     or a bare "<dir>"); the staging dir is the first
-    component under var/. Absolute paths, ".." parts,
-    and references too shallow for the caller's form
-    name nothing."""
+    """
     if not isinstance(raw, str):
         return None
     text = raw.strip()
@@ -404,18 +289,9 @@ def _staging_dir(raw, min_parts: int) -> "Path | None":
 
 def _protected_staging_dirs(latest_by_job: dict) -> set:
     """The var/ staging dirs declared by live jobs.
-
     Declaration is read from the jobs' own manifests
     under adapters/*/jobs/<job>/job.json — no registry.
-    A manifest's job keys are its directory name and its
-    "name" field (run records are stamped with either).
-    A job is live when no record is stamped with any of
-    its keys (declared staging, not yet fired) or when
-    the newest such record is not terminal; a job whose
-    latest run is terminal declares nothing. A live job
-    protects its home var/<job-name>/ for each key, the
-    dirs its "staging_dirs" field names, and the var/
-    subdir each of its "uploads" entries sits under."""
+    """
     protected_staging: set = set()
     adapters_root = REPO / "adapters"
     if not adapters_root.exists():
@@ -485,7 +361,6 @@ def plan(target_free_gb: float) -> tuple[list, dict]:
         # No record: the runner's own internal transfers
         # (seed uploads) write no xfer record — their parts
         # are re-staged from the source file by any later
-        # launch, so past the age floor they are pure residue.
         if age > BUNDLE_AGE_FLOOR_S:
             return (2, "unrecorded transfer staging past the age floor")
         return None
@@ -603,7 +478,6 @@ def plan(target_free_gb: float) -> tuple[list, dict]:
     # Selection walks classes in order; a class's
     # deferred directory sizes resolve only when the
     # walk reaches that class still short of the
-    # target, so a met target sizes nothing.
     candidates.sort(key=lambda c: c[0])
     free_now = shutil.disk_usage(REPO).free
     chosen, projected = [], free_now

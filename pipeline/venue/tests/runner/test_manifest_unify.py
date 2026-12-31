@@ -40,8 +40,7 @@ def load_shape():
 def load_claims(runs: Path):
     """claims.py over a stub foundation rooted at the real
     venue tree (the test_manifest_load harness form), so
-    load_manifest's normalization sees the real adapter
-    trees."""
+    """
     package = types.ModuleType("runner_unify_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_unify_unit"] = package
@@ -77,7 +76,6 @@ def test_colab_alias_timeout_normalizes_and_is_named(tmp_path):
     assert out["timeout_s"] == 3600
     # The alias key does not survive normalization: the
     # canonical dict carries the timeout once, under
-    # timeout_s, and consumers read timeout_s_of().
     assert "timeout" not in out
     assert any("'timeout'" in note and "deprecated alias" in note for note in out["manifest_notes"])
     assert out["venue"] == "colab"
@@ -150,10 +148,6 @@ def test_every_manifest_in_both_trees_loads_through_the_unified_loader(tmp_path)
             raw = json.loads(manifest_path.read_text())
             # A census load, not a dispatch: the load's
             # dispatch guards (tracked divergence, unsealed
-            # plaintext) are opted out by name, as the poll
-            # verb opts out — this loop pins the unified
-            # shape of every manifest, not its dispatch
-            # discipline.
             job = claims.load_manifest(manifest_path, check_tracked_state=False)
             seen[kind] += 1
             # Venue: stamped from the tree, or the
@@ -170,8 +164,6 @@ def test_every_manifest_in_both_trees_loads_through_the_unified_loader(tmp_path)
                 ), manifest_path
             # Entries resolve to the paths their
             # pre-unification bases named: venue-root for
-            # Colab's fields and local uploads, the
-            # manifest dir for a local script.
             if isinstance(raw.get("script"), str):
                 base = manifest_path.parent if kind == "local" else REPO
                 assert shape.manifest_entry_path(job, job["script"], venue_root=REPO) == (
@@ -184,9 +176,4 @@ def test_every_manifest_in_both_trees_loads_through_the_unified_loader(tmp_path)
                     ), manifest_path
     # Coverage floor, not an exact census: the trees now
     # also carry the lanes' untracked authoring population,
-    # so the world's headcount is not this test's pin. The
-    # pin is that both trees were walked and every manifest
-    # in them loaded into the canonical shape above; the
-    # floor is the standing tracked population the test was
-    # authored against (8 colab + 5 local).
     assert seen["colab"] >= 8 and seen["local"] >= 5, seen

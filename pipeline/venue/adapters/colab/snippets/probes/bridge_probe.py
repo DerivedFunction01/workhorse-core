@@ -2,25 +2,7 @@
 """Bridge probe: the in-VM half of a standing-as-bridge probe.
 Runs detached inside the standing lease session and
 tests the bridge topology end to end:
-
-  this side plants command files in a queue directory (file
-  channel) -> the watcher executes them — OS commands in the
-  standing lease itself, or relayed into a child session it minted
-  (in-VM CLI exec) -> every step appends a JSON line to
-  bridge.log, which this side downloads and reads.
-
-Command file (queue/<id>.json): {"id": ..., "target": "self" or a
-session name, "cmd": "shell string"}. Processed files are renamed
-to <id>.json.done. The watcher heartbeats into the same log,
-records dispatch latency (command start minus the file's mtime),
-and exits on the stop file or after --seconds.
-
-The beachhead venv and canonical token come from the broker probe
-(/content/broker-probe); the child mint reuses them. Nothing here
-prints the token or any sessions-file contents; the log carries
-command outputs (bounded tails) and timings only.
-
-Standard library only. Refuses to run off a Colab VM.
+this side plants command files in a queue directory (file
 """
 
 import argparse

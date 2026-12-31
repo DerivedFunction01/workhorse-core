@@ -1,22 +1,6 @@
 """The results-branch wiring's insteadOf seam (the
 env-build round-three refusal): the
 machine's global git config rewrites
-https://github.com/ to git@github.com: (the plant's
-insteadOf), so a registry https URL is an ssh remote
-for wiring purposes. These specimens pin that the
-fire leg's ls-remote, the collector's origin reads,
-and the retirement push each ride the pinned machine
-command for such a URL — overriding a stale ambient
-GIT_SSH_COMMAND pointing at the per-user ssh
-directory — rather than riding bare into strict
-host-key verification. The read itself still names
-the registry URL; git applies the rewrite.
-
-Split from test_results_branch along the file's seam:
-that file stands at the cap, and these specimens land
-here rather than grow it. The loader and the key-home
-and env helpers are test_results_branch's, shared by
-import (the suite's own cross-test form).
 """
 
 import types
@@ -37,8 +21,7 @@ HTTPS_URL = "https://github.com/example/results-repo.git"
 def _rewrite_fake(calls):
     """A subprocess fake for the insteadOf specimens:
     the config read answers the machine's https-to-ssh
-    rewrite, every other git call answers the standing
-    branch head."""
+    """
 
     class _Config:
         stdout = "url.git@github.com:.insteadof https://github.com/\n"
@@ -62,12 +45,7 @@ def _rewrite_fake(calls):
 def test_fire_heads_leg_rewrites_https_url_to_ssh_wiring(tmp_path):
     """The insteadOf specimen (the env-build round-three
     refusal): a registry https URL the machine rewrites
-    to ssh is an ssh remote for wiring purposes. The
-    heads leg's ls-remote rides the pinned command —
-    overriding a stale ambient GIT_SSH_COMMAND pointing
-    at the per-user ssh directory — never bare into
-    strict host-key verification. The read itself still
-    names the registry URL; git applies the rewrite."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     home = _key_home(tmp_path)
@@ -100,9 +78,7 @@ def test_fire_heads_leg_rewrites_https_url_to_ssh_wiring(tmp_path):
 def test_settle_env_rewrites_https_url_to_ssh_wiring(tmp_path):
     """The settle leg's insteadOf specimen: the same
     https-to-ssh rewrite binds the collector's origin
-    reads — a registry https URL builds the pinned
-    environment, overriding a stale ambient
-    GIT_SSH_COMMAND, rather than riding bare."""
+    """
     mods = load_pkg(tmp_path)
     verify = mods["results_verify"]
     home = _key_home(tmp_path)
@@ -132,8 +108,7 @@ def test_settle_env_rewrites_https_url_to_ssh_wiring(tmp_path):
 def test_retirement_env_rewrites_https_url_to_ssh_wiring(tmp_path):
     """The retirement leg's insteadOf specimen: a
     registry https URL builds the pinned environment
-    for the deletion push, same rewrite, same
-    override of a stale ambient command."""
+    """
     mods = load_pkg(tmp_path)
     lifecycle = mods["results_lifecycle"]
     home = _key_home(tmp_path)

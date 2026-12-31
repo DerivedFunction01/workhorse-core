@@ -105,9 +105,7 @@ class _Reading:
 class _FakeAdapter:
     """The local adapter's two seams the reconcile reads,
     both scripted: confirm_launch (the footprint verdict)
-    and read_run (the container reading). Confirm calls
-    are counted, so a test can pin that a non-"starting"
-    record never enters the branch."""
+    """
 
     def __init__(self, verdict, reading, root_pid=None):
         self._verdict = verdict
@@ -175,13 +173,7 @@ def _starting_rec(run_id: str, started_at: str, **over) -> dict:
 def test_absent_stale_starting_settles_despite_fresh_attendance(tmp_path):
     """The specimen's shape: started long past the
     stale-starting bound, the footprint pass reads a
-    readable absence, and BOTH attendance stamps stand
-    fresh (the reconcile has been attending it all
-    along — last_evidence_at and collector_at at the
-    wall clock's now, and the record file itself just
-    planted). The settle must fire on the launcher-side
-    clock alone: failed, launch_lost, the resume error
-    in the census branch's form."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261124T100000Z"
@@ -205,11 +197,7 @@ def test_absent_stale_starting_settles_despite_fresh_attendance(tmp_path):
 def test_footprint_rescues_starting_to_running(tmp_path):
     """The launch did land — the dispatch died after
     starting the payload but before its own save read
-    the pid back. The footprint verdict rescues the
-    record even at stale age: the pid is adopted, the
-    state moves to "running" with the launch confirmed,
-    and the same pass's reading handling then governs
-    it (here: a running reading freshens its evidence)."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261124T100000Z"
@@ -228,10 +216,7 @@ def test_footprint_rescues_starting_to_running(tmp_path):
 def test_absent_young_starting_untouched(tmp_path):
     """A launch still landing: the footprint pass reads
     absence (no marker yet) but the record is inside
-    the stale-starting bound, so the branch settles
-    nothing — the record stands at "starting" and the
-    ordinary evidence handling freshens it, exactly as
-    before the cure."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261124T100000Z"
@@ -250,9 +235,7 @@ def test_absent_young_starting_untouched(tmp_path):
 def test_unknown_verdict_and_missing_adapter_leave_starting_untouched(tmp_path):
     """An unreadable footprint pass is never a verdict,
     and neither is an unavailable adapter: at stale age
-    both leave the record exactly as the pre-cure
-    reconcile did — standing at "starting", its
-    evidence freshened by the container read."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     rid_unknown = "job-local-unknown-20261124T100000Z"
     rid_noadapter = "job-local-noadapter-20261124T100000Z"
@@ -277,11 +260,7 @@ def test_unknown_verdict_and_missing_adapter_leave_starting_untouched(tmp_path):
 def test_non_starting_record_never_enters_the_branch(tmp_path):
     """The starting branch is for "starting" records only:
     a launched record — running, with its launch confirmed
-    (the stamp that also gates it out of the stale-running
-    rescue, the running state's own branch) — takes the
-    ordinary reading handling without the footprint pass
-    ever running: its confirm seam is never called, however
-    stale it is and whatever the verdict would have been."""
+    """
     runs, var = tmp_path / "runs", tmp_path / "var"
     sweep = load_sweep(runs, var, {})
     rid = "job-local-20261124T100000Z"

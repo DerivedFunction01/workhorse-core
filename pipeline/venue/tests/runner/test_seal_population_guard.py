@@ -187,9 +187,7 @@ def test_sealed_local_job_loads(served):
 def test_registered_job_plaintext_is_the_seal_machinerys_refusal(served):
     """A plaintext reappearing beside a sealed job's
     manifest refuses at the dispatch's open
-    (local_seal.open_for_dispatch), not at this load:
-    the register's jurisdiction boundary, pinned so the
-    load guard never double-refuses the sealed form."""
+    """
     repo, claims = served
     job_dir = write_job(
         repo, "local", "sealedjob",
@@ -252,8 +250,7 @@ def test_colab_tracked_readable_script_loads(served):
 def test_opt_out_load_reads_a_plaintext_job(served):
     """The poll verb's form: a non-executing load opts
     out of the load's dispatch-state guards by the one
-    name, so a run launched from a plaintext job still
-    collects."""
+    """
     repo, claims = served
     job_dir = write_job(
         repo, "local", "fresh",
@@ -265,8 +262,7 @@ def test_opt_out_load_reads_a_plaintext_job(served):
 def test_data_only_job_loads_unsealed(served):
     """Nothing the manifest ships is a script standing
     in the directory — its declared uploads are data,
-    and its extensionless declared file carries no
-    shebang — so no seal verdict fires."""
+    """
     repo, claims = served
     job_dir = write_job(
         repo, "local", "datajob",
@@ -279,8 +275,7 @@ def test_data_only_job_loads_unsealed(served):
 def test_manifest_outside_the_served_tree_loads(tmp_path):
     """The population is the served tree's: a claims
     instance serving one root verdicts nothing about a
-    manifest standing in another tree (the harness form
-    every scratch-tree load in the suite takes)."""
+    """
     served_repo = init_repo(tmp_path / "served")
     claims = load_claims(served_repo, tmp_path / "runs")
     other = init_repo(tmp_path / "other")

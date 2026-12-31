@@ -3,16 +3,6 @@
 --reclaim-content and plant-git-identity never pay the
 launch path's costs and dispatch here; everything else
 is a launch and hands off to dispatch.launch, whose
-window is execute.execute.
-
-The router's own surface parses through the unified argv
-contract (pipeline/platform/argv.py): an invocation
-carrying a router verb validates in full against the
-declaration below — an unrecognised token is a usage
-refusal (exit 2), never a fall-through to a full launch,
-and two verb forms in one invocation refuse rather than
-one silently winning. An invocation with no router verb
-is a launch and reaches dispatch.launch untouched.
 """
 
 import importlib.util
@@ -39,7 +29,6 @@ _env_spec.loader.exec_module(env)
 # The unified argv contract home, loaded by location under
 # a private name (the stdlib owns the bare name `platform`),
 # through the venue paths spine — the form foundation.py
-# loads the same spine by.
 _paths_spec = importlib.util.spec_from_file_location(
     "venue_paths", Path(__file__).parent.parent.parent / "paths.py")
 _paths = importlib.util.module_from_spec(_paths_spec)
@@ -107,9 +96,7 @@ def _shard_seams() -> dict:
     """The seams the shard-set dispatch consumes on this
     (fragile) twin: the Colab jobs dir, the manifest
     loader, the record machinery, this entry's own path
-    for the per-shard solo fires, and the venue kind this
-    twin serves — the leaf prices the form by its
-    fragility class and refuses persistent-class work."""
+    """
     return {
         "fail": _shard_fail,
         "jobs_dir": JOBS,
@@ -144,7 +131,6 @@ def main() -> int:
     # Verbs that never launch dispatch first: --sweep reconciles
     # records, --poll reconciles one launched run, --wait reads
     # the local record only. None of them may pay the launch
-    # path's costs (mirror restore, catalog, acquire).
     core_args = list(args)
     for i, token in enumerate(args):
         if token == "--":
@@ -215,7 +201,6 @@ def main() -> int:
         # The governed mid-session /content reclamation
         # leg (content_reclaim): the session is the flag's
         # value, --dry-run its report-only face. No launch,
-        # no acquire — the leg works a standing session.
         return reclaim_content(
             flags["reclaim-content"], dry_run="dry-run" in present)
     if "poll" in present:

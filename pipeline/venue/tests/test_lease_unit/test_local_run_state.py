@@ -1,18 +1,6 @@
 """Lease unit tests: the local container run-state reader
 (launch-path plan, Step 2).
-
 read_run_state is the tri-state truth every local finalize
-path reads: "exit" (exit file present — code, output tail,
-and the completion time from the exit file's own mtime),
-"running" (run dir present, no exit file yet), "dead"
-(run dir present, no exit file, and root.pid naming a
-process that is not alive — the wrapper is gone without
-writing the exit file, so the run cannot progress),
-"absent" (no run dir), and "unknown" for everything that
-is not a reading — no target, a path-unsafe run id, a
-failed or garbled SSH read. A lost read is never a
-verdict, so every failure face lands on "unknown", and
-the reader is a pure read: it never starts a transport.
 """
 
 import subprocess
@@ -81,8 +69,6 @@ def test_dead_reading_carries_the_root_pid(repo, monkeypatch):
     assert reading == {"reading": "dead", "root_pid": 491770}
     # The one read asks the container for the pid's
     # liveness itself (root.pid + kill -0 in the remote
-    # form) — the verdict is the container's, not a
-    # second channel's.
     remote = calls[0][-1]
     assert "root.pid" in remote and "kill -0" in remote
 
@@ -119,8 +105,7 @@ def test_no_target_resolves_unknown(repo, monkeypatch):
 def _plant_two_target_config(repo):
     """Overwrite the fixture config: two local targets keyed
     machine-a / machine-b, and the shape "local" bound to
-    machine-a. No target is keyed "local" — that id is the
-    retired pre-split form a record from that era carries."""
+    """
     import json
 
     cfg = {
@@ -141,15 +126,7 @@ def _plant_two_target_config(repo):
 def test_retired_carried_target_falls_through_to_shape_binding(repo, monkeypatch):
     """The retired-target specimen (catalog-group-gate-
     local-20261125T131329Z, carried target "local"
-    against a config keyed by machine): the reader resolves
-    the record's shape binding and reads THAT machine, so
-    the record can settle — before the cure run_target
-    returned the carried resolution (None) unconditionally
-    and every read landed "unknown", a lost read that is
-    never a verdict, so the record could never settle.
-    Composed with the sweep's absent-past-bound orphan pin
-    (test_local_record_truth), the "absent" reading below
-    is the settle."""
+    """
     lv = lease.local_venue
     _plant_two_target_config(repo)
     calls = _script_run(monkeypatch, lv, _Done(b"KIND=absent\n"))
@@ -165,7 +142,7 @@ def test_retired_carried_target_falls_through_to_shape_binding(repo, monkeypatch
 def test_retired_carried_target_falls_through_to_sole_target(repo, monkeypatch):
     """The second fall-through leg: the carried id is retired
     AND the record's shape no longer resolves — the venue's
-    only target serves the read."""
+    """
     import json
 
     lv = lease.local_venue
@@ -182,7 +159,7 @@ def test_retired_carried_target_falls_through_to_sole_target(repo, monkeypatch):
 def test_resolving_carried_target_still_wins(repo, monkeypatch):
     """The fall-through never re-routes a record whose
     carried id still resolves: machine-b's record reads
-    machine-b although its shape binds machine-a."""
+    """
     lv = lease.local_venue
     _plant_two_target_config(repo)
     calls = _script_run(monkeypatch, lv, _Done(b"KIND=running\n"))

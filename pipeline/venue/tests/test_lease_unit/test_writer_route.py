@@ -1,19 +1,6 @@
 """The writer seam's service route (the cure).
-
 The defect class: the seam executed the platform writer
 in the caller's own process, so the write-denial flap —
-which denies short-lived processes in waves — killed
-callers at their first write (the lease reaper's exit-120
-deaths). The cure pinned here: where the platform tree
-exists, foundation.staged_write performs through the
-platform /ops client under the venue machinery caller,
-and a service failure raises the seam's WriterError with
-the target byte-identical — there is no local fallback.
-
-These pins double the client binding (the suite's
-loopback service double in tests/conftest.py covers the
-end-to-end route); the in-process writer is rigged to
-explode, so any local write attempt fails the pin.
 """
 
 import importlib
@@ -28,7 +15,7 @@ foundation = importlib.import_module("lease.core.foundation")
 class _ClientError(Exception):
     """The double's own WriterError stand-in: a distinct
     class from the seam's, as the client's loaded writer
-    module is a distinct instance in production."""
+    """
 
     def __init__(self, name, detail=""):
         super().__init__(detail or name)

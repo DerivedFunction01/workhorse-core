@@ -1,11 +1,7 @@
 """The attach verbs against a pre-composition claim: a
 daemonize parent's pre-claim stands in the store with no
 target, no container, nothing venue-side — the claim is
-the whole run. Poll serves the claim's face from the
-record, wait rides the claim until the birth composes,
-and stop settles the claim in place (its claimant
-terminated) instead of every verb refusing for want of
-a venue target."""
+"""
 
 import importlib.util
 import json

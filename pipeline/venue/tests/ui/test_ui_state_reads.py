@@ -1,20 +1,6 @@
 """The lease panel's heavy-usage hardening (the venue
 split): state reads serve stale-while-recompute so
 a blocked core call never blocks a warm read; the cold
-read computes once, single-flighted, off the request
-path — the reader's wait is bounded by
-STATE_READ_TIMEOUT_S while the build itself runs under
-STATE_COMPUTE_TIMEOUT_S and lands even when slower
-than the wait (the wedge cure: a build killed at its
-own bound on every read could never warm a key); lease
-actions keep the action bound (CORE_TIMEOUT_S); and
-the venue listener admits no more than the named
-handler-thread bound under parallel load.
-
-In-process shape (test_ui_stackdump.py's pattern): the
-panel module loads by location, run_core is monkeypatched
-at the module seam, and routes dispatch through the real
-mount — no subprocess, no real lease state.
 """
 
 import http.client
@@ -55,15 +41,12 @@ def wait_for(predicate, timeout_s: float = 8.0) -> bool:
 def _panel(tmp_path, monkeypatch, refresh_after_s=None):
     """A fresh mount over a tmp var dir, watchdog off,
     state cache unbuilt (the mount builds it against the
-    monkeypatched run_core)."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path / "var"))
     monkeypatch.setenv("VENUE_LEASE_UI_STACKDUMP", "0")
     if refresh_after_s is not None:
         # The cadence's owning module is state_surface:
         # build_state_reads reads its global at build time.
-        # server's same-named alias is an import-time snapshot
-        # and patching it changes nothing (the
-        # extraction seam defect).
         monkeypatch.setattr(
             server.state_surface, "STATE_REFRESH_AFTER_S",
             refresh_after_s)
@@ -107,8 +90,6 @@ def test_state_read_serves_last_build_while_refresh_blocked(
 
     # The next read kicks a background refresh that parks
     # inside the core call; warm reads keep serving the
-    # last good build, immediately, and no second refresh
-    # piles up behind the parked one.
     mode["blocked"] = True
     started = time.monotonic()
     status, body = _get(mount, "/api/state")
@@ -162,9 +143,7 @@ def test_cold_state_reads_compute_once_single_flighted(
 def test_cold_build_slower_than_the_wait_still_lands():
     """The wedge, pinned shut: a cold compute that takes
     longer than the reader's wait is NOT killed at the
-    wait — the first read answers the failure form, the
-    build runs on, lands, and the next read serves it,
-    with exactly one compute throughout."""
+    """
     state_reads = server.state_reads
     calls = []
 
@@ -199,11 +178,6 @@ def test_read_timeout_scoped_to_state_not_actions(
 
     # The bound a caller actually gets: action routes call
     # run_core without a timeout and ride its default, so
-    # the fake resolves the effective timeout from the real
-    # function's default (captured before the patch) rather
-    # than recording the raw kwarg — and the default itself
-    # is pinned to CORE_TIMEOUT_S below, so the effective
-    # action bound cannot drift silently.
     real_default = inspect.signature(
         server.run_core).parameters["timeout"].default
 
@@ -220,8 +194,6 @@ def test_read_timeout_scoped_to_state_not_actions(
     assert real_default == server.CORE_TIMEOUT_S
     # The split bounds (the wedge cure): the state
     # build runs under the compute bound, far above the
-    # reader's wait, and the cache's cold wait is the
-    # read bound itself.
     assert server.STATE_COMPUTE_TIMEOUT_S \
         > server.STATE_READ_TIMEOUT_S
     assert server.STATE_READS._cold_wait_s \
@@ -237,11 +209,6 @@ def test_read_timeout_scoped_to_state_not_actions(
     action_timeouts = [t for args, t in seen if args[0] == "ungrant"]
     # The route's state read (through the cache's compute)
     # carries the compute bound — a slow build must be
-    # allowed to land — while the watchdog's direct probe
-    # keeps the read bound (it measures responsiveness,
-    # not completion). The action's effective bound is
-    # the action bound (the run_core default, pinned
-    # above).
     assert state_timeouts == [server.STATE_COMPUTE_TIMEOUT_S,
                               server.STATE_READ_TIMEOUT_S]
     assert action_timeouts == [server.CORE_TIMEOUT_S]

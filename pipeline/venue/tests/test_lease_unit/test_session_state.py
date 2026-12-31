@@ -9,8 +9,7 @@ from unit_harness import cp, gate_permissive, lease, repo  # noqa: F401
 def test_session_state_auth_prompt_is_unknown_not_absent(tmp_path, monkeypatch):
     """With the credential dead, the CLI printed its
     interactive login prompt where a session list was expected. The
-    prompt is not a list: the state is unknown, never absent — absent
-    is the one reading that deletes records."""
+    """
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path / "var"))
     prompt = lambda *a, **k: cp("Enter the authorization code:")  # noqa: E731
     assert lease.session_state(prompt, "standard") == "unknown"

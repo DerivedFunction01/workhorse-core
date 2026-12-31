@@ -1,23 +1,6 @@
 """Local forwarder transport revival (tunnel transport cure).
-
 The defect class: the runtime proxy's credentials are issued
 per shell and die at unpredictable times, so a forwarder can
-hold only dead credentials while its process and port stay
-up — the old port-shaped ensure read that as healthy forever,
-and dispatches reset at the SSH handshake. The specimens pin
-the cure's bounds against fakes: the pin restocks from the
-caller's own credential under the stocking rule (an empty
-value never lands, a CONNECT-refused 407 value never lands,
-an established value lands, and an inconclusive verification
-lands because an unreachable proxy is not proof of death),
-and ensure treats port-up/banner-down as a revival
-judgment, not a verdict: refresh first, then the
-serialized, state-licensed judgment in transport_revival
-— a kill only when the forwarder's own state record shows
-failure sustained across the window on every source, and
-never from one caller's banner reads — while a target
-without forwarder fields keeps the plain port-shaped
-behaviour the older specimens pin.
 """
 
 import os
@@ -90,11 +73,7 @@ def test_refresh_never_overwrites_with_a_refused_candidate(repo, tmp_path, monke
 def test_refresh_inconclusive_never_displaces_a_credentialed_pin(repo, tmp_path, monkeypatch):
     """An inconclusive verification is not proof of
     death — of either credential. Displacement of a
-    credentialed pin requires an established verdict:
-    an unproven candidate cannot unseat a credential
-    that may still be live once the route answers
-    (the outage form, where every verdict
-    reads inconclusive while the leg is down)."""
+    """
     lv = lease.local_venue
     pin = tmp_path / "pin.env"
     pin.write_text(f"HTTPS_PROXY={STALE}\n")
@@ -106,8 +85,7 @@ def test_refresh_inconclusive_never_displaces_a_credentialed_pin(repo, tmp_path,
 def test_refresh_peer_established_stocks_when_the_target_route_is_closed(repo, tmp_path, monkeypatch):
     """An inconclusive verdict on the target's own route
     prices the route, not the credential: established on
-    a peer destination proves the credential and stocks,
-    so a rotated pin heals while one leg is closed."""
+    """
     lv = lease.local_venue
     pin = tmp_path / "pin.env"
     pin.write_text(f"HTTPS_PROXY={STALE}\n")
@@ -122,7 +100,7 @@ def test_refresh_peer_established_stocks_when_the_target_route_is_closed(repo, t
 def test_refresh_peer_refused_refuses_when_the_target_route_is_closed(repo, tmp_path, monkeypatch):
     """A 407 on any peer is the definite death: the
     candidate never stocks, whatever the target's own
-    closed route could not say."""
+    """
     lv = lease.local_venue
     pin = tmp_path / "pin.env"
     pin.write_text(f"HTTPS_PROXY={STALE}\n")
@@ -137,7 +115,7 @@ def test_refresh_peer_refused_refuses_when_the_target_route_is_closed(repo, tmp_
 def test_refresh_all_peers_inconclusive_keeps_the_standing_rule(repo, tmp_path, monkeypatch):
     """Peers that cannot judge either way change nothing:
     an unproven candidate still cannot displace a
-    credentialed pin."""
+    """
     lv = lease.local_venue
     pin = tmp_path / "pin.env"
     pin.write_text(f"HTTPS_PROXY={STALE}\n")
@@ -151,8 +129,7 @@ def test_refresh_all_peers_inconclusive_keeps_the_standing_rule(repo, tmp_path, 
 def test_refresh_inconclusive_stocks_over_a_credentialless_pin(repo, tmp_path, monkeypatch):
     """The poisoned pin's recovery path: where the
     standing pin carries no credential, an inconclusive
-    credentialed candidate still stocks — nothing
-    credentialed stands to lose."""
+    """
     lv = lease.local_venue
     pin = tmp_path / "pin.env"
     pin.write_text("HTTPS_PROXY=http://proxy.invalid:3130\n")
@@ -164,10 +141,7 @@ def test_refresh_inconclusive_stocks_over_a_credentialless_pin(repo, tmp_path, m
 def test_refresh_refuses_a_credentialless_candidate_outright(repo, tmp_path, monkeypatch):
     """A candidate with no userinfo is not a credential:
     refused before any verdict is consulted, and the
-    credentialed pin's bytes stand untouched — the
-    specimen, where a credential-less shell's
-    refresh stocked a 43-byte bare proxy URL over a
-    credentialed pin mid-outage."""
+    """
     lv = lease.local_venue
     pin = tmp_path / "pin.env"
     pin.write_text(f"HTTPS_PROXY={STALE}\n")
@@ -183,8 +157,7 @@ def test_refresh_refuses_a_credentialless_candidate_outright(repo, tmp_path, mon
 def test_refresh_transforms_a_tailnet_candidate_to_the_route_port(repo, tmp_path, monkeypatch):
     """A tailnet target offered the caller's verbatim
     general-egress value stocks the tailnet route port: the
-    credential is the caller's, the port is the route's, and
-    the verdict judges the transformed value."""
+    """
     lv = lease.local_venue
     pin = tmp_path / "pin.env"
     pin.write_text(f"HTTPS_PROXY={STALE}\n")
@@ -360,8 +333,7 @@ def test_ensure_revives_a_stale_forwarder(repo, tmp_path, monkeypatch):
 def test_ensure_storm_over_a_slow_tunnel_kills_nothing(repo, tmp_path, monkeypatch):
     """The revival-storm specimen: the state record shows a
     recent established outcome (the tunnel is slow, not
-    dead), every caller's banner read fails — and no
-    caller kills or relaunches anything."""
+    """
     lv = lease.local_venue
     pin = tmp_path / "pin.env"
     target = _fwd_target(pin)
@@ -392,8 +364,7 @@ def test_ensure_storm_over_a_slow_tunnel_kills_nothing(repo, tmp_path, monkeypat
 def test_ensure_young_failure_window_heals_without_relaunch(repo, tmp_path, monkeypatch):
     """Every source failing but the failure younger than
     the revival window: the restock this ensure just made
-    gets its window to take effect — no kill, no relaunch,
-    the verdict is the banner as it stands."""
+    """
     lv = lease.local_venue
     pin = tmp_path / "pin.env"
     target = _fwd_target(pin)
@@ -421,8 +392,7 @@ def test_ensure_young_failure_window_heals_without_relaunch(repo, tmp_path, monk
 def test_ensure_dead_across_the_window_revives_exactly_once(repo, tmp_path, monkeypatch):
     """Dead on every source across the whole window, under
     concurrent callers: exactly one kill and one relaunch,
-    serialized by the revival lock — the waiters take the
-    healed outcome."""
+    """
     lv = lease.local_venue
     pin = tmp_path / "pin.env"
     target = _fwd_target(pin)
@@ -473,7 +443,7 @@ def test_ensure_leaves_a_healthy_forwarder_alone(repo, tmp_path, monkeypatch):
 def test_ssh_args_bounds_split_by_what_the_read_carries():
     """The shared argv's default connect bound stays the
     short one; a verdict read names the wide bound and the
-    argv carries exactly it."""
+    """
     lv = lease.local_venue
     target = {"port": 2222, "identity_file": "/k",
               "user": "agent", "host": "127.0.0.1"}
@@ -489,8 +459,7 @@ def test_ssh_args_bounds_split_by_what_the_read_carries():
 def test_ssh_probe_rides_the_verdict_bound(monkeypatch):
     """The probe's False is believed as the venue's state,
     so the probe itself rides the verdict bound with a
-    total budget past it — never the short bound that
-    reads a slow banner as a dead venue."""
+    """
     lv = lease.local_venue
     seen = {}
 
@@ -522,9 +491,7 @@ def _route_pricing():
 def test_refresh_public_control_established_stocks_when_the_tailnet_leg_is_closed(repo, tmp_path, monkeypatch):
     """Every tailnet verdict inconclusive — the leg itself
     down, peers included — the public control judges the
-    credential on the general route: established there
-    proves the credential and stocks it, so a pin rotated
-    mid-outage heals before the leg returns."""
+    """
     lv = lease.local_venue
     rp = _route_pricing()
     pin = tmp_path / "pin.env"
@@ -561,7 +528,7 @@ def test_refresh_public_control_refused_refuses(repo, tmp_path, monkeypatch):
 def test_refresh_public_control_inconclusive_keeps_the_standing_rule(repo, tmp_path, monkeypatch):
     """A public control that cannot judge changes nothing:
     an unproven candidate still cannot displace a
-    credentialed pin."""
+    """
     lv = lease.local_venue
     pin = tmp_path / "pin.env"
     pin.write_text(f"HTTPS_PROXY={STALE}\n")
@@ -625,8 +592,7 @@ STALE_TAILNET = "http://old:old@proxy.invalid:3130"
 def test_public_control_prices_the_general_port_for_a_tailnet_form_candidate(repo, monkeypatch):
     """The pin stores only the tailnet-rewritten form; a
     caller holding just that form (the scheduler's shells
-    carry no offered value) still prices the credential:
-    the tailnet form is re-priced on the general port."""
+    """
     lv = lease.local_venue
     rp = _route_pricing()
 
@@ -654,10 +620,6 @@ def test_public_control_a_general_route_refusal_is_the_definite_death(repo, monk
 
 # --- the funnel leg ---------------------------------------------------
 # The second route's pricing: the endpoint comes from the
-# target's funnel pin (instance state), the credentials
-# are priced in their general form, and the verdicts are
-# the leg's own — an unconfigured target is a
-# configuration fact, never a fault.
 
 
 def _funnel_target(tmp_path, pin, funnel_text="FUNNEL_HOST=funnel.invalid\nFUNNEL_PORT=10000\n"):
@@ -710,9 +672,7 @@ def test_funnel_verdict_established_prices_the_offered_credential(repo, tmp_path
 def test_funnel_verdict_prices_the_pin_in_its_general_form(repo, tmp_path, monkeypatch):
     """The pin stores the tailnet-rewritten form (port
     3130), which silently closes public destinations: a
-    caller with no offered credential (the scheduler's
-    shells) still prices the funnel leg, on the general
-    port's rewrite of the pin's value."""
+    """
     rp = _route_pricing()
     pin = tmp_path / "pin.env"
     pin.write_text(f"HTTPS_PROXY={STALE_TAILNET}\n")

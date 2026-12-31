@@ -3,36 +3,6 @@
 collection hold (collection_pending non-empty) is
 non-terminal by design while a live poller retries the
 pull — the foreground poller bounds its own hold and
-closes with the failure named. A record whose poller
-died mid-hold has no such driver: the hold's retry
-depends on a poll arriving, the standing collector owes
-only detached records, and the never-evidenced pass
-cannot see an evidenced record — so the record stands
-polling forever over a finished payload (specimen: a
-battery run whose misplaced pull mismatched a stale
-probe, five of six outputs collected, the successor run
-completed and landed around it, and the record's face
-still frozen at polling a sweep later).
-
-The settle is decidable from the record's own stamps:
-the hold has stood past the foreground hold bound
-(VENUE_RUN_COLLECTION_HOLD_S, default 900) AND no
-collector has touched the record inside that bound —
-a live hold retries on its poll cadence and stamps its
-collector each pass, so a fresh collector stamp is the
-live hold's own alibi. Each candidate (stalest hold
-first, capped per pass) is driven through one poll with
-the hold declined: the poll re-reads the session and
-retries the pull on fresh probes — a residue settled
-since the stale probe collects at its settled size and
-the record closes clean — and only a residue that still
-cannot collect closes with the collection failure named
-on the record, apart from the payload's outcome. Local
-records are out of this pass: their reconcile is the
-local leg's own every-read path. The pass rides the
-standing collector's reap cycle (sweep.collect_stale_
-detached) and is per-record non-raising, like every
-settle on that heartbeat.
 """
 
 import contextlib

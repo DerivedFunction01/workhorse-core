@@ -8,11 +8,6 @@ from unit_harness import gate_permissive, lease, repo  # noqa: F401
 
 # --- Caller creation authority (caller-attribution plan, Step 3) -----
 # The refusal matrix over enforce_session_admission: past the shape
-# check, an agent-class actor's fresh creation is refused on any
-# shape; the panel's two halves, a bypass claim, the infra
-# exemption, the duty marker, a non-creation consult, and a
-# disabled gate each admit. The gate policy is pinned per test;
-# the journal lands in the scratched var dir.
 
 HIGH_RAM = {"high_mem": True}
 STANDARD = {"high_mem": False}

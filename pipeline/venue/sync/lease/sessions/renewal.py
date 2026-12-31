@@ -9,8 +9,6 @@ from . import sessions, keepalive
 # Renewal: a window may outlive several sessions. The renewal
 # kit's install rides the same stall-prone file channel as the
 # keepalive, so its timeouts are bounded the same way and a failed
-# install is a result, never an exception. Mechanics:
-# docs/lease-workflow.md.
 SESSION_CAP_HOURS = 12.0
 RENEWAL_MARGIN = timedelta(minutes=30)
 KIT_UPLOAD_TIMEOUT_S = 30
@@ -23,8 +21,7 @@ def _shape_spec_for(repo: Path, shape_id: str | None, rec: dict | None = None) -
     """A shape's descriptor fields ({gpu, tpu, high_mem}): the
     catalog entry when the catalog knows the shape, else the
     descriptor the lease record itself carries (stamped at
-    creation/translation, so a lease's own shape survives a cold
-    catalog cache), else plain CPU."""
+    """
     entry = catalog.catalog_shapes(repo).get(shape_id) if shape_id else None
     if entry is not None:
         return {"gpu": entry.get("gpu"), "tpu": entry.get("tpu"), "high_mem": bool(entry.get("high_mem"))}
@@ -38,18 +35,7 @@ def install_renewal_kit(colab, repo: Path, rec: dict, now_dt: datetime | None = 
     """Install the renewal kit in a renew-flagged lease's session
     (driver 1 of the lease-extension plan): snippets/lease/renewal.py plus
     its guard, the window config, and the account token — staged under
-    /content/renewal-kit and placed by the snippet's own --setup step,
-    which builds the CLI venv in-VM and moves the token to its
-    canonical path at mode 600. Token contents are never printed,
-    logged, or written anywhere but the two canonical locations (the
-    exposure is the plan's stated design property).
-
-    Bounded and non-raising like the keepalive launch it rides beside:
-    a stalled or failed step returns {"kit": "install-failed", ...} —
-    the lease stands, and the reaper's driver 2 covers a kit that
-    never comes up. {"kit": "installed"} means the files were
-    delivered and the setup launch was accepted; the snippet's own
-    ready marker in-VM is the deeper proof."""
+    """
     session = rec["session"]
     token_src = Path.home() / ".config" / "colab-cli" / "token.json"
     if not token_src.exists():
@@ -105,8 +91,7 @@ def _swap_session(colab, repo: Path, rec: dict, new_session: str, acquired_at: s
     """The record half of a renewal, shared by both drivers: only the
     session and the session's acquired_at change — deadline, jobs,
     and shape are the window's and stay put. The keepalive is
-    relaunched on the new session and the kernel pulsed, as at
-    acquire."""
+    """
     spend.append_spend_segment(repo, rec, now_dt)  # the old session's segment closes here
     old_session = rec["session"]
     rec["session"] = new_session
@@ -117,10 +102,6 @@ def _swap_session(colab, repo: Path, rec: dict, new_session: str, acquired_at: s
         # The record's file is keyed by session: the old
         # generation's file still holds the pre-swap record
         # under the old name. It leaves the live namespace in
-        # this same act, retired with its superseded-by
-        # pointer (records.retire_superseded) — never surviving
-        # as a second, stale lease a reader could mistake for
-        # the window's current pin.
         records.retire_superseded(repo, old_session, new_session, now_dt)
     if keepalive._capture_session_host(repo, rec, "renewal", spool_on_first=True):
         records.save_record(repo, rec)
@@ -134,9 +115,7 @@ def _adopt_handover(colab, repo: Path, cfg: dict, rec: dict, now_dt: datetime) -
     """Renewal driver 1 (nested): pull the handover file the in-VM
     renewal kit wrote on the parent session, merge the child's
     binding into the local sessions file programmatically (contents
-    never printed), swap the record onto the child, and stop the
-    parent once the child answers. Returns the renewal detail, or
-    None when there is no usable handover (yet)."""
+    """
     dest = foundation.var_dir(repo) / "lease-handover.json"
     try:
         r = colab("download", "-s", rec["session"], "/content/lease-handover.json", str(dest), timeout=HANDOVER_READ_TIMEOUT_S)
@@ -155,9 +134,6 @@ def _adopt_handover(colab, repo: Path, cfg: dict, rec: dict, now_dt: datetime) -
     # The merge must never rebuild the binding map from a failed
     # read: the CLI writes this file non-atomically, so a read can
     # catch a partial write, and starting from {} would clobber
-    # every other session's binding on write-back — blinding the
-    # machinery to live sessions (the orphan incident).
-    # Absent file: start empty. Present but unparseable: abort.
     try:
         raw = sessions_file.read_text()
     except FileNotFoundError:
@@ -190,13 +166,10 @@ def _renew_fresh_session(colab, repo: Path, cfg: dict, rec: dict, now_dt: dateti
     """Renewal driver 2 (reaper fallback): create a fresh session for
     the lease's shape against the same window end and swap the record
     onto it. No budget check — the window was priced at acquire/extend
-    time and renewal never re-prices it. The fresh session gets the
-    renewal kit, so the next renewal can be driver 1. The old session
-    is stopped once the record has swapped."""
+    """
     # The lease's shape descriptor: the catalog entry when it knows
     # the shape, else the descriptor the record itself carries — a
     # renewal must mint the shape the lease was created at even with
-    # a cold catalog cache.
     shape_id = rec.get("shape")
     shape = catalog.catalog_shapes(repo).get(shape_id)
     if shape is None:
@@ -204,9 +177,6 @@ def _renew_fresh_session(colab, repo: Path, cfg: dict, rec: dict, now_dt: dateti
     # Session shape gate: a renewal re-creates the session, so the
     # record's shape is re-checked (renewal_admission — no actor
     # bypass). A refusal recreates nothing: returning None keeps
-    # the record for the next cycle, whose reap surfaces
-    # renewal-failed until the window's end releases it — the shape
-    # is surfaced, never silently perpetuated.
     gate = _mod_gate.renewal_admission(repo, shape_id, shape, work_class=rec.get("work_class"))
     if not gate["allowed"]:
         _mod_gate.append_gate_journal(repo, {"kind": "shape-refused", "seam": "renewal", "shape": shape_id, "shape_class": gate["shape_class"], "agent_classes": gate["agent_classes"]})
@@ -214,7 +184,6 @@ def _renew_fresh_session(colab, repo: Path, cfg: dict, rec: dict, now_dt: dateti
     # The renewal child derives from the lease's own name: its
     # lineage (naming.lineage — the generated name with any
     # earlier renewal suffixes stripped), so a lease's sessions
-    # read as one family for its whole window.
     base = records.naming.lineage(rec["session"])
     new_session = f"{base}-r{int(now_dt.timestamp())}"
     try:
@@ -238,11 +207,7 @@ def _attempt_renewal(colab, repo: Path, cfg: dict, rec: dict, state: str, now_dt
     """One renewal attempt for a window lease. Driver 1 (handover
     adoption) is preferred when the kit is installed; driver 2 is the
     fallback — immediately when the session is gone or no kit is
-    installed, and at the session cap when a kit is installed but no
-    handover has landed. While the parent is alive and below its cap,
-    a missing handover means the in-VM kit may still be minting: wait
-    for the next cycle rather than race it into a second child.
-    Never raises; None means retry next cycle."""
+    """
     try:
         result = None
         if state == "alive" and rec.get("kit") == "installed":
@@ -264,9 +229,7 @@ def _ensure_remote_dirs(colab, repo: Path, session: str, dirs: list[str], tag: s
     """Create remote directories before uploading into them: the
     file channel 500s on an upload whose parent directory does not
     exist (bridge probe — the same defect that failed
-    the renewal kit's first installs at the upload stage). One
-    bounded exec running os.makedirs in the session; False on any
-    failure, and the caller reports its own stage."""
+    """
     var = foundation.var_dir(repo)
     var.mkdir(parents=True, exist_ok=True)
     runner = var / f"mkdir-{tag}.py"

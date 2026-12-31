@@ -1,7 +1,7 @@
 """Concurrent leases at the module seam (in-process against
 FakeColab): riding, parallel creation, the idle guard, budget
 pricing of concurrent windows, reap independence and locking,
-state composition, and the spend journal."""
+"""
 
 import json
 from datetime import timedelta
@@ -11,17 +11,12 @@ from fake_harness import PNOW, FakeColab, lease_mod, plant_run, scratch_repo  # 
 
 # --- Concurrent leases (profile retirement) ------------------------------------
 # The multi-lease lifecycle at the module seam: a stateful
-# in-process fake of the colab callable drives lease.acquire/reap/
-# release against a scratch repo (config + symlinked snippets), so
-# the exact CLI calls issued are assertable.
 
 
 def test_second_caller_rides_the_existing_lease(tmp_path, monkeypatch):
     """A session is shared capacity (operator ruling):
     a second caller at the same shape uses the first caller's live
-    lease — no new session is created, the record keeps its
-    creator's stamp, and the ride is journaled as the rider's
-    claim. Attribution is knowing who called, never a gate on use."""
+    """
     repo = scratch_repo(tmp_path, monkeypatch)
     fake = FakeColab()
     a = lease_mod.acquire(fake, repo, "cpu", now_dt=PNOW, caller="alpha")
@@ -40,9 +35,7 @@ def test_second_caller_rides_the_existing_lease(tmp_path, monkeypatch):
 def test_create_mints_a_parallel_lease_instead_of_riding(tmp_path, monkeypatch):
     """An explicit create (the panel's Start, operator ruling)
     never adopts: with a live lease at the shape it
-    mints a second, parallel session. Plain acquire keeps riding
-    — creating is what --create is for; using the current lease
-    is extend's job."""
+    """
     repo = scratch_repo(tmp_path, monkeypatch)
     fake = FakeColab()
     a = lease_mod.acquire(fake, repo, "cpu", now_dt=PNOW, caller="alpha")
@@ -59,9 +52,7 @@ def test_create_mints_a_parallel_lease_instead_of_riding(tmp_path, monkeypatch):
 def test_reap_idle_guard_respects_registered_jobs(tmp_path, monkeypatch):
     """Co-tenancy on the lease side: the idle reap releases a
     session only when its jobs list is empty. A registered run
-    holds the session past the idle threshold — however many
-    other runs share it — and once the last job finishes, the
-    same idle reap releases it."""
+    """
     from datetime import timedelta
 
     repo = scratch_repo(tmp_path, monkeypatch)
@@ -74,8 +65,6 @@ def test_reap_idle_guard_respects_registered_jobs(tmp_path, monkeypatch):
     assert a["action"] == "created"
     # Registrations hold through their backing records (the
     # pruned-jobs projection): plant a live record per held
-    # run, and a terminal one for the ghost — the ghost's
-    # registration must neither hold nor report.
     for rid, st in (("run-held-1", "running"), ("run-held-2", "running"), ("run-ghost", "complete")):
         plant_run(repo, {"run_id": rid, "session": a["record"]["session"], "state": st, "started_at": PNOW.isoformat()})
     lease_mod.touch_job(repo, "run-held-1", now_dt=PNOW)
@@ -125,11 +114,7 @@ def test_reap_covers_concurrent_leases_independently(tmp_path, monkeypatch):
 def test_budget_guard_prices_concurrent_windows(tmp_path, monkeypatch):
     """Daily cap 1.0: one 8 h cpu window projects 0.64 and fits;
     a capacity request (the duty seam — the route that creates a
-    second window rather than riding the live one) is refused
-    while that window is live: concurrent windows are priced as
-    the sum they commit (1.28), reported as committed_projected.
-    An ordinary acquire by another caller simply rides the live
-    lease and prices nothing new."""
+    """
     repo = scratch_repo(tmp_path, monkeypatch, daily_cap=1.0)
     fake = FakeColab(alive={"one"})
     lease_mod.save_record(repo, {"shape": "cpu", "session": "one", "caller": "alpha", "rate_cu_per_hour": 0.08, "acquired_at": PNOW.isoformat(), "deadline": (PNOW + timedelta(hours=8)).isoformat(), "last_used_at": PNOW.isoformat(), "jobs": []})
@@ -138,7 +123,6 @@ def test_budget_guard_prices_concurrent_windows(tmp_path, monkeypatch):
     assert out["budget"]["reason"] == "daily-budget"
     # The other window runs 18:00Z -> 02:00Z: the daily check
     # clips its committed share to the 6 h inside today (0.48);
-    # the unclipped sum (0.64) rides as committed_full.
     assert out["budget"]["committed_projected"] == 0.48
     assert out["budget"]["committed_full"] == 0.64
     # Control: with the other record gone the same request fits.
@@ -157,12 +141,7 @@ def test_budget_guard_prices_concurrent_windows(tmp_path, monkeypatch):
 def test_budget_daily_check_clips_other_windows_to_today(tmp_path, monkeypatch):
     """The budget refusal, as a fixture: a multi-day keeper
     window (56 h at 0.08) and a same-shape window (9 h at 0.26)
-    commit 6.82 unclipped, which with an 8 h window priced at
-    2.08 busts a daily cap of 8. Clipped to today (18:00Z ->
-    24:00Z = 6 h each) they commit 2.04 and the window fits;
-    a tighter cap of 5 still refuses, reporting the clipped
-    figure as committed_projected and the full one as
-    committed_full."""
+    """
     repo = scratch_repo(tmp_path, monkeypatch, daily_cap=8.0)
     fake = FakeColab()
     lease_mod.save_record(repo, {"shape": "cpu", "session": "keeper", "caller": "panel", "rate_cu_per_hour": 0.08, "acquired_at": (PNOW - timedelta(hours=10)).isoformat(), "deadline": (PNOW + timedelta(hours=56)).isoformat(), "last_used_at": PNOW.isoformat(), "jobs": []})
@@ -181,10 +160,7 @@ def test_budget_daily_check_clips_other_windows_to_today(tmp_path, monkeypatch):
 def test_reap_passes_never_overlap(tmp_path, monkeypatch):
     """One reap pass at a time: while the pass lock is held, a
     second reap returns already-running and touches nothing —
-    overlapping passes renewing the same lease in parallel
-    minted duplicate successor leases. The lock is
-    an flock, so a dead holder releases it: once the fd closes,
-    reap proceeds normally."""
+    """
     import fcntl
     import os
 
@@ -208,9 +184,7 @@ def test_reap_passes_never_overlap(tmp_path, monkeypatch):
 def test_reap_classification_uses_the_reap_budget(tmp_path, monkeypatch):
     """A stalling sessions read inside reap classifies unknown
     after the reap budget (2 attempts), not the interactive one
-    (3): the pass repeats in minutes, so it buys back its time
-    budget and lets the next pass retry — unknown is kept, never
-    cleared."""
+    """
     import subprocess as sp
 
     repo = scratch_repo(tmp_path, monkeypatch)
@@ -231,7 +205,7 @@ def test_reap_classification_uses_the_reap_budget(tmp_path, monkeypatch):
 def test_state_portions_and_composition(tmp_path, monkeypatch):
     """Progressive loading: each portion of the composed state read
     stands alone with its own keys, and state() composes them into
-    exactly the payload it served before the split."""
+    """
     repo = scratch_repo(tmp_path, monkeypatch)
     fake = FakeColab()
     lease_mod.acquire(fake, repo, "cpu", now_dt=PNOW)
@@ -265,7 +239,6 @@ def test_state_portions_and_composition(tmp_path, monkeypatch):
     composed = lease_mod.state(fake, repo)
     # The fake's help output parses as no catalog, so the specs
     # portion's catalog_error rides the composed payload exactly as
-    # it did before the split.
     assert set(composed) == {"venue", "records", "grant", "specs", "budget", "budgets", "envelope", "bridge", "catalog_error", "session_gate", "access", "extend_guard", "orphans", "torn_records", "listeners", "binding"}
     assert composed["orphans"] == orphans["orphans"]
     assert composed["listeners"] == listeners["listeners"]
@@ -292,9 +265,7 @@ def test_spend_journal_keys_segments_by_session(tmp_path, monkeypatch):
 def test_acquire_primes_the_initiating_scope_on_a_new_host(tmp_path, monkeypatch):
     """Initiation-time approval, Step 2: when the acquire births a
     session on a tunnel host, the initiating entry point primes its
-    own scope with one cheap call (bin/venue-lease rides
-    prime_session_host on the acquire result) and the host persists
-    on the record."""
+    """
     repo = scratch_repo(tmp_path, monkeypatch)
     host = "8080-fake-a.region-1.prod.r.tunnel.invalid"
 

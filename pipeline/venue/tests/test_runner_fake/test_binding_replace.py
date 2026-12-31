@@ -1,16 +1,6 @@
 """Re-placement end to end against the fake colab CLI
 (VENUE DEFECT 2, leg a): a resume whose recorded binding
 names a reaped session re-places onto the shape's live lease
-and completes, journaling the move; a resume whose bound
-session is absent-but-unconfirmed refuses pin-unavailable
-and launches nothing.
-
-The reaped state is planted at the record level, as the
-reaper leaves it: the session stopped, its lease record
-deleted (the confirmed-absent deletion), a sibling lease
-standing live at the shape. The unconfirmed state keeps the
-record standing with no absence stamp — one flicker reading,
-which is not a death.
 """
 
 import json
@@ -32,7 +22,7 @@ def _first_session(env):
 def _plant_peer_lease(env, session):
     """A second live lease at the shape, a different lineage:
     the fake session created, its record copied from the
-    first lease's shape."""
+    """
     var = Path(env["VENUE_RUNNER_VAR"])
     rec = json.loads((var / f"lease-{session}.json").read_text())
     r = subprocess.run([sys.executable, str(FAKE), "new", "-s", PEER, "--high-mem"], capture_output=True, text=True, env=env, timeout=60)
@@ -85,7 +75,6 @@ def test_resume_refuses_an_unconfirmed_absence(tmp_path):
     _plant_peer_lease(env, session)
     # Absent from the live list but unconfirmed: the lease
     # record stands and no absence stamp exists — a flicker
-    # reading, which must refuse, never re-place.
     _stop_fake(env, session)
     _plant_bound_run(env, session)
     r = _resume(env)

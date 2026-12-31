@@ -1,19 +1,6 @@
 """Fictional probe-hold payload: the pure reporting helpers of a
 held-session probe, as a reference implementation of the shapes
 the runner's venue jobs print — a per-touch JSON line, one
-prefixed outcome line carrying the report verbatim, a window-end
-parser, a verdict mapping with an error default, and a
-value-free destination classifier (a code page's stated
-destination is reported as a channel and a domain, never the
-address itself).
-
-Shape-only by design: the production probe's marker grammar is
-the contract of record in its owner's backend, and its session
-machinery (logins, holds, touches against a live portal) is
-workload code tracked there. This fixture deliberately carries
-a fictional outcome prefix so it cannot be mistaken for that
-contract; what it pins is the shape — prefix + one JSON object,
-keys as named, values value-free where they must be.
 """
 
 import json
@@ -47,7 +34,7 @@ def destination_class(text: str) -> dict:
 def parse_window_end(text: str) -> datetime:
     """Parse the window-end argument: an absolute UTC ISO time.
     A trailing Z and a naive value both read as UTC; an explicit
-    offset is honoured and normalised to UTC."""
+    """
     raw = (text or "").strip()
     if not raw:
         raise ValueError("window end argument is empty")

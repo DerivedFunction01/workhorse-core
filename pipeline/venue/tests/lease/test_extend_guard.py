@@ -1,14 +1,6 @@
 """Auto-extension guard: every live lease is extended before it
 lapses (sync/extend_guard.py, driven by bin/venue-extend-guard
 on a scheduler cadence).
-
-In-process against the lease fake harness (scratch repo + fake
-CLI, tests/test_lease_fake/fake_harness.py): a lease far from
-its deadline is left alone, a lease inside the threshold is
-extended by a full window through the core's extend(), a
-standing lease is skipped (its
-lifetime belongs to the grant), and a refusal surfaces as an
-exit-3 finding, episode-tracked so it speaks once.
 """
 
 import importlib.util
@@ -176,7 +168,6 @@ def test_guard_skips_a_shortened_lease(tmp_path, monkeypatch):
     assert out["action"] == "shortened"
     # Inside the threshold (one hour left on the pulled-in
     # deadline) the guard would normally extend; the shorten
-    # stamp makes it skip instead, deadline untouched.
     code, lines = guard_mod.run_guard(lease_mod, fake, repo, now_dt=PNOW + timedelta(hours=5))
     assert code == 0
     mine = [line for line in lines if line["session"] == session]
@@ -193,7 +184,6 @@ def test_guard_treats_lease_normally_after_operator_extend(tmp_path, monkeypatch
     assert lease_mod.shorten(fake, repo, session, hours=2, caller="alpha", now_dt=PNOW)["action"] == "shortened"
     # The operator extends the lease they shortened: the stamp
     # clears as part of the extension, and the guard returns
-    # to its normal policy for the lease.
     ext = lease_mod.extend(fake, repo, session, 1, caller="alpha", now_dt=PNOW + timedelta(hours=5))
     assert ext["action"] == "extended"
     rec = lease_mod.load_record(repo, session)
@@ -210,7 +200,7 @@ def test_guard_treats_lease_normally_after_operator_extend(tmp_path, monkeypatch
 def _craft_local(repo, session="local-aux-1", *, deadline_m=30, last_used_h=0):
     """A local-venue lease record, in the shape acquire_local
     writes: venue/target stamped, no rate (the venue kind is
-    budget-less), no Colab session behind it."""
+    """
     rec = {"session": session, "venue": "local", "target": "host-b", "shape": "local-compact", "shape_spec": {"gpu": None, "tpu": None, "high_mem": False}, "rate_cu_per_hour": None, "caller": "workhorse", "account": "primary", "deadline": (PNOW + timedelta(minutes=deadline_m)).isoformat(), "acquired_at": (PNOW - timedelta(hours=8)).isoformat(), "last_used_at": (PNOW - timedelta(hours=last_used_h)).isoformat(), "jobs": []}
     (repo / "var" / f"lease-{session}.json").write_text(json.dumps(rec))
     return rec
@@ -219,7 +209,7 @@ def _craft_local(repo, session="local-aux-1", *, deadline_m=30, last_used_h=0):
 def _stub_probe(monkeypatch, verdict):
     """Stub the local target probe at the seam extend() reads:
     the local_venue module's probe_for_record, patched on the
-    module object the lease package (and lifecycle) holds."""
+    """
     monkeypatch.setattr(lease_mod.local_venue, "probe_for_record", lambda repo, rec, now_dt=None: verdict)
 
 
@@ -296,9 +286,7 @@ def test_inflight_sessions_count_running_detached_records(tmp_path, monkeypatch)
 def test_guard_active_only_extends_a_lease_with_detached_work(tmp_path, monkeypatch):
     """An idle-by-last-used lease whose only work is a detached
     launch in flight is active work, not idle: under an
-    active-only policy it extends (the same lease without the
-    detached record is the skipped-idle case the suite already
-    pins)."""
+    """
     repo = scratch_repo(tmp_path, monkeypatch)
     _craft(repo, "det-lease-1", last_used_h=5)
     _plant_detached(repo, "d1", "det-lease-1", "running")

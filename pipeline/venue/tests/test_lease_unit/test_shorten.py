@@ -10,11 +10,6 @@ from unit_harness import NOW, gate_permissive, lease, orphan_stub, repo, seed_re
 
 # --- Shorten --------------------------------------------------------------------
 #
-# The operator's explicit deadline edit, extend's mirror. The
-# stamp discipline: while shortened_at stands, the extend
-# guard skips the lease; an operator extend clears the stamp
-# (the latest action wins) and the guard treats the lease
-# normally again.
 
 
 def test_shorten_moves_deadline_earlier_and_stamps(repo):

@@ -1,10 +1,6 @@
 """fs_ops payload unit tests — in-process against tmp dirs.
-
 Pins the semantics bin/colab-fs promises: write creates/overwrites
 atomically and reports hashes, patch replaces exactly one
-occurrence (zero or several are named errors), delete honours
-missing_ok, read round-trips bytes untouched (including non-UTF-8
-content), and every outcome is the one-line verdict shape.
 """
 
 import base64

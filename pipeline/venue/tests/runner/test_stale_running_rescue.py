@@ -74,7 +74,7 @@ class _Lease:
 class ReaderColab:
     """Answers the reader exec from a scripted outcome:
     ("state", dict) renders the reader's JSON, ("timeout",)
-    raises — the lost response."""
+    """
 
     def __init__(self, outcome):
         self.outcome = outcome
@@ -148,9 +148,7 @@ ABSENT = {"job_pids": [], "exit_stamp": None, "job_log_tail": [], "checkpoint": 
 def test_footprint_on_the_launch_session_rescues_the_record(tmp_path):
     """The storm form: the launch landed, the confirming
     client died, and a later resume re-stamped the record's
-    binding with a dead name. The sweep's reader pass reads
-    the LAUNCH session, finds the footprint, and the record
-    moves to polling — not failed."""
+    """
     runs = tmp_path / "runs"
     colab = ReaderColab(("state", FOOTPRINT))
     sweep, _lease = load_sweep(runs, tmp_path, {"live-session"}, colab)
@@ -169,7 +167,7 @@ def test_footprint_on_the_launch_session_rescues_the_record(tmp_path):
 def test_readable_absence_writes_off_launch_lost(tmp_path):
     """The proven no-launch: the launch session reads back
     with no footprint at all, so the stale-running write-off
-    proceeds as before, its error now naming the read."""
+    """
     runs = tmp_path / "runs"
     colab = ReaderColab(("state", ABSENT))
     sweep, _lease = load_sweep(runs, tmp_path, {"live-session"}, colab)
@@ -187,8 +185,7 @@ def test_readable_absence_writes_off_launch_lost(tmp_path):
 def test_unreadable_pass_leaves_the_record_collectable(tmp_path):
     """The confirmation timeout alone: the reader pass loses
     its response, the verdict is unknown, and the record
-    stands exactly as it was — still "running", unwritten
-    off, for a later pass to decide."""
+    """
     runs = tmp_path / "runs"
     colab = ReaderColab(("timeout",))
     sweep, _lease = load_sweep(runs, tmp_path, {"live-session"}, colab)
@@ -205,8 +202,7 @@ def test_unreadable_pass_leaves_the_record_collectable(tmp_path):
 def test_orphan_test_keys_on_the_launch_session(tmp_path):
     """A polling record whose binding names a dead session
     but whose launch session is live is not orphaned and
-    starts no absence clock: the launch session is the
-    record's session for reconcile purposes."""
+    """
     runs = tmp_path / "runs"
     colab = ReaderColab(("state", FOOTPRINT))
     sweep, lease = load_sweep(runs, tmp_path, {"live-session"}, colab)

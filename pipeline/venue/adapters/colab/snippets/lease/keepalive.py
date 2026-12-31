@@ -2,14 +2,7 @@
 """Lease keepalive: a detached loop that keeps a leased Colab runtime
 visibly busy so the idle timeout does not reap the session mid-lease
 (the operator's ruling: an idle away lease dies at ~3h).
-
 Each cycle does a short CPU touch and appends a heartbeat JSON line to
-keepalive.log in the working directory; the lease reaper reads that file
-through the file channel and relaunches the loop if it goes stale.
-Single-instance via a pidfile. Runs only under the lease launcher (which
-sets COLAB_RELEASE_TAG) or with KEEPALIVE_ALLOW_NONCOLAB=1 (tests).
-
-Env: KEEPALIVE_MAX_CYCLES (0 = forever), KEEPALIVE_INTERVAL_SECONDS (60).
 """
 
 import json

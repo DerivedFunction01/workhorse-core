@@ -1,23 +1,7 @@
 #!/usr/bin/env python3
 """Stub bin/venue-lease for the lease UI tests.
-
 Emits the fixed core contract JSON per subcommand and records every
 invocation (one line, argv space-joined) to $STUB_LEASE_LOG. If
-$STUB_LEASE_FAIL names the subcommand, exits 3 with no JSON (a core
-transport failure). $STUB_GRANT=1 makes `state` report an active grant.
-$STUB_EXTEND_REFUSE=1 makes `extend` answer refused-budget and
-`extend-grant` answer grant-inactive, both with exit 1 (a core refusal).
-$STUB_CAPS_INVALID=1 makes `budget-caps` answer caps-invalid with
-exit 1 (the core rejecting a cap update).
-$STUB_ADOPT_REFUSE=1 makes `adopt` answer adopt-deadline-past
-with exit 1 (a core refusal).
-$STUB_SHORTEN_REFUSE=1 makes `shorten` answer shorten-not-earlier
-with exit 1 (a core refusal).
-
-The `state` shape mirrors sync/lease/state/state.py's state() exactly: records
-are status entries wrapping the lease record (keyed by session),
-the budget carries its caps, and every spec carries its catalog
-label.
 """
 
 import json

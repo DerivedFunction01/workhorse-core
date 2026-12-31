@@ -1,10 +1,7 @@
 """The git identity plant: a tree the machinery
 forms carries the source repo's configured identity — its
 repo-local user.name/user.email — never the forming shell's
-inheritance. Unit pins for the reader, the payload (including
-a real commit made with an identity-free environment: the
-plant, and only the plant, can be what the commit carries),
-and the apply-bundle plant in seed mode."""
+"""
 
 import json
 import os
@@ -40,7 +37,6 @@ def test_reader_returns_the_repo_local_pair(tmp_path):
 def test_reader_refuses_a_set_empty_email(tmp_path):
     # A complete pair is a non-empty name AND a non-empty
     # email: the email key present with an empty value is
-    # not a configured identity, and plants nothing.
     src = _repo(tmp_path, name="A U Thor", email="")
     assert git_identity.repo_identity(src) is None
 
@@ -57,9 +53,7 @@ def test_reader_refuses_a_non_repo(tmp_path):
 def test_payload_plants_and_a_clean_env_commit_carries_the_pair(tmp_path):
     """The acceptance shape in miniature: after the payload
     runs, a commit made with no identity anywhere in the
-    environment (empty HOME, no GIT_* vars) still carries the
-    planted pair as author AND committer — the plant is the
-    only place it could have come from."""
+    """
     tree = tmp_path / "lane-tree"
     tree.mkdir()
     _git(tree, "init", "-q", "-b", "main")

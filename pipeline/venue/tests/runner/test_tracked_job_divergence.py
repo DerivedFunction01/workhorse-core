@@ -167,8 +167,7 @@ def test_untracked_declared_upload_refuses(claims, tmp_path):
 def test_untracked_declared_upload_with_tracked_example_loads(claims, tmp_path):
     """The provisioning form (the gate-wrap example job's
     shape): a tracked <name>.example seed, its instance
-    provisioned untracked — the declared file's untracked
-    standing is by design and the job loads."""
+    """
     repo = init_repo(tmp_path / "tree")
     job_dir = write_job(
         repo,
@@ -183,7 +182,7 @@ def test_untracked_declared_upload_with_tracked_example_loads(claims, tmp_path):
 def test_untracked_declared_upload_with_untracked_example_refuses(claims, tmp_path):
     """An untracked .example proves nothing: with both the
     declared file and its would-be seed uncommitted, the
-    refusal stands."""
+    """
     repo = init_repo(tmp_path / "tree")
     job_dir = write_job(repo, manifest={"script": "run.sh", "uploads": ["data.bin"]})
     commit_all(repo)
@@ -206,9 +205,7 @@ def test_untracked_undeclared_sibling_loads(claims, tmp_path):
 def test_union_gate_shape_refuses(claims, tmp_path):
     """The incident's own shape: the real union-gate job's
     files, committed into a scratch repo, then run.sh
-    overwritten with a baked instance naming another
-    union's work — the dispatch refuses, naming the job
-    and run.sh. The real tree is read, never written."""
+    """
     real_dir = REPO / "adapters" / "local" / "jobs" / "union-gate"
     repo = init_repo(tmp_path / "tree")
     job_dir = repo / "adapters" / "local" / "jobs" / "union-gate"
@@ -229,7 +226,7 @@ def test_union_gate_shape_refuses(claims, tmp_path):
 def test_opt_out_load_reads_a_diverged_job(claims, tmp_path):
     """The poll verb's form: a non-executing load opts out
     by name, so a job edited after its launch still reads
-    for the run's collection."""
+    """
     repo = init_repo(tmp_path / "tree")
     job_dir = write_job(repo)
     commit_all(repo)

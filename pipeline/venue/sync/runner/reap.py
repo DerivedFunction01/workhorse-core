@@ -3,44 +3,11 @@
 that carries it (build_launch_stamp): the wrapper is the
 one code present at job end for every job form, so the
 reap lives in its source, and the selection is kept as
-source (REAP_SELECT_SOURCE) because the wrapper carries
-it verbatim onto the session — the unit tests exec the
-same source, so the tested selection is the shipped one.
-
-Split from launch.py along the section's own seam (the
-launch front end carried it as a marked section): this
-leaf is pure — no package imports — so launch re-exports
-its two public names (REAP_SELECT_SOURCE,
-build_launch_stamp) for the consumers that bind them
-from launch (execute, colab_actuate, the test suites'
-stubs), and every stub-foundation load of launch resolves
-this leaf through the package path unchanged.
 """
 
 # --- The job-end process reap ----------------------------------------------
 # A job's payload can leave processes behind on the session:
 # a server an early leg starts for the job's own later legs
-# is still holding its port after the payload exits, and the
-# next run on the session inherits the collision (specimen:
-# specimen-scenes-20261123T071153Z — the scenes
-# server survived its job's cleanup and the port-after leg
-# failed on the held port; a predecessor lane hit the same
-# zombie-port class). The launch stamp wrapper
-# (build_launch_stamp, below) therefore reaps at job end,
-# scoped to the run: a process is the run's when its working
-# directory or one of its open files sits under one of the
-# run's own directories — the Step 5 upload dir
-# (runs/<run_id>/) or the run's out dir — and nothing else
-# is ever signalled. Conservative by construction: an
-# inspection gap (cwd or fd table unreadable) is no
-# evidence, and the payload's own group members the dir
-# test cannot scope are left alive and named in the reap
-# stamp the wrapper writes into the job's output. The
-# selection is a pure function over a process-table
-# snapshot, kept as source (REAP_SELECT_SOURCE) because the
-# wrapper carries it verbatim onto the session; the unit
-# tests exec the same source, so the tested selection is
-# the shipped one.
 
 REAP_GRACE_S = 3
 
@@ -423,18 +390,7 @@ def build_launch_stamp(remote_script: str, remote_out: str, job_args: str, run_i
     """The launch stamp wrapper's source: run the payload,
     reap the run's leaked processes (above), push the
     run's declared outputs to its results branch when the
-    run carries one (RESULTS_PUSH_SOURCE), then write the
-    exit-code stamp — in that order, so a terminal read of
-    the stamp implies the reap already ran and the return
-    leg was attempted. The wrapper is
-    the one code present at job end for every job form (the
-    payload script itself is the job, shell_job included),
-    which is why the reap lives here and not in a payload
-    harness. The reap is best-effort around the job's own
-    verdict: its failure never changes the exit code, and
-    its outcome is stamped in the job's output (reap.json in
-    the out dir, or the wrapper's sibling <remote_out>.reap.json
-    when the payload never made the dir)."""
+    """
     return (
         "import json, os, signal, subprocess, sys, time\n"
         + REAP_SELECT_SOURCE

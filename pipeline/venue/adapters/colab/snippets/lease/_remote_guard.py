@@ -1,9 +1,7 @@
 """Remote-only guard for limit/OOM snippets (operator ruling).
-
 The OOM loop is for Colab, not this machine: these snippets allocate until
 the ceiling and would OOM the local 2-vCPU VM if run here. They refuse to
 run unless a Colab runtime marker is present. A deliberate local dry run
-needs the explicit --force-local flag, which also caps the workload.
 """
 
 import os

@@ -49,8 +49,7 @@ LOST = (
 class FakeWriterError(Exception):
     """The platform writer's error contract (a name from
     its closed table, a detail), in the suite's own
-    shape — the guard classifies by this face, never by
-    class identity."""
+    """
 
     def __init__(self, name, detail=""):
         super().__init__(detail or name)
@@ -65,9 +64,7 @@ def _transient(detail=UNREACHABLE):
 class ScriptedSave:
     """A record save over a scripted outcome queue: an
     exception outcome raises, anything else succeeds;
-    an empty queue succeeds. Every call's handed-over
-    record is snapshotted, raised or not — the bytes
-    the writer was asked to land."""
+    """
 
     def __init__(self, outcomes=()):
         self.outcomes = list(outcomes)
@@ -84,7 +81,7 @@ class ScriptedSave:
 def _json_object_from_output(text):
     """The foundation's JSON-object read in miniature:
     the last line of the output that opens an object,
-    parsed; no such line is a ValueError."""
+    """
     for line in reversed((text or "").splitlines()):
         line = line.strip()
         if line.startswith("{"):
@@ -129,7 +126,6 @@ def test_beat_rides_out_a_lost_response_and_clears(monkeypatch):
     beat()
     # The lost response was retried inside the beat and
     # the retry landed: two save calls, the stamp
-    # restamped, no failure face, nothing logged.
     assert len(save.snapshots) == 2
     assert rec["launch_window_at"] == STARTED
     assert "beat_failure" not in rec
@@ -244,8 +240,6 @@ def load_execute(repo_root: Path, save):
             "save_record": save,
             # The collector's evidence save in miniature: the
             # real one merges against the standing record and
-            # saves through the same writer, returning the
-            # record — here, the harness's own save.
             "save_collector_evidence": lambda rec, caller=None: (save(rec), rec)[1],
             "stamp_evidence": lambda rec, leg, **kw: rec.update(evidence_leg=leg),
             "stamp_collector": lambda rec, caller: None,
@@ -286,12 +280,7 @@ def test_window_survives_a_beat_that_exhausts_its_bound(
 ):
     """The specimen case: the beat inside the script
     upload meets the unreachable window on both of its
-    bounded tries. Pre-cure the WriterError unwound the
-    launch and the daemon died in the upload phase;
-    here the window completes its launch, the failure
-    face rides exactly the one save that handed it over
-    (the progress stamp that followed the dead beat),
-    and no later save carries it."""
+    """
     monkeypatch.setenv("VENUE_BEAT_ATTEMPTS", "2")
     monkeypatch.setenv("VENUE_BEAT_RETRY_S", "0")
     save = ScriptedSave([None, _transient(), _transient()])
@@ -313,9 +302,7 @@ def test_load_bearing_save_failure_still_fails_the_launch(
 ):
     """The control: the state=running transition save
     is load-bearing and never rode the guard — failing
-    it on the same transient face fails the launch
-    exactly as before the cure (the error propagates
-    out of execute, through the standing close-out)."""
+    """
     monkeypatch.setenv("VENUE_BEAT_ATTEMPTS", "2")
     monkeypatch.setenv("VENUE_BEAT_RETRY_S", "0")
     err = _transient()

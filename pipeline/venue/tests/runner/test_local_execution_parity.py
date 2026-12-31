@@ -72,9 +72,7 @@ def _epoch(value):
 class FakeAdapter:
     """The local adapter's seams the pull / transport /
     seed leaves read, scripted per test through the class
-    attributes: files maps a run-dir name to its read
-    verdict, exec replies in call order, and every call
-    is recorded in order."""
+    """
 
     files = {}
     exec_replies = []
@@ -110,9 +108,7 @@ def _store(tmp_path):
 def _load(tmp_path, branch_ctx=None, seed_ctx=None):
     """The Batch C leaves under a stub package: foundation
     rooted at the tmp repo, a stub launch leaf carrying
-    the branch/seed builders' seams, the real records /
-    pull / local_adapter / local_pull / local_transport /
-    local_seed / manifest_shape leaves."""
+    """
     package = types.ModuleType(PKG)
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules[PKG] = package
@@ -272,7 +268,7 @@ def test_finalize_without_declared_outputs_attempts_no_pull(tmp_path, monkeypatc
 def test_finalize_local_record_pulls_on_the_settle_path(tmp_path, monkeypatch):
     """The wiring pin: records.finalize_local_record — the
     settle the local reconcile and the attach both reach —
-    lands the declared outputs as it finalizes."""
+    """
     leaves = _load(tmp_path)
     _job(tmp_path, "pull-job", {"script": "run.sh", "outputs": ["out.txt"]})
     FakeAdapter.files = {"out.txt": {"status": "ok", "data": b"done\n"}}
@@ -321,8 +317,7 @@ def test_checkpoint_pull_needs_the_declaration(tmp_path, monkeypatch):
 def test_attach_poll_reaches_the_checkpoint_seam_only_off_exit():
     """The poll wiring pin, at the leaf's own seams: a
     non-exit reading on a running record invokes the
-    checkpoint seam; an exit reading finalizes instead
-    (the finalize's pull is the authoritative one)."""
+    """
     attach = load_module("local_attach_batchc", REPO / "sync" / "runner" / "local_attach.py")
     calls = []
 
@@ -349,10 +344,7 @@ _BINARY = bytes(range(256)) * 64 + b"\x1f\x8b\x00\xff\xfe"
 def _refusing_writer(path, data):
     """The production writer seam's shape, which the stub
     foundation's plain write_bytes hid from the finalize
-    tests above: foundation.staged_write rides the /ops
-    service, whose write protocol carries text only, so
-    non-UTF-8 content is refused (the platform ops
-    client's own refusal) while text state writes land."""
+    """
     data.decode("utf-8")
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_bytes(data)
@@ -361,11 +353,7 @@ def _refusing_writer(path, data):
 def _production_writer(leaves, monkeypatch):
     """Install the refusing writer at the leaves that bind
     staged_write, so a test's pull legs run under the
-    production writer's terms: text records save, binary
-    artifacts refuse. local_pull's binding is patched
-    raising=False — the cured leaf binds no staged_write
-    at all, and the patch then simply has nothing to
-    refuse."""
+    """
     monkeypatch.setattr(leaves["foundation"], "staged_write", _refusing_writer)
     monkeypatch.setattr(leaves["local_pull"], "staged_write", _refusing_writer, raising=False)
 
@@ -373,11 +361,7 @@ def _production_writer(leaves, monkeypatch):
 def test_finalize_lands_a_binary_output_sha_identical(tmp_path, monkeypatch):
     """The specimen shape: a --wait-class finalize whose
     declared capture is binary (a captures.tar.gz). Under
-    the production writer the old landing died on the
-    refusal inside the finalize's swallow and the record
-    read complete with nothing landed and nothing named;
-    the cured landing moves the bytes itself and records
-    the entry."""
+    """
     leaves = _load(tmp_path)
     _production_writer(leaves, monkeypatch)
     _job(tmp_path, "bin-job", {"script": "run.sh", "outputs": ["captures.tar.gz"]})
@@ -400,9 +384,7 @@ def test_finalize_lands_a_binary_output_sha_identical(tmp_path, monkeypatch):
 def test_finalize_local_record_lands_binary_on_the_settle_path(tmp_path, monkeypatch):
     """The full settle specimen: finalize_local_record
     terminalizes the record and pulls on the same pass —
-    with a binary capture the terminal record carries the
-    pulled entry (and so earns its consumption stamp),
-    where the old form stamped neither."""
+    """
     leaves = _load(tmp_path)
     _production_writer(leaves, monkeypatch)
     _job(tmp_path, "bin-job", {"script": "run.sh", "outputs": ["captures.tar.gz"]})
@@ -419,10 +401,7 @@ def test_finalize_local_record_lands_binary_on_the_settle_path(tmp_path, monkeyp
 def test_finalize_stamps_a_failed_landing_on_the_record_face(tmp_path, monkeypatch):
     """A landing route that fails for one name: the
     failure is stamped per name (pull_failures +
-    last_pull_error), the name joins missing_outputs, the
-    sibling output still lands, and the saved record
-    carries all of it — a pull that did not happen never
-    reads as success."""
+    """
     leaves = _load(tmp_path)
     _job(tmp_path, "mix-job", {"script": "run.sh", "outputs": ["good.bin", "bad.bin"]})
     FakeAdapter.files = {
@@ -454,9 +433,7 @@ def test_finalize_stamps_a_failed_landing_on_the_record_face(tmp_path, monkeypat
 def test_finalize_stamps_a_leg_failure_and_still_accounts(tmp_path, monkeypatch):
     """A failure anywhere inside the pull leg — not just
     the landing — lands on the record's face and the
-    declared-vs-pulled accounting still runs and saves:
-    the hosting finalize's swallow is a backstop, not
-    the only account."""
+    """
     leaves = _load(tmp_path)
     _job(tmp_path, "pull-job", {"script": "run.sh", "outputs": ["result.json"]})
     monkeypatch.setattr(leaves["local_adapter"], "LocalAdapter", FakeAdapter)
@@ -493,7 +470,7 @@ def test_checkpoint_pull_lands_a_binary_output(tmp_path, monkeypatch):
 def test_checkpoint_pull_stamps_a_failed_landing_on_the_record(tmp_path, monkeypatch):
     """The checkpoint leg's failed landing is carried on
     the record the cadence save writes — not swallowed by
-    the poll that rides it."""
+    """
     leaves = _load(tmp_path)
     _job(tmp_path, "cp-bin", {"script": "run.sh", "outputs": ["partial.tar.gz"], "checkpoint_pull_seconds": 300})
     FakeAdapter.files = {"partial.tar.gz": {"status": "ok", "data": _BINARY}}
@@ -555,9 +532,7 @@ def test_birth_stamps_the_transport_form(tmp_path):
 def test_birth_declares_the_local_form(tmp_path):
     """A fresh local birth declares its birth form on
     the record the claim saves, so the record's birth
-    face reads "local" — never the claim's foreground
-    default, which belongs to the attached dispatch's
-    births alone."""
+    """
     birth = load_module("local_birth_form", REPO / "sync" / "runner" / "local_birth.py")
     shape = load_module("manifest_shape_form", REPO / "sync" / "runner" / "manifest_shape.py")
     saved = []

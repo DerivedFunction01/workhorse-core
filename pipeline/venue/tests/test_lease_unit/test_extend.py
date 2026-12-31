@@ -25,8 +25,6 @@ def test_extend_refused_budget_changes_nothing(repo, tmp_path, monkeypatch):
     seed_record(repo)
     # Sized off the live daily cap so the refusal holds whatever cap
     # the operator has set: the extension's projection alone (hours x
-    # the standard rate 0.08) clears the cap. (The fixed 200 h form
-    # silently stopped refusing when the live cap rose past 16 CU.)
     cap = lease.accounts.caps_for(lease.load_config(repo), "colab", "primary")["daily"]
     hours = int(cap / 0.08) + 50
     out = lease.extend(make_extend_stub(["standard"]), repo, "standard", hours, now_dt=NOW)
@@ -85,8 +83,7 @@ def test_extend_repeated_extensions_accumulate(repo, tmp_path, monkeypatch):
 def test_release_guard_aborts_when_deadline_moved_on_disk(repo, tmp_path, monkeypatch):
     """An extension landing between the caller's read and the stop
     wins: release() re-reads the record immediately before stopping,
-    sees the deadline moved into the future, and aborts — no stop is
-    issued and the record stands."""
+    """
     seed_record(repo)
     real_load = lease.load_record
     reads = {"n": 0}

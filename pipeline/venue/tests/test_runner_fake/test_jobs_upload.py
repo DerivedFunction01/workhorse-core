@@ -1,9 +1,7 @@
 """Bare (checkpoint-less) jobs and manifest uploads, against
 the fake colab CLI: the exit stamp is the outcome truth for a
 job outside the checkpoint protocol, a failed manifest upload
-fails the run at upload time, an oversize upload moves
-chunked and verified, and job scripts land under run-scoped
-remote names."""
+"""
 
 import hashlib
 import json
@@ -17,8 +15,7 @@ from runner_harness import FAKE, cli_calls, install_bare_job, logging_wrapper, r
 def test_checkpoint_less_job_completes_on_its_exit_stamp(tmp_path):
     """D2 (the remainder report): a job that writes its
     outputs and exits 0 without the checkpoint protocol records
-    complete — the launch wrapper's exit stamp is the outcome
-    truth the death branch used to override with 'failed'."""
+    """
     env = runner_env(tmp_path)
     install_bare_job(env, "bareok", 0)
     r = run_verb(env, "bareok")
@@ -33,7 +30,7 @@ def test_checkpoint_less_job_completes_on_its_exit_stamp(tmp_path):
 def test_checkpoint_less_job_failure_records_its_exit_code(tmp_path):
     """The same job exiting non-zero records failed with the
     payload's own code — not the generic 'exited before
-    completing' the death branch used to stamp on it."""
+    """
     env = runner_env(tmp_path)
     install_bare_job(env, "barebad", 3)
     r = run_verb(env, "barebad")
@@ -48,8 +45,7 @@ def test_checkpoint_less_job_failure_records_its_exit_code(tmp_path):
 def test_manifest_upload_failure_fails_the_run_at_upload_time(tmp_path):
     """D1 (the remainder report): a manifest upload whose
     transfer fails ends the run AT the upload — failed record,
-    the upload named — instead of launching a job that discovers
-    the missing file itself (or never does)."""
+    """
     env = runner_env(tmp_path)
     install_bare_job(env, "bareup", 0, uploads=["var/payload-data.bin"])
     root = Path(env["TEST_REPO_ROOT"])
@@ -71,17 +67,7 @@ def test_manifest_upload_failure_fails_the_run_at_upload_time(tmp_path):
 def test_small_upload_dead_channel_confesses_on_the_scaled_budget(tmp_path):
     """Size-scaled upload timeout (the commissioned
     improvement): the runner script is a small file, so a
-    channel that never answers must fail its launch on the
-    small budget the size prices — not the flat 600 s the
-    largest payloads carry. The wrapper sleeps the script
-    upload for 60 s; with the floor shrunk to 5 s the launch
-    fails fast, naming the upload stage and its timeout,
-    exactly the named-stage record the flat budget produced
-    at twelve minutes. The end-to-end bound below prices
-    the current discipline as measured: three upload
-    attempts at the scaled budget over the lease setup
-    traffic, ≈47 s in all — the flat budget's first
-    attempt alone would run 600 s."""
+    """
     env = runner_env(tmp_path)
     install_bare_job(env, "bareslow", 0)
     state = Path(env["FAKE_COLAB_STATE"])
@@ -100,20 +86,7 @@ def test_small_upload_dead_channel_confesses_on_the_scaled_budget(tmp_path):
 def test_oversize_manifest_upload_moves_chunked_and_verified(tmp_path):
     """An upload over the single-file ceiling routes through
     the chunked transfer (hash-verified) and lands whole on the
-    session — the ~100 MB bundle shape that silently failed
-    through the plain upload.
-
-    The fill is unique to this run (seeded from the run's own
-    tmp path and a fresh uuid), never a fixed pattern: the
-    chunked route stages its parts in the shared local chunk
-    cache (var/chunks under the runner root) under fixed part
-    names, each part identified by its per-part SHA-256. A
-    fixed fill has the same part hashes on every run, so
-    parts staged by an earlier run are indistinguishable
-    from this run's — an assertion on what moved, or on the
-    landed content's provenance, could be silently satisfied
-    by stale cached parts. Unique bytes make this run's
-    parts match nothing already in the cache."""
+    """
     env = runner_env(tmp_path)
     install_bare_job(env, "barebig", 0, uploads=["var/big.bin"], payload_route="transfer")
     root = Path(env["TEST_REPO_ROOT"])
@@ -137,12 +110,7 @@ def test_oversize_manifest_upload_moves_chunked_and_verified(tmp_path):
 def test_job_scripts_upload_to_run_scoped_remote_names(tmp_path):
     """Foreign-payload regression (the remainder lanes):
     every lane's gate script is named run.py, and the runner's
-    /content/<basename> slot made runs on a shared session
-    execute whichever payload landed last — one run carried a
-    foreign job's label and another died on its foreign args.
-    The remote script name now carries the run id: two jobs
-    whose scripts share a basename land in different slots,
-    neither of them the bare shared name."""
+    """
     env = runner_env(tmp_path)
     install_bare_job(env, "scopeone", 0)
     install_bare_job(env, "scopetwo", 0)

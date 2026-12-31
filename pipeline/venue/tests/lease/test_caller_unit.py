@@ -1,7 +1,7 @@
 """Caller attribution unit tests (plan: the caller-
 attribution plan, Step 1): the registry, the claim resolver, and the
 claims journal, against a scratch repo whose config carries its own
-fictional registry — the machine's local registry never leaks in."""
+"""
 
 import importlib.util
 import json

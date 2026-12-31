@@ -1,13 +1,6 @@
 """Lease unit tests: per-account budgets (venue rework).
-
 Accounts carry the caps model: a venue's accounts are named
 in config's `accounts` block and their caps live only in the
-`budgets` block, keyed per (venue, account) — the legacy flat
-cap keys are dropped, and an account with no budgets entry is
-uncapped. These tests pin the resolution matrix, the addressed
-caps write, the per-account spend split, the per-account
-guard, and the served accounts portions, all against the
-scratch fixture repo (no subprocess, no live config).
 """
 
 import json
@@ -127,8 +120,6 @@ def test_budget_check_prices_the_addressed_account(repo):
     assert out["ok"] is True
     # ...and refused for the backup account, whose own daily
     # cap is 0.5 but whose committed sum is priced against it
-    # once its spend + projection exceed it: an 8h window
-    # projects 0.64 > 0.5.
     out = lease.budget_check(colab, repo, cfg, shape, hours=8, now_dt=NOW, account="backup")
     assert out["ok"] is False
     assert out["reason"] == "daily-budget"

@@ -1,36 +1,8 @@
 #!/usr/bin/env python3
 """Session provisioning: the Chromium OS-library ensure.
-
 A fresh Colab image carries no Chromium runtime libraries, so
 every Playwright e2e leg on a new session fails at
 browserType.launch with a missing shared library
-(libatk-1.0.so.0 is the first) until someone provisions it by
-hand — and the provisioning dies with the session, so the
-failure returns at 100% on the next one (in the measured
-instance 74/74 legs died at ~6 ms each, read first as
-contention, then as product; the cure is
-`playwright install-deps chromium`).
-
-This payload is the runner-owned ensure: it checks the
-runtime library set with the distro's package state, installs
-the standard Chromium dependency set when anything is
-missing, and writes its verdict as JSON to --out — the lease
-machinery reads the verdict back and stamps it on the session
-record, so a later launch failure can cite provisioning
-instead of masquerading as a product or contention failure.
-
-A fresh runtime is a busy place: something else (a lane's
-interim install-deps, an env build) often holds the dpkg
-frontend lock in the same minutes. The apt calls therefore
-wait on the lock (DPkg::Lock::Timeout) and a lock failure
-retries a bounded number of times before the verdict may
-call itself failed; a verdict that still fails on the lock
-says so (lock_contended) instead of reading as a package
-failure (specimen: ember r1794417373 — install
-rc 100, frontend lock held by a concurrent apt-get, missing
-set unchanged).
-
-Usage: session_provision.py --out VERDICT.json
 """
 
 import argparse
@@ -42,7 +14,6 @@ from pathlib import Path
 # The Debian package set Playwright's install-deps installs
 # for Chromium (the lane-proven cure), as logical names —
 # _alternatives resolves each to the name this distro
-# actually carries (noble's t64 renames included).
 PACKAGES = [
     "libatk1.0-0",
     "libatk-bridge2.0-0",
@@ -84,14 +55,7 @@ def _alternatives(pkg: str) -> list:
     """The names a logical package may carry on this distro.
     Ubuntu noble's t64 transition renamed part of the set
     (libasound2 -> libasound2t64, libatk1.0-0 ->
-    libatk1.0-0t64, ...): the plain name has no installation
-    candidate there at all, and an install that names it
-    aborts atomically for the whole set (specimen: ember
-    r1794417373 — "Package 'libasound2' has no
-    installation candidate", nothing installed). A logical
-    package is satisfied by any alternative installed, and
-    installs under the first alternative that has a
-    candidate."""
+    """
     return [pkg, pkg + "t64"]
 
 
@@ -127,7 +91,7 @@ def _run_apt(argv: list, timeout: int):
     """One apt verb with the lock stance: apt waits on the
     dpkg lock (the -o option in argv), and a lock failure
     still retries a bounded number of times. Returns
-    (result, attempts)."""
+    """
     result = None
     attempts = 0
     while attempts < INSTALL_ATTEMPTS:

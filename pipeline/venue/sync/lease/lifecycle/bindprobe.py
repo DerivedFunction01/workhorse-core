@@ -1,22 +1,7 @@
 """The bind gate's probe seam (venue unification, W5
 item 5): the verdict the lifecycle's adoption gate
 consults, and the pinned candidate's refusal form.
-
 The probe is the Colab adapter's (sync/runner/
-colab_adapter.py) when the runner package rides in this
-process — its route-blocked verdict names the
-approval-outstanding episode a bare timeout reads as
-busy (the rowan-cliff-37 specimen: dispatches died at
-run-dir creation while every probe read "kernel
-executing") — and the lease's own keepalive.bind_probe
-where it does not (the lease-only entries). The lease
-core never imports the runner: the adapter module is
-found in sys.modules, never loaded from here. The
-adapter is constructed with the call's own handles (its
-probe reads nothing else), and an adapter failure falls
-back to the lease probe: the seam never costs the gate
-its probe. Verdicts ride the lease's own wire,
-{live, result, detail}.
 """
 
 import importlib
@@ -67,11 +52,7 @@ def pin_refusal(prefer_session, session, probe, cand) -> dict:
     """The pinned candidate's bind refusal: a route-blocked
     verdict names its episode (pin-route-blocked — the
     caller waits on the approval rather than re-pinning
-    or re-creating); any other failed probe is
-    pin-lineage-unhealthy. A busy probe never refuses a
-    pin: the pinned session binds as a co-tenant (the
-    venue contract's immediate-execution rule), so this
-    form is reached only on a probe that is not live."""
+    """
     if probe.get("result") == "route-blocked":
         return {
             "action": "pin-unavailable",

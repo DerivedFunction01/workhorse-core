@@ -2,29 +2,6 @@
 the assembled shapes the panel serves — the state-read
 cache's last good builds and the outbox's stored shape —
 so a panel restart serves the current shape at once
-while the refresh disciplines recompute behind it
-(owner ruling: workbench and venue state
-persists in a database, or the surfaces load slowly /
-not at all across restarts).
-
-The store is a materialisation, never a source of
-truth. The state builds it holds are the core's own
-assembled documents, recomposed by the core on every
-refresh from the lease records and the segment journal;
-the outbox shape it holds is keyed by the JSONL file's
-stat signature, so it can only ever prime a shape the
-file itself would parse to. Nothing here computes a
-served figure.
-
-Containment is the contract: every operation degrades
-to absent / no-op on any failure (missing directory,
-corrupt database, locked store, bad payload). The
-panel's cold behaviour without a store is today's
-behaviour, so a broken store must be indistinguishable
-from no store — never a failed read, never a failed
-append. Connections are short-lived per operation; the
-writers are the panel process's own threads, and
-SQLite's busy timeout serialises them.
 """
 
 import sqlite3
@@ -50,7 +27,7 @@ class ShapeStore:
     """One SQLite file holding the panel's persisted
     shapes. Payloads are opaque JSON text owned by the
     callers; the store keeps the text and its stamps,
-    nothing more."""
+    """
 
     def __init__(self, path: Path):
         self._path = Path(path)
@@ -79,7 +56,7 @@ class ShapeStore:
         """Persist one state build under its key. A
         failure is a silent no-op: the in-memory cache
         already holds the build, and the next landing
-        retries the store."""
+        """
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             with closing(self._connect()) as conn:
@@ -115,7 +92,7 @@ class ShapeStore:
         """Persist the outbox shape under the stat
         signature it was built from. A failure is a
         silent no-op: the JSONL file remains the durable
-        record, and the next refresh point retries."""
+        """
         if signature is None:
             return
         try:

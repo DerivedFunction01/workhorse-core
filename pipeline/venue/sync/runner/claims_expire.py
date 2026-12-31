@@ -3,13 +3,6 @@
 claim whose launch-confirmation deadline passes with
 the claimant silent self-terminalizes, instead of
 standing in a pre-launch state until a hand settle.
-
-Leafed out of claims.py along the driver_face seam;
-claims re-exports every name here. The deadline is
-priced at the claim from the venue type's write-off
-clock (records_face.venue_write_off_s, stamped on the
-record as advance_deadline / advance_deadline_s by
-claims.pre_claim and records.claim_first_save).
 """
 
 import json
@@ -23,16 +16,7 @@ def claim_advance_expired(rec: dict, *, at_epoch: "float | None" = None) -> bool
     """The claim-to-advance test: a non-terminal record
     in a pre-launch state whose launch-confirmation
     deadline has passed (a pre-cure claim reads on its
-    claim_deadline plus the venue clock), whose launch
-    never began or confirmed, whose claimant shows no
-    advance inside the window (no launch-window
-    heartbeat after the claim), and whose claimant is
-    decidable as dead — its driver pid (daemon child,
-    else birth pid) provably dead, or no claimant pid
-    stamped at all (the stillborn claim: a claim frozen
-    at claiming whose claimant never stamped a pid). A
-    live claimant pid is an advance heartbeat in itself
-    and never expires, at any age."""
+    """
     from .claims import pid_alive
 
     if rec.get("state") not in ("claiming", "starting"):
@@ -63,10 +47,7 @@ def settle_expired_claim(rec: dict, *, at_epoch: "float | None" = None,
     """The expired claim's self-settle: the record
     terminalizes failed — its outcome class derives
     dispatch-blocked (no launch evidence stands) — with
-    the claimant death face named (the claimant pid, or
-    its absence) and the deadline it missed. Returns
-    the finding, or None when the claim has not
-    expired. mark is injectable for the suites."""
+    """
     if not claim_advance_expired(rec, at_epoch=at_epoch):
         return None
     mark = mark if mark is not None else mark_terminal
@@ -93,13 +74,7 @@ def settle_expired_claims() -> list:
     """The closing pass over the record store, the
     daemon-orphan pass's sibling: every pre-launch
     record its claim-to-advance deadline decides as
-    expired terminalizes through settle_expired_claim.
-    Stillborn claim sidecars — a claim that never became
-    a record (the .claim-<pid> staging file frozen at
-    claiming) — carry no record to settle: an expired
-    one is named here and removed, so its id is free
-    and the pass does not re-report it forever.
-    Per-record non-raising, like every closing pass."""
+    """
     findings = []
     for rec in _pass_records():
         if rec.get("state") not in ("claiming", "starting"):

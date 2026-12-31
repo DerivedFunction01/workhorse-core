@@ -7,15 +7,6 @@ from ..core import foundation, records, callers, run_store
 # --- Synchronous channel claims ----------------------------------------------
 # Local why: a runtime admits exactly one SSH connection, and a
 # synchronous colab-sh / colab-fs call holds it for the call's whole
-# duration — long enough, unrecorded, to starve every other rider
-# invisibly (the starvation incidents). Synchronous use
-# is therefore a claim: TTL'd, caller-attributed, granted only to a
-# session's sole active caller, and checked per attach. The claim
-# makes "one active caller" an explicit, journaled fact; detached
-# work (venue-run jobs, colab-sh --detach) never needs one and
-# stays open to every caller. Design of record:
-# the sync-channel design (option 3 composite).
-# Mechanics: docs/lease-workflow.md.
 
 CLAIM_KEY = "sync_claim"
 # The non-terminal vocabularies live with the pruned-jobs
@@ -30,21 +21,11 @@ DEFAULT_MAX_SYNC_SECONDS = 300
 # The journal evidence read is a bounded tail, not the whole file:
 # evidence only ever names attaches inside the freshness window,
 # and a journal line is ~150 bytes, so 256 KiB of tail is on the
-# order of a thousand attaches — days of burst traffic, far beyond
-# anything the window can reach. The bound exists so the gate's
-# hot path stops paying for the journal's whole history (E15).
 JOURNAL_TAIL_BYTES = 256 * 1024
 
 # Run-record activity evidence carries a freshness bound: a
 # live run's record file is re-saved on every reconcile outcome
 # (checkpoint read, poll failure, state change), so a record
-# untouched for this long belongs to a launcher that died
-# without closing it — the dead-"running" family (the
-# consol lane's dead feat records held their callers
-# "active" for hours and refused other lanes' sync plants).
-# Its caller is not active on its say-so. Registered jobs need
-# no bound here: the pruned projection (records.job_entry)
-# already retires a registration the moment its backing closes.
 RUN_EVIDENCE_STALE_S = 65 * 60
 # A free detached record (one not registered on a lease) stays
 # evidence at most one session lifetime: nothing outlives the
@@ -66,8 +47,7 @@ def sync_claim_policy(repo: Path) -> dict:
     """The sync_claim block of the lease config, resolved:
     {ttl_minutes, attach_window_minutes, max_sync_seconds}. A
     missing block or a non-positive/non-numeric value falls back
-    to the default — the knobs tune the window, they never
-    disable the claim."""
+    """
     block = foundation.load_config(repo).get("sync_claim")
     if not isinstance(block, dict):
         block = {}
@@ -87,13 +67,7 @@ def _run_records(repo: Path) -> list:
     """Every runner record in repo's store with its freshness
     stamp, read tolerantly — the extend guard's activity
     precedent (sync/extend_guard.py reads the same store the
-    same way); duplicated here because the guard lives outside
-    the package and the claim check must not depend on its
-    cadence. The stamp rides along because it is the freshness
-    signal active_callers bounds record evidence by: it is the
-    record's observed_at write stamp, falling back through
-    last_evidence_at and started_at — the stamp the wrapper
-    lays on every save, read the routecheck way."""
+    """
     out = []
     for rec in run_store.records(repo):
         stamp = None
@@ -110,11 +84,6 @@ def _run_records(repo: Path) -> list:
 # --- Detached shell records -----------------------------------------------------
 # colab-sh --detach launches register locally (E8): one record per
 # launch at results/detached/<id>.json, in the run-record
-# vocabulary — {id, session, caller, state, exit_code, started_at,
-# finished_at}. Written at launch, marked terminal by the poll
-# that observes the end. This is the record shape the orphan
-# census and the claim gate both read; it is a contract, kept
-# exact.
 
 
 def detached_record_path(repo: Path, did: str) -> Path:
@@ -125,10 +94,7 @@ def write_detached_record(repo: Path, rec: dict) -> None:
     """Persist one detached record (the records discipline: a
     denied write leaves the standing record intact and surfaces
     instead). Through the unified writer since the S9/P4
-    closure (contract 15) — this was bin/colab-sh's detached-
-    record surface, the writer surface S5 named as remaining:
-    its hand-rolled staged sibling is the platform writer's
-    protocol now, fsync and read-back included."""
+    """
     p = detached_record_path(repo, rec["id"])
     p.parent.mkdir(parents=True, exist_ok=True)
     foundation.staged_write(p, json.dumps(rec, indent=2).encode())
@@ -156,8 +122,7 @@ def mark_detached_terminal(repo: Path, did: str, state: str, exit_code, now_dt: 
     """Mark a detached record terminal (state "complete"/"failed",
     with the job's exit code and finish stamp) as its poll
     observes the end. Returns the updated record, or None when no
-    local record exists — a launch from another machine is not
-    this machine's to mark."""
+    """
     rec = read_detached_record(repo, did)
     if rec is None:
         return None
@@ -172,7 +137,7 @@ def _journal_tail_lines(path: Path) -> list[str]:
     """The caller-claims journal's tail lines: the last
     JOURNAL_TAIL_BYTES of the file, with the first (possibly
     partial) line dropped when the read started mid-file. See
-    the bound's note at the constant."""
+    """
     try:
         size = path.stat().st_size
         with path.open("rb") as fh:
@@ -191,14 +156,7 @@ def active_callers(repo: Path, session: str, now_dt: datetime | None = None) -> 
     """The distinct callers with live evidence on one session:
     {caller: [evidence, ...]}. Evidence kinds — a job registered
     on the lease record whose backing the pruned projection
-    still counts as live, a non-terminal run record naming the
-    caller whose file has been re-saved inside the freshness
-    bound, a running detached record naming the caller inside
-    one session lifetime, a channel attach in the caller-claims
-    journal inside the freshness window, or an unexpired long
-    hold on the session's claim. Anything older or weaker is
-    not activity; a caller with no live evidence is not active,
-    however recent their lease is."""
+    """
     now = foundation.now_or(now_dt)
     window_s = sync_claim_policy(repo)["attach_window_minutes"] * 60
     evidence: dict[str, list[dict]] = {}
@@ -218,12 +176,6 @@ def active_callers(repo: Path, session: str, now_dt: datetime | None = None) -> 
             # Registrations resolve through the pruned
             # projection (records.job_entry — the one place
             # that decides what "still running" means): a
-            # registration is evidence only while its backing
-            # record is live; a torn backing stands as unknown,
-            # per the projection's contract. Until this read
-            # went through the projection, a registration whose
-            # run had closed — or never existed — still held
-            # its caller active here.
             entry = records.job_entry(repo, job_id, session=session)
             if entry is None:
                 continue
@@ -250,8 +202,6 @@ def active_callers(repo: Path, session: str, now_dt: datetime | None = None) -> 
     # An unexpired long hold is its holder's live evidence until
     # its stated end (the decision-1 amendment): the holder makes
     # no attaches during a hold, so without this the claim would
-    # lapse holder-quiet mid-hold and admit a second sync caller
-    # into the collision the hold journal exists to prevent.
     stored = _stored_claim(repo, session)
     if stored is not None:
         hold_until = _parse(stored.get("long_hold_until"))
@@ -261,7 +211,6 @@ def active_callers(repo: Path, session: str, now_dt: datetime | None = None) -> 
     # Channel attaches: the freshest attach per caller inside the
     # window is the evidence; older lines are history. The read is
     # the journal's bounded tail (E15) — the window it must cover
-    # is minutes, the tail is days.
     freshest: dict[str, dict] = {}
     for line in _journal_tail_lines(callers.caller_claims_path(repo)):
         line = line.strip()
@@ -288,9 +237,6 @@ def active_callers(repo: Path, session: str, now_dt: datetime | None = None) -> 
 # --- Claim storage --------------------------------------------------------------
 # One claim per session, stored in exactly one place: on the lease
 # record when a record exists (written with save_record's staged
-# sibling + rename), else a standalone var file written the same
-# way. A torn or denied write therefore never leaves a half-claim:
-# the sibling is discarded and the standing claim survives.
 
 
 def _claim_file(repo: Path, session: str) -> Path:
@@ -346,12 +292,7 @@ def read_sync_claim(repo: Path, session: str, now_dt: datetime | None = None) ->
     """The session's live claim, or None. A claim is live until
     its TTL expires AND while its holder is not quiet: a holder
     whose last attach is older than the freshness window and who
-    shows no other live evidence has lapsed — the stored claim
-    reads as absent (a later grant overwrites it), so a dead
-    claimant never squats past their own silence. One exception
-    (the decision-1 amendment): a holder inside a journaled long
-    hold is never quiet — the hold is live evidence until its
-    stated end, so the claim cannot lapse mid-hold."""
+    """
     now = foundation.now_or(now_dt)
     claim = _stored_claim(repo, session)
     if claim is None:
@@ -398,12 +339,7 @@ def note_long_hold(repo: Path, session: str, caller: str, bound_seconds: float, 
     """Record a --long hold on the caller's own live claim (E3):
     the claim gains long_hold_until = now + the hold's bound, its
     expiry extends to the hold's end when that is later (the
-    claim must live at least as long as the hold it evidences),
-    and the attach stamp refreshes. The hold is journaled in the
-    caller-claims journal. Strict, like a grant: a hold that
-    cannot be stored is not recorded — it raises — because an
-    unrecorded hold is exactly the invisible collision the cap
-    exists to prevent."""
+    """
     now = foundation.now_or(now_dt)
     claim = read_sync_claim(repo, session, now)
     if claim is None or claim.get("caller") != caller:
@@ -427,25 +363,6 @@ def sync_rights(repo: Path, session: str, caller: str | None, now_dt: datetime |
     """May `caller` use the synchronous channel to `session` now?
     The verdict: {"allowed": True, "claim", "auto_claimed"} or
     {"allowed": False, "blocked_by": "claim"|"activity"|"active-caller", "holder",
-    "evidence", "expires_at"}. Rules, in order:
-
-    - A caller marked active in the registry is refused outright
-      (blocked_by active-caller): active means a potential use for
-      Colab exists even when no session is up (owner ruling),
-      so its work is detached-only — no claim is
-      granted and no occupancy state changes that.
-    - A live claim held by another caller refuses (blocked_by
-      claim) — the holder is named, with the claim's expiry.
-    - Any other caller with live evidence refuses (blocked_by
-      activity) — synchronous is off while multiple threads are
-      active, for the claimant too; their claim is NOT revoked,
-      it resumes when the session is single-occupancy again.
-    - Otherwise the caller is the sole active caller: an
-      unclaimed session auto-claims to them (journaled), a claim
-      of theirs refreshes its attach stamp.
-    - An unattributed caller (None) holds no claim and is checked
-      against claims and activity like anyone else; in a quiet,
-      unclaimed session they pass as today, unattributed.
     """
     now = foundation.now_or(now_dt)
     claim = read_sync_claim(repo, session, now)
@@ -492,10 +409,6 @@ def sync_rights(repo: Path, session: str, caller: str | None, now_dt: datetime |
         # A refresh is best-effort (E12, decision 8): the claim
         # already stands and was just read live; a failed refresh
         # write degrades to the stored claim and journals the
-        # degradation — it never refuses a valid holder for a
-        # local write condition. A grant, above, stays strict:
-        # an unstored claim is not granted, and its write failure
-        # propagates to the wrapper's fail-closed verdict.
         try:
             claim = _refresh(repo, session, claim, now)
         except Exception:  # noqa: BLE001
@@ -511,8 +424,7 @@ def claim_sync(repo: Path, session: str, caller: str | None, now_dt: datetime | 
     """The explicit claim (bin/venue-lease claim-sync): the gate's
     verdict as a lifecycle result — sync-claimed, or a refusal
     naming what blocks. Claiming is the gate run as an action:
-    an auto-claim on attach and an explicit claim are the same
-    grant."""
+    """
     if caller is None:
         return {"action": "sync-claim-unattributed", "session": session}
     verdict = sync_rights(repo, session, caller, now_dt)
@@ -525,8 +437,7 @@ def release_sync_claim(repo: Path, session: str, caller: str | None = None, now_
     """Release the session's claim. A presented caller who is not
     the holder is refused — a claim is its holder's to end. No
     presented caller is the operator's release (the panel's
-    actor), which always clears. Releasing frees the session
-    immediately; the next sole-active attach re-claims."""
+    """
     stored = _stored_claim(repo, session)
     if stored is None:
         return {"action": "sync-no-claim", "session": session}

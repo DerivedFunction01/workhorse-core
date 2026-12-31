@@ -1,20 +1,6 @@
 """Local launch root-pid stamp (venue-state plan, step 2):
 the job starts in the background inside the launch wrapper
 so its pid is stamped to root.pid in the run dir before the
-wrapper waits on it — root.pid is the root the venue-state
-sampler's process-tree reads walk from — and the launch's
-own SSH call reads the stamp back and carries it onto the
-run record as root_pid.
-
-The pins: the composed launch command carries the stamp
-form (background start, $! captured, root.pid written
-before the wait, the exit write after the wait — so the
-exit file still lands only when the job finishes, with
-the job's own status); a stamp the launch reads back
-lands on the record as an int; a launch whose read-back
-carries no pid (the stamp never landed) still confirms
-and stamps nothing. The entry point is loaded by path and
-its SSH seam scripted, as in the warmup suite.
 """
 
 import subprocess
@@ -40,7 +26,7 @@ def _step_of(remote: str) -> str:
 class FakeSSH:
     """A scripted _ssh seam, as in the warmup suite: the
     launch step answers with the given stdout, every other
-    step with a plain success."""
+    """
 
     def __init__(self, launch_stdout=b"launched\n"):
         self.launch_stdout = launch_stdout
@@ -66,10 +52,7 @@ def load_launch(monkeypatch, fake):
 def test_launch_command_carries_the_pid_stamp(monkeypatch):
     """The composed launch remote stamps the job's pid:
     the job starts in the background inside the wrapper,
-    $! is captured and written to root.pid, and the
-    wrapper then waits on that pid. The marker guard and
-    the nohup detachment are the old form's, unchanged,
-    and the launch reads root.pid back in the same call."""
+    """
     fake = FakeSSH()
     mod = load_launch(monkeypatch, fake)
     rec = {"run_id": "job-local-20261126T120000Z"}
@@ -87,8 +70,7 @@ def test_launch_command_carries_the_pid_stamp(monkeypatch):
 def test_exit_write_stays_after_the_wait(monkeypatch):
     """Exit-file semantics unchanged: root.pid is written
     before the wait (at launch), and the exit write comes
-    after it — the exit file appears only when the job
-    finishes, carrying the job's own status."""
+    """
     fake = FakeSSH()
     mod = load_launch(monkeypatch, fake)
     rec = {"run_id": "job-local-20261126T120000Z"}
@@ -101,7 +83,7 @@ def test_exit_write_stays_after_the_wait(monkeypatch):
 def test_record_gains_root_pid_when_the_stamp_is_read(monkeypatch):
     """A launch whose read-back carries the pid stamps it
     on the record as an int — the record the dispatch
-    saves as running right after _launch returns."""
+    """
     fake = FakeSSH(launch_stdout=b"launched\n4242\n")
     mod = load_launch(monkeypatch, fake)
     rec = {"run_id": "job-local-20261126T120000Z"}
@@ -112,7 +94,7 @@ def test_record_gains_root_pid_when_the_stamp_is_read(monkeypatch):
 def test_launch_without_a_pid_line_stamps_nothing(monkeypatch):
     """A stamp that never lands is not a launch failure:
     the launch confirms on "launched" alone and the
-    record carries no root_pid."""
+    """
     fake = FakeSSH(launch_stdout=b"launched\n")
     mod = load_launch(monkeypatch, fake)
     rec = {"run_id": "job-local-20261126T120000Z"}

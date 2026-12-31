@@ -1,40 +1,8 @@
 #!/usr/bin/env python3
 """Gate verdict reuse: the standing verdict for a tree,
 read from the run-record store.
-
 A gate's verdict is a function of the tree it judged and
 the check form it ran — the same tree under the same form
-re-gates to the same verdict, and re-executing it buys
-nothing but the venue time the wall-clock record already
-priced. This leaf is the verb surface over the store the
-verdicts already live in (results/runs, through
-records.py — no new store, no cache file):
-
-  lookup      the standing verdict for (tree sha, check
-              form), or None
-  stamp       a gate writer stamps its executed verdict
-              onto its own run record (the gate_verdict
-              field) as the run settles
-  invalidate  a standing verdict found wrong (a substrate
-              defect, a mis-composed tree that slipped its
-              assertion) is invalidated on its record with
-              a reason; lookup skips it from then on, and
-              the next fire executes
-  list        every standing verdict the store carries
-
-A verdict is reusable only from a TERMINAL record whose
-stamp matches the key exactly: the tree sha (the gated
-tree's own sha — a commit's `^{tree}`, the snapshot
-bundle manifest's tree) and the check form (the scoped
-check paths, as a set — path order is presentation, not
-selection). The newest stamp wins. A stamp whose record
-never settled, or whose verdict was invalidated, is not
-a verdict: it is a claim, and lookup does not serve it.
-
-The stamp is written by the gate writer, never by a
-reader: lookup is read-only over the record set it is
-given, and the store forms below are the only writers
-beside the writers' own settle paths.
 """
 
 import json
@@ -72,8 +40,7 @@ def stamp_verdict(rec: dict, *, tree_sha, check_form, check_rc,
     """Stamp an executed gate verdict onto its own run
     record. Returns the stamp, or None when the key is
     incomplete or the rc is not an integer — an unkeyed
-    verdict is executed evidence for its own run only and
-    enters no reuse."""
+    """
     key = verdict_key(tree_sha, check_form)
     try:
         rc = int(check_rc)
@@ -99,8 +66,7 @@ def invalidate_verdict(rec: dict, *, reason: str) -> bool:
     """Invalidate the verdict stamped on a record, with
     the reason. Returns False when the record carries no
     standing verdict to invalidate (none stamped, or
-    already invalidated) — invalidation is a verdict act,
-    not a rewrite of history: the stamp stays, marked."""
+    """
     stamp = rec.get(VERDICT_FIELD)
     if not isinstance(stamp, dict) or stamp.get("invalidated"):
         return False
@@ -135,8 +101,7 @@ def lookup_verdict(records, *, tree_sha, check_form) -> "dict | None":
     """The standing verdict for (tree sha, check form)
     over a record set, or None. The newest stamp wins —
     a re-executed fire (after an invalidation, or a form
-    the stamp predates) supersedes the older verdict for
-    the same key."""
+    """
     key = verdict_key(tree_sha, check_form)
     if not key:
         return None
@@ -173,8 +138,7 @@ def _store_records() -> list:
     """Every record the run-record store carries, read
     for the reading (an unreadable record is skipped,
     never fatal — the store_failure_history precedent).
-    The read rides the wrapper's iteration over the
-    store."""
+    """
     from . import records_store
     return list(records_store.iter_records())
 
@@ -193,8 +157,7 @@ def store_invalidate_verdict(*, tree_sha, check_form, reason) -> bool:
     """Invalidate the standing verdict for a key in the
     store: the newest stamped record for the key takes
     the invalidation and is saved back through
-    records.save_record. False when no standing verdict
-    for the key exists to invalidate."""
+    """
     verdict = store_lookup_verdict(tree_sha=tree_sha, check_form=check_form)
     if verdict is None:
         return False
@@ -211,7 +174,7 @@ def _main(argv) -> int:
     """The verb surface as a command, for formation and
     operators: lookup prints the standing verdict JSON
     (exit 3 when none stands), invalidate marks it with
-    a reason, list prints every standing verdict."""
+    """
     import argparse
 
     parser = argparse.ArgumentParser(prog="gate_verdicts")

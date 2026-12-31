@@ -1,19 +1,7 @@
 """Harness bootstrap payload (connector plan, Step 5): install
 the connector client in this session and prove one attributed
 read through the ferry.
-
 The job's uploads land beside this script's working directory:
-the bin/harness client and the consumer's token file. Install:
-the client goes to harness-client/harness, the token to
-harness-client/token at 0600 — and the uploaded token copy is
-shredded (zero-overwritten, then unlinked) so the token exists
-in exactly one place in the session. The ferry dirs are
-created; the smoke call (chat_list, a bridged read) runs with
-the token read from its installed home into the subprocess
-environment only — it is never written to any config file or
-output. The smoke verdict lands in the run's outputs as
-smoke-result.json; the payload exits with the smoke's verdict,
-so the run record states the bootstrap's truth.
 """
 
 import argparse

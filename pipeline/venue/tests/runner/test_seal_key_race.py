@@ -1,42 +1,6 @@
 """The seal key's race: two first-ever seals on a
 keyless tree must both stay openable.
-
 The specimen: the register formation's racing
-reproduction, run on a tree whose key did not yet
-stand, hit a second hole in the seal path —
-ensure_key is check-then-create, so both seals saw
-the key absent and both minted one, and the second
-staged rename overwrote the first key after the
-first seal had already loaded it and sealed its
-blobs under it. Those blobs are unopenable forever:
-their integrity tag names a key that no longer
-stands. (On the specimen's real tree the key long
-existed, so the register pin plants it first; this
-pin's subject is the creation it steps around.)
-
-The cure is the register's discipline extended to
-the key store (sealed.ensure_key): a blocking flock
-on the key's sibling lock file held across the
-existence check and the create, so the second
-creator waits, then sees the key the first created
-and mints nothing. These pins drive the real seal
-verb (local_seal.seal_job) from two threads whose
-key writes are widened into the specimen's exact
-interleave — seal-b's existence check before
-seal-a's key lands, seal-b's rename held until
-seal-a has loaded the key it created: against the
-unlocked form the racing pin strands seal-a's blobs
-deterministically; against the locked form both
-seals' blobs open under the one surviving key and
-verify-sealed passes on both. The holds are
-timeout-bounded, because under the locked form
-seal-b cannot reach its write until seal-a's whole
-ensure has landed, so it must not wait for a load
-that can only happen after it releases the lock.
-The existing-key and single-seal shapes are pinned
-unchanged: a standing key is never overwritten,
-and a first seal creates it once, mode 600, as hex
-text of the key bytes.
 """
 
 import json
@@ -84,15 +48,7 @@ def seams_for(sealed, repo: Path) -> dict:
 def widen_key_creation(monkeypatch, sealed):
     """Widen the check-then-create window the specimen
     hit, deterministically. seal-b's key write is the
-    held one: entering it proves seal-b has already
-    passed its existence check, so it releases seal-a
-    (gated on that proof) and then holds its rename
-    until seal-a has loaded the key it created — the
-    exact window in which the pre-cure form overwrites
-    a key already in use. Both holds are
-    timeout-bounded for the locked form's sake (see
-    the module docstring). Returns the gate seal-a
-    waits on before starting."""
+    """
     real_write = sealed.staged_write
     real_load = sealed.load_key
     b_checked = threading.Event()
@@ -145,7 +101,6 @@ def test_racing_first_seals_on_keyless_tree_keep_both_blobs_openable(
     assert sorted(e["job"] for e in register["jobs"]) == ["race-a", "race-b"]
     # The hard requirement, in the machinery's own
     # verdict: both jobs' blobs open under the one
-    # surviving key, and verify-sealed passes on both.
     verify = seams_for(sealed, repo)
     assert local_seal.verify_sealed("race-a", verify) == 0
     assert local_seal.verify_sealed("race-b", verify) == 0
@@ -172,8 +127,6 @@ def test_ensure_key_serializes_concurrent_creators(tmp_path, monkeypatch):
     monkeypatch.undo()
     # One key was minted: both creators loaded the
     # same bytes, and the key that stands is those
-    # bytes — no creator's key was overwritten after
-    # it was loaded.
     assert loaded["seal-a"] == loaded["seal-b"]
     assert sealed.load_key(repo) == loaded["seal-a"]
 

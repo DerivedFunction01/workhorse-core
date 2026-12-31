@@ -1,29 +1,7 @@
 """The venue-side reap payload: the local actuator's
 kill instrument, homed as its own leaf.
-
 The local reap rides one SSH exec running this payload
 on the venue: sweep the run's match (the root's
-descendants, the root's process group, every process
-naming the run's directory) with TERM, wait the grace,
-KILL the survivors, verify the table empty, and only
-then write the run's exit file. Before anything is
-signalled, the payload stats the run's declared
-heartbeat across its own directories: a heartbeat fresh
-inside its window holds the reap — the verdict names
-the hold and the reading, and the entry stamps the
-record's evidence clocks from it.
-
-The payload is an embedded script because the venue
-cannot import this package; its matching walk mirrors
-venue_actuate's pure match functions and is pinned
-against them by fixtures (tests/runner/
-test_venue_actuate.py). build_reap_command embeds one
-run's literals into the script; parse_reap_output reads
-its one verdict line back. The constants the payload
-carries — the reap exit code, the TERM grace, the
-heartbeat default window — are homed here with it;
-venue_actuate re-exports every moved name for its
-standing consumers.
 """
 
 import json
@@ -40,9 +18,6 @@ TERM_GRACE_S = 8
 # A declared heartbeat's default freshness window when the
 # manifest names no window of its own: the classifier's
 # grace (venue_classify.GRACE_S) — a payload proving life
-# at least once per grace period is never the frozen tree
-# the wedged verdict describes. The Colab leg's constant
-# (colab_actuate.HEARTBEAT_DEFAULT_MAX_AGE_S), mirrored.
 HEARTBEAT_DEFAULT_MAX_AGE_S = 600
 
 
@@ -287,19 +262,7 @@ def build_reap_command(
     """The single SSH exec payload for one reap: sweep the
     run's whole match (tree, process group, run-dir name)
     with TERM, wait the grace, KILL the survivors, verify
-    the table empty, and only then write the exit file.
-    The run id and root pid are embedded as literals (the
-    sampler payload's form); the run id is a dispatcher-
-    minted name, never free text. The run's heartbeat
-    declaration rides the same way (the record's stamped
-    basename and its freshness window — the classifier's
-    grace when the manifest declares no window of its
-    own): the payload stats the heartbeat before it
-    signals anything, and a fresh one holds the reap. A
-    local record carries no remote_out today (the local
-    job's own dir is its run dir); the scope leg stands
-    for a record that ever carries one, resolved
-    venue-side exactly as the Colab payload resolves its."""
+    """
     window = heartbeat_max_age_s if heartbeat_max_age_s else HEARTBEAT_DEFAULT_MAX_AGE_S
     script = (
         _REAP_SCRIPT.replace("__RUN_ID__", json.dumps(str(run_id)))
@@ -317,7 +280,7 @@ def parse_reap_output(text: str):
     """Reap payload output -> its verdict dict, or None when
     no REAPJ line arrived (the exec failed, timed out, or
     the venue answered something else — an unread reap is a
-    hold, never a settle)."""
+    """
     for line in (text or "").splitlines():
         if line.startswith("REAPJ "):
             try:

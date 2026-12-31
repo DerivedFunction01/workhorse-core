@@ -3,27 +3,6 @@
 (envelope_dispatch.dispatch, shared with the local entry)
 hands its completed composition here through the
 launch_grouped seam, and this leg drives it as ONE Colab
-run — one envelope record on the lease's shared session,
-one payload that executes the constituents in order
-in-session, each in its own subdir of the run's upload
-directory under its division's stamps.
-
-The local leg launches its constituents concurrently over
-SSH; the Colab form runs them in declaration order — the
-grouped jobs share one session's kernel channel, and the
-envelope's division already priced their shares, so order
-is the form's contract here, not a serialization of the
-venue. The envelope's exit is the first non-zero job exit
-in order, 0 when all are green — the local launcher's
-verdict rule, kept.
-
-A Colab shape's catalog entry declares no core/pid
-capacity (the CLI space names accelerators and memory, not
-ceilings), so the envelope declaration declares it itself
-(the capacity field, envelope.envelope_error's contract)
-and declared_capacity below resolves it for the
-composition's seam — the local form's config-declared
-shape capacity in the declaration's own vocabulary.
 """
 
 import json
@@ -55,9 +34,7 @@ def declared_capacity(shape_id, spec) -> "dict | None":
     """The Colab envelope's declared capacity: the
     declaration's own capacity field ({cores, pids}),
     resolved for envelope_dispatch's declared_capacity
-    seam. Absent or malformed → None, and the composition
-    refuses through the envelope leaf's table rule rather
-    than inventing a capacity."""
+    """
     cap = spec.get("capacity") if isinstance(spec, dict) else None
     if not isinstance(cap, dict):
         return None
@@ -73,9 +50,7 @@ def _wrapper_args(job: dict, run_id: str) -> list:
     """A constituent's manifest args for the in-session
     wrapper: an arg naming one of the job's uploads under
     /content points at the job's own subdir copy (the
-    launch window's rewrite_upload_args rule, with the
-    constituent's subdir as the run's directory); every
-    other arg passes verbatim."""
+    """
     manifest = job["job"]
     names = {Path(u).name for u in manifest.get("uploads") or [] if isinstance(u, str)}
     base = f"/content/runs/{run_id}/{job['name']}"
@@ -98,14 +73,7 @@ def envelope_wrapper(jobs, run_id: str) -> str:
     """The generated in-session payload for one Colab
     envelope: run every constituent in declaration order,
     each in its own subdir of the run's upload directory
-    with its division's env stamps (the local launcher's
-    stamp set), stamp each job's root pid and exit file as
-    the local launcher does, and exit with the first
-    non-zero job exit in order (0 when all are green). A
-    constituent's interpreter follows its script's form —
-    Python by the Colab tree's convention, bash for a .sh
-    script — and its declared out lands under the
-    envelope's out dir in its own subdir."""
+    """
     entries = []
     for job in jobs:
         stamps = job["stamps"]
@@ -166,20 +134,7 @@ def launch_grouped(facts, jobs) -> int:
     """The Colab envelope launch leg, driven by
     envelope_dispatch through its launch_grouped seam with
     the completed composition (facts: the envelope's name,
-    spec, venue, shape, caller, constituents, budget,
-    fraction, timeout, detach and pin; jobs: the composed
-    per-job entries in declaration order). Births the one
-    envelope record (venue "colab", constituents and the
-    heartbeat declaration stamped as the local birth
-    stamps its own), acquires the shape's shared session
-    through the solo dispatch's own acquire, stages the
-    constituents beside the generated wrapper, and hands
-    the launch window (execute) a synthetic job whose
-    script is the wrapper and whose extra uploads are the
-    constituents' files under their per-job subdirs. Exit
-    codes mirror the solo dispatch: 2 for a pre-birth
-    refusal, 1 for an acquire or launch failure, execute's
-    own verdict otherwise."""
+    """
     name = facts["name"]
     spec = facts["spec"]
     shape_id = facts["shape_id"]
@@ -227,7 +182,6 @@ def launch_grouped(facts, jobs) -> int:
     # The transport stamp, the solo dispatch's own call: an
     # envelope declaration carries no branch transport, so
     # the stamp is the plain bundle form and no branch
-    # window opens.
     transport, branch_err, branch_ctx = transport_setup(rec, {}, None)
     if branch_err is not None:
         close_launch_failure(rec, branch_err, "branch transport")
@@ -267,10 +221,6 @@ def launch_grouped(facts, jobs) -> int:
     # The payload staging: the wrapper and each
     # constituent's script and uploads under the run's var
     # staging, addressed into the run's upload directory
-    # under per-job subdirs by the launch window's extra
-    # uploads. The staging is this machine's copy only —
-    # the window ships the bytes — and drops when it
-    # returns.
     staging = REPO / "var" / f"envelope-{run_id}"
     extra_uploads = []
     for job in jobs:

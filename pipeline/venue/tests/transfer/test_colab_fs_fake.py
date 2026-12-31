@@ -1,21 +1,6 @@
 """colab-fs driver tests against a stub channel (no network, no ssh).
-
 The driver resolves its channel as its own repo's bin/colab-sh, so
 the fixture builds a scratch repo tree: the real bin/colab-fs, a
-stub bin/colab-sh that captures stdin and emits a canned verdict
-with a canned exit code, and the real snippets/channels/fs_ops.py. Pins the
-assembly: the captured stream's payload segment decodes to
-snippets/channels/fs_ops.py byte-for-byte, the spec JSON carries the right
-op/path/base64 fields, verdicts and exit codes propagate, read
-splits content (stdout) from verdict (stderr), and usage errors
-exit 2.
-
-The E7 section pins the payload bounds: the driver refuses an
-over-ceiling write before the channel is touched (naming
-bin/colab-xfer, the bulk verb), every read spec carries the byte
-cap, and the payload itself streams a read in bounded chunks —
-never materializing the file's lines — and refuses a window over
-the byte cap.
 """
 
 import base64
@@ -46,9 +31,6 @@ exit "${COLAB_FS_STUB_RC:-0}"
 def make_fake_repo(tmp_path: Path) -> Path:
     # The fake mirrors the real pipeline layout — venue under
     # pipeline/ beside platform/ — because the driver sources
-    # the unified argument parser from pipeline/platform/
-    # (argv.sh) by a path relative to its own bin/ home, the
-    # same relative shape the real tree carries.
     venue = tmp_path / "pipeline" / "venue"
     (venue / "bin").mkdir(parents=True)
     (venue / "adapters" / "colab" / "snippets" / "channels").mkdir(parents=True)
@@ -279,7 +261,7 @@ def test_usage_errors_exit_2(tmp_path):
 def test_channel_refusal_is_terminal_no_retry(tmp_path):
     """A claim refusal from the channel (colab-sh exit 2) propagates
     as the driver's own exit with exactly one channel invocation —
-    the driver never retries a refusal into a second hold."""
+    """
     driver = make_fake_repo(tmp_path)
     count = tmp_path / "sh-calls.txt"
     stub = driver.parent / "colab-sh"
@@ -305,9 +287,7 @@ def test_channel_refusal_is_terminal_no_retry(tmp_path):
 def test_write_over_the_ceiling_refuses_before_the_channel(tmp_path, monkeypatch):
     """An over-ceiling write is refused by the driver itself: the
     channel is never invoked (the stub would have created its
-    capture file), nothing is written, and the refusal names the
-    bulk verb. --from and --stdin are bounded alike; an
-    under-ceiling write proceeds as before."""
+    """
     monkeypatch.setenv("COLAB_FS_MAX_WRITE_BYTES", "10")
     driver = make_fake_repo(tmp_path)
     local = tmp_path / "local.txt"
@@ -365,8 +345,7 @@ class _CountingReader:
 def test_payload_read_streams_bounded_chunks_and_never_materializes(tmp_path, monkeypatch):
     """A paged read of a file larger than the payload's chunk:
     every in-session read is one bounded chunk, the whole-file
-    read the old implementation materialized with is never called,
-    and the verdict is the same as the materializing one's."""
+    """
     target = tmp_path / "big.txt"
     blob = b"".join(b"line %05d xxxxxxxxxxxxxxxxxxxx\n" % i for i in range(5000))
     target.write_bytes(blob)
@@ -400,8 +379,7 @@ def test_payload_read_streams_bounded_chunks_and_never_materializes(tmp_path, mo
 def test_payload_read_line_boundaries_match_splitlines(tmp_path):
     """The streaming splitter's line definition is bytes.splitlines'
     own — \\r, \\r\\n, and \\n bound lines, and nothing else does:
-    \\v, \\f, and \\x1c-\\x1e are str.splitlines boundaries, never
-    bytes ones — including a \\r\\n pair straddling the chunk seam."""
+    """
     payload = b"a\rb\r\nc\vd\fe\x1cf\x1dg\x1eh\nlast"
     target = tmp_path / "bounds.txt"
     target.write_bytes(payload)
@@ -436,7 +414,7 @@ def test_payload_read_window_over_the_byte_cap_refuses_naming_xfer(tmp_path):
 def test_payload_read_default_cap_bounds_a_huge_window(tmp_path):
     """--max-lines 0 no longer lifts every cap: a window past the
     default 50 MB byte cap refuses under a bare spec, and an
-    explicit max_bytes of 0 is the deliberate lift."""
+    """
     target = tmp_path / "huge.txt"
     blob = b"x" * (50 * 1024 * 1024 + 1) + b"\n"
     target.write_bytes(blob)
@@ -450,10 +428,7 @@ def test_payload_read_default_cap_bounds_a_huge_window(tmp_path):
 def test_refused_attach_produces_no_verdict_and_fails(tmp_path):
     """The sync-claim gate ANSWERS a refused attach (refusal text
     + the detached alternative) instead of failing it, so the
-    payload never runs and no verdict exists. The driver must
-    not report success for a plant that wrote nothing: exit 1,
-    the non-landing named (lanes built hours of
-    work on refused plants that exited 0)."""
+    """
     driver = make_fake_repo(tmp_path)
     local = tmp_path / "src.txt"
     local.write_bytes(b"payload")
@@ -465,7 +440,7 @@ def test_refused_attach_produces_no_verdict_and_fails(tmp_path):
 def test_write_with_mismatched_landed_hash_fails(tmp_path):
     """An ok verdict whose after_sha256 is not the local
     content's hash is not a landed write: the driver verifies
-    the hash the payload reports against the bytes it sent."""
+    """
     driver = make_fake_repo(tmp_path)
     local = tmp_path / "src.txt"
     local.write_bytes(b"payload")

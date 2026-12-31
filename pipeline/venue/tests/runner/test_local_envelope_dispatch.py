@@ -1,12 +1,7 @@
 """Envelope dispatch pins for bin/venue-run: the --envelope
 form composes the declared jobs into one launch — the
 envelope record carries its constituents in order with
-their stamps, each job's launch payload carries its
-stamps, the generated launcher starts every tree before
-waiting, and defective declarations refuse before any
-launch work. The seam form mirrors the union dispatch
-pins: the entry loads by path and its seams are stubbed,
-never raw argv past the unified parse."""
+"""
 
 import json
 import sys
@@ -117,13 +112,6 @@ def test_envelope_dispatch_records_constituents_in_order_with_stamps(
     assert [c["job"] for c in constituents] == ["job-a", "job-b"]
     # host-b: the local template's live ceiling (4096
     # pids - the 128 system reserve) x 0.75 = 2976 budget
-    # over 2 jobs — 1488 shares (the stale declared 1024
-    # priced this at 672/336 before the step-5 cure).
-    # job-a prices by the flat burst (1488 // 860 -> 1
-    # worker, pool cap the whole share); job-b declares
-    # its connection pool (5 x 39 + 150 = 345; 1488 // 345
-    # -> 4 workers, pool cap 372), and the record carries
-    # the declared worst case that priced it.
     assert constituents[0]["thread_share"] == 1488
     assert constituents[0]["workers"] == 1
     assert constituents[0]["pool_cap"] == 1488
@@ -147,10 +135,7 @@ def test_envelope_birth_carries_the_manifests_heartbeat_declaration(
 ):
     """Census row 2.16: an envelope record's birth stamps
     the envelope declaration's heartbeat and its freshness
-    window through the same helpers a solo local birth
-    uses (manifest_shape.heartbeat_of /
-    heartbeat_max_age_of), so an envelope run holds the
-    heartbeat-hold parity solo runs carry."""
+    """
     spec = dict(SPEC, heartbeat="heartbeat.json", heartbeat_max_age_s=1200)
     mod, saved, launched = _fixture(tmp_path, monkeypatch, spec)
     monkeypatch.setattr(sys, "argv", ["venue-run", "--envelope", "my-env", "--detach"])
@@ -165,8 +150,7 @@ def test_envelope_birth_heartbeat_defaults_when_undeclared(
 ):
     """An envelope declaration with no heartbeat stamps
     the helpers' own defaults — None and None (the
-    actuator's default window governs), exactly as a solo
-    birth of an undeclared job."""
+    """
     mod, saved, launched = _fixture(tmp_path, monkeypatch, SPEC)
     monkeypatch.setattr(sys, "argv", ["venue-run", "--envelope", "my-env", "--detach"])
     assert mod.main() == 0
@@ -248,9 +232,5 @@ def test_envelope_refuses_a_positional_and_a_missing_declaration(
     assert mod.main() == 2
     # A name declared in neither adapter's tree carries no
     # venue evidence: the unified entry refuses it
-    # venue-indeterminate at classification (venue-parity
-    # census 5.6 — --envelope routes by the declaration's
-    # tree), before either kind's own missing-declaration
-    # refusal can speak.
     assert "venue-indeterminate" in capsys.readouterr().err
     assert launched == {}

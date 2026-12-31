@@ -1,16 +1,6 @@
 """Binding-guard units: the funnel's heal is loud and sticky.
-
 Pins the cure for the binding-store truncation
 class. The old guard restored a clobbered sessions.json from
-its per-call snapshot and swallowed every failure: a restore
-denied in the same write-denial wave that truncated the file
-left it at 0 bytes, later calls snapshotted the damage and
-stood down ("no snapshot, no restore"), and the fleet read
-blind for hours — twice in one night. The guard now journals
-every outcome, serves a binding-state finding, heals a
-damaged-at-start call from the persisted last-healthy copy
-(filtered to live lease records), and refreshes that copy on
-every healthy ending.
 """
 
 import importlib.util

@@ -1,8 +1,6 @@
 """env_build.sh unit tests: Unit 0 uv resolution over fake HOME/PATH
 fixtures, the no-bare-uv rule, the shell-canonical job route (Step 4),
 and one functional fixture build — a fictional repo whose own
-init_venv.py builds its venv, driven end to end by the shell build.
-No network, no Colab: uv and the installer are stubs.
 """
 
 import json

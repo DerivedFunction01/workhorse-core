@@ -3,10 +3,7 @@
 a target's container does not answer, whether its HOST
 stands on the tailnet at all. The two faces route
 differently — host off-mesh is the machine's power or
-network, host on-mesh with a silent container is the
-stack's own recovery ladder — and an undifferentiated
-unreachable handed both to the owner as one errand.
-The read never verdicts: every failure is unknown."""
+"""
 
 import json
 import urllib.request
@@ -32,8 +29,7 @@ def classify(devices, tailnet_ip, now_dt):
     """The mesh face for one tailnet address over a device
     list of the control plane's shape: on-mesh when the
     matching device was seen within the bound, off-mesh
-    when it stands older, unknown when no device matches
-    or its stamp is unreadable."""
+    """
     for device in devices or []:
         if tailnet_ip not in (device.get("addresses") or []):
             continue

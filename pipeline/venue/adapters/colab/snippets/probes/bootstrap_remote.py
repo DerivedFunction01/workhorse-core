@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
 """Remote bootstrap probe: report the VM's Python toolchain.
-
 Records the system python version and the uv build this repo's env
 provisioning guarantees (Unit 0): uv is resolved by candidate absolute
 paths ($COLAB_UV_BIN, PATH, ~/.local/bin, ~/.cargo/bin) and verified —
-never invoked as a bare name, and never installed from here.
-
-Optionally installs a requirements file, into an isolated scratch venv
-created by the resolved uv (default /content/.bootstrap-venv, override
-$BOOTSTRAP_VENV): the retired bare-uv `--system` route is gone, and
-nothing here installs into the system python.
-
-Usage on the VM: bootstrap_remote.py [requirements.txt]
 """
 
 # Portability exceptions (gate component directives):

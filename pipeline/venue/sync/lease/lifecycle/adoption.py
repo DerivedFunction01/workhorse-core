@@ -1,19 +1,7 @@
 """Nameless-assignment adoption: the endpoint form of adopt.
-
 Local why: adoption was name-keyed end to end, so a live
 assignment whose name was lost server-side — absent by name
 from the listing, or wearing "?" — could not re-enter the
-lease at all (the first-rotation pair, assigned
-and billing for hours, released unadopted). The name is the
-machinery's own identifier, not evidence: this flow mints a
-fresh one through the naming module, binds it to the
-endpoint, and restores the record from the endpoint's own
-evidence under that name — renewal-config first, extension
-events over it, nothing invented, exactly as the named
-adoption restores. The evidence is recovered by endpoint:
-identity stamps bind names to endpoints, so the endpoint's
-prior name (when one exists) names the evidence chain the
-census reads. Mechanics: docs/lease-workflow.md.
 """
 
 from datetime import datetime, timezone
@@ -27,18 +15,7 @@ def adopt_nameless(colab, repo: Path, endpoint: str, deadline=None, hours: float
     """Adopt one live assignment that carries no usable name,
     by its endpoint. Verdicts mirror the named path's:
     adopt-absent when the server holds no such assignment,
-    adopt-unknown when a read cannot be made, adopt-has-record
-    when a prior name for the endpoint already holds the lease
-    (the namelessness is then a binding problem, not an
-    adoption). Two verdicts are this flow's own:
-    adopt-nameless-named when the endpoint already displays a
-    usable name (the named path owns it), and adopt-bind-failed
-    when the minted name's bind does not verify on a listing
-    re-read — no record is planted on an unverified bind.
-    Caller validation happens at the wrapper seam, as for
-    adopt; the record's caller is the evidence's creator, with
-    the operator's claim journaled as a ride, exactly as the
-    named adoption does it."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     cfg = foundation.load_config(repo)
     if not cfg.get("enabled"):

@@ -1,7 +1,7 @@
 """Session shape gate against the fake colab CLI and in
 process (under the enforcing gate_repo fixture): the refusal
 matrix, the panel bypass's two halves, the test claim, the
-standing exemption, and the CLI exit codes."""
+"""
 
 import json
 import subprocess
@@ -13,9 +13,6 @@ from fake_harness import PNOW, FakeColab, _seed_cli_catalog, gate_journal, gate_
 
 # --- Session shape gate (plan: the agent-session-shape-gate plan) --
 # The gate's own tests run in-process under an ENFORCING fixture
-# config (gate_repo), unlike the general suite's permissive doors.
-# One CLI test pins the refusal's exit code and the panel bypass
-# against the live config.
 
 
 def test_gate_refuses_agent_on_standard_and_gpu(tmp_path, monkeypatch):
@@ -39,9 +36,7 @@ def test_gate_refuses_agent_on_standard_and_gpu(tmp_path, monkeypatch):
 def test_gate_agent_high_ram_is_now_a_caller_start_refusal(tmp_path, monkeypatch):
     """Caller attribution reversed the old agent-creation allowance:
     an agent-class actor may no longer create even a High-RAM
-    session — creation belongs to the panel, the standing duty,
-    and the lease duty consuming demands. The refusal names the
-    caller and the seam, attempts no creation, and leaves no record."""
+    """
     repo = gate_repo(tmp_path, monkeypatch)
     fake = FakeColab()
     out = lease_mod.acquire(fake, repo, "cpu-highram", now_dt=PNOW, caller="alpha")
@@ -95,7 +90,6 @@ def test_gate_standing_exemption_is_exact(tmp_path, monkeypatch):
     fake = FakeColab()
     # The infra actor admitting the standing duty's own lease: the
     # gate fixture's standing shape is plain CPU, and the exemption
-    # needs the duty's standing marker as well as the via.
     out = lease_mod.acquire(fake, repo, "cpu", now_dt=PNOW, via="standing", standing=True)
     assert out["action"] == "created"
     assert [e["kind"] for e in gate_journal(repo)] == ["shape-infra"]
@@ -151,7 +145,6 @@ def test_gate_renewal_refuses_standard_window(tmp_path, monkeypatch):
     out = lease_mod.reap(fake, repo, now_dt=PNOW)
     # The Standard window is not recreated; its record is kept and
     # the reap surfaces renewal-failed. The High-RAM window renews
-    # (its result names the new session the record swapped onto).
     by_session = {r["session"]: r["action"] for r in out["records"]}
     assert by_session["standard"] == "renewal-failed"
     renewed = [r for r in out["records"] if r["action"] == "renewed"]
@@ -167,7 +160,7 @@ def test_gate_renewal_refuses_standard_window(tmp_path, monkeypatch):
 def test_gate_cli_refusal_exit_code_and_panel_bypass(tmp_path):
     """Against the live config: an agent actor (no claim in env) is
     refused with exit 1 on Standard and GPU shapes; the panel's
-    two halves together start the Standard shape."""
+    """
     env = lease_env(tmp_path)
     env.pop("VENUE_LEASE_ACTOR", None)
     _seed_cli_catalog(env)
@@ -197,9 +190,7 @@ def test_gate_cli_refusal_exit_code_and_panel_bypass(tmp_path):
 def test_gate_post_start_shape_mismatch_stops_and_refuses(tmp_path):
     """Step 5: the binding the fake CLI records says the fresh
     High-RAM session came up on a Standard endpoint (m-s-) — the
-    acquire stops it, writes no lease record, and reports
-    shape-mismatch. The agreeing class lets the next acquire
-    through untouched."""
+    """
     env = lease_env(tmp_path)
     env["FAKE_COLAB_FORCE_CLASS"] = "s"
     r = subprocess.run([sys.executable, str(lease_bin(env)), "acquire", "--shape", "cpu-highram"], capture_output=True, text=True, env=env, timeout=300)
@@ -232,9 +223,7 @@ WORK_GATE = {
 def test_gate_work_allowance_admits_standard_by_work_type(tmp_path, monkeypatch):
     """The standard_work_classes allowance: the standard shape
     admits a declared thread-bound or light-compute work class
-    on basis work-allowed, under any caller; compute-bound and
-    undeclared work keep the global rule, and no work class
-    admits an accelerator shape."""
+    """
     repo = gate_repo(tmp_path, monkeypatch, gate=WORK_GATE)
     policy = lease_mod.session_gate_policy(repo)
     assert policy["standard_work_classes"] == ["thread-bound", "light-compute"]
@@ -254,8 +243,7 @@ def test_gate_work_allowance_admits_standard_by_work_type(tmp_path, monkeypatch)
 def test_gate_work_allowance_demand_and_renewal(tmp_path, monkeypatch):
     """End to end: a standard demand declaring thread-bound
     work is written (not refused at write) and carries its
-    class on the request; a standard record stamped
-    thread-bound renews instead of surfacing renewal-failed."""
+    """
     repo = gate_repo(tmp_path, monkeypatch, gate=WORK_GATE)
     fake = FakeColab()
     out = lease_mod.write_request(repo, reason="burst", shape="cpu", caller="alpha", work_class="thread-bound", now_dt=PNOW)
@@ -265,9 +253,6 @@ def test_gate_work_allowance_demand_and_renewal(tmp_path, monkeypatch):
     out = lease_mod.reap(fake, repo, now_dt=PNOW)
     # The renewal's verdict is the record's action, keyed by
     # the session it was saved under: a renewal whose old
-    # assignment reads dead re-creates under a successor name
-    # (the entry then carries old_session), so the assertion
-    # keys on the origin session, never the successor's name.
     by_origin = {(r.get("old_session") or r["session"]): r["action"] for r in out["records"]}
     assert by_origin["stdwin"] == "renewed"
 
@@ -275,7 +260,7 @@ def test_gate_work_allowance_demand_and_renewal(tmp_path, monkeypatch):
 def test_gate_standard_work_classes_malformed_falls_closed(tmp_path, monkeypatch):
     """A malformed standard_work_classes value admits nothing:
     the policy carries the empty list and a declared
-    thread-bound start on standard is refused."""
+    """
     bad = dict(WORK_GATE)
     bad["standard_work_classes"] = "thread-bound"
     repo = gate_repo(tmp_path, monkeypatch, gate=bad)

@@ -1,16 +1,7 @@
 """The local entry's attach path: the container-state
 readers a --poll/--wait serves from, the record resolution
 an attach target names, and the attach route itself.
-
 bin/venue-run loads this leaf by path (its _load_runner_leaf
-form) and binds the seams at call time from its own module
-globals — the repo root, the venue module, the runner's
-record machinery, the entry's fail verb — so the leaf
-carries no import of the entry, and a test's monkeypatch
-of an entry global is the binding the leaf calls. The
-bodies are the entry's own, moved along this seam:
-dispatch stays in the entry; everything that only reads a
-run's state and serves an attach verdict lives here.
 """
 
 import json
@@ -20,26 +11,12 @@ from pathlib import Path
 # Control-read warmup discipline (the read-side sibling of
 # the launch discipline): a --poll fires right after
 # ensure_transport, whose success is the transport's port
-# answering — not SSH carrying over the tunnel, which can
-# lag the port by longer than one read (the launch steps'
-# recorded warmup). A single read in that window comes back
-# "unknown" and the call would serve venue_unreachable over
-# a healthy venue — the specimen was a hand-diagnosed
-# kex-reset window during the strip staging, read as a
-# venue failure. The poll therefore retries an "unknown"
-# reading inside the call, on a bounded backoff; a resolved
-# reading (exit / running / absent) is served at once and
-# never re-read, and an "unknown" that survives every
-# attempt is served as before — a lost read is still never
-# a verdict.
 READ_BACKOFF_S = (5, 15)
 POLL_S = 5
 
 # The one --wait default bound, both venue kinds: an
 # attach with no --max waits at most this long (capped by
 # the record's own timeout_s when it carries one, in
-# wait_loop). The Colab router's --wait default is this
-# same number (sync/runner/main.py).
 WAIT_DEFAULT_MAX_S = 3600
 
 
@@ -47,25 +24,7 @@ def wait_loop(run_id: str, bound_s, seams: dict, cycle, bound_out, poll_s: int =
     """The one --wait loop: the record-watch definition both
     venue kinds share. Reload the record, run the caller's
     settlement cycle, repeat until the cycle settles the run
-    or the bound expires. The bound is bound_s (the caller's
-    --max, or WAIT_DEFAULT_MAX_S), capped by the record's
-    own timeout_s when it carries one.
-
-    cycle(rec, seams) returns (exit_code, out_dict, indent)
-    when the run has settled — the loop prints the face and
-    returns the code — or None to keep watching. At the
-    bound, bound_out(rec) -> (out_dict, indent) is printed
-    and the loop returns 3 (still running). A record that
-    vanishes mid-wait fails through the seams' fail verb.
-
-    What differs per venue is only the cycle: the local
-    cycle drives the confirmed container poll (the local
-    adapter's declared confirmation discipline — two
-    agreeing reads before an exit is believed), and the
-    Colab cycle is a pure record watch, zero channel use,
-    whose settlement the unified sweep and the standing
-    collector guarantee. The loop, the bound, and the exit
-    codes are one."""
+    """
     rec = seams["load_run_record"](run_id)
     if rec is None:
         return seams["fail"](f"no run record for {run_id}")
@@ -108,12 +67,7 @@ def confirmed_exit(rec: dict, target: dict, reading: dict, seams: dict) -> dict 
     """The confirmation read behind every terminal verdict
     this path serves: an "exit" reading is believed only
     when a second, independent read of the run's own exit
-    file agrees on the code. A single anomalous read —
-    whatever its source — cannot carry a verdict alone;
-    a contested read is served as no verdict (the poll
-    reports running, the reader pass leaves the face), and
-    the next poll cycle reads the file again. Returns the
-    reading when confirmed, else None."""
+    """
     confirm = seams["venue"].read_run_state(seams["repo"], rec, target=target)
     if confirm.get("reading") == "exit" and confirm.get("exit_code") == reading["exit_code"]:
         return reading
@@ -124,12 +78,7 @@ def poll(rec: dict, target: dict, seams: dict) -> dict:
     """One poll of the run's container state, through the
     lease core's tri-state reader (local_venue.read_run_state):
     a confirmed exit file finalizes the record through the
-    runner's shared local finalize — terminal state from
-    the code, completion time from the exit file's own
-    mtime; no exit file yet is "running"; an unreadable
-    container is "running" with the unreachable flag — a
-    lost read is never a verdict, and neither is a single
-    unconfirmed one."""
+    """
     reading = read_state(rec, target, seams)
     if reading["reading"] == "exit":
         if confirmed_exit(rec, target, reading, seams) is None:
@@ -140,16 +89,10 @@ def poll(rec: dict, target: dict, seams: dict) -> dict:
         # The container stands with its root process
         # gone and no exit file: the run cannot
         # progress. Served as a named non-verdict
-        # (this poll's flag form) — the settlement
-        # sweep owns the terminal write, on its own
-        # confirming read.
         return {"state": "running", "venue_dead": True}
     # The checkpoint leg (venue-parity census 3.6): a
     # still-running run whose job declares a checkpoint
     # cadence takes its interim output pull on this poll,
-    # through the entry's seam — an undeclared job's poll
-    # is untouched, and a pull failure never bends the
-    # verdict this poll serves.
     checkpoint = seams.get("checkpoint_pull")
     if checkpoint is not None:
         try:
@@ -161,15 +104,6 @@ def poll(rec: dict, target: dict, seams: dict) -> dict:
     # A positive running read is evidence, and the record
     # must carry it: the Colab poll stamps last_evidence_at
     # on every successful read (verbs.poll_run), and until
-    # this leg did the same a local run's evidence face
-    # advanced only when some other leg happened to stamp
-    # it — live runs read evidence-frozen at birth while
-    # their venue trees advanced (the record-evidence lag,
-    # classes 8b/5). The read is the evidence: its source
-    # time is the read's own time. A dead reading stamps
-    # nothing — the settlement sweep owns that face, and
-    # advancing evidence over a dead tree would mask the
-    # staleness the write-off pricing reads.
     stamp = seams.get("stamp_evidence")
     save = seams.get("save_record")
     if stamp is not None and save is not None:
@@ -182,12 +116,7 @@ def rederive(rec: dict, target: dict, seams: dict) -> dict | None:
     """The reader pass over a terminal record face: the
     container's exit file outranks the record, so a face it
     contradicts — an orphan flip over a finished run (the
-    decxc shape: face "orphaned", run dir holding exit 0),
-    a launch-time failure the detached run outlived — is
-    re-derived from the container through the shared
-    finalize. A face the exit file confirms, and any
-    non-exit reading, stands as written. Returns the
-    derived outcome, or None when the face stands."""
+    """
     reading = seams["venue"].read_run_state(seams["repo"], rec, target=target)
     if reading["reading"] != "exit":
         return None
@@ -205,10 +134,7 @@ def wait(rec: dict, target: dict, max_s: int, timeout_s: int, seams: dict) -> in
     """The local --wait: the shared wait_loop whose cycle is
     the confirmed container poll — the settlement leg the
     local adapter's confirmation discipline declares (an
-    exit is believed only on a second agreeing read, inside
-    poll). The bound is min(max_s, timeout_s), the form
-    this path has always used; wait_loop's own timeout_s
-    cap reads the same record value."""
+    """
 
     def cycle(current: dict, seams: dict):
         out = poll(current, target, seams)
@@ -229,7 +155,7 @@ def _adapter():
     """The local adapter (the sibling local_adapter.py),
     loaded by path and cached: target resolution's one home
     is its resolve_target, reached lazily so this leaf's
-    load never carries the adapter's."""
+    """
     global _ADAPTER
     if _ADAPTER is None:
         import importlib.util
@@ -246,8 +172,7 @@ def record_target(rec: dict, seams: dict) -> dict | None:
     """The SSH target a run record belongs to. The rule's
     one home is the local adapter's resolve_target; this
     binding passes the seams' venue module through, so the
-    entry's bound (or a test's faked) local_venue is the
-    module the adapter's chain reads through."""
+    """
     return _adapter().resolve_target(seams["repo"], rec, venue=seams["venue"])
 
 
@@ -274,13 +199,7 @@ def claim_face(rec: dict) -> dict:
     """The attach face of a pre-composition record: a
     claim stands (a daemonize parent's pre-claim, or an
     adopted claim whose birth composition has not landed
-    its target yet) and nothing venue-side exists — no
-    container, no tree, nothing a target resolution could
-    name. The face is the record's own evidence: the
-    claim's state and birth form, its claimant pid and
-    that pid's liveness, and the two deadlines the claim
-    stands under (its claim deadline and its launch-
-    confirmation deadline)."""
+    """
     pid = _claimant_pid(rec)
     return {
         "state": rec.get("state"),
@@ -297,8 +216,7 @@ def pre_composition(rec: dict, target) -> bool:
     """A record is pre-composition when no target
     resolves for it and it stands in a pre-launch state:
     the claim is the whole run, and the attach verbs
-    answer from the record (claim_face) instead of
-    refusing for want of a venue."""
+    """
     return target is None and rec.get("state") in ("claiming", "starting")
 
 
@@ -306,9 +224,7 @@ def newest_record_for_job(job_name: str, seams: dict) -> dict | None:
     """The newest local run record for a job name — the
     attach target when a --poll/--wait names the job rather
     than a run id. The seams carry job_records (the
-    wrapper's for-job query over the store's database,
-    newest first): its first local record for the job is
-    the newest."""
+    """
     job_records = seams.get("job_records")
     if job_records is None:
         return None
@@ -324,15 +240,7 @@ def _stamp_parent_consumption(rec: dict, derived: dict, seams: dict, state: str,
     """The consumption stamp for a shard parent whose
     verdict an attach reading delivers: a parent has no
     session and no outputs of its own, so its verdict
-    exists only as the derivation the attach poll/wait
-    returns to its caller — the parent record is the
-    delivery, and the stamp names the set's derived
-    counts as shard_set_state serves them. The stamp
-    rides the seams' stamp_consumption when the binding
-    carries one (the runner package's and the local
-    entry's bindings do; a binding without it settles
-    exactly as before). First stamp wins, so a settle
-    followed by later attach reads never rewrites it."""
+    """
     stamp = seams.get("stamp_consumption")
     if stamp is None:
         return
@@ -350,12 +258,7 @@ def settle_parent(rec: dict, derived: dict, seams: dict) -> dict:
     """Settle a shard-set parent from its derivation, the
     first time the set settles: the parent is marked
     terminal with the derivation — a failed set's error
-    names its first failed shard ("shard k of M failed")
-    and the full failed set rides the record as
-    failed_shards. Returns the derivation. THE one settle
-    implementation: this leaf's parent reading and the
-    Colab verbs' parent legs (verbs._settle_parent) both
-    bind it, each through its own seams."""
+    """
     if derived["state"] != "running" and rec.get("state") not in seams["terminal_states"]:
         fields = {"finished_at": seams["now"]()}
         if derived["state"] == "failed":
@@ -367,9 +270,6 @@ def settle_parent(rec: dict, derived: dict, seams: dict) -> dict:
         # The settle is the delivery: settle_parent is
         # only ever called from an attach poll/wait
         # reading, whose return carries this verdict to
-        # its caller — so the consumption stamp lands
-        # here, on the record mark_terminal just made
-        # genuinely terminal, never on a running set.
         _stamp_parent_consumption(
             rec, derived, seams, derived["state"],
             "the parent record is the delivery (this settle is the attach poll/wait's return)")
@@ -380,13 +280,7 @@ def _parent_reading(rec: dict, seams: dict) -> dict:
     """One reading of a shard set: every non-terminal shard
     is polled through its venue kind's single-run poll,
     then the set's state is derived from the shard records
-    alone (records.shard_set_state) and settled through
-    settle_parent. The shard poll is the seams' poll_shard
-    when the caller provides one (the runner package's
-    binding routes each shard to its own kind's poll);
-    without it, the local form composes it from the
-    record's target and this leaf's poll, as the local
-    entry's seams always have."""
+    """
     shard_records = []
     for run_id in rec.get("shard_run_ids") or []:
         shard = seams["load_run_record"](run_id) if run_id else None
@@ -410,12 +304,7 @@ def attach_parent(rec: dict, flags: dict, seams: dict) -> int:
     """The --poll/--wait route for a shard-set parent: the
     parent has no container of its own — its verdict is
     the derivation over its shards. A parent already
-    terminal serves its face with the current derivation
-    as its summary; a live parent is read (and settled,
-    when its shards have settled) by _parent_reading.
-    Exit codes mirror the single-run attach: poll returns
-    3 while the set runs and 0 once settled; wait returns
-    0 on complete, 1 on a settled failure, 3 at its bound."""
+    """
     fail = seams["fail"]
     mode = "--wait" if flags["wait"] else "--poll"
     if rec.get("state") in seams["terminal_states"]:
@@ -427,10 +316,6 @@ def attach_parent(rec: dict, flags: dict, seams: dict) -> int:
         # A parent terminalized elsewhere (a dispatch-time
         # launch failure, a pre-cure settle) is consumed
         # here instead: this attach read returns its
-        # settled verdict to its caller, the same delivery
-        # the single-run poll's terminal early return
-        # stamps. First stamp wins — a parent the settle
-        # already stamped keeps its note.
         _stamp_parent_consumption(
             rec, derived, seams, rec["state"],
             "the attach read the settled parent and returned its state")
@@ -477,28 +362,7 @@ def settle_stopped(rec: dict, form: str, reason, seams: dict, provenance=None) -
     """The operator stop's settle, for a run whose
     venue-side execution the stop act has confirmed ended
     and whose own faces did not settle it: the record
-    carries the stop's provenance (operator_stop — the
-    caller, the reason, the time, the stop form) and
-    settles failed with exit 143, the SIGTERM exit the
-    run died by, through the one terminal write. The
-    declared-output pull rides the settle when the
-    caller's seams carry it (best-effort, the finalize
-    form: a pull failure never breaks the settle), the
-    consumption stamp names the stop as the delivery, and
-    the lease close-out runs when the seams carry it.
-    THE one stop settle: the local entry's stop route and
-    the runner verbs' stop legs both bind it, each through
-    its own seams.
-
-    provenance, when the caller passes one, is a
-    (key, stamp) pair naming the act that ended the run
-    in place of the operator default — the timeout
-    reaper settles through this same home under its own
-    key ("timeout_reap") and stamp, so a machine act
-    never carries an operator's name; the consumption
-    note follows the act named by the reason either
-    way. The default is the operator_stop construction,
-    unchanged."""
+    """
     caller = seams.get("caller") or rec.get("caller")
     if provenance is None:
         key = "operator_stop"
@@ -539,34 +403,13 @@ def stop_run_single(rec: dict, reason, seams: dict, provenance=None) -> tuple:
     """One local run's stop: resolve its target, bring the
     transport up, run the venue's tree stop (the seams'
     stop_run_tree binding of local_venue.stop_run_tree),
-    then give the run's own faces one chance — one
-    confirmed poll, under which the launch wrapper may
-    have written its exit file as the tree died, and the
-    shared finalize settles and pulls from it. Still
-    non-terminal after the poll: settle_stopped. Returns
-    (exit_code, out): 0 when the poll settled the run
-    complete, 1 on a failed settle (the stop's own or the
-    exit file's), 3 when the stop is unconfirmed — the
-    record then stands exactly as it stood, still
-    running. A target that does not resolve fails through
-    the seams' fail verb (out None).
-
-    provenance, when the caller names one (the timeout
-    reaper's (key, stamp) pair), is stamped on the record
-    the moment the stop confirms — before the poll — so
-    the act's stamp stands whichever face settles the
-    run, its own exit file or the settle below, which
-    stamps the same pair again on its own write. The
-    operator path names none and stamps nothing here."""
+    """
     target = seams["record_target"](rec)
     if target is None:
         if pre_composition(rec, None):
             # A pre-composition claim has nothing venue-
             # side to stop: the claimant process IS the
             # run. Terminate it if it lives, then the one
-            # stop settle closes the record — the firing
-            # seat's early exit from a claim it no longer
-            # wants, instead of a hand kill of the child.
             import os
             import signal
 
@@ -609,12 +452,7 @@ def _stop_parent_reading(rec: dict, reason, seams: dict) -> dict:
     """The stop reading of a shard set: every non-terminal
     shard is stopped through its own kind's stop — the
     seams' stop_shard when the caller provides one (the
-    runner package's binding routes each shard to its own
-    kind's stop verb); without it, a local shard composes
-    from this leaf's single-run stop, as the local entry's
-    seams always have — then the set derives from the
-    shard records alone and settles through settle_parent,
-    the derivation the attach poll serves."""
+    """
     shard_records = []
     for run_id in rec.get("shard_run_ids") or []:
         shard = seams["load_run_record"](run_id) if run_id else None
@@ -635,13 +473,7 @@ def stop(flags: dict, target_token, seams: dict) -> int:
     """The --stop route: end the named run's venue-side
     execution and settle its record. Resolution mirrors
     attach (a run id, or a job name's newest run). A
-    terminal record serves its face — 0 complete, 1
-    otherwise. A held record refuses through the fail
-    verb (exit 2): it was never launched, there is nothing
-    to stop. A shard parent stops each shard through its
-    own kind and settles by the derivation. A stop the
-    venue does not confirm returns 3 with the record
-    standing exactly as it stood."""
+    """
     fail = seams["fail"]
     rec = seams["load_run_record"](target_token) if target_token else None
     if rec is None and target_token:
@@ -676,12 +508,7 @@ def attach(flags: dict, target_token, seams: dict) -> int:
     """The --poll/--wait route: resolve the attach target's
     record and serve its verdict. Attach, never dispatch:
     an invocation carrying an attach flag resolves to an
-    existing run record or fails here — it can never fall
-    through to the entry's job path, whose bare job name is
-    the only dispatch spelling. (The defect this closes:
-    `venue-run <job> --wait` read as a dispatch and re-fired
-    the job — a second execution of work believed to be a
-    poll.)"""
+    """
     fail = seams["fail"]
     venue = seams["venue"]
     if flags.get("stop"):
@@ -698,14 +525,11 @@ def attach(flags: dict, target_token, seams: dict) -> int:
         # A shard-set parent has no container: its attach
         # is the derivation over its shards, never the
         # single-run container path below. (A local parent
-        # exists when a set was admitted on a fragile
-        # failure history against this persistent venue.)
         return attach_parent(rec, flags, seams)
     if rec.get("state") in seams["terminal_states"]:
         # A terminal face is accepted only after the
         # reader pass: the container's exit file outranks
         # the record (Step 2's poll half), so a face it
-        # contradicts is re-derived before it is served.
         target = seams["record_target"](rec)
         if target is not None:
             venue.ensure_transport(target)
@@ -720,9 +544,6 @@ def attach(flags: dict, target_token, seams: dict) -> int:
         # The claim is the whole run so far: serve its
         # face from the record. A wait rides the claim —
         # reloading the record on the poll cycle until the
-        # birth composes (the target resolves and the
-        # ordinary path below takes over), the record
-        # terminalizes, or the wait's bound expires.
         if mode == "--poll":
             print(json.dumps({"run_id": rec["run_id"], **claim_face(rec)}, indent=2))
             return 3
@@ -758,7 +579,6 @@ def attach(flags: dict, target_token, seams: dict) -> int:
         # The twins' shared still-running verdict (BT5):
         # 3 while the run is still running, as venue-run's
         # poll has always read; a poll that settles the run
-        # keeps this tool's standing 0.
         return 3 if out["state"] == "running" else 0
     max_s = WAIT_DEFAULT_MAX_S
     if flags.get("max") is not None:

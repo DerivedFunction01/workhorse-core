@@ -1,10 +1,7 @@
 """The standing collector (--collect-stale): a detached run
 whose consumer never polls wedges at "polling" forever over a
 finished run (formation-laneb-scoped — the gate
-completed session-side in a minute and the record sat
-uncollected for 36+ minutes). The pass drives stale detached
-records through the same poll the verb runs; fresh records
-and non-detached records are not its business."""
+"""
 
 import json
 import time
@@ -62,9 +59,7 @@ def test_collect_stale_finalizes_a_wedged_detached_run(tmp_path):
 def test_collect_stale_honors_the_env_budget(tmp_path):
     """The reap command's collector ride passes its remaining
     command budget through VENUE_COLLECT_BUDGET_S: at zero the
-    pass still counts its candidates but attends none and
-    reports itself capped — the ride can be allotted too little
-    to start, never silently unbounded."""
+    """
     env = runner_env(tmp_path)
     out = _detach_smoke(env)
     rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())

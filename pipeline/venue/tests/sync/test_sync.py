@@ -25,7 +25,6 @@ def test_data_manifest_route_choices(tmp_path, monkeypatch):
     (art / "run-logs" / "l.txt").write_bytes(b"z" * 10)
     # The deployment class vocabulary rides the untracked
     # config seam; the fixture declares the derived class in
-    # generic form.
     classes_config = tmp_path / "classes.json"
     classes_config.write_text(json.dumps(
         {"derived_catalog": ["derived", "metadata", 0, "dispose"]}))

@@ -3,46 +3,6 @@
 census 3.5 / 3.6): the manifest's declared `outputs`,
 pulled from the run's venue dir into results/<run_id>/ —
 at the run's finalize, as the authoritative pull, and at
-the checkpoint cadence while it runs, as interim pulls.
-
-The Colab leg's pull (pull.py) has always done this over
-its file channel; local results moved only by out-of-band
-manual collection (a collecting seat SCP-ing run dirs by
-hand). The record accounting here is pull.py's own, in
-its field shapes exactly: one entry per path in
-rec["pulled"] ({path, bytes, sha256, route} — the local
-route is "ssh"), latest pull winning; rec["missing_
-outputs"] naming the declared names no pull landed;
-rec["last_pull_error"] and the per-name rec["pull_
-failures"] map naming a failed attempt; rec["last_
-checkpoint_pull_at"] stamping a pull that moved bytes;
-the shrink rotation guarding a held file against a
-smaller replacement. A missing declared output is named
-on the record, never fatal to the settle it rides; an
-unreadable channel degrades to no pull with the attempt
-recorded, never a verdict change.
-
-The landing itself is the pull discipline, not the
-writer seam: pulled artifacts are payload bytes, binary
-as often as not (a captures.tar.gz is the standing
-form), and foundation.staged_write — the state writer,
-riding the /ops service — carries text only and refuses
-non-UTF-8 content by design (the platform ops client's
-own refusal). Artifact bytes routed through it died
-inside the hosting finalize's best-effort swallow: the
-record terminalized complete with no pulled entry, no
-missing_outputs, and no error — a pull that never
-happened reading as a clean settle. So the bytes land
-the way pull.py's downloads land: a staging sibling,
-written whole, replaced over the destination, and
-verified against the entry's own size and SHA-256
-before the entry is recorded. And a landing that fails
-— the route's or the verify's — is stamped on the
-record's face in the same vocabulary (last_pull_error,
-the per-name pull_failures map, and the finalize's
-missing_outputs accounting), per name, so one bad
-output neither aborts the pull's other names nor
-vanishes into a caller's swallow.
 """
 
 import hashlib
@@ -61,7 +21,7 @@ def local_job(job_name, repo=None) -> "dict | None":
     """A local job's manifest, or None when it cannot be
     read — an unreadable manifest declares no outputs and
     no cadence, and a pull leg must degrade on it, never
-    break the settle or poll it rides."""
+    """
     base = Path(repo) / "adapters" / "local" / "jobs" if repo is not None else LOCAL_JOBS
     try:
         job = json.loads((base / str(job_name) / "job.json").read_text())
@@ -82,7 +42,7 @@ def _stage_output(staging: Path, data: bytes) -> None:
     """Write the pulled bytes whole to the staging
     sibling: plain binary I/O with a flush + fsync, the
     pull channel's own write — never the writer seam,
-    whose /ops route carries text state only."""
+    """
     with open(staging, "wb") as fh:
         fh.write(data)
         fh.flush()
@@ -93,12 +53,7 @@ def _land_output(dest: Path, data: bytes, entry: dict) -> None:
     """Land one pulled output on its destination, in
     pull.py's staging discipline: the bytes stage on a
     ".pulling" sibling, replace the destination whole,
-    and verify against the entry's own size and SHA-256
-    — a landing that disagrees with the bytes read is
-    not a landing: the destination is removed and the
-    failure raised for the caller to stamp on the
-    record. Raises on any failure; the caller records
-    it per name."""
+    """
     staging = dest.with_name(dest.name + ".pulling")
     try:
         _stage_output(staging, data)
@@ -120,14 +75,7 @@ def pull_local_outputs(rec: dict, job: dict, adapter, target) -> list:
     """Pull the declared outputs from the run's venue dir
     into results/<run_id>/, through the adapter's file
     read. Mirrors pull.pull_outputs' accounting: a
-    staging sibling lands first and replaces the held
-    file only whole; a replacement smaller than a
-    non-empty held file rotates the held copy aside under
-    a stamped sibling name instead of erasing it. An
-    absent file pulls nothing (the finalize's missing
-    accounting names it); an unreadable channel records
-    the attempt and pulls nothing. Returns the record's
-    accumulated pulled list."""
+    """
     pulled_now = []
     for name in declared_outputs(job):
         read = adapter.read_file(rec, target, name)
@@ -170,16 +118,7 @@ def finalize_pull(rec: dict) -> bool:
     """The finalize leg: pull a settled local run's
     declared outputs and stamp the declared-vs-pulled
     accounting on its record (pulled, and missing_outputs
-    naming what no pull landed — pull.finalize_run's
-    shapes). Runs inside records.finalize_local_record,
-    after the terminal transition: the pull never changes
-    the verdict it rides. A failure inside the leg lands
-    on the record's face here — last_pull_error, and the
-    missing accounting below — before the save, so the
-    hosting finalize's best-effort swallow is a backstop,
-    never the only account of a pull that did not happen.
-    Returns True when the run declared outputs and the
-    leg ran."""
+    """
     if rec.get("venue") != "local":
         return False
     job = local_job(rec.get("job"))
@@ -212,16 +151,7 @@ def checkpoint_pull(rec: dict, target, seams: dict) -> bool:
     """The attach poll's checkpoint leg (census 3.6): when
     the run's job declares checkpoint_pull_seconds and
     that interval has elapsed since the last checkpoint
-    pull, pull the declared outputs interim into
-    results/<run_id>/ and stamp the checkpoint fields the
-    Colab form stamps — last_checkpoint_pull_at, and
-    last_checkpoint_units from the run's heartbeat where
-    the heartbeat's form carries a completed_units count.
-    The cadence stamp lands on every due attempt, pulled
-    bytes or not, so the cadence is the manifest's, not
-    the output's. No declaration — no behavior: the poll
-    it rides is byte-identical for an undeclared job.
-    Returns True when a due checkpoint pull ran."""
+    """
     job = local_job(rec.get("job"), repo=seams["repo"])
     if job is None:
         return False

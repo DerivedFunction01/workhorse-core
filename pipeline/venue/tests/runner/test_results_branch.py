@@ -1,81 +1,6 @@
 """The results-branch form (owner ruling): a
 run's declared outputs return on a dedicated branch of
 the job's home repo, pushed venue-side to origin, and the
-collector verifies the push from origin instead of
-pulling through the retired colab channel.
-
-The pins, by leg:
-
-- the job face: the declaration's shape verdicts, the
-  branch name's well-formedness, the default chain
-  (declared, else the caller program's registry default,
-  else a named refusal — a new fire never takes the pull
-  form silently), and the branch cap read against origin
-  at fire time (a standing branch is the grouped share
-  and passes at any count; a new branch past the cap
-  refuses).
-- the branch-only declaration: the standing tracked
-  form names a branch alone; its repo resolves from the
-  job's home in the untracked registry (an entry's local
-  path on this checkout, else its clone URL on the
-  checkout's origin), whoever fires the job — and a
-  branch-only declaration whose home does not resolve
-  refuses named, never falling through to a program
-  default carrying a different branch.
-- the denylist legs: a manifest whose results face
-  carries a provisioned banned literal refuses at fire
-  time, and a results payload carrying one reads
-  push-failed at verification and never lands — both
-  legs bound only when the results destination is this
-  checkout's own repo, both named by file and list, never
-  by the literal; an unprovisioned payload scan refuses
-  fail-closed.
-- the venue side: the launch stamp wrapper's push source
-  (reap.RESULTS_PUSH_SOURCE, exec'd here exactly as the
-  wrapper carries it) lands a run's outputs under
-  <run_id>/ beside its result-manifest.json, and a second
-  run's push accumulates beside the first, never over it.
-  The push source carries the plant's ssh wiring
-  explicitly — the planted key and the pinned
-  known-hosts resolved from the plant's own standing
-  form (a candidate home's recorded global config
-  naming the pair, or the pair standing in a candidate
-  home's .ssh; the candidates are the process home,
-  the process user's passwd home, then every passwd
-  home), one GIT_SSH_COMMAND set in its prologue — and
-  a missing half fails named, before any network step.
-- the collector: settle verification against a fake
-  origin (a local bare repo) — verified with the branch
-  and commit named; a tampered file reads push-failed
-  naming the file; a push verdict of failure is the run's
-  terminal face, results-push-failed with its cause.
-- the transition pins: a pre-ruling fired record (no
-  results stamp — the pre-ruling fired exception class)
-  collects under the pull it was fired in; a post-landing
-  fire without a declaration stamps the program default
-  branch, route "branch", never the pull route; a fire
-  whose manifest declares the pull route (results
-  {route: "pull"}) stamps route "pull" with no push
-  spec and collects under the pull on its own
-  declaration.
-- the lifecycle: a branch retires only when every record
-  naming it is terminal with its results face settled,
-  past the grace.
-- the fire/settle wiring: the heads leg's ls-remote, the
-  collector's origin reads, and the retirement push each
-  carry the machine's git ssh wiring explicitly (the
-  workspace key home's machine key file and pinned
-  hosts file, one GIT_SSH_COMMAND per module
-  seam) — the firing/settling process's ambient git
-  config is not the contract — and a missing half fails
-  named in the leg's own vocabulary: the fire refuses,
-  the collection holds unverifiable, the retirement
-  stands retire-failed. A local-path remote needs no
-  wiring and rides bare.
-
-The runner modules load against a stub foundation rooted
-in a tmp dir, test_claims' loader shape; git acts run
-against local bare repos in tmp dirs.
 """
 
 import hashlib
@@ -111,9 +36,7 @@ REGISTRY = {
 def test_branch_name_and_declaration_shapes(tmp_path):
     """Branch names follow git's ref rules reduced to the
     checkable subset; the declaration carries a registry
-    key and a branch, both non-empty strings; a local
-    manifest's declaration refuses named (the form is the
-    Colab form)."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     assert form.branch_name_error(BRANCH) is None
@@ -124,7 +47,6 @@ def test_branch_name_and_declaration_shapes(tmp_path):
     assert form.results_error({"venue": "colab"}) is None
     # The standing tracked form is branch-only: the repo
     # resolves from the job's home in the untracked
-    # registry, so no tracked manifest names a key.
     assert form.results_error({"venue": "colab", "results": {"branch": BRANCH}}) is None
     assert "missing its branch field" in form.results_error({"venue": "colab", "results": {"repo": "results-repo"}})
     assert "must be an object" in form.results_error({"venue": "colab", "results": BRANCH})
@@ -139,15 +61,7 @@ def test_branch_name_and_declaration_shapes(tmp_path):
 def test_declared_pull_form(tmp_path):
     """The declared-pull form (the plant commission): a
     manifest may declare the pull route
-    itself — results {route: "pull"}, no branch, no repo —
-    and then nothing is published for the run. The form
-    parses, resolves on its face (no home, no default),
-    passes the fire verdict without touching the registry
-    or origin, and stamps route "pull" with no push_spec,
-    so the launch stamp carries no venue-side publisher
-    and the collector takes the standing pull. A route
-    standing beside a branch/repo, or naming anything but
-    "pull", refuses named."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     job = {"venue": "colab", "results": {"route": "pull"}}
@@ -180,9 +94,7 @@ def test_declared_pull_form(tmp_path):
 def test_cap_verdict_and_grouped_share(tmp_path):
     """A branch already standing is the grouped share and
     passes at any head count; a new branch refuses past
-    the cap, naming it; below the cap it passes. Two jobs
-    naming the same branch resolve to the one declaration
-    — the share is one branch, not one per job."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     heads = [f"b{i}" for i in range(form.RESULTS_HEAD_CAP)]
@@ -201,9 +113,7 @@ def test_cap_verdict_and_grouped_share(tmp_path):
 def test_program_default_resolution_and_stamp(tmp_path):
     """TRANSITION PIN (post-landing side): a fire without a
     declaration resolves the caller program's registry
-    default and stamps route "branch" with it — the stamp
-    writes only the branch form, never a pull route. A
-    caller with no default standing resolves nothing."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     job = {"venue": "colab", "outputs": ["counts.json"]}
@@ -226,9 +136,7 @@ def test_program_default_resolution_and_stamp(tmp_path):
 def test_fire_verdict_against_fake_origin(tmp_path):
     """The composed fire-time verdict: declared and
     defaulted fires pass against a standing branch read
-    from origin; an undeclared fire with no default
-    refuses, naming the retired pull form; a branch that
-    would crowd the cap refuses."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     origin = _bare_origin(tmp_path, branches=("master", BRANCH))
@@ -260,12 +168,7 @@ def test_fire_verdict_against_fake_origin(tmp_path):
 def test_fire_verdict_fails_closed_without_origin_read(tmp_path):
     """The origin-heads leg reads the branch's standing by
     a bare git ls-remote, which rides the firing process's
-    git ssh wiring; without a readable origin the leg
-    fails CLOSED — a named refusal, never a guessed
-    placement, never a silent pass. The fire-environment
-    requirement rides with it: a fire process carries the
-    machine's git ssh wiring or its results verdict
-    refuses."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     heads, err = form.origin_heads(str(tmp_path / "no-such-repo.git"))
@@ -293,9 +196,7 @@ def test_fire_verdict_fails_closed_without_origin_read(tmp_path):
 def test_venue_push_layout_and_accumulation(tmp_path):
     """The push lands a run's outputs under <run_id>/
     beside a result-manifest.json whose entries verify on
-    size and SHA-256; a second run's push accumulates
-    beside the first, its files intact; each out dir
-    carries its push verdict with the commit named."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     work = tmp_path / "session"
@@ -323,16 +224,7 @@ def test_venue_push_layout_and_accumulation(tmp_path):
 def test_push_source_carries_plant_ssh_wiring(tmp_path):
     """The push source carries its ssh wiring explicitly,
     in the plant's own form (plant_github_key.sh): the
-    planted key and the pinned known-hosts resolved from
-    the plant's standing form — the candidate homes (the
-    process home, the process user's passwd home, then
-    every passwd home) and the recorded-config read —
-    with GIT_SSH_COMMAND set exactly once in the
-    prologue. Coverage is structural: the source holds
-    exactly one subprocess seam and one git argv head, so
-    every git invocation (ls-remote, fetch, push, and the
-    local plumbing) inherits the env the prologue sets,
-    and the set stands ahead of the first git call."""
+    """
     mods = load_pkg(tmp_path)
     source = mods["reap"].RESULTS_PUSH_SOURCE
     assert "id_venue" in source and "known_hosts_venue" in source
@@ -354,13 +246,7 @@ def test_push_source_carries_plant_ssh_wiring(tmp_path):
 def test_push_preflight_names_missing_wiring(tmp_path, monkeypatch):
     """A session missing a half of the plant's wiring
     fails the push before any network step, with the
-    absent file named in the verdict's error — never a
-    raw ssh failure — and nothing lands on the branch.
-    Each half is named in turn: no key names the key; a
-    key without the pinned hosts names the hosts. The
-    passwd database is stubbed empty so the fixture home
-    is the only candidate home the resolution consults —
-    the specimen's session carries no other home."""
+    """
     import pwd
 
     monkeypatch.setattr(pwd, "getpwall", lambda: [])
@@ -392,9 +278,7 @@ def test_push_preflight_names_missing_wiring(tmp_path, monkeypatch):
 def test_settle_verification_against_fake_origin(tmp_path):
     """Settle verifies the push from origin: the branch
     tip carries the run's manifest and files, verified on
-    size and SHA-256, the commit named. A file tampered
-    on the branch after the push reads push-failed,
-    naming the file."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     work = tmp_path / "session"
@@ -424,8 +308,7 @@ def test_settle_verification_against_fake_origin(tmp_path):
 def test_push_failure_is_the_terminal_face(tmp_path):
     """A push verdict of failure on a green payload closes
     the run failed, named results-push-failed with the
-    push's own cause — never a silent miss, never a
-    fallback to the pull form in the same run."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     rec = _stamped_rec(origin, "job-20261208T110000Z")
@@ -449,9 +332,7 @@ def test_push_failure_is_the_terminal_face(tmp_path):
 def test_pre_ruling_record_collects_by_pull(tmp_path):
     """TRANSITION PIN (pre-ruling side): a record with no
     results stamp — the pre-ruling fired exception class —
-    finalizes through the standing pull, its entries
-    carrying the pull's route. The class is keyed on the
-    fired face: the stamp's absence."""
+    """
     payload = b'{"counts": true}'
     runs = tmp_path / "runs"
 
@@ -488,8 +369,7 @@ def test_pre_ruling_record_collects_by_pull(tmp_path):
 def test_retirement_due(tmp_path):
     """A branch retires when every record naming it is
     terminal with its results face settled, past the
-    grace; a live record, a fresh verification, or an
-    unsettled face each hold it standing."""
+    """
     mods = load_pkg(tmp_path)
     lifecycle = mods["results_lifecycle"]
     now_epoch = datetime(2026, 12, 10, tzinfo=timezone.utc).timestamp()
@@ -520,7 +400,6 @@ def test_retirement_due(tmp_path):
     assert len(due) == 1
     # The excluded branch is never due, however settled
     # and aged its records stand: the cadence pass honors
-    # the same exclusion the settle-time act carries.
     excluded = rec("r3")
     excluded["results"] = {**excluded["results"], "branch": "results/plant-github-key"}
     assert lifecycle.retirement_due([excluded], now_epoch=now_epoch, grace_s=3600) == []
@@ -534,11 +413,7 @@ SSH_URL = "git@github.com:example/results-repo.git"
 def _key_home(tmp: Path, *, key=True, hosts=True) -> Path:
     """A stand-in machine key home under tmp: dummy key
     and pinned hosts files, either plantable alone (the
-    missing-half specimens) — each combination in its own
-    home, so no call inherits an earlier call's half.
-    Dummy contents — an ssh-form read against a stubbed
-    subprocess never invokes ssh, and the pre-flight
-    specimens never reach one."""
+    """
     home = tmp / f"key-home-k{int(key)}h{int(hosts)}"
     home.mkdir(parents=True, exist_ok=True)
     if key:
@@ -575,13 +450,7 @@ def _env(name, value):
 def test_fire_heads_leg_carries_ssh_wiring(tmp_path):
     """The fire leg's ls-remote carries the machine's git
     ssh wiring explicitly, as built: the argv is the bare
-    read it always was, and the environment it rides
-    carries one GIT_SSH_COMMAND naming the key home's
-    machine key and pinned hosts, IdentitiesOnly, strict
-    checking — never the firing process's ambient git
-    config (an agent shell carries the wiring there; the
-    scheduler server process does not, and the bare read
-    died on host-key verification in its environment)."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     home = _key_home(tmp_path)
@@ -616,9 +485,7 @@ def test_fire_heads_leg_carries_ssh_wiring(tmp_path):
 def test_fire_heads_leg_names_missing_wiring(tmp_path):
     """An ssh-form read whose wiring half is absent fails
     NAMED — the absent file, in the fire verdict's own
-    composition — before any subprocess runs: not a raw
-    ssh error, not a silent pass on ambient wiring. Each
-    half names itself."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
 
@@ -657,9 +524,7 @@ def test_fire_heads_leg_names_missing_wiring(tmp_path):
 def test_settle_env_carries_ssh_wiring(tmp_path):
     """The settle leg's seam: one environment built from
     the key home rides every git call verify_results
-    makes — the command names the machine key and the
-    pinned hosts, IdentitiesOnly, strict checking. A
-    local-path remote needs no wiring and builds none."""
+    """
     mods = load_pkg(tmp_path)
     verify = mods["results_verify"]
     home = _key_home(tmp_path)
@@ -678,9 +543,7 @@ def test_settle_env_carries_ssh_wiring(tmp_path):
 def test_settle_verification_holds_on_missing_wiring(tmp_path):
     """A settle whose origin read lacks its wiring reads
     unverifiable with the absence named — the collection
-    hold in finalize's standing form — never a push
-    verdict on evidence the settle could not read, and
-    never a raw ssh error as the face."""
+    """
     mods = load_pkg(tmp_path)
     verify = mods["results_verify"]
     home = _key_home(tmp_path, hosts=False)
@@ -694,10 +557,7 @@ def test_settle_verification_holds_on_missing_wiring(tmp_path):
 def test_retirement_act_names_missing_wiring(tmp_path):
     """The retirement act rides the actuation surface's
     process, whose ambient wiring is no more the contract
-    than the fire's: a due branch against an ssh-form
-    origin with a wiring half absent stands retire-failed
-    with the absence named — a finding, never a raised
-    pass, never a raw ssh error."""
+    """
     mods = load_pkg(tmp_path)
     lifecycle = mods["results_lifecycle"]
     rec = {
@@ -717,20 +577,7 @@ def test_retirement_act_names_missing_wiring(tmp_path):
 def test_preclaim_caller_resolution(tmp_path):
     """THE PRE-CLAIM CALLER CURE: the daemonize
     pre-claim resolves the results program default
-    against the caller the attached pass resolves —
-    the invocation's --caller flag, else the
-    manifest's own caller key, else the environment's
-    VENUE_CALLER. A daemonized fire whose manifest
-    names a registered program's caller no longer
-    refuses for the invoker's silence (the
-    run-20261101-0001 specimen: the
-    manifest carried caller results-program and the
-    fire refused until --caller repeated it); an
-    explicitly named caller governs exactly as
-    before, never silently overridden by the
-    manifest's; no caller anywhere still refuses in
-    the standing vocabulary, as does a caller whose
-    program stands no default."""
+    """
     mods = load_pkg(tmp_path)
     preclaim = mods["results_preclaim"]
     origin = _bare_origin(tmp_path, branches=("master", BRANCH))
@@ -756,10 +603,6 @@ def test_preclaim_caller_resolution(tmp_path):
         assert preclaim.results_preclaim_error(job, args, None, repo=tmp_path) is None
         # (b) an explicitly named caller governs: it
         # refuses on the named (unregistered) program
-        # even though the manifest's caller is
-        # registered, and resolves on the named
-        # registered caller over a caller-less
-        # manifest, exactly as before the cure.
         err = preclaim.results_preclaim_error(job, ["run-20261101-0001", "--daemonize", "--caller", "other-program:lane-01"], None, repo=tmp_path)
         assert "declares no results branch" in err and "other-program" in err
         assert preclaim.results_preclaim_error({"venue": "colab"}, ["job-name", "--caller", "results-program:lane-02"], None, repo=tmp_path) is None
@@ -768,7 +611,6 @@ def test_preclaim_caller_resolution(tmp_path):
         assert "declares no results branch" in err and "the pull form is never taken undeclared" in err
         # (d) the manifest's caller names a program
         # with no default standing: the standing
-        # refusal, naming that program.
         err = preclaim.results_preclaim_error({"venue": "colab", "caller": "other-program:lane-01"}, args, None, repo=tmp_path)
         assert "declares no results branch" in err and "other-program" in err
     # The environment seam stands behind the

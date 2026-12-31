@@ -1,27 +1,6 @@
 """The daemonize pre-claim's manifest resolution: both
 adapter trees, through the entry classification's own rule.
-
 The defect: dispatch's --daemonize branch resolved the
-job manifest under the Colab tree alone (foundation.JOBS).
-A local-only job could not daemonize at all — the
-pre-claim refused "no job manifest at adapters/colab/
-jobs/…" — and a name both trees hold claimed against the
-Colab manifest: specimen-mining-peel4's daemonize
-attempt (record …T071821Z) claimed venue "colab" over
-work that is local, and no execution ever followed. The
-venue stamp compounded it: pre_claim stamped no venue,
-so the record machinery's default — this package's own
-kind, "colab" — landed on every claim regardless of the
-job's kind.
-
-These pins drive dispatch.launch's daemonize branch
-against a stub foundation rooted in a tmp repo laid out
-as adapters/{local,colab}/jobs, with the child's spawn
-faked at claims.subprocess.Popen: the resolution, the
-preflight validation over the RESOLVED manifest (each
-test's unchosen twin is shape-invalid, so validating the
-wrong tree refuses), the claimed record's venue, and
-the neither-tree refusal writing no record.
 """
 
 import importlib.util
@@ -58,7 +37,6 @@ STARTED = "2026-12-01T07:18:21+00:00"
 FAKE_PID = 424242
 # The shape-invalid twin: a dict-form uploads entry — the
 # preflight's own refusal specimen. A manifest carrying it
-# can never be the validated one in a passing test.
 INVALID_UPLOADS = [{"path": "var/x.sh", "dest": "x.sh"}]
 
 
@@ -89,9 +67,7 @@ def _load_config(repo):
 def load_dispatch(repo_root: Path):
     """Load dispatch + its real resolution/claims/records
     leaves under a stub package: the foundation rooted at
-    the tmp repo, and inert stubs for the sibling leaves
-    the daemonize branch never calls (execute, launch,
-    pull, replace, venue_actuate)."""
+    """
     package = types.ModuleType("runner_daemonize_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_daemonize_unit"] = package
@@ -115,7 +91,6 @@ def load_dispatch(repo_root: Path):
     foundation.mirror = lambda op: None
     # The real foundation binds the real registry module
     # (foundation.repo_registry = _load.sync("repo_registry"));
-    # the stub binds the same module, loaded by path.
     foundation.repo_registry = load_module(
         "repo_registry_daemonize", REPO / "sync" / "repo_registry.py")
     sys.modules["runner_daemonize_unit.foundation"] = foundation
@@ -123,11 +98,6 @@ def load_dispatch(repo_root: Path):
     def close_launch_failure(rec, error, leg):
         # dispatch imports this name from the execute leaf
         # at load, so the stub surface carries it even
-        # though the daemonize branch never calls it: the
-        # real helper's semantics over this harness's real
-        # records leaf, resolved at call time (the stub
-        # registers before records loads) — mark_terminal,
-        # then the consumption stamp.
         records = sys.modules["runner_daemonize_unit.records"]
         records.mark_terminal(rec, "failed", error=error)
         records.stamp_consumption(
@@ -237,8 +207,7 @@ def test_local_only_job_daemonizes_against_its_local_manifest(tmp_path, capsys, 
 def test_both_trees_local_declared_daemonizes_against_the_local_manifest(tmp_path, capsys, monkeypatch):
     """The peel4 case: a name in both trees whose local
     manifest declares "local" claims against the LOCAL
-    manifest — the Colab twin is shape-invalid, so
-    validating it would refuse the fire (exit 1)."""
+    """
     repo_root = tmp_path / "repo"
     name = "both-trees-job"
     _manifest(repo_root / "adapters" / "local" / "jobs", name, _local_manifest(name))
@@ -255,9 +224,7 @@ def test_both_trees_local_declared_daemonizes_against_the_local_manifest(tmp_pat
 def test_both_trees_colab_declared_still_resolves_colab(tmp_path, capsys, monkeypatch):
     """The unchanged half: a name in both trees whose
     Colab manifest declares "colab" (the local twin
-    declares nothing) resolves Colab exactly as before —
-    the local twin is shape-invalid, so validating it
-    would refuse the fire."""
+    """
     repo_root = tmp_path / "repo"
     name = "colab-declared-job"
     _manifest(repo_root / "adapters" / "local" / "jobs", name,
@@ -292,9 +259,7 @@ def test_neither_tree_refuses_truthfully_and_writes_no_record(tmp_path, capsys, 
 def test_pre_claim_stamps_the_passed_venue_over_the_record_default(tmp_path):
     """The derivation pin: an unstamped claim takes the
     record machinery's default venue (the stub foundation's
-    "test-venue", standing in for the package's "colab");
-    a passed venue — the parent's resolved kind — is what
-    the claim carries."""
+    """
     repo_root = tmp_path / "repo"
     _dispatch, claims = load_dispatch(repo_root)
     stamped = claims.pre_claim("job", "job-20261201T071821Z", None, None, venue="local")

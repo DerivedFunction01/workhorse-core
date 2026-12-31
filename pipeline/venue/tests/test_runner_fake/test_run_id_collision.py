@@ -1,17 +1,6 @@
 """Same-second parallel launches of one job must not collide.
-
 The specimen: two detached launches
 of the same job inside one second minted the
-identical run_id — the second run's record saves silently
-absorbed the first's, and one shard's results were lost with
-no error at either launch. The first save now claims the id
-exclusively and suffixes past an occupied one.
-
-This pin occupies the smoke job's base id for every second in
-a wide window around the launch with terminal marker records,
-so the launch cannot land on a free base by timing luck: it
-must come back with the -2 suffix, live its whole life under
-that id, and leave every marker byte-identical.
 """
 
 import json

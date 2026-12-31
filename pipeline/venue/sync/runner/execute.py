@@ -3,16 +3,6 @@
 fallback, the run's uploads, the seed and branch windows,
 the confirmed detached launch, the foreground poll loop and
 finalize — under the close-out finally (lease finish /
-fallback stop / mirror capture). Takes the front end's ctx
-dict (dispatch.launch): job and job_name, the claimed run_id
-and its record, the acquired session and shape, the seed /
-branch / transport state, usage_before, extra_args, and the
-detach / lease flags. Optional ctx keys: script_bytes and
-sealed_upload_bytes (a sealed dispatch's opened bytes, which
-ship in place of the on-disk files), and extra_uploads —
-dispatch-staged (path, dest) pairs beyond the manifest's own
-uploads (the union's constituents file, the grouped
-envelope's per-constituent files under per-job subdirs).
 """
 
 import json
@@ -35,21 +25,7 @@ def close_launch_failure(rec: dict, error: str, leg: str) -> None:
     """A launch failure's terminal close, shared by the
     launch window's pre-launch legs (through _fail_prelaunch
     below) and the dispatch front end's own failure legs
-    (dispatch's seed and branch setup, its lease-path
-    refusals, the acquire / admission / saturation verdicts,
-    and the grouped envelope's branch and acquire legs in
-    colab_envelope): those legs wrote state="failed"
-    directly — no run-terminal outbox event, and no
-    consumption stamp, so a failed-launch record read as
-    unconsumed forever. The close rides mark_terminal like
-    every terminal transition, and stamps consumption in
-    the same act: the dispatch's error return to its
-    launching caller is the delivery — no payload ran, and
-    the caller holds the failure the moment the dispatch
-    returns. Each caller keeps its own print and exit code;
-    this close is only the record's terminal transition
-    and its consumption stamp, the leg naming which
-    dispatch leg closed it."""
+    """
     mark_terminal(rec, "failed", error=error)
     stamp_consumption(
         rec,
@@ -72,15 +48,7 @@ def _daemon_log_line(rec: dict, note: str) -> None:
     """One phase line to stderr at a launch-window stamp
     site. Under the daemonize form the child's stderr is
     the run's daemon log, whose only other content is the
-    final result print — so without these lines the log
-    stands at 0 bytes for the whole starting window, and
-    a slow window and a dead one read identically there
-    (the gold staging seam: three fires' logs at 0 bytes,
-    one driver dead and two alive, indistinguishable from
-    the log face). The record carries the same facts as
-    stamps; the log carries them for the reader who tails
-    it. A foreground launch prints them to the operator's
-    stderr, beside the dispatch's own notes."""
+    """
     print(f"{now()} {rec.get('run_id')} {note}", file=sys.stderr, flush=True)
 
 
@@ -103,10 +71,6 @@ def execute(ctx: dict) -> int:
     # The launch window's beat (beat.LaunchBeat): the
     # heartbeat restamp threaded through every funnel
     # call below, and the guard on the window's witness
-    # writes — a transient writer failure on a witness
-    # write never kills the window; beat.py carries the
-    # semantics, the transient classes, and the clock's
-    # pricing.
     _beat = LaunchBeat(rec, lambda r: save_collector_evidence(r, r.get("caller")), _daemon_log_line)
 
     try:
@@ -122,10 +86,7 @@ def execute(ctx: dict) -> int:
             """A dispatch-opened byte stream's local landing
             for the upload window: the run's var staging,
             unlinked the moment its upload lands (the sealed
-            form's discipline — opened plaintext never stands
-            in the tree, and its only local file is this
-            transient staging beside the runner's own var
-            material)."""
+            """
             path = REPO / "var" / f"staged-{run_id}" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
@@ -138,27 +99,10 @@ def execute(ctx: dict) -> int:
         # The remote script lands in the run's own upload
         # directory (launch.run_upload_dir, Step 5): the bare
         # basename was one shared slot per session, and two jobs
-        # whose scripts share a basename (every lane's run.py)
-        # overwrote each other between upload and launch — a run
-        # then executed a foreign payload with its own args
-        # (remainder lanes: an eraattr payload ran
-        # under a rem20d launch; the run-id-prefixed name that
-        # cured it is subsumed by the directory). The payload
-        # never names its own slot (the runner invokes it), and
-        # the script's directory being the run's directory is
-        # what resolves a job script's imports of uploaded
-        # modules to its own run's copies.
         remote_script = f"{run_upload_dir(run_id)}/{script.name}"
         # Launch-phase stamps: the window from the
         # record's creation to the state=running save below is
         # minutes of CLI round trips on a loaded session
-        # (usage, uploads with verify probes, the seed), and a
-        # launcher killed inside it — a caller's client timeout
-        # is the recurring case — stranded its record at
-        # "starting" with no trace of how far it got, so a slow
-        # launch and a dead one read identically. The phase is
-        # stamped as the launch advances; a stranded record
-        # names its phase.
         rec["launch_phase"] = "uploading"
         _beat.witness_save()
         _daemon_log_line(rec, "phase uploading")
@@ -167,23 +111,13 @@ def execute(ctx: dict) -> int:
             """The window's per-file progress stamp: each
             landed file advances the record's upload_progress
             (the file, the cumulative bytes_moved, the stamp)
-            and persists it, so a live-but-retrying window is
-            distinguishable from a dead one by reading the
-            record alone — until this stamp existed the
-            window's accounting persisted only at the launch
-            save below, and a window stuck on its first file
-            read uploading / bytes_moved 0 forever. The
-            sweep's stale-starting settle reads this stamp
-            as launcher evidence: a window still landing
-            files is never settled."""
+            """
             rec["upload_progress"] = {"file": name, "bytes_moved": rec["transport"].get("bytes_moved", 0), "at": now()}
             _beat.witness_save()
             _daemon_log_line(rec, f"uploaded {name} ({rec['transport'].get('bytes_moved', 0)} B cumulative)")
         # A resumed run's window re-entry (window_resume):
         # a leg the prior attempt already verified in the
         # run's own directory is skipped, not replayed, so
-        # the re-fire lands as a delta. A fresh fire never
-        # constructs the face and consults nothing.
         _resume = None
         # A fresh window's batched verify (upload_batch,
         # item 3): plain legs priced once, verified in two
@@ -200,27 +134,16 @@ def execute(ctx: dict) -> int:
         # The window's upload accounting for the record's
         # uploads stamp at the launch save below: the
         # manifest-declared uploads plus the seed file set
-        # when a seed window ran, in shipped order — the
-        # local birth stamp's content rule exactly (the
-        # runner script ships as the launch script and is
-        # accounted by the launch stamp, never here).
         shipped: list[str] = []
         # The run's remote upload directory first (Step 5):
         # every pre-launch upload below lands inside it, and
         # an upload into a directory that does not exist fails
-        # on the far side. One exec, ahead of the uploads.
         err = ensure_run_dir(session, run_id, heartbeat=_beat)
         if err is not None:
             return _fail_prelaunch(rec, err, "run dir")
         # Uploads land in the run's own directory (Step 5),
         # so a concurrent launch's uploads cannot meet them.
         # Nothing in this launch window serializes against
-        # another launch on the session (owner ruling:
-        # no sync blocker on the venue job path):
-        # every piece of state below is the run's own — its
-        # upload directory, its clone, its seed dest, its out
-        # dir — and its execs ride the funnel independently,
-        # so concurrent launches proceed concurrently.
         script_size = script_src.stat().st_size
         if _resume is None or not _resume.skip_if_verified(remote_script, remote_script, script_src):
             err = upload_one(session, script_src, remote_script, run_id, heartbeat=_beat, batch=_batch)
@@ -233,21 +156,10 @@ def execute(ctx: dict) -> int:
         # Manifest-declared extra uploads land in the run's
         # directory before launch: a shell_job payload names its
         # script in args (--script /content/env_build.sh, which
-        # the args rewrite below points at the run's copy) and
-        # the registry it reads (/content/repos.json), and
-        # neither is the runner script itself. Until this loop
-        # existed nothing uploaded them, so env-build's shell_job
-        # refused in its first second — a declared
-        # upload missing locally fails the run here, never
-        # launches a job that cannot run.
         sealed_upload_bytes = ctx.get("sealed_upload_bytes") or {}
         # The payload declaration's legs (payload_clone's
         # form): a declared leg rides its session-side
         # clone/pull into the same slot the transfer would
-        # land it in, and the record's payload_legs face
-        # names every manifest leg's form as it lands —
-        # clone legs and transfer legs alike, so a transfer
-        # leg reads as the named exception it is.
         payload_sources = parse_payload_sources(job)
         payload_legs: list = []
         rec["payload_legs"] = payload_legs
@@ -265,7 +177,6 @@ def execute(ctx: dict) -> int:
                 # A register-carried upload of a sealed job:
                 # the opened bytes ship in place of the
                 # on-disk file (dispatch already refused a
-                # plaintext standing beside the register).
                 src = _stage_bytes(src.name, sealed_upload_bytes[src.name])
             if not src.is_file():
                 return _fail_prelaunch(rec, f"manifest upload missing locally: {extra}", "manifest upload missing locally")
@@ -285,12 +196,6 @@ def execute(ctx: dict) -> int:
             # Dispatch-staged files beyond the manifest's own
             # uploads (the union's generated constituents
             # file; the grouped envelope's per-constituent
-            # files, addressed under per-job subdirs of the
-            # run's upload directory): the subdirs are created
-            # first, under the run dir's own discipline, then
-            # each file ships through the same verified upload
-            # as a manifest upload and joins the window's
-            # accounting and the record's uploads stamp.
             from .launch import ensure_run_subdirs
 
             subdirs = sorted(
@@ -319,9 +224,6 @@ def execute(ctx: dict) -> int:
             # The seed's uploads: launch.upload_seed_files
             # lands them in the run's directory, and the apply
             # below writes the run's own seed dest under the
-            # same directory. A seed whose uploads did not
-            # land is a failed run, never a job launched
-            # against a missing tree.
             err = upload_seed_files(session, seed_ctx, run_id, heartbeat=_beat)
             if err is not None:
                 return _fail_prelaunch(rec, err, "seed uploads")
@@ -342,13 +244,6 @@ def execute(ctx: dict) -> int:
             # Seed the run's own dest on the VM from the run's
             # own bundle copy and verify the manifest's tree in
             # the seed's own output before any launch. The dest
-            # stands under the run's upload directory
-            # (runs/<run_id>/<dest>), never the shared
-            # per-registry dest: two seeded launches used to
-            # write one dest, which is what held the seed apply
-            # inside the stripped launch lock. The record's
-            # bundle_seed stamp keeps naming the registry dest
-            # the run's copy serves.
             _ident = seed_ctx.get("git_identity")
             _ident_args = (
                 f",'--user-name',{_ident['name']!r},'--user-email',{_ident['email']!r}"
@@ -390,22 +285,14 @@ def execute(ctx: dict) -> int:
         # Relative to the session working dir (/content on a real Colab VM;
         # the fake CLI's sandbox root under test) so the same code runs both.
         # Per-run: a fixed dir leaks the previous run's heartbeat tail,
-        # checkpoint, and outputs into this run's completion check.
         remote_out = f"{job_name}-out-{run_id}"
         # The record carries the job's own bounds from here:
         # its timeout (the classifier's and the actuator's
         # timeout legs read the record, and a record without
-        # one left both blind) and its heartbeat declaration
-        # (the actuator's pre-kill life check reads it). The
-        # uploads stamp lands in the same save: the basenames
-        # the window shipped, from its own accounting above.
         rec["uploads"] = shipped
         # The declared outputs ride the same stamp — dispatch
         # normalized them to plain local names at load (pull's
         # string contract), so the record carries the names
-        # themselves: the actuator's pre-kill declared-output
-        # stat reads the record beside the heartbeat, never
-        # the manifest.
         rec["outputs"] = [
             name for name in job.get("outputs") or [] if isinstance(name, str)
         ]
@@ -415,27 +302,11 @@ def execute(ctx: dict) -> int:
         # Detached launch (default pending the kill-matrix verdict): a short
         # exec starts the job under nohup; the CLI is never the job's lifeline.
         # The payload runs under a stamp wrapper (launch.build_launch_stamp):
-        # its exit code lands at <remote_out>.exit-code, so a payload that
-        # never writes a checkpoint still reports its outcome truthfully
-        # (checkpoint-less gate jobs recorded failed on green
-        # runs), and the wrapper reaps the run's leaked processes at job
-        # end before the stamp lands. Manifest args naming an upload point
-        # at the run's own copy (launch.rewrite_upload_args, Step 5); the
-        # extra args after -- are the operator's own argv and pass verbatim.
         job_args = "".join(f",'{a}'" for a in rewrite_upload_args(job.get("args", []), {Path(u).name for u in job.get("uploads", [])}, run_id) + (["--skip-clone"] if seeded else []) + extra_args)
         stamp = build_launch_stamp(remote_script, remote_out, job_args, run_id, results=(rec.get("results") or {}).get("push_spec"))
         # The share's env half (venue-state mechanism, step 4):
         # the local launch stamps GATE_WORKERS into the run
         # environment from the record's share when the
-        # venue-state surface sized it; the Colab spawn carries
-        # the same value in its environment — the stamp
-        # wrapper inherits the spawn's env, and the payload's
-        # own spawn inherits the wrapper's — so a job reading
-        # the env sees the share the record carries, on either
-        # venue. A share the surface did not size (any other
-        # basis, or no workers) stamps nothing, the local
-        # form's discipline; without it the launch string is
-        # the form it has always been.
         _share = rec.get("share") or {}
         _gate_workers = _share.get("workers") if _share.get("basis") == "state" else None
         _env_setup = ""
@@ -446,10 +317,6 @@ def execute(ctx: dict) -> int:
         # The spawn's pid is the job tree's root on the
         # session (nohup execs the stamp wrapper under the
         # same pid, in its own session): the launcher prints
-        # it as root_pid= for the record stamp below
-        # (venue-state plan, step 2). A handle with no pid
-        # to print — the fake venue's synchronous Popen —
-        # prints an empty value and stamps nothing.
         launch = (
             f"import subprocess; {_env_setup}_root = subprocess.Popen(['nohup','python3','-c',{stamp!r}],"
             f" stdout=open('{remote_out}.log','w'), stderr=subprocess.STDOUT, start_new_session=True{_env_arg}); "
@@ -470,10 +337,6 @@ def execute(ctx: dict) -> int:
             # E5: launch exactly as the foreground form, write
             # the record, return. usage_before is stamped now —
             # the reconcile that finalizes this run reads it from
-            # the record, not from a dead process's locals. The
-            # finally below skips the close-out for a detached
-            # launch: no finish_job (the registration is the
-            # run's liveness evidence), no stop, no capture.
             detached = True
             rec["detached_launch"] = True
             rec["usage_before"] = usage_before
@@ -481,12 +344,6 @@ def execute(ctx: dict) -> int:
             # The launch result prints BEFORE any advisory
             # pass runs (commission supplement:
             # the overlap crash's worst property was eating the
-            # run_id — a lane that loses its launcher before the
-            # print cannot even name the run it must adopt).
-            # Warnings follow on the record and stderr only —
-            # the launch object stays the sole stdout object,
-            # exactly as before the check existed, so a consumer
-            # parsing stdout whole is untouched.
             print(json.dumps({"run_id": run_id, "session": session, "state": rec["state"]}, indent=2), flush=True)
             name_warnings(rec, session, run_id, job.get("outputs", []))
             return 0
@@ -501,7 +358,6 @@ def execute(ctx: dict) -> int:
         # A detached launch returns with the job still running:
         # no finish_job (the registration is the run's liveness
         # evidence until a reconcile closes it out), no stop, no
-        # capture — the reconcile owns the close-out.
         if not detached:
             if use_lease:
                 lease.finish_job(REPO, run_id)

@@ -1,55 +1,6 @@
 """Venue-parity guard (the owner's ruling):
 align the venue kinds' features — no venue kind may carry a
 feature the other lacks, enforced by a scanner, because
-without enforcement all work drifts onto one kind. This
-test is the scanner: a tracked feature register
-(venue_parity_register.json, beside this file) carries one
-entry per feature row of the venue-parity census, each with
-its status today, and every row whose status is "both"
-carries probes — checkable assertions that execute against
-the tree as it stands (source reads and AST reads of the
-adapters' own declarations; no sessions, no network).
-
-The closed status set:
-
-- "both": the feature exists on both kinds; its probes
-  must pass on the tree.
-- "intrinsic-exception": the counterpart cannot exist on
-  the other kind, for the physical reason the entry names
-  (the census's kind-intrinsic rows, plus the rows whose
-  absence derives from one).
-- "known-gap": a named, tracked gap — the entry names it
-  and the guard pins the set of gaps to exactly the named
-  four, so a gap can neither silently vanish (its cure
-  must also retire the entry, in the open) nor silently
-  multiply.
-
-The guard fails when a "both" row's probe fails on either
-kind; when the register and the adapter contract disagree
-(an AdapterCapabilities field no register row names, or a
-row naming a capability the contract no longer declares);
-when a row carries a status outside the closed set; when
-the census population is not covered exactly once; or when
-the register's own summary disagrees with its rows.
-
-The operator-action population is derived, not censused:
-the action set is read by AST from the operator CLIs' own
-declarations (bin/venue-lease's verb table, bin/venue-run's
-DECL flags, the Colab router's DECLARATION flags), and
-every derived action must be assigned to exactly one
-register row (a row's "verbs"), with a one-kind action
-standing only on an intrinsic-exception or known-gap row
-that names its kind ("kinds"). The frozen census alone
-could not see a one-kind action with no row — the
-lease-layer session stop stood invisible that way until
-the per-run stop cure — so the population now comes from
-the declarations themselves.
-
-The self-check tests are part of the guard: a scanner that
-read nothing would pass vacuously, so the suite pins the
-probe runner against a miniature tree, the capability
-reader against a miniature adapter, and the validation
-against a doctored register.
 """
 
 import ast
@@ -68,16 +19,12 @@ LAYER_ROWS = {1: 19, 2: 18, 3: 11, 4: 12, 5: 11, 6: 5}
 
 # The named gap register: exactly these three, no more, no
 # fewer. A cure retires its entry here and in the register
-# in the same change; a new gap is named here deliberately.
 GAP_KEYS = {
     "bridge-reestablishment",
     "daemonize-record-claim",
     "outputs-home-missed-collect",
     # Named in the open, with rows G4 and G7:
     # December's one-sided landings backfilled into the
-    # register (the census the guard was born with could
-    # not see past its own date; the surface set and the
-    # gate's diff leg below are the cure for that class).
     "launch-setup-retry",
     "dead-reading-production",
 }
@@ -89,7 +36,6 @@ ADAPTER_MODULES = {
 }
 # The contract's closed vocabularies for its declared
 # fields; a field whose vocabulary vanished is a contract
-# the register can no longer be checked against.
 CONTRACT_VOCABULARIES = ("ENDING_SEMANTICS", "RESUME_FORMS", "STOP_FORMS")
 
 _FILE_PROBE_KEYS = {"file", "pattern"}
@@ -111,7 +57,7 @@ def _census_ids():
 def _probe_problems(row_id, probe):
     """One probe's shape verdicts: the probe kinds are a
     closed set, and a pattern that does not compile is a
-    register defect, not a probe failure."""
+    """
     if not isinstance(probe, dict):
         return [f"row {row_id}: probe is not an object: {probe!r}"]
     keys = set(probe)
@@ -133,9 +79,7 @@ def _probe_problems(row_id, probe):
 def validate_register(register):
     """The register's internal consistency, as a list of
     problems (empty when consistent): the closed status
-    set, the census population covered exactly once, every
-    row's shape, and the summary's agreement with the
-    rows it summarizes."""
+    """
     problems = []
     if register.get("statuses") != list(STATUSES):
         problems.append(
@@ -231,9 +175,7 @@ def _capabilities_call(tree, class_name):
 def adapter_capability_value(root, module_rel, class_name, field):
     """One adapter's declared capability value, read from
     its AdapterCapabilities(...) call by AST. Returns
-    (value, problem): exactly one is meaningful — a field
-    the call does not declare, or declares as anything but
-    a literal, is a problem, never a guessed value."""
+    """
     path = Path(root) / module_rel
     try:
         tree = ast.parse(path.read_text())
@@ -281,11 +223,7 @@ def _contract_vocabularies(root):
 def capability_agreement_problems(root, register):
     """The register and the adapter contract, checked in
     both directions: every AdapterCapabilities field is
-    named by at least one register row (a capability with
-    no row is an unregistered feature surface), and every
-    capability a row names still exists on the contract
-    (a row naming a vanished capability is a stale
-    register)."""
+    """
     problems = []
     fields = capability_fields(root)
     if not fields:
@@ -342,17 +280,7 @@ def _subdict(decl, key):
 def operator_actions(root):
     """The live operator action set, derived from the
     operator CLIs' own declarations — never from the
-    register, so a declaration the register does not
-    account for is visible here: bin/venue-lease's verb
-    table (the dict literal whose keys carry both
-    "release" and "release-session"), bin/venue-run's
-    local DECL flag names, and the Colab router's
-    DECLARATION flag names (sync/runner/main.py). This
-    derivation is the population cure: the register's
-    frozen census could not see a one-kind action with
-    no row (the lease-layer session stop was that hole),
-    so the population now derives from the declarations
-    themselves."""
+    """
     actions = set()
     try:
         lease_tree = ast.parse((Path(root) / "bin/venue-lease").read_text())
@@ -374,12 +302,7 @@ def operator_actions(root):
 def operator_action_problems(root, register):
     """The operator-action population, checked against the
     register's rows: every derived action is assigned to
-    exactly one row (a row's optional "verbs"), no row
-    assigns an action no declaration carries, and the
-    kind rules hold — a row whose "kinds" names exactly
-    one kind carries its verbs only as an intrinsic
-    exception or a named gap, and an intrinsic-exception
-    row carrying verbs names the one kind they serve."""
+    """
     problems = []
     derived = operator_actions(root)
     if not derived:
@@ -424,7 +347,7 @@ def operator_action_problems(root, register):
 def run_probes(root, row):
     """Execute one 'both' row's probes against the tree at
     root; returns the failures, each naming the row, the
-    probe, and what the tree actually holds."""
+    """
     failures = []
     for probe in row.get("probes") or []:
         if set(probe) == _FILE_PROBE_KEYS:
@@ -564,13 +487,6 @@ def test_validation_catches_a_dropped_census_row():
 
 # The venue-kind surface: the modules a change to which
 # is a venue-kind event. The register declares the set
-# (surface_files); the tree must match it exactly, in
-# both directions — a kind module standing in the tree
-# unregistered fails here, and a registered file that
-# vanished fails here. The gate's diff leg
-# (venueparitydiff) triggers on this same set: a change
-# touching a surface file must carry its register
-# accounting in the same diff.
 SURFACE_GLOBS = (
     "sync/runner/local_*.py",
     "sync/runner/colab_*.py",

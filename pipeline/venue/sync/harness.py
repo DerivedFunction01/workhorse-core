@@ -1,41 +1,7 @@
 """Harness connector venue support (connector plan, Step 5):
 the home-side ferry relay and the session bootstrap driver.
-
 The connector service lives in the scheduler repo and binds
 loopback/tailnet only; a Colab session cannot reach it. The
-venue client (the scheduler repo's bin/harness, shipped as-is)
-therefore speaks a ferry transport: each call is a request file
-{"id", "method", "path", "token", "body"} in the session's
-ferry-out dir, and the answer is a {"status", "body"} file at
-the same id in ferry-in. This module is the home side of that
-ferry: a relay cycle reads the session's pending requests over
-the colab channel (one exec), performs each against the
-loopback service with the envelope's token as the Bearer
-credential, and delivers the responses in a second exec, which
-also deletes the served request files (the client deletes each
-response once read). Only /tools paths are relayed; anything
-else is refused locally by the relay and never reaches the
-service.
-
-The relay is runner-internal channel use, like the bridge duty:
-its exec calls ride the funnel directly and take no sync claim.
-Its cadence is a poll; bridged tools additionally wait on the
-home bridge agent's own cycle, so a bridged call's latency is
-cycles, not milliseconds — the client's waits are sized for it.
-
-The bootstrap driver is the one command that prepares a
-session: it mints (or reuses) the consumer's connector token
-through the scheduler's connector-token verb — the token is
-captured from the verb's stdout straight into an untracked
-staging file at 0600 and never printed or logged — stages the
-client, launches the harness-bootstrap job (which installs the
-client and token in-session, shreds the upload copy, and runs
-one smoke call), relays until the run is terminal, and reports
-the verdict. Runner machinery runs under the caller's own
-registry identity (panel); the token planted in the session
-belongs to the connector's own registry (the consumer's caller
-there, sweeper-venue by default) — one caller per consumer
-role, never per session.
 """
 
 import contextlib
@@ -60,7 +26,6 @@ _ENVELOPE_ID_RE = re.compile(r"[A-Za-z0-9._-]{1,128}")
 # The scheduler repo is the sibling deployment this module's
 # driver mints tokens from and ships the client out of: resolved
 # from the home dir (never a literal path — tracked files are
-# portable), overridable for another deployment's layout.
 SCHEDULER_REPO = Path(
     env.get("HARNESS_SCHEDULER_REPO") or (Path.home() / "workspace" / "scheduler")
 )
@@ -70,10 +35,7 @@ def _service_url():
     """The connector service's loopback URL: the scheduler
     port resolved from the scheduling live config (the
     config's own precedence — the SCHEDULER_PORT override,
-    then the live config's port in the scheduler repo this
-    driver mints from), never a guessed port. None when
-    neither yields a port: the relay then refuses each
-    request in its own refusal shape, naming the cause."""
+    """
     env_port = env.get("SCHEDULER_PORT")
     if env_port:
         try:
@@ -101,12 +63,7 @@ def execute_request(envelope: dict, service_url=SERVICE_URL) -> dict:
     """Perform one ferried request against the connector service
     and shape the ferry response {"status", "body"}. Only /tools
     paths are relayed; anything else is refused here and never
-    reaches the service. A body dict gains the ferry envelope id
-    as a sibling of its args (the connector's dedupe contract):
-    the connector stores it on the bridge record and answers a
-    repeat performance of the same envelope — a transport retry,
-    an at-least-once re-serve — with the existing request_id
-    instead of queueing a twin."""
+    """
     path = str(envelope.get("path") or "")
     if not path.startswith("/tools"):
         return {"status": 403, "body": {"ok": False, "error": "relay_refused"}}
@@ -141,11 +98,6 @@ def execute_request(envelope: dict, service_url=SERVICE_URL) -> dict:
 # --- ferry channel scripts ------------------------------------------------
 #
 # The channel side of a cycle is two generated exec payloads,
-# the bridge ferry's one-call-per-duty shape: the first lists
-# the pending request envelopes; the second writes the response
-# files and deletes the served request files. The ferry dirs
-# are parameters so the tests can run the same scripts against
-# a local tree.
 
 
 def read_requests_script(ferry_out: str = FERRY_OUT_REMOTE) -> str:
@@ -206,10 +158,7 @@ def relay_cycle(colab, repo: Path, session: str, service_url=SERVICE_URL, log=No
     """One ferry cycle for one session: read pending requests,
     execute them against the service, deliver the responses and
     clear the served requests. Returns the cycle's accounting.
-    When log is given it is called per serve with
-    (request id, method, path, status) — the serve record that
-    makes duplicate-execution questions answerable after the
-    fact."""
+    """
     listing = _exec_script(colab, repo, session, read_requests_script(), "read")
     requests = listing.get("requests") or {}
     if not requests:
@@ -234,11 +183,7 @@ def relay_lock(repo: Path, session: str):
     """One relay per session, enforced: an flock held for the
     relay's lifetime. Two relays cycling one session both read
     the same ferry-out listing and both perform the same
-    envelope — for a bridged write that is duplicated work with
-    side effects (a chat_send would send twice), and it
-    happened live when a hand-started recovery relay overlapped
-    the bootstrap driver's own relay. The second relay refuses
-    (or, for the driver, falls back to reconciling only)."""
+    """
     path = repo / "var" / f"harness-relay-{session}.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
     fh = open(path, "w")
@@ -260,13 +205,7 @@ def relay_until(colab, repo: Path, session: str, done, service_url=SERVICE_URL, 
     """Cycle the relay until done() reports true (checked between
     cycles) or the bound passes. When reconcile is given it runs
     once per cycle before the check — the bootstrap passes the
-    run's --poll reconcile, because a detached run's record
-    advances only when something reconciles it; reading the
-    record alone would wait forever on a run that finished
-    in-session long ago. The session's relay lock is held for
-    the loop's life; if another relay already holds it, this
-    loop runs reconcile-only (the holder serves the ferry) and
-    says so in its totals. Returns the totals."""
+    """
     totals = {"cycles": 0, "served": 0, "errors": 0}
     # The poll interval carries a floor: a zero or negative
     # interval would spin the channel exec (or raise in sleep).
@@ -294,8 +233,6 @@ def relay_until(colab, repo: Path, session: str, done, service_url=SERVICE_URL, 
                     # Channel execs fail under load (429s, liveness
                     # blips); the requests persist in ferry-out and the
                     # next cycle re-reads them. A relay that dies on the
-                    # first failed cycle strands every later request —
-                    # the first live proof's smoke died exactly that way.
                     totals["errors"] += 1
             totals["cycles"] += 1
             if reconcile is not None:
@@ -323,8 +260,7 @@ def mint_token(repo: Path, consumer: str, scopes: str, scheduler_repo: Path = SC
     """Run the scheduler's connector-token verb with its stdout
     captured, extract the one-showing token line, and stage it
     at 0600 under var/harness/. The verb's stdout is never
-    printed or logged by this driver — the capture is the one
-    showing, and the staged file is the delivery artifact."""
+    """
     proc = subprocess.run(
         [str(scheduler_repo / "bin" / "sched"), "connector-token", consumer, "--scopes", scopes],
         capture_output=True, text=True, timeout=120,
@@ -369,8 +305,7 @@ def bootstrap(repo: Path, consumer: str = "sweeper-venue", scopes: str = "read,w
     """The full bootstrap: token staged, client staged, the
     harness-bootstrap job launched detached, the relay cycled
     until the run is terminal, and the smoke verdict read back
-    from the run's pulled outputs. Returns the verdict dict;
-    raises nothing — failures land in {"ok": False, "stage"}."""
+    """
     if run_mod is None or colab is None:
         sys.path.insert(0, str(repo / "bin"))
         import _load
@@ -386,10 +321,6 @@ def bootstrap(repo: Path, consumer: str = "sweeper-venue", scopes: str = "read,w
     # The launch and the wait redirect to files, never captured
     # pipes: the runner's detached launch leaves a background
     # poller in its process tree, and a descendant holding a
-    # captured stdout pipe open keeps subprocess.run waiting for
-    # an EOF that only the descendant's exit would bring — the
-    # driver hung exactly that way on its first live run. A file
-    # has no such coupling: the child exits, the driver reads.
     launch_out = stage_dir(repo) / "launch-output.json"
     with open(launch_out, "w") as fh:
         launch = subprocess.run(
@@ -414,7 +345,6 @@ def bootstrap(repo: Path, consumer: str = "sweeper-venue", scopes: str = "read,w
         # One bounded --poll per relay cycle: it performs the
         # reader exec + output pull + record update the detached
         # run waits on. File-redirected like the launch (the
-        # reconcile's own channel children inherit its stdio).
         poll_out = stage_dir(repo) / "poll-output.log"
         with open(poll_out, "w") as fh:
             subprocess.run(

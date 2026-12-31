@@ -1,16 +1,6 @@
 """Daemon-orphaned launches: the sweep's decidable cure for
 daemonized fires whose daemon died silently.
-
 A daemonized record carries its daemon child's pid as the
-driver stamp. When that pid is provably dead and the launch
-never began, the record is decidable as lost NOW — not after
-the stale-starting branch's two-hour time proxy — and the
-sweep closes it launch-lost. The negative half is the
-opposite specimen: a daemon queued behind the session
-launch lock sits in "starting" with its pid alive, healthy
-at any age, and neither the new branch nor the time proxy
-may touch it. These pins drive sweep.py against a stub
-foundation rooted in a tmp dir, test_claims' loader shape.
 """
 
 import importlib.util
@@ -82,12 +72,6 @@ def load_sweep(runs: Path, var: Path, live: set):
     def _json_object_from_output(stdout):
         # The production helper's shape, mirrored (sync/cli.py
         # via the foundation's re-export): the JSON object
-        # starting at the output's first '{', exactly one
-        # value, trailing chatter ignored; ValueError when no
-        # complete object is present. reader.py — loaded in
-        # this chain through sweep.py — imports it from the
-        # foundation; the stub never carried it, and every
-        # test in this file died at the load.
         data, _end = json.JSONDecoder().raw_decode(stdout[stdout.index("{"):])
         if not isinstance(data, dict):
             raise ValueError("CLI output's first JSON value is not an object")
@@ -117,7 +101,6 @@ def _store(runs: Path):
 def _plant(runs: Path, rec: dict, age_file: bool = False) -> None:
     # age_file aged the record file's mtime in the file
     # form; the store reads evidence age off the record's
-    # own stamps, which the aged specimens already carry.
     _store(runs).append_with_outbox(rec)
 
 
@@ -132,7 +115,7 @@ def _read(runs: Path, run_id: str) -> dict:
 def test_starting_dead_daemon_terminalized_promptly(tmp_path):
     """Fresh stamps, dead driver, no launch: the time proxy
     cannot fire (the record is seconds old), so only the
-    daemon-orphan branch can close it — and it does."""
+    """
     runs = tmp_path / "runs"
     sweep = load_sweep(runs, tmp_path / "var", {"live-session"})
     pid = _dead_pid()
@@ -150,8 +133,7 @@ def test_starting_dead_daemon_terminalized_promptly(tmp_path):
 def test_starting_live_daemon_untouched_at_any_age(tmp_path):
     """The opposite specimen: a daemon queued behind the
     session launch lock — pid alive, stamps ancient, file
-    ancient. Neither the daemon-orphan branch nor the
-    stale-starting time proxy may touch a live driver."""
+    """
     runs = tmp_path / "runs"
     sweep = load_sweep(runs, tmp_path / "var", {"live-session"})
     rid = "job-20261123T100001Z"
@@ -168,8 +150,7 @@ def test_starting_live_daemon_untouched_at_any_age(tmp_path):
 def test_claiming_lost_claim_terminalized(tmp_path):
     """An unadopted claim whose deadline passed with its
     child dead sat outside every sweep branch before the
-    cure (the sweep keyed on starting/running/polling);
-    the claim's own lost test now closes it in the sweep."""
+    """
     runs = tmp_path / "runs"
     sweep = load_sweep(runs, tmp_path / "var", set())
     rid = "job-20261123T100002Z"
@@ -200,8 +181,7 @@ def test_claiming_live_child_untouched(tmp_path):
 def test_starting_dead_daemon_with_launch_begun_left_alone(tmp_path):
     """launch_at is stamped by the launch exec's own save:
     a record carrying it began its launch, and its truth is
-    the running/polling reconciles' — the daemon-orphan
-    branch never reaches past a begun launch."""
+    """
     runs = tmp_path / "runs"
     sweep = load_sweep(runs, tmp_path / "var", {"live-session"})
     rid = "job-20261123T100004Z"
@@ -214,7 +194,7 @@ def test_starting_dead_daemon_with_launch_begun_left_alone(tmp_path):
 def test_starting_foreground_record_untouched(tmp_path):
     """No driver stamp, no daemon: a foreground launch's
     pre-launch record is governed by the time proxy exactly
-    as before — fresh, it is untouched."""
+    """
     runs = tmp_path / "runs"
     sweep = load_sweep(runs, tmp_path / "var", {"live-session"})
     rid = "job-20261123T100005Z"

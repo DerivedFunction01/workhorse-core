@@ -1,29 +1,6 @@
 """The outbox's stored-shape read path:
 /api/outbox used to re-read and re-parse the whole
 ui-outbox.jsonl on every poll — the profiled payload
-(747,589 B) cost 200.5 ms per request at N=1 growing
-to 2,019.8 ms at N=8 while the venue's state parts,
-served from their stored shapes, sat at 2.7–14.2 ms.
-
-The cure keeps the parsed events as the shape reads
-serve, in the state parts' discipline: append() extends
-the shape with the event it wrote; the runner core's
-run-terminal appends write the file directly, so a read
-stats the file first and refreshes the shape whenever
-the file changed. These pins hold the three properties
-the cure stands on:
-
-  - result preservation: after() equals the old
-    read-the-file-every-time algorithm over the same
-    bytes, for every cursor;
-  - no stale reads: an external append, a replacement,
-    or a shrink is visible on the very next read;
-  - no per-request recompute: an unchanged file is
-    parsed once, however many reads follow.
-
-Deterministic throughout: histories are seeded with
-fixed timestamp strings, file writes are synchronous,
-and nothing sleeps, polls, or asserts on a clock.
 """
 
 import json
@@ -59,7 +36,7 @@ def write_events(path: Path, events: list[dict]) -> None:
 def file_truth(path: Path, seq: int):
     """The pre-cure read algorithm, verbatim: parse the
     whole file, filter by seq, echo the cursor when no
-    event passes."""
+    """
     events = []
     try:
         lines = path.read_text().splitlines()
@@ -81,7 +58,7 @@ def file_truth(path: Path, seq: int):
 def external_append(path: Path, kind: str, detail: dict) -> dict:
     """The runner core's write shape (emit_terminal_event):
     derive the next seq from the file's tail and append
-    directly, with no contact with the server's Outbox."""
+    """
     seq = 0
     lines = path.read_text().splitlines()
     for line in reversed(lines):
@@ -156,7 +133,6 @@ def test_unchanged_file_is_parsed_once(tmp_path):
     assert outbox.reads == 1
     # An external append is parsed from the cursor on the
     # first read that follows it — no full re-parse — and
-    # the cursor advances by exactly the appended bytes.
     offset_before = outbox._offset
     event = external_append(path, "run-terminal", {"run_id": "r"})
     outbox.after(0)
@@ -230,7 +206,7 @@ def test_served_events_equal_a_fresh_parse_after_mixed_writes(tmp_path):
 def test_wire_read_sees_an_external_append_while_the_server_runs(tmp_path):
     """Through the real server (the ui harness's boot): a
     run-terminal line appended directly to the served
-    var dir's outbox appears in the very next poll."""
+    """
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from ui_harness import UiServer
 

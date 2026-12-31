@@ -1,9 +1,7 @@
 """Lease card contract tests: the served lease card
 (state/card.py) — the shape both frontends render,
 pinned against the panel's own client derivations
-for one representative record, and the capability
-set's three refusal classes (venue, grant-managed,
-unserved), pure and through the state build."""
+"""
 
 import os
 import sys
@@ -14,8 +12,6 @@ _card_mod = sys.modules["lease.state.card"]
 
 # The specimen's served zone, bound through the
 # card's environment seam: an Eastern zone whose
-# offsets and DST instants match the pinned
-# labels below (EDT, UTC-4, on the pinned dates).
 os.environ["VENUE_CARD_TZ"] = "America/Nassau"
 
 
@@ -62,13 +58,7 @@ def _entry(**record_over):
 def test_card_matches_the_panel_derivation_for_a_colab_lease():
     """The pin Step 2 retires the client code against:
     every label below is the value the panel's
-    projections.ts derives for this same record —
-    displayName (liveSessionName), venueLabel,
-    shapeLabel, state/stateLabel/stateTone,
-    endsLabel and remainingLabel (fmtTime in
-    the served zone + fmtRemaining), reservedCu,
-    and the diagnostics labels — computed by hand
-    from those functions for the fixed clock."""
+    """
     card = _card_mod.lease_card(
         _entry(), _card_mod.spec_index([_spec()]),
         grant_active_now=False, now_dt=NOW)
@@ -119,8 +109,7 @@ def test_card_matches_the_panel_derivation_for_a_colab_lease():
 def test_card_acquired_label_matches_the_deadline_path_for_an_instant():
     """The Acquired row's label is the deadline path's
     own form: the same instant carried in both stamps
-    serves the same label — fmt_time in the served
-    zone, never a client-side formatting."""
+    """
     card = _card_mod.lease_card(
         _entry(acquired_at="2026-10-30T01:00:00+00:00"),
         _card_mod.spec_index([_spec()]),
@@ -131,7 +120,7 @@ def test_card_acquired_label_matches_the_deadline_path_for_an_instant():
 def test_card_acquired_label_is_null_without_a_parseable_stamp():
     """Honest absence: no acquired stamp — missing,
     null, or unparseable — serves a null label, the
-    card's rule for its optional stamps."""
+    """
     for over in ({"acquired_at": None}, {"acquired_at": "not-a-stamp"}):
         card = _card_mod.lease_card(
             _entry(**over), _card_mod.spec_index([_spec()]),
@@ -181,8 +170,6 @@ def test_card_for_a_grant_managed_lease_disables_extend_and_shorten():
         "applicable": False, "reason": "grant-managed"}
     # The core's rule is the conjunction: the standing
     # stamp alone, with no active grant, refuses
-    # nothing — and neither does an active grant over
-    # an ordinary lease.
     caps = _card_mod.lease_capabilities(record, grant_active_now=False)
     assert caps["extend"]["applicable"] is True
     assert caps["shorten"]["applicable"] is True

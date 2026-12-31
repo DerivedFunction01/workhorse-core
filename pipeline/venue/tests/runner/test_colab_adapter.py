@@ -136,7 +136,7 @@ class _Transfer:
 def _load_adapter(tmp_path):
     """Load colab_adapter under a stub package rooted at a
     scratch repo; returns (adapter, legs) with the legs
-    programmable per test."""
+    """
     package = types.ModuleType(PKG)
     package.__path__ = []
     sys.modules[PKG] = package

@@ -1,19 +1,6 @@
 """Unit tests for the venue payload contract fixtures
 (tests/fixtures/).
-
 The fixtures are fictional reference payloads: a preflight that
-asserts every component a held session needs, and a probe's pure
-reporting helpers. They pin the generic hosting contract —
-component reporting that never goes silent, registry venv
-resolution, browser revisions derived from package metadata with
-a real launch probe, checkout HEAD reads, planted-extract shape
-checks, and value-free probe line shapes.
-
-The production payloads are workload code owned by their lane,
-tracked in their repo with their workload-specific tests beside
-them; these fixtures are shape-only and carry fictional markers
-on purpose, so nothing here is the contract of record for a real
-payload — only for the shapes the runner hosts.
 """
 
 import importlib.util
@@ -186,7 +173,7 @@ def _fabricate_browser_tree(tmp_path, probe_exit: int):
 def test_check_chromium_requires_a_launchable_browser(tmp_path):
     """Presence is not launchability: an image can carry the
     bundle but lack its system libraries, so the check probes a
-    real launch."""
+    """
     repo, browsers_root = _fabricate_browser_tree(tmp_path / "ok", 0)
     ok, detail = vp.check_chromium(repo, browsers_root)
     assert ok and "launchable" in detail

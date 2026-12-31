@@ -1,45 +1,6 @@
 """The reap-suspension lift re-proof, staged (cure (2)).
-
 The standing reap-suspension (venue_actuate's
 suspended_callers declaration, config/reap-suspensions
-.json) was declared after the frozen-evidence incident —
-nine kills on verdicts composed from frozen record
-projections — and its lift condition, as the machinery's
-own text carries it, is that the classifier cure lands
-and is proven against that night's reap set. Cure (1)
-renamed the projection's signal honestly; cure (2) (the
-Colab process read, colab_sample) gives the classifier
-the real quantity. This suite is the staged proof over
-that night's set, in record+read form, in the tracked
-specimen example's shape (config/reap-specimens.example
-.json: the programme, its false-reap specimen and taxed
-specimen, and the dead probe — fictional ids, fixed):
-
-- specimen-a, the false reap: frozen on the projection
-  while its root stood alive and its heartbeat advanced.
-  Over the cured machinery its two process samples —
-  frozen on REAL ticks, past grace — classify wedged
-  (the cure convicts the quantity honestly), and the
-  decision seam, handed the specimen's fresh face (every
-  leg alive), decides nothing: uncorroborated, face
-  alive. Under the suspension it is named suspended
-  before corroboration is ever asked.
-- specimen-b, the taxed specimen: its record stands
-  terminal in the store. The seam decides nothing on a
-  terminal record, whatever face it is handed.
-- the dead probe: a wedged process tree whose fresh
-  face reads its root dead and its run directory gone
-  convicts, with the corroboration named.
-
-The set-level pin closes the proof: over the programme's
-standing set with the suspension lifted (an empty
-declaration), the seam's decisions are empty entire —
-lifting cannot reap the set's living or settled members
-on the cured faces. THE LIFT ITSELF IS NOT THIS SUITE'S
-ACT: the declaration is untracked deployment data, and
-editing it is a separate act on this proof's face, by
-the seat that owns the suspension. This suite stages
-the proof the lift condition names; it declares nothing.
 """
 
 from datetime import datetime, timezone
@@ -102,9 +63,7 @@ def _process_sample(run_id, ticks, at):
 def _wedged_state(run_id):
     """Specimen-a's cured classification, derived — not
     fabricated: its two process samples classify through
-    the cured classifier in this suite's first pin, and
-    the seam pins below consume states of exactly this
-    shape."""
+    """
     return {
         "venue": "colab",
         "state": "wedged",
@@ -197,8 +156,6 @@ def test_dead_probe_convicts_with_its_corroboration_named():
 def test_the_lifted_set_reaps_nothing():
     # The lift-safety property over the programme's
     # standing set: with the declaration empty, specimen-a
-    # on its alive face and specimen-b on its terminal
-    # record between them produce no decision at all.
     for run_id, rec, face in (
         (SPECIMEN_A, _record(), ALIVE_FACE),
         (SPECIMEN_B, _record(state="failed"), DEAD_FACE),

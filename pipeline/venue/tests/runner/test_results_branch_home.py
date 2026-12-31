@@ -1,24 +1,6 @@
 """The branch-only declaration and the denylist legs
 (the fixture-sanitization commission): the
 standing tracked results form names a branch alone —
-its repo resolves from the job's home in the untracked
-registry, so no tracked manifest ever names a registry
-key — and the two denylist legs (a results face
-carrying a banned literal refuses at fire time; a
-banned payload reads push-failed at verification and
-never lands) ride the gate's one matcher over the
-provisioned lists, bound only when the results
-destination is this checkout's own repo: the legs
-guard this repo's origin, and a foreign program's
-manifest (its required caller attribution included)
-and payload are its own repo's gate's law.
-
-Split from test_results_branch along the file's seam:
-that file stands near the cap, and these specimens
-land here rather than grow it. The loader, the fake
-origin builders, and the env helper are
-test_results_branch's / results_branch_support's,
-shared by import (the suite's own cross-test form).
 """
 
 from results_branch_support import _bare_origin, _git, _push, _stamped_rec
@@ -35,13 +17,7 @@ def _db_backend(monkeypatch):
 def test_branch_only_resolution_against_home(tmp_path):
     """A branch-only declaration resolves its repo from
     the job's home — the registry key the fire leg
-    resolved from untracked material — with source
-    "declared-home", whoever the caller is; with no home
-    resolved it resolves nothing, never a program
-    default carrying a different branch (the default
-    below names the same branch and still must not be
-    taken: the declaration's silence on the repo is the
-    home's to answer, not the caller's program's)."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     job = {"venue": "colab", "results": {"branch": BRANCH}}
@@ -55,9 +31,7 @@ def test_branch_only_resolution_against_home(tmp_path):
 def test_home_repo_key_resolution(tmp_path):
     """The home resolves from untracked material alone:
     an entry whose local path is this checkout wins;
-    else the entry whose clone URL names the checkout's
-    origin; else nothing — no tracked name is consulted
-    in any leg."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     origin = _bare_origin(tmp_path)
@@ -81,10 +55,7 @@ def test_home_repo_key_resolution(tmp_path):
 def test_fire_verdict_branch_only(tmp_path):
     """The composed fire verdict on a branch-only
     declaration: with the home standing in the registry
-    the fire passes against the home repo's origin; with
-    no home resolving, the fire refuses naming the home
-    resolution — it does not fall through to the caller
-    program's default, which stands in this registry."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     origin = _bare_origin(tmp_path, branches=("master", BRANCH))
@@ -115,12 +86,7 @@ def test_fire_verdict_branch_only(tmp_path):
 def test_manifest_denylist_refuses_at_fire(tmp_path):
     """A results face carrying a provisioned banned
     literal refuses at fire time, named by the list —
-    the literal itself never enters the refusal. The
-    fixture list is the support harness's (a fictional
-    literal); the literal rides an output name, as the
-    exposure rode the results declaration, and the
-    destination is this checkout's own repo, so the
-    leg binds."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     origin = _bare_origin(tmp_path, branches=("master", BRANCH))
@@ -146,13 +112,7 @@ def test_manifest_denylist_refuses_at_fire(tmp_path):
 def test_manifest_denylist_scope(tmp_path):
     """The fire leg's two scopes: the SURFACE — a banned
     literal in the job's substance (the caller
-    attribution every program's manifest must carry,
-    the job's name) does not refuse a fire whose results
-    face is clean; and the DESTINATION — a results face
-    carrying the literal bound for a FOREIGN repo's
-    origin does not refuse either, because this repo's
-    lists are not that repo's law. Both fires pass the
-    composed verdict entire."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     origin = _bare_origin(tmp_path, branches=("master", BRANCH))
@@ -180,12 +140,7 @@ def test_manifest_denylist_scope(tmp_path):
 def test_manifest_denylist_scans_authored_face(tmp_path):
     """The scan surface is the AUTHORED face, never the
     resolved declaration: here the home repo's registry
-    KEY is itself the fixture-banned literal, and a
-    branch-only job resolving home still fires — the
-    resolved key is the machinery's runtime data (the
-    record it stamps is untracked state), while the
-    authored face (the branch as written, the output
-    names) is clean."""
+    """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
     origin = _bare_origin(tmp_path, branches=("master", BRANCH))
@@ -209,9 +164,7 @@ def test_manifest_denylist_scans_authored_face(tmp_path):
 def test_payload_denylist_at_verification(tmp_path):
     """A payload carrying a provisioned banned literal
     verifies on size and SHA, then reads push-failed at
-    the denylist leg and never lands — named by file and
-    list, never by the literal. With no list provisioned
-    the scan refuses fail-closed on the same face."""
+    """
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     work = tmp_path / "session"
@@ -234,12 +187,7 @@ def test_payload_denylist_at_verification(tmp_path):
 def test_payload_denylist_destination_binding(tmp_path):
     """The payload leg binds by destination: with the
     registry seam standing, a banned payload bound for a
-    FOREIGN repo's origin verifies — this repo's lists
-    are not that repo's law — while the same payload
-    stamped for this checkout's own repo reads
-    push-failed at the leg. (With no seam standing the
-    leg binds by default, the face the specimen above
-    pins.)"""
+    """
     import types
 
     mods = load_pkg(tmp_path)

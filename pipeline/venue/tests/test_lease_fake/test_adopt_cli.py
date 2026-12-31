@@ -1,7 +1,7 @@
 """Orphan adoption and shorten at the CLI, against the fake
 colab CLI: an orphan is a session the fake CLI created
 directly, so a live session and its binding exist with no
-lease record."""
+"""
 
 import json
 from datetime import datetime, timedelta, timezone
@@ -11,10 +11,6 @@ from fake_harness import lease_env, make_orphan, plant_cli_kit_config, record, r
 
 # --- Orphan adoption at the CLI -------------------------------------------------
 #
-# An orphan in the fake world: a session created by invoking the
-# fake colab CLI directly, so a live session and its binding
-# exist with no lease record. Deadlines are relative to the real
-# clock — the CLI path runs on real now, not PNOW.
 
 
 def test_adopt_orphan_via_cli_restores_record(tmp_path):
@@ -37,8 +33,6 @@ def test_adopt_orphan_via_cli_restores_record(tmp_path):
     assert rec["caller"] == "alpha"
     # The adopted session leaves the census. (The census may
     # also list a "default" session: the fake CLI answers the
-    # catalog probe (new --help) by creating one — a fake-world
-    # artifact, not an adoption miss.)
     remaining = [o["session"] for o in run_lease(env, "state", "--part", "orphans")["orphans"]]
     assert "stray-cli-1" not in remaining
 

@@ -53,9 +53,6 @@ _SESSION_READ_BACKOFF_S = (2, 5)
 # The reap pass runs on the hook's fixed budget (420 s) and repeats
 # every couple of minutes, so its classifications take a smaller
 # read budget than the interactive paths: a stall classifies
-# unknown sooner — unknown is never read as dead — and the next
-# pass retries. Two attempts at 45 s keeps one record's worst case
-# near 90 s instead of the standard ~370 s.
 _REAP_READ_ATTEMPTS = 2
 _REAP_READ_TIMEOUT_S = 45
 
@@ -64,18 +61,7 @@ def _read_sessions_text(colab, diag: dict | None = None, attempts: int | None = 
     """One retried raw sessions listing: the listing text on
     success, None when every attempt failed (an exception, an
     empty answer) or the CLI's auth prompt answered instead. The
-    read is retried (bounded, with backoff): a single transient
-    failure — a subprocess timeout under the account's parallel
-    load is the observed class — otherwise poisons a whole guard
-    or reaper cycle with an unknown it did not earn (a
-    healthy, pulsing session classified extend-unknown and
-    twice kept-unknown overnight). An attempt that dialed
-    against a damaged binding store discards its output the
-    same way (the CLI's empty-store view read as
-    absence and served the whole fleet as dead). Only exhausted retries fail,
-    and `diag`, when passed, records why: the attempt count and
-    the last failure's shape, so a failure is never silent again.
-    The auth prompt is definitive, never retried."""
+    """
     last_error = "no-attempt"
     tries = attempts if attempts is not None else _SESSION_READ_ATTEMPTS
     for attempt in range(tries):
@@ -91,17 +77,12 @@ def _read_sessions_text(colab, diag: dict | None = None, attempts: int | None = 
             # The store was damaged when this attempt dialed:
             # whatever the CLI printed is its empty-store view,
             # not a listing — discard it. The dial itself gave
-            # the funnel's heal its chance; the next attempt
-            # reads the healed store, and exhausted attempts
-            # classify unknown, never absent.
             last_error = "binding-damaged"
             continue
         if out and "Enter the authorization code" in out:
             # The CLI's interactive login prompt is not a session list: it
             # once read as "absent" here and a live lease's record
             # was deleted under it. The bin/venue-run guard now stops the
-            # prompt from ever reaching callers; this is the same rule at
-            # the seam, for any path that bypasses the wrapper.
             if diag is not None:
                 diag.update({"attempts": attempt + 1, "read_error": "auth-prompt"})
             return None
@@ -118,8 +99,7 @@ def session_state(colab, session: str, diag: dict | None = None, attempts: int |
     """Tri-state: "alive" (listed), "absent" (list obtained, name not in
     it), "unknown" (the CLI call failed or returned nothing). Unknown must
     never be treated as dead: a lease record once vanished
-    while its session lived, and a hiccup-reads-as-death path is the
-    standing suspect class. Callers reconcile only on "absent"."""
+    """
     text = _read_sessions_text(colab, diag, attempts, timeout)
     if text is None:
         return "unknown"
@@ -130,10 +110,7 @@ def list_snapshot(colab, diag: dict | None = None, attempts: int | None = None, 
     """One listing fetched for a whole reap pass (the reap cycle
     budget plan): every record's state verdict and
     the pass's unattributed detection derive from this single
-    read instead of each record paying its own retried listing —
-    the sum of those reads was the cycle's unbounded cost. None
-    when the listing could not be read: every verdict from a
-    None snapshot is unknown, never dead."""
+    """
     return _read_sessions_text(colab, diag, attempts, timeout)
 
 
@@ -161,15 +138,7 @@ def binding_damaged() -> bool:
     """The local binding file is damaged: it exists but is
     empty or unparseable. A listing dialed against a damaged
     store is not evidence — the CLI's empty-store view is
-    indistinguishable from "no sessions" at the text seam,
-    and reading it as absence served every live lease as
-    recorded-but-dead (twice in one night).
-    A missing file is not damage (a store the CLI has not
-    created yet is its own business, and the test fakes
-    never create one), and a parseable map — even {} — is
-    the CLI's own view, never second-guessed. The funnel's
-    guard (sync/cli.py) classifies the same shapes the
-    same way."""
+    """
     try:
         data = local_sessions_path().read_bytes()
     except OSError:
@@ -186,9 +155,7 @@ def session_host(session: str) -> str | None:
     """The tunnel host a session is reached at, read from the local
     binding — no network call, so no approval is minted by reading it.
     The binding's `url` carries the host; a binding whose endpoint is
-    itself a URL (older shapes, test fakes) parses the same way. None
-    when the binding or a parseable host is absent: absence is not an
-    error and never blocks the lifecycle."""
+    """
     binding = foundation.load_json(local_sessions_path(), {})
     if not isinstance(binding, dict):
         return None
@@ -208,12 +175,7 @@ def created_shape_mismatch(session: str, shape: dict) -> dict | None:
     """Post-start shape assertion (session shape gate): the shape
     the server actually assigned, read from the local binding's
     endpoint host (an m-hm- host is high-RAM, an m-s- host is
-    standard), against the shape's declared RAM class — the RAM
-    dimension only, the one the incident proved can silently differ
-    from the name the session was created under. A dict naming the
-    mismatch, or None — including when the evidence is unreadable
-    or unparseable: the assertion never acts on evidence it cannot
-    read."""
+    """
     host = session_host(session)
     if not host:
         return None
@@ -229,7 +191,6 @@ def created_shape_mismatch(session: str, shape: dict) -> dict | None:
 # The fallback's unassign replay, run under the CLI's own interpreter.
 # Local why: the stock unassign POST is bodiless and the tunnel
 # endpoint answers 411; replaying the client's two steps with an
-# explicit empty-JSON body (data=b"{}") is the form that succeeds.
 UNASSIGN_FALLBACK_SCRIPT = """
 import os
 from urllib.parse import urljoin
@@ -252,8 +213,7 @@ def _run_unassign_replay(endpoint: str) -> bool:
     """Replay the unassign for one endpoint through the CLI's
     own library (the bodiless-POST workaround above); True
     when the replay itself ran clean. The call alone proves
-    nothing — each caller verifies the effect against a
-    server-side read before reporting the stop."""
+    """
     try:
         venv_py = Path.home() / ".local" / "share" / "uv" / "tools" / "google-colab-cli" / "bin" / "python"
         env = dict(env_home.mapping())
@@ -274,10 +234,7 @@ def stop_session_safe(colab, session: str) -> str:
     """Stop a session; never raise. `colab stop` hangs on a wedged kernel
     (measured) and its own unassign POST is bodiless (411, above), so
     fall back to a direct server-side unassign through the CLI's own
-    library using the endpoint in the local binding. The fallback's
-    verdict is verified against the server-side sessions read, never
-    assumed from the call: "unassigned-fallback" is returned only once
-    the session no longer reads alive."""
+    """
     try:
         r = colab("stop", "-s", session, timeout=120)
         if r.returncode == 0 and not session_alive(colab, session):
@@ -287,15 +244,6 @@ def stop_session_safe(colab, session: str) -> str:
     # A session that already died out of band (its generation
     # terminated server-side, or an operator stop through the
     # CLI directly) makes the stop call itself fail — there is
-    # nothing left to stop — and the local binding the fallback
-    # below reads its endpoint from is pruned with the session,
-    # so neither the primary nor the fallback verdict could
-    # ever land and the lease record stood unreleasable,
-    # composing as a placement block against the session's
-    # planted successor. Absence on the server-side listing is
-    # the stop's achieved state: session_state's tri-state
-    # keeps an unreadable listing "unknown", never "absent",
-    # so this verdict reconciles only on positive evidence.
     if session_state(colab, session) == "absent":
         return "stopped"
     try:
@@ -319,13 +267,7 @@ def stop_endpoint_safe(colab, endpoint: str) -> str:
     """Stop one assignment by endpoint; never raise. The
     endpoint form of stop_session_safe, for a nameless
     assignment: there is no name for `colab stop` and no
-    local binding to read the endpoint from — the endpoint
-    IS the unassign key, so the replay is the whole path.
-    Verified against the assignments read, as the name form
-    verifies against the sessions read: "unassigned-fallback"
-    only once no assignment carries the endpoint, and an
-    unreadable assignments list verifies nothing, so the
-    verdict stays "stop-failed"."""
+    """
     if not _run_unassign_replay(endpoint):
         return "stop-failed"
     for attempt in range(3):
@@ -342,7 +284,6 @@ def stop_endpoint_safe(colab, endpoint: str) -> str:
 # --- Session access list & unattributed sessions -------------------------------
 #
 # Local why: unattributed is a detection state, never a claim
-# value. Mechanics: docs/lease-workflow.md.
 
 
 def session_endpoint(session: str) -> str | None:
@@ -379,11 +320,7 @@ def live_sessions(colab, repo: Path, text: str | None = None) -> list[dict] | No
     """The server's live sessions: [{session, endpoint,
     shape_class}], endpoint/shape filled from the listing line when
     it carries them, else from the local binding. None when the
-    listing is unreadable — a failed call, an empty answer, an auth
-    prompt: the session_state rule, that no caller may act on a
-    list it could not read. A caller that already holds a listing
-    (the reap pass's snapshot) passes it as `text` and pays no
-    second read for the same evidence."""
+    """
     if text is None:
         try:
             out = colab("sessions", timeout=120).stdout
@@ -413,7 +350,6 @@ def live_sessions(colab, repo: Path, text: str | None = None) -> list[dict] | No
                 # The CLI prefixes its own chatter with [colab]
                 # (e.g. "[colab] No active sessions.") — that is
                 # not a session name, and reading it as one invents
-                # a phantom session on an empty account.
                 continue
             entry = {"session": m.group(1).strip(), "endpoint": None, "shape_class": None}
             rest = m.group(2)
@@ -449,15 +385,6 @@ def live_sessions(colab, repo: Path, text: str | None = None) -> list[dict] | No
 # --- Server assignments & the nameless bind -------------------------------------
 #
 # Local why: an assignment can outlive its local name — the
-# server-side record loses the name (or the local binding that
-# carried it is pruned), and every lease channel is name-keyed,
-# so the runtime bills on, invisible and unadoptable
-# (two rotated leases, one absent by name from the
-# listing, one wearing "?"). The server's assignment list is
-# endpoint-keyed truth. Both scripts below run under the CLI's
-# own interpreter, the UNASSIGN_FALLBACK_SCRIPT pattern; the
-# bind script's credential material never leaves the library
-# process — it is stored by the library, never printed.
 
 ASSIGNMENTS_SCRIPT = """
 import json
@@ -493,8 +420,7 @@ def _run_cli_script(script: str, extra_env: dict, timeout: int = 120) -> subproc
     """One CLI-library script under the CLI's own interpreter,
     with the proxy bypass every Colab call needs (the
     stop_session_safe fallback's env, shared). None when the
-    interpreter call itself failed; the caller reads the
-    result, never an exception."""
+    """
     venv_py = Path.home() / ".local" / "share" / "uv" / "tools" / "google-colab-cli" / "bin" / "python"
     env = dict(env_home.mapping())
     env.update(extra_env)
@@ -511,7 +437,7 @@ def endpoints_match(a: str | None, b: str | None) -> bool:
     """Endpoint equality across the forms the reads carry
     (bare m-hm-… token, full tunnel URL, the stamp's host):
     the endpoint token is unique, so containment either way
-    is the same endpoint, never two."""
+    """
     return bool(a) and bool(b) and (a == b or a in b or b in a)
 
 
@@ -519,9 +445,7 @@ def assignments_list(timeout: int = 120) -> list[dict] | None:
     """The server's assignments, endpoint-keyed: [{endpoint,
     shape_class, variant, accelerator}]. None when the read
     failed — an unreadable list is unknown, never empty (the
-    session_state rule at the assignments seam). No credential
-    material crosses this seam: the script prints only the
-    assignment's public shape."""
+    """
     r = _run_cli_script(ASSIGNMENTS_SCRIPT, {}, timeout=timeout)
     if r is None or r.returncode != 0:
         return None
@@ -543,13 +467,7 @@ def bind_name_to_endpoint(name: str, endpoint: str) -> bool:
     """Bind a fresh local name to a live nameless assignment:
     the library stores a SessionState built from the
     assignment's own runtime-proxy info, exactly as its `new`
-    command stores one at creation — the name is the
-    machinery's own identifier, minted by the caller. True
-    only when the library confirms the bind; never raises.
-    The caller verifies the bind took (a listing re-read)
-    before planting anything on it: a concurrent binding
-    clobber is the funnel guard's known class, and a lost bind
-    must read as a failed adoption, never a false one."""
+    """
     r = _run_cli_script(BIND_SCRIPT, {"BIND_NAME": name, "BIND_ENDPOINT": endpoint})
     return r is not None and r.returncode == 0 and r.stdout.strip().endswith("bound")
 
@@ -558,10 +476,7 @@ def prior_names_for_endpoint(repo: Path, endpoint: str) -> list[str]:
     """The names this endpoint has carried, freshest first,
     recovered from the identity stamps: the one local source
     that binds a name to an endpoint (var/identity-<session>
-    .json carries both). Stamp reads are tolerant — a missing
-    or torn stamp names nothing. The endpoint may be given
-    bare (m-hm-…) or as a URL; stamps carry the URL form, so
-    the match is on host containment either way."""
+    """
     if not endpoint:
         return []
     needle = urlparse(endpoint).hostname or endpoint

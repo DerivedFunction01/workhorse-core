@@ -1,11 +1,6 @@
 """The venue-state sampler leaf (sync/runner/venue_sample.py):
 the probe payload's parser, the /proc stat reader, the tree
 CPU sum, and the JSON-lines sample store.
-
-Dummy-first by construction: every fixture below is recorded
-probe output in the payload's exact line format, and the tree
-walk is pinned through the pure sum_tree_cpu helper over
-hand-built stat maps — no /proc, no venue, no network.
 """
 
 import json
@@ -146,8 +141,6 @@ def test_parse_empty_output_is_an_empty_sample():
 def test_parse_cores_line_lands_the_venues_core_count():
     # The contention floor prices against the venue's own
     # core count: the probe's CORES line (nproc) lands as
-    # the sample's cores, and no line reads as honest
-    # absence, never a default.
     sample = vs.parse_sample("CORES 16\nPIDS 3 4096\n", "host-a", AT)
     assert sample["cores"] == 16
     sample = vs.parse_sample("PIDS 3 4096\n", "host-a", AT)
@@ -203,7 +196,6 @@ def test_parse_memory_unlimited_limit_is_none():
 def test_parse_absent_memory_reads_none_not_zero():
     # The pre-memory probe form (five-field JOB lines, no
     # MEM line) still parses entire: every memory face is
-    # None — honest absence, never 0-for-missing.
     sample = vs.parse_sample(FIXTURE_ADVANCING, "host-a", AT)
     assert sample["memory_current_bytes"] is None
     assert sample["memory_max_bytes"] is None
@@ -461,8 +453,6 @@ def test_sum_tree_rss_explicit_roots():
 def test_sum_tree_rss_vanished_pid_contributes_zero():
     # Pid 4 stands in the tree (its stat read landed) with
     # no resident reading — it vanished between the
-    # probe's two reads of it. The sum completes over the
-    # surviving pids; the vanished one contributes zero.
     stat_by_pid = {
         1: (0, 10, 5),
         2: (1, 20, 0),
@@ -486,9 +476,6 @@ def test_capacity_live_value_wins_over_declared():
 def test_capacity_declared_fallback_when_live_unreadable():
     # The declared value for a standing local shape is the
     # template ceiling (4096), basis "declared" — the 1024
-    # pre-template value survives only as the labelled
-    # fallback for a local-class shape the table does not
-    # carry, basis "fallback", never as a standing budget.
     assert vs.effective_pids_capacity({"pids_max": None}, "local") == 4096
     assert vs.effective_pids_capacity({"pids_max": None}, "local-compact") == 4096
     assert vs.effective_pids_capacity({"pids_max": None}, "unknown-shape") is None
@@ -533,7 +520,7 @@ def test_probe_command_reads_the_memory_faces():
 def _stub_writer(path, data):
     """The test's own staged writer (stage + replace), passed
     to SampleStore as writer= — the by-path load has no package
-    context for the foundation seam."""
+    """
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(data)
     os.replace(tmp, path)

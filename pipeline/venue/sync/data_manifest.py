@@ -1,34 +1,8 @@
 #!/usr/bin/env python3
 """Price the .artifacts data routes for a job and choose per class.
-
 For every class: generator classification, bytes, its driver where one
 exists, and all three priced routes — (1) transfer the artifact itself,
 (2) transfer the driver and regenerate, (3) regenerate from the network at
-the source rate limit — with the chosen route and estimate recorded.
-Transfer time uses a measured bytes/sec (default: the P0 baseline).
-Network regeneration is priced only where a request count is derivable;
-otherwise it is recorded as unpriced, never invented.
-
-Return decisions are symmetric: a remotely produced artifact whose driver
-is local is disposed of (record manifest + content identity only); genuine
-source bytes and baselines are pulled back.
-
-The class table below is the generic form. A deployment whose
-data classes carry their own names extends or overrides it
-through the untracked config (config/data-manifest-classes.json,
-env override DATA_MANIFEST_CLASSES_CONFIG, seeded from the
-tracked example beside it): class vocabulary is deployment
-data, never tracked code.
-
-Default exclusions (AGENTS contract): .venv, cache, caches, transient,
-run-logs move only when explicitly named via --include.
-
-The argument surface parses through the unified argv
-contract (pipeline/platform/argv.py): --include is a
-repeatable flag accumulating in order, --bps converts
-after the parse (a non-number is a usage refusal,
-exit 2), and an unknown or malformed token is a usage
-refusal.
 """
 
 import hashlib
@@ -80,7 +54,7 @@ def load_class_overrides() -> dict:
     """Deployment class rows from the untracked config:
     {name: [generator, driver, network requests, return
     mode]}. Absent config is the generic table alone; a
-    malformed one is a refusal, never a silent half-merge."""
+    """
     path = env.get("DATA_MANIFEST_CLASSES_CONFIG")
     if path is None:
         candidate = _paths.DATA_MANIFEST_CLASSES
@@ -160,7 +134,6 @@ def main() -> int:
         # A given --bps converts (argparse's type=float);
         # the absent default rides as declared (the int
         # baseline), so the manifest's recorded rate keeps
-        # its historical shape on both paths.
         try:
             bps = float(bps)
         except ValueError:

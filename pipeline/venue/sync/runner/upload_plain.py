@@ -3,16 +3,6 @@
 decomposed out of launch.py along the upload_one seam —
 the run_dir.py precedent: launch keeps the window's
 front end and calls these for the plain path's two
-legs, the verify-probe phase and the byte upload.
-
-Both legs mirror the chunked transfer's standing
-disciplines (sync/transfer.py): bounded attempts with
-linear backoff inside a wall budget, the budget
-consulted between attempts and never before the first,
-each attempt's bound capped at the budget's remainder;
-and a far-side copy already matching the expected
-SHA-256 is not moved again (the transfer's per-part
-resume, at whole-file grain).
 """
 
 import os
@@ -36,15 +26,6 @@ _env_spec.loader.exec_module(env)
 # The plain upload's timeout, size-scaled (improvement
 # commissioned from a fleet datum: in a dead
 # channel window, three launches each burned the flat 600 s
-# before failing — a dead channel should confess at the pace
-# the file's size prices, not at the largest payload's
-# budget). The scale assumes a live channel moves at least
-# ~8 KB/s (below the worst degraded-but-working rate measured
-# that night, ~12 KB/s), floored so a small file still gets a
-# real attempt, capped so the largest plain files keep the
-# budget they have always had. Only the confession speed
-# changes: the attempt stays single, the verify probe still
-# gates execution, and the failure still names its stage.
 UPLOAD_TIMEOUT_FLOOR_S = 120
 UPLOAD_TIMEOUT_CAP_S = 600
 UPLOAD_ASSUMED_MIN_BPS = 8192
@@ -63,34 +44,7 @@ def probe_slot(session, probe, dest_name, expected_size, expected_sha, window_st
     """One verify-probe phase against the slot, returning
     (outcome, error, detail) and journaling nothing — the
     caller journals the phase's outcome once, in its own
-    terms. outcome is "match" (the slot holds the expected
-    size and SHA-256), "mismatch" (a definitive reading
-    that differs — a size, a hash, or absence: information
-    about the slot's current bytes), or "stall" (the
-    attempts exhausted on stall signatures, or a budget
-    refused the remaining attempts). error and detail
-    carry the standing faces for the two failure
-    outcomes: the error string upload_one returns and
-    the journal detail it records.
-
-    The probe rides a bounded attempt discipline, like
-    the chunked transfer's parts: the exec channel stalls
-    in episodes of minutes (probe-fail rates of 9/60 and
-    10/79 on two sessions in one evening, successes
-    interleaved seconds apart), and a one-shot probe
-    converted each episode into a dead launch — including
-    a solo launch on a quiet session, where nothing was
-    contending. A stall signature (timeout, unreadable
-    output) retries with backoff; a mismatch is
-    information, not weather, and returns at once. Both
-    bounds are env-tunable so tests can shrink them.
-    The phase sub-budget (upload_window) caps each
-    attempt's bound at the phase remainder, and the
-    phase budget is consulted between attempts beside
-    the file's: one attempt's bound (300 s) is half the
-    file budget, so two full bounds would otherwise burn
-    before the file budget's own check could fire — the
-    ~620 s convicted face."""
+    """
     # The timeout is env-tunable for the reason the poll
     # loop's is: tests shrink it (VENUE_RUN_POLL_TIMEOUT_S
     # precedent).
@@ -106,7 +60,6 @@ def probe_slot(session, probe, dest_name, expected_size, expected_sha, window_st
             # The budgets are consulted between attempts:
             # past either, the remaining attempts are refused
             # and the stall named against the budget that
-            # bound, instead of each burning its full bound.
             elapsed = time.monotonic() - window_started
             phase_elapsed = time.monotonic() - probe_started
             if elapsed > budget_s or phase_elapsed > phase_budget_s:
@@ -143,23 +96,7 @@ def upload_with_retries(session, src, slot, dest_name, size_bytes, window_starte
     """The plain byte upload under the chunked transfer's
     attempt discipline (sync/transfer.py's _attempt,
     mirrored): bounded attempts with linear backoff
-    inside the file's wall budget, the budget consulted
-    between attempts and never before the first (a
-    single attempt always runs), and each attempt's
-    subprocess bound capped at the budget's remainder
-    (upload_window's upload_attempt_timeout_s, the
-    transfer's _attempt_timeout form). A timeout or a
-    nonzero return counts as a failed attempt, as in
-    the transfer. The attempt and backoff bounds are
-    env-tunable on the probe's precedent; their
-    defaults are the transfer's own terms
-    (PART_ATTEMPTS 3, PART_BACKOFF_S 5). Returns
-    (error, detail): on exhaustion, the last attempt's
-    error in its standing form and its journal detail;
-    on a budget refusal, the named channel stall
-    (phase: upload); (None, "") when an attempt lands.
-    Journals nothing — the caller records the outcome
-    once."""
+    """
     upload_attempts = int(env.get("VENUE_RUN_UPLOAD_ATTEMPTS", "3"))
     upload_backoff = float(env.get("VENUE_RUN_UPLOAD_BACKOFF_S", "5"))
     error: str | None = None

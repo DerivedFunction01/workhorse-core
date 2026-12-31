@@ -1,79 +1,7 @@
 """Repeat-failure refusal: the repeat-check semantics,
 tracked.
-
 A fire that executed and failed is evidence about the
 code it ran. Re-firing the same code buys the same red
-again — the run-record census behind this leaf counted
-thousands of fires launched after two consecutive
-failures of the same job, and streaks past forty, with
-no natural stopping point in practice. This leaf is the
-stopping point: at dispatch, before any upload or claim,
-it derives a job's executed-failure history from the run
-records the runner already keeps (no new database) and
-answers:
-
-  CLEAR      no conviction stands against this fire
-  CONVICTED  the fire's fingerprint (or its failure
-             signature, at the higher threshold) stands
-             convicted — refuse, naming the prior runs,
-             the signature, and the aggregate spend
-  HALF_OPEN  a conviction stands, but material-change
-             evidence stands with it — one probe fire is
-             admitted and stamped as the probe
-
-Identity is a fingerprint, not a job name: a hash over
-the job name, the payload/tree hash the record carries,
-the normalized argv, the input-manifest hash where one
-is declared, and the interpreter/env declaration where
-one is declared. Venue, caller, session, and timestamps
-are excluded — a venue change is a condition change,
-not a code change, and it is priced by the half-open
-leg, never by minting a new identity.
-
-Only executed failures convict. A record whose outcome
-class is a never-ran class (launch, dispatch-blocked,
-transport, manifest — outcome.py's separation) or that
-carries no launch evidence at all counts toward the
-venue/channel breaker, never against the code: this
-leaf reads the stamped outcome_class where the record
-carries one and derives the same separation from the
-record's own evidence where it does not.
-
-Conviction thresholds are config values (the
-repeat_refusal block of the venue config), never
-literals at the call site: consecutive same-signature
-executed failures (default 2), total executed failures
-for the fingerprint (default 3), or aggregate venue
-wall-time on the fingerprint reaching a multiple of
-its declared single-run duration (default 3x). The
-in-fire re-proof on red is inside one fire and never
-counts here — this leaf reads fires, not runs within
-a fire.
-
-Unlock is a circuit breaker's, not a ban's: a changed
-fingerprint clears the exact conviction (the signature
-tier still applies, at its higher threshold); a job
-header naming an inter-fire change, a new session
-generation, or a different venue admits one half-open
-probe; where no change evidence exists, a one-hour
-time fallback (config) admits the probe — never a
-day. An explicit override with a reason admits one
-fire, is granted as a record in the run-record store
-through the records write layer (no separate log —
-the store is the venue's existing database for this
-class of fact), carries its expiry on the record, and
-is consumed by the fire it admits.
-
-The leaf's CLI (the unified argv contract, declared
-in repeatcheck_cli as CLI_DECLARATION, reached
-through this leaf's main) carries the full verb
-surface for that store: verdict (one candidate fire),
-history (a job's conviction history), grant (an
-override, with reason and expiry), revoke and expire
-(an outstanding override), and list (outstanding
-overrides and standing convictions). The override
-records themselves live in repeatcheck_store, split
-along the store seam.
 """
 
 import hashlib
@@ -116,7 +44,7 @@ def config_from(source) -> dict:
     """The repeat-refusal config over a venue config
     dict: the repeat_refusal block's values over the
     defaults above. A non-dict source or block reads
-    as all defaults."""
+    """
     cfg = dict(DEFAULT_CONFIG)
     if isinstance(source, dict):
         block = source.get("repeat_refusal")
@@ -142,10 +70,7 @@ def _payload_hash(source: dict) -> str:
     """The payload/tree hash a job dict or a run record
     carries, by the fields the writers actually stamp:
     a branch transport's expected SHA, a declared
-    payload hash, or a tree/payload stamp on the record.
-    Empty when the source carries none — a legacy source
-    with no hash fingerprints on its remaining fields,
-    and convicts only on an exact match of those."""
+    """
     transport = source.get("transport")
     if isinstance(transport, dict):
         for key in ("sha", "tree_sha", "tree"):
@@ -174,8 +99,7 @@ def fingerprint_of(job_name: str, source: dict) -> str:
     """The run fingerprint for a job dict or a run
     record: hash of job name, payload hash, normalized
     argv, input-manifest hash, and interpreter/env
-    declaration. Venue, caller, session, and timestamps
-    never enter it."""
+    """
     parts = {
         "job": str(job_name or ""),
         "payload": _payload_hash(source),
@@ -191,7 +115,7 @@ def signature_of(rec: dict) -> str:
     """A failure's signature: its outcome class, its
     exit code, and its error text with every digit run
     masked — run ids, counts, and timings differ per
-    fire; the failure's shape is what repeats."""
+    """
     error = str(rec.get("error") or "").splitlines()
     head = error[0].strip() if error else ""
     head = _DIGITS.sub("#", head)[:120]
@@ -204,9 +128,7 @@ def outcome_class_of(rec: dict) -> "str | None":
     """The record's outcome class: the stamped field
     where the record carries one; where it does not,
     the same separation derived from the record's own
-    evidence (a non-zero exit code, or launch evidence
-    under a failed state, is a ran verdict; a terminal
-    record with neither never ran)."""
+    """
     stamped = rec.get("outcome_class")
     if isinstance(stamped, str) and stamped:
         return stamped
@@ -227,13 +149,7 @@ def is_executed_failure(rec: dict) -> bool:
     """True when the record is a terminal run that executed
     and failed: ran-red only. Never-ran classes and
     record states that never launched
-    never convict. A stop act's terminalization is
-    the channel's own kill, not the job's executed
-    failure: a record carrying the operator_stop
-    stamp never convicts, whatever exit the settle
-    stamped (143 under its SIGTERM) and whatever outcome
-    class the record carries — the kill is the machinery's
-    act, and a refusal built on it would bar re-fires on a false history."""
+    """
     if rec.get("state") not in TERMINAL_STATES:
         return False
     if rec.get("operator_stop"):
@@ -256,7 +172,7 @@ def load_history(runs_dir, job_name: str) -> list:
     """The job's run records, oldest first, read from
     the record store. An unreadable record is skipped,
     never fatal — the same discipline as every store
-    pass in the runner."""
+    """
     records = records_store.default_store().for_jobs_newest_first(
         [job_name])
     records.reverse()
@@ -276,8 +192,7 @@ def _change_evidence(
     """The material-change evidence that admits a
     half-open probe against a convicted history, or
     None: a named inter-fire change on the job's face,
-    a different venue, a new session generation, or
-    the time fallback elapsed since the last failure."""
+    """
     change = job.get("inter_fire_change")
     if isinstance(change, str) and change.strip():
         return f"the job's face names an inter-fire change: {change.strip()[:80]}"
@@ -309,10 +224,7 @@ def verdict_for(
     """The repeat-check verdict for one candidate fire:
     {verdict, fingerprint, prior_run_ids, signature,
     aggregate_spend_s, basis, why}. The candidate fire
-    is described by its job dict plus the placement it
-    names (target_venue / target_session, the dispatch's
-    own facts); its declared duration is the job's
-    timeout where one is declared."""
+    """
     cfg = config_from({"repeat_refusal": config} if config is not None else None)
     now = time.time() if now is None else now
     fingerprint = fingerprint_of(job_name, job)
@@ -320,7 +232,6 @@ def verdict_for(
     # The conviction window opens after the job's last
     # green: a success is the code working, and failures
     # before it are a cured history, not a standing
-    # conviction. Every count below reads the window.
     window = []
     for rec in history:
         if is_green(rec):
@@ -427,9 +338,7 @@ def refusal_for(
     """The dispatch refusal line for a candidate fire,
     or None when the fire clears or stands half-open.
     The line names the fingerprint, the prior runs, the
-    failure signature, and the aggregate spend, and
-    states the diagnosis obligation: the signature is
-    the code's defect to fix, not a re-fire to buy."""
+    """
     verdict = verdict_for(
         job_name,
         job,
@@ -448,7 +357,7 @@ def refusal_line(job_name: str, verdict: dict) -> str:
     """The refusal line for a CONVICTED verdict dict —
     the one construction site, so a caller holding the
     verdict (the dispatch leg) prints the same line
-    refusal_for composes."""
+    """
     return (
         f"repeat-failure refusal: job {job_name} fingerprint {verdict['fingerprint']} "
         f"stands convicted — {verdict['basis']}; failure signature {verdict['signature']}; "
@@ -474,13 +383,7 @@ def dispatch_gate(
     """The dispatch leg composed, for the one call site
     that fires it: (verdict, override, refusal). A
     CONVICTED fire with an override — presented on the
-    fire (granted consumed at grant) or granted
-    unconsumed and unexpired on another surface
-    (consumed here) — is admitted with its verdict
-    rewritten to OVERRIDE and the override record as
-    the second element. A CONVICTED fire with neither
-    is refused: the third element is the refusal line.
-    Any other verdict passes with both elements None."""
+    """
     verdict = verdict_for(
         job_name,
         job,
@@ -532,8 +435,7 @@ def history_for(job_name: str, *, runs_dir, config=None) -> dict:
     """A job's conviction history from the store: its
     runs in order, the executed failures standing in
     the current window (since its last green), its
-    standing convictions by fingerprint, and its
-    override grants."""
+    """
     history = load_history(runs_dir, job_name)
     window = []
     for rec in history:
@@ -558,11 +460,7 @@ def convictions_for(runs_dir, *, job_name=None, config=None) -> list:
     """The standing convictions derivable from the
     store, grouped by (job, fingerprint): the same
     thresholds verdict_for applies, read over the
-    records themselves (each record's own fingerprint),
-    windowed after each job's last green. A candidate
-    fire's verdict additionally prices change evidence
-    and the signature tier; this face names the exact-
-    fingerprint convictions standing in the records."""
+    """
     cfg = config_from({"repeat_refusal": config} if config is not None else None)
     jobs = {r.get("job") for r in _all_records(runs_dir)} if job_name is None else {job_name}
     out = []

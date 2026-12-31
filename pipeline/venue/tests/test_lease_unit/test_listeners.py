@@ -1,11 +1,7 @@
 """Listener census unit tests: the in-session probe against a
 fixture /proc, the collection duty's stamps and throttle, and
 the served state's suspect derivation.
-
-The census exists for the leaked-server class: two next-servers
-parented to init with deleted cwds held ports 3271/3273 on a
-live session, invisible to every run record, one voiding a
-consumer's draw by answering its health check."""
+"""
 
 import importlib
 import importlib.util
@@ -94,8 +90,7 @@ def test_collect_failure_stamps_the_failure(repo):
 def test_collect_counts_consecutive_failures_and_resets(repo):
     """The channel verdict's raw material: failures accumulate
     across stamps — an aged failure run is what separates a
-    dead channel from a busy session's weather — and a success
-    zeroes the count."""
+    """
     s1 = listeners.collect_census(_stub_colab("", rc=1), repo, "standard", NOW)
     assert s1["consecutive_failures"] == 1
     s2 = listeners.collect_census(_stub_colab("", rc=1), repo, "standard", NOW)
@@ -107,8 +102,7 @@ def test_collect_counts_consecutive_failures_and_resets(repo):
 def test_channel_verdict_derives_from_the_stamps(repo):
     """unknown before any census, ok on a success, unproven on
     a first failure, suspect once failures run consecutive —
-    the velvet shape (a live record over a dead channel) is
-    the suspect case."""
+    """
     assert listeners.channel_verdict(repo, "standard") == {"verdict": "unknown", "at": None}
     listeners.collect_census(_stub_colab(PROBE_OUT), repo, "standard", NOW)
     assert listeners.channel_verdict(repo, "standard")["verdict"] == "ok"
@@ -164,8 +158,7 @@ def test_served_state_derives_suspects(repo):
 def test_platform_cohort_is_not_a_predates_suspect(repo):
     """The runtime's own platform processes start at boot,
     which predates any record a renewal wrote later; the
-    boot-cohort window keeps them off the suspect list, while
-    a leftover starting clear of the window still flags."""
+    """
     rec = seed_record(repo)
     boot = ACQUIRED_EPOCH - 7200
     listeners._save_stamp(

@@ -21,29 +21,13 @@ def write_request(repo: Path, reason: str = "", shape: str | None = None, now_dt
     """Record a demand for a lease (var/lease-request.json). Any driver
     may write it (bin/venue-lease request); the auto-acquire duty is the
     only consumer. `caller` is the requester: auto_acquire copies it
-    onto the lease record it creates, so a lease started by demand is
-    attributable to the thread that asked (caller-attribution plan —
-    the demand's old `via` tag generalized; `via` remains accepted as
-    the same claim's legacy spelling). `not_before` makes the demand a
-    timed start: the duty leaves it untouched until its time comes
-    (two-tier envelope plan — a timed start is data the hook consumes,
-    never an agent-fired command). `additional` makes the demand an
-    additional-session demand: it asks for a second live lease of its
-    caller and shape, so one live lease does not satisfy it (the
-    owner's standing rule: start up a second session if one session
-    is saturated). The marker is a boolean, not a session count: the
-    rule names exactly one additional session, and the duty's
-    satisfaction test is a live-lease count either way."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     if caller is None:
         caller = via
     # Session shape gate, early refusal: a demand whose requester
     # is identified (a caller claim) and whose shape is catalogued
     # is checked now, so a refused demand never sits in the file for
-    # the duty to retry. An unattributed demand (no caller) defers
-    # to the consumption check in auto_acquire, which re-checks
-    # before acquiring. The check is shape-only (creation=False):
-    # a demand is an ask, never a creation.
     if caller is not None and shape is not None and shape in catalog.catalog_shapes(repo):
         refusal = gate.enforce_session_admission(repo, shape, seam="request", caller=caller, creation=False, work_class=work_class)
         if refusal is not None:
@@ -87,20 +71,7 @@ def auto_acquire(colab, repo: Path, now_dt: datetime | None = None) -> dict:
     """Hook duty, inert unless auto-acquire is enabled: when a driver
     has left a demand request and no live lease satisfies it, acquire
     one through acquire() — the same budget guard, keepalive launch,
-    and kernel pulse as a manual acquire. The request is consumed when
-    a lease is live or newly created; it is kept when acquisition was
-    refused or failed, so a later poll retries. Makes no colab calls at
-    all while disabled or when there is no demand.
-
-    A demand is satisfied by a live lease at its shape held by its
-    own caller (an unattributed demand, by any live lease at the
-    shape): leases are per-caller, so another caller's lease at the
-    same shape never silently satisfies this caller's ask. An
-    additional demand (write_request's `additional` marker) is the
-    one exception to the one-lease reading: it is satisfied only
-    when two live leases of its caller and shape stand, and the
-    counting path (_auto_acquire_additional) handles it entire —
-    the path below is the ordinary demand's, unchanged."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     cfg = foundation.load_config(repo)
     if not auto_enabled(cfg):
@@ -140,8 +111,6 @@ def auto_acquire(colab, repo: Path, now_dt: datetime | None = None) -> dict:
     # The duty creates on the demand: the demand's caller becomes
     # the lease's caller (a pre-attribution demand's via tag reads
     # as the same claim), and the duty marker carries the creation
-    # past the agent creation denial — the shape check inside
-    # acquire still applies in full.
     result = lifecycle.acquire(colab, repo, shape_id, now_dt=now_dt, caller=demand_caller, duty=True, work_class=req.get("work_class"))
     action = result.get("action")
     if action == "created":
@@ -154,8 +123,6 @@ def auto_acquire(colab, repo: Path, now_dt: datetime | None = None) -> dict:
         # A shape refusal is permanent for this demand (unlike a
         # budget refusal, which a later poll may outgrow): clear
         # the demand so the duty never retries it forever. The
-        # refusal itself is journaled at the acquire seam; this
-        # entry records the demand's disposition.
         clear_request(repo)
         gate.append_gate_journal(repo, {"kind": "demand-shape-refused", "seam": "auto", "shape": shape_id, "via": req.get("via"), "caller": demand_caller, "shape_class": result.get("shape_class")})
         return {"action": "skipped-shape", "shape": shape_id, "shape_class": result.get("shape_class")}
@@ -170,18 +137,7 @@ def _auto_acquire_additional(colab, repo: Path, req: dict, shape_id: str, demand
     """The additional-session sense of the auto-acquire duty: the
     demand asks for a second live lease of its caller and shape, so
     one live lease does not satisfy it. Live leases among the
-    candidates are counted (latest deadline first, the standing
-    preference); a confirmed-dead candidate is cleared in the
-    standing form (spend segment appended, record deleted); an
-    unknown reading that could still carry the count to the level
-    keeps the demand standing rather than creating blind. Creation
-    mints a parallel lease (acquire's create form) whenever a live
-    lease already stands — the duty's ordinary acquire would adopt
-    that lease and create nothing — and rides the ordinary duty
-    acquire when none stands, so an additional demand under a
-    caller with no live lease behaves as an ordinary first-session
-    demand. A creation that still leaves the count short keeps the
-    demand standing for the next poll (auto-acquired-standing)."""
+    """
     want = 2
     live: list = []
     ordered = sorted(candidates, key=lambda r: r.get("deadline") or "", reverse=True)

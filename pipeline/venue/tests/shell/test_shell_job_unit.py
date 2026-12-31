@@ -1,11 +1,6 @@
 """shell_job.py functional tests, run locally (bash + stdlib only).
-
 The snippet's contract: a heredoc on stdin (or --script file) is
 executed as a shell script — not Python — under the runner's
-heartbeat contract: job.sh preserved verbatim, heartbeat.log streamed
-and closed with a "complete" line, checkpoint.json ends at
-completed_units 1 with the shell exit code, and the launcher's exit
-code is the shell script's.
 """
 
 import json
@@ -61,8 +56,6 @@ def test_empty_script_is_refused(tmp_path):
 def test_per_run_env_from_out_name(tmp_path):
     # The runner's out dir is <job>-out-<run_id>: the payload
     # receives the run id, a per-run port base, and the work
-    # root, so two runs sharing a session never share state
-    # (the fixed-state half of the twin execution).
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("shell_job_unit", SNIPPET)
@@ -90,13 +83,6 @@ def test_per_run_env_from_out_name(tmp_path):
 def test_script_resolves_to_the_runs_own_upload_dir(tmp_path):
     # Runner Step 5: uploads land in runs/<run_id>/ on the
     # session. A --script addressed by its bare contract name
-    # (/content/gate.sh) must run the RUN's copy, never the
-    # shared root slot's — the root file here is a decoy with
-    # different bytes, the pre-Step-5 mislanding shape. The
-    # payload also receives the directory as $SHELL_JOB_UPLOADS
-    # so it can read its sibling uploads from it. The process
-    # runs with cwd = the session root (tmp_path), the fake
-    # CLI's dual-world seam.
     run_id = "gate-20261123T120000Z"
     run_dir = tmp_path / "runs" / run_id
     run_dir.mkdir(parents=True)

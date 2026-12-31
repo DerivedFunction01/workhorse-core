@@ -1,20 +1,7 @@
 """Repo registry: pointer-only local data describing target repos.
-
 The registry is local, untracked data (`config/repos.json`, seeded from
 the tracked `config/repos.example.json`): which repos exist on this
 machine, where each clones from, where its checkout lives locally,
-where it lands on a Colab VM (`/content/<dest>`), which venv path it
-declares inside its clone, how its own `init_venv.py` is invoked, which
-installed versions the gate checks, and which tree roots the import
-scan covers. It never carries a package list — each repo's spec lives
-in that repo's `init_venv.py` and what it reads, so an entry carrying
-one is rejected. Removing a repo is deleting its entry; no code names
-any repo.
-
-Remote side: each env build merges one record per built clone into
-`/content/env-registry.json` on the VM (see `merge_remote_record`);
-consumer jobs resolve their repo's clone dir and venv interpreter from
-that file by repo id. Stdlib only.
 """
 
 import hashlib

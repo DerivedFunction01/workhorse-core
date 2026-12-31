@@ -1,12 +1,7 @@
 """Union dispatch pins for bin/venue-run: the union form
 validates its constituent list before any dispatch work, the
 generated constituents file rides the launch uploads seam,
-and the run record carries the constituents in the order
-given. Non-union invocations carry no union payload.
-
-The validator's seam is the unified parse's repeatable-flag
-lists: the pins hand it the parsed --union and --check-path
-values directly, in order, never raw argv."""
+"""
 
 import json
 import sys

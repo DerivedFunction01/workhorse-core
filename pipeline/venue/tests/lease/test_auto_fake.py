@@ -1,10 +1,6 @@
 """Auto-acquire against the fake colab CLI (no login, no network).
-
 The flag is driven through the VENUE_RUNNER_AUTO_ACQUIRE env override so
 the tests never edit the tracked config (whose shipped default is off).
-Covers: inert while disabled, inert with no demand, acquire + consume
-on demand, satisfied-live + consume when a lease already exists, and a
-budget refusal keeping the demand for a later poll.
 """
 
 import json
@@ -71,9 +67,6 @@ def test_auto_budget_refusal_keeps_demand(tmp_path):
     now = datetime.now(timezone.utc)
     # Attributed accounting: a journaled segment covering today so
     # far, rated to total (daily cap + 1) CU, puts attributed day
-    # spend over the cap before the projected window cost is even
-    # added. The cap is the fixture repo's authored value (see
-    # tests/fixtures/repo_fixture.py), not the operator's.
     daily_cap = repo_fixture.FIXTURE_DAILY_CAP
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     hours = max((now - day_start).total_seconds() / 3600.0, 1 / 60)
@@ -89,8 +82,7 @@ def test_auto_budget_refusal_keeps_demand(tmp_path):
 def test_auto_timed_start_via_cli(tmp_path):
     """`request --at` registers a timed start as data: an auto pass
     before the time leaves the demand untouched; once due (the stamp
-    rewritten to the past here, standing in for time passing) the
-    next pass fires it with no agent involved."""
+    """
     env = auto_env(tmp_path, enabled=True)
     future = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
     run_lease(env, "request", "--shape", "cpu", "--reason", "timed", "--at", future)
@@ -115,7 +107,6 @@ def test_unrequest(tmp_path):
 
 # --- Session shape gate (plan: the agent-session-shape-gate plan) --
 # These tests pop the suite's test actor claim so the demand path
-# runs as a plain agent actor, exactly as a thread's demand does.
 
 
 def test_request_refused_at_write_for_agent_standard(tmp_path):

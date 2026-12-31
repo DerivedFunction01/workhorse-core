@@ -13,98 +13,7 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
     """Adopt a live lease at this shape or create one. The only
     entry point that ever creates a session under the lease model.
     A session is shared capacity, not a caller's possession: any
-    caller may use an existing available (live, unexpired) lease
-    at the shape — its own first, then an unstamped one, then any
-    other caller's. The record keeps its creator's caller stamp as
-    history; what attribution needs is who called, and every use
-    by another caller is journaled as a claim (below), never a
-    restamp. A fresh lease is created only when no available lease
-    at the shape can be used, or when the call is a capacity duty
-    (duty/standing): a demand the hook consumes and the standing
-    duty exist to add or hold a lease of their own, so they adopt
-    only their own (or an unstamped) record and otherwise create.
-    An explicit create (create=True — the panel's Start) never
-    adopts at all: starting is creating a parallel lease, and
-    using the current one is extend's job.
-
-    `hours` sets this lease's window: the deadline is now + hours
-    and the budget projection prices that window, exactly as given —
-    an explicit window is the operator's instruction, never silently
-    shortened. Without `hours` the window is the config max_hours.
-    A caller may pass `max_hours_cap` to clamp its own windows (the
-    standing duty passes its session cap); that parameter is the
-    only clamp.
-
-    Envelope attribution (two-tier envelope plan): when a grant is
-    active and this shape is inside its scope, a created or
-    adopted record is stamped with the grant's id (`envelope_id` =
-    its granted_at). A created record also carries the requester
-    tag `via` when the caller supplies one (a demand request's tag,
-    "panel", "runner", "standing"); an adopted record keeps the
-    via of whoever created it. While a grant is active, an
-    out-of-scope creation carries neither stamp — attribution is
-    envelope-scoped, so a lease outside the envelope is
-    indistinguishable from an ordinary lease.
-
-    Caller attribution (caller-attribution plan): `caller` is the
-    resolved thread claim from the wrapper seam (the seams
-    validate; the core stamps what it is given). A created record
-    carries it; an adopted record keeps its creator's caller,
-    filling the field only when the record predates attribution
-    and the adopting call supplies one. A use by a different
-    caller is journaled as a claim on the session — attribution
-    records who called; it never gates use.
-
-    Session pin (funnel-hardening): `prefer_session`
-    names one lease the call must adopt — the runner's --session
-    seam, for lanes that must target a specific session (a gate
-    that cannot execute on the session the deadline rule would
-    pick). A pin is an instruction, never a hint: the named
-    record is adopted when it is alive and unexpired at the
-    shape, and every other outcome is a `pin-unavailable`
-    refusal naming the reason — no silent substitution, and the
-    named record is never cleared by a pin that cannot use it.
-    The pin names the lease's lineage, not a frozen instance: a
-    renewal since the pin was written resolves to the lineage's
-    live generation (records.resolve_session_record), never to
-    another lineage. An unreadable session list still reads
-    acquire-unknown.
-
-    Launch health (same plan): within each caller tier the pool
-    prefers sessions the launch channel has not recently failed
-    on (sync/lease/sessions/health.py) — the deadline rule alone kept
-    adopting the one session whose upload probes were timing
-    out. Health demotes; it never reorders tiers and never
-    blocks: an all-degraded pool still adopts, flagged
-    `health_degraded` on the result. Bind liveness
-    (adoption-liveness cure): adoption probes the chosen
-    session's kernel channel once (bindprobe.bind_probe: the
-    Colab adapter's probe where the runner package rides in
-    this process, the lease's own otherwise) — a failed probe
-    skips the candidate without clearing it; a pinned
-    candidate refuses via bindprobe.pin_refusal.
-
-    Load-aware assignment: inside a tier, a
-    warm session (its provisioning verdict stands —
-    sync/lease/sessions/load.py) ranks before a cold one,
-    and the least in-flight load ranks before health and
-    deadline: the deadline tiebreak alone concentrated
-    every unpinned fire on the longest-lived session
-    while other live sessions stood idle. Spreading is
-    the sort's output, not a caller's duty. A cold
-    session stays eligible — it is adopted when nothing
-    warm can be.
-
-    Window floor (same commission): `min_window_s`
-    names the window a fire needs covered (the runner
-    passes its job's timeout, capped at its seam). A
-    live candidate whose remaining window cannot cover
-    it is skipped WITHOUT being cleared — the lease
-    stays usable for shorter work — and the call falls
-    through to creation when nothing covers. A pin on a
-    window-short session refuses pin-unavailable naming
-    the window: the pin is honoured or refused, never
-    silently retargeted."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     cfg = foundation.load_config(repo)
     if not cfg.get("enabled"):
@@ -130,11 +39,6 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
     # Preference: the caller's own record, then an unstamped one
     # (adoptable by the first caller to ask — the adoption stamps
     # it, below), then any other caller's; within a tier, warm
-    # sessions before cold, the least in-flight load next,
-    # sessions the launch channel recently failed on below
-    # healthy ones, and latest deadline breaks the remaining
-    # ties. The load census reads the results store once per
-    # acquire; launches are minute-scale, never hot-path.
     health_map = health.launch_health(repo, now_dt)
     load_map = load.session_load(repo, now_dt) if pool else {}
     pool.sort(key=lambda r: (caller is not None and r.get("caller") == caller, r.get("caller") is None, load.is_warm(r), -load_map.get(r.get("session"), 0), not health_map.get(r.get("session"), {}).get("degraded", False), r.get("deadline") or ""), reverse=True)
@@ -146,14 +50,6 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
         # A pin narrows the pool to the named record or refuses:
         # validated here, adopted by the loop below. A dead or
         # expired pin refuses here precisely so the loop's
-        # clearing branch can never destroy the named record
-        # under a pin that asked for it by name; an unknown state
-        # falls through to the loop, whose first check returns
-        # acquire-unknown untouched. The named record is the
-        # pin's lineage's live generation, resolved through
-        # renewal (records.resolve_session_record): a lease that
-        # renewed since the pin was written is the pin's lease
-        # still; another lineage never substitutes.
         resolved = records.resolve_session_record(repo, prefer_session)
         if resolved is None:
             return {"action": "pin-unavailable", "session": prefer_session, "reason": "no lease record for the named session or its lineage"}
@@ -177,9 +73,6 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
             # Never stop, delete, or recreate on an unreadable session
             # list: an auth-dead CLI made a live lease
             # read as dead through the old boolean check and its
-            # record was destroyed under a healthy session (the
-            # same incident class). The record stays exactly
-            # as it is; a later call retries.
             return {"action": "acquire-unknown", "record": cand, "session": session}
         if now_dt < foundation.parse_dt(cand["deadline"]) and state == "alive":
             if min_window_s is not None:
@@ -190,13 +83,10 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
                     # Window-short for this fire only: skip the
                     # candidate WITHOUT clearing it — the lease
                     # stays usable for shorter work, and the
-                    # fall-through creates when nothing covers.
                     continue
             # Bind liveness (adoption-liveness cure): one
             # bounded kernel probe gates the bind — the session
             # list proves the assignment exists, not that its
-            # channel answers. A failed probe skips the
-            # candidate WITHOUT clearing it; a pin refuses.
             probe = bind_probe(colab, repo, session)
             if not probe["live"]:
                 if pin_target is not None and session == pin_target:
@@ -207,20 +97,6 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
                 # Launch-bind idle rule: a launch's uploads
                 # execute through the session's kernel, so a
                 # busy kernel crawls them — a daemon driver
-                # died inside that crawl with its launch
-                # unverdicted (the gold staging seam). An
-                # unpinned launch bind (bind_idle, passed by
-                # the launch path for a fresh fire) treats
-                # busy as not adoptable, exactly as a failed
-                # probe is treated: the candidate is skipped
-                # WITHOUT clearing it and the call falls
-                # through to creation. A pin is exempt: the
-                # venue contract binds a job fired at a
-                # session immediately, never serial behind
-                # another job — co-tenancy is the machine's
-                # nature — so a pinned busy session binds as
-                # a co-tenant, its busy verdict riding the bind
-                # probe. Plain acquires keep busy as liveness only.
                 probe_failures.append({"session": session, "probe": probe})
                 continue
             bound_probe = probe
@@ -229,17 +105,11 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
         # Not usable. The caller's own (or an unstamped) record is
         # cleared here exactly as before, so its window reopens
         # for the create below; another caller's dead or expired
-        # lease is left for its owner and the reaper — using a
-        # session never destroys someone else's record.
         if cand.get("caller") in (caller, None):
             if state == "absent" and now_dt < foundation.parse_dt(cand["deadline"]):
                 # The reap's confirmation discipline, shared
                 # stamp: an unconfirmed absence clears nothing —
                 # the candidate is skipped with its record
-                # intact (one unpinned fire cleared
-                # every panel record that flickered). An expired
-                # candidate needs no confirmation: its deadline
-                # is record-local truth, not a reading.
                 since = foundation.absent_since(repo, session)
                 if since is None or (now_dt - since).total_seconds() < foundation.ABSENT_CONFIRM_S:
                     foundation.stamp_absent(repo, session, since or now_dt, now_dt)
@@ -279,17 +149,10 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
         # The provisioning ensure is per-session-lifetime and
         # reads the stamp itself: a verdict-ok stamp no-ops, an
         # attempt inside its retry window reads pending, and a
-        # failed attempt past its window retries here. The call
-        # must stay unconditional — an earlier no-stamp guard
-        # at this site made the retry unreachable for any
-        # registered session, so a first failed stamp was
-        # terminal for the session's life (specimen: ember
-        # r1794417373's lock-contended failure).
         out.update(provisioning.ensure_provisioning(colab, repo, session))
         # The same first-registration moment captures the
         # runtime identity (a no-op once a stamp carries one):
         # the baseline the reap cycle's replacement check
-        # compares against.
         if not identity.read_stamp(repo, session):
             out.update(identity.ensure_identity(colab, repo, session, "adopted"))
         if health_map.get(session, {}).get("degraded"):
@@ -318,8 +181,6 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
     # Session shape gate: the creation branch only — adopting
     # or reusing a live session above is never gated. `duty`
     # marks the lease duty creating on a demand (auto_acquire
-    # is its only passer): the shape check still applies, the
-    # agent creation denial does not.
     refusal = gate.enforce_session_admission(repo, shape_id, via=via, shape=shape, seam="acquire", caller=caller, duty=duty, standing=standing, work_class=work_class)
     if refusal is not None:
         if probe_failures:
@@ -334,12 +195,6 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
         # Post-start shape assertion: the shape the CLI was
         # handed is not proof of the shape the server assigned
         # (a Standard session bound under a
-        # High-RAM profile name). Only a fresh create is
-        # asserted — the "already" path above is a reuse, which
-        # is never gated. A proven mismatch is stopped and
-        # refused: no lease record is written for a session of
-        # the wrong shape. The assertion is part of the gate: a
-        # policy disabled in config stands it down too.
         mismatch = sessions.created_shape_mismatch(session, shape) if sessions.session_state(colab, session) == "alive" else None
         if mismatch is not None:
             stop = sessions.stop_session_safe(colab, session)
@@ -400,21 +255,7 @@ def extend(colab, repo: Path, session: str, hours: float, now_dt: datetime | Non
     """Move one lease's deadline later by `hours` without touching
     its session (plan: the lease-extension plan). The
     budget guard prices only the delta (the shape's rate x hours)
-    before anything changes; a refusal changes nothing. A
-    successful extension sets renew: true — the lease becomes a
-    window lease and the reaper renews its session as needed to
-    reach the new end — and, while the session is alive, installs
-    the renewal kit if it is not already installed.
-
-    Refusals: extend-no-lease (no record for the session, or the
-    session is confirmed absent on a non-window lease — the lease
-    is over and a fresh start is a new lease), extend-unknown
-    (session state unreadable; never act on an unreadable list),
-    extend-standing-managed (the standing lease's lifetime belongs
-    to the grant), refused-budget. A local-venue record's session
-    state comes from its target probe, not the Colab session
-    listing — a local session never appears in the listing, so
-    the probe's True reads alive, False absent, None unreadable."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     cfg = foundation.load_config(repo)
     if not cfg.get("enabled"):
@@ -429,8 +270,6 @@ def extend(colab, repo: Path, session: str, hours: float, now_dt: datetime | Non
         # A local session never appears in the Colab session
         # listing, so the listing test reads every local lease
         # as absent: a local record's state is its target
-        # probe's verdict instead (True alive, False absent,
-        # None unreadable — extend-unknown, as with the list).
         probed = local_venue.probe_for_record(repo, rec, now_dt)
         state = {True: "alive", False: "absent", None: "unknown"}[probed]
     else:
@@ -457,8 +296,6 @@ def extend(colab, repo: Path, session: str, hours: float, now_dt: datetime | Non
     # An operator extension is the latest action on the
     # deadline: it clears any operator shorten stamp, so the
     # extend guard stops skipping the lease (the stamp means
-    # the operator pulled the deadline in on purpose;
-    # extending says otherwise). The stamp is never a cap.
     for key in ("shortened_at", "shortened_by", "shortened_from"):
         rec.pop(key, None)
     records.save_record(repo, rec)
@@ -480,9 +317,7 @@ def extend_grant(colab, repo: Path, hours: float, now_dt: datetime | None = None
     """Move the two-tier grant's `until` later by `hours`; the
     standing duty follows the new end on its own. Only the standing
     lease's delta is priced (its shape's rate x hours) — against
-    the standing sub-cap and the global caps; the burst is neither
-    extended nor charged. An absent or expired grant refuses
-    (grant-inactive): a new window is a new grant."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     cfg = foundation.load_config(repo)
     grant = grants.load_grant(repo)
@@ -510,26 +345,7 @@ def adopt_orphan(colab, repo: Path, session: str, deadline=None, hours: float | 
     """Bring one orphaned session back under the lease: plant a
     real record for the live session from its derived evidence,
     or at a deadline (and, when the class evidence is ambiguous,
-    a shape) the operator plants explicitly. The record carries
-    the acquire field shape plus the adoption provenance
-    (adopted, adopted_at, deadline_source), so the reaper, the
-    guard, and the budget treat it as an ordinary lease from
-    here. Caller validation happens at the wrapper seam
-    (caller_claim_error there); the core stamps the creator the
-    evidence names and journals the operator's claim as a ride
-    when the two differ, exactly as acquire's adoption path
-    does. The restore is exempt from price-check when it
-    restores the evidenced window — it creates no new
-    commitment; a planted deadline beyond the evidenced one
-    prices only the delta, and with no evidence the delta is
-    measured from now. The nameless-adoption flow
-    (lifecycle/adoption.py) calls this with a freshly minted,
-    freshly bound name: `evidence_session` names the prior
-    name the census reads its evidence under, and `nameless`
-    is the provenance ({endpoint, prior_session}) stamped on
-    the restored record — the name is the machinery's own
-    identifier, so minting it invents nothing; every other
-    field restores exactly as the named path restores it."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     cfg = foundation.load_config(repo)
     if not cfg.get("enabled"):
@@ -539,8 +355,6 @@ def adopt_orphan(colab, repo: Path, session: str, deadline=None, hours: float | 
     # A torn record file for this session read as no record
     # above (its contents cannot yield one). Quarantine it
     # now (E1) — renamed aside, bytes preserved — so the
-    # adoption and its save never reason about the torn file
-    # in place.
     records.quarantine_torn(repo, session=session)
     if session.startswith("bridge-"):
         return {"action": "adopt-bridge-managed", "session": session}
@@ -559,10 +373,6 @@ def adopt_orphan(colab, repo: Path, session: str, deadline=None, hours: float | 
     # Shape resolution (owner ruling on the plan's open
     # question): an evidenced shape is exact and is never
     # overridden; the operator's --shape is consulted only
-    # when derivation cannot evidence one, and is validated
-    # against the catalog; otherwise the live class must name
-    # exactly one candidate, or the adoption refuses with the
-    # ambiguity as evidence.
     shapes = catalog.catalog_shapes(repo, colab)
     if census.get("shape_evidenced"):
         shape_id = census["shape"]
@@ -599,9 +409,6 @@ def adopt_orphan(colab, repo: Path, session: str, deadline=None, hours: float | 
         # Restore rule, not an invariant: adoption puts back
         # the lease the evidence describes, it never edits it.
         # An earlier deadline would quietly rewrite the lease
-        # being restored; the operator adopts at the evidenced
-        # deadline and shortens explicitly afterward if that
-        # is what they mean.
         return {"action": "adopt-deadline-shortens", "session": session, "deadline": target.isoformat(), "evidenced_deadline": evidenced_deadline.isoformat(), "deadline_source": census.get("deadline_source")}
     if target <= now_dt:
         return {"action": "adopt-deadline-past", "session": session, "deadline": target.isoformat(), "deadline_source": source, "derived_deadline": census.get("derived_deadline"), "derived_source": census.get("deadline_source")}
@@ -686,21 +493,7 @@ def shorten(colab, repo: Path, session: str, deadline=None, hours: float | None 
     """Move one lease's deadline earlier: the operator's
     explicit edit, extend's mirror. The target is an absolute
     --deadline or the current deadline minus --hours; it must
-    land strictly earlier than the current deadline (a later
-    target is extend's job, refused here by name) and strictly
-    in the future (a past target is a release wearing a
-    deadline's clothes). No budget price-check: shortening
-    only reduces the committed projection. On success the
-    record is stamped (shortened_at, shortened_by,
-    shortened_from): while the stamp stands, the extend guard
-    skips the lease — it never re-extends what the operator
-    deliberately pulled in. The stamp is not a cap: a later
-    operator extend clears it (extend's save deletes the
-    stamp), and the operator's latest action wins. The
-    renewal kit is reinstalled when the record carries one,
-    so the kit's planted config learns the new deadline; a
-    kit failure is reported in the verdict and the move
-    stands, as with extend."""
+    """
     now_dt = now_dt or datetime.now(timezone.utc)
     cfg = foundation.load_config(repo)
     if not cfg.get("enabled"):

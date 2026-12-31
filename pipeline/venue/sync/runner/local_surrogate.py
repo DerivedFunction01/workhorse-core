@@ -3,22 +3,6 @@
 (bin/venue-run's surrogate form): bring the credential
 bridge (sync/runner/surrogate_bridge.py) up for one run
 before anything launches.
-
-The run dir must stand before the bridge's socket
-forward can bind inside it; the CA bundle rides the
-launch uploads; the bridge starts and verifies — an
-hsurr:* surrogate answering over the bridged socket —
-before the launch. Any failure is the staging's error
-return: the dispatch serves it as a refusal on the
-record, never an unbridged launch. On success the
-record carries the bridge's stamp (rec["surrogate"])
-and the uploads carry the CA bundle.
-
-Split from the entry along the bridge seam (the
-local_attach precedent): everything it needs arrives in
-the seams dict — the bridge module, the venue module
-(its ssh argv), and the entry's ssh binding — bound from
-the entry module's globals at call time.
 """
 
 import json
@@ -28,14 +12,7 @@ def stage_bridge(job_name, job, rec, run_id, seen, uploads, target, seams) -> st
     """Stage one run's surrogate bridge. Returns the
     refusal text, or None with the bridge standing and
     verified, its stamp on the record. The manifest's
-    credential is a generic key: the staging resolves it
-    to the deployment's registration (the bridge module's
-    untracked-config read) before anything starts, the
-    verify drive posts the registered wire name, and the
-    registration rides the uploads into the run dir, so
-    the job reads the same name and probe target the
-    bridge verified. The record's stamp names the key
-    the manifest declared, never the wire name."""
+    """
     bridge = seams["bridge"]
     repo = seams["repo"]
     ssh = seams["ssh"]

@@ -1,88 +1,7 @@
 """The venue-state actuator's Colab leg (venue unification,
 W4): parity for the local actuator over the Colab venue's
 own channels.
-
 The decision leaf is shared (venue_actuate.reap_decisions,
-read with pidless=True — a Colab state file carries no
-process table, so its jobs stand pidless by construction).
-The leaf's reap suspension rides with it: a run whose
-caller's program the declaration suspends is never
-reaped on this leg either, and the pass names it
-reap-suspended in its results, in the local pass's form.
-The leaf's corroboration requirement rides with it too:
-before the decisions are taken, the pass reads each
-wedged candidate's reader state in-session — the fresh
-face this venue offers — and supplies it as the run's
-corroboration face (pids standing under the run's own
-directories read the tree alive; none standing reads
-the root pid dead and the run's scope gone, the
-reader's selection being directory-scoped; an unread
-reader supplies no face and corroborates nothing). A
-candidate the seam withholds is named
-reap-uncorroborated in the results, and no reap payload
-runs for it. A run born on another instance is not
-pre-read and is exempt from the gate (the seam's
-`ungated` set): the instance-lost leg below takes its
-own reader read and settles or holds it there.
-What differs is only transport and settlement evidence:
-
-- Execute: the reap rides the runner's in-session channel —
-  a payload file through the sync/cli.py funnel's colab()
-  exec, never a bare CLI invocation. The payload's
-  selection is the launch stamp's own reap selection
-  (launch.REAP_SELECT_SOURCE, the shipped form the unit
-  tests exec): a process is the run's when its working
-  directory or one of its open files sits under one of the
-  run's own directories — the Step 5 upload dir
-  (runs/<run_id>/) or the run's out dir — and nothing else
-  is ever signalled. TERM, the actuator's grace, KILL the
-  survivors, verify by re-selection; the verdict rides
-  back as the shared REAPJ line (venue_actuate's parser).
-- Hold on a fresh heartbeat: a run whose record declares
-  a heartbeat (the manifest's declaration, stamped on the
-  record at launch) is checked before any signal — the
-  driver stats the file in the run's own directories, and
-  a heartbeat inside its freshness window holds the reap:
-  the payload is alive by its own proof, the pass stamps
-  the record's heartbeat_at / last_evidence_at from the
-  reading, and nothing settles.
-- Hold on a fresh declared output: the same pre-kill
-  stat covers the run's declared outputs (the manifest's
-  outputs, stamped on the record at launch beside the
-  heartbeat). A payload can produce output for long
-  stretches while burning no CPU and advancing no
-  evidence clock the venue reads — the harvest form, a
-  progress file flushed per unit of work — so the
-  evidence-clock verdict cannot see its production. A
-  declared output inside the same freshness window holds
-  the reap on the same terms: the pass stamps the
-  record's output_at / output_file / last_evidence_at
-  from the reading, and nothing settles.
-- Instance-lost settle: a run whose record names a
-  birth instance (launch_session, stamped at every
-  launch) other than the session this pass acts on is
-  never reaped here. Every renewal swaps the lease onto
-  a fresh instance and stops the old one, so that run's
-  tree died with its birth instance and nothing on this
-  instance is its to kill; a reader read that verifies
-  no job pids stand for it settles it failed as
-  instance-lost — never wedged, which would blame the
-  payload for its host's death.
-- Settle: from the reader's state (reader.write_reader /
-  read_reader), through records.mark_terminal — never the
-  local finalize, whose truth is a container exit file
-  this venue does not have. A verified-gone tree with the
-  payload's own exit stamp standing settles by that stamp;
-  a verified-gone tree with no stamp settles failed at the
-  reap exit code (143); a reader that answers nothing, or
-  still names job pids, settles nothing — a reap that
-  cannot be verified on this venue is a hold, exactly as
-  on the local leg.
-
-The pass is seam-driven so the suite drives it over fakes:
-every venue touch (the exec, the reader read, the record
-writes) arrives through the seams dict, bound to the real
-machinery by default.
 """
 
 import json
@@ -105,22 +24,17 @@ from .venue_actuate import (
 # The state file's freshness licence for acting at all —
 # the local entry's bound (bin/venue-state-actuate's
 # ACTUATE_FRESH_S): two sampler cycles plus slack, minutes
-# never hours. A Colab state file is written by the reap
-# pass on its own cadence; a dark surface reaps nothing.
 STATE_FRESH_S = 600
 
 # One reap exec's bounds: the kernel-side exec timeout the
 # reader path uses (120 s — the payload's TERM grace is
 # ~8 s with a KILL and three table reads behind it), and
-# the subprocess bound around it, the poll path's default.
 REAP_KERNEL_TIMEOUT_S = 120
 REAP_EXEC_TIMEOUT_S = 300
 
 # A declared heartbeat's default freshness window when the
 # manifest names no window of its own: the classifier's
 # grace (venue_classify.GRACE_S) — a payload proving life
-# at least once per grace period is never the frozen tree
-# the wedged verdict describes.
 HEARTBEAT_DEFAULT_MAX_AGE_S = 600
 
 # The reader read that settles a reap: the poll path's
@@ -132,8 +46,7 @@ def colab_state_sessions(var_dir, local_ids) -> list[str]:
     """The Colab sessions with a state file in var_dir:
     every venue-state-<name>.json stem that is neither a
     configured local target nor the fleet aggregate
-    ("colab" — its jobs are the per-session jobs counted
-    twice, so the aggregate never decides)."""
+    """
     var_dir = Path(var_dir)
     sessions = []
     for path in sorted(var_dir.glob("venue-state-*.json")):
@@ -327,21 +240,7 @@ def build_reap_source(
     """The in-session reap payload's source: the launch
     stamp's selection (launch.REAP_SELECT_SOURCE, verbatim
     — the tested selection is the shipped one) plus the
-    actuator driver: scope the run's own directories, TERM
-    the selection, wait the grace, KILL the survivors,
-    verify by re-selection, and print the REAPJ verdict.
-    The run id and out dir are embedded as literals (the
-    reader payload's form); both are dispatcher-minted
-    names, never free text. The run's heartbeat declaration
-    rides the same way (a dispatcher-stamped basename and
-    its freshness window — the classifier's grace when the
-    manifest declares no window of its own): the driver
-    stats the heartbeat before it signals anything, and a
-    fresh one holds the reap. The run's declared outputs
-    ride the same way again (the record's stamped names,
-    the same window): the driver stats them beside the
-    heartbeat, and a fresh one holds the reap on the same
-    terms — production the evidence clock cannot see."""
+    """
     from .launch import REAP_SELECT_SOURCE
 
     window = heartbeat_max_age_s if heartbeat_max_age_s else HEARTBEAT_DEFAULT_MAX_AGE_S
@@ -380,8 +279,7 @@ def execute_reap(session, decision, rec, *, exec_fn=None):
     """Run one reap payload over the funnel's exec channel
     and return its parsed verdict, or None when the exec
     never produced one (transport down, timeout,
-    unparseable output) — an unread reap is a hold, never
-    a settle."""
+    """
     payload = write_reap_payload(
         decision["run_id"],
         rec.get("remote_out"),
@@ -423,21 +321,7 @@ def settle_fields(reader_state, decision, *, session, at, rec=None):
     """What a post-reap reader state licenses, as a
     (state, mark_terminal fields) pair, or None when it
     licenses nothing: an unread reader, or one still
-    naming job pids (the tree is not verified gone on the
-    venue's own evidence). A standing exit stamp is the
-    payload's own finish racing the reap — it settles by
-    the stamp; no stamp over a verified-gone tree settles
-    failed at the reap exit code. The decision's evidence
-    rides in the `reaped` block, the owning lane's
-    notification on the record face (the local leg's
-    form).
-
-    A TIMEOUT decision with no standing stamp carries
-    the reaper's own verdict (venue_actuate's
-    timeout_killed_fields): TIMEOUT_KILLED, with the
-    run's last progress counter attached from its record
-    — a verdictless timeout is a runner defect, so the
-    reaper issues the verdict itself."""
+    """
     if reader_state is None:
         return None
     if reader_state.get("job_pids"):
@@ -476,11 +360,7 @@ def instance_lost_fields(decision, *, session, birth_session, at):
     """What an instance-lost settle stamps, as
     mark_terminal fields: failed at the reap exit code,
     with a `reaped` block whose reason is the instance
-    change — the birth instance and the instance the
-    lease now stands on as the evidence, never a wedged
-    verdict or the CPU samples of a tree this instance
-    never hosted. The error names the change and the
-    resume retry, in the settle legs' form."""
+    """
     return {
         "exit_code": REAP_EXIT_CODE,
         "reaped": {
@@ -505,7 +385,7 @@ def pass_session(session, var_dir, *, now_epoch=None, seams=None) -> dict:
     """Act on one Colab session's state file. Returns the
     pass's report line, in the local pass's shape plus the
     venue key. Raises on this tool's own defects (the
-    entry's per-target guard names them)."""
+    """
     seams = seams or {}
     _load_state = seams.get("load_state", load_state)
     _load_record = seams.get("load_record", load_run_record)
@@ -530,10 +410,6 @@ def pass_session(session, var_dir, *, now_epoch=None, seams=None) -> dict:
     # The corroboration faces: one fresh reader read per
     # wedged candidate, taken before the decisions — the
     # decision seam's requirement, supplied from this
-    # venue's own evidence. A run born on another instance
-    # is skipped (the instance-lost leg reads for itself),
-    # and a suspended run's read is a read only: the seam
-    # still names it reap-suspended, and nothing executes.
     corroboration = {}
     ungated = set()
     for job in state.get("jobs", []):
@@ -550,7 +426,6 @@ def pass_session(session, var_dir, *, now_epoch=None, seams=None) -> dict:
             # Exempt from the corroboration gate: the
             # instance-lost leg below settles this run on
             # its own reader read, so the decision must
-            # reach it instead of the uncorroborated list.
             ungated.add(run_id)
             continue
         reader_state = _read(session, rec)
@@ -601,12 +476,6 @@ def pass_session(session, var_dir, *, now_epoch=None, seams=None) -> dict:
             # The run's current incarnation launched on an
             # instance this lease no longer stands on:
             # every renewal swaps onto a fresh instance and
-            # stops the old one, so its tree died with its
-            # birth instance. No reap payload runs — nothing
-            # on this instance is this run's to kill. A
-            # reader read verifies the close (no job pids
-            # stand for the run here); unverifiable is a
-            # hold, as everywhere in this pass.
             reader_state = _read(session, rec)
             if reader_state is None or reader_state.get("job_pids"):
                 results.append(
@@ -636,9 +505,6 @@ def pass_session(session, var_dir, *, now_epoch=None, seams=None) -> dict:
             # The payload proved life in-session at the
             # moment of the kill: its heartbeat stood fresh
             # inside its window. Nothing settles; the proof
-            # stamps the record's evidence clocks, so the
-            # next samples read the run advancing and the
-            # frozen-evidence verdict clears on its own.
             mtime = parsed.get("heartbeat_mtime")
             if mtime is not None:
                 rec["heartbeat_at"] = datetime.fromtimestamp(
@@ -659,12 +525,6 @@ def pass_session(session, var_dir, *, now_epoch=None, seams=None) -> dict:
             # The payload proved production in-session at
             # the moment of the kill: a declared output
             # stood fresh inside its window while the
-            # run's evidence clock read frozen. Nothing
-            # settles; the proof stamps the record's
-            # evidence clock and the output reading itself
-            # (output_at / output_file), so the next
-            # samples read the run advancing and the
-            # frozen-evidence verdict clears on its own.
             mtime = parsed.get("output_mtime")
             if mtime is not None:
                 rec["output_at"] = datetime.fromtimestamp(

@@ -1,19 +1,11 @@
 "use strict";
 /* Logs surface: the form model (pure; decides each outbox
  * event's level, category and day group from its served fields)
- * and the view that binds it. Loads after app.js — uses its
- * helpers, the merged state S, and the logs vocabulary
- * (LOG_LEVEL_BY_KIND / LOG_KINDS, which stay in app.js with the
- * other served-contract tables). poll.js feeds this module the
- * outbox portion through renderLogs / logsEvents. */
+ * and the view that binds it. Loads after app.js — uses its */
 
 /* ---------- logs form model (pure; no DOM) ----------
  * Made the monitor's way: form follows the served shape. These
- * functions decide each outbox event's level, category and day
- * group from its served fields only; the view below binds the
- * model and owns labels and formatting.
- * The served contract is colab-lease-logs/v1: {seq, ts, kind,
- * detail} — level and shape derive from the event as served. */
+ * functions decide each outbox event's level, category and day */
 
 function logLevel(ev) {
   return LOG_LEVEL_BY_KIND[ev.kind] || "info";

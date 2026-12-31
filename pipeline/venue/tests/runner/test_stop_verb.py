@@ -1,36 +1,6 @@
 """The operator stop (the per-run stop cure): verbs.stop_run
 over both kinds, the adapters' stop_run verdicts, and the
 local tree selection the stop act stands on.
-
-Dummy-first, in the stub-foundation form of
-test_held_poll.py: the runner graph loads against a stub
-foundation rooted in a tmp dir, the stop seams are faked
-at the binding the verb itself consults, and no live
-venue is ever touched. Fictional sessions and targets
-throughout.
-
-The pins:
-- a confirmed local stop whose own poll leaves the run
-  non-terminal settles through the one stop settle:
-  failed/143, the operator_stop provenance (caller,
-  reason, form), the consumption stamp, the pull and
-  close-out legs ridden.
-- an unconfirmed stop returns 3 and the record stands
-  byte-identical — a lost read is never a verdict.
-- a terminal record serves poll's face (0 complete, 1
-  otherwise) and no stop is attempted; a held record
-  refuses at 2 — it was never launched.
-- a stop whose poll settles the run complete returns 0
-  and stamps no operator_stop: the run finished on its
-  own face in the same window.
-- the Colab form settles through the same settle home
-  with the session-stop form.
-- select_tree_pids: the cwd match, the root pid, and
-  descent from either — nothing else.
-- ColabAdapter.stop_run: the lease's stop verdict maps
-  to the contract verdict; no session, no stop.
-- LocalAdapter.stop_run: the leaf maps the lease core's
-  tree verdict; no target, no stop.
 """
 
 import importlib.util
@@ -158,8 +128,7 @@ def local_record(run_id, **over):
 def fake_local_seams(mods, stop_verdict, poll):
     """The attach seams verbs.stop_run's local leg reads,
     bound to the loaded records machinery with the stop
-    act and the poll faked; the pull and close-out legs
-    record their calls."""
+    """
     records = mods["records"]
     calls = {"pulled": [], "closed": []}
     seams = {
@@ -269,7 +238,6 @@ def test_local_stop_poll_settling_complete_returns_0(tmp_path, monkeypatch):
     def poll(rec, target):
         # The wrapper wrote its exit file under TERM: the
         # confirmed poll finalizes from it, as the shared
-        # finalize does.
         records.mark_terminal(rec, "complete", exit_code=0, finished_at=STOP_AT)
         return {"state": "complete", "exit_code": 0}
 
@@ -369,8 +337,6 @@ def test_select_tree_pids_collects_cwd_root_and_descendants():
     assert run_state.select_tree_pids(rows, run_dir, None) == [100, 101, 102]
     # A root pid absent from the listing seeds nothing by
     # its bare number (it may name another process by
-    # now); a listed child of it is not the run's either
-    # without the root or the cwd to tie it.
     assert run_state.select_tree_pids([(300, 999, "/x")], run_dir, 999) == []
     assert run_state.select_tree_pids([], run_dir, None) == []
 

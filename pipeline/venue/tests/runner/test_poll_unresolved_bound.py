@@ -76,8 +76,7 @@ def _json_object_from_output(text):
 class _LeaseStub:
     """The classification seam: a settable tri-state
     verdict and a call count. The reap-budget constants
-    ride the stub as the reader reads them off the lease
-    handle."""
+    """
 
     _REAP_READ_ATTEMPTS = 2
     _REAP_READ_TIMEOUT_S = 45
@@ -145,10 +144,7 @@ def _fail(reader, rec, n=1):
 def test_unresolved_classifications_close_at_the_bound(tmp_path):
     """Unknown at every classification: below the
     classification bound nothing classifies; the first
-    two unresolved classifications count and the run
-    stands; the third closes it — failed, the bound
-    named, the close named a collection failure and not
-    a payload verdict, with the resume note."""
+    """
     reader, lease = load_reader(tmp_path, "unknown")
     rec = _rec("job-20261209T120000Z")
     assert _fail(reader, rec, 2) == "continue"
@@ -170,8 +166,7 @@ def test_unresolved_classifications_close_at_the_bound(tmp_path):
 def test_absent_classification_still_fails_fast(tmp_path):
     """The standing leg, unchanged: a confirmed absence
     closes the run on the first classification, its
-    error the payload-died-with-its-session face, and
-    the unresolved counter never engages."""
+    """
     reader, lease = load_reader(tmp_path, "absent")
     rec = _rec("job-20261209T120100Z")
     assert _fail(reader, rec, 2) == "continue"
@@ -185,9 +180,7 @@ def test_absent_classification_still_fails_fast(tmp_path):
 def test_alive_classification_resets_the_streak(tmp_path):
     """Two unresolved classifications stand (streak 2);
     an alive classification then resets both counts —
-    the reader was flaky, the session was read — and the
-    next unresolved classification restarts the streak
-    at 1, the run still polling."""
+    """
     reader, lease = load_reader(tmp_path, "unknown")
     rec = _rec("job-20261209T120200Z")
     assert _fail(reader, rec, 4) == "continue"
@@ -204,10 +197,7 @@ def test_alive_classification_resets_the_streak(tmp_path):
 def test_landed_read_breaks_the_streak_by_the_anchor(tmp_path):
     """A successful poll between classifications — the
     callers' success form: poll_failures reset and
-    last_evidence_at advanced — breaks the streak by
-    the anchor alone, no caller change in this leg: the
-    next unresolved classification restarts the count
-    at 1 and the run stands."""
+    """
     reader, lease = load_reader(tmp_path, "unknown")
     rec = _rec("job-20261209T120300Z")
     assert _fail(reader, rec, 4) == "continue"

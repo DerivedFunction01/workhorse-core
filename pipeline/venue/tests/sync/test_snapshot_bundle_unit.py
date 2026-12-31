@@ -1,9 +1,7 @@
 """The snapshot bundle must clone: it carries a HEAD naming
 the snapshot commit, so a plain `git clone` materializes the
 snapshot tree — the fetch-the-commit apply route in the
-manifest is unchanged (lanes found a bundle clone
-checked out nothing, the bundle's only ref not being a HEAD
-symref)."""
+"""
 
 import json
 import os
@@ -31,7 +29,6 @@ def test_snapshot_bundle_clones_the_snapshot_tree(tmp_path):
     out = tmp_path / "snap.bundle"
     # The identity seam: the script reads its git identity from
     # the untracked config the env names — the test supplies a
-    # fixture identity and the snapshot commit must carry it.
     identity = tmp_path / "identity.json"
     identity.write_text(json.dumps({"name": "Fixture Author", "email": "fixture@example.invalid"}))
     env = dict(os.environ, VENUE_REPO_SRC=str(src), BUNDLE_OUT=str(out), VENUE_IDENTITY_CONFIG=str(identity))

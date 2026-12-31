@@ -1,18 +1,6 @@
 """Chunked transfer unit tests against a fake colab CLI (no network).
-
 The fake keeps a dict as the VM's /content and dispatches exec calls
 on the transfer snippets' marker comments. Pins the
-reliability contract: a part that fails is retried, a part already on
-the far side with a matching SHA-256 is not moved again (resume), a
-same-size corrupt part is detected by hash and re-moved, and a
-transfer that exhausts its attempts reports the failed stage so a
-later re-run resumes instead of restarting.
-
-The bin/colab-xfer section loads the verb against the same fake and
-pins the E7 contract: the move lands in parts, the transfer record
-at results/xfers/<id>.json tracks part progress as it happens and
-the terminal state at the end, and a failed move re-invoked with
-the same id resumes from the verified parts.
 """
 
 import hashlib
@@ -107,7 +95,6 @@ class FakeColab:
             blob = self.remote[remote]
             # Mirror the snippet's staging derivation: inside
             # the remote file's directory when it carries one,
-            # the session-root form for a bare name.
             parent = remote.rsplit("/", 1)[0] if "/" in remote else ""
             staging = f"{parent}/.xfer-{sha(blob)[:12]}" if parent else f".xfer-{sha(blob)[:12]}"
             parts = []
@@ -150,8 +137,6 @@ def test_upload_clean_multipart(tmp_path, monkeypatch):
 def test_upload_into_a_run_directory_lands_whole(tmp_path, monkeypatch):
     # The runner's per-run form (Step 5): the remote name
     # carries a directory — parts stage nested under the
-    # staging dir, the reassembled target lands inside the
-    # run directory, and no part residue remains anywhere.
     fake, local = harness(tmp_path, monkeypatch)
     r = xfer.chunked_upload("s", local, "runs/run-9/big.bin")
     assert r["ok"] and r["parts"] == 4
@@ -161,11 +146,6 @@ def test_upload_into_a_run_directory_lands_whole(tmp_path, monkeypatch):
 def test_upload_into_a_run_directory_stages_its_parts_there(tmp_path, monkeypatch):
     # The staging follows the target (the runner cure): a
     # chunked upload into a per-run directory stages its parts
-    # inside that directory, under its .xfer-<digest> — never
-    # in the session-root staging slot every run moving the
-    # same payload would share. An exhausted part leaves the
-    # earlier parts as resume state; where they sit is the
-    # observable.
     fake, local = harness(tmp_path, monkeypatch)
     fake.fail_uploads["big.bin.part-002"] = xfer.PART_ATTEMPTS
     r = xfer.chunked_upload("s", local, "runs/run-9/big.bin")
@@ -178,11 +158,6 @@ def test_upload_into_a_run_directory_stages_its_parts_there(tmp_path, monkeypatc
 def test_two_runs_chunking_the_same_payload_stage_apart(tmp_path, monkeypatch):
     # The segfin packet shape: several runs on one session
     # stage the identical payload (one tree tar) under the
-    # same basename for different targets. Their staging is
-    # disjoint by target directory, so the first run's
-    # completion cleanup cannot delete the second run's
-    # in-flight parts, the second run resumes from its own
-    # staged parts, and each run's assembled file is its own.
     fake, local = harness(tmp_path, monkeypatch)
     fake.fail_uploads["big.bin.part-002"] = xfer.PART_ATTEMPTS
     r = xfer.chunked_upload("s", local, "runs/run-10/big.bin")
@@ -223,13 +198,11 @@ def test_upload_wedged_part_dead_channel_stalls_bounded(tmp_path, monkeypatch):
     r = xfer.chunked_upload("s", local, "big.bin", budget_s=30)
     # The stall is named at the wedged part after ONE attempt:
     # the dead ping refuses the retry instead of stacking
-    # another unbounded attempt on the channel.
     assert not r["ok"] and r["channel_stall"] and r["stage"] == "channel stall (upload part 1)"
     assert fake.upload_calls.count("big.bin.part-001") == 1
     assert fake.ping_calls == 1
     # Every attempt's subprocess bound is the budget's
     # remaining seconds, never the 3600 s backstop: a 600 s
-    # budget can no longer read 1559 s elapsed.
     assert fake.upload_timeouts and all(t <= 30 for t in fake.upload_timeouts)
 
 
@@ -268,8 +241,6 @@ def test_upload_resume_reuploads_a_corrupt_remote_part(tmp_path, monkeypatch):
     staging = xfer._xfer_dir(sha(CONTENT))
     # The residue of an interrupted earlier attempt: all four
     # parts sit in the staging directory, part 1 corrupt (same
-    # size, wrong bytes) — plus a legacy flat part from a
-    # pre-fix transfer of the same target.
     for i in range(4):
         fake.remote[f"{staging}/big.bin.part-{i:03d}"] = CONTENT[i * 64:(i + 1) * 64]
     good = CONTENT[64:128]
@@ -284,10 +255,7 @@ def test_upload_resume_reuploads_a_corrupt_remote_part(tmp_path, monkeypatch):
 def test_completed_upload_leaves_no_part_residue_for_a_consumer_glob(tmp_path, monkeypatch):
     """The strip-lane specimen: xfer parts left
     flat beside a bundle were swallowed by the job's part-*
-    reassembly glob and doubled it (118 MB -> 236 MB). After
-    a completed transfer, the target's directory holds only
-    the target: parts live under a per-transfer staging
-    directory during the move and are removed on success."""
+    """
     fake, local = harness(tmp_path, monkeypatch)
     r = xfer.chunked_upload("s", local, "big.bin")
     assert r["ok"]
@@ -357,12 +325,6 @@ def test_download_exhaustion_reports_stage_then_rerun_resumes(tmp_path, monkeypa
 def test_download_from_a_run_directory_stages_apart(tmp_path, monkeypatch):
     # The receiving side mirrors the upload side: the remote
     # split of a file inside a per-run directory stages its
-    # parts inside that directory, and the local parts stage
-    # under var/chunks at the source-relative path — never
-    # the flat per-basename slot two runs pulling same-named
-    # outputs would share. A part that never lands leaves
-    # both stagings as the observable resume state, and the
-    # re-run resumes from them.
     fake, local = harness(tmp_path, monkeypatch)
     fake.remote["run-out-9/gate.log"] = CONTENT
     fake.fail_downloads["gate.log.dl-002"] = xfer.PART_ATTEMPTS
@@ -391,8 +353,7 @@ vspec.loader.exec_module(verb)
 def verb_harness(tmp_path, monkeypatch):
     """The verb's own transfer module wired to the fake world, its
     records rooted in tmp, and no ambient caller claim — the claim
-    the environment happens to carry is not the verb's to inherit
-    in a test."""
+    """
     fake = FakeColab()
     t = verb.transfer
     monkeypatch.setattr(t, "REPO", tmp_path)
@@ -422,8 +383,6 @@ def test_upload_skips_the_probe_on_a_degraded_session(tmp_path, monkeypatch):
     staging = xfer._xfer_dir(sha(CONTENT))
     # Perfect resume state sits on the VM — but the session's
     # launch journal reads degraded (the specimen: the
-    # verify leg is the failing leg on a bad channel), so the
-    # probe is skipped and every part uploads anyway.
     for i in range(4):
         fake.remote[f"{staging}/big.bin.part-{i:03d}"] = CONTENT[i * 64:(i + 1) * 64]
     _plant_journal(tmp_path, ok=False)
@@ -580,8 +539,7 @@ def _timeout_on(marker, fake):
 def test_verify_phase_timeout_names_its_stage(tmp_path, monkeypatch):
     """The reassemble/verify exec rides the attempt discipline:
     a stall there exhausts attempts and reports the phase —
-    never an uncaught timeout, never a stage-less failure
-    (the xfer verify stalls)."""
+    """
     fake, local = harness(tmp_path, monkeypatch)
     monkeypatch.setattr(xfer, "colab", _timeout_on("# transfer:reassemble", fake))
     r = xfer.chunked_upload("s", local, "big.bin")
@@ -591,8 +549,7 @@ def test_verify_phase_timeout_names_its_stage(tmp_path, monkeypatch):
 def test_part_hash_probe_timeout_just_uploads_everything(tmp_path, monkeypatch):
     """The resume probe is non-fatal by design: its timeout is
     caught inside the bound and the transfer proceeds with no
-    resume information instead of stalling in front of a move
-    that has not started."""
+    """
     fake, local = harness(tmp_path, monkeypatch)
     monkeypatch.setattr(xfer, "colab", _timeout_on("# transfer:part-hashes", fake))
     r = xfer.chunked_upload("s", local, "big.bin")
@@ -611,11 +568,7 @@ def test_split_timeout_names_its_stage(tmp_path, monkeypatch):
 def test_upload_parts_are_staged_under_the_transfer_token(tmp_path, monkeypatch):
     """The B3-S3b specimen: local part files named
     by remote_name alone were one flat slot per name, so two
-    concurrent transfers of different files under one remote
-    name overwrote each other's parts between split and
-    upload. Parts now stage under a per-transfer token dir,
-    distinct tokens never share a part path, and the staging
-    is removed when the transfer closes."""
+    """
     fake, local = harness(tmp_path, monkeypatch)
     sources = []
     real_call = fake.__call__
@@ -642,7 +595,7 @@ def test_upload_parts_are_staged_under_the_transfer_token(tmp_path, monkeypatch)
 class ProbeCounter:
     """A colab wrapper counting the part-hash probe execs —
     the observable that a whole transfer (probe included)
-    ran again, as against a per-part resume."""
+    """
 
     def __init__(self, fake):
         self.fake = fake
@@ -659,11 +612,7 @@ class ProbeCounter:
 def test_upload_part0_exhaustion_retries_the_whole_transfer_once(tmp_path, monkeypatch):
     """Step 5's specimen (specimen-union-gate
     T161748Z): part 0 exhausts its attempts with zero parts
-    landed — 3 attempts, 0 parts, and the old shape resumed
-    nothing because the launch itself was over. The whole
-    transfer retries once inside the same call: the probe
-    runs again, part 0 lands on the fresh pass, and the
-    file assembles whole."""
+    """
     fake, local = harness(tmp_path, monkeypatch)
     counter = ProbeCounter(fake)
     monkeypatch.setattr(xfer, "colab", counter)
@@ -678,8 +627,7 @@ def test_upload_part0_exhaustion_retries_the_whole_transfer_once(tmp_path, monke
 def test_upload_part0_failure_past_the_whole_retry_reports_the_stage(tmp_path, monkeypatch):
     """The whole-transfer retry is bounded at one: part 0
     still failing on the fresh pass reports its stage, the
-    result carries the retry marker, and the attempt count
-    shows exactly two passes — no third."""
+    """
     fake, local = harness(tmp_path, monkeypatch)
     fake.fail_uploads["big.bin.part-000"] = 99
     r = xfer.chunked_upload("s", local, "big.bin")
@@ -690,8 +638,7 @@ def test_upload_part0_failure_past_the_whole_retry_reports_the_stage(tmp_path, m
 def test_upload_later_part_failure_never_restarts_the_transfer(tmp_path, monkeypatch):
     """A part-N failure does NOT restart the whole
     transfer: no retry marker, the probe ran once, the
-    landed parts stay as resume state, and a re-run moves
-    only the missing parts (the per-part resume, unchanged)."""
+    """
     fake, local = harness(tmp_path, monkeypatch)
     counter = ProbeCounter(fake)
     monkeypatch.setattr(xfer, "colab", counter)

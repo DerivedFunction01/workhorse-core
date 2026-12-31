@@ -1,11 +1,6 @@
 """Repo-registry unit tests over fixture registries with fictional repos.
-
 Pins the pointer-only contract (a package list in an entry is rejected —
 specs live in each repo's own init_venv.py), default_repo resolution with
-no hardcoded fallback, variant dest/delta naming, remote-registry merge
-semantics, the version-spec evaluator, and the no-named-repo rule: the
-tracked setup files must contain no literal naming a specific target
-repo, and the consumer jobs must not hardcode a clone path.
 """
 
 import importlib.util

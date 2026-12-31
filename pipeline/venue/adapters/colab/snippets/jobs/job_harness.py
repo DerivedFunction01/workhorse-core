@@ -1,28 +1,7 @@
 """The runner harness contract, implemented once for the workload jobs.
-
 Every job the runner launches speaks the same contract (see bin/venue-run):
 it takes --out DIR, streams progress to <out>/heartbeat.log, records
 completion in <out>/checkpoint.json with completed_units=1, and ends its
-heartbeat with a line containing "complete". shell_job.py and
-heartbeat_job.py are the reference implementations; the workload payloads
-take the contract from here instead of each re-implementing it.
-
-Declared outputs (the manifest's "outputs") belong in the out dir: that
-is the directory the pull reads. A declared output written to the
-payload's cwd root instead is caught at finalize — the run record names
-it in misplaced_outputs, and when the file was written during this run
-(judged by mtime against the run's started stamp) it is collected into
-the results like an out-dir output; an older file at the root is an
-earlier run's leftover and is named only, never delivered as this run's
-output. Writing to the out dir remains the contract; the root collection
-is the safety net, not a second address to write to.
-
-This module rides beside the payload that imports it: a manifest that
-launches an importing payload lists snippets/jobs/job_harness.py among its
-uploads, so the two land side by side in /content on the VM (and sit
-side by side in snippets/jobs/ locally).
-
-Standard library only, like every snippet.
 """
 
 from __future__ import annotations
@@ -56,10 +35,9 @@ def write_checkpoint(out_dir, rc: int) -> None:
 
 def resolve_remote_repo(repo_id=None, variant=None, content_dir="/content"):
     """Resolve a built clone's record from /content/env-registry.json.
-
     The env build writes one record per built clone (dest, venv_python,
     repo, variant); consumer jobs take their repo from an argument or env
-    repo id, never from a hardcoded path."""
+    """
     p = Path(content_dir) / "env-registry.json"
     if not p.exists():
         raise SystemExit(f"remote registry missing: {p} (run the env build first)")

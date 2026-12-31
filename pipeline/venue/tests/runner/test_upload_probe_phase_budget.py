@@ -70,7 +70,7 @@ def _json_object_from_output(text):
 class ScriptedColab:
     """Uploads always land; exec outcomes follow the
     script, and every exec's timeout bound is recorded —
-    the observable the phase budget binds."""
+    """
 
     def __init__(self, script):
         self.script = list(script)
@@ -146,8 +146,7 @@ def make_src(tmp_path, name, size=SIZE):
 def test_attempt_timeout_capped_at_the_phase_remainder(tmp_path, monkeypatch):
     """The base probe timeout is 300 s; the phase budget
     is 45 s: the attempt that runs carries a 45 s bound,
-    not 300 — no single attempt can let the phase outlive
-    its sub-budget by a whole attempt bound."""
+    """
     monkeypatch.setenv("VENUE_RUN_PROBE_TIMEOUT_S", "300")
     monkeypatch.setenv("VENUE_RUN_PROBE_BUDGET_S", "45")
     colab = ScriptedColab([("absent",), ("size", SIZE)])
@@ -161,11 +160,7 @@ def test_attempt_timeout_capped_at_the_phase_remainder(tmp_path, monkeypatch):
 def test_phase_exhaustion_refuses_retries_and_names_the_stall(tmp_path, monkeypatch):
     """t220's wrap.py shape, at phase budget zero: the
     first attempt times out and the phase budget —
-    consulted between attempts — refuses the remaining
-    two outright. The error is the named channel stall
-    carrying the phase, after exactly one probe exec;
-    before the cure this same script burned two full
-    300 s bounds before the file budget could fire."""
+    """
     monkeypatch.setenv("VENUE_RUN_PROBE_BUDGET_S", "0")
     colab = ScriptedColab([("timeout",), ("timeout",), ("timeout",)])
     launch, journal = load_launch(tmp_path, colab)
@@ -180,11 +175,7 @@ def test_phase_exhaustion_refuses_retries_and_names_the_stall(tmp_path, monkeypa
 def test_dead_channel_small_file_fails_fast_and_named(tmp_path, monkeypatch):
     """The honest dead-channel case, leg-2 T011731Z's
     shape: shell_job.py at 6,533 B — the file is small,
-    its upload completed, and the channel is genuinely
-    dead. The launch still fails, with the named stall
-    and the file named — the cure removes the phase's
-    ability to eat the budget, not the detection: one
-    probe exec, not three bounds of burn."""
+    """
     monkeypatch.setenv("VENUE_RUN_PROBE_BUDGET_S", "0")
     colab = ScriptedColab([("timeout",), ("timeout",), ("timeout",)])
     launch, journal = load_launch(tmp_path, colab)
@@ -200,11 +191,7 @@ def test_dead_channel_small_file_fails_fast_and_named(tmp_path, monkeypatch):
 def test_manifest_leg_stalls_after_five_legs_verified(tmp_path, monkeypatch):
     """Leg-2 T040252Z's shape: five upload legs verify
     first-try on the same channel, then the manifest leg
-    (proof-specimens.json) meets the stall. The phase is
-    file-independent — the five stand landed, the sixth
-    fails fast and named under its own phase budget
-    (shrunk here at its turn; the budget is read per
-    upload_one call)."""
+    """
     colab = ScriptedColab([("size", SIZE)] * 5 + [("timeout",)] * 3)
     launch, journal = load_launch(tmp_path, colab)
     for name in ("shell_job.py", "run.sh", "spec-a.json", "spec-b.json", "spec-c.json"):
@@ -222,10 +209,7 @@ def test_manifest_leg_stalls_after_five_legs_verified(tmp_path, monkeypatch):
 def test_retry_inside_the_phase_budget_still_lands(tmp_path):
     """A stall signature on the first attempt, a success
     on the second, inside the default phase budget: the
-    upload verifies and proceeds — the sub-budget did
-    not consume the retry discipline the probe's episodic
-    stalls are priced for, and the retry's bound is the
-    capped one."""
+    """
     colab = ScriptedColab([("absent",), ("timeout",), ("size", SIZE)])
     launch, journal = load_launch(tmp_path, colab)
     assert launch.upload_one("sess", make_src(tmp_path, "wrap.py"), "wrap.py", "tag") is None
@@ -237,8 +221,7 @@ def test_retry_inside_the_phase_budget_still_lands(tmp_path):
 def test_phase_budget_never_refuses_a_single_attempt(tmp_path, monkeypatch):
     """At phase budget zero, a probe that answers on its
     first attempt verifies normally: the budget refuses
-    retries, never attempts — the chunked transfer's
-    standing rule, carried into the probe phase."""
+    """
     monkeypatch.setenv("VENUE_RUN_PROBE_BUDGET_S", "0")
     colab = ScriptedColab([("absent",), ("size", SIZE)])
     launch, journal = load_launch(tmp_path, colab)

@@ -126,7 +126,6 @@ def _read(runs: Path, run_id: str) -> dict:
 def _colab_evidenced(run_id: str) -> dict:
     # Evidence advanced (last_evidence_at past started_at),
     # the run's own 600 s bound long expired against the
-    # wall clock, and no collector has attended in hours.
     return {
         "run_id": run_id, "job": "job", "venue": "colab", "session": "sess-1",
         "state": "running", "started_at": "2026-11-24T10:00:00+00:00",

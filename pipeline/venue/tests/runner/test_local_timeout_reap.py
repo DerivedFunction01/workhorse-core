@@ -93,7 +93,7 @@ class _LeaseFoundation:
 class _LocalVenue:
     """The lease core's local_venue seam: scripted
     container readings and one programmed tree-stop
-    verdict, its stop calls recorded."""
+    """
 
     def __init__(self, readings, stop_verdict):
         self._readings = readings
@@ -165,10 +165,7 @@ def _now_factory():
 def load_package(tmp_path, readings, stop_verdict):
     """The runner graph under a stub foundation rooted
     in tmp, with the fake venue at the lease seam and
-    the sweep's adapter seam patched to scripted
-    readings. local_timeout loads (registered) ahead of
-    the sweep, so the sweep binds the instance these
-    tests patch."""
+    """
     runs = tmp_path / "runs"
     runs.mkdir(parents=True, exist_ok=True)
     os.environ["VENUE_RUNNER_VAR"] = str(tmp_path / "var")

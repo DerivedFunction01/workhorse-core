@@ -55,8 +55,7 @@ def _json_object_from_output(text):
 class ScriptedColab:
     """Exec outcomes follow the script: ("stdout", text)
     returns text, ("fail", stderr) returns rc 1,
-    ("timeout",) raises. Every exec's argv is recorded,
-    and the staged script's text is readable per call."""
+    """
 
     def __init__(self, script):
         self.script = list(script)
@@ -147,7 +146,6 @@ def test_terminal_tree_is_reclaimable_with_its_bytes_on_the_dry_face(tmp_path):
     assert report["bytes_reclaimable"] == 5700
     # The dry face removes nothing and journals nothing:
     # one exec (the census), no removal payload staged,
-    # no record saved.
     assert len(colab.exec_argv) == 1
     staged = sorted(p.name for p in (tmp_path / "var").iterdir())
     assert staged == [f"content-reclaim-census-{SESSION}.py"]
@@ -254,7 +252,6 @@ def test_terminal_out_tree_is_reclaimed_and_stamped(tmp_path):
     assert face["failed"] == []
     # Two execs: the census and the output range's
     # removal, whose payload names exactly the planned
-    # tree.
     assert len(colab.exec_argv) == 2
     assert f"'{tree}'" in colab.staged_texts()[1]
     # The outcome is journaled on the run's own record,
@@ -339,7 +336,6 @@ def test_dry_face_reports_both_ranges(tmp_path):
          "reason": "state 'polling' is not terminal"}]
     # The dry face removes nothing and journals nothing:
     # one exec (the census), no removal payload staged,
-    # no record saved.
     assert len(colab.exec_argv) == 1
     staged = sorted(p.name for p in (tmp_path / "var").iterdir())
     assert staged == [f"content-reclaim-census-{SESSION}.py"]

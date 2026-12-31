@@ -1,39 +1,6 @@
 """Daemon-claim adoption on the local twin (bin/venue-run's
 _local_main): a daemonized local fire's child adopts the
 parent's pre-claim instead of minting a twin record.
-
-The defect (the daemonize pre-claim cure's second face,
-b849cf66 cured the first): claims.spawn_daemon hands the
-child the parent's minted id through the env
-(VENUE_RUN_ID / VENUE_RUN_DAEMON_CHILD), and the Colab
-child adopts the claim (dispatch.py: claims.adopt, the
-record moved to "starting" with claim_adopted_at). The
-local main never read the env: it minted its own record
-at its claim_first_save birth and executed under that
-id, so the claim stood "claiming" unadopted forever —
-the peel4 specimen: claim …T071821Z unadopted while its
-child …T071825Z ran complete exit 0 under the twin id.
-
-The pins drive bin/venue-run's main over the heartbeat
-suite's stub-foundation form, with the claims seam faked
-at the module's claims binding (an adopt faithful to
-claims.adopt's contract over a dict store) and the core
-store faked at save_record / claim_first_save:
-
-1. a daemon child adopts the standing claim — one
-   record, the claimed id, no claim_first_save birth,
-   the claim's facts intact (started_at, claim_by,
-   daemon_child_pid), the local birth facts landed
-   around them (session, target, caller, venue,
-   detached_launch, the job's timeout/heartbeat bounds,
-   the resolved shape over the claim's placeholder);
-2. a daemon child whose named claim does not stand
-   falls back to the Colab form's fallback — a fresh
-   record under the parent's minted id, claimed by the
-   child itself through claim_first_save;
-3. a plain launch (no daemon env) never attempts
-   adoption and its birth record is the pre-cure record,
-   key for key.
 """
 
 import json
@@ -63,8 +30,7 @@ MANIFEST = {
 def _claim() -> dict:
     """The parent's pre-claim as claims.pre_claim +
     spawn_daemon stamp it: shapeless (spawn_daemon passes
-    no shape), the venue resolved by the b849cf66 cure,
-    the child's pid stamped after the spawn."""
+    """
     return {
         "run_id": CLAIMED_ID,
         "job": "daemon-local",
@@ -102,7 +68,6 @@ def _drive(tmp_path, monkeypatch, capsys, *, claim, daemon_env, adopt_calls, eve
     def fake_adopt(run_id, shape_id):
         # claims.adopt's contract, over the fake store: the
         # claim moved to "starting" with claim_adopted_at,
-        # or None when no daemonize pre-claim stands.
         adopt_calls.append((run_id, shape_id))
         if events is not None:
             events.append("adopt")
@@ -182,9 +147,6 @@ def test_daemon_child_adopts_the_standing_claim(tmp_path, monkeypatch, capsys):
     assert rec["started_at"] == CLAIM_STARTED
     # The local birth facts landed around them: the
     # child's session and target, its resolved caller,
-    # the collector's detached_launch stamp, the job's
-    # timeout and heartbeat bounds, and the resolved
-    # shape over the claim's shapeless placeholder.
     assert rec["shape"] == "local"
     assert rec["session"] == "local-fixture"
     assert rec["target"] == "machine"
@@ -199,10 +161,7 @@ def test_daemon_child_adopts_the_standing_claim(tmp_path, monkeypatch, capsys):
 def test_adoption_precedes_the_lease_acquisition(tmp_path, monkeypatch, capsys):
     """The adopt-first pin: the child adopts and saves
     the claim before the entry's lease acquisition runs,
-    so the record stands "starting" with a live driver
-    for the whole entry path (acquisition, transport
-    ensures, repeat gate) instead of reading "claiming"
-    — a stillborn claim's face — until the birth."""
+    """
     adopt_calls: list = []
     events: list = []
     out, store, births, saves = _drive(
@@ -224,9 +183,6 @@ def test_daemon_child_without_a_claim_claims_the_minted_id_itself(
     )
     # The adoption was attempted and refused by the empty
     # store; the fallback is the Colab form's: a fresh
-    # record under the parent's minted id, claimed by the
-    # child itself — never a second, timestamp-minted id
-    # the parent did not report.
     assert adopt_calls == [(CLAIMED_ID, "local")]
     assert len(births) == 1
     assert births[0]["run_id"] == CLAIMED_ID
@@ -252,11 +208,6 @@ def test_plain_launch_never_attempts_adoption(tmp_path, monkeypatch, capsys):
     birth = births[0]
     # The birth record, key for key in the literal's
     # order: the birth_form declaration stands with the
-    # state it qualifies, ahead of the birth clock; the
-    # transport stamp (venue-parity census 2.9 — every
-    # local birth names the form it ships by) stands
-    # before the share stamp, last as it stands before
-    # the birth save.
     assert list(birth) == [
         "run_id", "job", "shape", "session", "target", "caller", "venue",
         "state", "birth_form", "started_at", "detached_launch", "timeout_s",

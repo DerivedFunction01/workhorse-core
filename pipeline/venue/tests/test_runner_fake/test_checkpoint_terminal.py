@@ -1,14 +1,7 @@
 """The checkpoint exit_code as a terminal leg in both poll
 paths (the commissioned specimens): gate payloads that
 write their checkpoint as their last act while their process
-lingers — a booted server holding the process open, so the
-wrapper's exit stamp never lands and no 'complete' line is
-ever spoken — read "polling" forever even though finalize
-has always treated the checkpoint's exit_code as the
-authoritative outcome. Three live specimens sat at
-last_checkpoint_units 1 with exit_code 0 and 92 written.
-The payload shape below is theirs exactly: checkpoint with
-an exit_code, then sleep."""
+"""
 
 import json
 import time
@@ -20,7 +13,7 @@ from runner_harness import run_verb, runner_env, runs_dir
 def install_checkpoint_linger_job(env, name, exit_code):
     """A job whose payload writes its checkpoint (carrying
     the given exit_code) into its out dir, then sleeps — the
-    process stays alive, no wrapper stamp ever lands."""
+    """
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():
@@ -47,7 +40,7 @@ def install_checkpoint_linger_job(env, name, exit_code):
 def test_poll_finalizes_failed_on_a_lingering_checkpoint_exit_code(tmp_path):
     """Detached specimen (exit 92's shape): one --poll sees
     the checkpoint's exit_code and finalizes the run failed
-    with the payload's code, process still alive."""
+    """
     env = runner_env(tmp_path)
     install_checkpoint_linger_job(env, "lingerbad", 7)
     r = run_verb(env, "lingerbad", "--detach")
@@ -62,7 +55,7 @@ def test_poll_finalizes_failed_on_a_lingering_checkpoint_exit_code(tmp_path):
 def test_poll_finalizes_complete_on_a_lingering_checkpoint_zero(tmp_path):
     """The exit-0 specimen: a green gate whose checkpoint was
     its last act stayed 'polling' after successful polls; the
-    leg completes it on the first poll that reads the code."""
+    """
     env = runner_env(tmp_path)
     install_checkpoint_linger_job(env, "lingerok", 0)
     r = run_verb(env, "lingerok", "--detach")
@@ -77,7 +70,7 @@ def test_poll_finalizes_complete_on_a_lingering_checkpoint_zero(tmp_path):
 def test_foreground_loop_breaks_on_the_checkpoint_exit_code(tmp_path):
     """The foreground poll loop carries the same leg: the run
     finalizes seconds after the checkpoint lands instead of
-    waiting out the lingering process (or the timeout)."""
+    """
     env = runner_env(tmp_path)
     install_checkpoint_linger_job(env, "lingerfg", 7)
     started = time.monotonic()

@@ -146,7 +146,7 @@ def load_actuate():
 def _run_driver(tmp_path, ca, *, outputs, place=None):
     """Exec the built reap payload over a fabricated
     session root; `place` is (scope, name, age_s) for one
-    output file to stand, scope "run" or "out"."""
+    """
     root = tmp_path / "session"
     run_dir = root / "runs" / RUN_ID
     run_dir.mkdir(parents=True)
@@ -288,9 +288,6 @@ def test_pass_stamps_output_evidence_and_settles_nothing(tmp_path):
     def read(session, rec):
         # The one read the cured pass takes before the
         # decision: the corroboration pre-read, whose
-        # empty pid face licenses the wedged decision.
-        # The held-output path must take no second (settle)
-        # read behind it.
         reads.append(rec["run_id"])
         return {"job_pids": [], "exit_stamp": None}
 
@@ -437,7 +434,6 @@ def test_classifier_ages_a_resumed_run_from_its_resume_stamp():
     records = {
         # Frozen across both samples, cumulative age
         # 2500 s — but the current incarnation is 300 s
-        # old: stalled, inside its grace.
         run_a: {
             "first_seen_at": _iso(E - 2500),
             "started_at": _iso(E - 2500),
@@ -483,7 +479,6 @@ def test_reap_decisions_measure_the_timeout_leg_from_the_resume_stamp():
     assert va.reap_decisions(state, {RUN_ID: rec}, now_epoch=E) == ([], [], [])
     # The incarnation itself past the timeout: the
     # decision fires, and its stamped age is the
-    # incarnation's.
     rec["resumed_at"] = _iso(E - 2000)
     decisions, suspended, _uncorroborated = va.reap_decisions(
         state, {RUN_ID: rec}, now_epoch=E

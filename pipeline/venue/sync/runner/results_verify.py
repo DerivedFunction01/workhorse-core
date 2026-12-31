@@ -2,43 +2,7 @@
 """The collector side of the results-branch form: settle
 verifies the venue-side push from origin instead of
 downloading through the retired colab channel.
-
 Verification reads the branch tip in a per-run scratch
-clone (blob-filtered, so only this run's files land),
-checks the run's result-manifest.json stands at
-<run_id>/, and verifies every declared output against the
-manifest on size and SHA-256 — the pull form's own
-manifest contract (sync/pull_results.py), read from origin
-instead of from a download. The verified face lands on
-the record's results stamp (branch, commit, path), and
-the manifest's entries become the record's pulled list
-with route "branch", so every consumer of the terminal
-record reads the same shape whichever route the run
-took; the bytes themselves are fetched from origin by
-the consumer, never staged through this machine.
-
-Outcomes: "verified"; "push-failed" — the branch does not
-carry the run's verified results (the push reported
-failure, never landed, or landed short of its manifest),
-which is the run's named terminal face, results-push-failed
-with the cause; "unverifiable" — origin itself could not
-be read, which is a collection hold in finalize's standing
-form, not a verdict on the push. A payload that verifies
-on size and SHA still reads "push-failed" when the
-denylist leg refuses it (results_form.payload_denylist_error:
-a provisioned banned literal in an output, or no list
-provisioned to scan against) — a banned payload never
-lands, and the refusal names the file and the list,
-never the literal. The leg binds only runs whose
-stamped destination is this checkout's own repo (the
-legs guard this repo's origin; a foreign program's
-payload bound for its own origin is that repo's gate's
-law, not this repo's lists).
-
-The origin reads carry the machine's git ssh wiring
-explicitly (see _git_env): the settle runs in whatever
-process drives it, and that process's ambient git config
-is not the contract, in either direction.
 """
 
 import hashlib
@@ -68,25 +32,6 @@ def _denylist_leg_binds(stamp) -> bool:
 # The origin reads' git ssh wiring, carried explicitly
 # (the fire leg's cure, settle side): verification reads
 # origin from whatever process runs the settle — the
-# scheduler server process among them — whose ambient
-# git config does not carry the machine's wiring, so a
-# bare ls-remote/fetch dies on strict host-key
-# verification and the collection holds on a wiring
-# defect misread as an unreadable origin. The wiring is
-# resolved from the machine's standing key home (the
-# workspace key directory, overridable by the
-# VENUE_GIT_KEY_HOME env var) in the plant's own form —
-# the machine key file and the pinned hosts file,
-# IdentitiesOnly, strict checking. The two file
-# names are instance bindings, never literals here:
-# the VENUE_GIT_KEY_FILE / VENUE_GIT_HOSTS_FILE env
-# vars name them, with generic defaults.
-# and one environment built here rides every git call
-# verify_results makes through the _git seam. An
-# ssh-form remote whose wiring half is absent reads
-# unverifiable with the absence named: the collection
-# hold, never a verdict on the push. A local-path or
-# https remote needs no wiring and rides bare.
 _KEY_HOME_ENV = "VENUE_GIT_KEY_HOME"
 _KEY_FILE = env_home.get("VENUE_GIT_KEY_FILE", "id_machine")
 _HOSTS_FILE = env_home.get("VENUE_GIT_HOSTS_FILE", "known_hosts_machine")
@@ -103,15 +48,7 @@ def _effective_url(url) -> str:
     """The URL git will actually reach, after the
     url.<base>.insteadof rewrites in its config: git
     rewrites before it chooses a transport, so the
-    wiring decision must be made on this URL, never
-    on the registry string alone. Longest matching
-    prefix wins, as git's own rule states. A rewrite
-    is consulted only where the raw URL reads as
-    non-ssh — the machine's rewrite direction is
-    https to ssh, and an ssh-form raw URL needs no
-    config read to know its transport. Any failure
-    reading the config returns the URL unchanged,
-    which is today's behavior."""
+    """
     if not isinstance(url, str) or not url:
         return url
     try:
@@ -145,15 +82,7 @@ def _git_env(url) -> "tuple[dict | None, str | None]":
     """The environment the verification's git calls ride
     for a read of url: (env, None) with GIT_SSH_COMMAND
     set for an ssh-form remote whose wiring stands;
-    (None, None) when the remote needs no wiring;
-    (None, error) naming the absent half when an
-    ssh-form remote's wiring does not stand. Ssh-form
-    is judged on the effective URL (_effective_url): a
-    registry https URL the machine rewrites to ssh is
-    an ssh remote, and its reads ride the pinned
-    command — which overrides a stale ambient
-    GIT_SSH_COMMAND — rather than riding bare into
-    strict host-key verification."""
+    """
     if not _ssh_form(url) and not _ssh_form(_effective_url(url)):
         return None, None
     named = env_home.get(_KEY_HOME_ENV)
@@ -188,8 +117,7 @@ def verify_results(rec, declared) -> dict:
     """Verify a branch-stamped run's results from origin.
     Returns {"outcome": "verified", "commit", "files"} —
     files being the record's pulled entries (route
-    "branch") — or {"outcome": "push-failed" |
-    "unverifiable", "error"} naming the cause."""
+    """
     stamp = rec.get("results") or {}
     branch = stamp.get("branch")
     url = stamp.get("clone_url")
@@ -260,33 +188,11 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
     """The terminal tail for a branch-stamped run, sharing
     finalize_run's semantics: the payload's exit code stays
     the outcome truth; the push's verdict and the origin
-    verification settle the collection face. A failed push
-    on a green payload is the run's terminal failure,
-    named results-push-failed with its cause — never a
-    silent miss, and never a fallback to the pull form in
-    the same run. An origin that cannot be read holds the
-    record in the standing collection-hold form; the hold
-    declined, the close proceeds with the failure named on
-    the collection axis, apart from the payload's outcome.
-    A reader state carrying no checkpoint — or no reader
-    state at all — is a named face, not a crash: the
-    checkpoint's absence stamps on the results stamp
-    (checkpoint: "absent") and the faces that stand carry
-    the verdict."""
+    """
     stamp = rec.setdefault("results", {})
     # The reader state is evidence, not a guarantee, and
     # this leg reads it guarded throughout: the foreground
     # poll loop assigns a failed poll's None into its state
-    # before it branches on it, so a deadline exit after a
-    # failed poll hands this finalize no reader state at
-    # all — and a payload that never wrote a checkpoint
-    # carries the checkpoint key at None by the reader's
-    # own construction. The unguarded read that stood here
-    # crashed the finalize on exactly that hand-over
-    # (specimen: gate-a-20260101T000001Z, whose
-    # launcher died on the checkpoint line and left its
-    # record polling), so the state normalizes first and
-    # the checkpoint read takes only a dict's exit_code.
     reader_state = reader_state or {}
     verdict = reader_state.get("results_push")
     if isinstance(verdict, dict):
@@ -299,9 +205,6 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
         # No checkpoint stands: the finalize verdicts on
         # the faces that do stand — the exit stamp, the
         # push verdict, the origin verification — and the
-        # absence is named on the results stamp, so no
-        # close on this path reads as a checkpoint-backed
-        # verdict and none is a silent green.
         stamp["checkpoint"] = "absent"
     try:
         usage_after = colab("usage", timeout=120).stdout.strip()
@@ -309,10 +212,6 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
         # Accounting context only: a usage read that times out
         # must never strand a run at its finalize step — and
         # neither may a transiently missing CLI plant (the
-        # ~/.local wipe class: colab_bin() unresolvable raises
-        # FileNotFoundError, an OSError, and an uncaught one
-        # killed the collector daemon mid-finalize, leaving a
-        # completed run's record at polling forever).
         usage_after = ""
     declared = [name for name in job.get("outputs") or [] if isinstance(name, str)]
     if exit_code not in (None, 0):
@@ -322,17 +221,6 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
             # The collection face settles even when the
             # payload's verdict is the terminal one (the
             # transport cure): the origin verification
-            # runs on this path too, so the results stamp
-            # carries its settled face — verified, or
-            # push-failed with its cause (the denylist
-            # leg inside the verification included) —
-            # instead of standing unstamped while the
-            # branch it names stands on origin
-            # unretired. The payload's error stays the
-            # record's error; the verification's outcome
-            # lands on the results stamp alone, and an
-            # unreadable origin names itself there
-            # without holding the payload's close.
             outcome = verify_results(rec, declared)
             if outcome["outcome"] == "verified":
                 stamp.update(commit=outcome["commit"], verified_at=now(), path=rec["run_id"])

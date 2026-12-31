@@ -3,15 +3,6 @@
 source (bin/venue-run's union form): the constituent
 validator over the unified parse's repeatable-flag lists,
 and the dispatching checkout's origin, the union gate's
-clone source.
-
-Moved out of the entry along its own seam (the union form
-is one dispatch composition among the entry's several, as
-the envelope and shard forms already live in their own
-leaves): the entry keeps its own names as bindings over
-these functions, resolved from its globals at call time,
-so the seams its tests patch stay the bindings the
-dispatch calls.
 """
 
 import json
@@ -21,16 +12,9 @@ from pathlib import Path
 
 def union_payload(union_values, check_paths):
     """Validate a union dispatch's parsed flag lists.
-
     Returns None when the invocation carries no union
     flags, (payload, None) for a valid union dispatch, or
-    (None, error) when the union form is defective. The
-    payload preserves the constituents and check paths in
-    the order given. The input seam is the unified parse's
-    repeatable-flag lists — this validator never sees raw
-    argv — and it is consulted only on the dispatch path:
-    attach and seal invocations return before it. Every
-    defect refuses before any dispatch work."""
+    """
     if not union_values and not check_paths:
         return None
     constituents = []
@@ -68,13 +52,7 @@ def stage_constituents(job_name, union_payload, seen, uploads, clone_src) -> str
     """Stage the generated union file as the launch
     uploads' last file: the constituents payload plus the
     clone source, appended to uploads in place. Returns
-    the refusal text, or None. The clone source is
-    dispatch material: the dispatching checkout's own
-    origin, read at dispatch time through the caller's
-    binding — no tracked file names the account or the
-    target repo. A checkout with no readable origin
-    cannot form a union gate. A manifest upload already
-    claiming the generated file's basename refuses."""
+    """
     if "constituents.json" in seen:
         return f"job {job_name}: declared upload constituents.json collides with the generated union file"
     src = clone_src()
@@ -95,7 +73,7 @@ def clone_src(repo) -> str:
     """The dispatching checkout's own origin URL — the union
     gate's clone source, read at dispatch time. Dispatch
     material only: it rides the generated constituents file
-    into the run dir and is never a tracked literal."""
+    """
     origin = subprocess.run(
         ["git", "-C", str(repo), "remote", "get-url", "origin"],
         capture_output=True,

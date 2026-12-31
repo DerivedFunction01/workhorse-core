@@ -1,44 +1,7 @@
 """The manifest's load-point shape contract: pure verdicts
 over a loaded manifest dict, homed in a leaf module so every
 fire form validates through the one home.
-
 Two verdicts, both loud-refusal strings naming the field and
-the offending entry (None when the shape is the contract's):
-
-- manifest_shape_error: uploads and args are consumed as
-  plain strings (a path to upload, an argv entry to quote);
-  a mapped entry there crashed a launch mid-flight in the
-  wild, so the shapes carry no tolerance semantics. (Outputs
-  are the tolerated field — mapped entries normalize to
-  plain local names at load; that normalizer lives with the
-  pull consumers in pull.py.)
-- transport_error / parse_transport: the branch-transport
-  declaration — kind branch requires a repos-registry key, a
-  branch name, and a full expected SHA; a missing or
-  malformed field refuses at load, never mid-launch.
-
-Placement is the contract's other half: the verdicts run at
-fire time in BOTH fire forms — the attached flow in dispatch
-and the daemonize parent in claims, before its claim — so a
-shape-invalid manifest refuses named, with no run record
-written, instead of claiming a run whose daemon child then
-dies at its own load (the specimen-critic-gate specimen:
-a dict-form uploads entry claimed a run that
-never launched). The module imports nothing from the
-package, so the standalone module loaders in the test suite
-reach it without the runner's foundation.
-
-The pre-dispatch pass is homed here on the same terms:
-preflight_error composes every verdict a dispatch can know
-before any upload, lease, or launch work — the shape
-verdicts above, the entry-resolved field verdicts (the
-script field, priced per form by script_verdict_for; the
-caller's shape resolution), declared-file presence, the
-caller claim's registration verdict, and the branch pin's
-resolution verdict. A defect refuses in seconds, naming
-itself. Entries compute the verdicts needing their own
-seams and pass them in as settled strings; both dispatch
-entries consume the same composition.
 """
 
 import os
@@ -52,20 +15,6 @@ _FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 # --- The canonical schema (venue unification, W4) ---
 # One manifest shape downstream of the loader, whichever
 # tree the manifest was written for:
-#
-# - timeout_s is the canonical timeout key. The Colab
-#   tree's `timeout` is a deprecated alias: accepted at
-#   load, normalized into timeout_s, and named in a
-#   load-time note on the job dict (manifest_notes).
-# - script/uploads entries are manifest-relative in the
-#   canonical form; what an on-disk entry means before
-#   normalization is declared per adapter below (the
-#   resolution bases). The loader converts every entry to
-#   the canonical form and stamps manifest_dir, so a
-#   consumer resolves an entry in exactly one way on both
-#   venues (manifest_entry_path).
-# - venue is optional on disk for both trees; the loader
-#   stamps it from the tree the manifest was loaded from.
 RESOLUTION_BASES = {
     "colab": {"script": "venue-root", "uploads": "venue-root"},
     "local": {"script": "manifest", "uploads": "venue-root"},
@@ -76,8 +25,7 @@ def _venue_from_path(manifest_dir, venue_root) -> "str | None":
     """The venue kind a manifest's directory declares, from
     its place in the venue tree (adapters/<kind>/jobs/...),
     or None when the directory stands outside the adapter
-    trees (a test's scratch manifest declares its own
-    venue or none)."""
+    """
     try:
         rel = Path(manifest_dir).resolve().relative_to(Path(venue_root).resolve())
     except (ValueError, OSError):
@@ -92,7 +40,7 @@ def _to_manifest_relative(entry, base, manifest_dir_rel) -> str:
     """One declared script/uploads entry in canonical
     manifest-relative form: a manifest-base entry is
     already canonical; a venue-root-base entry is
-    re-expressed relative to the manifest's directory."""
+    """
     if base == "manifest":
         return posixpath.normpath(entry)
     return posixpath.relpath(entry, manifest_dir_rel or ".")
@@ -105,8 +53,7 @@ def timeout_s_of(job) -> int:
     """The job's canonical timeout in seconds: timeout_s
     from the normalized manifest, the standing default when
     the manifest declares none. The one read every consumer
-    makes — the deprecated 'timeout' alias never survives
-    normalization, so no consumer reads it."""
+    """
     value = job.get("timeout_s")
     return int(value) if value is not None else DEFAULT_TIMEOUT_S
 
@@ -115,17 +62,7 @@ def heartbeat_of(job) -> "str | None":
     """The job's declared heartbeat file: a plain basename
     the payload rewrites in its out dir (or its run dir) on
     its own cadence to prove life through stretches where
-    it produces no output and burns no CPU — a backoff
-    sleep, a long quiet compute. The venue-state actuator
-    reads the declaration off the run record and stats the
-    file in-session before it kills a tree the classifier
-    verdicted wedged: a heartbeat fresher than its window
-    is life, whatever the evidence clock says. None when
-    the manifest declares none (the standing form for jobs
-    whose progression is their output). A declaration that
-    is not a plain basename is a shape defect —
-    manifest_shape_error refuses it at preflight, so this
-    read never sees one in a dispatched job."""
+    """
     value = job.get("heartbeat")
     return value if isinstance(value, str) and value else None
 
@@ -134,8 +71,7 @@ def heartbeat_max_age_of(job) -> "int | None":
     """The declared freshness window for the job's
     heartbeat, in seconds: a heartbeat whose mtime is
     older than this at reap time no longer proves life.
-    None when undeclared — the actuator's own default
-    (the classifier's grace) applies."""
+    """
     value = job.get("heartbeat_max_age_s")
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         return None
@@ -146,14 +82,7 @@ def normalize_manifest(job, *, manifest_dir, venue_root):
     """Normalize a freshly loaded manifest dict to the
     canonical schema above, in place; returns the dict.
     Every conversion is named in the dict's manifest_notes
-    (a load-time note list, created when a conversion
-    fires). Entries of the wrong shape (a mapped uploads
-    entry) pass through untouched — manifest_shape_error
-    owns that verdict, and the normalizer never masks it.
-    A manifest whose directory stands outside the adapter
-    trees and declares no venue keeps its entries as
-    written: no base is declared for it, so no conversion
-    is honest."""
+    """
     notes = []
     manifest_dir = Path(manifest_dir)
     venue_root = Path(venue_root)
@@ -180,8 +109,6 @@ def normalize_manifest(job, *, manifest_dir, venue_root):
         # The canonical dict carries the timeout once, under
         # timeout_s: the deprecated alias key is dropped at
         # load (its normalization is named in the notes
-        # above), so no consumer can read a stale twin —
-        # every consumer reads timeout_s_of().
         job.pop("timeout", None)
     if kind in RESOLUTION_BASES:
         try:
@@ -227,7 +154,7 @@ def manifest_base(job, venue_root) -> Path:
     """The directory a loaded manifest's canonical
     script/uploads entries resolve against: the manifest's
     own directory, stamped at load; the venue root for a
-    dict that never rode the loader."""
+    """
     stamped = job.get("manifest_dir") if isinstance(job, dict) else None
     return Path(stamped) if stamped else Path(venue_root)
 
@@ -236,9 +163,7 @@ def manifest_entry_path(job, entry, *, venue_root) -> Path:
     """One canonical manifest entry resolved to a local
     path — the one resolution downstream of the loader, on
     both venues. Canonical entries can carry .. (a Colab
-    entry that named a venue-root file outside the job's
-    own tree), so the join is normalized: the resolved
-    path is the file the declared base named."""
+    """
     return Path(os.path.normpath(manifest_base(job, venue_root) / entry))
 
 
@@ -246,7 +171,7 @@ def _form_local_name(entry, manifest_dir, sealed):
     """One declared entry's manifest-local name when the
     file it names stands beside the manifest — by its
     basename, or (a sealed form's entry) by its blob's —
-    and the entry itself when it does not."""
+    """
     name = Path(entry).name
     if not name or name == entry:
         return entry
@@ -261,27 +186,7 @@ def form_local_entries(job, manifest_dir, *, sealed=False):
     """Re-base a grouped or sealed form's manifest entries
     to their manifest-local names, in place; returns the
     dict. The grouped forms (a union's job, an envelope's
-    members) and the sealed form carry their payload as a
-    manifest-local set: the seal register names its files
-    by basename and their blobs stand beside the manifest,
-    the envelope composition reads a member's script from
-    beside its manifest and stages its uploads from there,
-    and a union's staging treats the job's declared files
-    by basename. A manifest authored for one of these
-    forms names its files beside the manifest, which the
-    loader's venue-root base for the Colab tree
-    re-expresses as a path back out of the job's own
-    directory — so an entry whose basename stands beside
-    the manifest (or, for a sealed job, whose blob stands
-    there) is that manifest-local file, and the entry
-    re-bases to the canonical manifest-relative name, its
-    basename, so every downstream consumer — the presence
-    pass, the staging seam, the launch window — resolves
-    it in the one way. An entry naming no beside-manifest
-    file keeps its canonical form: a venue-root file a
-    grouped job declares stays the venue-root file it
-    names. The plain launch form never re-bases: its
-    entries keep the loader's resolution exactly."""
+    """
     manifest_dir = Path(manifest_dir)
     script = job.get("script")
     if isinstance(script, str) and script:
@@ -305,8 +210,7 @@ def _paths_module():
     """paths.py at the package root (the paths spine),
     loaded by path from this module's own location — the
     bootstrap form, foundation's own: this module imports
-    nothing from the package, so the spine is reached by
-    path and its values are taken from there."""
+    """
     global _PATHS_MOD
     if _PATHS_MOD is None:
         import importlib.util
@@ -323,12 +227,7 @@ def sealed_module():
     """sync/sealed.py (the sealed register), loaded by path
     at the paths spine's SEALED value: the register's
     machinery stands outside the runner package, and a stub
-    foundation (the dispatch tests') carries no sealed
-    attribute to resolve against. The one loader every
-    dispatch form resolves the register through — the
-    attached pass, the envelope seams, and the daemonize
-    pre-claim in claims. Cached — the register file itself
-    is re-read per call through the module's own loader."""
+    """
     global _SEALED_MOD
     if _SEALED_MOD is None:
         import importlib.util
@@ -344,10 +243,7 @@ def seal_entry_for(job_name, venue_root):
     """The job's entry in the sealed register, or None when
     the job does not stand sealed: the one computation
     every dispatch form settles before its presence pass —
-    a register hit makes the launch a sealed form (its
-    entries re-base through form_local_entries, its script
-    presence reads the blob, and the register's files are
-    exempted from the declared-files check)."""
+    """
     mod = sealed_module()
     return mod.entry_for(mod.load_register(venue_root), job_name)
 
@@ -356,26 +252,7 @@ def staged_uploads(job, *, manifest_dir, venue_root, reserved=(), sealed_bytes=N
     """The local staging form of a manifest's uploads:
     ([(basename, bytes)], None) in declared order, or
     (None, error). The refusal's object is the RESOLVED
-    source, not the declared string: canonical entries are
-    manifest-relative and may carry .. back toward the
-    venue root (a venue-root-declared upload normalizes to
-    exactly that form), so a .. part is the canonical
-    shape, not an escape. What refuses: a non-string or
-    absolute entry, an empty or already-claimed basename
-    (the script's name rides in `reserved`), and a
-    resolution that lands outside the venue root — the one
-    escape the staging seam exists to bar.
-
-    A sealed job's uploads resolve from their blobs, never
-    from plaintext: the caller opens every register file's
-    blob in memory, hash-checks it against the register
-    (the script path's own rule), and passes the opened
-    bytes as `sealed_bytes` ({basename: bytes}). An entry
-    whose plaintext stands is read from disk as usual —
-    the dispatch entry's sealed-plaintext ban refuses that
-    state for a sealed job before this seam runs. An entry
-    with neither a file on disk nor opened blob bytes is
-    a staging refusal here, never a raised absence."""
+    """
     uploads = []
     seen = set(reserved)
     for rel in job.get("uploads") or []:
@@ -407,10 +284,7 @@ def manifest_shape_error(job) -> "str | None":
     """A loud-refusal verdict for the manifest fields that have
     no tolerance semantics: uploads and args are consumed as
     plain strings (a path to upload, an argv entry to quote),
-    and a mapped entry there crashed a launch mid-flight in
-    the wild (dict-shaped uploads). Returns an
-    error naming the field and the offending entry, or None
-    when the shapes are the contract's."""
+    """
     for field in ("uploads", "args"):
         entries = job.get(field)
         if entries is None:
@@ -451,15 +325,6 @@ def manifest_shape_error(job) -> "str | None":
 # The credential keys the surrogate bridge (sync/runner/
 # surrogate_bridge.py) may carry into a local job: the
 # manifest names a generic key, the runner bridges only
-# what this allowlist holds, and the key resolves to the
-# credential's registered wire name through the untracked
-# deployment config (config/surrogate-credentials.json)
-# at the bridge seam — tracked code never names a
-# provider. The surrogate itself is host-bound by the
-# credential's registration (the driver's own
-# allowed_hosts check enforces it in-process). A new key
-# joins here, by a runner change, with its registration
-# as the evidence.
 SURROGATE_CREDENTIALS = frozenset({"llm-provider"})
 
 
@@ -467,17 +332,7 @@ def transport_error(job) -> "str | None":
     """A loud-refusal verdict for the manifest's transport
     declaration (branch transport plan): the
     manifest declares the tree's form and the runner holds
-    the preference — a committed, pushed tree names
-    transport {kind: branch, repo, branch, sha}; an
-    uncommitted tree names no transport and takes the
-    snapshot-bundle path. Two kinds are declared: branch
-    (a repos-registry key, a branch name, and a full
-    expected SHA) and ssh-tree (the local leg's standing
-    upload form, named explicitly — the files beside the
-    manifest ship over SSH, no tree moves). A missing or
-    malformed field refuses here, at load, naming the
-    field — never mid-launch. Returns an error string, or
-    None when the declaration is the contract's (or absent)."""
+    """
     declared = job.get("transport")
     if declared is None:
         return None
@@ -505,10 +360,7 @@ def script_field_error(job) -> "str | None":
     """A loud-refusal verdict for the Colab form's required
     script field: the launch window consumes job["script"]
     as a repo-relative path, so a manifest without it (or
-    with a non-string one) is a defect of the manifest
-    itself — refused at load, not discovered as a KeyError
-    inside the launch window after the lease is held. The
-    local form's verdict is local_script_field_error."""
+    """
     script = job.get("script")
     if script is None:
         return "manifest is missing its script field"
@@ -521,8 +373,7 @@ def local_script_field_error(job) -> "str | None":
     """The local form's script-field verdict, in the local
     entry's own terms: the entry defaults the script name
     (run.sh) when the field is absent or empty, so only a
-    present non-string field refuses — the entry consumes
-    the field as a path beside the manifest."""
+    """
     if "script" in job and not isinstance(job.get("script"), str):
         return f"manifest script must be a string, got {job.get('script')!r}"
     return None
@@ -532,10 +383,7 @@ def script_verdict_for(job) -> "str | None":
     """The script-field verdict for the manifest's own
     form. A surface validating both forms (the daemonize
     parent's pre-claim) prices this one verdict — applying
-    the Colab verdict to a local manifest refused every
-    scriptless local job at the pre-claim (the local gate
-    specimens: local manifests carry no script field by
-    design)."""
+    """
     if job.get("venue") == "local":
         return local_script_field_error(job)
     return script_field_error(job)
@@ -545,26 +393,7 @@ def presence_error(job, *, script_path=None, uploads_base=None, sealed_files=())
     """A loud-refusal verdict for the files the manifest
     declares: the script file and every declared upload must
     stand on disk at dispatch. Each entry names its own
-    bases — the Colab form resolves both against the repo
-    root; the local form resolves the script beside the
-    manifest (or its sealed blob) and its uploads against
-    the venue root. An absent declared file is a manifest
-    defect: the fire refuses here rather than failing the
-    run inside the launch window, holding a session, over a
-    file that was never going to arrive.
-
-    A sealed job's upload stands as its blob: when the
-    plaintext is absent, an entry whose basename the seal
-    register carries (`sealed_files`) is present when the
-    <entry>.sealed blob stands at the resolved path. The
-    blob's hash is verified where it is opened (the staging
-    seam), not here — presence stays an existence verdict,
-    as it is for plaintext.
-
-    A leg the payload declaration names a clone source
-    for is present at its source, not on this machine:
-    presence here reads only the declaration's keys,
-    never its shape."""
+    """
     if script_path is not None and not script_path.is_file():
         return f"manifest script not found at {script_path}"
     if uploads_base is not None:
@@ -589,17 +418,7 @@ def pin_resolution_error(transport, *, repo, repo_registry) -> "str | None":
     """Resolve a branch declaration's pin against the source
     repo, as a pre-dispatch verdict (wall-clock plan,
     step 2): the registry key resolves, the entry's local
-    checkout stands, and the declared SHA names a commit in
-    it. The launch window's own assertion (prepare_branch)
-    proves the fetched tip on the session; this leg proves
-    the pin is real before any session work is spent on it —
-    a pin naming a commit the source repo does not hold is a
-    manifest defect, refused in seconds at dispatch rather
-    than discovered at the clone, minutes in. The registry
-    module arrives injected (the caller's foundation seam),
-    so this module keeps importing nothing from the package.
-    Returns an error string, or None when the pin resolves
-    (or no transport is declared)."""
+    """
     if transport is None:
         return None
     try:
@@ -625,17 +444,7 @@ def preflight_error(job, *, script_path=None, uploads_base=None, claim_error=Non
     """The one pre-dispatch validation pass: every verdict a
     dispatch can know before any upload, lease, or launch
     work, composed in the order the fire would meet them —
-    the manifest's field shapes, its transport declaration,
-    the entry-resolved field verdicts (shape_error), the
-    declared files' presence, the caller claim's
-    registration, the branch pin's resolution, the job-form
-    contract's verdict (form_error), the payload
-    declaration's verdict (payload_error), and the
-    results-branch verdict (results_error). Returns the
-    first refusal, or None when the manifest is
-    dispatchable. Verdicts needing an entry's own seams
-    arrive as settled strings, so the composition is one
-    home consumed by both dispatch entries."""
+    """
     return (
         manifest_shape_error(job)
         or transport_error(job)
@@ -653,14 +462,7 @@ def parse_transport(job) -> "dict | None":
     """The manifest's branch-transport declaration as a plain
     dict, or None when the job names no transport (the bundle
     path) or the declaration is incomplete — a branch
-    declaration missing a field, or carrying a non-string
-    one, parses to None here, and transport_error names the
-    defect in the composed pass. The parse never raises on
-    the declaration's shape: the dispatch entries compute
-    the pin verdict through this function while composing
-    the pass, before transport_error's own verdict lands,
-    so an incomplete declaration must reach that verdict as
-    data, not die here as a KeyError."""
+    """
     declared = job.get("transport")
     if not isinstance(declared, dict) or declared.get("kind") != "branch":
         return None
@@ -674,13 +476,7 @@ def parse_local_transport(job) -> "dict | None":
     """The local leg's transport declaration, in the Colab
     declaration's shapes: the branch form parse_transport
     reads, or {"kind": "ssh-tree"} when the manifest names
-    the standing upload form explicitly. None when the job
-    names no transport — the local leg's undeclared default
-    is that same ssh-tree form, taken without a declaration
-    (the birth stamp names the form used either way). An
-    incomplete branch declaration parses to None here, as
-    parse_transport's does, and transport_error names the
-    defect in the composed pass."""
+    """
     transport = parse_transport(job)
     if transport is not None:
         return transport

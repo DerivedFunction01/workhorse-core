@@ -70,14 +70,13 @@ def load_claims(runs: Path):
 def _attempts():
     # The read-attempts constant lives in claims_manifest
     # since the claims decomposition; claims loads it as a
-    # submodule, registered under the package name.
     return sys.modules["runner_manifest_unit.claims_manifest"].MANIFEST_READ_ATTEMPTS
 
 
 def no_sleep(claims):
     """Zero the ladder for the duration of a test: returns
     the sleep-call counter the retry loop accumulates
-    (attempts = sleeps + 1)."""
+    """
     calls = []
     return mock.patch.object(claims.time, "sleep", lambda s: calls.append(s)), calls
 
@@ -169,7 +168,6 @@ def test_spawn_daemon_refuses_a_shape_invalid_manifest_before_claiming(tmp_path)
         raise AssertionError("expected the shape refusal")
     # As with the unreadable case: no claim, no record — the
     # refusal precedes the claim, so nothing stands to read
-    # as a launched-then-lost run.
     store = sys.modules["runner_manifest_unit.records_store"].Store(
         runs.parent / "runs.db")
     assert list(store.iter_all()) == []
@@ -181,13 +179,6 @@ def test_spawn_daemon_refuses_a_form_invalid_manifest_before_claiming(tmp_path):
     path = tmp_path / "job.json"
     # Shape-valid, but the job-form contract refuses it:
     # no footprint is declared and no default exists for
-    # the footprint itself. The attached pass refuses this
-    # manifest at its own preflight — the daemonize parent
-    # must refuse it on the same verdict, before claiming,
-    # instead of its child discovering the refusal standing
-    # over an already-born record (the claim-seam deaths:
-    # the record stood in "claiming", its child dead on
-    # this verdict in its daemon log).
     path.write_text(json.dumps({
         "name": "job",
         "uploads": [],
@@ -203,7 +194,6 @@ def test_spawn_daemon_refuses_a_form_invalid_manifest_before_claiming(tmp_path):
         raise AssertionError("expected the form refusal")
     # As with the shape case: no claim, no record — the
     # refusal precedes the claim, so nothing stands to read
-    # as a launched-then-lost run.
     store = sys.modules["runner_manifest_unit.records_store"].Store(
         runs.parent / "runs.db")
     assert list(store.iter_all()) == []
@@ -217,10 +207,6 @@ def test_spawn_daemon_admits_once_form_defaults_are_injected(tmp_path):
     path = tmp_path / "job.json"
     # The footprint declares its workers and names neither
     # pool field, and the progress contract stands only as
-    # the declared outputs: both faces exist only after
-    # inject_form_defaults runs. A parent that computed the
-    # form verdict without injecting first would refuse
-    # this manifest; the attached pass admits it.
     path.write_text(json.dumps({
         "name": "job",
         "uploads": [],
@@ -237,7 +223,6 @@ def test_spawn_daemon_admits_once_form_defaults_are_injected(tmp_path):
     def fake_popen(argv, *args, **kwargs):
         # Only the daemon child is faked; the pre-claim's
         # own subprocess reads (the results pin's git read)
-        # ride the real Popen.
         if any(str(a).endswith("venue-run") for a in argv):
             spawned.append(argv)
             return child
@@ -268,7 +253,6 @@ def test_spawn_daemon_refuses_an_unreadable_manifest_before_claiming(tmp_path):
             raise AssertionError("expected ManifestUnreadable")
     # No claim was written and no child was spawned: the
     # refusal precedes the claim, so no record exists to
-    # read as launch-lost.
     store = sys.modules["runner_manifest_unit.records_store"].Store(
         runs.parent / "runs.db")
     assert list(store.iter_all()) == []

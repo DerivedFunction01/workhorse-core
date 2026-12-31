@@ -3,70 +3,6 @@
 stall and repeat-failure counts read from the run
 records, so supervision reads a face instead of
 reconstructing counts from prose. This report reads
-records only; it launches nothing and writes nothing.
-
-Counting, over the window (records whose started_at
-falls inside it), grouped per job (the record's `job`
-field; a record with no job reads "unknown"):
-
-- executed failure: a run that actually executed and
-  failed — terminal state "failed" (or outcome_class
-  "ran-red") with a launch stamp, whose outcome_class
-  is not one of the never-ran classes. The never-ran
-  classes ("launch", "dispatch-blocked", "transport")
-  died before execution, carry no verdict against the
-  code, and are counted apart as never-ran failures.
-- success: terminal state "complete" or outcome_class
-  "ran-green".
-- failure streaks: per job, records in started_at
-  order; an executed failure extends the streak, any
-  other record settles it. A job whose longest streak
-  reaches 2 is a repeat-failure candidate — the
-  population the repeat-failure refusal (Step 3) acts
-  on, at job granularity (the census proxy; the
-  refusal itself keys on fingerprint + signature,
-  which is stricter).
-- verdictless timeout: a record carrying a numeric
-  timeout_s, no terminal stamp (finished_at /
-  terminal_event_at), a non-terminal state, and a
-  deadline (started_at + timeout_s) before the window
-  end — it timed out and no verdict ever landed.
-- reaped: a record the reaper settled — a truthy
-  `reaped` field, or a terminal event / outcome naming
-  the kill ("TIMEOUT_KILLED", "timeout-killed").
-- stall signals and the false-positive rate: a record
-  carries a stall signal when a defensive read finds
-  one — a truthy `stall_flagged` / `false_stall`
-  field, a "wedged" / "stalled" entry among
-  poll_unresolved_classifications, or a
-  last_classification of "wedged" / "stalled". A
-  signalled record that completed is a false positive;
-  one that ended in an executed failure or a reap is
-  a true stall. The rate is false / (false + true),
-  or null when no signalled record exists — never a
-  fabricated zero over an empty denominator.
-- refusals / overrides / half-open probes (Step 3's
-  fields, read defensively — records written before
-  the refusal landed carry none and count zero): a
-  truthy `repeat_refusal` field or an outcome_class
-  of "repeat-refused"; a truthy `repeat_override` or
-  `override_used` field; a truthy `half_open_probe`
-  or `repeat_probe` field.
-
-Every other plan metric that needs a field the
-records do not yet carry (time-to-reap spans, PID
-shares, lane/work ratios) is absent from this face
-by design: an unmeasurable metric is named in the
-plan, never estimated here.
-
-Windows: --day YYYY-MM-DD reads that UTC calendar
-day; --end ISO with --hours N (default 24) reads the
-rolling window ending at that instant; no arguments
-read the last 24 hours. --runs-dir reads a records
-directory other than the store's own. Output is one
-JSON object on stdout. The argument surface parses
-through the unified argv contract
-(pipeline/platform/argv.py), as in transport_report.
 """
 
 from __future__ import annotations
@@ -87,7 +23,6 @@ _env_spec.loader.exec_module(env)
 # The paths spine (paths.py at the package root) owns
 # the root derivation; bound by path — the bootstrap
 # form, as in transport_report. The VENUE_RUNNER_HOME
-# override re-roots the whole store, mirror-side.
 _paths_spec = _ilu.spec_from_file_location(
     "venue_paths", Path(__file__).resolve().parent.parent / "paths.py")
 _paths = _ilu.module_from_spec(_paths_spec)
@@ -210,7 +145,7 @@ def summarize(records, start_epoch: float, end_epoch: float) -> dict:
     """The pure count: an iterable of record dicts and
     the window [start_epoch, end_epoch) over
     started_at. Per-job streaks read the job's records
-    in started_at order."""
+    """
     seen = skipped_no_start = 0
     totals = {
         "runs": 0, "executed_failures": 0, "successes": 0,

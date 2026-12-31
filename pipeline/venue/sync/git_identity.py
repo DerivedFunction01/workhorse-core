@@ -2,16 +2,7 @@
 """The git identity plant: a tree the machinery forms carries
 the source repo's configured identity, never whatever the
 forming shell happens to hold.
-
 The defect this cures: session
-trees carried no configured git identity, so a session-side
-commit inherited a lane-local identity that reached GitHub
-and broke a downstream deploy gate. The identity is the
-source repo's OWN repo-local git config (user.name /
-user.email as `git config --local` reports them). A
-complete pair is: user.name set and non-empty, and
-user.email set and non-empty. Anything less — an unset
-key, an empty name, an empty email — plants nothing.
 """
 
 from __future__ import annotations
@@ -25,9 +16,7 @@ def repo_identity(local_path) -> "dict | None":
     """The repo-local configured pair at local_path, or None
     when either half is not configured there. Reads the
     checkout's own config only — never the global chain —
-    because the plant's claim is precisely "this repo's
-    identity", and a global fallback would reintroduce the
-    environment inheritance being cured."""
+    """
     root = Path(local_path).expanduser()
     if not (root / ".git").exists():
         return None
@@ -52,9 +41,7 @@ def plant_payload(tree: str, name: str, email: str) -> str:
     """The session-side plant script: set both values
     repo-locally in the tree at `tree` (resolved against the
     exec's cwd, the transfer BASE idiom), read them back,
-    and print one JSON object {"planted": bool, ...}. The
-    readback is the verdict — a set that does not read back
-    equal is not a plant."""
+    """
     return (
         "import json, subprocess\n"
         "from pathlib import Path\n"
@@ -80,7 +67,7 @@ def parse_plant_output(stdout: str) -> "dict | None":
     """The plant's verdict from an exec's stdout: the last
     line that parses as a JSON object (the real CLI's
     preamble precedes payload output — the same production
-    shape the misplaced probe's parser now rides)."""
+    """
     for line in reversed(stdout.splitlines()):
         try:
             parsed = json.loads(line)

@@ -1,7 +1,6 @@
 """Bridge protocol units: the agent's pure seams (command
 validation + hashing, segmented log sequencing, registry
 persistence) run off-VM — the agent module is imported from its
-snippet path; only main() enforces the Colab-VM guard.
 """
 
 import importlib.util

@@ -1,29 +1,6 @@
 """Collector consumption stamps (the collector cure):
 a terminal record is consumed when its verdict or its
 outputs are delivered to the caller that owns it, and
-the record carries the stamp pair — collected_at +
-closure_note — from that delivery point.
-
-The defect's shape: stamp_collector stamped attendance
-only (collector_at), and no writer produced the pair at
-all, so terminal records — failed and failed-launch
-records above all — read terminal-unconsumed forever:
-the --poll verb's already-terminal early return was a
-pure no-op read (lane-03's diagnosed mechanism), the
-local dispatch's failure legs terminalized on the entry
-with no stamp, execute's pre-launch upload legs wrote
-state="failed" directly (no outbox event either), and
-finalize returns delivered verdicts to their callers
-without recording the delivery.
-
-The pins: the primitive (terminal-only, first-stamp-wins,
-attendance is not consumption, mark_terminal does not
-stamp), the poll verb (terminal early return, finalize
-return), the local dispatch failure leg, the local
-finalize pull legs, and the collector backstop over
-on-record evidence. The third formation's dispatch /
-envelope pins live in the sibling
-test_collector_consumption_dispatch.py.
 """
 
 import importlib.util
@@ -87,9 +64,7 @@ def _now_factory():
 def load_package(tmp_path):
     """The runner graph under a stub foundation rooted in
     tmp (the test_local_record_truth loader shape): the
-    record store, the job trees, and the outbox all land
-    in the tmp tree, and now() advances per call so a
-    first-stamp-wins pin can tell the stamps apart."""
+    """
     runs = tmp_path / "runs"
     runs.mkdir(parents=True, exist_ok=True)
     os.environ["VENUE_RUNNER_VAR"] = str(tmp_path / "var")
@@ -176,9 +151,7 @@ def test_stamp_consumption_terminal_only_and_first_stamp_wins(tmp_path):
 def test_attendance_is_not_consumption_and_mark_terminal_does_not_stamp(tmp_path):
     """The measure's own rule, pinned at the record: a
     collector touch (attendance) sets collector_at only,
-    and the terminal transition itself stamps nothing —
-    consumption is a delivery point's act, never the
-    settle's."""
+    """
     mods = load_package(tmp_path)
     records = mods["records"]
     rec = _rec("consume-attendance-20261204T010000Z", state="failed")
@@ -204,8 +177,7 @@ def _plant_poll_world(tmp_path, rec):
 def test_poll_on_terminal_failed_stamps_once(tmp_path, monkeypatch):
     """Lane-03's mechanism, cured: a --poll that reads an
     already-terminal failed record delivers its verdict
-    to the poll's caller and stamps the pair; a second
-    poll is a stable no-op for the stamp."""
+    """
     mods = load_package(tmp_path)
     verbs = mods["verbs"]
     monkeypatch.setattr(verbs, "orphan_sweep", lambda: None)
@@ -223,7 +195,7 @@ def test_poll_on_terminal_failed_stamps_once(tmp_path, monkeypatch):
 def test_poll_finalize_return_stamps_a_payload_exit_1(tmp_path, monkeypatch):
     """A finalize that terminalizes the run (payload exit
     1) returns its verdict through the poll — that return
-    is the delivery, and the record stamps from it."""
+    """
     mods = load_package(tmp_path)
     verbs = mods["verbs"]
     records = mods["records"]
@@ -253,14 +225,7 @@ def test_poll_finalize_return_stamps_a_payload_exit_1(tmp_path, monkeypatch):
 def test_local_dispatch_launch_failure_stamps_at_dispatch(tmp_path, monkeypatch, capsys):
     """The failed-launch class (the lane-03 specimens):
     the local dispatch's _launch returns an upload error,
-    the entry terminalizes the record — and the record
-    carries the consumption pair from the dispatch itself,
-    naming the caller it was delivered to. The entry is
-    loaded by path with its seams stubbed, in the
-    test_local_union_dispatch harness form; the stamp
-    primitive is the real one, called with save=False
-    because the entry's record store is the real tree —
-    its persistence is pinned at the record level above."""
+    """
     mod = load_module("venue_run_consumption_unit", REPO / "bin" / "venue-run")
     mods = load_package(tmp_path)
     records = mods["records"]
@@ -320,7 +285,7 @@ def test_local_dispatch_launch_failure_stamps_at_dispatch(tmp_path, monkeypatch,
 def _stub_local_adapter(tmp_path, mods, behavior):
     """A stub local_adapter submodule: resolve_target
     answers a target, read_file answers per behavior
-    ("ok" with bytes, or "absent")."""
+    """
     name = f"{PKG}.local_adapter"
     stub = types.ModuleType(name)
 
@@ -373,7 +338,7 @@ def test_finalize_local_record_stamps_when_the_pull_lands(tmp_path):
 def test_finalize_local_record_empty_pull_stamps_nothing(tmp_path):
     """The t19b shape: the payload settled, its declared
     output never landed — the record stays visibly
-    unconsumed for its owning lane."""
+    """
     mods = load_package(tmp_path)
     records = mods["records"]
     _stub_local_adapter(tmp_path, mods, "absent")
@@ -438,11 +403,7 @@ def test_backstop_stamps_only_on_record_evidence(tmp_path):
 def test_backstop_honors_its_deadline(tmp_path):
     """The backstop is budget-bound: at a deadline already
     spent it stamps nothing and returns empty-handed —
-    the unstamped remainder is a later pass's work. (The
-    unbounded form headed the collector pass on the
-    collector cure's landing night and starved the
-    evidence loop behind a ~5,900-record backlog; the
-    deadline is what the collector pass hands it.)"""
+    """
     mods = load_package(tmp_path)
     records = mods["records"]
     runs = tmp_path / "runs"
@@ -461,15 +422,6 @@ def test_backstop_honors_its_deadline(tmp_path):
 
 # --- the follow-up formation: execute's sibling pre-launch legs -------
 #
-# The first formation converted execute's four upload legs
-# and left its sibling pre-launch legs (session create, run
-# dir, staged-upload subdirs, seed uploads, branch window,
-# bundle seed verify) writing state="failed" directly — the
-# same failed-launch class, one window earlier. The pins
-# below drive four of them through the real records leaf:
-# each must terminalize through mark_terminal (the outbox
-# event stamp on the record, the run-terminal event in the
-# outbox) and carry the consumption pair naming its leg.
 
 PKG2 = "runner_consumption_followup"
 
@@ -499,8 +451,7 @@ def _epoch(value):
 def _load_execute_followup(tmp_path, script, colab=None, launch_over=None):
     """execute under a stub package in this file's shape,
     with the REAL records leaf and stub launch/manifest/
-    pull/reader/warnings siblings whose failure legs the
-    test arms through launch_over."""
+    """
     runs = tmp_path / "runs"
     runs.mkdir(parents=True, exist_ok=True)
     os.environ["VENUE_RUNNER_VAR"] = str(tmp_path / "var")
@@ -581,8 +532,7 @@ def _exec_ctx(rec, **over):
 def _assert_prelaunch_close(tmp_path, rec, leg):
     """The converted leg's close, on the record and on
     disk: terminal through mark_terminal (its outbox
-    stamp on the record, the run-terminal event in the
-    outbox) and the consumption pair naming the leg."""
+    """
     assert rec["state"] == "failed"
     assert rec["terminal_event_state"] == "failed", "the leg bypassed mark_terminal"
     assert rec["collected_at"], "the leg never stamped consumption"
@@ -601,9 +551,7 @@ def _assert_prelaunch_close(tmp_path, rec, leg):
 def test_execute_session_create_failure_stamps(tmp_path):
     """The session-create leg (the lease-disabled
     fallback's colab new): a refusal terminalizes through
-    the helper — outbox event and consumption pair,
-    where the bare leg wrote the record directly and
-    printed nothing."""
+    """
     script = tmp_path / "run.py"
     script.write_bytes(b"payload")
 
@@ -638,7 +586,7 @@ def test_execute_run_dir_failure_stamps(tmp_path):
 def test_execute_seed_upload_failure_stamps(tmp_path):
     """A seed/branch leg, per the follow-up's charge: the
     seed window's uploads die before any launch — the
-    record closes through the helper, leg named."""
+    """
     script = tmp_path / "run.py"
     script.write_bytes(b"payload")
     execute_mod, _records = _load_execute_followup(
@@ -669,14 +617,6 @@ def test_execute_branch_window_failure_stamps(tmp_path):
 
 # --- the follow-up formation: the shard-parent settle ------------------
 #
-# A shard parent has no session and no outputs: its verdict
-# is the derivation over its shard records, and the parent
-# record is the delivery — settle_parent marks it genuinely
-# terminal (mark_terminal, from the attach poll/wait whose
-# return carries the verdict), and the stamp lands in the
-# same act. A running set stamps nothing; a parent already
-# terminal is consumed by the attach read that returns its
-# face, first stamp wins.
 
 
 def _parent_rec(rid, shard_ids, **over):
@@ -719,7 +659,6 @@ def test_parent_poll_settle_failed_stamps_once(tmp_path, monkeypatch):
     assert "failed shard indices [1]" in note
     # A second settle poll is a no-op for the stamp: the
     # attach read of the settled parent keeps the first
-    # stamp's note and stamp time.
     assert verbs.poll_run(pid) == 1
     again = _read(tmp_path / "runs", pid)
     assert (again["collected_at"], again["closure_note"]) == (
@@ -770,8 +709,7 @@ def test_parent_poll_running_set_stamps_nothing(tmp_path, monkeypatch):
 def test_parent_wait_binding_settle_stamps(tmp_path, monkeypatch):
     """The wait form's binding (verbs._settle_parent, the
     zero-channel wait cycle's settle) carries the stamp
-    seam too: a derivation settled through it stamps the
-    parent in the same act."""
+    """
     mods = load_package(tmp_path)
     verbs = mods["verbs"]
     records = mods["records"]

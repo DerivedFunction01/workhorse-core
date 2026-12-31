@@ -12,17 +12,12 @@ from unit_harness import NOW, cp, gate_permissive, lease, repo, seed_record  # n
 def test_budget_snapshot_serves_standing_day_spend(repo, tmp_path, monkeypatch):
     """The grant card renders standing spend vs cap (mock Panel C), so
     state must serve the standing caller's day spend — the guard's
-    own attributed figure (journaled segments + live records), never
-    a balance delta: the same spend must be served whatever the
-    balance did in between (external usage, expirations)."""
+    """
     var = tmp_path / "var"
     var.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(var))
     # A fixed mid-day now: the fixture must not depend on the
     # wall clock — inside the first minute of a UTC day the
-    # segment is shorter than the rate floor below assumes and
-    # the invariant breaks (a gate that happened to start at
-    # 00:00 UTC caught exactly that).
     now = datetime(2026, 11, 8, 12, 0, tzinfo=timezone.utc)
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     hours = max((now - day_start).total_seconds() / 3600.0, 1 / 60)
@@ -53,7 +48,7 @@ def test_budget_snapshot_serves_standing_day_spend(repo, tmp_path, monkeypatch):
 def test_attributed_spend_splits_segments_at_period_boundaries(repo, tmp_path, monkeypatch):
     """The derivation itself: journaled segments split at the day and
     month boundaries, live records contribute their running segment,
-    and unconfirmed-rate work contributes nothing."""
+    """
     var = tmp_path / "var"
     var.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(var))
@@ -79,7 +74,7 @@ def test_attributed_spend_splits_segments_at_period_boundaries(repo, tmp_path, m
 def test_budget_check_balance_floor_refuses_beyond_the_bank(repo, tmp_path, monkeypatch):
     """Caps throttle attributed burn; the balance is the floor: a
     window projecting more than the account holds refuses even with
-    zero spend against every cap."""
+    """
     var = tmp_path / "var"
     var.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(var))
@@ -121,8 +116,7 @@ def _seed_caps_config(tmp_path, cfg=None):
 def test_set_budget_caps_updates_and_preserves(tmp_path):
     """The panel's cap editor rides set_budget_caps: the three caps
     update, every other config key (and the standing block's other
-    keys) survives, and the result reports before and after in the
-    served caps shape."""
+    """
     _seed_caps_config(tmp_path)
     out = lease.set_budget_caps(tmp_path, daily=25, monthly=250.5, standing_daily=3)
     assert out["action"] == "caps-updated"
@@ -175,8 +169,7 @@ def test_budget_check_maps_auth_required(repo, tmp_path, monkeypatch):
 def test_budget_check_usage_timeout_is_a_refusal_not_a_crash(repo, tmp_path, monkeypatch):
     """The usage read rides the stall-prone proxy (a 120 s timeout
     firing live crashes acquire with a traceback):
-    it must come back as a clean refused-budget — the guard cannot
-    price without a balance — never as a raised exception."""
+    """
 
     def stall(*a, **k):
         if a and a[0] == "usage":

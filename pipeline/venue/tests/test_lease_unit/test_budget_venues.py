@@ -1,12 +1,6 @@
 """Lease unit tests: the per-venue/account budget set (FU-2).
-
 Budgets are per venue and per account, never one mass: the
 served budget set spans every venue the config names, each
-entry carrying its own figures and caps. A local machine
-venue has NO budget at all — its entry carries a null budget
-(honest absence), never zero or fabricated figures. These
-tests pin the set's composition against the scratch fixture
-repo (no subprocess, no live config).
 """
 
 import json
@@ -49,9 +43,6 @@ def test_configured_venues_union_in_config_order(repo):
     assert lease.accounts.configured_venues(_config(repo)) == ["colab"]
     # Pinned on an in-memory dict: the accounts block's venues
     # first, then venues named only in budgets; a venue named
-    # twice appears once. (The fixture writes config files with
-    # sorted keys, so document order there is alphabetical —
-    # the semantics here are the dict's own order.)
     cfg = {
         "accounts": {"ec2": [{"id": "primary"}], "colab": [{"id": "primary"}]},
         "budgets": {"local": {}, "ec2": {"primary": {}}},
@@ -72,7 +63,6 @@ def test_budgets_state_home_venue_only_by_default(repo, tmp_path, monkeypatch):
     entries = lease.budgets_state(USAGE, repo, now_dt=NOW)
     # No venues configured beyond the home venue: the set is
     # the home venue's accounts — one entry, the primary, with
-    # the snapshot's own figures (fixture caps 15/150/4).
     assert [(e["venue"], e["account"]) for e in entries] == [("colab", "primary")]
     entry = entries[0]
     assert entry["label"] == "primary"
@@ -93,14 +83,12 @@ def test_budgets_state_spans_venues_and_local_is_null(repo, tmp_path, monkeypatc
     by_key = {(e["venue"], e.get("account")): e for e in entries}
     # Home venue accounts keep the snapshot treatment: the
     # primary dials, the backup's balance is honest absence,
-    # and each carries its own caps.
     assert by_key[("colab", "primary")]["budget"]["balance"] == 768.38
     assert by_key[("colab", "primary")]["budget"]["caps"]["daily"] == 15
     assert by_key[("colab", "backup")]["budget"]["balance"] is None
     assert by_key[("colab", "backup")]["budget"]["caps"]["daily"] == 40
     # Another venue's entry: its config-resolved caps, with
     # null figures — this repo holds no dial and no journal
-    # for a venue it does not run.
     ec2 = by_key[("ec2", "primary")]
     assert ec2["label"] == "EC2 main"
     assert ec2["credential"] is None
@@ -110,15 +98,12 @@ def test_budgets_state_spans_venues_and_local_is_null(repo, tmp_path, monkeypatc
     assert ec2["budget"]["month_spent"] is None
     # The local venue's entry is exactly the venue and a null
     # budget: no account, no figures, no caps, nothing
-    # budget-shaped — and never a zero.
     assert by_key[("local", None)] == {"venue": "local", "budget": None}
 
 
 def test_caps_for_reads_only_the_budgets_block(repo):
     # Caps are tied per (venue, account): flat config keys are
     # not consulted for any venue or account, not even the home
-    # venue's primary — a config carrying only flat keys serves
-    # no caps at all.
     flat_only = {"daily_cu_budget": 99, "monthly_cu_budget": 999, "standing": {"daily_cu_cap": 9}}
     assert lease.accounts.caps_for(flat_only, "colab", "primary") == {"daily": None, "monthly": None, "standing_daily": None}
     cfg = {**flat_only, "budgets": {"colab": {"primary": {"daily": 15}}}}
@@ -227,7 +212,6 @@ def test_reap_pass_stamps_the_local_pulse(repo, tmp_path, monkeypatch):
     assert rec["last_pulse_at"] == NOW.isoformat()
     # A failed probe stamps its own verdict, never silence.
     # (The on-disk stamp is aged directly: save_record's pulse
-    # merge would keep the newer pair over an older saver.)
     rec_path = var / "lease-local-fixture.json"
     disk = json.loads(rec_path.read_text())
     disk["last_pulse_at"] = (NOW - timedelta(hours=2)).isoformat()
@@ -364,11 +348,7 @@ def test_probe_restarts_a_managed_transport_and_reprobes(repo, tmp_path, monkeyp
 def test_extend_local_record_never_consults_the_colab_dial(repo, tmp_path, monkeypatch):
     """Extend scoping: a local-venue record's
     extension is priced against its own venue — budgetless
-    by design — never against the Colab usage dial. With
-    the dial dead the extension still answers extended;
-    priced as Colab it refused usage-unavailable and the
-    extend guard stamped refused-budget for both local
-    records while their sessions ran on untouched."""
+    """
     _local_record(repo)
     monkeypatch.setattr(lease.local_venue, "probe_for_record", lambda repo_, rec, now_dt=None: True)
 

@@ -1,16 +1,6 @@
 """Lease unit tests: the provisioning ensure on the adoption
 paths, with stub colab callables (no subprocess).
-
 Pins the retry-reachability contract (specimen: ember
-r1794417373 — a lock-contended provisioning
-failure at first registration could never retry, because the
-acquire adoption branch only fired the ensure when NO stamp
-was on file, so the first failed stamp was terminal for the
-session's life despite the 30-minute retry window): adoption
-fires the ensure unconditionally, and the ensure's own stamp
-logic decides — a failed attempt past its window relaunches,
-an attempt inside its window reads pending, a verdict-ok
-stamp no-ops.
 """
 
 import json

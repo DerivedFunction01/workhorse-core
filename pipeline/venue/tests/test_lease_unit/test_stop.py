@@ -9,7 +9,7 @@ from unit_harness import REPO, cp, gate_permissive, lease, repo  # noqa: F401
 def _stop_harness(monkeypatch, tmp_path, *, stop_rc, alive, unassign_rc):
     """Wire stop_session_safe's seams to stubs: the colab callable,
     the local binding, the fallback subprocess, and the server-side
-    alive read. Returns (colab, fallback_argv_list)."""
+    """
     from types import SimpleNamespace
 
     binding = tmp_path / "sessions.json"
@@ -57,7 +57,7 @@ def test_stop_session_safe_fallback_call_failed_is_failed(monkeypatch, tmp_path)
 def test_no_raw_unassign_call_remains():
     """The bodiless-POST defect (411) lived in three raw
     call sites; none may return. The sanctioned form replays the
-    client's two-step flow with a body attached."""
+    """
     lease_src = "".join(
         p.read_text() for p in sorted((REPO / "sync" / "lease").glob("*.py")))
     assert "client.unassign(" not in lease_src

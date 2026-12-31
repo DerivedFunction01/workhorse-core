@@ -185,9 +185,6 @@ def test_writer_stamps_terminal_records_only(tmp_path):
 
     # A resume sheds the prior attempt's class with its state.
     # The re-drive lands on production's resume form (dispatch's
-    # fresh birth record): a new record carrying the resumed
-    # stamp and none of the terminal pair — the write layer
-    # refuses any other form over a standing terminal record.
     rec = {"run_id": rec["run_id"], "job": "job", "state": "starting", "started_at": STARTED, "resumed": True}
     records.save_record(rec)
     on_disk = records.load_run_record("job-20261124T054815Z")

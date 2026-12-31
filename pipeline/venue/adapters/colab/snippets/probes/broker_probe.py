@@ -3,22 +3,6 @@
 Step 6 (beachhead broker probe). Runs inside a beachhead session
 (the standing lease) and measures what a brokered burst start
 costs: place the account token at its canonical path, build the
-official CLI's venv (the renewal kit's measured steps, its own
-directory), then mint throwaway standard sessions with the in-VM
-CLI, timing each mint. The first child is left running and its
-binding entry is written into the result file, so the local side
-can transplant the binding and test whether a brokered session is
-addressable by name from outside; later children are stopped
-in-VM right after their mint timing.
-
-This is a probe, not a mechanism: it installs no daemon, renews
-nothing, and adopts nothing. The token and the sessions file are
-never printed or logged — the result file carries the child's
-binding entry as data for the transplant test, and the summary
-names sessions and seconds only.
-
-Standard library only. Refuses to run off a Colab VM via the
-_remote_guard pattern.
 """
 
 import argparse

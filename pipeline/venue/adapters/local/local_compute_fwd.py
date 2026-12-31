@@ -1,53 +1,8 @@
 #!/usr/bin/env python3
 """Local TCP forwarder: localhost:2222 -> tailnet target via runtime proxy :3130 CONNECT.
-
 Credential agility: the runtime proxy issues a fresh HTTPS_PROXY
 credential per agent shell, issued credentials have variable
 lifetimes, and a copied pin may be dead on arrival. So no single
-baked credential is trusted: each CONNECT tries, in order, the
-last credential that worked, the launch credential, and the
-current pin file (re-read on every attempt — the runner's
-refresh keeps it stocked with a CONNECT-verified credential).
-A refreshed pin therefore takes effect on the next failed
-CONNECT, with no forwarder restart and no lost connection: the
-failover happens inside the connection that discovers the
-death. Only credential hashes (12 hex) are ever logged.
-
-Second route (the funnel form, docs/funnel-transport.md):
-when the launch names a funnel pin, a connection whose
-proxy-tailnet attempts all fail retries through the target
-host's Tailscale Funnel endpoint — a public ts.net name the
-host publishes over its venue SSH endpoint. The funnel
-attempt CONNECTs to the endpoint through the proxy's
-general route (the candidate rewritten onto the general
-port, per the dial form in docs/funnel-transport.md),
-wraps the stream in TLS to the endpoint's name, and SSH
-rides inside. The
-failover is per-connection, in the same order the diagnosis
-walks: the primary route first, the funnel route second,
-and the state surface records each route's outcomes apart,
-so a later reader sees which route carried the traffic.
-
-The argv is a declared surface on the unified argument
-contract (pipeline/platform/argv.py), in the lease config's
-`start` argv order: target, port, pin file, listen port.
-Target, port, and pin are required — a truncated or surplus
-argv is a loud usage refusal (exit 2), never a silent
-fallback to a default target, port, or pin. The listen port
-alone keeps its documented default, 2222 — one forwarder per
-target, so a second tunneled machine is a second instance on
-its own port, never a code change.
-
-State surface: the forwarder keeps a small JSON record beside
-the pin file (`<pin>.state.json`) — per-credential-source and
-overall CONNECT outcomes with counts and timestamps, nothing
-else. The liveness checker reads it: a credential rotation
-window reads as every source failing under one `started_at`,
-an instance death as a `started_at` reset whose predecessor
-left clean outcomes (the predecessor's final summary is
-carried into the new state as `previous_instance`). Source
-names and outcomes only: no credential value or fragment
-ever lands in the state file.
 """
 import base64
 import hashlib
@@ -134,8 +89,6 @@ _last_good = [LAUNCH_URL]
 # --- state surface -------------------------------------------------
 # Written atomically (stage + rename), throttled to one write
 # per _STATE_WRITE_MIN_S unless an outcome changed. Every
-# write is best-effort: a state failure is swallowed, because
-# visibility must never break forwarding.
 _STATE_PATH = Path(str(PIN) + ".state.json")
 _STATE_WRITE_MIN_S = 5
 _SOURCE_NAMES = ("last_good", "launch", "pin_file")
@@ -192,7 +145,6 @@ def _write_state(force: bool = False) -> None:
             # The signature carries the failure streak: a
             # failing window writes on every attempt (the
             # streak is the diagnostic payload), while a
-            # steady established streak throttles.
             sig = (
                 snap["last_outcome"],
                 snap["consecutive_failures"],
@@ -218,7 +170,7 @@ def _previous_summary(state: dict) -> dict:
     """A previous instance's final summary, in the shape the
     new state carries as `previous_instance`: its start, its
     last overall outcome, and its attempt/failure totals
-    summed over its credential sources."""
+    """
     attempts = failures = 0
     sources = state.get("sources")
     if isinstance(sources, dict):
@@ -238,8 +190,7 @@ def _init_state() -> None:
     """Startup: when the state file on disk belongs to an
     earlier instance (a different started_at), preserve its
     final summary as `previous_instance` before this
-    instance's state overwrites it — the reset and the
-    predecessor's health stay visible in one read."""
+    """
     try:
         prior = json.loads(_STATE_PATH.read_text())
     except (OSError, ValueError):
@@ -278,10 +229,7 @@ def _funnel_endpoint():
     """(host, port) of the funnel route's endpoint, from
     the funnel pin's FUNNEL_HOST / FUNNEL_PORT lines —
     re-read on every attempt, like the credential pin, so
-    planting or correcting the endpoint takes effect with
-    no forwarder restart. None when no funnel pin was
-    launched or the pin names no endpoint: the funnel
-    route then simply does not stand for this forwarder."""
+    """
     if FUNNEL_PIN is None:
         return None
     host = port = None
@@ -350,7 +298,7 @@ def _candidate_sources():
     """(source name, url) per candidate credential, in the
     order attempts are made: the last credential that worked,
     the launch credential, the current pin file — deduped by
-    credential, the first source owning it."""
+    """
     seen, out = set(), []
     for name, url in (
         ("last_good", _last_good[0]),
@@ -372,10 +320,7 @@ def _attempt(url):
     """One CONNECT attempt: ((socket, leftover), "established")
     on a 200, else (None, outcome) with outcome the attempt's
     class — "proxy-407" when the proxy rejected the credential
-    itself, "connect-error" for everything else (no dial, a
-    short read, a foreign refusal). Leftover bytes past the
-    header terminator are already tunneled stream (the sshd
-    banner's first bytes) and belong to the client."""
+    """
     u = urllib.parse.urlparse(url)
     cred = _cred(url)
     try:
@@ -421,10 +366,7 @@ def _read_head_exact(remote):
     """The CONNECT response head, read one byte at a time
     so no byte past the header terminator is consumed:
     the funnel attempt wraps the same socket in TLS, and
-    TLS bytes swallowed into a leftover would corrupt the
-    handshake. The head is a few hundred bytes; the exact
-    read costs nothing at CONNECT time. None on a short
-    or failed read."""
+    """
     buf = b""
     try:
         while b"\r\n\r\n" not in buf:
@@ -441,17 +383,13 @@ def _wrap_tls(sock, host):
     """Wrap a CONNECTed socket in TLS to the funnel
     endpoint's name, verified against the public trust
     store (the endpoint's certificate is publicly trusted
-    by construction). The test seam: specimens replace
-    this to keep the handshake out of the unit surface."""
+    """
     return ssl.create_default_context().wrap_socket(sock, server_hostname=host)
 
 
 # The proxy's two routes, by port: the tailnet port
 # silently closes public destinations, so a funnel
 # attempt dials the general port — the candidate
-# rewritten onto it when the candidate carries the
-# tailnet port (the dial form, docs/funnel-transport.md
-# step 1, the same rewrite route_pricing prices by).
 _PROXY_TAILNET_PORT = 3130
 _PROXY_GENERAL_PORT = 3128
 
@@ -460,10 +398,7 @@ def _attempt_funnel(url):
     """One funnel attempt: CONNECT to the funnel endpoint
     through the proxy's general route (the candidate
     rewritten onto the general port when it carries the
-    tailnet port), then TLS to the endpoint's name.
-    ((socket, b""), "established") on success — the exact
-    head read leaves no leftover — else (None, outcome)
-    with the standing outcome vocabulary."""
+    """
     endpoint = _funnel_endpoint()
     if endpoint is None:
         return None, "connect-error"
@@ -519,8 +454,6 @@ def connect_remote():
         # The primary route failed on every credential:
         # the same candidates retry through the funnel
         # endpoint before the connection is given up —
-        # the failover happens inside the connection that
-        # discovers the primary route's death.
         for name, url in _candidate_sources():
             got, outcome = _attempt_funnel(url)
             _record_funnel(outcome)

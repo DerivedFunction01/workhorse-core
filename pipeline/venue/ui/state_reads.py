@@ -1,41 +1,7 @@
 """Stale-while-recompute reads for the lease panel's state
 path (the workbench prime discipline, applied to the
 panel's own hot read).
-
 The panel's state reads shell out to bin/venue-lease,
-whose state build walks every lease record and live
-session; under load a build takes seconds, and a wedged
-core takes as long as the caller's timeout. Served
-synchronously per request (the pre-split shape), each
-poll pinned its request thread for the build's whole
-duration, and the page's parallel part polls piled
-unbounded threads onto a slow core.
-
-This cache is the fix, in the shape the workbench's
-feeds document established: the last successful build is
-served immediately, a refresh recomputes behind it
-(single-flight per key), and a never-built key computes
-off the request path — once, single-flighted across
-concurrent cold readers of the same key, on a background
-thread the readers wait on only up to the cold-wait
-bound. The bound governs the reader's wait, never the
-build's life: a build slower than the wait still runs
-to completion and warms the cache for the next read
-(a build slower than the compute's own
-subprocess bound was killed at the bound on every read,
-so a restarted panel under account load could never
-warm a key and its state routes 502'd permanently).
-A failed refresh keeps serving the last good build; a
-failed cold compute caches nothing, so the next read
-retries the core and the route answers its own 502
-form, exactly as the uncached read did.
-
-Keys are the core call's argument tuples — ("state",)
-for the full document, ("state", "--part", part) per
-portion — so each portion caches, stales, and refreshes
-independently, mirroring the routes' portions-fail-alone
-contract. The compute callable is injected: this module
-owns the caching discipline, never the core call itself.
 """
 
 import threading
@@ -46,16 +12,7 @@ class StateReads:
     """A per-key stale-while-recompute cache over an
     injected compute() -> (rc, result, err). Only
     successful builds (a dict result, the core call's own
-    success shape) are stored; failures are returned to
-    the caller that computed them and never cached.
-
-    An optional persister (load_all / save, the shape
-    store's adapter) carries the stored builds across a
-    process restart: landings save behind the cache, and
-    construction primes from what the persister holds —
-    primed builds born refresh-eligible, so a restart
-    serves the last good build at once and recomputes
-    behind it, never serving persisted state as fresh."""
+    """
 
     def __init__(self, compute, refresh_after_s: float,
                  cold_wait_s: float = 30.0,
@@ -76,14 +33,7 @@ class StateReads:
         """Seed the cache from the persisted builds (the
         panel-restart path): a persisted build
         is the last successful build the previous process
-        landed, so it enters exactly as a stored build
-        does — except born refresh-eligible, its stamp set
-        past the refresh cadence, so the first read serves
-        it AND kicks the recompute behind it in the same
-        motion. Liveness keeps its semantics mechanically:
-        nothing primed is ever served as fresh. A
-        persister that cannot load primes nothing, which
-        is today's cold behaviour."""
+        """
         try:
             held = persister.load_all()
         except Exception:
@@ -97,10 +47,7 @@ class StateReads:
         """The (rc, result, err) for one state read: the
         cached build when one exists (served at once; a
         background refresh is kicked when the build is
-        older than the refresh cadence and none is in
-        flight), otherwise the key's single-flighted
-        cold compute — waited on up to the cold-wait
-        bound, never killed at it."""
+        """
         entry = self._entry(key)
         if entry is not None:
             self._kick(key, entry)
@@ -111,10 +58,7 @@ class StateReads:
         """Join the key's cold compute (starting it when
         this reader is first): serve the build when it
         lands inside the wait; past the wait, answer the
-        failure form while the compute runs on — its
-        landing still warms the cache, so the wedge a
-        slow build used to cause (every read re-running
-        a compute its own bound killed) cannot form."""
+        """
         with self._lock:
             event = self._cold_in_flight.get(key)
             if event is None:
@@ -140,8 +84,7 @@ class StateReads:
         """One cold build, off the request path. A dict
         result stores exactly as a refresh landing does;
         a failure caches nothing. The in-flight marker
-        always clears and the event always sets, so
-        waiters wake and a later read can retry."""
+        """
         try:
             rc, result, err = self._compute(key)
             if isinstance(result, dict):
@@ -187,8 +130,7 @@ class StateReads:
         """One background recompute. Contained: a failed
         or raising compute keeps the last good build and
         never surfaces in a read; the key always leaves
-        the in-flight set, so a later read can kick
-        again."""
+        """
         try:
             rc, result, err = self._compute(key)
             if isinstance(result, dict):

@@ -1,15 +1,6 @@
 """Local forwarder beacon: the declared argv surface.
-
 The beacon's --venue-root used to be found by a membership
 test and taken by index — the argv-idioms hazard class (a
-missing value crashed with a traceback, an unknown flag was
-silently ignored). The specimens pin the migrated surface
-through the unified contract's parse-only mode: both value
-forms parse, a missing value and an unknown flag refuse at
-exit 2, and the dummy battery matches across the whole
-declaration. The beacon's main is exercised only on its
-refusal and help paths — a valid argv would run the real
-restock against the live config, which no test may do.
 """
 
 import importlib.util

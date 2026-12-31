@@ -112,9 +112,7 @@ STANDING_ACTION = "marked failed (launch-lost): daemon-orphaned 'starting' recor
 def test_mismatched_boot_settles_as_environment_kill(tmp_path):
     """The driver's birth boot names a different instance
     than the settling machine's: the settle names the
-    environment kill, both boot prefixes stand on the
-    face, and the re-drive is the fresh-fire form — no
-    --resume anywhere in the branch's text."""
+    """
     claims = load_claims(tmp_path, boot=LIVE_BOOT)
     pid = _dead_pid()
     rec = _starting_rec(pid, daemon_boot_id=BORN_BOOT)
@@ -135,7 +133,7 @@ def test_mismatched_boot_settles_as_environment_kill(tmp_path):
 def test_matching_boot_settles_with_the_standing_text(tmp_path):
     """Birth boot and settling boot are one instance: the
     driver died inside its window, and the settle is the
-    standing form, byte-unchanged."""
+    """
     claims = load_claims(tmp_path, boot=BORN_BOOT)
     pid = _dead_pid()
     rec = _starting_rec(pid, daemon_boot_id=BORN_BOOT)
@@ -148,7 +146,7 @@ def test_matching_boot_settles_with_the_standing_text(tmp_path):
 def test_absent_boot_stamp_settles_with_the_standing_text(tmp_path):
     """No stamp on the record: the standing form — and
     the boot read is never reached, proven by a stub
-    foundation carrying no boot_id at all."""
+    """
     claims = load_claims(tmp_path)
     pid = _dead_pid()
     rec = _starting_rec(pid)
@@ -161,8 +159,7 @@ def test_absent_boot_stamp_settles_with_the_standing_text(tmp_path):
 def test_takeover_restamps_the_birth_boot(tmp_path):
     """The takeover moves the driver stamp to the taking-
     over process; the birth boot moves with it, so a
-    later settle reads the stamp against the new driver's
-    own instance, not its predecessor's."""
+    """
     claims = load_claims(tmp_path, boot=LIVE_BOOT)
     dead = _dead_pid()
     rec = _starting_rec(dead, daemon_boot_id=BORN_BOOT)

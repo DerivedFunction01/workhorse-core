@@ -82,10 +82,7 @@ def _json_object_from_output(text):
 class ScriptedColab:
     """Uploads land unless upload_rc says otherwise; exec
     outcomes follow the script: ("probe",) renders the
-    verify probe's own output for the fixture base_clone.sh,
-    ("absent",) renders the probe's output for an empty
-    slot (size and hash both null), ("stdout", text)
-    returns text, ("timeout",) raises."""
+    """
 
     def __init__(self, script, probe_file, upload_rc=0):
         self.script = list(script)
@@ -361,7 +358,6 @@ def test_plant_job_uploads_pair_the_kit_key_with_the_tracked_pinned_hosts():
     uploads = job["uploads"]
     # The key (a secret) rides the untracked kit; the known-hosts half
     # rides the tracked pinned artifact beside the plant script — the
-    # same upload set plants both halves, every plant.
     assert "var/kit-github/id_venue" in uploads
     assert "adapters/colab/snippets/jobs/known_hosts_venue" in uploads
     assert "var/kit-github/known_hosts_venue" not in uploads
@@ -389,7 +385,6 @@ def test_plant_script_plants_both_halves_to_the_sshcommand_paths():
     assert 'cp "$UP/known_hosts_venue" "$HOME/.ssh/known_hosts_venue"' in script
     # The sshCommand the clone reads names the planted pinned file as
     # its host-key source, with strict checking held at yes — and the
-    # greeting verifies over that same file before the plant is OK.
     assert "UserKnownHostsFile=$HOME/.ssh/known_hosts_venue" in script
     assert "StrictHostKeyChecking=yes" in script
     assert "accept-new" not in script and "StrictHostKeyChecking=no" not in script
@@ -403,7 +398,7 @@ GREETING = "Hi ExampleUser! You've successfully authenticated, but GitHub does n
 def _fake_ssh_bin(tmp_path):
     """An ssh that answers with GitHub's greeting, as the
     planted key's auth does; the probe reads the greeting
-    text, never a status."""
+    """
     bin_dir = tmp_path / "fake-bin"
     bin_dir.mkdir(exist_ok=True)
     ssh = bin_dir / "ssh"
@@ -415,10 +410,7 @@ def _fake_ssh_bin(tmp_path):
 def _probe_home(tmp_path, rewrite):
     """A session home in the plant's own shapes: both halves
     on disk, the planted sshCommand, and the insteadOf entry
-    in the state the case names — planted (the HTTPS base as
-    the value), missing, wrong (another value), or inverted
-    (the SSH base sitting in the value, the shape the
-    pre-cure check searched for)."""
+    """
     home = tmp_path / "home"
     ssh_dir = home / ".ssh"
     ssh_dir.mkdir(parents=True)
@@ -427,11 +419,6 @@ def _probe_home(tmp_path, rewrite):
         "github.com ssh-ed25519 " + GITHUB_PUBLISHED["ssh-ed25519"] + "\n")
     # Git's global config is not HOME-scoped on every
     # machine (a GIT_CONFIG_GLOBAL baked into the
-    # environment overrides the home derivation), so the
-    # fixture homes pin it explicitly — here and at every
-    # env this file builds for a git consumer — or the
-    # plant probes read and write the machine's real
-    # global config and "missing" is never missing.
     env = dict(os.environ, HOME=str(home),
                GIT_CONFIG_GLOBAL=str(home / ".gitconfig"),
                GIT_CONFIG_NOSYSTEM="1")
@@ -499,8 +486,7 @@ def test_plant_probe_refuses_the_inverted_rewrite(tmp_path):
 def _run_plant(tmp_path, extra_bin=None):
     """Run the plant script itself against a scratch home:
     the kit's uploads staged, ssh answering with the
-    greeting, no probe repo named (the greeting alone
-    verifies, as the script's header states)."""
+    """
     home = tmp_path / "plant-home"
     home.mkdir(exist_ok=True)
     up = tmp_path / "uploads"
@@ -520,7 +506,7 @@ def _run_plant(tmp_path, extra_bin=None):
 def _misreading_git_bin(tmp_path):
     """A git that delegates everything to the real git except
     the insteadOf read-back, which it answers with a wrong
-    value — the plant's writes land, its read-back disagrees."""
+    """
     bin_dir = tmp_path / "git-shim-bin"
     bin_dir.mkdir()
     shim = bin_dir / "git"

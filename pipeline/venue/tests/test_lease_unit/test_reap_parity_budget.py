@@ -1,19 +1,6 @@
 """Lease unit tests: the reap pass's venue-state parity
 phase against the cycle budget.
-
 Pins the starvation cure: the parity phase classifies the
-home sessions and the fleet aggregate from the pass's own
-reads (the shared snapshot, the records' live-jobs
-projections) and makes no Colab traffic of its own, so it
-runs with the unconditional legs — after lifecycle, ahead
-of the budget-gated furniture. Standing last behind the
-budget gate, it was skipped on every pass whose furniture
-overran the cycle budget against sick channels, and the
-fleet's state files froze at the last sample that fit
-while the passes themselves completed and reported. The
-budget report stays honest throughout: an overrunning
-pass still names the furniture it skipped and what it
-spent.
 """
 
 import importlib
@@ -52,10 +39,7 @@ class _FakeTime:
 def test_overrun_pass_still_samples_colab(repo, monkeypatch):
     """The furniture phases burn the whole cycle budget
     mid-pass (the freshness download jumps the clock past
-    it): the keepalive launch defers and the listener
-    census skips, both named in the budget report — and
-    the parity sample still lands, for the session and
-    the fleet aggregate, stamped at the pass's own time."""
+    """
     import time as real_time
 
     fake = _FakeTime(real_time)
@@ -79,7 +63,6 @@ def test_overrun_pass_still_samples_colab(repo, monkeypatch):
     assert entry["keepalive"] == "launch-deferred"
     # The overrun is reported, not hidden: the furniture
     # phases the budget ate are named, and the spend shows
-    # past the budget line.
     assert "keepalive-launch:standard" in out["budget"]["skipped"]
     assert "listeners:standard" in out["budget"]["skipped"]
     assert out["budget"]["spent_s"] > out["budget"]["budget_s"]
@@ -98,7 +81,7 @@ def test_overrun_pass_still_samples_colab(repo, monkeypatch):
 def test_in_budget_pass_samples_as_before(repo):
     """Ample budget: the pass samples exactly as it did
     standing last — the session and aggregate state files
-    land at the pass's time and nothing is skipped."""
+    """
     seed_record(repo)
 
     def stub(*a, **k):

@@ -53,7 +53,6 @@ def load_held(runs: Path):
     def _epoch(value):
         # The production foundation's epoch, mirrored: a
         # served stamp -> epoch seconds, a missing or
-        # malformed stamp -> None (an honest unknown).
         try:
             return datetime.fromisoformat(str(value)).timestamp()
         except (TypeError, ValueError):
@@ -78,8 +77,7 @@ def load_held(runs: Path):
 def held_record():
     """A held record in the shape the seams leave:
     born of a pinned fire, parked post-acquire — the
-    pin request standing, the placement block pinned,
-    the session field cleared."""
+    """
     return {
         "run_id": BASE,
         "job": "job",
@@ -173,7 +171,6 @@ def test_replace_proceeds_unpinned_and_restamps_the_placement_block(tmp_path):
     write_state(var, "violet", "saturated")
     # The target's route verdict is refusal-grade and
     # another session reads OK: the re-placement
-    # proceeds on the alternative.
     write_liveness(var, "violet", {"open": {"wedged": {
         "since": SAMPLED, "detail": "tree wedged"}}})
     write_liveness(var, "indigo", {})
@@ -181,14 +178,12 @@ def test_replace_proceeds_unpinned_and_restamps_the_placement_block(tmp_path):
     assert kind == "proceed"
     # The pin is dropped entire: the placement block
     # re-stamped in the unnamed form, the earlier
-    # invocation's pin request cleared.
     assert payload["placement"]["form"] == "unnamed"
     assert payload["placement"]["target"] is None
     assert payload["placement"]["session"] is None
     assert "session_pin" not in payload
     # The hold closes re-placement, its session named
     # where the launch binds; the target stands as the
-    # hold's history.
     assert payload["hold"]["exit"] == {
         "via": "re-placement", "at": STAMP}
     assert payload["hold"]["target"] == "violet"
@@ -239,7 +234,6 @@ def test_terminal_closes_the_hold_on_the_refusal_over_the_last_reading(tmp_path)
         "via": "terminal-bound", "at": STAMP}
     # The terminal close itself is dispatch's standing
     # close: this composition stamps the exit and names
-    # the error, and the record still stands held here.
     assert record["state"] == "held"
 
 
@@ -260,7 +254,6 @@ def test_a_callers_own_resume_reads_no_directive(tmp_path):
     write_state(var, "violet", "advancing", pids_current=3)
     # A stray directive in a caller's env is not the
     # driver's seam: the resume takes the standing
-    # exit-D form on its own reading.
     kind, payload = outcome(held, rec, var, child=False, directive="terminal")
     assert kind == "proceed"
     assert payload["hold"]["exit"] == {"via": "resume", "at": STAMP}

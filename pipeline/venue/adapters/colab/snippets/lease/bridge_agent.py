@@ -3,36 +3,6 @@
 (the lobby-bridge plan). Installed into the standing
 lease by the lease core (sync/lease/sync/bridge.py's install_bridge_kit)
 alongside _remote_guard.py, the bridge config, and the account
-token. Two modes:
-
-  --setup   one-shot (the renewal kit's pattern): place the staged
-            token at its canonical path (atomic, mode 600), build
-            the CLI venv in the kit directory, spawn the agent
-            detached, exit. Readiness is ready.json, written by the
-            agent itself; a setup failure lands in setup-error.json.
-  (agent)   the bridge loop: poll the queue directory for command
-            files, execute them (OS commands in this session, or
-            relayed into bridge-minted child sessions through the
-            in-VM CLI), and append every outcome as a JSON line to
-            the segmented bridge log. Heartbeats rewrite status.json
-            on the same cadence the lease core reads it by.
-
-Protocol (v1): a command file queue/<id>.json is
-{"v": 2, "id": ..., "verb": "run"|"mint"|"stop"|"ping", ...,
-"sha256": <hash>} where the hash is SHA-256 over the canonical
-JSON of every other field — a partially planted file never
-executes. An id executes at most once per bridge generation
-(processed-id registry); a re-plant of a completed id is answered
-with a duplicate line, not a re-run. Children live in the bridge-
-prefix namespace, are registered at mint, pulsed on an interval,
-and reaped on idle or at a hard age cap. Stops use the measured
-form `colab stop -s <name>` (the --yes flag and the positional
-form both fail rc 2 — bridge probe).
-
-Standard library only. Refuses to run off a Colab VM via the
-_remote_guard pattern. The token and the sessions file are never
-printed or logged; the log carries command outputs (bounded
-tails), timings, and lifecycle events only.
 """
 
 import argparse
@@ -120,8 +90,7 @@ class BridgeLog:
     """Append-only JSON lines across size-rotated segment files.
     A single lock serializes writers (the agent loop and its worker
     threads); every line carries the generation and a per-generation
-    sequence number so the ferry can mirror by (segment, offset)
-    and dedupe by id."""
+    """
 
     def __init__(self, logdir: Path, generation: str):
         self.dir = logdir
@@ -203,8 +172,7 @@ class Registry:
         """Count one execution take of a command. A command may be
         taken at most twice in a generation (its first run plus one
         re-queue after an agent death); a command whose own
-        execution kills the agent is quarantined at the third take
-        instead of looping every re-arm."""
+        """
         with self.lock:
             self.attempts[cid] = int(self.attempts.get(cid, 0)) + 1
             n = self.attempts[cid]
@@ -353,16 +321,10 @@ class Agent:
         # Caller attribution: the caller this bridge installation
         # acts for, stamped into the config at kit install from the
         # standing record; child entries and stop lines inherit it, so
-        # bridge-minted spend attributes like any lease record.
-        # Absent in pre-attribution configs.
         self.caller = cfg.get("caller")
         # Session shape gate: the shapes an agent-driven mint may
         # create, stamped into this config at kit install. A config
         # without the stamp (a bridge armed before the gate) derives
-        # the same set from the snapshot's own shapes, restating the
-        # core's classifier: gpu/tpu are their own classes, high_mem
-        # is high-RAM, the rest standard — and only high-RAM is
-        # agent-allowed.
         stamped = cfg.get("agent_allowed_shapes")
         if isinstance(stamped, list):
             self.mint_allowed = {str(n) for n in stamped}

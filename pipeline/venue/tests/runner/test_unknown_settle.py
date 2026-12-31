@@ -1,15 +1,6 @@
 """Stall-cure step 4: the run record's progress counter
 and freshness stamps (records.py), and the UNKNOWN
 decision rule (unknown_settle.py).
-
-All fixtures are fabricated records for fictional jobs —
-no live record is ever an input. The record store is a
-tmp dir behind a stub foundation, in the suites' standing
-form; the UNKNOWN battery drives settle_unknown over
-hand-built records at hand-set epochs: first sight spares
-one window, advancing evidence clears, the first deadline
-extends once with a stamped new deadline, and the second
-deadline dead-letters — no record waits a third window.
 """
 
 import importlib.util

@@ -141,7 +141,6 @@ def test_each_death_leg_corrobates_and_names_itself():
 def test_life_and_silence_are_never_death_evidence():
     # A leg reading life corroborates nothing; a leg
     # unread (None) is silence, not a reading; a face
-    # never taken is not a dict at all.
     assert vc.death_evidence(ALIVE) is None
     assert vc.death_evidence({"root_pid_alive": None}) is None
     assert vc.death_evidence({}) is None
@@ -195,7 +194,6 @@ def test_the_requirement_binds_the_pidless_form_too():
 def test_suspension_is_named_before_corroboration():
     # A suspended run with no face at all reports
     # reap-suspended, never reap-uncorroborated: the
-    # standing hold is the named reason while it stands.
     decisions, suspended, uncorroborated = _decide(
         "run-d",
         None,
@@ -210,13 +208,6 @@ def test_suspension_is_named_before_corroboration():
 
 # The nine actuator reaps plus the suspension's
 # specimen (run id, reaped.at as stamped in the run's
-# record / the suspension plan).
-# Every record's verdict face is the same: verdict
-# "wedged", cpu_delta_s 0.0, timeout_s 43200, the
-# actuator's exit code 143 — a standing tree killed by
-# the reap itself. The fresh face on the recorded
-# evidence reads the tree alive (see the module
-# docstring for the two independent alive reads).
 FALSE_REAPS = [
     "run-20261101-0001T221004Z",
     "run-20261101-0001T221015Z",
@@ -232,8 +223,6 @@ FALSE_REAPS = [
 
 # The wedged reaps over genuinely dead trees:
 # each settled by the tree's own exit stamp (0, 0, 0, 1)
-# over a verified-gone table — the fresh face their
-# settlements record reads the root pid dead.
 GENUINELY_DEAD = [
     "run-20261101-0001T021839Z",
     "run-20261101-0001T000109Z",

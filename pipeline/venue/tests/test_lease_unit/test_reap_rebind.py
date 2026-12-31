@@ -1,14 +1,6 @@
 """Lease unit tests: the reaper self-healing leg
 (sync/lease/lifecycle/reap_rebind.py) — the rebind on a
 session's first sight, its self-verification probe, the
-evidence-keyed suspension re-read, and the disarm.
-
-The venue-touching acts ride the leg's seams (a stub
-verify / fire / wait / post), so no venue is touched;
-the probe classifies through the real cured seam
-(venue_actuate.reap_decisions over the recorded
-specimens' faces), as the wedged-corroboration suite
-drives it.
 """
 
 import json
@@ -39,7 +31,7 @@ def _seed_session(repo, session="sable-dune-23", caller="results-program"):
 def _seams(posted, plant_errors=()):
     """The venue acts as stubs: verify fails with each of
     plant_errors in turn, then stands; the re-plant fire
-    and wait succeed; posts are captured."""
+    """
     errors = list(plant_errors)
 
     def verify(session, run_id):
@@ -158,9 +150,6 @@ def test_disarmed_record_is_retried_by_ensure_rebound(repo):
     assert len(posted) == 1
     # The failure's cause cured — the plant now stands —
     # the next full pass retries the disarmed identity
-    # instead of reading its record as a completed rebind:
-    # the legs re-run and the fresh record replaces the
-    # standing one, naming the retry on its face.
     fresh = reap_rebind.ensure_rebound(repo, trigger="suite", seams=_seams(posted))
     assert len(fresh) == 1
     retry = fresh[0]
@@ -208,7 +197,6 @@ def test_disarmed_retry_failing_again_stands_disarmed(repo):
     assert len(posted) == 1
     # The cause not cured: the retry runs once in this
     # pass, fails on its own evidence, and posts its own
-    # defect — it does not loop inside the pass.
     fresh = reap_rebind.ensure_rebound(
         repo,
         trigger="suite",
@@ -281,12 +269,6 @@ reap_rebind.SPECIMENS_BY_PROGRAMME = {"results-program": _SPECIMENS}
 
 # The probe specimens are program data, provisioned per
 # checkout in the untracked config the module loads at
-# import — a bare tree carries none, and the probe tests
-# must not ride on an operator's provisioning standing in
-# the checkout under test. The suite seeds its own from
-# the tracked example the live config itself is seeded
-# from, in the same module-level form as the programme
-# specimens above.
 _EXAMPLE_SPECIMENS = json.loads(
     (
         Path(__file__).resolve().parents[2]

@@ -1,8 +1,7 @@
 """The Outbox (inode, byte_offset) cursor and the
 line-based parse_core_json: an external append parses
 only the appended bytes, a torn tail line is served
-once it completes — never early, never twice — and
-noisy core stdout still yields its JSON object."""
+"""
 
 import json
 import sys

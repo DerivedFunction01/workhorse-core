@@ -1,23 +1,8 @@
 #!/usr/bin/env python3
 """Run a shell script as a job — the payload is bash, not Python.
-
 The shell program arrives as a heredoc on stdin (or via --script FILE):
-
-    python3 shell_job.py --out DIR <<'EOF'
-    ... shell commands ...
-    EOF
-
-It is written verbatim to <out>/job.sh and executed with bash as a
-real process. This Python file is only the launcher/harness: it gives
-shell work the runner's heartbeat contract — <out>/heartbeat.log
-streams the script's output and ends with a line containing
-"complete"; <out>/checkpoint.json carries completed_units (0 while
-running, 1 at the end) plus the shell exit code. The launcher's own
-exit code is the shell script's exit code.
-
-Launch it detached (nohup, start_new_session) for long work, the same
-pattern as every other job snippet; run it in the foreground for
-short work. VM-side only in practice — it runs wherever it is started.
+python3 shell_job.py --out DIR <<'EOF'
+... shell commands ...
 """
 
 import argparse
@@ -34,9 +19,7 @@ def port_base_for(run_id: str) -> int:
     """A per-run port base in [20000, 40000), aligned to 10:
     deterministic in the run id, so two runs sharing a session
     hold disjoint port ranges with overwhelming probability
-    and a payload can key its servers on $SHELL_JOB_PORT_BASE
-    instead of a fixed per-mode port — the fixed-port half of
-    the twin-execution collision."""
+    """
     digest = hashlib.sha256(run_id.encode()).hexdigest()
     return 20000 + (int(digest[:8], 16) % 2000) * 10
 
@@ -64,16 +47,6 @@ def main() -> int:
             # Session-root resolution. The runner addresses
             # session files as /content/<name>; the session root
             # is /content on a real VM and the working dir under
-            # the fake CLI (the same dual-world seam as the cwd
-            # below — the discriminator is where this process
-            # runs, not whether a /content happens to exist on
-            # the local filesystem). Uploads land in the run's
-            # own directory, runs/<run_id>/ (runner Step 5): the
-            # run's copy of a same-named file wins over the
-            # shared root slot, whose contents are another
-            # launch's history. The run id is recovered from
-            # --out, per-run by construction. A genuinely
-            # missing file still refuses exactly as before.
             root = Path("/content") if Path.cwd() == Path("/content") else Path.cwd()
             rid = run_id_for(Path(args.out))
             alts = []
@@ -113,8 +86,6 @@ def main() -> int:
         # Same dual-world seam as the script path above, keyed the
         # same way: under the fake CLI the session root is the
         # working dir, not /content — a stray local /content
-        # directory must not lure the job into running there while
-        # its files live in the session root.
         cwd = Path.cwd()
 
     with open(out / "heartbeat.log", "a") as log:
@@ -125,8 +96,6 @@ def main() -> int:
         # Per-run session state (the twin-execution
         # cure): the payload keys its work dir and ports on
         # these instead of fixed per-mode names, so two runs
-        # sharing a session never share state. SHELL_JOB_WORK
-        # is the per-run scratch root (the out dir itself).
         env["SHELL_JOB_WORK"] = str(out)
         run_id = run_id_for(out)
         if run_id:
@@ -135,9 +104,6 @@ def main() -> int:
             # The run's upload directory (runner Step 5): a
             # payload reads its sibling uploads from here
             # instead of the shared /content/<name> slots,
-            # whose contents are another launch's history.
-            # Exported only when the directory exists — a job
-            # with no uploads has none.
             root = Path("/content") if Path.cwd() == Path("/content") else Path.cwd()
             uploads = root / "runs" / run_id
             if uploads.is_dir():
