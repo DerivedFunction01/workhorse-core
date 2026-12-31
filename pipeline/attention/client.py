@@ -4,14 +4,17 @@ CLI uses. Caller-attributed; refuses unconfigured or
 unattributed calls before any request is made."""
 
 import importlib.util
-import sys
 import json
 import os
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+
 _env_spec = importlib.util.spec_from_file_location(
-    "pipeline_attention_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings.py"))
+    "pipeline_attention_env",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings.py"),
+)
 env_home = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)

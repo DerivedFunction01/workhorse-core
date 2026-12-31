@@ -6,10 +6,11 @@ declarations are the record source for owner-waiting rows once the status-code t
 from __future__ import annotations
 
 import glob as glob_mod
-import sys
+import importlib.util as _env_importlib
 import json
 import os
 import re
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -17,9 +18,11 @@ from attention.infra import wb_client
 from attention.paths import WORKRECORD_GOALS
 from attention.services import programmes
 from attention.settings import Settings
-import importlib.util as _env_importlib
+
 _env_spec = _env_importlib.spec_from_file_location(
-    "pipeline_attention_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "settings.py"))
+    "pipeline_attention_env",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "settings.py"),
+)
 env = _env_importlib.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
