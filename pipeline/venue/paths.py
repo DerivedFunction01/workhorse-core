@@ -31,6 +31,7 @@ REAP_SPECIMENS = REPO / "config" / "reap-specimens.json"
 # have always resolved them).
 PLATFORM_ARGV = PACKAGE_DIR.parent / "platform" / "argv.py"
 NAMING = REPO_RESOLVED / "sync" / "naming.py"
+GIT_IDENTITY = REPO_RESOLVED / "sync" / "git_identity.py"
 LIVENESS_ENTRY = REPO_RESOLVED / "sync" / "liveness_entry.py"
 EXTEND_GUARD = REPO_RESOLVED / "sync" / "extend_guard.py"
 SEALED = REPO_RESOLVED / "sync" / "sealed.py"

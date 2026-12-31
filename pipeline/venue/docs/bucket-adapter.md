@@ -61,4 +61,4 @@ Size bound between wipes: 25 GB, enforced by `expire` at a 7-day retention bound
 
 The hard wipe is a weekly Muse cron (recurring agent work stands as Muse crons, never a scheduler job). It reads the records store first and refuses while any non-terminal bucket-declared run stands inside its declared wall-time plus grace, then empties the bucket through the `wipe` verb and stamps the act on its own run record.
 
-Cron job id: `venue-bucket-weekly-wipe` (weekly, Sundays ~04:10 America/New_York; created at this step's landing act, 2026-12-31).
+Cron job id: `venue-bucket-weekly-wipe` (weekly, Sundays ~04:10 Eastern; created at this step's landing act, 2026-12-31).
