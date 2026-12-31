@@ -1,20 +1,5 @@
-// Phone-form render harness for scripts/render-smoke.mjs —
-// same idea as render-harness.tsx, but the matchMedia stub
-// (./phone-stub, imported first) makes the kit's useIsPhone
-// seam report a phone viewport, so the shell's phone
-// presentation — the kit PhoneShell (contract 09) — and the
-// explorer/peek phone forms render. Asserts the PhoneShell
-// forms are present AND the desktop two-pane sidebar is
-// absent.
-//
-// The PhoneShell is index-first: at a root section it
-// renders its grouped-list index (the section's content
-// opens pushed, on tap — a state server rendering cannot
-// reach), so root-section phone forms are asserted by
-// rendering the section directly, as the desktop harness
-// does; pushed detail screens and the full-bleed sections
-// are asserted through the Shell itself. Not part of the
-// app bundle.
+// Phone-form render harness for scripts/render-smoke.mjs: same idea as render-harness.tsx, but the matchMedia stub (./phone-stub, imported first) makes the kit's useIsPhone seam report a phone viewport, so the shell's phone presentation, the kit PhoneShell (contract 09), and the explorer/peek phone forms render. Asserts the PhoneShell forms are present AND the desktop two-pane sidebar is absent.
+// The PhoneShell is index-first: at a root section it renders its grouped-list index (the section's content opens pushed, on tap: a state server rendering cannot reach), so root-section phone forms are asserted by rendering the section directly, as the desktop harness does; pushed detail screens and the full-bleed sections are asserted through the Shell itself. Not part of the app bundle.
 
 import "./phone-stub";
 import { renderToString } from "react-dom/server";

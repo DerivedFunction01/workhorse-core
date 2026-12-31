@@ -1,51 +1,8 @@
 #!/usr/bin/env node
 /**
- * check-truncation — the truncation / border-touch guard.
- *
- * Fails the build when app source reintroduces one of the
- * defect shapes the truncation sweep cured:
- *
- *   T1  Squeezable truncating control — a className that
- *       combines `truncate` + `min-w-0` on a pill
- *       (`rounded-full`) or a <button>, without shrink
- *       protection (`shrink-0` / `flex-none`). In a flex
- *       row the control shrinks below its label and the
- *       label ellipsizes even with free space beside it
- *       (the workbench PickChip defect).
- *   T2  Capped squeeze wrapper — a className with a
- *       percentage `max-w-[…%]` cap (< 100%) + `min-w-0`
- *       and no `truncate` of its own, wrapping a Chip /
- *       Badge component: the cap starves the chip, whose
- *       label then truncates inside it (the workbench
- *       Home project-row defect). A truncating value
- *       element (the Val form) is sanctioned and excluded
- *       by the no-`truncate` condition.
- *   T3  Fixed-height clip — a fixed height (`h-[…px]` /
- *       `h-<n>` class, or `height: <n>px` in CSS) combined
- *       with `overflow-hidden` / `overflow: hidden` on the
- *       same element or rule: text is clipped mid-word
- *       vertically behind the fixed height. Accessibility
- *       visually-hidden rules are allowlisted.
- *   T4  CSS squeeze — one CSS rule combining a percentage
- *       `max-width` (< 100%) with `text-overflow:
- *       ellipsis`: the stylesheet analogue of T2.
- *
- * The sanctioned two-line row form (truncated label +
- * badge, truncated sub + trailing chips) carries none of
- * these shapes: its truncating elements are plain text
- * spans, and its chips are never capped or squeezable.
- *
- * Classes this guard cannot express statically — a flex
- * row that fails to wrap so a control is squeezed by its
- * siblings, and glyph-to-border geometry — are covered
- * by the manual rendered sweep named in the sweep report
- * (390px + desktop renders, seed labels + the two stress
- * sentences, in-page overflow detector).
- *
- * Usage: node check-truncation.mjs [--selftest]
- * Scans ../src relative to this script (the app's src).
- * Exit 0 = clean; 1 = a defect shape found (or the
- * self-test failed).
+ * check-truncation: the truncation / border-touch guard. Fails the build when app source reintroduces one of the defect shapes the truncation sweep cured: T1 Squeezable truncating control, a className that combines `truncate` + `min-w-0` on a pill (`rounded-full`) or a <button>, without shrink protection (`shrink-0` / `flex-none`); in a flex row the control shrinks below its label and the label ellipsizes even with free space beside it (the workbench PickChip defect). T2 Capped squeeze wrapper, a className with a percentage `max-w-[…%]` cap (< 100%) + `min-w-0` and no `truncate` of its own, wrapping a Chip / Badge component: the cap starves the chip, whose label then truncates inside it (the workbench Home project-row defect); a truncating value element (the Val form) is sanctioned and excluded by the no-`truncate` condition.
+ * T3 Fixed-height clip, a fixed height (`h-[…px]` / `h-<n>` class, or `height: <n>px` in CSS) combined with `overflow-hidden` / `overflow: hidden` on the same element or rule: text is clipped mid-word vertically behind the fixed height; accessibility visually-hidden rules are allowlisted. T4 CSS squeeze, one CSS rule combining a percentage `max-width` (< 100%) with `text-overflow: ellipsis`: the stylesheet analogue of T2. The sanctioned two-line row form (truncated label + badge, truncated sub + trailing chips) carries none of these shapes: its truncating elements are plain text spans, and its chips are never capped or squeezable.
+ * Classes this guard cannot express statically (a flex row that fails to wrap so a control is squeezed by its siblings, and glyph-to-border geometry) are covered by the manual rendered sweep named in the sweep report (390px + desktop renders, seed labels + the two stress sentences, in-page overflow detector). Usage: node check-truncation.mjs [--selftest]; scans ../src relative to this script (the app's src). Exit 0 = clean; 1 = a defect shape found (or the self-test failed).
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -144,13 +101,9 @@ function scanSource(path, source) {
     return hits;
   }
   for (const entry of classNamesOf(source)) {
-    // A named exemption: a `check-truncation-allow:T<n>`
-    // comment on the element's line or the two lines above
-    // it suppresses that one rule for that one element.
-    // Exemptions are printed by the scan so they stay
-    // auditable in gate output; the sanctioned case is a
-    // fixed-height preview frame (a device viewport, not
-    // a text container).
+    // A named exemption: a `check-truncation-allow:T<n>` comment on the element's line or the two lines above
+    // it suppresses that one rule for that one element. Exemptions are printed by the scan so they stay auditable
+    // in gate output; the sanctioned case is a fixed-height preview frame (a device viewport, not a text container).
     const context = source.slice(Math.max(0, entry.index - 400), entry.index);
     const allowed = (rule) => context.includes(`check-truncation-allow:${rule}`);
     if (t1(entry) && !allowed("T1")) hits.push(`T1 squeezable truncating control at line ${entry.line}: "${entry.cls.slice(0, 90)}"`);
@@ -206,10 +159,8 @@ function selftest() {
   return failed ? 1 : 0;
 }
 
-// The declared surface, parsed by the unified argv
-// adapter (tools/argv.mjs): an unknown argument refuses
-// at exit 2 instead of being silently ignored, and
-// --help prints the generated help.
+// The declared surface, parsed by the unified argv adapter (tools/argv.mjs): an unknown argument
+// refuses at exit 2 instead of being silently ignored, and --help prints the generated help.
 const DECL = {
   name: "check-truncation",
   summary: "the truncation / border-touch guard",

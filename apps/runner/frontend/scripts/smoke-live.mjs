@@ -1,19 +1,5 @@
-// Headless exercise of the live adapter over served
-// panel portions — the recordless-entry pin. The fixture
-// is a records portion in the specimen's exact form
-// (panel state, specimen drive): three record-carrying
-// entries, two with runtime: null, plus one entry in the
-// backend's "no-lease" form — NO record key (a record
-// torn, mid-write, or deleted between the records
-// listing and the per-record load; the same session
-// appears both ways because the read caught its acquire
-// mid-flight). Before the cure, snapshot() threw
-// "TypeError: Cannot read properties of undefined
-// (reading 'deadline')" at leaseView and the frame
-// rendered nothing.
-//
-//   npx tsc src/venue/live-adapter.ts --module commonjs --target es2022 \
-//     --outDir dist-live --resolveJsonModule --skipLibCheck --esModuleInterop
+// Headless exercise of the live adapter over served panel portions, the recordless-entry pin. The fixture is a records portion in the specimen's exact form (panel state, specimen drive): three record-carrying entries, two with runtime: null, plus one entry in the backend's "no-lease" form, NO record key (a record torn, mid-write, or deleted between the records listing and the per-record load; the same session appears both ways because the read caught its acquire mid-flight). Before the cure, snapshot() threw "TypeError: Cannot read properties of undefined (reading 'deadline')" at leaseView and the frame rendered nothing.
+//   npx tsc src/venue/live-adapter.ts --module commonjs --target es2022 --outDir dist-live --resolveJsonModule --skipLibCheck --esModuleInterop
 //   printf '{"type":"commonjs"}' > dist-live/package.json
 //   node scripts/smoke-live.mjs
 
@@ -21,11 +7,9 @@ import { parseOnly, USAGE_EXIT } from "../../../../tools/argv.mjs";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
-// The unified argv guard (tools/argv.mjs): this tool
-// takes no arguments — any argument is a usage refusal
-// (exit 2) and --help prints the generated help, so an
-// invocation can never fall through to the full job on
-// a stray or mistyped flag.
+// The unified argv guard (tools/argv.mjs): this tool takes no arguments, so any argument is a usage refusal
+// (exit 2) and --help prints the generated help, and an invocation can never fall through to the full job
+// on a stray or mistyped flag.
 const _argvOutcome = parseOnly({ name: "smoke-live" }, process.argv.slice(2));
 if (!_argvOutcome.ok) {
   console.error(_argvOutcome.error);

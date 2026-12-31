@@ -13,14 +13,9 @@ import {
   Sub,
 } from "../components/ui";
 
-// Message compose + thread verbs (W10) — mounted under
-// the Inbox (the Inbox section itself is the row-fix
-// lane's file; composition happens in App.tsx). The
-// message store's own surface: threads with their state,
-// compose as draft-or-send-now, reply, edit your own
-// message bodies, and the send / done / archive verbs —
-// every control wired to the seam (POST /api/messages,
-// POST /api/messages/{id}/{verb} at the shell).
+// Message compose + thread verbs (W10): mounted under the Inbox (the Inbox section itself is the row-fix lane's file; composition happens in App.tsx). The
+// message store's own surface: threads with their state, compose as draft-or-send-now, reply, edit your own message bodies, and the send / done / archive verbs:
+// every control wired to the seam (POST /api/messages, POST /api/messages/{id}/{verb} at the shell).
 
 const STATE_LABEL: Record<MessageThread["state"], string> = {
   draft: "Draft",

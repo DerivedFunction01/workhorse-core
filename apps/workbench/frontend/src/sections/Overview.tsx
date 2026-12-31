@@ -16,15 +16,9 @@ import {
 } from "../components/ui";
 import { StatusChip, StatusPostFormRows } from "../components/StatusPost";
 
-// Frame 10 · Overview — project: active plan, section rows
-// with live counts, recent activity — plus the goal record
-// (contract 11) for projects that carry one: the contract
-// block as record fields, and the ping state (the record's
-// own armed scheduling entry + its latest status post). The
-// full record lives in the Goals section; this panel is the
-// project's at-a-glance form of the same record, and its
-// status form is the shared one (served labels as picker
-// chips — contract 06).
+// Frame 10 · Overview: project: active plan, section rows with live counts, recent activity, plus the goal record (contract 11) for projects that carry one: the contract block as record fields, and the ping state (the record's
+// own armed scheduling entry + its latest status post). The full record lives in the Goals section; this panel is the project's at-a-glance form of the same record, and its status form is the shared one (served labels as picker
+// chips: contract 06).
 
 function GoalRecordPanel({ slug }: { slug: string }) {
   useStoreVersion();

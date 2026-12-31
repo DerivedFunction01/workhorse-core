@@ -1,7 +1,5 @@
-// The served shapes: the surface's own records, in the
-// forms the state portions and the outbox carry them,
-// plus the fetch seam's type and the empty budget the
-// adapter serves before the budget portion lands. Split
+// The served shapes: the surface's own records, in the forms the state portions and the outbox carry them,
+// plus the fetch seam's type and the empty budget the adapter serves before the budget portion lands. Split
 // from live-adapter.ts along the served-shape seam.
 
 import type { ServedLeaseCard } from "../adapter/card";
@@ -42,20 +40,12 @@ export interface ServedLeaseRecord {
 
 export interface ServedRecordEntry {
   action: string;
-  /** Absent on the backend's "no-lease" verdict — an
-   *  entry whose record could not be loaded (torn,
-   *  mid-write, or deleted between the records listing
-   *  and the per-record load). The panel's own client
-   *  reads entry.record || {} for the same reason; the
-   *  projections here take record-carrying entries only
+  /** Absent on the backend's "no-lease" verdict: an entry whose record could not be loaded (torn, mid-write, or deleted between the records listing
+   *  and the per-record load). The panel's own client reads entry.record || {} for the same reason; the projections here take record-carrying entries only
    *  (recordEntries). */
   record?: ServedLeaseRecord;
-  /** The served lease card (the lease-card unification,
-   *  Step 1): present on a record-carrying entry whose
-   *  record carries a deadline — every record the core
-   *  writes. A deadline-less record (a form the core
-   *  itself never writes) serves cardless and does not
-   *  project as a lease (leaseEntries). */
+  /** The served lease card (the lease-card unification, Step 1): present on a record-carrying entry whose record carries a deadline, every record the core
+   *  writes. A deadline-less record (a form the core itself never writes) serves cardless and does not project as a lease (leaseEntries). */
   card?: ServedLeaseCard;
   sync_claim: { caller: string; expires_at?: string; until?: string } | null;
   keepalive_heartbeat_age_s: number | null;
@@ -122,11 +112,8 @@ export interface ServedOrphan {
   /** The venue the census row belongs to, when the census
    *  serves it; the census is the home venue's today. */
   venue?: string;
-  /** Null on a nameless census row (the backend keys
-   *  such a row by endpoint: session None, nameless
-   *  True, prior_session the recovered name or None —
-   *  the name is lost server-side, and the null is the
-   *  honest absence, not a broken string). */
+  /** Null on a nameless census row (the backend keys such a row by endpoint: session None, nameless True, prior_session the recovered name or None;
+   *  the name is lost server-side, and the null is the honest absence, not a broken string). */
   session: string | null;
   nameless?: boolean;
   prior_session?: string | null;
@@ -165,10 +152,8 @@ export interface OutboxEvent {
   detail: Record<string, unknown>;
 }
 
-/** One entry of the budget portion's per-venue set: a budgeted
- *  venue's account (budget figures + caps), or a budget-less
- *  venue kind's single entry, {venue, budget: null} — no account,
- *  no figures. */
+/** One entry of the budget portion's per-venue set: a budgeted venue's account (budget figures + caps), or a budget-less
+ *  venue kind's single entry, {venue, budget: null}: no account, no figures. */
 export interface ServedBudgetEntry {
   venue: string;
   account?: string;

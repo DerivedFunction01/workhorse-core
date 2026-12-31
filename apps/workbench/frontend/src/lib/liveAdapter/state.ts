@@ -132,9 +132,7 @@ export function buildLiveState(doc: WorkbenchFeeds): LiveState {
     ],
   }));
 
-  // Anchored annotations (W5): rows carrying an
-  // anchor_ref group into threads on their plan; the
-  // anchor status rides the served anchor_context when
+  // Anchored annotations (W5): rows carrying an anchor_ref group into threads on their plan; the anchor status rides the served anchor_context when
   // it names one, else derives from the plan text.
   const byRef = new Map<string, typeof doc.messages.messages>();
   for (const m of doc.messages.messages) {
@@ -214,16 +212,9 @@ export function buildLiveState(doc: WorkbenchFeeds): LiveState {
 function projectRepo(
   row: WorkbenchFeeds["projectsIndex"]["projects"][number],
 ): Repo {
-  // The index row IS the repo record now (SPEC §21):
-  // its code summary carries the census derivations.
-  // Code detail (files, peeks, datasets, history) is
-  // no longer in the document — it serves on demand
-  // through the Code routes, which this synchronous
-  // seam cannot ride — so the live projection carries
-  // the summary honestly: no files, no history, and
-  // null dirty counts stay the backend's honest
-  // absence (no dirty claim is fabricated from them;
-  // the sweep chip carries "Degraded").
+  // The index row IS the repo record now (SPEC §21): its code summary carries the census derivations. Code detail (files, peeks, datasets, history) is no longer in the document: it serves on demand
+  // through the Code routes, which this synchronous seam cannot ride: so the live projection carries the summary honestly: no files, no history, and null dirty counts stay the backend's honest
+  // absence (no dirty claim is fabricated from them; the sweep chip carries "Degraded").
   const summary = row.code;
   const dirty = summary?.dirty_counts ?? null;
   const modifiedCount = dirty

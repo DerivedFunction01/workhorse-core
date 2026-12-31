@@ -99,11 +99,8 @@ export function Pings({
               typeof ping.detail.acked_by === "string"
                 ? ping.detail.acked_by
                 : "—";
-            // The Recent group is a timeline surface: the
-            // kit's LogRow (Variant B) — the summary as the
-            // headline, Acked as the kind badge, the ack
-            // instant in the date/time slots, the actor on
-            // the meta line.
+            // The Recent group is a timeline surface: the kit's LogRow (Variant B): the summary as the headline, Acked as the kind badge, the ack
+            // instant in the date/time slots, the actor on the meta line.
             const at = ping.acked_at ?? ping.created;
             const entry: LogRowEntry = {
               dateToken: fmtDateToken(at),

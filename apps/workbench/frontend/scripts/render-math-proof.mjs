@@ -1,11 +1,5 @@
-// Rendered proof for the math adoption (the segment
-// feed): bundles scripts/render-math-harness.tsx with
-// esbuild — the render-smoke arrangement, plus the
-// KaTeX alias vite.config.ts pins and empty loaders for
-// the kit Math component's own CSS/font imports (a node
-// render has no stylesheet consumer) — and runs its
-// checks over both adapters' segment shapes.
-//
+// Rendered proof for the math adoption (the segment feed): bundles scripts/render-math-harness.tsx with esbuild, the render-smoke arrangement, plus the KaTeX alias vite.config.ts pins and empty loaders for
+// the kit Math component's own CSS/font imports (a node render has no stylesheet consumer), and runs its checks over both adapters' segment shapes.
 //   npm run proof:math   (exit 1 on any failure)
 
 import { execFileSync } from "node:child_process";

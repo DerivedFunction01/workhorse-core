@@ -6,12 +6,8 @@ import { useNav } from "../lib/nav";
 import { findInTree } from "./Explorer";
 import { Group, GroupLabel, Lab, Row, Val } from "../components/ui";
 
-// Frames 12–13 · File editor — the DocumentSurface: one
-// surface, mono body, save state in the header, file facts
-// below. Saves are guarded: sha compare-and-swap through the
-// adapter — a stale sha refuses, and the config gate
-// (Settings → Guarded file saves) answers first. Leaving with
-// unsaved edits raises the discard guard (frame 13), which
+// Frames 12–13 · File editor: the DocumentSurface: one surface, mono body, save state in the header, file facts below. Saves are guarded: sha compare-and-swap through the
+// adapter: a stale sha refuses, and the config gate (Settings → Guarded file saves) answers first. Leaving with unsaved edits raises the discard guard (frame 13), which
 // App renders.
 
 export function Editor({ repoSlug, path }: { repoSlug: string; path: string }) {
@@ -29,11 +25,8 @@ export function Editor({ repoSlug, path }: { repoSlug: string; path: string }) {
   const draftRef = useRef<string>("");
   const baseShaRef = useRef<string>("");
 
-  // Open the file: the draft starts at the served content,
-  // pinned to the served sha. A file whose peek the feeds
-  // document deferred carries no content yet — its open
-  // rides the adapter's on-demand file route, and the
-  // draft waits for the served content + sha.
+  // Open the file: the draft starts at the served content, pinned to the served sha. A file whose peek the feeds document deferred carries no content yet: its open
+  // rides the adapter's on-demand file route, and the draft waits for the served content + sha.
   useEffect(() => {
     if (file && draft === null) {
       if (file.content !== undefined) {

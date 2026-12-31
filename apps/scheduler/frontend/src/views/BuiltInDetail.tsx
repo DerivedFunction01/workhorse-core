@@ -1,17 +1,6 @@
-// Built-in detail — the read-only form for a built-in job
-// (approved mockup frame 6 + the owner's taxonomy
-// refinement; contract 09 amendment).
-//
-// Status, last run, latest outcome, and the 24 h counts —
-// every figure served by the detail view. NO Enabled
-// switch, NO Run now, NO Disable: built-ins are not
-// operator-run. The one operable part is the Config group,
-// rendered only when the entry carries knobs. Family
-// built-ins close with the Managed-by group (owning
-// service + the "Open in" row, which posts the shell-
-// bridge navigation intent); direct built-ins have no
-// family, so the group is absent — placement in the
-// Built-in group is the whole statement.
+// Built-in detail, the read-only form for a built-in job (approved mockup frame 6 + the owner's taxonomy refinement; contract 09 amendment).
+// Status, last run, latest outcome, and the 24 h counts: every figure served by the detail view. NO Enabled switch, NO Run now, NO Disable: built-ins are not operator-run. The one operable part is the Config group, rendered only when the entry carries knobs.
+// Family built-ins close with the Managed-by group (owning service + the "Open in" row, which posts the shell-bridge navigation intent); direct built-ins have no family, so the group is absent: placement in the Built-in group is the whole statement.
 
 import type { SchedulerApi } from "../api";
 import type { JobDetailView, OpenInTarget } from "../types";
@@ -42,12 +31,8 @@ export function BuiltInDetail({
     ? `Built-in · ${familyLabel} · ${detail.cadence_label}`
     : `Built-in · ${detail.cadence_label}`;
 
-  // The latest outcome in the served forms: a scripted
-  // built-in's last-run prose, else the served activity
-  // label (an agent built-in acts through pings). Detail's
-  // ping history serves event rows, not records, so there
-  // is no record summary to draw from (S8 dispositions,
-  // contract 09).
+  // The latest outcome in the served forms: a scripted built-in's last-run prose, else the served activity label (an agent built-in acts through pings). Detail's
+  // ping history serves event rows, not records, so there is no record summary to draw from (S8 dispositions, contract 09).
   const latestOutcome =
     detail.last_run?.detail ?? detail.last_activity?.label ?? "—";
 

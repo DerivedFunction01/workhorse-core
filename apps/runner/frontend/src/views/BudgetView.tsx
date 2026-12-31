@@ -13,12 +13,8 @@ import {
   StatusChip,
 } from "../components/ui";
 
-/** Frame 6 — Budget: every figure is folded by the adapter from
- *  the store's lease segments and live reservations. The caps
- *  editor (venue rework) writes through the adapter seam to the
- *  core's budget-caps path: each adapter carries its own
- *  budgets, and each account of an adapter is edited on its
- *  own — a cap is a non-negative number of compute units, or
+/** Frame 6, Budget: every figure is folded by the adapter from the store's lease segments and live reservations. The caps editor (venue rework) writes through the adapter seam to the
+ *  core's budget-caps path: each adapter carries its own budgets, and each account of an adapter is edited on its own: a cap is a non-negative number of compute units, or
  *  empty for no cap. */
 
 const CAP_FIELDS = [
@@ -143,13 +139,9 @@ export function BudgetView({ snap }: { snap: Snapshot }) {
           <GroupedList>
             {g.accounts.map((a) => (
               <Row key={`${a.venue}:${a.account}`}>
-                {/* Two-line stack form (the lease-row form): the
-                    account name + credential chip ride line 1 and
-                    the balance takes line 2 at full width. On one
-                    line the three competed — the name wrapped
-                    mid-word, the chip label ellipsized ("Not
-                    brought…") and the balance ellipsized ("Not
-                    dial…") at phone width. */}
+                {/* Two-line stack form (the lease-row form): the account name + credential chip ride line 1 and
+                    the balance takes line 2 at full width. On one line the three competed: the name wrapped
+                    mid-word, the chip label ellipsized ("Not brought…") and the balance ellipsized ("Not dial…") at phone width. */}
                 <div className="rn-stack">
                   <div className="rn-stack-top">
                     <span className="rn-lab rn-name">
@@ -221,10 +213,8 @@ export function BudgetView({ snap }: { snap: Snapshot }) {
               </label>
             ))}
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              {/* The button is paid for first: when the saved
-                  note appears beside it, the note wraps in the
-                  remaining width instead of squeezing the
-                  button's label into an ellipsis. */}
+              {/* The button is paid for first: when the saved note appears beside it, the note wraps in the
+                  remaining width instead of squeezing the button's label into an ellipsis. */}
               <span style={{ flex: "0 0 auto" }}>
                 <Button variant="primary" onClick={save} disabled={saving}>
                   {saving ? "Saving…" : "Save caps"}

@@ -1,47 +1,19 @@
-// The relay data seam (rebuild step 3): the same
-// VenueAdapter interface the mock and live adapters
-// implement, over the rebuilt platform's action channel —
-// the frame NEVER calls the space's action client
-// directly (the step-1 spike: a client constructed inside
-// an iframe does not settle its call); it posts an action
-// request to the shell, the shell executes it through its
-// single client, and the result rides back over the
-// workhorse:* postMessage relay (artifact/client/src/
-// relay.ts's callAppAction, injected here as
-// __RUNNER_RELAY__ by the frame's composition — the
-// seam's established injection pattern, the live form's
-// __RUNNER_LIVE__ beside it).
-//
-// The transport is a fetch-shaped binding under the live
-// adapter, not a second projection stack: every route the
-// live adapter polls or posts is one runnerApi action
-// (artifact/server/src/runner/actions.ts — payload
-// verbatim, the common envelope {status, payload,
-// error}), so the translation is route-for-route and the
-// projections, poll cadences, single-flight loads, and
-// last-good-at-read-time behaviour are the live adapter's
-// own, unchanged. A bridge failure arrives as a resolved
-// envelope with status 0 and reads exactly like the live
-// surface being down (portions fail alone, the snapshot
-// serves last-good); a relay failure (the shell not
-// answering) rejects and the load fails the same way.
+// The relay data seam (rebuild step 3): the same VenueAdapter interface the mock and live adapters implement, over the rebuilt platform's action channel; the frame NEVER calls the space's action client directly (the step-1 spike: a client constructed inside an iframe does not settle its call); it posts an action request to the shell, the shell executes it through its single client, and the result rides back over the workhorse:* postMessage relay (artifact/client/src/relay.ts's callAppAction, injected here as __RUNNER_RELAY__ by the frame's composition, the seam's established injection pattern, the live form's __RUNNER_LIVE__ beside it).
+// The transport is a fetch-shaped binding under the live adapter, not a second projection stack: every route the live adapter polls or posts is one runnerApi action (artifact/server/src/runner/actions.ts, payload verbatim, the common envelope {status, payload, error}), so the translation is route-for-route and the projections, poll cadences, single-flight loads, and last-good-at-read-time behaviour are the live adapter's own, unchanged.
+// A bridge failure arrives as a resolved envelope with status 0 and reads exactly like the live surface being down (portions fail alone, the snapshot serves last-good); a relay failure (the shell not answering) rejects and the load fails the same way.
 
 import { LiveVenueAdapter } from "./live-adapter";
 
-/** The bridge envelope every runnerApi action returns:
- *  the backend's HTTP status, its body verbatim as the
- *  payload, and the bridge's own error text (status 0 =
- *  unreachable, never a fabricated body). */
+/** The bridge envelope every runnerApi action returns: the backend's HTTP status, its body verbatim as the
+ *  payload, and the bridge's own error text (status 0 = unreachable, never a fabricated body). */
 export interface BridgeEnvelope {
   status?: number;
   payload?: unknown;
   error?: string | null;
 }
 
-/** The frame-side relay transport, callAppAction's own
- *  signature narrowed to this app: resolves with the
- *  action's envelope, rejects only when the relay itself
- *  fails (unknown app/action at the shell, the action
+/** The frame-side relay transport, callAppAction's own signature narrowed to this app: resolves with the
+ *  action's envelope, rejects only when the relay itself fails (unknown app/action at the shell, the action
  *  channel throwing, the relay timeout). */
 export type RelayCall = (
   app: "runner",
@@ -62,14 +34,9 @@ type RelayFetchResponse = {
   json: () => Promise<unknown>;
 };
 
-/** POST route → runnerApi action. The action names are
- *  the canonical VenueAdapter verb names (the lease-card
- *  unification) — the same names the adapter's methods
- *  carry, so no verb-name translation remains; the table
- *  is only the route-to-action binding. The sets are the
- *  panel's own contracts: the action takes the posted
- *  body as a record and the panel validates it, exactly
- *  as the live adapter posts it today. */
+/** POST route → runnerApi action. The action names are the canonical VenueAdapter verb names (the lease-card unification), the same names the adapter's methods
+ *  carry, so no verb-name translation remains; the table is only the route-to-action binding. The sets are the panel's own contracts: the action takes the posted
+ *  body as a record and the panel validates it, exactly as the live adapter posts it today. */
 const POST_ACTIONS: Record<string, string> = {
   "/api/lease/start": "acquire",
   "/api/lease/stop": "release",
@@ -101,13 +68,9 @@ function envelopeResponse(envelope: BridgeEnvelope): RelayFetchResponse {
   };
 }
 
-/** The live adapter's fetch seam, backed by the relay:
- *  a URL the live adapter composes (its base URL is
- *  empty in this form, so the URL is the panel route
- *  itself) becomes the route's runnerApi action call,
- *  and the action's envelope becomes the response. An
- *  unmapped route is a programming error in the adapter,
- *  thrown as one — never silently fetched. */
+/** The live adapter's fetch seam, backed by the relay: a URL the live adapter composes (its base URL is empty in this form, so the URL is the panel route
+ *  itself) becomes the route's runnerApi action call, and the action's envelope becomes the response. An unmapped route is a programming error in the adapter,
+ *  thrown as one, never silently fetched. */
 export function createRelayFetch(call: RelayCall) {
   return async (
     url: string,
@@ -141,10 +104,8 @@ export function createRelayFetch(call: RelayCall) {
     }
     const pending = call("runner", action, args);
     if (!signal) return envelopeResponse(await pending);
-    // The caller's own bound (the live adapter aborts a
-    // fetch that outlives it) releases this reader; the
-    // relay call itself settles or times out on the
-    // shell's side and its late answer is dropped.
+    // The caller's own bound (the live adapter aborts a fetch that outlives it) releases this reader; the
+    // relay call itself settles or times out on the shell's side and its late answer is dropped.
     const aborted = new Promise<never>((_resolve, reject) => {
       signal.addEventListener(
         "abort",
@@ -156,10 +117,8 @@ export function createRelayFetch(call: RelayCall) {
   };
 }
 
-/** The VenueAdapter for the published frame form: the
- *  live adapter's whole behaviour, with its HTTP fetch
- *  replaced by the shell relay. Constructed by the seam
- *  (src/venue/index.ts) when the frame's composition has
+/** The VenueAdapter for the published frame form: the live adapter's whole behaviour, with its HTTP fetch
+ *  replaced by the shell relay. Constructed by the seam (src/venue/index.ts) when the frame's composition has
  *  injected the relay transport. */
 export class RelayVenueAdapter extends LiveVenueAdapter {
   constructor(call: RelayCall) {

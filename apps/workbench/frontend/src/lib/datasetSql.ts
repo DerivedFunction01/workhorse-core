@@ -1,17 +1,6 @@
-// A small SQL engine over served dataset tables — the
-// mock adapter's half of the dataset console, and the live
-// adapter's snapshot fallback when the …/dataset/sql route
-// does not answer. It speaks the console's subset:
-//
-//   SELECT <col, … | *> FROM <table>
-//     [WHERE <col> <op> <'text' | number>]
-//     [ORDER BY <col> [ASC | DESC]]
-//     [LIMIT <n>]
-//
-// with op one of =, !=, <, >, <=, >=, ~ (contains). Anything
-// outside the subset is a refusal with the reason, never a
-// silent wrong answer — the same posture the backend
-// engine takes toward SQL it cannot run.
+// A small SQL engine over served dataset tables: the mock adapter's half of the dataset console, and the live adapter's snapshot fallback when the …/dataset/sql route
+// does not answer. It speaks the console's subset: SELECT <col, … | *> FROM <table> [WHERE <col> <op> <'text' | number>] [ORDER BY <col> [ASC | DESC]] [LIMIT <n>],
+// with op one of =, !=, <, >, <=, >=, ~ (contains). Anything outside the subset is a refusal with the reason, never a silent wrong answer: the same posture the backend engine takes toward SQL it cannot run.
 
 import type { DatasetTable } from "./types";
 

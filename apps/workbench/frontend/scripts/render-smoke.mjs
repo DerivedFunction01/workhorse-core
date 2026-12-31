@@ -1,11 +1,5 @@
-// Render smoke test — mounts every section server-side
-// against the mock adapter and verifies each renders its
-// storyboard marker content without throwing. Two bundles:
-// the desktop harness, and the phone harness (matchMedia
-// stubbed to <= 480px, so the shell's phone presentation and
-// the explorer/peek phone forms render — and the desktop
-// sidebar provably does not).
-//
+// Render smoke test: mounts every section server-side against the mock adapter and verifies each renders its storyboard marker content without throwing. Two bundles: the desktop harness, and the phone harness (matchMedia
+// stubbed to <= 480px, so the shell's phone presentation and the explorer/peek phone forms render, and the desktop sidebar provably does not).
 //   npm run smoke:render
 
 import { execFileSync } from "node:child_process";
@@ -36,9 +30,7 @@ function bundleResults(harnessRel, tag) {
     `--alias:react-dom=${join(appRoot, "node_modules/react-dom")}`,
     `--alias:@kit/components=${join(appRoot, "../../../kit/components")}`,
     `--alias:@kit/lib=${join(appRoot, "../../../kit/lib")}`,
-    // The kit Math component's KaTeX, pinned to this
-    // app's copy exactly as vite.config.ts pins it; its
-    // own CSS/font imports are emptied — a node render
+    // The kit Math component's KaTeX, pinned to this app's copy exactly as vite.config.ts pins it; its own CSS/font imports are emptied: a node render
     // has no stylesheet consumer (the math adoption).
     `--alias:katex=${join(appRoot, "node_modules/katex/dist/katex.mjs")}`,
     "--loader:.css=empty",

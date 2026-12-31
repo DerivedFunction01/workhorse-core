@@ -1,9 +1,5 @@
-// The math adoption proof harness: server-renders the
-// segment renderer twice — once from the MOCK adapter's
-// entrySegments (the demo's fixture segments), once from
-// the LIVE-shaped payload (contracts/fixtures/
-// entry-segments.json, the backend segmenter's own
-// output) — and checks the typeset-math markers in both.
+// The math adoption proof harness: server-renders the segment renderer twice, once from the MOCK adapter's entrySegments (the demo's fixture segments), once from
+// the LIVE-shaped payload (contracts/fixtures/entry-segments.json, the backend segmenter's own output), and checks the typeset-math markers in both.
 // Driven by scripts/render-math-proof.mjs.
 
 import { renderToString } from "react-dom/server";

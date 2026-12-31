@@ -37,10 +37,8 @@ export interface VenueAdapter {
    *  the caps in force after the write. */
   setBudgetCaps(input: { venue: string; account: string; caps: BudgetCaps }): Promise<BudgetCaps>;
   adoptOrphan(session: string, caller: string, shape?: string): Promise<LeaseView>;
-  /** The endpoint form of adoption, for a nameless census
-   *  row (an assignment that lost its name server-side):
-   *  a fresh name is minted and bound to the endpoint,
-   *  and the record restores under it. */
+  /** The endpoint form of adoption, for a nameless census row (an assignment that lost its name server-side):
+   *  a fresh name is minted and bound to the endpoint, and the record restores under it. */
   adoptNamelessOrphan(endpoint: string, caller: string, shape?: string): Promise<LeaseView>;
   /** The endpoint form of release, for a nameless census
    *  row: the endpoint is the unassign key. */

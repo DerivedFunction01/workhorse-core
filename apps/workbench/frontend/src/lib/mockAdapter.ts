@@ -1,19 +1,6 @@
-// The stateful mock adapter — the demo-mode store behind the
-// seam. Seeded with contract-shaped data (seed.ts); every
-// mutation lands in the store and re-derives the feeds, so
-// counts, lanes, armed rows, and rollups move as you act.
-//
-// Arming semantics are contract 03's, executed here exactly
-// as the harness writer executes them: the doing transition
-// arms both projections in the same call; a stop status
-// (done|blocked), a disarm, or an archive retires both; a
-// projection outcome never fails the todo write.
-//
-// Layout: the class below is the seam's surface. The
-// method groups live in the mockAdapter/ modules as plain
-// functions over the shared context (mockAdapter/
-// host.ts), mirroring the live adapter's split, and the
-// class delegates to them.
+// The stateful mock adapter: the demo-mode store behind the seam. Seeded with contract-shaped data (seed.ts); every mutation lands in the store and re-derives the feeds, so counts, lanes, armed rows, and rollups move as you act.
+// Arming semantics are contract 03's, executed here exactly as the harness writer executes them: the doing transition arms both projections in the same call; a stop status (done|blocked), a disarm, or an archive retires both; a projection outcome never fails the todo write.
+// Layout: the class below is the seam's surface. The method groups live in the mockAdapter/ modules as plain functions over the shared context (mockAdapter/host.ts), mirroring the live adapter's split, and the class delegates to them.
 
 import { buildSeed, STATUS_VOCABULARY, type SeedDb } from "./seed";
 import type {

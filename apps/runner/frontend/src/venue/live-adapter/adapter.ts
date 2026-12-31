@@ -1,29 +1,6 @@
-// The live data seam: the same VenueAdapter interface the
-// mock implements, over the venue surface's own HTTP API —
-// the routes the original panel's client polls and posts
-// (pipeline/venue/ui/server.py): the state portions
-// (/api/state/{records,specs,budget,grant,orphans,listeners}),
-// the outbox (/api/outbox), and the lease/grant/budget verbs
-// (/api/lease/*, /api/grant*, /api/ungrant,
-// /api/access/release, /api/config/budget,
-// /api/server/restart). Projections mirror the mock's forms
-// field for field, composed from the served shapes; where
-// the surface serves no equivalent (exec, spend by caller,
-// run durations), the adapter says so honestly rather than
-// inventing data (see the report notes on each).
-//
-// Selection: src/venue/index.ts constructs this adapter for
-// the integration (published) build; the standalone preview
-// keeps the mock. Base URL: same-origin — the surface that
-// serves the app also serves the API; the seam honours
-// only a same-origin relative base (venue/index.ts's
-// sanitizeBaseUrl), never a base another origin names.
-//
-// Split along its seams (served shapes / transport /
-// mapping); the class below keeps the transport and the
-// verbs, and delegates the projections to the
-// live-adapter/ modules. This module's public surface is
-// unchanged (see the live-adapter.ts barrel).
+// The live data seam: the same VenueAdapter interface the mock implements, over the venue surface's own HTTP API, the routes the original panel's client polls and posts (pipeline/venue/ui/server.py): the state portions (/api/state/{records,specs,budget,grant,orphans,listeners}), the outbox (/api/outbox), and the lease/grant/budget verbs (/api/lease/*, /api/grant*, /api/ungrant, /api/access/release, /api/config/budget, /api/server/restart). Projections mirror the mock's forms field for field, composed from the served shapes; where the surface serves no equivalent (exec, spend by caller, run durations), the adapter says so honestly rather than inventing data (see the report notes on each).
+// Selection: src/venue/index.ts constructs this adapter for the integration (published) build; the standalone preview keeps the mock. Base URL: same-origin; the surface that serves the app also serves the API; the seam honours only a same-origin relative base (venue/index.ts's sanitizeBaseUrl), never a base another origin names.
+// Split along its seams (served shapes / transport / mapping); the class below keeps the transport and the verbs, and delegates the projections to the live-adapter/ modules. This module's public surface is unchanged (see the live-adapter.ts barrel).
 
 import type {
   AcquireInput,
@@ -54,10 +31,8 @@ import {
 import type { LeaseEntry, LiveContext } from "./projections";
 import { accessLogViews, eventViews, resolvedOrphanViews } from "./events";
 
-/** One portion's fetch bound. The records portion's state
- *  build is the surface's slowest (tens of seconds under
- *  load); the bound exists so a wedged request fails and
- *  the next poll retries, never so a slow one is cut. */
+/** One portion's fetch bound. The records portion's state build is the surface's slowest (tens of seconds under
+ *  load); the bound exists so a wedged request fails and the next poll retries, never so a slow one is cut. */
 const FETCH_TIMEOUT_MS = 150000;
 
 export class LiveVenueAdapter implements VenueAdapter {
@@ -76,15 +51,9 @@ export class LiveVenueAdapter implements VenueAdapter {
   };
   private reachable = true;
   private simulatedDown = false;
-  /** Portions currently loading, by part — a refresh that
-   *  finds its portion already in flight shares that load
-   *  instead of firing a duplicate. The surface builds its
-   *  state per request; concurrent duplicates of the slow
-   *  records build queue behind each other and starve the
-   *  very snapshot they are fetching (measured live: three
-   *  overlapping records requests, none answered inside
-   *  150 s, while a single uncontended one answered in
-   *  ~50 s). One in flight per portion, always. */
+  /** Portions currently loading, by part: a refresh that finds its portion already in flight shares that load instead of firing a duplicate. The surface builds its
+   *  state per request; concurrent duplicates of the slow records build queue behind each other and starve the very snapshot they are fetching (measured live: three
+   *  overlapping records requests, none answered inside 150 s, while a single uncontended one answered in ~50 s). One in flight per portion, always. */
   private inflight = new Map<keyof Parts, Promise<boolean>>();
   private lastServedAt: string | null = null;
   private cachedSnapshot: Snapshot | null = null;
@@ -143,15 +112,9 @@ export class LiveVenueAdapter implements VenueAdapter {
     return new Date().toISOString();
   }
 
-  /** The first snapshot load (the integration entry awaits
-   *  it before mounting, so live mode never flashes the
-   *  empty snapshot). Awaits the FAST loop only — records,
-   *  orphans, outbox are what first paint needs; the slow
-   *  portions (specs, budget, grant, listeners) land from
-   *  the constructor's own refresh on their cadence rather
-   *  than gating the mount on the slowest portion. Resolves
-   *  even when the surface is down — the snapshot then reads
-   *  degraded and polling keeps retrying. */
+  /** The first snapshot load (the integration entry awaits it before mounting, so live mode never flashes the empty snapshot). Awaits the FAST loop only: records,
+   *  orphans, outbox are what first paint needs; the slow portions (specs, budget, grant, listeners) land from the constructor's own refresh on their cadence rather
+   *  than gating the mount on the slowest portion. Resolves even when the surface is down: the snapshot then reads degraded and polling keeps retrying. */
   async ready(): Promise<void> {
     await this.refreshFast();
   }
@@ -172,10 +135,8 @@ export class LiveVenueAdapter implements VenueAdapter {
     }
   }
 
-  /** POST in the panel's own two forms: a 409 carries the
-   *  core's verdict in the body and returns it (apiResult);
-   *  any other failure throws with the server's error text
-   *  (api). */
+  /** POST in the panel's own two forms: a 409 carries the core's verdict in the body and returns it (apiResult);
+   *  any other failure throws with the server's error text (api). */
   private async post(path: string, bodyObj: unknown): Promise<Record<string, unknown>> {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
@@ -338,12 +299,8 @@ export class LiveVenueAdapter implements VenueAdapter {
     return this.leaseView(entry);
   }
 
-  /** Acquire (POST /api/lease/start): a creation on this
-   *  surface — the server stamps its own caller (the panel,
-   *  the creation authority), so the app's caller choice is
-   *  advisory here exactly as it is on the panel. A core
-   *  refusal rides the result's action; it throws in the
-   *  core's own vocabulary. */
+  /** Acquire (POST /api/lease/start): a creation on this surface; the server stamps its own caller (the panel, the creation authority), so the app's caller choice is
+   *  advisory here exactly as it is on the panel. A core refusal rides the result's action; it throws in the core's own vocabulary. */
   async acquire(input: AcquireInput): Promise<LeaseView> {
     this.assertReachable();
     const result = await this.post("/api/lease/start", {
@@ -543,10 +500,8 @@ export class LiveVenueAdapter implements VenueAdapter {
     return account ? account.caps : input.caps;
   }
 
-  /** Adopt (POST /api/lease/adopt): the server stamps its
-   *  own caller, as with start. A core refusal is a 409
-   *  whose verdict action names it — the messages below are
-   *  the core's refusal sentences, as the mock serves them. */
+  /** Adopt (POST /api/lease/adopt): the server stamps its own caller, as with start. A core refusal is a 409
+   *  whose verdict action names it; the messages below are the core's refusal sentences, as the mock serves them. */
   async adoptOrphan(
     session: string,
     caller: string,
@@ -587,14 +542,9 @@ export class LiveVenueAdapter implements VenueAdapter {
     );
   }
 
-  /** Adopt a nameless census row (POST /api/lease/adopt
-   *  with the endpoint form): the assignment lost its
-   *  name server-side, so the core mints a fresh name,
-   *  binds it to the endpoint, and restores the record
-   *  under it from the endpoint's own evidence. The
-   *  verdict vocabulary mirrors the named path's, plus
-   *  this flow's own (adopt-nameless-named,
-   *  adopt-bind-failed, adopt-unknown). */
+  /** Adopt a nameless census row (POST /api/lease/adopt with the endpoint form): the assignment lost its name server-side, so the core mints a fresh name,
+   *  binds it to the endpoint, and restores the record under it from the endpoint's own evidence. The verdict vocabulary mirrors the named path's, plus
+   *  this flow's own (adopt-nameless-named, adopt-bind-failed, adopt-unknown). */
   async adoptNamelessOrphan(
     endpoint: string,
     caller: string,
@@ -658,10 +608,8 @@ export class LiveVenueAdapter implements VenueAdapter {
   }
 
   async releaseNamelessOrphan(endpoint: string): Promise<void> {
-    // The endpoint form of the access release, for a
-    // nameless census row: the endpoint IS the unassign
-    // key, so the release rides it directly (the core's
-    // release_endpoint, beside release_session).
+    // The endpoint form of the access release, for a nameless census row: the endpoint IS the unassign
+    // key, so the release rides it directly (the core's release_endpoint, beside release_session).
     this.assertReachable();
     const result = await this.post("/api/access/release", { endpoint });
     const action = str(result.action);
@@ -684,10 +632,8 @@ export class LiveVenueAdapter implements VenueAdapter {
     );
   }
 
-  /** Exec has no route on the lease surface: runs start
-   *  through the venue's runner channel and this surface
-   *  serves their records. The refusal is the honest one —
-   *  the view surfaces it as the error it is. */
+  /** Exec has no route on the lease surface: runs start through the venue's runner channel and this surface
+   *  serves their records. The refusal is the honest one: the view surfaces it as the error it is. */
   async exec(session: string, job: string, caller: string): Promise<RunView> {
     void session;
     void job;

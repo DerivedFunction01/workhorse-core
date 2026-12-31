@@ -5,12 +5,8 @@ import { useNav } from "../lib/nav";
 import type { BoardCard } from "../lib/seam";
 import { LargeTitle, ReviewBadge, RuledChip, Subtitle } from "../components/ui";
 
-// Frame 6 · Board — the unified collection in four lanes.
-// Cards are live store items: dragging a todo card writes its
-// status through the one mutation path (arming side effects
-// included), a plan card moves the plan's state, and a review
-// card dropped on Done records the approve verdict. Clicking
-// a card opens its own surface.
+// Frame 6 · Board: the unified collection in four lanes. Cards are live store items: dragging a todo card writes its status through the one mutation path (arming side effects
+// included), a plan card moves the plan's state, and a review card dropped on Done records the approve verdict. Clicking a card opens its own surface.
 
 const LANES: { key: BoardCard["lane"]; title: string; accent?: boolean }[] = [
   { key: "review", title: "Review queue", accent: true },

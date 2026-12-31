@@ -7,11 +7,8 @@ import type { LiveHost } from "./host";
 
 
 export async function setGoalPing(h: LiveHost, slug: string, armed: boolean): Promise<GoalRecord> {
-  // Server first (POST /api/goals/{slug}/ping): the
-  // store's writer owns the rule this adapter used to
-  // project locally — a closed goal's retired ping
-  // refuses re-arm there — and the response carries the
-  // record in its served form, which is adopted whole.
+  // Server first (POST /api/goals/{slug}/ping): the store's writer owns the rule this adapter used to project locally: a closed goal's retired ping
+  // refuses re-arm there, and the response carries the record in its served form, which is adopted whole.
   const res = await h.postJson<{ goal: GoalRecord }>(
     `/api/goals/${encodeURIComponent(slug)}/ping`,
     { armed },
@@ -23,12 +20,8 @@ export async function setGoalPing(h: LiveHost, slug: string, armed: boolean): Pr
 }
 
 export async function postGoalStatus(h: LiveHost, slug: string, post: Omit<StatusPost, "postedAt">): Promise<GoalRecord> {
-  // Server first (POST /api/goals/{slug}/status): the
-  // writer rules live at the store — contract 06's
-  // closed code set, the blocked post's basis citation,
-  // the verification stamp, posted_at, and the terminal
-  // post's ping retirement + owner-waiting clear all
-  // land there; the served record is adopted whole.
+  // Server first (POST /api/goals/{slug}/status): the writer rules live at the store: contract 06's closed code set, the blocked post's basis citation,
+  // the verification stamp, posted_at, and the terminal post's ping retirement + owner-waiting clear all land there; the served record is adopted whole.
   const res = await h.postJson<{ goal: GoalRecord }>(
     `/api/goals/${encodeURIComponent(slug)}/status`,
     { post },

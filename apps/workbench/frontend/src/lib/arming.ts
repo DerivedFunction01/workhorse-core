@@ -1,10 +1,5 @@
-// Arming — contract 03's projections, as pure functions.
-//
-// A todo's doing transition arms two projections (a scheduler
-// entry, an attention armed row); its terminal transition
-// retires both. Armed predicate: a cadence in progress_check
-// (not the opt-out value), not at a stop status
-// (done|blocked), not in an archived bundle. A doing todo
+// Arming: contract 03's projections, as pure functions. A todo's doing transition arms two projections (a scheduler entry, an attention armed row); its terminal transition
+// retires both. Armed predicate: a cadence in progress_check (not the opt-out value), not at a stop status (done|blocked), not in an archived bundle. A doing todo
 // that declares no cadence arms at the 15-minute default.
 
 import type { ArmedRow, FileTodo, ProgressDerivation } from "./types";
@@ -72,12 +67,8 @@ export function progressEntryId(todo: FileTodo): string {
   return `wb-progress-${todo.project}-${todo.id.toLowerCase()}`;
 }
 
-/** Render the scheduler-entry projection in the target form.
- *  Amendment 3: the `migrated` field family does
- *  not exist in the target format — presence in the registry
- *  store through the writer path IS admission. The pinned
- *  fixture (fixtures/scheduler-entry-wb-progress.yaml) still
- *  carries the stamp; the target render drops it. */
+/** Render the scheduler-entry projection in the target form. Amendment 3: the `migrated` field family does not exist in the target format: presence in the registry
+ *  store through the writer path IS admission. The pinned fixture (fixtures/scheduler-entry-wb-progress.yaml) still carries the stamp; the target render drops it. */
 export function renderProgressEntry(todo: FileTodo): Record<string, unknown> {
   const cadence = todo.progressCheck ?? `${DEFAULT_CADENCE_MINUTES}m`;
   return {

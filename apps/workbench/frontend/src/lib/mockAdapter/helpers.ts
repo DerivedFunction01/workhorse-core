@@ -23,12 +23,8 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-/** The mock's stand-in for an entry's own page: a complete
- *  document authored in the entry's recorded mode, served
- *  through entryPage in the byte route's shape. The demo's
- *  specimens have no files on disk; in the live store this
- *  is the entry's own file, served byte-for-byte. The
- *  page's script runs in the stage's sandboxed frame, as
+/** The mock's stand-in for an entry's own page: a complete document authored in the entry's recorded mode, served through entryPage in the byte route's shape. The demo's
+ *  specimens have no files on disk; in the live store this is the entry's own file, served byte-for-byte. The page's script runs in the stage's sandboxed frame, as
  *  a served page's would. */
 export function standinEntryPage(e: Entry): string {
   const dark = e.mode === "Dark";

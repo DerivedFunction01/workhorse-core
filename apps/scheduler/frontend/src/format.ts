@@ -6,12 +6,8 @@ import type { JobFamily, OpenInTarget } from "./types";
 
 export const DISPLAY_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/** Parse a served instant. An absent or unparseable value is
- *  an honest absence (null), never an Invalid Date handed to
- *  Intl — Intl.DateTimeFormat.format() throws RangeError:
- *  Invalid time value on one. The live adapter's empty
- *  snapshot (the pre-live states) carries "" for its
- *  instants, so every formatter below must survive them. */
+/** Parse a served instant. An absent or unparseable value is an honest absence (null), never an Invalid Date handed to Intl: Intl.DateTimeFormat.format() throws RangeError:
+ *  Invalid time value on one. The live adapter's empty snapshot (the pre-live states) carries "" for its instants, so every formatter below must survive them. */
 function parseInstant(iso: string): Date | null {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? null : date;

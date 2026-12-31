@@ -1,8 +1,5 @@
-// Standalone preview entry — the whole scheduler app running
-// on the mock adapter, in a desk frame like the storyboard's.
-// This harness is NOT part of the app: at integration the parent
-// mounts <App api={liveAdapter}> inside the superapp shell and
-// this file stays behind as the stage's demo entry.
+// Standalone preview entry: the whole scheduler app running on the mock adapter, in a desk frame like the storyboard's. This harness is NOT part of the app: at integration the parent
+// mounts <App api={liveAdapter}> inside the superapp shell and this file stays behind as the stage's demo entry.
 
 import { useEffect, useState } from "react";
 import { ModeControl, type ModeValue } from "@workhorse/kit/components/controls/ModeControl";
@@ -13,10 +10,8 @@ import { mockApi } from "./mock/mock-adapter";
 export function Preview() {
   const [palette, setPalette] = useState("olive");
   const [mode, setMode] = useState<ModeValue>("system");
-  // The harness surfaces shell-bridge navigation intents
-  // (a family built-in's "Open in" row) as text — in the
-  // embedded form the same intent posts workhorse:open to
-  // the parent shell, which routes it.
+  // The harness surfaces shell-bridge navigation intents (a family built-in's "Open in" row) as text; in the
+  // embedded form the same intent posts workhorse:open to the parent shell, which routes it.
   const [intent, setIntent] = useState<string | null>(null);
   const [systemDark, setSystemDark] = useState(
     () =>
@@ -48,12 +43,8 @@ export function Preview() {
           control works against the mock store · the live adapter
           swaps in at S8 with no frontend rewrite.
         </p>
-        {/* Harness appearance controls: in the integrated build
-            the shell's unified Settings owns the appearance axes
-            and the app follows its root attributes; standalone,
-            the harness plays the host and drives the frame's
-            attributes from here. The app itself carries no
-            settings surface. */}
+        {/* Harness appearance controls: in the integrated build the shell's unified Settings owns the appearance axes and the app follows its root attributes; standalone,
+            the harness plays the host and drives the frame's attributes from here. The app itself carries no settings surface. */}
         <span className="ml-auto inline-flex items-center gap-3">
           <PaletteSelect
             value={palette}

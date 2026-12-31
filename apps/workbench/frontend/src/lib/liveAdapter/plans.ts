@@ -67,14 +67,8 @@ export function annotationsForPlan(h: LiveHost, bundle: string): AnnotationThrea
 export async function addAnnotation(h: LiveHost, bundle: string, quote: string, body: string): Promise<AnnotationThread> {
   const plan = h.s.planList.find((p) => p.bundle === bundle);
   if (!plan) throw new Error(`unknown plan ${bundle}`);
-  // The annotation is a message (POST /api/messages)
-  // anchored to the plan's served path with a §12
-  // selection payload — quote + line context is the
-  // anchor; the component is the plan document itself
-  // (plans/plan-reader), since the composer selects a
-  // quote, not a component, and no finer component is
-  // honestly claimable from it. Born sent, like a reply:
-  // the seam's single act is the finished annotation.
+  // The annotation is a message (POST /api/messages) anchored to the plan's served path with a §12 selection payload: quote + line context is the anchor; the component is the plan document itself
+  // (plans/plan-reader), since the composer selects a quote, not a component, and no finer component is honestly claimable from it. Born sent, like a reply: the seam's single act is the finished annotation.
   const write = h.s.planWrite.get(bundle);
   if (!write) {
     throw new Error(
@@ -127,11 +121,8 @@ export async function addAnnotation(h: LiveHost, bundle: string, quote: string, 
 export async function replyAnnotation(h: LiveHost, id: string, body: string): Promise<AnnotationThread> {
   const t = h.s.annotationList.find((x) => x.id === id);
   if (!t) throw new Error(`unknown annotation ${id}`);
-  // A reply is a create with parent_id (POST
-  // /api/messages, sent immediately per §7); replies
-  // carry no selection — the thread root holds the
-  // anchor. The thread id is `ann-<root message id>`,
-  // the loader's own form.
+  // A reply is a create with parent_id (POST /api/messages, sent immediately per §7); replies carry no selection: the thread root holds the
+  // anchor. The thread id is `ann-<root message id>`, the loader's own form.
   const res = await h.postJson<{
     message: { id: number; author: string; body: string; created_at: string };
   }>("/api/messages", {
@@ -151,21 +142,9 @@ export async function replyAnnotation(h: LiveHost, id: string, body: string): Pr
 }
 
 export function setAnnotationResolved(h: LiveHost, id: string, resolved: boolean): AnnotationThread {
-  // W-C5 disposition (ruled derived-only in live
-  // mode): a thread's resolved-ness is
-  // DERIVED at load from its messages' lifecycle
-  // states (every row done or archived), and the
-  // lifecycle offers no verb for it — done is the
-  // agent's explicit post-back (§7, acknowledged →
-  // done), sent rows cannot reach done without the
-  // pickup acknowledgement, and archiving a root
-  // files the thread away rather than resolving it.
-  // A local projection would be contradicted by the
-  // next reload, so the live method refuses honestly
-  // and the Plans UI renders the state read-only;
-  // the mock keeps the working toggle against the
-  // fake. (id/resolved are the seam's shape; the
-  // refusal does not depend on them.)
+  // W-C5 disposition (ruled derived-only in live mode): a thread's resolved-ness is DERIVED at load from its messages' lifecycle states (every row done or archived), and the lifecycle offers no verb for it: done is the
+  // agent's explicit post-back (§7, acknowledged → done), sent rows cannot reach done without the pickup acknowledgement, and archiving a root files the thread away rather than resolving it. A local projection would be contradicted by the
+  // next reload, so the live method refuses honestly and the Plans UI renders the state read-only; the mock keeps the working toggle against the fake. (id/resolved are the seam's shape; the refusal does not depend on them.)
   void id;
   void resolved;
   throw new Error(

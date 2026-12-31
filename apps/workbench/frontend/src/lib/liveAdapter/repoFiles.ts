@@ -25,12 +25,8 @@ export async function guardedSave(h: LiveHost, repoSlug: string, path: string, c
   if (file.editable !== "guarded") {
     return { ok: false, reason: file.editableNote ?? "This file is not editable in the viewer." };
   }
-  // The guarded save itself: the server's writer holds
-  // the compare-and-swap (base_sha256 against the file's
-  // real sha256 — the sha the peek served, never a
-  // locally computed one) and returns the saved sha256.
-  // In the frame form the saveRepoFile action carries
-  // the same write over the relay; the envelope adapts
+  // The guarded save itself: the server's writer holds the compare-and-swap (base_sha256 against the file's real sha256: the sha the peek served, never a
+  // locally computed one) and returns the saved sha256. In the frame form the saveRepoFile action carries the same write over the relay; the envelope adapts
   // to the same status/payload pair below.
   let status: number;
   let payload: {
@@ -93,20 +89,13 @@ export async function guardedSave(h: LiveHost, repoSlug: string, path: string, c
   return { ok: true, sha: file.sha ?? "", savedLabel: "Just now" };
 }
 
-/** Open one of the repo's files on demand: files whose
- *  peek the document deferred carry no content, so the
- *  open rides GET …/file (the repo peek route) and the
- *  served sha256 becomes the file's sha — the guarded
- *  save's CAS base. A file the document already serves
- *  content for answers from the snapshot. */
+/** Open one of the repo's files on demand: files whose peek the document deferred carry no content, so the open rides GET …/file (the repo peek route) and the
+ *  served sha256 becomes the file's sha: the guarded save's CAS base. A file the document already serves content for answers from the snapshot. */
 export async function repoFileContent(h: LiveHost, repoSlug: string, path: string): Promise<EntryFileResult> {
   const repo = h.repo(repoSlug);
   if (!repo) return { ok: false, reason: `No such file: ${path}` };
-  // The document no longer carries the file tree (SPEC
-  // §21: code detail serves on demand), so absence from
-  // the tree is not absence from the repo — the peek
-  // route itself answers for a missing file. The tree
-  // node, when one exists, is the content cache.
+  // The document no longer carries the file tree (SPEC §21: code detail serves on demand), so absence from the tree is not absence from the repo: the peek
+  // route itself answers for a missing file. The tree node, when one exists, is the content cache.
   const file = findFileInTree(repo.files, path);
   if (file && file.content !== undefined && file.sha) {
     return { ok: true, body: file.content, sha: file.sha };
@@ -169,9 +158,7 @@ export async function repoFileContent(h: LiveHost, repoSlug: string, path: strin
       reason: peek.editable_reason ?? "The server does not serve this file's content.",
     };
   }
-  // Cache the peek on the repo's tree — upserting the
-  // node when the document served no tree (SPEC §21):
-  // the tree is a cache the peeks populate, and the
+  // Cache the peek on the repo's tree, upserting the node when the document served no tree (SPEC §21): the tree is a cache the peeks populate, and the
   // guarded save's lookup + editable gate read it.
   let node = file;
   if (!node) {

@@ -1,32 +1,7 @@
 #!/usr/bin/env python3
-"""Generate the scheduler frontend's mock seed entries from the S1
-overlay capture + the S0 contract fixtures.
-
-Sources (read-only):
-  - docs/overlay/holding/scheduler/jobs/*.yaml   (24 held live entries)
-  - contracts/fixtures/scheduler-entry-bridge-wake.yaml
-  - contracts/fixtures/scheduler-entry-bridge-drain.yaml
-    (the tracked pair; together the fleet of record is 26 entries)
-
-Target form: contract 14's frozen field table. The migration field
-family (migrated, migrated_at, migration_note, proof_pending) is
-dropped per amendment 3: presence in the store is
-admission; the fields do not exist in the target format.
-
-The registry's YAML is a strict subset (nested maps by two-space
-indentation, scalar lists only, no anchors/flow/multiline), so this
-is a small purpose parser for exactly that subset — keys split on
-the first ": ", which is how plain scalars may carry ": " inside
-values (e.g. owner_reason in flap-watch.yaml defeats PyYAML).
-
-Output: src/mock/seed-entries.json (entries sorted by id).
-Also prints a contract-14 structural validation verdict per entry.
-
-Fixture entries carry generic names only: an optional untracked
-redaction map (docs/overlay/holding/scheduler/seed-redactions.json,
-kept with the holding registry) is applied to titles, owner_reason,
-and argv/path values after the entries are built; absent the map,
-generation is unchanged.
+"""Generate the scheduler frontend's mock seed entries from the S1 overlay capture + the S0 contract fixtures. Sources (read-only): docs/overlay/holding/scheduler/jobs/*.yaml (24 held live entries), contracts/fixtures/scheduler-entry-bridge-wake.yaml, contracts/fixtures/scheduler-entry-bridge-drain.yaml (the tracked pair; together the fleet of record is 26 entries). Target form: contract 14's frozen field table. The migration field family (migrated, migrated_at, migration_note, proof_pending) is dropped per amendment 3: presence in the store is admission; the fields do not exist in the target format.
+The registry's YAML is a strict subset (nested maps by two-space indentation, scalar lists only, no anchors/flow/multiline), so this is a small purpose parser for exactly that subset: keys split on the first ": ", which is how plain scalars may carry ": " inside values (e.g. owner_reason in flap-watch.yaml defeats PyYAML). Output: src/mock/seed-entries.json (entries sorted by id). Also prints a contract-14 structural validation verdict per entry.
+Fixture entries carry generic names only: an optional untracked redaction map (docs/overlay/holding/scheduler/seed-redactions.json, kept with the holding registry) is applied to titles, owner_reason, and argv/path values after the entries are built; absent the map, generation is unchanged.
 """
 import json
 import re
@@ -162,10 +137,8 @@ def validate(entry, stem):
 
 
 def apply_redactions(entries):
-    """Apply the untracked redaction map (exact-string pairs,
-    longest key first) to each entry's title, owner_reason, and
-    argv/path string values. No map file: entries pass through
-    unchanged."""
+    """Apply the untracked redaction map (exact-string pairs, longest key first) to each entry's title, owner_reason, and
+    argv/path string values. No map file: entries pass through unchanged."""
     if not REDACTIONS.exists():
         return entries
     mapping = json.loads(REDACTIONS.read_text())
@@ -216,11 +189,8 @@ def main():
 
 
 if __name__ == "__main__":
-    # The unified argv guard (pipeline/platform/argv.py):
-    # this tool takes no arguments — any argument is a
-    # usage refusal (exit 2) and --help prints the
-    # generated help; a stray flag never falls through
-    # to the regeneration.
+    # The unified argv guard (pipeline/platform/argv.py): this tool takes no arguments: any argument is a usage refusal (exit 2) and --help prints the
+    # generated help; a stray flag never falls through to the regeneration.
     import importlib.util
 
     _spec = importlib.util.spec_from_file_location(

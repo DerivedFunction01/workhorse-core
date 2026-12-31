@@ -10,11 +10,8 @@ import {
   Subtitle,
 } from "../components/ui";
 
-// Frame 7 · Inbox — the message store's surface: items
-// awaiting a first disposition carry Open / Dismiss; Open
-// navigates to the item's own surface and records the
-// disposition, Dismiss records it in place. Dispositioned
-// items collect below with their outcome on their face.
+// Frame 7 · Inbox: the message store's surface: items awaiting a first disposition carry Open / Dismiss; Open navigates to the item's own surface and records the
+// disposition, Dismiss records it in place. Dispositioned items collect below with their outcome on their face.
 
 const KIND_CHIP: Record<InboxMessage["kind"], { label: string; warn?: boolean }> = {
   mockup: { label: "Mockup" },
@@ -90,12 +87,8 @@ export function Inbox() {
       <Group>
         {awaiting.map((m, i) => (
           <Row key={m.id} last={i === awaiting.length - 1}>
-            {/* Two-line discipline (the kit Row form, owner's
-                row ruling): line 1 is the kind chip +
-                the truncating title; the actions ride line 2
-                beside the truncating sub, flex-none — neither
-                text line competes with the chips for width, so
-                the row can never balloon at phone width. */}
+            {/* Two-line discipline (the kit Row form, owner's row ruling): line 1 is the kind chip + the truncating title; the actions ride line 2 beside the truncating sub, flex-none: neither
+                text line competes with the chips for width, so the row can never balloon at phone width. */}
             <div className="min-w-0 flex-1">
               <div className="flex flex-nowrap items-center gap-3">
                 <KindChip kind={m.kind} />

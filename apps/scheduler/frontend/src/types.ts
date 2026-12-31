@@ -1,13 +1,5 @@
-// Served shapes for the scheduler app, frozen by contract 09
-// (the /api/v1 view set) over contract 14 (entry format),
-// contract 13 (engine semantics) and contract 07 (catalog axes).
-// The client derives nothing beyond presentation and arithmetic
-// over these served values (contract 06: labels are served,
-// never re-derived). Fields the storyboard requires but the
-// contracts do not freeze are marked GAP where they are
-// declared, each with its S8 disposition (contract 09's S8
-// section) — they were the reconciliation list, never silent
-// inventions.
+// Served shapes for the scheduler app, frozen by contract 09 (the /api/v1 view set) over contract 14 (entry format), contract 13 (engine semantics) and contract 07 (catalog axes). The client derives nothing beyond presentation and arithmetic
+// over these served values (contract 06: labels are served, never re-derived). Fields the storyboard requires but the contracts do not freeze are marked GAP where they are declared, each with its S8 disposition (contract 09's S8 section): they were the reconciliation list, never silent inventions.
 
 // ----------------------------------------------------------------
 // Contract 14 — the registry entry (target form; the migration
@@ -86,34 +78,19 @@ export type RunView = {
   error: string | null;
   stdout_tail: string | null;
   stderr_tail: string | null;
-  // GAP 1 (S8 disposition: DROPPED on the live surface) — the
-  // approved storyboard renders a run duration ("Ran · 1:47 PM ·
-  // 3.2 s") but contract 09's frozen run view carries no
-  // duration and the pipeline serves none: the live adapter
-  // serves null. The mock adapter still serves its plans'
-  // durations for the demo persona.
+  // GAP 1 (S8 disposition: DROPPED on the live surface): the approved storyboard renders a run duration ("Ran · 1:47 PM · 3.2 s") but contract 09's frozen run view carries no
+  // duration and the pipeline serves none: the live adapter serves null. The mock adapter still serves its plans' durations for the demo persona.
   duration_label: string | null;
-  // GAP 2 (S8 disposition: DROPPED on the live surface) — the
-  // storyboard's run-history rows carry a prose detail ("Wake
-  // fired · 1 ping posted"). No prose field is frozen on the
-  // run view and the pipeline serves none: the live adapter
-  // serves null and the rows render the served outcome label.
-  // The mock still serves its prose in demo mode.
+  // GAP 2 (S8 disposition: DROPPED on the live surface): the storyboard's run-history rows carry a prose detail ("Wake fired · 1 ping posted"). No prose field is frozen on the
+  // run view and the pipeline serves none: the live adapter serves null and the rows render the served outcome label. The mock still serves its prose in demo mode.
   detail: string | null;
 };
 
 export type ActivityState = "pending" | "overdue" | "served" | "served_acked";
 
-/** The app form of the activity view. Contract 09 freezes the
- *  four states; the remaining fields were unfrozen (gap G7).
- *  S8 disposition: the pipeline serves its own projection
- *  ({ts, due, state, label, tone, acked_at, collapsed}, state
- *  "acked"); the live adapter projects it into this form —
- *  state acked → served_acked, the label verbatim (labels are
- *  served, contract 06), since = the served ts, and ping_id
- *  joined from the served pending pings for the same job
- *  ("" when no pending ping exists — the field is carried for
- *  the mock's form; no view renders it). */
+/** The app form of the activity view. Contract 09 freezes the four states; the remaining fields were unfrozen (gap G7). S8 disposition: the pipeline serves its own projection
+ *  ({ts, due, state, label, tone, acked_at, collapsed}, state "acked"); the live adapter projects it into this form: state acked → served_acked, the label verbatim (labels are
+ *  served, contract 06), since = the served ts, and ping_id joined from the served pending pings for the same job ("" when no pending ping exists; the field is carried for the mock's form; no view renders it). */
 export type ActivityView = {
   /** One of contract 09's four named activity states. */
   state: ActivityState;
@@ -126,12 +103,8 @@ export type ActivityView = {
 // ----------------------------------------------------------------
 // Contract 09 — the job view and job detail.
 
-// The served classification (contract 09, amendment;
-// schema: contracts/schemas/job-view.schema.json).
-// Every job is the operator's own or a built-in; built-ins
-// are either family built-ins (they live under an app or
-// pipeline service — family + the "Open in" target are
-// served) or direct built-ins (the app's own machinery —
+// The served classification (contract 09, amendment; schema: contracts/schemas/job-view.schema.json). Every job is the operator's own or a built-in; built-ins
+// are either family built-ins (they live under an app or pipeline service: family + the "Open in" target are served) or direct built-ins (the app's own machinery:
 // both fields null; group placement is the whole statement).
 export type JobAudience = "operator" | "builtin";
 export type JobFamily =
@@ -142,10 +115,8 @@ export type JobFamily =
   | "dispatch";
 export type OpenInTarget = "runner" | "workbench" | "attention" | "dispatch";
 
-// Entry config (the same amendment): a knob-bearing entry's
-// config block, served on job detail with the store's
-// version stamp. The frontend renders this form as served —
-// it hardcodes no knob. config is null on knobless entries.
+// Entry config (the same amendment): a knob-bearing entry's config block, served on job detail with the store's
+// version stamp. The frontend renders this form as served: it hardcodes no knob. config is null on knobless entries.
 export type ConfigKnob = {
   key: string;
   label: string;
@@ -198,14 +169,9 @@ export type DueView = {
   collapsed: number;
 };
 
-/** One row of job detail's ping-history window — the server's
- *  own row form (contract 09: the window is the detail's last
- *  20 ping ledger events, each reduced to ts / kind / ping_id /
- *  ping_kind / server-computed detail). S8 conformed the app
- *  to this served row; the mock adapter projects the same rows
- *  from its ledger. (The richer record-based history the
- *  storyboard drew is not served by /api/v1 — named in the S8
- *  dispositions, contract 09.) */
+/** One row of job detail's ping-history window, the server's own row form (contract 09: the window is the detail's last 20 ping ledger events, each reduced to ts / kind / ping_id /
+ *  ping_kind / server-computed detail). S8 conformed the app to this served row; the mock adapter projects the same rows from its ledger. (The richer record-based history the
+ *  storyboard drew is not served by /api/v1, named in the S8 dispositions, contract 09.) */
 export type PingHistoryRow = {
   ts: string;
   kind: string;
@@ -228,10 +194,8 @@ export type JobDetailView = JobView & {
   lifetime: string;
   self_removal: string | null;
   catalog: CatalogBlock | null;
-  /** The entry's config block as served (null = the entry
-   *  takes no knobs; no config form renders). The pipeline
-   *  serves the blocks (contract 09 amendment, pipeline
-   *  serving) — version stamp included; a store whose
+  /** The entry's config block as served (null = the entry takes no knobs; no config form renders). The pipeline
+   *  serves the blocks (contract 09 amendment, pipeline serving), version stamp included; a store whose
    *  entries carry no blocks serves null honestly. */
   config: ConfigView | null;
   recent_runs: RunView[];
@@ -324,12 +288,8 @@ export type OverviewView = {
     pings_created: number;
   };
   expected_wakes_per_day: number;
-  /** The storage summary in the server's own served form
-   *  (contract 09 names "the storage summary" without freezing
-   *  its fields; the pinned server's block is the shape of
-   *  record — S8 conformed the app to it. The mock's earlier
-   *  state/disk figures were storyboard dressing no route
-   *  serves.) */
+  /** The storage summary in the server's own served form (contract 09 names "the storage summary" without freezing its fields; the pinned server's block is the shape of
+   *  record: S8 conformed the app to it. The mock's earlier state/disk figures were storyboard dressing no route serves.) */
   storage: {
     kind: string;
     events: number;
@@ -347,12 +307,8 @@ export type OverviewView = {
     default_timezone: string;
     outbox_ack_timeout_secs: number;
   };
-  // GAP 3 (S8 disposition: NOT FROZEN — dropped on the live
-  // surface) — the storyboard's Overview carries the flap
-  // NoticeRow; contract 09's overview field list names no
-  // notice and the pipeline serves none, so the live adapter
-  // serves null. The mock still computes its flap notice in
-  // demo mode.
+  // GAP 3 (S8 disposition: NOT FROZEN, dropped on the live surface): the storyboard's Overview carries the flap NoticeRow; contract 09's overview field list names no
+  // notice and the pipeline serves none, so the live adapter serves null. The mock still computes its flap notice in demo mode.
   notice: { tone: "warn" | "info"; title: string; text: string } | null;
 };
 

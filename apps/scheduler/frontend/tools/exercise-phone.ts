@@ -1,14 +1,5 @@
-// Phone phase — the SAME app through the kit's one responsive
-// seam (useIsPhone, <= 480px). The kit PhoneShell presentation
-// REPLACES the desktop shell, never flex-shrinks it (the Runner
-// shell's shipped defect): the phone opens on the app index and
-// a destination row pushes its section. Pixel screenshots are
-// the parent's Playwright integration gate; here the phone form
-// is rendered and driven for every view.
-//
-// Split from exercise-ui.tsx: this phase runs as
-// runPhonePhase() over the shared harness
-// (./exercise-harness) after the desktop frames.
+// Phone phase, the SAME app through the kit's one responsive seam (useIsPhone, <= 480px). The kit PhoneShell presentation REPLACES the desktop shell, never flex-shrinks it (the Runner shell's shipped defect): the phone opens on the app index and a destination row pushes its section. Pixel screenshots are the parent's Playwright integration gate; here the phone form is rendered and driven for every view.
+// Split from exercise-ui.tsx: this phase runs as runPhonePhase() over the shared harness (./exercise-harness) after the desktop frames.
 import type { JobView } from "../src/types";
 import {
   React,
@@ -111,17 +102,9 @@ export async function runPhonePhase(): Promise<void> {
     "phone: re-expanded group restores its rows",
     bodyText().includes("wb-progress-programme-b-t-01k8r0000000000000000000b2"),
   );
-  // chip-length construction (owner ruling): the row
-  // chip carries outcome + time only — a run's reason never rides
-  // it. Row structure (the owner's two-line ruling):
-  // the name line carries the name + chevron only — the chip
-  // never competes with the name for width — and the chip rides
-  // the details line with the cadence. Rendered
-  // detached from the real Row/jobChip composition with the
-  // worst cases: the longest real job name (the 50-char
-  // wb-progress id) paired first with the skip-reason run (the
-  // owner's screenshot: "Skipped · venue busy"), then with the
-  // longest chip the composition can still emit.
+  // chip-length construction (owner ruling): the row chip carries outcome + time only, a run's reason never rides it. Row structure (the owner's two-line ruling): the name line carries the name + chevron only, the chip
+  // never competes with the name for width, and the chip rides the details line with the cadence. Rendered detached from the real Row/jobChip composition with the worst cases: the longest real job name (the 50-char
+  // wb-progress id) paired first with the skip-reason run (the owner's screenshot: "Skipped · venue busy"), then with the longest chip the composition can still emit.
   {
     const nowIso = new Date().toISOString();
     const longJob = mockApi
@@ -194,10 +177,8 @@ export async function runPhonePhase(): Promise<void> {
           (s) => (s.textContent ?? "").trim() === "Skipped",
         ),
     );
-    // The two-line row structure: the row's content stack has
-    // exactly two lines — line 1 is the name element + the
-    // chevron svg and nothing else (no chip text), line 2 is
-    // the details text with the chip riding it.
+    // The two-line row structure: the row's content stack has exactly two lines: line 1 is the name element + the
+    // chevron svg and nothing else (no chip text), line 2 is the details text with the chip riding it.
     const assertTwoLine = (
       rowBtn: HTMLButtonElement | undefined,
       chipText: string,

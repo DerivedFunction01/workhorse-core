@@ -1,39 +1,6 @@
-// The workbench frame's client transport (REBUILD
-// STEP 3): the channel beneath the live adapter's API
-// seam in the rebuilt platform's frame form.
-//
-// In the frame, the app NEVER calls the space's action
-// channel directly — the step-1 spike proved a direct
-// action call from inside an iframe does not settle.
-// Every call rides the workhorse:* postMessage relay to
-// the shell, which owns the space's single action
-// client and executes the action there (the wire
-// contract as artifact/client/src/relay.ts states it):
-//
-//   frame → shell  { type: "workhorse:action-request",
-//                    id, app: "workbench", action, args? }
-//   shell → frame  { type: "workhorse:action-response",
-//                    id, result: { ok, value?, error? } }
-//
-// The action's own return value is the bridge envelope
-// {status, payload, error}: the backend's HTTP status
-// (0 = the bridge never got an answer), its payload
-// verbatim, and its error string when it sent one. A
-// bridge failure arrives as a RESOLVED envelope with
-// status 0; the relay's ok:false is reserved for the
-// call itself failing (unknown action, the action
-// channel throwing) and rejects the channel promise.
-//
-// The adapter's semantics do not change with the
-// channel (the W-C5 discipline): mutations land on the
-// server first and local state moves only on the
-// server's acceptance; a refusal surfaces the server's
-// error text. This module is only the channel plus the
-// route→action translation the adapter's path-shaped
-// call sites need; platform's step-3 integration may
-// rebind the channel to the artifact's own relay
-// client — the protocol and the envelope are the
-// contract, not this file.
+// The workbench frame's client transport (REBUILD STEP 3): the channel beneath the live adapter's API seam in the rebuilt platform's frame form. In the frame, the app NEVER calls the space's action channel directly: the step-1 spike proved a direct action call from inside an iframe does not settle. Every call rides the workhorse:* postMessage relay to the shell, which owns the space's single action client and executes the action there (the wire contract as artifact/client/src/relay.ts states it): frame → shell { type: "workhorse:action-request", id, app: "workbench", action, args? }; shell → frame { type: "workhorse:action-response", id, result: { ok, value?, error? } }.
+// The action's own return value is the bridge envelope {status, payload, error}: the backend's HTTP status (0 = the bridge never got an answer), its payload verbatim, and its error string when it sent one. A bridge failure arrives as a RESOLVED envelope with status 0; the relay's ok:false is reserved for the call itself failing (unknown action, the action channel throwing) and rejects the channel promise.
+// The adapter's semantics do not change with the channel (the W-C5 discipline): mutations land on the server first and local state moves only on the server's acceptance; a refusal surfaces the server's error text. This module is only the channel plus the route→action translation the adapter's path-shaped call sites need; platform's step-3 integration may rebind the channel to the artifact's own relay client: the protocol and the envelope are the contract, not this file.
 
 /** The bridge envelope every workbench action returns:
  *  the backend's HTTP status (0 = unreachable), its
@@ -44,11 +11,8 @@ export interface BridgeEnvelope {
   error: string | null;
 }
 
-/** One call to a workbench action over the relay. A
- *  resolved promise carries the action's envelope
- *  (including status-0 unreachable envelopes); a
- *  rejection means the relay itself failed (no shell
- *  answered, the action channel threw). */
+/** One call to a workbench action over the relay. A resolved promise carries the action's envelope (including status-0 unreachable envelopes); a
+ *  rejection means the relay itself failed (no shell answered, the action channel threw). */
 export type WbChannel = (
   action: string,
   args?: Record<string, unknown>,
@@ -119,16 +83,7 @@ export function relayChannel(
 }
 
 // ---------------------------------------------------------------------------
-// Route → action translation for the adapter's POST
-// paths (its one mutation path, postJson). The mapping
-// is the server set's own (artifact/server/src/
-// workbench/actions.ts): most verbs are {slug|id, body}
-// passthroughs of the route's body; the exceptions are
-// resolvePlanQuestions (its action extracts the body's
-// fields under camelCase names), the two file saves
-// (handled at their call sites, not through postJson),
-// updateMessageBody (the body string rides as `body`),
-// and updateReposRegistry ({id, patch} verbatim).
+// Route → action translation for the adapter's POST paths (its one mutation path, postJson). The mapping is the server set's own (artifact/server/src/workbench/actions.ts): most verbs are {slug|id, body} passthroughs of the route's body; the exceptions are resolvePlanQuestions (its action extracts the body's fields under camelCase names), the two file saves (handled at their call sites, not through postJson), updateMessageBody (the body string rides as `body`), and updateReposRegistry ({id, patch} verbatim).
 // ---------------------------------------------------------------------------
 
 const dec = (s: string): string => {

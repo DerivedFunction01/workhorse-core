@@ -13,12 +13,8 @@ import {
 import { Button } from "@workhorse/kit/components/controls/Button";
 import { LogRow, type LogRowEntry } from "@workhorse/kit/components/display/LogRow";
 
-/** The served AccessLogView is the kit LogRow's entry shape
- *  for the timeline study's scoped variant: its kind is
- *  present only where the record serves a chip, and absent
- *  kinds render no badge — in the row or anywhere else.
- *  This only drops the record-side fields the row doesn't
- *  take (id, at). */
+/** The served AccessLogView is the kit LogRow's entry shape for the timeline study's scoped variant: its kind is present only where the record serves a chip, and absent
+ *  kinds render no badge, in the row or anywhere else. This only drops the record-side fields the row doesn't take (id, at). */
 function toEntry(a: AccessLogView): LogRowEntry {
   return {
     dateToken: a.dateToken,
@@ -29,12 +25,8 @@ function toEntry(a: AccessLogView): LogRowEntry {
   };
 }
 
-/** The lease-row form: the name and the trailing cluster
- *  ride line 1 — the cluster is paid for first and never
- *  shrinks — and the sub takes line 2 at the full row
- *  width. RowText's form puts the cluster on the sub's own
- *  line; beside the session rows' Unattributed chip +
- *  Release button that starved the sub to ~117px and cut
+/** The lease-row form: the name and the trailing cluster ride line 1 (the cluster is paid for first and never shrinks), and the sub takes line 2 at the full row
+ *  width. RowText's form puts the cluster on the sub's own line; beside the session rows' Unattributed chip + Release button that starved the sub to ~117px and cut
  *  its since-time tail at phone width. */
 function StackRow({
   label,
@@ -56,15 +48,9 @@ function StackRow({
   );
 }
 
-/** Frame 7 — Access: registered callers, the live session
- *  census with its attribution, and the day's access log.
- *  Rows derive from the store, so a grant, extension, or
- *  release re-renders this view. An unattributed session —
- *  no lease record, no claim — carries the one-tap release
- *  the backend serves; an attributed session's lifecycle
- *  belongs to its lease record, so it renders without one.
- *  The access log renders through the kit's one LogRow
- *  (scoped variant), the same component Events consumes. */
+/** Frame 7, Access: registered callers, the live session census with its attribution, and the day's access log. Rows derive from the store, so a grant, extension, or
+ *  release re-renders this view. An unattributed session (no lease record, no claim) carries the one-tap release the backend serves; an attributed session's lifecycle
+ *  belongs to its lease record, so it renders without one. The access log renders through the kit's one LogRow (scoped variant), the same component Events consumes. */
 export function AccessView({ snap }: { snap: Snapshot }) {
   const [releaseFor, setReleaseFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -1,14 +1,6 @@
-// THE DATA SEAM.
-//
-// Every section renders what a WorkbenchAdapter serves and
-// mutates only through it. This build ships the stateful mock
-// adapter (mockAdapter.ts); at S8 the live adapter implements
-// this same interface over the pipeline's work-record feeds
-// (plan §8, stage D3) and the sections do not change.
-//
-// Feeds return served-ready shapes (review §3): derivations —
-// progress, classification, rollups, board lanes — are computed
-// behind the seam, never in a section.
+// THE DATA SEAM. Every section renders what a WorkbenchAdapter serves and mutates only through it. This build ships the stateful mock adapter (mockAdapter.ts); at S8 the live adapter implements
+// this same interface over the pipeline's work-record feeds (plan §8, stage D3) and the sections do not change. Feeds return served-ready shapes (review §3): derivations,
+// progress, classification, rollups, board lanes, are computed behind the seam, never in a section.
 
 import type {
   AnnotationThread,
@@ -59,20 +51,14 @@ export type SaveResult =
   | { ok: true; sha: string; savedLabel: string }
   | { ok: false; reason: string };
 
-/** An entry's own page, in the byte route's shape: the
- *  exact served document, or a refusal carrying its reason
- *  (held by reference, byte route down) — never a partial
+/** An entry's own page, in the byte route's shape: the exact served document, or a refusal carrying its reason (held by reference, byte route down): never a partial
  *  page and never a client-side reconstruction. */
 export type EntryPageResult =
   | { ok: true; body: string; contentType: string }
   | { ok: false; reason: string };
 
-/** An entry's document as served segments (the segment
- *  feed): blocks of text runs plus math nodes, segmented
- *  behind the seam — or a refusal carrying its reason
- *  (held by reference, main file a rendered page), in
- *  which case the caller falls back to the byte route's
- *  page. Never a partial document and never a client-side
+/** An entry's document as served segments (the segment feed): blocks of text runs plus math nodes, segmented behind the seam, or a refusal carrying its reason
+ *  (held by reference, main file a rendered page), in which case the caller falls back to the byte route's page. Never a partial document and never a client-side
  *  reconstruction. */
 export type EntrySegmentsResult =
   | { ok: true; mainFile: string; blocks: FeedSegmentBlock[] }
@@ -84,20 +70,15 @@ export type EntryFileResult =
   | { ok: true; body: string; sha: string }
   | { ok: false; reason: string };
 
-/** A dataset SQL console result (POST …/dataset/sql): the
- *  result table, or the engine's refusal. `source` names
- *  where the answer came from — the live engine, or the
+/** A dataset SQL console result (POST …/dataset/sql): the result table, or the engine's refusal. `source` names where the answer came from: the live engine, or the
  *  served snapshot when the route did not answer. */
 export type DatasetSqlResult =
   | { ok: true; table: DatasetTable; source: "engine" | "snapshot" }
   | { ok: false; reason: string };
 
 export interface WorkbenchAdapter {
-  /** Which side of the seam this is: the live adapter
-   *  over served data, or the stateful mock (the demo
-   *  persona). Surfaces whose live behaviour is
-   *  derived-only (annotation resolved-ness, W-C5)
-   *  render read-only when this is "live". */
+  /** Which side of the seam this is: the live adapter over served data, or the stateful mock (the demo persona). Surfaces whose live behaviour is
+   *  derived-only (annotation resolved-ness, W-C5) render read-only when this is "live". */
   readonly mode: "live" | "mock";
   // -- feeds -------------------------------------------------
   projects(): Project[];
@@ -135,32 +116,21 @@ export interface WorkbenchAdapter {
   counts(): { mockupsInTriage: number; boardDoing: number; inboxAwaiting: number; goalsActive: number };
 
   // -- served documents --------------------------------------
-  /** The entry's actual page for the drill-in stage: the
-   *  live adapter fetches the main file's exact bytes over
-   *  the /raw byte route; the mock serves a stand-in page
-   *  in the same shape. Async because the byte route is a
-   *  fetch — every other feed is a snapshot projection. */
+  /** The entry's actual page for the drill-in stage: the live adapter fetches the main file's exact bytes over the /raw byte route; the mock serves a stand-in page
+   *  in the same shape. Async because the byte route is a fetch: every other feed is a snapshot projection. */
   entryPage(id: string): Promise<EntryPageResult>;
-  /** The entry's document as served segments, for the
-   *  drill-in stage's native render: the live adapter
-   *  fetches the segment feed; the mock serves fixture
-   *  segments in the same shape. Async for the same
-   *  reason as entryPage — the feed is a fetch. */
+  /** The entry's document as served segments, for the drill-in stage's native render: the live adapter fetches the segment feed; the mock serves fixture
+   *  segments in the same shape. Async for the same reason as entryPage: the feed is a fetch. */
   entrySegments(id: string): Promise<EntrySegmentsResult>;
-  /** The Task Manager feed (the load monitor's snapshot,
-   *  served ready by GET /api/task-manager): the live
-   *  adapter fetches it; the mock serves a fake snapshot
-   *  in the same shape. Async for the same reason as
-   *  entryPage — the feed is a fetch. */
+  /** The Task Manager feed (the load monitor's snapshot, served ready by GET /api/task-manager): the live adapter fetches it; the mock serves a fake snapshot
+   *  in the same shape. Async for the same reason as entryPage: the feed is a fetch. */
   taskManager(): Promise<TaskManagerResult>;
 
   // -- mutations ---------------------------------------------
   /** Entry disposition (mockup drill-in): approve / needs
    *  changes / mark stale. Returns the updated entry. */
   setEntryReview(id: string, review: "approved" | "needs-changes" | "stale", note?: string): Promise<Entry>;
-  /** Todo write — the one mutation path. Status transitions
-   *  arm/retire the contract 03 projections in the same call;
-   *  a projection outcome rides the result, never a write
+  /** Todo write: the one mutation path. Status transitions arm/retire the contract 03 projections in the same call; a projection outcome rides the result, never a write
    *  error (contract 03). */
   writeTodo(id: string, patch: Partial<Pick<FileTodo, "title" | "status" | "progressCheck" | "notes">>): Promise<{ todo: FileTodo; armed: boolean }>;
   addTodo(project: string, bundle: string, title: string): Promise<FileTodo>;
@@ -189,9 +159,7 @@ export interface WorkbenchAdapter {
   setEntryState(id: string, json: string): Promise<Entry>;
   /** Peek one of the entry's files (the byte route's shape). */
   entryFileContent(id: string, path: string): Promise<EntryFileResult>;
-  /** Open one of the repo's files: the live adapter rides
-   *  the on-demand file route for files whose peek the
-   *  feeds document deferred; the mock answers from its
+  /** Open one of the repo's files: the live adapter rides the on-demand file route for files whose peek the feeds document deferred; the mock answers from its
    *  tree. The served sha is the guarded save's CAS base. */
   repoFileContent(repo: string, path: string): Promise<EntryFileResult>;
   /** Save one of the entry's files: sha compare-and-swap,
@@ -214,16 +182,9 @@ export interface WorkbenchAdapter {
    *  with parent_id — replies carry no selection; the
    *  root holds the anchor). */
   replyAnnotation(id: string, body: string): Promise<AnnotationThread>;
-  /** W-C5 disposition (ruled): DERIVED-ONLY
-   *  in live mode — a thread's resolved-ness is derived
-   *  from its messages' lifecycle states (done is the
-   *  agent's post-back, §7) and no server verb sets it,
-   *  so live surfaces render the state read-only and
-   *  the live method refuses honestly (throws the
-   *  derived-state reason); the mock keeps it
-   *  functional against the fake. An owner-resolve
-   *  lifecycle verb is a possible future contract
-   *  item, not built. */
+  /** W-C5 disposition (ruled): DERIVED-ONLY in live mode: a thread's resolved-ness is derived from its messages' lifecycle states (done is the agent's post-back, §7) and no server verb sets it,
+   *  so live surfaces render the state read-only and the live method refuses honestly (throws the derived-state reason); the mock keeps it functional against the fake. An owner-resolve
+   *  lifecycle verb is a possible future contract item, not built. */
   setAnnotationResolved(id: string, resolved: boolean): AnnotationThread;
 
   // -- message threads (W10) -------------------------------
@@ -284,22 +245,15 @@ export interface WorkbenchAdapter {
   /** "just now" / "3 min ago" against the last refresh. */
   freshnessLabel(): string;
 
-  /** Goal ping arm/disarm (POST /api/goals/{slug}/ping —
-   *  contract 11: the record arms its own scheduling
-   *  entry; the store's writer refuses to re-arm a closed
+  /** Goal ping arm/disarm (POST /api/goals/{slug}/ping, contract 11: the record arms its own scheduling entry; the store's writer refuses to re-arm a closed
    *  goal's retired ping). */
   setGoalPing(slug: string, armed: boolean): Promise<GoalRecord>;
   /** Record a status post against a goal's program
    *  (POST /api/goals/{slug}/status — contract 03
    *  status-post form, writer rules at the store). */
   postGoalStatus(slug: string, post: Omit<StatusPost, "postedAt">): Promise<GoalRecord>;
-  /** W-C5 disposition (ruled): LOCAL-ONLY —
-   *  no server home exists and none is commissioned:
-   *  the writable fields are client preferences (lane
-   *  width) and a local override of a config-served
-   *  default (guarded saves); the server's settings
-   *  surface is read-only by spec §3. The adapter keeps
-   *  them local and does not claim server persistence. */
+  /** W-C5 disposition (ruled): LOCAL-ONLY: no server home exists and none is commissioned: the writable fields are client preferences (lane width) and a local override of a config-served
+   *  default (guarded saves); the server's settings surface is read-only by spec §3. The adapter keeps them local and does not claim server persistence. */
   updateSettings(patch: Partial<AppSettings>): AppSettings;
 
   // -- change notification -----------------------------------

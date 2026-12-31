@@ -18,25 +18,9 @@ import { Select } from "@workhorse/kit/components/controls/Fields";
 import { EmptyState } from "@workhorse/kit/components/display/EmptyState";
 import { Sheet } from "@workhorse/kit/components/shell/Sheet";
 
-/** Frame 4 — Orphans: sessions with evidence but no live lease
- *  record. Adopt (under a registered caller) and Release work.
- *  E4 forms (as ruled): a past-deadline orphan's
- *  headline carries the served deadline time plus a
- *  past-deadline chip, and the Jobs control opens the orphan's
- *  in-flight jobs in the kit Sheet drawer.
- *  V6: the card carries the census's evidence lines — first
- *  seen / acquired / renewal kit, the evidenced shape or its
- *  class, the creator caller and first claim, the derived
- *  deadline with its source and stale flag, and the
- *  derivation's conflicts. A class-ambiguous orphan's adopt
- *  dialog carries the candidate picker (the pick posts as
- *  the adopt's shape); a handover-pending orphan's Adopt is
- *  disabled — its parent record takes it over by swap.
- *  A nameless row (an assignment that lost its name
- *  server-side; the census keys it by endpoint) renders
- *  its endpoint and prior name as evidence, and adopts
- *  and releases through the endpoint forms — adoption
- *  mints a fresh name, release unassigns by endpoint. */
+/** Frame 4, Orphans: sessions with evidence but no live lease record. Adopt (under a registered caller) and Release work. E4 forms (as ruled): a past-deadline orphan's headline carries the served deadline time plus a past-deadline chip, and the Jobs control opens the orphan's in-flight jobs in the kit Sheet drawer.
+ *  V6: the card carries the census's evidence lines: first seen / acquired / renewal kit, the evidenced shape or its class, the creator caller and first claim, the derived deadline with its source and stale flag, and the derivation's conflicts. A class-ambiguous orphan's adopt dialog carries the candidate picker (the pick posts as the adopt's shape); a handover-pending orphan's Adopt is disabled, its parent record takes it over by swap.
+ *  A nameless row (an assignment that lost its name server-side; the census keys it by endpoint) renders its endpoint and prior name as evidence, and adopts and releases through the endpoint forms: adoption mints a fresh name, release unassigns by endpoint. */
 /** A row's identity: its session name, or — on a
  *  nameless row, whose name is lost server-side — its
  *  endpoint, the key the census itself serves it under. */

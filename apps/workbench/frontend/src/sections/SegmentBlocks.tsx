@@ -1,12 +1,8 @@
 import { Math } from "@kit/components/shell/Math";
 import type { FeedSegmentBlock, FeedSegmentRun } from "../lib/feeds";
 
-// The served-segments renderer (the segment feed, math
-// adoption): blocks arrive display-ready from behind the
-// seam — text runs, code runs, and math nodes carrying
-// {source, display, valid} — and render as prose, with
-// each math node typeset by the kit's Math component.
-// Nothing is parsed here: segmentation and the validity
+// The served-segments renderer (the segment feed, math adoption): blocks arrive display-ready from behind the seam: text runs, code runs, and math nodes carrying
+// {source, display, valid}, and render as prose, with each math node typeset by the kit's Math component. Nothing is parsed here: segmentation and the validity
 // state are the backend's work, served.
 
 function Runs({ runs }: { runs: FeedSegmentRun[] }) {

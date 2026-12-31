@@ -16,12 +16,8 @@ import {
 } from "../components/ui";
 import { Input } from "@workhorse/kit/components/controls/Fields";
 
-/** Frame 2 — Lease detail, with working Extend / Shorten /
- *  Release and a Run-a-job group that exercises the adapter's
- *  exec verb. Extend and Shorten are the panel's pair: both
- *  take the shared duration set (or a custom value), Shorten
- *  also takes an absolute end time, and the last input
- *  touched wins between the two. */
+/** Frame 2, Lease detail, with working Extend / Shorten / Release and a Run-a-job group that exercises the adapter's exec verb. Extend and Shorten are the panel's pair: both
+ *  take the shared duration set (or a custom value), Shorten also takes an absolute end time, and the last input touched wins between the two. */
 export function LeaseDetailView({
   snap,
   session,
@@ -237,10 +233,8 @@ export function LeaseDetailView({
         <ActionRow label={`Run job on this lease · ${lease.venueLabel}`} onClick={exec} />
       </GroupedList>
       <GroupLabel>Actions</GroupLabel>
-      {/* Capability disabling (Step 4): the served
-          capability set alone decides enablement — a
-          not-applicable verb's rows render disabled
-          with the served reason on the control, never
+      {/* Capability disabling (Step 4): the served capability set alone decides enablement: a
+          not-applicable verb's rows render disabled with the served reason on the control, never
           removed; layout does not change with it. */}
       <GroupedList>
         <ActionRow

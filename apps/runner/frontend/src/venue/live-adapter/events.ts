@@ -46,10 +46,8 @@ export function fmtDayTime(ctx: LiveContext, iso: string): string {
   return `${sameDay ? "Today" : fmtDateToken(iso)} · ${fmtTimeLong(iso)}`;
 }
 
-/** The outbox kind's place in the app's event vocabulary:
- *  kind, tone, and the logs category (the panel's
- *  logCategory rule: grant-* are Grants, budget events are
- *  Budget, the rest are Leases). */
+/** The outbox kind's place in the app's event vocabulary: kind, tone, and the logs category (the panel's
+ *  logCategory rule: grant-* are Grants, budget events are Budget, the rest are Leases). */
 export function eventKindOf(ev: OutboxEvent): { kind: EventKind; tone: Tone } {
   const k = ev.kind;
   if (k === "run-terminal") {

@@ -1,9 +1,6 @@
-// The mock adapter: the stateful MockVenueAdapter — the
-// store, the mock clock, the subscription plumbing, and
-// the D1 verbs with their pinned semantics. The catalog
-// data, formatting, seed, and projections live in the
-// sibling modules (catalog / format / mock-seed /
-// mock-projections); this class delegates to them.
+// The mock adapter: the stateful MockVenueAdapter, the store, the mock clock, the subscription plumbing, and
+// the D1 verbs with their pinned semantics. The catalog data, formatting, seed, and projections live in the
+// sibling modules (catalog / format / mock-seed / mock-projections); this class delegates to them.
 
 import type {
   AccessEntry,
@@ -311,12 +308,8 @@ export class MockVenueAdapter implements VenueAdapter {
   }
 
   /**
-   * Extend (POST /api/lease/extend): the deadline moves
-   * later by the chosen hours — the core prices only the
-   * delta (the lease's rate × hours) before anything
-   * changes, and a refusal changes nothing. Refusals ride
-   * the note, as the panel's notice line carries them:
-   * standing-managed and refused-budget.
+   * Extend (POST /api/lease/extend): the deadline moves later by the chosen hours; the core prices only the delta (the lease's rate × hours) before anything
+   * changes, and a refusal changes nothing. Refusals ride the note, as the panel's notice line carries them: standing-managed and refused-budget.
    */
   async extend(session: string, hours: number): Promise<{ lease: LeaseView; note: string }> {
     this.assertReachable();
@@ -355,14 +348,9 @@ export class MockVenueAdapter implements VenueAdapter {
   }
 
   /**
-   * Shorten (POST /api/lease/shorten): extend's mirror —
-   * the deadline moves earlier to the chosen target (a
-   * pull-in by hours, or an absolute deadline), prices
-   * nothing, and stamps the record; while the stamp stands
-   * the extend guard defers, and a later operator extend
-   * clears it. Refusals ride the note: a target that has
-   * passed, one not earlier than the current deadline, and
-   * the standing-managed lease.
+   * Shorten (POST /api/lease/shorten): extend's mirror; the deadline moves earlier to the chosen target (a pull-in by hours, or an absolute deadline), prices
+   * nothing, and stamps the record; while the stamp stands the extend guard defers, and a later operator extend clears it. Refusals ride the note: a target that has
+   * passed, one not earlier than the current deadline, and the standing-managed lease.
    */
   async shorten(
     session: string,
@@ -426,12 +414,8 @@ export class MockVenueAdapter implements VenueAdapter {
   }
 
   /**
-   * Grant (POST /api/grant): record a two-tier grant for
-   * the chosen hours — its scope snapshots the sanctioned
-   * shapes (the standing shape plus the chosen burst
-   * shape) and the budget caps in force at grant time.
-   * The snapshot is the authorization the tap granted:
-   * later cap changes move future grants, never this one.
+   * Grant (POST /api/grant): record a two-tier grant for the chosen hours; its scope snapshots the sanctioned shapes (the standing shape plus the chosen burst
+   * shape) and the budget caps in force at grant time. The snapshot is the authorization the tap granted: later cap changes move future grants, never this one.
    */
   async startGrant(input: { hours: number; burst: string }): Promise<GrantView> {
     this.assertReachable();
@@ -461,11 +445,8 @@ export class MockVenueAdapter implements VenueAdapter {
   }
 
   /**
-   * Extend grant (POST /api/grant/extend): the grant's
-   * until moves later by the chosen hours. Only the
-   * standing lease's delta is priced — against the
-   * available budget here — and an absent or expired grant
-   * refuses (grant-inactive): a new window is a new grant.
+   * Extend grant (POST /api/grant/extend): the grant's until moves later by the chosen hours. Only the standing lease's delta is priced, against the
+   * available budget here, and an absent or expired grant refuses (grant-inactive): a new window is a new grant.
    */
   async extendGrant(hours: number): Promise<{ grant: GrantView | null; note: string }> {
     this.assertReachable();
@@ -492,10 +473,8 @@ export class MockVenueAdapter implements VenueAdapter {
   }
 
   /**
-   * Ungrant (POST /api/ungrant): revoke the grant. The
-   * envelope leases keep their attribution stamps — the
-   * envelope is history — but no new acquire prices
-   * against it.
+   * Ungrant (POST /api/ungrant): revoke the grant. The envelope leases keep their attribution stamps (the
+   * envelope is history) but no new acquire prices against it.
    */
   async ungrant(): Promise<void> {
     this.assertReachable();
@@ -506,11 +485,8 @@ export class MockVenueAdapter implements VenueAdapter {
   }
 
   /**
-   * Access release (POST /api/access/release): one-tap
-   * release of an unattributed session — the safety act
-   * for a session nobody owns. A record-backed session is
-   * refused here, exactly as the core refuses it: it
-   * releases per its lease, from the lease's own surface.
+   * Access release (POST /api/access/release): one-tap release of an unattributed session, the safety act for a session nobody owns. A record-backed session is
+   * refused here, exactly as the core refuses it: it releases per its lease, from the lease's own surface.
    */
   async releaseAccess(session: string): Promise<void> {
     this.assertReachable();
@@ -538,14 +514,9 @@ export class MockVenueAdapter implements VenueAdapter {
   }
 
   /**
-   * Adopt (POST /api/lease/adopt): the record is restored
-   * from evidence — the evidenced shape, or the operator's
-   * pick from the evidenced class's candidates — at the
-   * derived deadline. The core's refusals, in its own
-   * words: a handover child (its parent takes it over by
-   * swap), a derived deadline already past or absent, a
-   * class-ambiguous shape with no pick, a pick outside
-   * the catalog, and a pick contradicting the evidence.
+   * Adopt (POST /api/lease/adopt): the record is restored from evidence, the evidenced shape, or the operator's pick from the evidenced class's candidates, at the
+   * derived deadline. The core's refusals, in its own words: a handover child (its parent takes it over by swap), a derived deadline already past or absent, a
+   * class-ambiguous shape with no pick, a pick outside the catalog, and a pick contradicting the evidence.
    */
   async adoptOrphan(session: string, caller: string, shape?: string): Promise<LeaseView> {
     this.assertReachable();
@@ -639,20 +610,16 @@ export class MockVenueAdapter implements VenueAdapter {
     this.assertReachable();
     this.assertCaller(caller);
     void shape;
-    // The mock's census is name-keyed — every assignment
-    // it models carries a usable name, so a nameless row
-    // cannot arise in it and every endpoint is absent,
-    // which is the core's own verdict for an endpoint the
+    // The mock's census is name-keyed: every assignment it models carries a usable name, so a nameless row
+    // cannot arise in it and every endpoint is absent, which is the core's own verdict for an endpoint the
     // server does not hold.
     throw new AdapterError("adopt-absent", `${endpoint} is not an orphan assignment.`);
   }
 
   async releaseNamelessOrphan(endpoint: string): Promise<void> {
     this.assertReachable();
-    // The mock's census is name-keyed — see
-    // adoptNamelessOrphan: a nameless row cannot arise
-    // in it and every endpoint is absent, which is the
-    // core's own verdict for an endpoint the server
+    // The mock's census is name-keyed (see adoptNamelessOrphan): a nameless row cannot arise
+    // in it and every endpoint is absent, which is the core's own verdict for an endpoint the server
     // does not hold.
     throw new AdapterError("release-absent", `${endpoint} is not an orphan assignment.`);
   }

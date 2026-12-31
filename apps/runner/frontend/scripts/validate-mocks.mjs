@@ -1,20 +1,5 @@
-// Validates every mock payload this frontend serves against
-// the frozen contract schemas in contracts/schemas/ (plan §8
-// mock-first amendment: mock payloads are generated from the
-// contracts' schemas and fixtures and validated against the
-// schemas in the build).
-//
+// Validates every mock payload this frontend serves against the frozen contract schemas in contracts/schemas/ (plan §8 mock-first amendment: mock payloads are generated from the contracts' schemas and fixtures and validated against the schemas in the build). Covers: the seed lease records, run records, and session evidence (contract 12), the contract's own fixtures for all four contract-12 schemas, and the caller-registry seed (contract 01's schema). The seed venue events validate in their served form against contracts/schemas/venue-event.schema.json, the venue layer's frozen served shape (contract 12, finding 4): the record's own fields plus the split the venue layer serves natively. Exits non-zero on any failure.
 //   node scripts/validate-mocks.mjs
-//
-// Covers: the seed lease records, run records, and session
-// evidence (contract 12), the contract's own fixtures for all
-// four contract-12 schemas, and the caller-registry seed
-// (contract 01's schema). The seed venue events validate in
-// their served form against contracts/schemas/
-// venue-event.schema.json — the venue layer's frozen served
-// shape (contract 12, finding 4): the record's own fields
-// plus the split the venue layer serves natively. Exits
-// non-zero on any failure.
 
 import { parseOnly, USAGE_EXIT } from "../../../../tools/argv.mjs";
 import { readFileSync } from "node:fs";
@@ -23,11 +8,9 @@ import { fileURLToPath } from "node:url";
 import Ajv from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
-// The unified argv guard (tools/argv.mjs): this tool
-// takes no arguments — any argument is a usage refusal
-// (exit 2) and --help prints the generated help, so an
-// invocation can never fall through to the full job on
-// a stray or mistyped flag.
+// The unified argv guard (tools/argv.mjs): this tool takes no arguments, so any argument is a usage refusal
+// (exit 2) and --help prints the generated help, and an invocation can never fall through to the full job
+// on a stray or mistyped flag.
 const _argvOutcome = parseOnly({ name: "validate-mocks" }, process.argv.slice(2));
 if (!_argvOutcome.ok) {
   console.error(_argvOutcome.error);
@@ -83,19 +66,8 @@ for (const [session, rec] of Object.entries(ev)) {
 }
 check("seed caller-registry", callers, load(join(frontend, "src/venue/seed/callers.json")));
 
-// The venue events validate in their SERVED form against
-// the contract's frozen schema for that form —
-// contracts/schemas/venue-event.schema.json (contract 12,
-// finding 4: the venue layer serves the LogRow split
-// natively; this re-point is the frontend half). servedEvent
-// applies the venue layer's one derivation
-// (pipeline/venue/sync/venue_events.py::split_event) to a
-// seed record: the record's fields pass through exactly as
-// written; date_token and time derive from the record's own
-// timestamp as written (the parsed wall-clock fields, no
-// timezone conversion); headline is the message verbatim;
-// meta and entity carry only what the record itself serves
-// (null when it serves none — honest absence).
+// The venue events validate in their SERVED form against the contract's frozen schema for that form, contracts/schemas/venue-event.schema.json (contract 12, finding 4: the venue layer serves the LogRow split natively; this re-point is the frontend half). servedEvent applies the venue layer's one derivation (pipeline/venue/sync/venue_events.py::split_event) to a seed record: the record's fields pass through exactly as written; date_token and time derive from the record's own timestamp as written (the parsed wall-clock fields, no timezone conversion); headline is the message verbatim;
+// meta and entity carry only what the record itself serves (null when it serves none, honest absence).
 const venueEvent = ajv.compile(schema("venue-event.schema.json"));
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -127,9 +99,7 @@ for (const rec of load(join(frontend, "src/venue/seed/events.json"))) {
 }
 
 // --- the contract's own fixtures (the seed sources) ---
-// Informational: a fixture failing its own schema is a contract
-// inconsistency at the pin, reported but not counted against
-// this frontend's payloads.
+// Informational: a fixture failing its own schema is a contract inconsistency at the pin, reported but not counted against this frontend's payloads.
 let fixtureFailures = 0;
 function checkFixture(label, validate, payload) {
   const ok = validate(payload);

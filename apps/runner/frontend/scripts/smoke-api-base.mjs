@@ -1,24 +1,5 @@
-// Headless pin for the ?api= HIGH finding's cure
-// The published form's live base is the
-// serving origin, and no injection can point the live
-// adapter at another origin. Three legs:
-//   A. The seam's base-url rule (sanitizeBaseUrl): an
-//      absolute or protocol-relative base is refused to
-//      the origin root; same-origin relative bases are
-//      honoured as-is.
-//   B. Behavioural: a LiveVenueAdapter built over the
-//      sanitized form of a hostile base sends EVERY
-//      request — including the session-carrying
-//      /api/access/release POST — to same-origin relative
-//      paths, and still answers its snapshot from them.
-//   C. Selection: with a hostile __RUNNER_LIVE__
-//      injection in place, the seam still selects the
-//      live adapter (the cure refuses the base, not the
-//      surface).
-//
-//   npx tsc src/venue/index.ts --module commonjs --target es2022 \
-//     --outDir dist-live --resolveJsonModule --skipLibCheck --esModuleInterop \
-//     --jsx react-jsx
+// Headless pin for the ?api= HIGH finding's cure: the published form's live base is the serving origin, and no injection can point the live adapter at another origin. Three legs: A. The seam's base-url rule (sanitizeBaseUrl): an absolute or protocol-relative base is refused to the origin root; same-origin relative bases are honoured as-is. B. Behavioural: a LiveVenueAdapter built over the sanitized form of a hostile base sends EVERY request, including the session-carrying /api/access/release POST, to same-origin relative paths, and still answers its snapshot from them. C. Selection: with a hostile __RUNNER_LIVE__ injection in place, the seam still selects the live adapter (the cure refuses the base, not the surface).
+//   npx tsc src/venue/index.ts --module commonjs --target es2022 --outDir dist-live --resolveJsonModule --skipLibCheck --esModuleInterop --jsx react-jsx
 //   printf '{"type":"commonjs"}' > dist-live/package.json
 //   node scripts/smoke-api-base.mjs
 
@@ -26,11 +7,9 @@ import { parseOnly, USAGE_EXIT } from "../../../../tools/argv.mjs";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
-// The unified argv guard (tools/argv.mjs): this tool
-// takes no arguments — any argument is a usage refusal
-// (exit 2) and --help prints the generated help, so an
-// invocation can never fall through to the full job on
-// a stray or mistyped flag.
+// The unified argv guard (tools/argv.mjs): this tool takes no arguments, so any argument is a usage refusal
+// (exit 2) and --help prints the generated help, and an invocation can never fall through to the full job
+// on a stray or mistyped flag.
 const _argvOutcome = parseOnly({ name: "smoke-api-base" }, process.argv.slice(2));
 if (!_argvOutcome.ok) {
   console.error(_argvOutcome.error);

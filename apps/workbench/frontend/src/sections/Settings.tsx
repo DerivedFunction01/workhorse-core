@@ -18,14 +18,9 @@ import {
   Val,
 } from "../components/ui";
 
-// Frame 9 · Settings — Workbench. This section carries only
-// workbench-specific settings: the lane width drives the
-// Board, and the guarded-saves switch is the config gate the
-// editor's Save answers to. The shared appearance axes
-// (palette × mode × density) are NOT restated here — they
-// live in the platform shell's unified Settings and arrive
-// as the shell-provided root attributes (consolidation
-// ruling).
+// Frame 9 · Settings: Workbench. This section carries only workbench-specific settings: the lane width drives the Board, and the guarded-saves switch is the config gate the
+// editor's Save answers to. The shared appearance axes (palette × mode × density) are NOT restated here: they live in the platform shell's unified Settings and arrive
+// as the shell-provided root attributes (consolidation ruling).
 
 const LANE_WIDTHS = [240, 264, 288, 320];
 

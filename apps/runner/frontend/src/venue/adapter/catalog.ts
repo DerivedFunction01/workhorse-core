@@ -1,7 +1,5 @@
-// Served catalog data (adapter-side, per venue): the
-// spec catalog, the shared duration set, the mock venue's
-// standing config, and the session-name catalog. Split
-// from adapter.ts along the catalog seam; adapter.ts
+// Served catalog data (adapter-side, per venue): the spec catalog, the shared duration set, the mock venue's
+// standing config, and the session-name catalog. Split from adapter.ts along the catalog seam; adapter.ts
 // re-exports the public names.
 
 import type { ShapeSpec, SpecView, VenueId } from "../types";
@@ -31,10 +29,8 @@ export function specRecord(shape: string): SpecRecord | null {
   return SPEC_CATALOG.find((s) => s.id === shape) ?? null;
 }
 
-/** The catalog entry for a shape, with the core's own
- *  fallbacks for a shape the catalog does not carry: the
- *  label falls back to the id, the rate stays unconfirmed
- *  (null — projects nothing, never a fabricated cost). */
+/** The catalog entry for a shape, with the core's own fallbacks for a shape the catalog does not carry: the
+ *  label falls back to the id, the rate stays unconfirmed (null; projects nothing, never a fabricated cost). */
 export interface ShapeInfo {
   label: string;
   rateCuPerHour: number | null;
@@ -56,10 +52,8 @@ export function shapeInfo(shape: string): ShapeInfo {
   };
 }
 
-/** The panel descriptor ("CPU · High-RAM" / "GPU · T4"):
- *  kind + shape, except that a CPU shape already named by
- *  the label is not repeated — the panel's own derivation,
- *  served display-ready. */
+/** The panel descriptor ("CPU · High-RAM" / "GPU · T4"): kind + shape, except that a CPU shape already named by
+ *  the label is not repeated; the panel's own derivation, served display-ready. */
 export function specDescriptor(rec: SpecRecord): string {
   const kind = rec.gpu ? "GPU" : rec.tpu ? "TPU" : "CPU";
   const shape = rec.gpu || rec.tpu || (rec.high_mem ? "High-RAM" : "Standard");
@@ -81,10 +75,8 @@ export function specView(rec: SpecRecord): SpecView {
   };
 }
 
-/** The shared duration set the pickers offer (the panel's
- *  one set for start, extend, shorten, and grant), plus a
- *  custom-hours input wherever it renders. Labels follow
- *  the panel's fmtDur, with 24 served as "24h". */
+/** The shared duration set the pickers offer (the panel's one set for start, extend, shorten, and grant), plus a
+ *  custom-hours input wherever it renders. Labels follow the panel's fmtDur, with 24 served as "24h". */
 export const DURATION_OPTIONS: { hours: number; label: string }[] = [
   { hours: 1, label: "1h" },
   { hours: 2, label: "2h" },
@@ -100,11 +92,8 @@ export function fmtDurHours(hours: number): string {
   return hours >= 24 && hours % 24 === 0 ? `${hours / 24}d` : `${hours}h`;
 }
 
-/** The mock venue's standing shape (config standing.shape,
- *  absent → the plain CPU shape, the core's own default)
- *  and its config budget caps — the values a grant
- *  snapshots at grant time. Adapter-side config data, like
- *  the opening balance below. */
+/** The mock venue's standing shape (config standing.shape, absent → the plain CPU shape, the core's own default)
+ *  and its config budget caps, the values a grant snapshots at grant time. Adapter-side config data, like the opening balance below. */
 export const STANDING_SHAPE = "cpu";
 export const CONFIG_CAPS = { daily: 250, monthly: 1000, standing_daily: 40 };
 

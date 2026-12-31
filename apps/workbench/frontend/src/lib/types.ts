@@ -1,10 +1,5 @@
-// Served shapes for the workbench app, as pinned by the
-// contracts and the workbench review in docs/review/.
-//
-// The app renders served shapes only; every derivation below is
-// a shape the backend serves ready (progress derivation,
-// classification feed, home rollups) — the live adapter
-// consumes the pipeline's served shapes and the mock adapter
+// Served shapes for the workbench app, as pinned by the contracts and the workbench review in docs/review/. The app renders served shapes only; every derivation below is
+// a shape the backend serves ready (progress derivation, classification feed, home rollups): the live adapter consumes the pipeline's served shapes and the mock adapter
 // mirrors them.
 
 /** Ruled entry statuses — SPEC §5.1, one contract in two files
@@ -98,9 +93,7 @@ export interface PlanStep {
   todoId?: string;
 }
 
-/** A question the plan file itself poses (SPEC §5.1: the
- *  plan carries its open questions; the resolve act writes
- *  the answers back into the plan — POST …/plan/resolve,
+/** A question the plan file itself poses (SPEC §5.1: the plan carries its open questions; the resolve act writes the answers back into the plan: POST …/plan/resolve,
  *  backend `apply_answers`). */
 export interface PlanQuestion {
   id: string;
@@ -130,18 +123,14 @@ export interface Plan {
   questions?: PlanQuestion[];
 }
 
-/** One anchored annotation thread over a plan's text: the
- *  anchor quote, its relocation status against the current
- *  text (anchored = found in place, relocated = found
+/** One anchored annotation thread over a plan's text: the anchor quote, its relocation status against the current text (anchored = found in place, relocated = found
  *  moved, orphaned = no longer found), and the replies. */
 export interface AnnotationThread {
   id: string;
   bundle: string;
   project: string;
   anchorQuote: string;
-  /** The full line the quote was anchored in when the
-   *  thread opened — relocation is derived against it:
-   *  line intact → anchored, quote found in a changed
+  /** The full line the quote was anchored in when the thread opened: relocation is derived against it: line intact → anchored, quote found in a changed
    *  line → relocated, quote gone → orphaned. */
   anchorContext?: string;
   status: "anchored" | "relocated" | "orphaned";
@@ -264,22 +253,15 @@ export interface StatusPost {
   done?: string[];
   ongoing?: string[];
   owner_waiting?: { label: string; commissioned_at: string } | null;
-  /** Blocked-state pair (contract 11 amendment):
-   *  a post asserting BLOCKED-OWNER / BLOCKED-HARD carries
-   *  the cited basis — the owner's message reference, thread
-   *  + time — and the verification stamp, applied by the
-   *  verifying party. A blocked post without the pair is
-   *  invalid at the writer, not a renderable state. */
+  /** Blocked-state pair (contract 11 amendment): a post asserting BLOCKED-OWNER / BLOCKED-HARD carries the cited basis: the owner's message reference, thread
+   *  + time, and the verification stamp, applied by the verifying party. A blocked post without the pair is invalid at the writer, not a renderable state. */
   basis_citation?: { thread: string; at: string };
   verification?: { by: string; at: string };
   postedAt: string; // mock-store bookkeeping, not part of the wire shape
 }
 
-/** One row of the task-mode status vocabulary — contract 06:
- *  `{code, label, need, short, terminal}` as served registry
- *  data (pinned defaults: contracts/fixtures/
- *  attention-status-codes.json). Labels, needs, and terminal
- *  flags are read from these rows, never re-derived. */
+/** One row of the task-mode status vocabulary, contract 06: `{code, label, need, short, terminal}` as served registry data (pinned defaults: contracts/fixtures/
+ *  attention-status-codes.json). Labels, needs, and terminal flags are read from these rows, never re-derived. */
 export interface StatusVocabularyRow {
   code: StatusPost["status_code"];
   label: string;
@@ -296,14 +278,9 @@ export interface InboxMessage {
   arrivedLabel: string;
   /** null = awaiting a first disposition. */
   disposition: "filed" | "opened" | "dismissed" | null;
-  /** Navigation target for Open. A mockups target carries
-   *  the project the entry belongs to, stamped by the
-   *  serving adapter from its entries catalogue: a
-   *  message's own project can name a non-project source
-   *  (the doctor) whose mockups live under a real project,
-   *  so the entry's project is data, never a mapping a
-   *  component invents. Absent when it is the message's
-   *  own project. */
+  /** Navigation target for Open. A mockups target carries the project the entry belongs to, stamped by the serving adapter from its entries catalogue: a
+   *  message's own project can name a non-project source (the doctor) whose mockups live under a real project, so the entry's project is data, never a mapping a
+   *  component invents. Absent when it is the message's own project. */
   target:
     | { section: "mockups"; entryId: string; project?: string }
     | { section: "plans"; bundle: string }

@@ -24,12 +24,8 @@ import {
   Val,
 } from "../components/ui";
 
-// Frames 2–3 · Mockups + drill-in. Frame 2: filter chips over
-// the project's mockup entries, each a kit Frame (PreviewWell
-// inside unified chrome — the kit sheet's one ruled
-// exception). Frame 3: the drill-in — the entry's own
-// page in the stage (W1: served over the byte route, not
-// the schematic), disposition actions (lifecycle verbs, so they route through
+// Frames 2–3 · Mockups + drill-in. Frame 2: filter chips over the project's mockup entries, each a kit Frame (PreviewWell inside unified chrome: the kit sheet's one ruled
+// exception). Frame 3: the drill-in: the entry's own page in the stage (W1: served over the byte route, not the schematic), disposition actions (lifecycle verbs, so they route through
 // the kit's ArmConfirm guard), State / Approval / Review log.
 
 export function PickChip({
@@ -84,18 +80,9 @@ function Specimen({ entry, mode }: { entry: Entry; mode: "Light" | "Dark" }) {
   );
 }
 
-/** The drill-in stage: the entry's own document,
- *  rendered in place. A text document arrives as served
- *  segments (the segment feed) and renders natively —
- *  math nodes typeset by the kit's Math component. A
- *  rendered page (an HTML main file) is served over the
- *  byte route and rendered as a document in a sandboxed
- *  frame (the viewer's PreviewStage form) — the page
- *  itself, never a schematic of it. Freshness keys on
- *  the entry's recorded state hash, so a rebuilt page
- *  renders its new bytes on the next open. A refusal —
- *  held by reference, byte route down — shows its reason
- *  in the stage, never a partial page. */
+/** The drill-in stage: the entry's own document, rendered in place. A text document arrives as served segments (the segment feed) and renders natively: math nodes typeset by the kit's Math component. A
+ *  rendered page (an HTML main file) is served over the byte route and rendered as a document in a sandboxed frame (the viewer's PreviewStage form): the page itself, never a schematic of it. Freshness keys on
+ *  the entry's recorded state hash, so a rebuilt page renders its new bytes on the next open. A refusal (held by reference, byte route down) shows its reason in the stage, never a partial page. */
 function EntryPageStage({ entry }: { entry: Entry }) {
   const a = useAdapter();
   const [page, setPage] = useState<EntryPageResult | null>(null);
@@ -104,13 +91,8 @@ function EntryPageStage({ entry }: { entry: Entry }) {
     let live = true;
     setPage(null);
     setSegments(null);
-    // The segment feed first: a text document renders
-    // natively from its served segments (math nodes
-    // typeset by the kit's Math component). A refusal —
-    // the main file is a rendered page, or the entry is
-    // held by reference — falls back to the byte route's
-    // page, whose own refusal is the surface if it also
-    // cannot serve.
+    // The segment feed first: a text document renders natively from its served segments (math nodes typeset by the kit's Math component). A refusal (the main file is a rendered page, or the entry is
+    // held by reference) falls back to the byte route's page, whose own refusal is the surface if it also cannot serve.
     a.entrySegments(entry.id).then(
       (seg) => {
         if (!live) return;
@@ -248,9 +230,7 @@ export function Mockups() {
         <PickChip label="Triage only" on={filter === "triage"} onPress={() => setFilter("triage")} />
         <PickChip label="Archive" on={filter === "archive"} onPress={() => setFilter("archive")} />
       </div>
-      {/* Phone goes single-column: at two columns each card
-          is ~163px — titles ellipsize, the Frame footer badge
-          spills past the card edge, and the specimen header
+      {/* Phone goes single-column: at two columns each card is ~163px: titles ellipsize, the Frame footer badge spills past the card edge, and the specimen header
           wraps over the skeleton (mobile critic). */}
       <div className={isPhone ? "grid grid-cols-1 gap-4" : "grid grid-cols-2 gap-4"}>
         {shown.map((e) => (
@@ -339,16 +319,10 @@ export function MockupDetail({ entryId }: { entryId: string }) {
       >
         ‹ Mockups
       </button>
-      {/* Phone stacks the stage + disposition over the state
-          rail: the fixed 300px rail beside a flex-1 main left
-          the main ~20px wide at 390px — the stage crushed and
-          the Disposition label wrapped letter-by-letter
-          (mobile critic). */}
-      {/* Phone stack gap is 20px, the section-header
-          standard: the rail's first label (State) is a
-          first-child whose own margin is zeroed, so the
-          stack gap IS its separation (spacing audit).
-          Desktop keeps the 18px gutter. */}
+      {/* Phone stacks the stage + disposition over the state rail: the fixed 300px rail beside a flex-1 main left the main ~20px wide at 390px: the stage crushed and
+          the Disposition label wrapped letter-by-letter (mobile critic). */}
+      {/* Phone stack gap is 20px, the section-header standard: the rail's first label (State) is a first-child whose own margin is zeroed, so the
+          stack gap IS its separation (spacing audit). Desktop keeps the 18px gutter. */}
       <div className={isPhone ? "flex flex-col gap-[20px]" : "flex gap-[18px]"}>
         <div className="min-w-0 flex-1">
           <div className="h-[380px]">

@@ -1,15 +1,5 @@
-// The stateful mock adapter — the mock "server" behind the
-// SchedulerApi seam.
-//
-// It owns a store seeded from the real fleet (26 entries in
-// contract 14's target form), a small engine implementing
-// contract 13's semantics (consume-before-run, missed-point
-// collapse ledgered as catchup, no self-overlap ledgered as
-// skipped_overlap, firing iff status is active), and the
-// contract 09 view projections — every label is computed here,
-// server-side, including outcome_label() (contract 06). At S8
-// the live HTTP adapter replaces this class wholesale; no view
-// code changes.
+// The stateful mock adapter, the mock "server" behind the SchedulerApi seam. It owns a store seeded from the real fleet (26 entries in contract 14's target form), a small engine implementing
+// contract 13's semantics (consume-before-run, missed-point collapse ledgered as catchup, no self-overlap ledgered as skipped_overlap, firing iff status is active), and the contract 09 view projections: every label is computed here, server-side, including outcome_label() (contract 06). At S8 the live HTTP adapter replaces this class wholesale; no view code changes.
 import type { SchedulerApi } from "../api";
 import type {
   ActionResult,
@@ -92,10 +82,8 @@ export class MockSchedulerAdapter implements SchedulerApi {
         else this.fireDue(rt, now);
       }
     }
-    // The keeper's wake half (contract 04/05): bridge-wake pings
-    // are woken on mint and acked once their item's work is done;
-    // the mock keeper closes them after a minute so the outbox
-    // behaves like the live one instead of filling with wakes.
+    // The keeper's wake half (contract 04/05): bridge-wake pings are woken on mint and acked once their item's work is done;
+    // the mock keeper closes them after a minute so the outbox behaves like the live one instead of filling with wakes.
     for (const ping of this.store.pings) {
       if (
         ping.job_id === "bridge-wake" &&
@@ -237,12 +225,8 @@ export class MockSchedulerAdapter implements SchedulerApi {
     run.duration_label = fmtDuration(plan.duration_secs);
     run.detail = plan.detail;
     if (rt.entry.id === "storage-watch" && rt.config) {
-      // Fire-time read, demonstrated: the tier verdict is
-      // computed from the config values in the store record
-      // at the moment the run completes — a config save
-      // lands in the same record, so the next run speaks
-      // the new tiers. 62 = the mock's served free figure
-      // (62 GiB, the storage cleanup record).
+      // Fire-time read, demonstrated: the tier verdict is computed from the config values in the store record at the moment the run completes: a config save
+      // lands in the same record, so the next run speaks the new tiers. 62 = the mock's served free figure (62 GiB, the storage cleanup record).
       const freeGb = 62;
       const low = rt.config.values["home_low_free_gb"]!;
       const crit = rt.config.values["home_critical_free_gb"]!;
@@ -433,9 +417,7 @@ export class MockSchedulerAdapter implements SchedulerApi {
     return { ok: true };
   }
   // ---------------------------------------------------------
-  // Entry config — the one writer path (contract 09,
-  // amendment). The writer lives in
-  // ./mock-config; the adapter lends it the store, the
+  // Entry config, the one writer path (contract 09, amendment). The writer lives in ./mock-config; the adapter lends it the store, the
   // ledger, and the emit.
 
   async saveConfig(
@@ -456,8 +438,7 @@ export class MockSchedulerAdapter implements SchedulerApi {
   }
 
   // ---------------------------------------------------------
-  // Views (contract 09 projections) — computed over the
-  // store in ./mock-views; these methods are the
+  // Views (contract 09 projections), computed over the store in ./mock-views; these methods are the
   // SchedulerApi surface over them.
 
   listJobs(): JobView[] {

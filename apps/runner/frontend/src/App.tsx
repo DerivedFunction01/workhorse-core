@@ -14,12 +14,9 @@ import { Sheet } from "@workhorse/kit/components/shell/Sheet";
 import { Toggle } from "@workhorse/kit/components/controls/Toggle";
 import { ChevronLeft, Play } from "lucide-react";
 
-// No Settings destination: the appearance axes (palette ×
-// mode × density) are shared and live in the superapp shell's
-// unified Settings (consolidation ruling). The app
-// carries no app-specific settings, so there is no in-app
-// settings surface; appearance arrives as the shell-provided
-// root attributes the kit themes key off.
+// No Settings destination: the appearance axes (palette × mode × density) are shared and live in the superapp shell's
+// unified Settings (consolidation ruling). The app carries no app-specific settings, so there is no in-app settings
+// surface; appearance arrives as the shell-provided root attributes the kit themes key off.
 type NavKey = "leases" | "new" | "orphans" | "events" | "budget" | "access";
 
 type Route =
@@ -109,10 +106,8 @@ export default function App() {
 
   return (
     <>
-      {/* Preview harness — NOT part of the app. It carries the
-          standalone preview's controls: the mock clock and the
-          lease-server reachability switch that drives frame 8.
-          The integration (published) build renders no harness:
+      {/* Preview harness, NOT part of the app. It carries the standalone preview's controls: the mock clock and the
+          lease-server reachability switch that drives frame 8. The integration (published) build renders no harness:
           EMBEDDED is set by src/integration.tsx. */}
       {!EMBEDDED ? (
       <div className="rn-harness">

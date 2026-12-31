@@ -1,8 +1,5 @@
-// The mock adapter's shared context: the seeded store
-// plus the services the adapter class itself owns. The
-// feature modules under mockAdapter/ are plain
-// functions over this context; the class in
-// mockAdapter.ts builds it and delegates.
+// The mock adapter's shared context: the seeded store plus the services the adapter class itself owns. The feature modules under mockAdapter/ are plain
+// functions over this context; the class in mockAdapter.ts builds it and delegates.
 
 import type { BoardCard } from "../seam";
 import type { SeedDb } from "../seed";

@@ -1,29 +1,5 @@
-// The scheduler frame's relay transport (rebuild step 3):
-// the channel beneath the live adapter when the app runs
-// as a frame of the platform shell. The wire contract's
-// canonical statement is artifact/client/src/relay.ts —
-// frames route via workhorse:* postMessage to the shell,
-// which owns the space's action client; a frame never
-// calls the action channel directly (the direct call does
-// not settle from inside an iframe). This module is the
-// scheduler frame's client of that contract, shaped to
-// the live adapter's existing seam: it implements the
-// adapter's FetchLike, mapping each /api/v1 request onto
-// the schedulerApi action set (the seven actions in
-// artifact/server/src/scheduler/actions.ts), so no view
-// and no adapter state changes — the D-6 three-state
-// reachability and the mount-earlier behaviour ride on
-// top untouched.
-//
-// Envelope discipline (the server set's own): an action
-// resolves with the backend's envelope {status, payload,
-// error} untouched. A bridge failure arrives as status 0
-// — this transport surfaces it as a thrown error, the
-// same shape a refused fetch gives the adapter standalone,
-// so a dead backend reads as a failed attempt in both
-// channels. The relay's own failure (no answer within
-// the timeout, an unknown app/action on the shell side)
-// likewise rejects.
+// The scheduler frame's relay transport (rebuild step 3): the channel beneath the live adapter when the app runs as a frame of the platform shell. The wire contract's canonical statement is artifact/client/src/relay.ts: frames route via workhorse:* postMessage to the shell, which owns the space's action client; a frame never calls the action channel directly (the direct call does not settle from inside an iframe). This module is the scheduler frame's client of that contract, shaped to the live adapter's existing seam: it implements the adapter's FetchLike, mapping each /api/v1 request onto the schedulerApi action set (the seven actions in artifact/server/src/scheduler/actions.ts), so no view and no adapter state changes; the D-6 three-state reachability and the mount-earlier behaviour ride on top untouched.
+// Envelope discipline (the server set's own): an action resolves with the backend's envelope {status, payload, error} untouched. A bridge failure arrives as status 0: this transport surfaces it as a thrown error, the same shape a refused fetch gives the adapter standalone, so a dead backend reads as a failed attempt in both channels. The relay's own failure (no answer within the timeout, an unknown app/action on the shell side) likewise rejects.
 
 import type { FetchLike } from "./live-adapter";
 
@@ -101,10 +77,8 @@ function limitArg(raw: string | null): Record<string, unknown> {
   return Number.isFinite(limit) && limit > 0 ? { limit } : {};
 }
 
-/** The adapter's fetch seam over the relay: each /api/v1
- *  path maps to its schedulerApi action; the envelope's
- *  payload becomes the response body, its status the
- *  response status. */
+/** The adapter's fetch seam over the relay: each /api/v1 path maps to its schedulerApi action; the envelope's
+ *  payload becomes the response body, its status the response status. */
 export const relayFetch: FetchLike = async (url, init) => {
   const parsed = new URL(url, "http://platform.frame");
   const path = parsed.pathname;

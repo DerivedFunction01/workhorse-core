@@ -92,14 +92,9 @@ export function LeasesView({
   );
 }
 
-/** Lease row — the owner's form (ruled from his phone
- *  screenshot, where the old row's "Renewal due" chip clipped to
- *  "Renewal du" against the wrapped details block): line 1 is the
- *  lease name + status badge + chevron, line 2 the details at
- *  full row width — the same form the Recent Runs rows use. The
- *  badge slot is flex-none so a badge can never be clipped; the
- *  name is the only element that gives, truncating with an
- *  ellipsis. */
+/** Lease row, the owner's form (ruled from his phone screenshot, where the old row's "Renewal due" chip clipped to "Renewal du" against the wrapped details block): line 1 is the
+ *  lease name + status badge + chevron, line 2 the details at full row width, the same form the Recent Runs rows use. The badge slot is flex-none so a badge can never be clipped; the
+ *  name is the only element that gives, truncating with an ellipsis. */
 function LeaseRow({
   name,
   details,

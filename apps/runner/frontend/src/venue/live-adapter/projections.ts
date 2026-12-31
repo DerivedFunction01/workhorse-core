@@ -1,9 +1,6 @@
-// The live adapter's state projections: the served views
-// folded from the fetched portions (specs, leases, runs,
-// budget, grant, callers, access, orphans), as free
-// functions over a LiveContext — the portions and the
-// clock the projections read. Split from live-adapter.ts
-// along the mapping seam; LiveVenueAdapter delegates.
+// The live adapter's state projections: the served views folded from the fetched portions (specs, leases, runs,
+// budget, grant, callers, access, orphans), as free functions over a LiveContext: the portions and the
+// clock the projections read. Split from live-adapter.ts along the mapping seam; LiveVenueAdapter delegates.
 
 import type {
   AccessSessionView,
@@ -98,12 +95,8 @@ export function specViews(ctx: LiveContext): SpecView[] {
 
 /* ----- projections ----- */
 
-/** The records portion's lease entries — record-
- *  carrying only. A recordless ("no-lease") entry is
- *  not a lease any projection can describe (no shape,
- *  no deadline, no rate); its finding rides the
- *  backend's torn-records portion, not this list.
- *  Every projection enumerates entries through here,
+/** The records portion's lease entries, record-carrying only. A recordless ("no-lease") entry is not a lease any projection can describe (no shape,
+ *  no deadline, no rate); its finding rides the backend's torn-records portion, not this list. Every projection enumerates entries through here,
  *  so the admission lives at one seam. */
 export function recordEntries(ctx: LiveContext): (ServedRecordEntry & { record: ServedLeaseRecord })[] {
   return (ctx.parts.records?.records ?? []).filter(
@@ -111,12 +104,8 @@ export function recordEntries(ctx: LiveContext): (ServedRecordEntry & { record: 
   );
 }
 
-/** A record-carrying entry with its served card — the
- *  only entries that project as leases (the lease-card
- *  unification). A deadline-less record (a form the
- *  core itself never writes) serves cardless and is
- *  not a lease any projection can describe; the
- *  admission lives at this seam beside recordEntries. */
+/** A record-carrying entry with its served card, the only entries that project as leases (the lease-card unification). A deadline-less record (a form the
+ *  core itself never writes) serves cardless and is not a lease any projection can describe; the admission lives at this seam beside recordEntries. */
 export type LeaseEntry = ServedRecordEntry & {
   record: ServedLeaseRecord;
   card: ServedLeaseCard;
@@ -135,14 +124,9 @@ export function leaseView(ctx: LiveContext, entry: LeaseEntry): LeaseView {
   return leaseViewFromCard(entry.card, diagnosticsView(ctx, entry));
 }
 
-/** The lease card's diagnostics (V7): the card's served
- *  heartbeat / pulse / burn labels and sync claim,
- *  composed with the listeners portion's census (the
- *  census is not card content — it rides its own
- *  portion). A session neither source carries serves
- *  null (honest absence). A census entry whose probe
- *  failed serves its empty listener list with the
- *  census's error as the pulse fallback. */
+/** The lease card's diagnostics (V7): the card's served heartbeat / pulse / burn labels and sync claim, composed with the listeners portion's census (the
+ *  census is not card content; it rides its own portion). A session neither source carries serves null (honest absence). A census entry whose probe
+ *  failed serves its empty listener list with the census's error as the pulse fallback. */
 export function diagnosticsView(ctx: LiveContext, entry: LeaseEntry): LeaseDiagnosticsView | null {
   const census = ctx.parts.listeners?.listeners?.[entry.record.session];
   return leaseDiagnosticsFromCard(entry.card, {
@@ -169,11 +153,8 @@ export function runLabel(state: string): { label: string; tone: Tone } {
   return labels[state] ?? { label: state, tone: "idle" as Tone };
 }
 
-/** Runs ride the outbox's run-terminal events — the only
- *  run records the surface serves. The event's stamp is
- *  the terminal time (its startedAt here) and no duration
- *  is served, so the duration label serves an honest
- *  absence ("—") rather than a derived figure. */
+/** Runs ride the outbox's run-terminal events, the only run records the surface serves. The event's stamp is the terminal time (its startedAt here) and no duration
+ *  is served, so the duration label serves an honest absence ("—") rather than a derived figure. */
 export function runViews(ctx: LiveContext): RunView[] {
   const events = ctx.parts.outbox?.events ?? [];
   const leaseByBase = new Map(
@@ -239,10 +220,8 @@ export function budgetView(ctx: LiveContext): BudgetView {
     },
     credential: a.credential,
   }));
-  // Budgeted accounts of other venues ride the served budgets
-  // set, not the home snapshot: merge any (venue, account) the
-  // snapshot does not already carry, with its served caps and
-  // its figures as served — null where the core holds no dial
+  // Budgeted accounts of other venues ride the served budgets set, not the home snapshot: merge any (venue, account) the
+  // snapshot does not already carry, with its served caps and its figures as served: null where the core holds no dial
   // or journal for that venue (honest absence, never zeros).
   for (const e of ctx.parts.budget?.budgets ?? []) {
     if (!e.budget || !e.account) continue;
@@ -336,10 +315,8 @@ export function grantView(ctx: LiveContext): GrantView | null {
           deadlineLabel: card.deadline_label,
         };
       }
-      // A record the records portion does not carry has
-      // no card to render from; its row falls back to
-      // the record's own fields (the card gap the Step 2
-      // hand-back names — the envelope block serves no
+      // A record the records portion does not carry has no card to render from; its row falls back to
+      // the record's own fields (the card gap the Step 2 hand-back names: the envelope block serves no
       // cards of its own).
       return {
         session: r.session,

@@ -8,16 +8,9 @@ import type { LiveHost } from "./host";
 
 
 export function updateSettings(h: LiveHost, patch: Partial<AppSettings>): AppSettings {
-  // W-C5 disposition (ruled local-only):
-  // the writable fields are a
-  // client preference (boardLaneWidth) and a local
-  // override of a config-served default (guardedSaves
-  // seeds from the server's file_editing_enabled at
-  // load). The server's settings surface is the
-  // read-only effective-config payload (spec §3); no
-  // preferences store exists to write to, and inventing
-  // one is a ruling, not a cure. Flagged in the W-C5
-  // hand-back.
+  // W-C5 disposition (ruled local-only): the writable fields are a client preference (boardLaneWidth) and a local override of a config-served default (guardedSaves
+  // seeds from the server's file_editing_enabled at load). The server's settings surface is the read-only effective-config payload (spec §3); no preferences store exists to write to, and inventing
+  // one is a ruling, not a cure. Flagged in the W-C5 hand-back.
   h.s.settingsState = { ...h.s.settingsState, ...patch };
   h.emit();
   return h.s.settingsState;
@@ -88,11 +81,8 @@ export function repairAction(h: LiveHost, kind: "clear-strays" | "fallback-resta
 }
 
 export async function refresh(h: LiveHost): Promise<{ label: string }> {
-  // POST /api/refresh at the serving shell; the snapshot
-  // itself is re-injected on the next page load — the
-  // adapter cannot re-fetch its own document. In the
-  // frame form the forceRefresh action carries the
-  // same bust over the relay.
+  // POST /api/refresh at the serving shell; the snapshot itself is re-injected on the next page load: the adapter cannot re-fetch its own document. In the
+  // frame form the forceRefresh action carries the same bust over the relay.
   try {
     if (h.channel) {
       await h.channel("forceRefresh");

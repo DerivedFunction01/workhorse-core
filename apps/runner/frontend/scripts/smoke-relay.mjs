@@ -1,39 +1,14 @@
-// Headless exercise of the relay adapter (rebuild step
-// 3): the transport behind the venue seam, proven in two
-// legs. Not a unit suite — a lane rig check that the
-// transport the hand-back claims genuinely carries the
-// adapter's reads and verbs.
-//
-//   npx tsc src/venue/relay-adapter.ts --module commonjs \
-//     --target es2022 --outDir dist-relay --resolveJsonModule \
-//     --skipLibCheck --esModuleInterop
+// Headless exercise of the relay adapter (rebuild step 3): the transport behind the venue seam, proven in two legs. Not a unit suite; a lane rig check that the transport the hand-back claims genuinely carries the adapter's reads and verbs. Leg A (translation): a recording stub relay call, every route the live adapter uses maps to its exact runnerApi action and args, envelopes map to responses (200 ok, a 409 verdict rides through, status 0 carries the bridge's error text), and one verb (extend) runs end to end over canned served shapes. Leg B (live): a faithful stub relay call that performs the bridge's own HTTP call against the real panel (127.0.0.1:8903) and returns its envelope; the shell and SDK hop are the platform's integration surface (proven by the step-2 frame stub), everything from the frame-side transport inward is exercised for real, and the snapshot is cross-checked against direct panel reads. No mutation runs in this leg.
+//   npx tsc src/venue/relay-adapter.ts --module commonjs --target es2022 --outDir dist-relay --resolveJsonModule --skipLibCheck --esModuleInterop
 //   cp -r src/venue/seed dist-relay/seed
 //   node scripts/smoke-relay.mjs
-//
-// Leg A (translation): a recording stub relay call —
-// every route the live adapter uses maps to its exact
-// runnerApi action and args, envelopes map to responses
-// (200 ok, a 409 verdict rides through, status 0 carries
-// the bridge's error text), and one verb (extend) runs
-// end to end over canned served shapes.
-//
-// Leg B (live): a faithful stub relay call that performs
-// the bridge's own HTTP call against the real panel
-// (127.0.0.1:8903) and returns its envelope — the shell
-// and SDK hop are the platform's integration surface
-// (proven by the step-2 frame stub); everything from the
-// frame-side transport inward is exercised for real,
-// and the snapshot is cross-checked against direct panel
-// reads. No mutation runs in this leg.
 
 import { parseOnly, USAGE_EXIT } from "../../../../tools/argv.mjs";
 import { createRequire } from "node:module";
 
-// The unified argv guard (tools/argv.mjs): this tool
-// takes no arguments — any argument is a usage refusal
-// (exit 2) and --help prints the generated help, so an
-// invocation can never fall through to the full job on
-// a stray or mistyped flag.
+// The unified argv guard (tools/argv.mjs): this tool takes no arguments, so any argument is a usage refusal
+// (exit 2) and --help prints the generated help, and an invocation can never fall through to the full job
+// on a stray or mistyped flag.
 const _argvOutcome = parseOnly({ name: "smoke-relay" }, process.argv.slice(2));
 if (!_argvOutcome.ok) {
   console.error(_argvOutcome.error);
@@ -81,17 +56,9 @@ const CANNED = {
                   jobs: [],
                   budget_at_acquire: { projected: 8 },
                 },
-                // The served lease card (state/card.py's
-                // lease_card for this very record, the
-                // specs portion's empty catalog, no
-                // grant, the build clock at the acquired
-                // instant): the records portion rides it
-                // on the entry, and the adapter projects
-                // a lease only from an entry carrying
-                // one — a cardless canned record would
-                // project nothing. Diagnostics serve
-                // null: no heartbeat age, no pulse
-                // result, no claim — nothing known.
+                // The served lease card (state/card.py's lease_card for this very record, the specs portion's empty catalog, no
+                // grant, the build clock at the acquired instant): the records portion rides it on the entry, and the adapter projects
+                // a lease only from an entry carrying one (a cardless canned record would project nothing). Diagnostics serve null: no heartbeat age, no pulse result, no claim; nothing known.
                 card: {
                   session: "rig-session-1",
                   display_name: "Rig Session 1",
@@ -158,11 +125,8 @@ const CANNED = {
           status: 200,
           payload: {
             orphans: [
-              // The backend's exact nameless form
-              // (nameless_census): an assignment that lost
-              // its name server-side — session null,
-              // nameless true, keyed by endpoint, the
-              // recovered prior name or null.
+              // The backend's exact nameless form (nameless_census): an assignment that lost its name
+              // server-side; session null, nameless true, keyed by endpoint, the recovered prior name or null.
               {
                 acquired_at: null,
                 conflicts: [],
@@ -294,11 +258,8 @@ ok("A: extend verb → extend {body:{session,hours}} and the extended note",
   extCall?.args.body.session === "rig-session-1" && extCall?.args.body.hours === 2 &&
   ext.note.startsWith("Extended — new deadline"));
 
-// The nameless census row: the snapshot must admit the
-// backend's session-null form (it threw inside
-// orphanViews before the cure — liveSessionName over a
-// null session) and project the row's endpoint identity
-// honestly.
+// The nameless census row: the snapshot must admit the backend's session-null form (it threw inside
+// orphanViews before the cure, liveSessionName over a null session) and project the row's endpoint identity honestly.
 const namelessView = snapA.orphans.find((o) => o.nameless);
 ok("A: nameless row projects without throwing, session null admitted",
   snapA.orphans.length === 1 && namelessView !== undefined && namelessView.session === null);

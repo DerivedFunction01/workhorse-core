@@ -34,13 +34,8 @@ import {
 } from "../components/ui";
 import { StatusChip, StatusPostFormRows } from "../components/StatusPost";
 
-// Goals — the dedicated section for contract 11's records
-// (the storyboard-goals storyboard, approved;
-// mockup approval = exact reproduction). A goal
-// is the top level of the work record — goal → bundle →
-// todos → arms — and its ping state rides the same views.
-// Every label, count, and derivation is served through the
-// seam; this file only composes them.
+// Goals: the dedicated section for contract 11's records (the storyboard-goals storyboard, approved; mockup approval = exact reproduction). A goal is the top level of the work record: goal → bundle →
+// todos → arms, and its ping state rides the same views. Every label, count, and derivation is served through the seam; this file only composes them.
 
 type Adapter = WorkbenchAdapter;
 
@@ -315,9 +310,7 @@ function TodoCheckbox({ todo }: { todo: FileTodo }) {
   );
 }
 
-/** A todo's sub-line in the work view: the checkpoint line
- *  for a doing todo (with its stall state, served by the
- *  classification feed's derivation), the note for a
+/** A todo's sub-line in the work view: the checkpoint line for a doing todo (with its stall state, served by the classification feed's derivation), the note for a
  *  blocked one. */
 function todoSub(todo: FileTodo, derivation: ProgressDerivation | null): React.ReactNode {
   if (todo.status === "doing" && todo.checkpoints.length > 0) {

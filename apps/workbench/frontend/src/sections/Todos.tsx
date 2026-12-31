@@ -28,12 +28,8 @@ import {
   relTime,
 } from "../components/ui";
 
-// Frame 5 · Todos — the bundle's file todos over the one
-// mutation path. The checkbox and the detail sheet both write
-// through writeTodo; status transitions arm/retire the
-// contract 03 projections in the same call, and the
-// supervision strip below is the classification feed's
-// derivation, served ready.
+// Frame 5 · Todos: the bundle's file todos over the one mutation path. The checkbox and the detail sheet both write through writeTodo; status transitions arm/retire the
+// contract 03 projections in the same call, and the supervision strip below is the classification feed's derivation, served ready.
 
 function TodoCheckbox({
   todo,

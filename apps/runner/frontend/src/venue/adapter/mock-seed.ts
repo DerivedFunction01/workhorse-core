@@ -30,12 +30,8 @@ export const SEED_NOW = "2026-11-13T14:02:00-05:00";
 export const NONTERMINAL_RUN_STATES = ["starting", "running", "polling"];
 export const OPENING_BALANCE_CU = 412; // the storyboard's served balance at seed
 
-/** The orphans census's per-session derivation detail
- *  (V6), adapter-side served data like orphanSeenAt: the
- *  core derives it from renewal-config and the extension
- *  events; the record (SessionEvidence, a closed contract
- *  shape) never carries it. Conflict values ride raw —
- *  the projection formats timestamps as times, as the
+/** The orphans census's per-session derivation detail (V6), adapter-side served data like orphanSeenAt: the core derives it from renewal-config and the extension
+ *  events; the record (SessionEvidence, a closed contract shape) never carries it. Conflict values ride raw: the projection formats timestamps as times, as the
  *  panel's orphanConflictValue does. */
 export interface OrphanDetailSeed {
   deadlineSource: string | null;
@@ -47,11 +43,8 @@ export interface OrphanDetailSeed {
   kitInstalled: boolean;
 }
 
-/** The listeners census + liveness stamps per lease
- *  (V7), adapter-side served data: the core serves the
- *  census keyed by session (state --part listeners) and
- *  the record carries the pulse result; a session with
- *  no entry serves no diagnostics (honest absence). */
+/** The listeners census + liveness stamps per lease (V7), adapter-side served data: the core serves the census keyed by session (state --part listeners) and
+ *  the record carries the pulse result; a session with no entry serves no diagnostics (honest absence). */
 export interface LeaseDiagSeed {
   listeners: { port: number; pid: number; cwd: string; suspect: string[] }[];
   heartbeatAgeS: number | null;
@@ -94,10 +87,8 @@ export interface Store {
 
 export function createSeedStore(): Store {
   return {
-  // The venue's accounts (venue rework): the primary
-  // account — the fake's one dialable credential — plus a
-  // second account of the same adapter that is configured
-  // but not brought in, so the per-account shape renders
+  // The venue's accounts (venue rework): the primary account, the fake's one dialable credential, plus a
+  // second account of the same adapter that is configured but not brought in, so the per-account shape renders
   // honestly (no balance, no spend, its own caps).
   budgetAccounts: [
     {
@@ -140,10 +131,8 @@ export function createSeedStore(): Store {
   // Session 44 was detected and marked at 1:36 PM (Access log);
   // session 52 was marked at 12:47 PM.
   orphanSeenAt: { "session-44": "2026-11-13T13:36:00-05:00", "session-52": "2026-11-13T12:47:00-05:00", "session-58": "2026-11-13T13:05:00-05:00" },
-  // The orphans census's derivation detail (V6): session
-  // 44's deadline derivation found its two sources in
-  // conflict (the renewal config's value won); session
-  // 52's deadline rides extension events alone and may
+  // The orphans census's derivation detail (V6): session 44's deadline derivation found its two sources in
+  // conflict (the renewal config's value won); session 52's deadline rides extension events alone and may
   // be stale; session 58 is a handover child.
   orphanDetail: {
     "session-44": {
@@ -182,12 +171,9 @@ export function createSeedStore(): Store {
       kitInstalled: true,
     },
   },
-  // The listeners census + liveness stamps (V7): Cozy
-  // Pilot carries a second listener whose cwd is
-  // deleted (the census's suspect derivation flags
-  // it); Ember Comet's session is under a sync claim;
-  // Storm Compass's keepalive heartbeat is unreadable
-  // and its last pulse timed out on a busy kernel.
+  // The listeners census + liveness stamps (V7): Cozy Pilot carries a second listener whose cwd is
+  // deleted (the census's suspect derivation flags it); Ember Comet's session is under a sync claim;
+  // Storm Compass's keepalive heartbeat is unreadable and its last pulse timed out on a busy kernel.
   leaseDiag: {
     "cozy-pilot-61": {
       listeners: [

@@ -1,32 +1,8 @@
 #!/usr/bin/env python3
-"""Served-payload capture for the S8 (scheduler) payload diff.
-
-Builds ONE fixture store — the S1 overlay capture's 26 fleet
-entries (docs/overlay/holding/scheduler + the pinned repo's two
-tracked entries), the crafted ledger seed and outbox seed in
-this directory — and serves contract 09's five /api/v1 views
-from one tree's own api module at a fixed instant:
-
-    python3 dump_served.py pinned   payloads-pinned.json
-    python3 dump_served.py pipeline payloads-current.json
-
-`pinned` runs the scheduler app of record at its pin
-(cf910ce, extracted from the pinned scheduler repo named by
-DUMP_SERVED_PINNED_REPO by git archive; the repo is only
-read). Its fixture entries are the capture verbatim
-(migration family present, as pinned).
-
-`pipeline` runs the mega repo's moved scheduling server
-(pipeline/scheduling/server/serving/api.py over pipeline/dispatch).
-Its fixture entries are the same capture with the migration
-field family stripped — amendment 3's target form, verified
-byte-identical to pipeline/scheduling/jobs/ as landed at S3.
-
-Engine construction is pinned to T0 and every view is served
-at NOW, so the payloads are deterministic apart from the
-process pid (normalized by diff_served.py). Nothing live is
-touched: the store lives in a scratch home, the live service
-on 8906 is never contacted.
+"""Served-payload capture for the S8 (scheduler) payload diff. Builds ONE fixture store: the S1 overlay capture's 26 fleet entries (docs/overlay/holding/scheduler + the pinned repo's two tracked entries), the crafted ledger seed and outbox seed in this directory, and serves contract 09's five /api/v1 views from one tree's own api module at a fixed instant: python3 dump_served.py pinned payloads-pinned.json; python3 dump_served.py pipeline payloads-current.json.
+`pinned` runs the scheduler app of record at its pin (cf910ce, extracted from the pinned scheduler repo named by DUMP_SERVED_PINNED_REPO by git archive; the repo is only read). Its fixture entries are the capture verbatim (migration family present, as pinned).
+`pipeline` runs the mega repo's moved scheduling server (pipeline/scheduling/server/serving/api.py over pipeline/dispatch). Its fixture entries are the same capture with the migration field family stripped: amendment 3's target form, verified byte-identical to pipeline/scheduling/jobs/ as landed at S3.
+Engine construction is pinned to T0 and every view is served at NOW, so the payloads are deterministic apart from the process pid (normalized by diff_served.py). Nothing live is touched: the store lives in a scratch home, the live service on 8906 is never contacted.
 """
 import glob
 import importlib.util
@@ -164,20 +140,15 @@ def serve(tree):
         "pings": api.pings_list(engine, NOW),
         "ledger": api.ledger_feed(engine, NOW, limit=500),
     }
-    # The G5 acked window exists only on the pipeline tree
-    # (the pinned api has no pings_recent route); the key is
-    # pipeline-only and diff_served.py dispositions it as
-    # such, by name.
+    # The G5 acked window exists only on the pipeline tree (the pinned api has no pings_recent route); the key is
+    # pipeline-only and diff_served.py dispositions it as such, by name.
     if hasattr(api, "pings_recent"):
         payloads["recent_pings"] = api.pings_recent(engine, NOW)
     return payloads
 
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): the tree and the
-# output path are required positionals; a short or
-# surplus argv is a usage refusal at exit 2, never an
-# IndexError.
+# The declared surface, parsed by the unified argv module (pipeline/platform/argv.py): the tree and the output path are required positionals; a short or
+# surplus argv is a usage refusal at exit 2, never an IndexError.
 DECL = {
     "name": "dump-served",
     "positionals": [

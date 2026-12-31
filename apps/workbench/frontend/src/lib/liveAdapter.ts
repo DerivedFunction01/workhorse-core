@@ -1,58 +1,7 @@
-// The LIVE adapter — the WorkbenchAdapter seam over the
-// work-record pipeline's served shapes (the feeds document,
-// feeds.ts). Every feed below projects a payload the
-// pipeline served; derivations the pipeline serves
-// (classification progress blocks, board portions, home
-// rollups) are consumed as served, never recomputed in the
-// client, except where a local mutation has moved state
-// past the snapshot — then the shared contract-03 pure
-// functions (arming.ts, the same ones the mock drives)
-// re-derive that item until the next document lands.
-//
-// Mutations mirror the mock adapter's writer semantics
-// over the projected state (contract 03 arming, guarded-
-// save CAS, contract 11's goal writer rules) and persist
-// through the pipeline's own writers: each write lands on
-// the serving shell's POST routes first (the same lib
-// writers `wb` calls), and the projected state moves only
-// on the server's acceptance — so a mutation survives a
-// reload and shows in `wb` (D-4, cured). The
-// writes are therefore async at the seam. Goal ping/posts
-// and annotation creates/replies joined the cured set
-// under W-C5: POST /api/goals/{slug}/… and
-// the messages route. Two verbs stay local by ruling
-// (the W-C5 dispositions, named at their methods): app
-// settings are local-only, and annotation resolved-ness
-// is derived-only — live surfaces render it read-only.
-//
-// Every fetch the adapter makes (the byte route, the
-// segment feed, the dataset engine, refresh/rescan)
-// rides the surface base: "" — same-origin — in the
-// serving shell's topology, or the integration entry's
-// ?api= base in the published form, where the app and
-// the surface do not share an origin by construction.
-//
-// In the rebuilt platform's frame form (REBUILD STEP 3)
-// the adapter instead carries a relay channel
-// (transport.ts): every route below maps onto its
-// wbApi/wbRaw action and rides the workhorse:*
-// postMessage relay to the shell, which executes the
-// action over the privileged bridge. The channel swaps
-// the transport beneath the seam — the server-first
-// semantics above are unchanged: a call still lands on
-// the server first, and a refusal still surfaces the
-// server's own error text (the envelope's, in the frame
-// form).
-//
-// Layout: the class below is the seam's surface. The
-// feeds document is projected by liveAdapter/state.ts
-// over the per-kind projections (liveAdapter/
-// todoProjection.ts, entryProjection.ts,
-// planProjection.ts, messageProjection.ts); the method
-// groups live in
-// the remaining liveAdapter/ modules as plain functions
-// over the shared context (liveAdapter/host.ts), and
-// the class delegates to them.
+// The LIVE adapter: the WorkbenchAdapter seam over the work-record pipeline's served shapes (the feeds document, feeds.ts). Every feed below projects a payload the pipeline served; derivations the pipeline serves (classification progress blocks, board portions, home rollups) are consumed as served, never recomputed in the client, except where a local mutation has moved state past the snapshot: then the shared contract-03 pure functions (arming.ts, the same ones the mock drives) re-derive that item until the next document lands.
+// Mutations mirror the mock adapter's writer semantics over the projected state (contract 03 arming, guarded-save CAS, contract 11's goal writer rules) and persist through the pipeline's own writers: each write lands on the serving shell's POST routes first (the same lib writers `wb` calls), and the projected state moves only on the server's acceptance, so a mutation survives a reload and shows in `wb` (D-4, cured). The writes are therefore async at the seam. Goal ping/posts and annotation creates/replies joined the cured set under W-C5: POST /api/goals/{slug}/… and the messages route. Two verbs stay local by ruling (the W-C5 dispositions, named at their methods): app settings are local-only, and annotation resolved-ness is derived-only: live surfaces render it read-only.
+// Every fetch the adapter makes (the byte route, the segment feed, the dataset engine, refresh/rescan) rides the surface base: "" (same-origin) in the serving shell's topology, or the integration entry's ?api= base in the published form, where the app and the surface do not share an origin by construction. In the rebuilt platform's frame form (REBUILD STEP 3) the adapter instead carries a relay channel (transport.ts): every route below maps onto its wbApi/wbRaw action and rides the workhorse:* postMessage relay to the shell, which executes the action over the privileged bridge. The channel swaps the transport beneath the seam: the server-first semantics above are unchanged: a call still lands on the server first, and a refusal still surfaces the server's own error text (the envelope's, in the frame form).
+// Layout: the class below is the seam's surface. The feeds document is projected by liveAdapter/state.ts over the per-kind projections (liveAdapter/todoProjection.ts, entryProjection.ts, planProjection.ts, messageProjection.ts); the method groups live in the remaining liveAdapter/ modules as plain functions over the shared context (liveAdapter/host.ts), and the class delegates to them.
 
 import type { WorkbenchFeeds } from "./feeds";
 import { actionForPost, type WbChannel } from "./transport";
@@ -147,12 +96,8 @@ export class LiveWorkbenchAdapter implements WorkbenchAdapter {
     return `${this.apiBase}${path}`;
   }
 
-  /** One write to the serving shell's POST routes — the
-   *  one mutation path (D-4): the live adapter's writes
-   *  land on the server first, through the same lib
-   *  writers `wb` calls, and local state moves only on
-   *  the server's acceptance. A refusal throws with the
-   *  server's own error text, so the caller's guard
+  /** One write to the serving shell's POST routes: the one mutation path (D-4): the live adapter's writes land on the server first, through the same lib
+   *  writers `wb` calls, and local state moves only on the server's acceptance. A refusal throws with the server's own error text, so the caller's guard
    *  surfaces it and the snapshot stays untouched. */
   private async postJson<T>(path: string, body: unknown): Promise<T> {
     if (this.channel) return this.postViaChannel<T>(path, body);
@@ -179,17 +124,9 @@ export class LiveWorkbenchAdapter implements WorkbenchAdapter {
     return payload as T;
   }
 
-  /** postJson over the relay channel (the frame form):
-   *  the path translates to its workbench action
-   *  (transport.ts), the bridge envelope adapts back to
-   *  postJson's contract — a 2xx envelope serves its
-   *  payload; any other status throws with the server's
-   *  error text (the envelope's error, falling back to
-   *  the payload's); a relay-level rejection is the
-   *  could-not-reach refusal. A path no action carries
-   *  throws unsent — the table covers every postJson
-   *  call site, so that throw is a build defect, never
-   *  a runtime path. */
+  /** postJson over the relay channel (the frame form): the path translates to its workbench action (transport.ts), the bridge envelope adapts back to postJson's contract: a 2xx envelope serves its
+   *  payload; any other status throws with the server's error text (the envelope's error, falling back to the payload's); a relay-level rejection is the could-not-reach refusal. A path no action carries
+   *  throws unsent: the table covers every postJson call site, so that throw is a build defect, never a runtime path. */
   private async postViaChannel<T>(path: string, body: unknown): Promise<T> {
     const channel = this.channel as WbChannel;
     const mapped = actionForPost(path, body);
@@ -402,11 +339,8 @@ export class LiveWorkbenchAdapter implements WorkbenchAdapter {
   }
 
   // -- entry lifecycle (W4) ----------------------------------
-  // The mock adapter's writer semantics over the projected
-  // entries, with persistence through the pipeline's
-  // writers (POST …/entries/{id}/action, …/file): every
-  // method below lands its write on the server first and
-  // mirrors it into the snapshot only on acceptance (D-4).
+  // The mock adapter's writer semantics over the projected entries, with persistence through the pipeline's writers (POST …/entries/{id}/action, …/file): every
+  // method below lands its write on the server first and mirrors it into the snapshot only on acceptance (D-4).
 
   async setEntryStatus(id: string, status: RuledStatus): Promise<Entry> {
     return entryMutations.setEntryStatus(this.host, id, status);

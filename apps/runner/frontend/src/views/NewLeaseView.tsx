@@ -20,10 +20,8 @@ import { GrantCard } from "./GrantCard";
 type GrantKind = "normal" | "two-tier";
 const CUSTOM = "__custom__";
 
-/** One served-spec row: the core's label, its descriptor,
- *  and its rate — "Cost unconfirmed" when the core serves
- *  no rate. The catalog is the served specs portion; there
- *  is no client-side fallback list. */
+/** One served-spec row: the core's label, its descriptor, and its rate, "Cost unconfirmed" when the core serves
+ *  no rate. The catalog is the served specs portion; there is no client-side fallback list. */
 function SpecRow({
   spec,
   selected,
@@ -46,15 +44,9 @@ function SpecRow({
   );
 }
 
-/** Frame 3 — New lease. Every control works against the
- *  served contracts: the shape catalog is the core's specs
- *  portion (every shape it offers is startable here), the
- *  duration is the shared picker set or a custom value,
- *  the caller is registry-validated, and the acquire is
- *  priced from the served rate — an unconfirmed rate
- *  projects nothing. Two-tier mode is the grant's own
- *  surface: the start form (burst spec + grant hours)
- *  while no grant is active, the grant card while one is. */
+/** Frame 3, New lease. Every control works against the served contracts: the shape catalog is the core's specs portion (every shape it offers is startable here), the
+ *  duration is the shared picker set or a custom value, the caller is registry-validated, and the acquire is priced from the served rate; an unconfirmed rate
+ *  projects nothing. Two-tier mode is the grant's own surface: the start form (burst spec + grant hours) while no grant is active, the grant card while one is. */
 export function NewLeaseView({
   snap,
   onAcquired,
@@ -63,10 +55,8 @@ export function NewLeaseView({
   onAcquired: (session: string) => void;
 }) {
   const [kind, setKind] = useState<GrantKind>("normal");
-  // Venue is a choice only when the specs portion serves more
-  // than one venue's catalog; each venue's shapes list apart,
-  // and switching venue re-points the shape at that venue's
-  // first shape. The two-tier grant is the home venue's
+  // Venue is a choice only when the specs portion serves more than one venue's catalog; each venue's shapes list apart,
+  // and switching venue re-points the shape at that venue's first shape. The two-tier grant is the home venue's
   // envelope, so its burst list is the home venue's shapes.
   const venues: { venue: string; venueLabel: string }[] = [];
   for (const s of snap.specs) {

@@ -39,11 +39,8 @@ export async function writeTodo(h: LiveHost, id: string,
   if (patch.title !== undefined && patch.title.trim().length === 0) {
     throw new Error("title must not be empty");
   }
-  // Server first (the one mutation path): title/notes
-  // ride set-fields; a status or cadence change rides
-  // set-status, whose writer arms/retires the progress
-  // schedule in the same write. Local state below moves
-  // only on the server's acceptance.
+  // Server first (the one mutation path): title/notes ride set-fields; a status or cadence change rides set-status, whose writer arms/retires the progress
+  // schedule in the same write. Local state below moves only on the server's acceptance.
   const todosPath = `/api/projects/${encodeURIComponent(t.project)}/todos`;
   if (patch.title !== undefined || patch.notes !== undefined) {
     await h.postJson(todosPath, {

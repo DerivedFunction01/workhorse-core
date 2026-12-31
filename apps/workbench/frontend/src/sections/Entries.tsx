@@ -14,9 +14,7 @@ import {
   Subtitle,
 } from "../components/ui";
 
-// Frame 11 · Entries — the unified collection (SPEC §8.5):
-// two filter rows (kind, then ruled status) over the
-// project's registry entries. A row opens the entry's own
+// Frame 11 · Entries: the unified collection (SPEC §8.5): two filter rows (kind, then ruled status) over the project's registry entries. A row opens the entry's own
 // surface: mockups drill in, docs peek, plans open Plans.
 
 const KINDS: { value: EntryKind | "all"; label: string }[] = [
@@ -94,13 +92,8 @@ export function Entries() {
           const pill = KIND_PILL[e.kind];
           return (
             <Row key={e.id} last={i === shown.length - 1} onClick={() => open(e.id)}>
-              {/* Two-line discipline (the kit Row form, owner's
-                  row ruling): line 1 is the kind pill +
-                  the truncating title + chevron; the review badge
-                  rides line 2 beside the truncating sub, flex-none
-                  — neither text line competes with the badge for
-                  width, so the row can never balloon at phone
-                  width. */}
+              {/* Two-line discipline (the kit Row form, owner's row ruling): line 1 is the kind pill + the truncating title + chevron; the review badge rides line 2 beside the truncating sub, flex-none:
+                  neither text line competes with the badge for width, so the row can never balloon at phone width. */}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-nowrap items-center gap-3">
                   <span

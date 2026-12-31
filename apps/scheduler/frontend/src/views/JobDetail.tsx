@@ -33,12 +33,8 @@ import {
   isToday,
 } from "../format";
 
-/** The LogRow badge form of a run outcome (the timeline
- *  study's scoped variant: outcome = badge, detail prose =
- *  headline, time = meta). The tone mapping is runChip's,
- *  exactly; the label is the outcome word — where runChip's
- *  text form appends the run's time ("Ran · 3:04 PM"), the
- *  badge omits it, because the time rides the row's own
+/** The LogRow badge form of a run outcome (the timeline study's scoped variant: outcome = badge, detail prose = headline, time = meta). The tone mapping is runChip's,
+ *  exactly; the label is the outcome word: where runChip's text form appends the run's time ("Ran · 3:04 PM"), the badge omits it, because the time rides the row's own
  *  meta line. */
 function runBadge(run: RunView): { tone: LogRowTone; text: string } {
   switch (run.status) {
@@ -303,10 +299,8 @@ export function JobDetail({
           <GroupLabel>Ping history</GroupLabel>
           <GroupedList>
             {detail.ping_history.map((row, i) => {
-              // The window serves the server's event rows (S8):
-              // the headline is the served detail string; the
-              // badge reads the event kind — acked, voided, or
-              // still waiting (created / woken / coalesced).
+              // The window serves the server's event rows (S8): the headline is the served detail string; the
+              // badge reads the event kind: acked, voided, or still waiting (created / woken / coalesced).
               const entry: LogRowEntry = {
                 dateToken: fmtDateToken(row.ts, detail.timezone),
                 time: fmtTimeOfDay(row.ts, detail.timezone),

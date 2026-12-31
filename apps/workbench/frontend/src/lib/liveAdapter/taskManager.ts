@@ -1,11 +1,6 @@
-// Live adapter Task Manager read: the load monitor's
-// snapshot as served by GET /api/task-manager. The
-// backend serves the shape ready (fresh rows, or honest
-// absence — stamp, stale: true, empty lists — when the
-// snapshot is stale); this client only fetches and
-// hands the served shape on, in the documents.ts form.
-// No channel action exists for this route, so the fetch
-// form is the only form.
+// Live adapter Task Manager read: the load monitor's snapshot as served by GET /api/task-manager. The backend serves the shape ready (fresh rows, or honest
+// absence: stamp, stale: true, empty lists, when the snapshot is stale); this client only fetches and hands the served shape on, in the documents.ts form.
+// No channel action exists for this route, so the fetch form is the only form.
 
 import type { LiveHost } from "./host";
 

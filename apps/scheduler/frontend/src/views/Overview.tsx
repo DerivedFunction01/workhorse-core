@@ -26,12 +26,8 @@ export function Overview({
   const overview = api.getOverview();
   const jobs = api.listJobs();
 
-  // The counts split (contract 09, amendment):
-  // the Status group counts the OPERATOR's jobs from the
-  // served classification; built-ins summarize on their own
-  // row. Last outcome and Next wake stay fleet-wide — the
-  // frame shows the fleet's next wake (bridge-wake, a
-  // built-in) by name.
+  // The counts split (contract 09, amendment): the Status group counts the OPERATOR's jobs from the served classification; built-ins summarize on their own
+  // row. Last outcome and Next wake stay fleet-wide: the frame shows the fleet's next wake (bridge-wake, a built-in) by name.
   const operators = jobs.filter((j) => j.audience === "operator");
   const builtins = jobs.filter((j) => j.audience === "builtin");
   const operatorEnabled = operators.filter((j) => j.status === "active").length;

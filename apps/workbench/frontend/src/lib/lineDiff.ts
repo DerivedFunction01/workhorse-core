@@ -1,9 +1,5 @@
-// Simple line diff (context / add / del) between two text
-// snapshots — shared by the peek's Diff tab (components/ui
-// re-exports it) and the adapters' diff model. It lives in
-// lib/ so the seam code the validate harness bundles
-// headlessly never pulls a component module (and its kit /
-// react imports) into the bundle graph.
+// Simple line diff (context / add / del) between two text snapshots, shared by the peek's Diff tab (components/ui re-exports it) and the adapters' diff model. It lives in
+// lib/ so the seam code the validate harness bundles headlessly never pulls a component module (and its kit / react imports) into the bundle graph.
 
 export function lineDiff(
   head: string,

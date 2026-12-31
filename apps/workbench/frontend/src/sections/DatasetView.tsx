@@ -5,12 +5,8 @@ import { useAdapter } from "../lib/store";
 import type { DatasetTable, RepoFile } from "../lib/types";
 import { Group, GroupLabel, Lab, Row, Sub, Val } from "../components/ui";
 
-// Dataset depth (W11): the peek's table tab grown into the
-// original's dataset surface — table select over the
-// file's served tables, a column filter, sorting,
-// pagination, numeric column stats, and the SQL console
-// over the dataset SQL route (the repos POST dispatch —
-// run_dataset_sql server-side; the snapshot engine answers
+// Dataset depth (W11): the peek's table tab grown into the original's dataset surface: table select over the file's served tables, a column filter, sorting,
+// pagination, numeric column stats, and the SQL console over the dataset SQL route (the repos POST dispatch: run_dataset_sql server-side; the snapshot engine answers
 // when the route is not there, and says so).
 
 const PAGE_SIZE = 10;
@@ -112,13 +108,8 @@ export function DatasetView({
 
   const gridFor = (t: DatasetTable, rows: string[][], label: string) => (
     <div
-      // The kit table is w-full table-fixed with equal
-      // columns: without a floor it compresses to the phone
-      // viewport and every cell ellipsizes (record IDs
-      // unreadable at 88px columns, mobile critic).
-      // The per-column floor (220px — an
-      // record number plus cell padding) keeps values
-      // whole; the box scrolls horizontally to reach them.
+      // The kit table is w-full table-fixed with equal columns: without a floor it compresses to the phone viewport and every cell ellipsizes (record IDs
+      // unreadable at 88px columns, mobile critic). The per-column floor (220px: an record number plus cell padding) keeps values whole; the box scrolls horizontally to reach them.
       className="overflow-x-auto"
       style={{
         backgroundColor: "var(--ui-surface-2)",

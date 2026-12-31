@@ -23,9 +23,7 @@ export function projectMessage(
       target = { section: "plans", bundle };
     } else if (row.showcase || row.anchor_type === "component") {
       kind = "mockup";
-      // The entry's project rides the target as data,
-      // resolved from the adapter's entries catalogue —
-      // the message's own project_slug can name a
+      // The entry's project rides the target as data, resolved from the adapter's entries catalogue: the message's own project_slug can name a
       // non-project source (the doctor).
       const slug = entryProject?.(ref);
       target = slug

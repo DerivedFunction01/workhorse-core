@@ -9,11 +9,8 @@ import type { Entry } from "../types";
 import type { LiveHost } from "./host";
 
 
-/** The entry's page over the byte route (SPEC §7): the
- *  main file's exact bytes, fetched from /raw — the same
- *  construction the viewer's getEntryPage action used.
- *  The route answers refusals as plain text; the reason
- *  rides the result, never a partial page. */
+/** The entry's page over the byte route (SPEC §7): the main file's exact bytes, fetched from /raw: the same construction the viewer's getEntryPage action used.
+ *  The route answers refusals as plain text; the reason rides the result, never a partial page. */
 export async function entryPage(h: LiveHost, id: string): Promise<EntryPageResult> {
   const e = h.entry(id);
   if (!e) return { ok: false, reason: `Unknown entry: ${id}` };
@@ -54,14 +51,8 @@ export async function entryPage(h: LiveHost, id: string): Promise<EntryPageResul
   };
 }
 
-/** entryPage over the relay channel (the frame form):
- *  the getEntryPage action reads the detail over wbApi
- *  and the main file's exact bytes over wbRaw server-
- *  side, and hands them back base64-encoded in the
- *  envelope — the client decodes and renders, exactly
- *  as with the byte route's bytes. A refusal rides the
- *  envelope's error text; a status-0 envelope is the
- *  bridge's unreachable diagnosis. */
+/** entryPage over the relay channel (the frame form): the getEntryPage action reads the detail over wbApi and the main file's exact bytes over wbRaw server-side, and hands them back base64-encoded in the
+ *  envelope: the client decodes and renders, exactly as with the byte route's bytes. A refusal rides the envelope's error text; a status-0 envelope is the bridge's unreachable diagnosis. */
 async function entryPageViaChannel(h: LiveHost, e: Entry,
     id: string,): Promise<EntryPageResult> {
   const channel = h.channel as WbChannel;
@@ -103,12 +94,8 @@ async function entryPageViaChannel(h: LiveHost, e: Entry,
   };
 }
 
-/** The entry's document as served segments (the
- *  segment feed): blocks of text runs plus math nodes,
- *  segmented by the pipeline — the client renders the
- *  served shape and never parses the document itself.
- *  Refusals (held by reference, main file a rendered
- *  page) ride the result with the route's own reason;
+/** The entry's document as served segments (the segment feed): blocks of text runs plus math nodes, segmented by the pipeline: the client renders the
+ *  served shape and never parses the document itself. Refusals (held by reference, main file a rendered page) ride the result with the route's own reason;
  *  the stage falls back to the byte route on a refusal. */
 export async function entrySegments(h: LiveHost, id: string): Promise<EntrySegmentsResult> {
   const e = h.entry(id);

@@ -1,9 +1,6 @@
-// The mock adapter's projections: the served views folded
-// from the store (lease / run / budget / grant / access /
-// event views and the snapshot composition), as free
-// functions over a MockContext — the store, the venue
-// clock, and the session-name derivation the projections
-// read. Split from adapter.ts along the projection seam;
+// The mock adapter's projections: the served views folded from the store (lease / run / budget / grant / access /
+// event views and the snapshot composition), as free functions over a MockContext: the store, the venue
+// clock, and the session-name derivation the projections read. Split from adapter.ts along the projection seam;
 // MockVenueAdapter delegates to these.
 
 import type {
@@ -90,18 +87,8 @@ export function currentBalance(ctx: MockContext): number {
   return Math.max(0, Math.round(OPENING_BALANCE_CU - spent));
 }
 
-/** The mock's served lease card: the fixture form of
- *  the shape the real backend assembles in its state
- *  build (card.py) — the same fields under the same
- *  rules, over the mock's store, so the mock surface
- *  renders the card exactly as the live surface does
- *  (one API). The build clock floors to the minute,
- *  the precision every card time value is presented
- *  at; the display name is the mock's served name for
- *  the session (its session catalog), as the real
- *  card's is the backend's derivation. Fields the
- *  mock's record does not carry (target, account, the
- *  entry's action) serve null. */
+/** The mock's served lease card: the fixture form of the shape the real backend assembles in its state build (card.py), the same fields under the same rules, over the mock's store, so the mock surface renders the card exactly as the live surface does (one API). The build clock floors to the minute, the precision every card time value is presented at; the display name is the mock's served name for the session (its session catalog), as the real card's is the backend's derivation.
+ *  Fields the mock's record does not carry (target, account, the entry's action) serve null. */
 export function leaseCard(ctx: MockContext, lease: LeaseRecord): ServedLeaseCard {
   const nowMs = Math.floor(ctx.clockMs / 60000) * 60000;
   const deadlineMs = Date.parse(lease.deadline);
@@ -153,10 +140,8 @@ export function leaseCard(ctx: MockContext, lease: LeaseRecord): ServedLeaseCard
       : `${fmtTime(lease.deadline)} · ${fmtRemaining(remainingMs)}`,
     rate_cu_per_hour: lease.rate_cu_per_hour,
     rate_label: rateLabel,
-    // The card's reserved rule (card.py): the acquire
-    // snapshot's reserved figure, unprojected records
-    // serving their reserved_cu — with no zeroing for
-    // an expired lease (the mock's earlier view zeroed
+    // The card's reserved rule (card.py): the acquire snapshot's reserved figure, unprojected records
+    // serving their reserved_cu, with no zeroing for an expired lease (the mock's earlier view zeroed
     // it; the card's rule is canonical).
     reserved_cu: lease.budget_at_acquire?.reserved_cu ?? 0,
     envelope_id: lease.envelope_id ?? null,
@@ -174,12 +159,8 @@ export function leaseCard(ctx: MockContext, lease: LeaseRecord): ServedLeaseCard
   };
 }
 
-/** The card fixture's diagnostics block, in card.py's
- *  form: the diag seed's heartbeat / pulse / burn
- *  labels and sync claim, or null when the seed
- *  carries nothing the block serves (no heartbeat, no
- *  pulse, no claim — a listeners-only seed serves its
- *  census through the view composition, not the card). */
+/** The card fixture's diagnostics block, in card.py's form: the diag seed's heartbeat / pulse / burn labels and sync claim, or null when the seed
+ *  carries nothing the block serves (no heartbeat, no pulse, no claim; a listeners-only seed serves its census through the view composition, not the card). */
 function cardDiagnostics(
   ctx: MockContext,
   lease: LeaseRecord,
@@ -208,11 +189,8 @@ export function leaseView(ctx: MockContext, lease: LeaseRecord): LeaseView {
   return leaseViewFromCard(card, diagnosticsView(ctx, card, lease));
 }
 
-/** The lease card's diagnostics (V7): the card
- *  fixture's served labels composed with the diag
- *  seed's listeners census (the census is not card
- *  content). A session neither source carries serves
- *  null. */
+/** The lease card's diagnostics (V7): the card fixture's served labels composed with the diag seed's listeners census (the census is not card
+ *  content). A session neither source carries serves null. */
 export function diagnosticsView(ctx: MockContext, card: ServedLeaseCard, lease: LeaseRecord): LeaseDiagnosticsView | null {
   const seed = ctx.store.leaseDiag[lease.session];
   return leaseDiagnosticsFromCard(card, {
@@ -272,10 +250,8 @@ export function budget(ctx: MockContext): BudgetView {
   const balanceCu = currentBalance(ctx);
   const usedTodayCu = Math.round(used);
   const days = usedTodayCu > 0 ? Math.floor(balanceCu / usedTodayCu) : 0;
-  // The fake's leases all ride the primary account (the one
-  // live credential); the other accounts' figures are their
-  // own — zero spend, and a null balance until the account
-  // is brought in and can be dialed.
+  // The fake's leases all ride the primary account (the one live credential); the other accounts' figures are their
+  // own: zero spend, and a null balance until the account is brought in and can be dialed.
   const primary = ctx.store.budgetAccounts.find((a) => a.credential === "live") ?? ctx.store.budgetAccounts[0];
   const capHeadroom = primary.caps.daily != null ? Math.max(0, primary.caps.daily - usedTodayCu) : Infinity;
   const accounts: BudgetAccountView[] = ctx.store.budgetAccounts.map((a) => {
@@ -385,15 +361,8 @@ export function sessionNamedIn(ctx: MockContext, text: string): string | null {
 }
 
 /**
- * Split the record's one message string into headline +
- * meta, per the forms the venue's messages actually take:
- * a trailing parenthetical that is a shape label or a
- * session name rides the meta line; an em-dash tail that
- * names a session or a caller ("caller X") does the same;
- * anything else stays whole. A session named anywhere
- * resolves the drawer's entity; when the split leaves no
- * meta and the named session is a live lease, the meta is
- * its holder ("held by gamma-thread" — frame B1).
+ * Split the record's one message string into headline + meta, per the forms the venue's messages actually take: a trailing parenthetical that is a shape label or a session name rides the meta line; an em-dash tail that names a session or a caller ("caller X") does the same; anything else stays whole.
+ * A session named anywhere resolves the drawer's entity; when the split leaves no meta and the named session is a live lease, the meta is its holder ("held by gamma-thread", frame B1).
  */
 export function splitEventMessage(
   ctx: MockContext,
@@ -473,12 +442,8 @@ export function fmtDayTime(ctx: MockContext, iso: string): string {
   return `${sameDay ? "Today" : fmtDateToken(iso)} · ${fmtTimeLong(iso)}`;
 }
 
-/** The access log's served projection (the LogRow scoped
- *  variant's entry shape): the record's detail ends with
- *  the time it was written ("… · 1:36 PM") — the split
- *  lifts that time out to lead the meta line, as the
- *  event split does, and the remainder is the meta. A
- *  record whose detail is only its time serves no meta.
+/** The access log's served projection (the LogRow scoped variant's entry shape): the record's detail ends with the time it was written ("… · 1:36 PM"); the split
+ *  lifts that time out to lead the meta line, as the event split does, and the remainder is the meta. A record whose detail is only its time serves no meta.
  *  The record's chip, where served, is the row's kind. */
 export function accessLogView(ctx: MockContext, a: AccessEntry): AccessLogView {
   const time = fmtTime(a.at);
@@ -565,12 +530,8 @@ export function eventView(ctx: MockContext, e: VenueEvent): EventView {
   };
 }
 
-/** The served grant projection: the active grant record
- *  plus its envelope block — the attributed leases and
- *  spend versus the snapshot caps, folded from the
- *  journal segments of the envelope's own leases (the
- *  same segments the budget folds). No standing lease
- *  rides the mock, so standing spend serves null —
+/** The served grant projection: the active grant record plus its envelope block, the attributed leases and spend versus the snapshot caps, folded from the
+ *  journal segments of the envelope's own leases (the same segments the budget folds). No standing lease rides the mock, so standing spend serves null:
  *  honest absence, as the panel renders it. */
 export function grantView(ctx: MockContext): GrantView | null {
   const grant = activeGrant(ctx);
@@ -619,11 +580,8 @@ export function grantView(ctx: MockContext): GrantView | null {
   };
 }
 
-/** The served access list: every live session with its
- *  attribution — record-backed sessions carry their
- *  record's caller; evidence-only sessions with no caller
- *  on their evidence are unattributed and carry the
- *  release. */
+/** The served access list: every live session with its attribution: record-backed sessions carry their record's caller; evidence-only sessions with no caller
+ *  on their evidence are unattributed and carry the release. */
 export function accessView(ctx: MockContext): AccessSessionView[] {
   const CLASS_LABEL: Record<string, string> = {
     gpu: "GPU",
@@ -688,10 +646,8 @@ export function composeSnapshot(ctx: MockContext): Snapshot {
         ? Math.max(1, Math.round((ctx.clockMs - Date.parse(seenAt)) / 60000))
         : 0;
       const runs = ctx.store.runs.filter((r) => r.session === session).length;
-      // E4: the orphan's in-flight jobs, served with the
-      // census — non-terminal backing records only, oldest
-      // first, in the same view form the census's entries
-      // take (the mock's records carry the job's name; the
+      // E4: the orphan's in-flight jobs, served with the census: non-terminal backing records only, oldest
+      // first, in the same view form the census's entries take (the mock's records carry the job's name; the
       // label is that name).
       const jobs: OrphanJobView[] = ctx.store.runs
         .filter((r) => r.session === session && NONTERMINAL_RUN_STATES.includes(r.state))
@@ -706,10 +662,8 @@ export function composeSnapshot(ctx: MockContext): Snapshot {
             tone: v.stateTone,
           };
         });
-      // V6: the census's derivation detail — the
-      // evidenced shape or the class's candidate list,
-      // the deadline's source and conflicts, the
-      // creator claim, and the handover state.
+      // V6: the census's derivation detail: the evidenced shape or the class's candidate list,
+      // the deadline's source and conflicts, the creator claim, and the handover state.
       const detail = ctx.store.orphanDetail[session];
       const evidenced = ev.shape != null;
       const cls = shapeClass(ev.spec);

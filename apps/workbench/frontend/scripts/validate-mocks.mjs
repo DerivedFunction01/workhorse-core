@@ -1,26 +1,5 @@
-// validate-mocks.mjs — the mock discipline check.
-//
-// Bundles the app's own seam code (arming + mock adapter +
-// seed) and drives it headlessly:
-//   1. every armed row the mock store produces validates
-//      against contracts/schemas/armed-row.schema.json;
-//   2. the row this code renders for the S0 fixture todo is
-//      field-identical to the pinned writer's own fixture
-//      (contracts/fixtures/armed-row.json);
-//   3. a status post recorded through the adapter validates
-//      against contracts/schemas/status-post.schema.json;
-//   4. the scheduler-entry render carries contract 14's
-//      fixture fields and none of the migrated family
-//      (amendment 3);
-//   5. the flows are exercised: doing arms, done/blocked
-//      retire, opt-out disarms, checkpoint line format, todo
-//      id scheme, guarded-save CAS (fresh sha saves, stale
-//      sha refuses untouched), goal ping + terminal post
-//      clearing the sticky owner-waiting declaration.
-// Viewer shapes without a schema (feeds, board, classification)
-// are validated by construction against the review's shape
-// tables — see the lane report.
-//
+// validate-mocks.mjs, the mock discipline check. Bundles the app's own seam code (arming + mock adapter + seed) and drives it headlessly: 1. every armed row the mock store produces validates against contracts/schemas/armed-row.schema.json; 2. the row this code renders for the S0 fixture todo is field-identical to the pinned writer's own fixture (contracts/fixtures/armed-row.json); 3. a status post recorded through the adapter validates against contracts/schemas/status-post.schema.json;
+// 4. the scheduler-entry render carries contract 14's fixture fields and none of the migrated family (amendment 3); 5. the flows are exercised: doing arms, done/blocked retire, opt-out disarms, checkpoint line format, todo id scheme, guarded-save CAS (fresh sha saves, stale sha refuses untouched), goal ping + terminal post clearing the sticky owner-waiting declaration. Viewer shapes without a schema (feeds, board, classification) are validated by construction against the review's shape tables: see the lane report.
 // Run: npm run validate:mocks   (exit 1 on any failure)
 
 import { parseOnly, USAGE_EXIT } from "../../../../tools/argv.mjs";
@@ -31,11 +10,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 
-// The unified argv guard (tools/argv.mjs): this tool
-// takes no arguments — any argument is a usage refusal
-// (exit 2) and --help prints the generated help, so an
-// invocation can never fall through to the full job on
-// a stray or mistyped flag.
+// The unified argv guard (tools/argv.mjs): this tool takes no arguments: any argument is a usage refusal (exit 2) and --help prints the generated help, so an
+// invocation can never fall through to the full job on a stray or mistyped flag.
 const _argvOutcome = parseOnly({ name: "validate-mocks" }, process.argv.slice(2));
 if (!_argvOutcome.ok) {
   console.error(_argvOutcome.error);
@@ -253,9 +229,7 @@ check(
 const disarmed = await adapter.setGoalPing("document-parsing-successor", false);
 check("goal ping disarms through the record", disarmed.ping.armed === false);
 
-// 6. The Goals section's records (storyboard
-//    storyboard-goals.html + contract 11
-//    amendment). Run against a fresh adapter: §5e mutated
+// 6. The Goals section's records (storyboard storyboard-goals.html + contract 11 amendment). Run against a fresh adapter: §5e mutated
 //    the first one's posts.
 const a2 = new MockWorkbenchAdapter(() => NOW);
 
@@ -385,9 +359,7 @@ check(
     "wb-armed-aldercrest-genre-defect-ruling-line-cure.json",
 );
 
-// 7. Entry pages (W1): the mock serves a stand-in page in
-//    the byte route's shape for a specimen — a complete
-//    document in the entry's recorded mode — and refuses
+// 7. Entry pages (W1): the mock serves a stand-in page in the byte route's shape for a specimen, a complete document in the entry's recorded mode, and refuses
 //    a by-reference entry with the live store's reason.
 const mockPage = await a2.entryPage("e-launcher");
 check(

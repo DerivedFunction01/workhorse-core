@@ -16,14 +16,9 @@ import {
   Val,
 } from "../components/ui";
 
-// Task Manager — the load monitor's snapshot, served ready
-// by GET /api/task-manager through the seam. The section
-// renders the served shape only: a stat-and-range header,
-// the live venues, and the process ledger heaviest first.
-// Long argv clamps on the row and expands in place. The one
-// act is routing a finding to a process's owning thread —
-// a sent message thread carrying the finding, through the
-// seam's compose verb. No kill act: that scope is unruled.
+// Task Manager: the load monitor's snapshot, served ready by GET /api/task-manager through the seam. The section renders the served shape only: a stat-and-range header,
+// the live venues, and the process ledger heaviest first. Long argv clamps on the row and expands in place. The one act is routing a finding to a process's owning thread:
+// a sent message thread carrying the finding, through the seam's compose verb. No kill act: that scope is unruled.
 
 const POLL_MS = 15_000;
 

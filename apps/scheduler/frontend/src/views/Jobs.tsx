@@ -1,18 +1,6 @@
-// The Jobs list, grouped (approved mockup frames 1–3 +
-// the owner's taxonomy refinement; contract 09
-// amendment). The split is the SERVED classification, never
-// derived here: operator jobs are full rows in the "Yours"
-// group exactly as before; built-ins are compact single-
-// line rows in the Built-in group — family built-ins carry
-// their family tag, direct built-ins carry none (placement
-// is the whole statement). Search and the status segment
-// filter BOTH groups; a group with no matches hides, and
-// the no-match state stays the honest empty state.
-//
-// Composition: at phone width the Built-in group opens
-// with its header row (count + running summary, a working
-// disclosure); on desktop the group label carries the
-// summary and the rows split across two columns (frame 3).
+// The Jobs list, grouped (approved mockup frames 1–3 + the owner's taxonomy refinement; contract 09 amendment). The split is the SERVED classification, never derived here: operator jobs are full rows in the "Yours" group exactly as before; built-ins are compact single-line rows in the Built-in group: family built-ins carry their family tag, direct built-ins carry none (placement is the whole statement).
+// Search and the status segment filter BOTH groups; a group with no matches hides, and the no-match state stays the honest empty state.
+// Composition: at phone width the Built-in group opens with its header row (count + running summary, a working disclosure); on desktop the group label carries the summary and the rows split across two columns (frame 3).
 
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";

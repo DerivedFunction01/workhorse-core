@@ -1,33 +1,5 @@
-// validate-relay.mjs — the frame transport check
-// (REBUILD STEP 3).
-//
-// Builds the fixture feeds document through the pipeline
-// server half (scripts/fixture_feeds.py, as validate-live
-// does), bundles the live adapter, and drives it over a
-// RELAY channel instead of HTTP: the adapter is
-// constructed with a stub WbChannel that stands in for
-// the shell relay + privileged bridge — it records every
-// (action, args) the adapter sends and answers with
-// bridge envelopes {status, payload, error} carrying the
-// fixture's semantics (the goal record adopted whole, the
-// §12 annotation create, the guarded-save CAS over the
-// served sha, the entry page's base64 bytes, the dataset
-// engine's rows).
-//
-// The proof therefore exercises the adapter's transport
-// translation and envelope adaptation end to end — every
-// route the seam calls lands on its wbApi/wbRaw action
-// with the server set's arg shapes, 2xx envelopes serve
-// their payloads, refusals surface the server's text,
-// a status-0 envelope refuses with the bridge's
-// diagnosis, and a relay-level rejection is the seam's
-// could-not-reach refusal with local state untouched
-// (server-first, W-C5). It does NOT exercise the live
-// shell: the artifact runtime's relay is platform's
-// step-3 integration surface, and this stub is its
-// faithful stand-in at the wire contract
-// (workhorse:action-request/response, envelope verbatim).
-//
+// validate-relay.mjs, the frame transport check (REBUILD STEP 3). Builds the fixture feeds document through the pipeline server half (scripts/fixture_feeds.py, as validate-live does), bundles the live adapter, and drives it over a RELAY channel instead of HTTP: the adapter is constructed with a stub WbChannel that stands in for the shell relay + privileged bridge: it records every (action, args) the adapter sends and answers with bridge envelopes {status, payload, error} carrying the fixture's semantics (the goal record adopted whole, the §12 annotation create, the guarded-save CAS over the served sha, the entry page's base64 bytes, the dataset engine's rows).
+// The proof therefore exercises the adapter's transport translation and envelope adaptation end to end: every route the seam calls lands on its wbApi/wbRaw action with the server set's arg shapes, 2xx envelopes serve their payloads, refusals surface the server's text, a status-0 envelope refuses with the bridge's diagnosis, and a relay-level rejection is the seam's could-not-reach refusal with local state untouched (server-first, W-C5). It does NOT exercise the live shell: the artifact runtime's relay is platform's step-3 integration surface, and this stub is its faithful stand-in at the wire contract (workhorse:action-request/response, envelope verbatim).
 // Run: npm run validate:relay   (exit 1 on any failure)
 
 import { execFileSync } from "node:child_process";
@@ -107,10 +79,8 @@ const stubChannel = async (action, args = {}) => {
       return { status: 200, payload: { todo: { id: body.id ?? "x" } }, error: null };
     }
     case "goalPing": {
-      // The fixture workspace serves no goals, so the
-      // stub synthesizes the served record in the store's
-      // shape — the adapter adopts the response's goal
-      // whole, which is the behaviour under test.
+      // The fixture workspace serves no goals, so the stub synthesizes the served record in the store's
+      // shape: the adapter adopts the response's goal whole, which is the behaviour under test.
       const goal = {
         slug: args.slug,
         title: "Relay goal",
@@ -249,9 +219,7 @@ check(
 );
 
 // -- the guarded repo save rides saveRepoFile (CAS) -------
-// The README's content and sha serve on demand through
-// the Code route now (SPEC §21) — the document carries
-// no file tree — so the open rides repoFileContent and
+// The README's content and sha serve on demand through the Code route now (SPEC §21): the document carries no file tree, so the open rides repoFileContent and
 // the peek's sha256 is the save's CAS base.
 const readme = await adapter.repoFileContent("delta-repo", "README.md");
 check("delta README served with its sha", readme.ok && Boolean(readme.sha));

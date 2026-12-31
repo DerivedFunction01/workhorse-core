@@ -1,17 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-// The formatted plan reader (W6) — a hand-rolled markdown
-// render in the app's own vocabulary (the lineDiff
-// precedent: no markdown library is bundled, so the reader
-// parses the plan file's block structure itself). Headings
-// carry anchors, task lists render as checklist bands,
-// blockquotes render as ruling bands, GFM tables as real
-// tables, code fences with a light token highlight, and
-// mermaid fences attempt the renderer lazily — when it is
-// not bundled (it is not), the framed source stands in,
-// labelled as such. Selecting text surfaces the Annotate
-// action (W5's entry point): the selection becomes an
-// anchored annotation's quote.
+// The formatted plan reader (W6): a hand-rolled markdown render in the app's own vocabulary (the lineDiff precedent: no markdown library is bundled, so the reader parses the plan file's block structure itself). Headings
+// carry anchors, task lists render as checklist bands, blockquotes render as ruling bands, GFM tables as real tables, code fences with a light token highlight, and mermaid fences attempt the renderer lazily: when it is
+// not bundled (it is not), the framed source stands in, labelled as such. Selecting text surfaces the Annotate action (W5's entry point): the selection becomes an anchored annotation's quote.
 
 type Block =
   | { kind: "heading"; level: number; text: string }
@@ -183,12 +174,8 @@ function MermaidBlock({ source }: { source: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    // Lazy by design: mermaid is not a bundled dependency,
-    // so the import refuses and the framed source below is
-    // the standing render. If the renderer ever ships, the
-    // diagram takes its place with no reader change. (The
-    // specifier rides a variable so the type checker does
-    // not try to resolve an unbundled module.)
+    // Lazy by design: mermaid is not a bundled dependency, so the import refuses and the framed source below is the standing render. If the renderer ever ships, the
+    // diagram takes its place with no reader change. (The specifier rides a variable so the type checker does not try to resolve an unbundled module.)
     const specifier = "mermaid";
     import(/* @vite-ignore */ specifier)
       .then(async (mod) => {

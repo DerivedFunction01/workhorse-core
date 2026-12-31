@@ -1,8 +1,5 @@
-// The live adapter's shared context: the projected state
-// (state.ts) plus the transport and read services the
-// adapter class itself owns. The feature modules under
-// liveAdapter/ are plain functions over this context; the
-// class in liveAdapter.ts builds it and delegates.
+// The live adapter's shared context: the projected state (state.ts) plus the transport and read services the adapter class itself owns. The feature modules under
+// liveAdapter/ are plain functions over this context; the class in liveAdapter.ts builds it and delegates.
 
 import type { FeedBoard, WorkbenchFeeds } from "../feeds";
 import type { BoardCard } from "../seam";

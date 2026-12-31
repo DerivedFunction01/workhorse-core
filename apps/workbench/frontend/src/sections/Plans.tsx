@@ -19,11 +19,8 @@ import {
   Val,
 } from "../components/ui";
 
-// Frame 4 · Plans — bundle list (In progress / Finished)
-// beside the reading pane: steps as served, with the
-// Structured / Raw toggle over the same plan record. Step
-// state derives from the bundle's file todos — marking a
-// todo done in Todos moves the plan's count here.
+// Frame 4 · Plans: bundle list (In progress / Finished) beside the reading pane: steps as served, with the Structured / Raw toggle over the same plan record. Step
+// state derives from the bundle's file todos: marking a todo done in Todos moves the plan's count here.
 
 function PlanRow({
   plan,
@@ -111,9 +108,7 @@ export function Plans({ initialBundle }: { initialBundle?: string }) {
 
   return (
     <div className={isPhone ? "px-[18px] py-4" : "px-[26px] py-[22px]"}>
-      {/* Phone stacks the bundle list over the reading pane:
-          the fixed 272px list column beside a flex-1 pane
-          left the pane ~48px wide at 390px
+      {/* Phone stacks the bundle list over the reading pane: the fixed 272px list column beside a flex-1 pane left the pane ~48px wide at 390px
           (mobile critic). */}
       <div className={isPhone ? "flex flex-col gap-[18px]" : "flex gap-[18px]"}>
         <div className={isPhone ? "w-full" : "w-[272px] flex-[0_0_272px]"}>
@@ -227,9 +222,7 @@ export function Plans({ initialBundle }: { initialBundle?: string }) {
   );
 }
 
-/** Plan questions (W8) — the plan file's Questions section
- *  as a resolve surface: pick an offered option or write
- *  the answer, then resolve — the answers write back into
+/** Plan questions (W8): the plan file's Questions section as a resolve surface: pick an offered option or write the answer, then resolve: the answers write back into
  *  the plan (POST …/plan/resolve at the shell). */
 function QuestionsPanel({
   plan,
@@ -310,11 +303,8 @@ function QuestionsPanel({
   );
 }
 
-/** Anchored annotations (W5) — threads on quoted passages
- *  of the plan. Select text in the Formatted view and hit
- *  Annotate, or type the passage here. Each thread shows
- *  its live anchor state (anchored / relocated /
- *  orphaned), replies, and resolve. */
+/** Anchored annotations (W5): threads on quoted passages of the plan. Select text in the Formatted view and hit Annotate, or type the passage here. Each thread shows
+ *  its live anchor state (anchored / relocated / orphaned), replies, and resolve. */
 function AnnotationsPanel({
   plan,
   annotateQuote,
@@ -453,14 +443,8 @@ function AnnotationsPanel({
                     {t.resolved ? "Reopen" : "Resolve"}
                   </Button>
                 ) : null}
-                {/* Live mode renders no toggle: resolved-ness
-                    is derived from the thread's message
-                    lifecycle states (W-C5 disposition), so
-                    the state above is read-only here — a
-                    local toggle would fabricate a state the
-                    server contradicts on reload. The mock
-                    keeps the toggle functional against the
-                    fake, per demo rules. */}
+                {/* Live mode renders no toggle: resolved-ness is derived from the thread's message lifecycle states (W-C5 disposition), so the state above is read-only here: a
+                    local toggle would fabricate a state the server contradicts on reload. The mock keeps the toggle functional against the fake, per demo rules. */}
               </div>
             </div>
           );

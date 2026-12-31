@@ -33,11 +33,8 @@ export function App({
   onOpenInApp,
 }: {
   api: SchedulerApi;
-  /** The shell-bridge navigation intent behind a family
-   *  built-in's "Open in" row. The host (integration
-   *  wrapper / preview harness) supplies it; the default
-   *  posts the workhorse:open message to the parent shell —
-   *  the postMessage convention the embedded apps use. */
+  /** The shell-bridge navigation intent behind a family built-in's "Open in" row. The host (integration wrapper / preview harness) supplies it; the default
+   *  posts the workhorse:open message to the parent shell, the postMessage convention the embedded apps use. */
   onOpenInApp?: (target: OpenInTarget, jobId: string) => void;
 }) {
   useApiTick(api);
@@ -74,14 +71,9 @@ export function App({
   };
   const openJob = (jobId: string) => navigate({ view: "job", jobId });
 
-  // The one shell (contract 09): the kit AppShell owns the
-  // chrome — this app supplies its name, tile, destinations,
-  // and counts, and keeps its route state, search string, and
-  // counts plumbing through the shell's props. There is no
-  // Settings destination: the shared appearance axes live in
-  // the platform shell's unified Settings (consolidation
-  // ruling) and arrive as host-provided root
-  // attributes; this app has no app-specific settings.
+  // The one shell (contract 09): the kit AppShell owns the chrome; this app supplies its name, tile, destinations, and counts, and keeps its route state, search string, and
+  // counts plumbing through the shell's props. There is no Settings destination: the shared appearance axes live in the platform shell's unified Settings (consolidation
+  // ruling) and arrive as host-provided root attributes; this app has no app-specific settings.
   const onShellNavigate = (key: string) => {
     navigate({ view: key as "overview" | "jobs" | "pings" | "ledger" });
   };

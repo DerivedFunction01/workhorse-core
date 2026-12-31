@@ -1,13 +1,5 @@
-// The iOS form vocabulary the scheduler storyboard composes —
-// GroupedList / GroupLabel / Row / NoticeRow / ActionRow and the
-// outcome StatusChip — rendered from Kit v1 tokens.
-//
-// KIT GAP (reported in the lane report): the kit sheet names
-// these components, but the extracted kit's 24 primitives do not
-// include them (its Chip/Badge render the ruled-status table,
-// not run outcomes). They are composed here from kit tokens —
-// no kit code is copied — pending the kit extension that S8 or
-// a kit lane lands once, in the kit's home, for every consumer.
+// The iOS form vocabulary the scheduler storyboard composes (GroupedList / GroupLabel / Row / NoticeRow / ActionRow and the outcome StatusChip), rendered from Kit v1 tokens.
+// KIT GAP (reported in the lane report): the kit sheet names these components, but the extracted kit's 24 primitives do not include them (its Chip/Badge render the ruled-status table, not run outcomes). They are composed here from kit tokens, no kit code is copied, pending the kit extension that S8 or a kit lane lands once, in the kit's home, for every consumer.
 
 import type { CSSProperties, ReactNode } from "react";
 import { ChevronRight, TriangleAlert } from "lucide-react";
@@ -32,12 +24,8 @@ const TONE_TEXT: Record<Tone, string> = {
   idle: "var(--ui-content-secondary)",
 };
 
-/** Settings-row composition for the kit Toggle: the row
- *  carries its own visible label (a Lab or title span), so the
- *  Toggle's own label span is visually hidden — it stays in
- *  the accessibility tree as the switch's name. Passed through
- *  the Toggle's className seam; the kit is untouched. (The
- *  same composition the workbench app uses.) */
+/** Settings-row composition for the kit Toggle: the row carries its own visible label (a Lab or title span), so the Toggle's own label span is visually hidden; it stays in
+ *  the accessibility tree as the switch's name. Passed through the Toggle's className seam; the kit is untouched. (The same composition the workbench app uses.) */
 export const TOGGLE_LABEL_SR_ONLY = "[&>span:last-of-type]:sr-only";
 
 export function OutcomeChip({
@@ -67,11 +55,8 @@ export function OutcomeChip({
       <span className="truncate">{text}</span>
     </>
   );
-  // shrink-0: a chip never yields its width to a flex
-  // sibling — inside the Pings row's label span the summary
-  // text squeezed the chip until its own label ellipsized
-  // ("Wake" rendered "W…", mobile critic). The
-  // sibling text truncates instead; the chip stays whole.
+  // shrink-0: a chip never yields its width to a flex sibling; inside the Pings row's label span the summary text squeezed the chip until its own label ellipsized
+  // ("Wake" rendered "W…", mobile critic). The sibling text truncates instead; the chip stays whole.
   const classes =
     "inline-flex max-w-full shrink-0 items-center gap-1.5 overflow-hidden px-2.5 py-[2.5px] text-xs font-semibold whitespace-nowrap";
   if (onPress) {
@@ -98,12 +83,8 @@ export function OutcomeChip({
   );
 }
 
-/** The status chip for one job row — a fixed presentation
- *  mapping over served status/label/detail, in the chip's
- *  shortest served form: outcome + time only (Ran · time /
- *  Failed · exit n / Skipped / Next · time / Disabled). A
- *  run's reason ("Skipped · venue busy") never rides the
- *  chip — it stays in the job detail and the ledger, where
+/** The status chip for one job row, a fixed presentation mapping over served status/label/detail, in the chip's shortest served form: outcome + time only (Ran · time /
+ *  Failed · exit n / Skipped / Next · time / Disabled). A run's reason ("Skipped · venue busy") never rides the chip; it stays in the job detail and the ledger, where
  *  the served detail prose belongs. */
 export function jobChip(
   job: JobView,
@@ -206,17 +187,9 @@ export function Row({
   chevron?: boolean;
   onClick?: () => void;
 }) {
-  // Two-line discipline (the owner's row ruling
-  // — the same cure the Runner's lease rows took when the
-  // "Renewal due" chip clipped against the name): the label
-  // gets its own line and flexes across the full row width,
-  // the chevron pinned at that line's end; the chip never
-  // competes with the label for the name line's width. When
-  // the row carries a details line (sub), the trailing
-  // content rides THAT line — right-aligned and flex-none,
-  // so the details text truncates and the chip never clips.
-  // A row with no details line (the Settings sheet's select
-  // rows) keeps its trailing content on the label line.
+  // Two-line discipline (the owner's row ruling, the same cure the Runner's lease rows took when the "Renewal due" chip clipped against the name): the label
+  // gets its own line and flexes across the full row width, the chevron pinned at that line's end; the chip never competes with the label for the name line's width. When the row carries a details line (sub), the trailing content rides THAT line, right-aligned and flex-none, so the details text truncates and the chip never clips.
+  // A row with no details line (the Settings sheet's select rows) keeps its trailing content on the label line.
   const hasSub = !!sub;
   const trailing = end ? (
     <div className="ml-auto flex flex-none items-center gap-2">{end}</div>
@@ -292,10 +265,8 @@ export function ServiceTag({ label }: { label: string }) {
   );
 }
 
-/** The compact single-line row of the Jobs Built-in group
- *  (mockup form: 36px min-height, 13.5px truncating label,
- *  the family tag at the right; no chevron glyph — the row
- *  itself is the button). */
+/** The compact single-line row of the Jobs Built-in group (mockup form: 36px min-height, 13.5px truncating label,
+ *  the family tag at the right; no chevron glyph, the row itself is the button). */
 export function CompactRow({
   label,
   tag,
@@ -338,12 +309,8 @@ export function CompactRow({
   );
 }
 
-/** Fact row: label left, value right (the detail Facts form).
- *  At phone width (the kit 480px breakpoint) the row stacks —
- *  label on its own line, value beneath it at full width,
- *  left-aligned — the same two-line principle as the Row cure:
- *  a long value (a job title, a suspend reason) then wraps as
- *  ordinary full-width prose instead of stacking into a tall
+/** Fact row: label left, value right (the detail Facts form). At phone width (the kit 480px breakpoint) the row stacks: label on its own line, value beneath it at full width,
+ *  left-aligned, the same two-line principle as the Row cure: a long value (a job title, a suspend reason) then wraps as ordinary full-width prose instead of stacking into a tall
  *  narrow right-aligned column beside the shrink-0 label. */
 export function FactRow({
   label,
@@ -435,12 +402,8 @@ export function ActionRow({
   );
 }
 
-/** The views' page heading — title + served subtitle. (Moved
- *  from the retired app-local shell when the views re-pointed
- *  to the kit AppShell; it is view furniture, not chrome.) The
- *  h2 carries the sc-largetitle hook: at phone width the kit
- *  PhoneShell's navbar already carries the title, so the app
- *  CSS suppresses this one there (see index.css) and the
+/** The views' page heading, title + served subtitle. (Moved from the retired app-local shell when the views re-pointed to the kit AppShell; it is view furniture, not chrome.) The
+ *  h2 carries the sc-largetitle hook: at phone width the kit PhoneShell's navbar already carries the title, so the app CSS suppresses this one there (see index.css) and the
  *  served subtitle stays as the only line under it. */
 export function LargeTitle({
   title,

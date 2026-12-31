@@ -1,8 +1,5 @@
-// Contract 09 view projections for the mock adapter
-// (split from mock-adapter.ts): every label is computed
-// here, server-side, including the ledger detail
-// projection — pure functions over the store, called by
-// the adapter's SchedulerApi surface.
+// Contract 09 view projections for the mock adapter (split from mock-adapter.ts): every label is computed here, server-side, including the ledger detail
+// projection: pure functions over the store, called by the adapter's SchedulerApi surface.
 import type {
   ActivityView,
   JobDetailView,
@@ -63,10 +60,8 @@ export function jobView(store: Store, rt: JobRuntime, now: number): JobView {
     else break;
   }
   const suspended = entry.status === "suspended";
-  // The served classification (contract 09, amendment):
-  // projected from the store's classification
-  // table; the client never derives it. The schema checker
-  // proves the table covers every seeded entry.
+  // The served classification (contract 09, amendment): projected from the store's classification
+  // table; the client never derives it. The schema checker proves the table covers every seeded entry.
   const cls = CLASSIFICATION[entry.id] ?? {
     audience: "operator" as const,
     family: null,
@@ -138,11 +133,8 @@ export function getJobDetail(store: Store, id: string): JobDetailView | null {
   };
 }
 
-/** Job detail's ping-history window in the server's row
- *  form (S8 conformance): the job's last 20 ping ledger
- *  events, newest first, each reduced to the served row;
- *  the detail string is the server's own projection
- *  ("ping <kind> <id>", contract 09's ledger reduction). */
+/** Job detail's ping-history window in the server's row form (S8 conformance): the job's last 20 ping ledger events, newest first, each reduced to the served row;
+ *  the detail string is the server's own projection ("ping <kind> <id>", contract 09's ledger reduction). */
 export function pingHistoryRows(store: Store, jobId: string): PingHistoryRow[] {
   const KINDS = new Set([
     "ping_created",
@@ -309,12 +301,8 @@ export function overviewView(store: Store, now: number): OverviewView {
       .filter((rt) => rt.entry.status === "active")
       .reduce((sum, rt) => sum + expectedWakesPerDay(rt.entry.cadence), 0),
     storage: {
-      // The server's served form (S8 conformance — the app
-      // type carries the pinned storage block, not the
-      // storyboard's state/disk figures). db_bytes is the
-      // S1 overlay inventory's figure for the live ledger
-      // store (40,361,984 B); the range spans the seeded
-      // ledger.
+      // The server's served form (S8 conformance: the app type carries the pinned storage block, not the storyboard's state/disk figures). db_bytes is the
+      // S1 overlay inventory's figure for the live ledger store (40,361,984 B); the range spans the seeded ledger.
       kind: "sqlite",
       events: store.ledger.length,
       db_bytes: 40_361_984,

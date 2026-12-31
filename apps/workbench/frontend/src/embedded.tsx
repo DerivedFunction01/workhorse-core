@@ -1,23 +1,6 @@
-// The mounted tree for the integration entry. Loaded by
-// integration.tsx only after its data selection has run
-// (an injected feeds document, a fetched one, or the
-// explicit mock opt-out), so the seam in lib/store.tsx
-// reads the document at module evaluation and the app
-// mounts on the chosen adapter, never flashing another.
-//
-// Theme follows the shell the same way the other embedded
-// apps do: the shell's data-palette / data-mode / data-density
-// are mirrored onto this document's element — by the plain
-// shell bridge in the embedded page and re-asserted here —
-// because the kit themes key off those document data
-// attributes. App.tsx's
-// standalone mode handling drives data-mode from the OS; in
-// the embed the shell owns it, so this entry re-applies the
-// shell's values whenever either document's attributes move.
-// The app's "Apps" back-row returns to the shell's launcher
-// through the bridge's workhorse:apps post (the kit AppShell
-// renders that row without a hook class, so the bridge matches
-// the button whose label is "Apps", as in the other embeds).
+// The mounted tree for the integration entry. Loaded by integration.tsx only after its data selection has run (an injected feeds document, a fetched one, or the explicit mock opt-out), so the seam in lib/store.tsx reads the document at module evaluation and the app mounts on the chosen adapter, never flashing another.
+// Theme follows the shell the same way the other embedded apps do: the shell's data-palette / data-mode / data-density are mirrored onto this document's element, by the plain shell bridge in the embedded page and re-asserted here, because the kit themes key off those document data attributes. App.tsx's standalone mode handling drives data-mode from the OS; in the embed the shell owns it, so this entry re-applies the shell's values whenever either document's attributes move.
+// The app's "Apps" back-row returns to the shell's launcher through the bridge's workhorse:apps post (the kit AppShell renders that row without a hook class, so the bridge matches the button whose label is "Apps", as in the other embeds).
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";

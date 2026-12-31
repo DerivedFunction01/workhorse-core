@@ -3,11 +3,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
-// Integration build: the entry the platform shell
-// embeds (src/integration.tsx via integration.html), built
-// with a relative base so the bundle's asset and font URLs
-// resolve inside the shell's assets/scheduler/ directory.
-// The standalone preview build (vite.config.ts) is untouched.
+// Integration build: the entry the platform shell embeds (src/integration.tsx via integration.html), built with a relative base so the bundle's asset and font URLs
+// resolve inside the shell's assets/scheduler/ directory. The standalone preview build (vite.config.ts) is untouched.
 const KIT = fileURLToPath(
   new URL("../../../kit", import.meta.url),
 );

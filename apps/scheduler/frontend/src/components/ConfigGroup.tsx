@@ -1,13 +1,5 @@
-// The Config group — rendered on a job's detail ONLY when
-// the served detail carries a config block (knob-bearing
-// entries; contract 09, amendment). The form is
-// the served form: every knob's label, type, unit, value,
-// and allowed range come from the adapter's ConfigView —
-// this component hardcodes no knob. Saves go through the
-// adapter's one writer path with the version the form
-// loaded; refusals (stale, out-of-range, constraint) are
-// served back and shown whole, with the typed values left
-// in place.
+// The Config group, rendered on a job's detail ONLY when the served detail carries a config block (knob-bearing entries; contract 09, amendment). The form is the served form: every knob's label, type, unit, value, and allowed range come from the adapter's ConfigView; this component hardcodes no knob.
+// Saves go through the adapter's one writer path with the version the form loaded; refusals (stale, out-of-range, constraint) are served back and shown whole, with the typed values left in place.
 
 import { useState } from "react";
 import { Input } from "@workhorse/kit/components/controls/Fields";
@@ -61,17 +53,9 @@ export function ConfigGroup({
       <GroupLabel>Config</GroupLabel>
       <Group>
         {config.knobs.map((knob) => (
-          // Stacked two-line discipline (the owner's row
-          // ruling): the knob label gets its own
-          // full-width line — beside the input it truncated
-          // ("Low tier — home free sp…") — and the input +
-          // unit ride the line below, with the served range
-          // as that line's details text. Neither line
-          // truncates (mobile critic): at phone
-          // width the label still ellipsized ("Topic set
-          // register — per-topic allow…") and the range —
-          // the parameter being edited — cut mid-number
-          // ("1024–1048576 b…"); both wrap whole instead.
+          // Stacked two-line discipline (the owner's row ruling): the knob label gets its own full-width line (beside the input it truncated, "Low tier — home free sp…"), and the input +
+          // unit ride the line below, with the served range as that line's details text. Neither line truncates (mobile critic): at phone width the label still ellipsized ("Topic set
+          // register — per-topic allow…") and the range, the parameter being edited, cut mid-number ("1024–1048576 b…"); both wrap whole instead.
           <div
             key={knob.key}
             className="px-3.5 py-[11px]"

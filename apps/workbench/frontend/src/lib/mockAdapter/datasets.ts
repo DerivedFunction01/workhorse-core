@@ -1,8 +1,5 @@
-// Mock adapter datasets + project diff + worktrees
-// over the seeded store: the SQL engine over the
-// served snapshot, the computed diff, worktree
-// detail, board done-lane paging, and registry
-// tracking updates.
+// Mock adapter datasets + project diff + worktrees over the seeded store: the SQL engine over the served snapshot, the computed diff, worktree
+// detail, board done-lane paging, and registry tracking updates.
 
 import { runDatasetSql } from "../datasetSql";
 import {

@@ -1,15 +1,5 @@
-// The served lease card (lease-card unification, Step 1):
-// the shape the venue backend assembles per lease in
-// its state build (pipeline/venue/sync/lease/state/
-// card.py) and rides on the records portion's entries —
-// identity, labels, deadline presentation, and the
-// capability set derived server-side, so every frontend
-// renders the same card and derives nothing. This
-// module is the panel's side of that contract: the
-// served shape, and the one mapping from it to the
-// LeaseView both adapters serve (live from the fetched
-// card, the mock from its card fixture — one API, one
-// mapping).
+// The served lease card (lease-card unification, Step 1): the shape the venue backend assembles per lease in its state build (pipeline/venue/sync/lease/state/card.py) and rides on the records portion's entries: identity, labels, deadline presentation, and the capability set derived server-side, so every frontend renders the same card and derives nothing.
+// This module is the panel's side of that contract: the served shape, and the one mapping from it to the LeaseView both adapters serve (live from the fetched card, the mock from its card fixture; one API, one mapping).
 
 import type {
   LeaseCapabilities,
@@ -20,11 +10,8 @@ import type {
   Tone,
 } from "../types";
 
-/** The card's diagnostics block as served: the
- *  heartbeat / pulse / burn labels and the sync claim,
- *  or null when nothing is known. The listeners census
- *  is NOT card content — it rides its own portion and
- *  the adapters compose it in (leaseDiagnosticsFromCard). */
+/** The card's diagnostics block as served: the heartbeat / pulse / burn labels and the sync claim, or null when nothing is known. The listeners census
+ *  is NOT card content; it rides its own portion and the adapters compose it in (leaseDiagnosticsFromCard). */
 export interface ServedCardDiagnostics {
   heartbeat_label: string;
   pulse_label: string | null;
@@ -74,10 +61,8 @@ const CARD_VERBS: LeaseCardVerb[] = [
   "exec",
 ];
 
-/** The served capability set in the view's form: the
- *  five canonical verbs, each carried verbatim —
- *  applicability is backend work; the views disable
- *  from the set (Step 4). */
+/** The served capability set in the view's form: the five canonical verbs, each carried verbatim;
+ *  applicability is backend work; the views disable from the set (Step 4). */
 export function capabilitiesFromServed(
   card: ServedLeaseCard,
 ): LeaseCapabilities {
@@ -89,15 +74,8 @@ export function capabilitiesFromServed(
   return out;
 }
 
-/** The lease diagnostics the card family renders: the
- *  card's served diagnostics labels composed with the
- *  listeners census the portions carry (the census is
- *  portion data, not card content — card.py's split).
- *  Null when neither source knows anything (honest
- *  absence). A card with no diagnostics block still
- *  renders its census: heartbeat "unknown", the burn
- *  the card's own rate label, the pulse the census's
- *  error where the card serves none. */
+/** The lease diagnostics the card family renders: the card's served diagnostics labels composed with the listeners census the portions carry (the census is portion data, not card content; card.py's split). Null when neither source knows anything (honest absence).
+ *  A card with no diagnostics block still renders its census: heartbeat "unknown", the burn the card's own rate label, the pulse the census's error where the card serves none. */
 export function leaseDiagnosticsFromCard(
   card: ServedLeaseCard,
   census: {
@@ -119,11 +97,8 @@ export function leaseDiagnosticsFromCard(
   };
 }
 
-/** The one card → LeaseView mapping: every field the
- *  lease card family renders comes off the served
- *  card; the only adapter-composed field is
- *  diagnostics, whose census half rides its own
- *  portion. */
+/** The one card → LeaseView mapping: every field the lease card family renders comes off the served card; the only adapter-composed field is
+ *  diagnostics, whose census half rides its own portion. */
 export function leaseViewFromCard(
   card: ServedLeaseCard,
   diagnostics: LeaseDiagnosticsView | null,

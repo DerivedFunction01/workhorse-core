@@ -1,15 +1,6 @@
-// Mock seed — invented programme/todo content in the pinned
-// served shapes (review §2–§3, contracts 02/03/11). Project
-// slugs and the manifest census are the S1 overlay's
-// (docs/overlay/workbench.md: 11 canonical projects); all
-// content below is invented for the mock store — no live
-// workbench state was read. Specimen titles/labels follow the
-// approved storyboard, which is the design record.
-//
-// The builders live one domain area per module under
-// seed/ (projects, entries, plans, todos, goals,
-// messages + annotations + threads, repos); this module
-// keeps the vocabulary, the SeedDb shape, and buildSeed.
+// Mock seed: invented programme/todo content in the pinned served shapes (review §2–§3, contracts 02/03/11). Project slugs and the manifest census are the S1 overlay's (docs/overlay/workbench.md: 11 canonical projects); all
+// content below is invented for the mock store: no live workbench state was read. Specimen titles/labels follow the approved storyboard, which is the design record.
+// The builders live one domain area per module under seed/ (projects, entries, plans, todos, goals, messages + annotations + threads, repos); this module keeps the vocabulary, the SeedDb shape, and buildSeed.
 
 import type {
   AnnotationThread,
@@ -32,12 +23,8 @@ import { buildRepos } from "./seed/repos";
 import { seedTime } from "./seed/time";
 import { buildTodos } from "./seed/todos";
 
-/** The task-mode status vocabulary, as served (contract 06).
- *  These are the pinned domain defaults — the same rows as
- *  contracts/fixtures/attention-status-codes.json, which
- *  validate:mocks checks this mirror against. Registry
- *  contents are data: at S8 the pipeline serves the live
- *  registry, owner edits included, through the same feed. */
+/** The task-mode status vocabulary, as served (contract 06). These are the pinned domain defaults: the same rows as contracts/fixtures/attention-status-codes.json, which
+ *  validate:mocks checks this mirror against. Registry contents are data: at S8 the pipeline serves the live registry, owner edits included, through the same feed. */
 export const STATUS_VOCABULARY: StatusVocabularyRow[] = [
   { code: "WORKING", label: "Working", need: "agent_clearable", short: "W", terminal: false },
   { code: "CONTINUE", label: "Continue", need: "agent_clearable", short: "C", terminal: false },

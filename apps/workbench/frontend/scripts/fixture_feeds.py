@@ -1,10 +1,5 @@
-"""Build the fixture feeds document for validate-live:
-the shared fixture workspace (pipeline/workrecord's
-tests/server/fixture_ws) assembled through the pipeline
-server half, printed as JSON on stdout.
-
-Run by scripts/validate-live.mjs with the work-record
-venv's python when present. Usage: fixture_feeds.py
+"""Build the fixture feeds document for validate-live: the shared fixture workspace (pipeline/workrecord's tests/server/fixture_ws) assembled through the pipeline
+server half, printed as JSON on stdout. Run by scripts/validate-live.mjs with the work-record venv's python when present. Usage: fixture_feeds.py
 """
 
 import importlib.util

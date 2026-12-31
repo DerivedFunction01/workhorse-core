@@ -1,7 +1,5 @@
-// Contract 12 record shapes (contracts/schemas/*.json) and the
-// served projections the panel consumes. Records are the store's
-// state of record; views are derived by the adapter (the backend
-// stand-in) and served display-ready — the frontend renders,
+// Contract 12 record shapes (contracts/schemas/*.json) and the served projections the panel consumes. Records are the store's
+// state of record; views are derived by the adapter (the backend stand-in) and served display-ready: the frontend renders,
 // it does not re-derive.
 
 /** A venue id is served data, not a closed set: the core's
@@ -49,12 +47,8 @@ export interface LeaseRecord {
 }
 
 /**
- * The two-tier grant record, as the core writes it
- * (grants.write_grant): granted_at is the grant's id and
- * the envelope stamp attributed leases carry; scope is the
- * snapshot taken at grant time — the sanctioned shapes and
- * the budget caps in force then, which later config edits
- * never move.
+ * The two-tier grant record, as the core writes it (grants.write_grant): granted_at is the grant's id and the envelope stamp attributed leases carry; scope is the
+ * snapshot taken at grant time, the sanctioned shapes and the budget caps in force then, which later config edits never move.
  */
 export interface GrantRecord {
   kind: "two-tier";
@@ -91,12 +85,8 @@ export interface RunRecord {
 }
 
 /**
- * schemas/session-evidence.schema.json — CLOSED shape
- * (additionalProperties: false). At the pin it carried no
- * venue field; the S5 amendment (plan §7 V1)
- * added venue as a required property — the projection
- * stamps it at write time and the §10.3 migration stamps
- * the legacy stock — so seed evidence carries it natively
+ * schemas/session-evidence.schema.json, CLOSED shape (additionalProperties: false). At the pin it carried no venue field; the S5 amendment (plan §7 V1)
+ * added venue as a required property: the projection stamps it at write time and the §10.3 migration stamps the legacy stock, so seed evidence carries it natively
  * and the gap recorded against the pin is closed.
  */
 export interface SessionEvidence {
@@ -121,10 +111,8 @@ export interface SpendSegment {
 export type EventKind = "lease" | "run" | "grant" | "error" | "budget";
 export type Tone = "ok" | "info" | "warn" | "fail" | "idle";
 
-/** The logs surface's filter categories (the original
- *  panel's logCategory over the outbox vocabulary):
- *  grant-* events are Grants, budget events are Budget,
- *  everything else is Leases. Served on the projection;
+/** The logs surface's filter categories (the original panel's logCategory over the outbox vocabulary):
+ *  grant-* events are Grants, budget events are Budget, everything else is Leases. Served on the projection;
  *  the frontend filters, it never derives. */
 export type EventCategory = "leases" | "grants" | "budget";
 
@@ -138,14 +126,9 @@ export interface VenueEvent {
 }
 
 /**
- * The served event projection (LogRow entry shape, kit
- * timeline-component study): the record's one
- * message string split adapter-side into the fields the
- * kit's LogRow renders — date token, time, headline, meta —
- * plus the drawer detail (full message verbatim, the
- * servable facts, and the routing row for the lease the
- * message names). The record (VenueEvent) is unchanged;
- * the split is a view, derived here, never in the frontend.
+ * The served event projection (LogRow entry shape, kit timeline-component study): the record's one message string split adapter-side into the fields the
+ * kit's LogRow renders (date token, time, headline, meta), plus the drawer detail (full message verbatim, the servable facts, and the routing row for the lease the
+ * message names). The record (VenueEvent) is unchanged; the split is a view, derived here, never in the frontend.
  */
 export interface EventView {
   id: string;
@@ -192,16 +175,9 @@ export interface AccessEntry {
 }
 
 /**
- * The served access-log projection (the kit LogRow's entry
- * shape, scoped variant — timeline-component study): the
- * record's label is the headline; the record's detail
- * splits adapter-side into the meta line's content and the
- * served time it ends with; the record's chip, where one is
- * served, is the row's kind — and where none is served the
- * entry carries no kind (honest absence: the scoped variant
- * wears a badge only where a chip is served). The record
- * (AccessEntry) is unchanged; the split is a view, derived
- * in the adapter, never in the frontend.
+ * The served access-log projection (the kit LogRow's entry shape, scoped variant, timeline-component study): the record's label is the headline; the record's detail
+ * splits adapter-side into the meta line's content and the served time it ends with; the record's chip, where one is served, is the row's kind, and where none is served the
+ * entry carries no kind (honest absence: the scoped variant wears a badge only where a chip is served). The record (AccessEntry) is unchanged; the split is a view, derived in the adapter, never in the frontend.
  */
 export interface AccessLogView {
   id: string;
@@ -225,10 +201,8 @@ export type LeaseCardVerb =
   | "adopt"
   | "exec";
 
-/** One verb's served capability: whether the lease core
- *  would accept the action on this lease, and the reason
- *  class where it would refuse (venue / grant-managed /
- *  unserved), served ahead of the click. */
+/** One verb's served capability: whether the lease core would accept the action on this lease, and the reason
+ *  class where it would refuse (venue / grant-managed / unserved), served ahead of the click. */
 export interface LeaseCapability {
   applicable: boolean;
   reason: string | null;
@@ -236,14 +210,9 @@ export interface LeaseCapability {
 
 export type LeaseCapabilities = Record<LeaseCardVerb, LeaseCapability>;
 
-/** One lease, projected from its served card (the
- *  lease-card unification: the backend assembles the
- *  card in its state build and both adapters map it
- *  through the one card mapping, so list and detail —
- *  and mock and live — never disagree). State is the
- *  card's deadline verdict (running / renewal-due);
- *  deadlineLabel / endsLabel / remainingLabel are the
- *  card's display strings. */
+/** One lease, projected from its served card (the lease-card unification: the backend assembles the card in its state build and both adapters map it
+ *  through the one card mapping, so list and detail, and mock and live, never disagree). State is the card's deadline verdict (running / renewal-due);
+ *  deadlineLabel / endsLabel / remainingLabel are the card's display strings. */
 export interface LeaseView {
   session: string;
   displayName: string;
@@ -269,10 +238,8 @@ export interface LeaseView {
   /** A standing lease (its grant manages its renewal). */
   standing: boolean;
   acquiredAt: string;
-  /** The acquired stamp's served label (the card's
-   *  fmt_time form), or null when the stamp is absent
-   *  or unparseable — honest absence: the detail's
-   *  Acquired row renders nothing rather than a
+  /** The acquired stamp's served label (the card's fmt_time form), or null when the stamp is absent
+   *  or unparseable: honest absence, the detail's Acquired row renders nothing rather than a
    *  client-side formatting of the raw stamp. */
   acquiredLabel: string | null;
   deadline: string;
@@ -291,16 +258,12 @@ export interface LeaseView {
   rateLabel: string;
   reservedCu: number;
   envelopeId?: string;
-  /** The card's served capability set, one entry per
-   *  canonical verb. The views disable from it: a
-   *  not-applicable action renders disabled, never
-   *  removed, with the served reason on the control. */
+  /** The card's served capability set, one entry per canonical verb. The views disable from it: a
+   *  not-applicable action renders disabled, never removed, with the served reason on the control. */
   capabilities: LeaseCapabilities;
-  /** The lease card's diagnostics (V7): the card's
-   *  served heartbeat / pulse / burn labels and sync
-   *  claim, composed with the core's listeners census;
-   *  null when neither source knows anything (honest
-   *  absence — the card renders no diagnostics group). */
+  /** The lease card's diagnostics (V7): the card's served heartbeat / pulse / burn labels and sync
+   *  claim, composed with the core's listeners census; null when neither source knows anything (honest
+   *  absence: the card renders no diagnostics group). */
   diagnostics: LeaseDiagnosticsView | null;
 }
 
@@ -315,11 +278,8 @@ export interface ListenerView {
 }
 
 /**
- * The served lease diagnostics (V7): the listeners census
- * lines, the keepalive heartbeat age, the last pulse
- * result, the burn rate, and the sync claim (holder +
- * expiry) when one is live. Display-only — no verb rides
- * this projection.
+ * The served lease diagnostics (V7): the listeners census lines, the keepalive heartbeat age, the last pulse result, the burn rate, and the sync claim (holder +
+ * expiry) when one is live. Display-only: no verb rides this projection.
  */
 export interface LeaseDiagnosticsView {
   listeners: ListenerView[];
@@ -343,11 +303,8 @@ export interface RunView {
   venue: VenueId;
 }
 
-/** One in-flight job on an orphan session, served display-ready
- *  — the view form of the pipeline census's
- *  jobs_in_flight_entries ({id, kind, state, started_at}): the
- *  label is the job's served name where the record carries one,
- *  else its id. Terminal jobs are not in flight and never ride. */
+/** One in-flight job on an orphan session, served display-ready: the view form of the pipeline census's jobs_in_flight_entries ({id, kind, state, started_at}): the
+ *  label is the job's served name where the record carries one, else its id. Terminal jobs are not in flight and never ride. */
 export interface OrphanJobView {
   id: string;
   label: string;
@@ -365,24 +322,17 @@ export interface OrphanShapeCandidate {
   rateLabel: string;
 }
 
-/** One evidence conflict the orphan derivation found,
- *  served display-ready: the field, and the composed
- *  "source says value" text (values formatted
- *  adapter-side — times as times). */
+/** One evidence conflict the orphan derivation found, served display-ready: the field, and the composed
+ *  "source says value" text (values formatted adapter-side, times as times). */
 export interface OrphanConflictView {
   field: string;
   text: string;
 }
 
 export interface OrphanView {
-  /** The orphan's session name — null on a nameless
-   *  census row: an assignment that lost its name
-   *  server-side, which the census keys by endpoint
-   *  instead (the backend's deliberate form — there is
-   *  no name to serve). The row's identity is then its
-   *  endpoint; adoption and release both take their
-   *  endpoint forms — adoption mints a fresh name,
-   *  release unassigns by endpoint. */
+  /** The orphan's session name, null on a nameless census row: an assignment that lost its name server-side, which the census keys by endpoint
+   *  instead (the backend's deliberate form; there is no name to serve). The row's identity is then its endpoint; adoption and release both take their
+   *  endpoint forms: adoption mints a fresh name, release unassigns by endpoint. */
   session: string | null;
   nameless: boolean;
   endpoint: string | null;
@@ -394,12 +344,8 @@ export interface OrphanView {
   venueLabel: string;
   shapeLabel: string;
   sub: string;
-  /** V6 adoption depth, served from the orphans census:
-   *  the evidence lines the card renders (first seen,
-   *  acquired, renewal-kit), the evidenced shape or the
-   *  candidate list for its class, the creator caller and
-   *  first claim, the derived deadline's source with its
-   *  stale flag, the derivation's conflicts, and the
+  /** V6 adoption depth, served from the orphans census: the evidence lines the card renders (first seen, acquired, renewal-kit), the evidenced shape or the
+   *  candidate list for its class, the creator caller and first claim, the derived deadline's source with its stale flag, the derivation's conflicts, and the
    *  handover-pending state that refuses adoption. */
   firstSeenLabel: string;
   acquiredLabel: string | null;
@@ -413,11 +359,8 @@ export interface OrphanView {
   deadlineStalePossible: boolean;
   conflicts: OrphanConflictView[];
   handoverPending: boolean;
-  /** E4 (as ruled): the evidenced deadline and the
-   *  served past-deadline determination (the pipeline census's
-   *  derived_deadline / deadline_past) — the frontend renders
-   *  them, it never derives them. deadlineLabel is the deadline
-   *  time the headline carries beside the chip. */
+  /** E4 (as ruled): the evidenced deadline and the served past-deadline determination (the pipeline census's derived_deadline / deadline_past); the frontend renders
+   *  them, it never derives them. deadlineLabel is the deadline time the headline carries beside the chip. */
   deadline: string | null;
   deadlineLabel: string | null;
   deadlinePast: boolean;
@@ -443,15 +386,9 @@ export interface CallerView {
 }
 
 /**
- * One served shape from the core's specs portion (state
- * --part specs): every shape the venue offers, with its
- * served label, the panel descriptor (kind + shape, derived
- * adapter-side exactly as the panel derives it), and its
- * rate — null when the core cannot price the shape, in
- * which case the rate label serves "Cost unconfirmed" and
- * no cost is projected. agentStartable is the session
- * gate's served verdict for agent actors; the panel is a
- * bypass actor and can start any served shape.
+ * One served shape from the core's specs portion (state --part specs): every shape the venue offers, with its served label, the panel descriptor (kind + shape, derived
+ * adapter-side exactly as the panel derives it), and its rate, null when the core cannot price the shape, in which case the rate label serves "Cost unconfirmed" and
+ * no cost is projected. agentStartable is the session gate's served verdict for agent actors; the panel is a bypass actor and can start any served shape.
  */
 export interface SpecView {
   id: string;
@@ -477,12 +414,8 @@ export interface GrantLeaseView {
 }
 
 /**
- * The served grant projection (the core's grant portion:
- * the grant record plus its envelope block): the card
- * renders only what this serves — until, burst spec, the
- * snapshot caps, spend versus them, and the attributed
- * lease list. standingDaySpentCu is null when the venue
- * serves no standing spend (honest absence: the card then
+ * The served grant projection (the core's grant portion: the grant record plus its envelope block): the card renders only what this serves: until, burst spec, the
+ * snapshot caps, spend versus them, and the attributed lease list. standingDaySpentCu is null when the venue serves no standing spend (honest absence: the card then
  * shows the standing cap alone, as the panel does).
  */
 export interface GrantView {
@@ -505,12 +438,8 @@ export interface GrantView {
 }
 
 /**
- * One entry of the served access list (the records
- * portion's access census): every live session with its
- * attribution. unattributed entries — no lease record, no
- * claim — carry the one-tap release; attributed entries
- * render without it, their lifecycle belonging to their
- * lease record or owning thread.
+ * One entry of the served access list (the records portion's access census): every live session with its attribution. Unattributed entries, no lease record, no
+ * claim, carry the one-tap release; attributed entries render without it, their lifecycle belonging to their lease record or owning thread.
  */
 export interface AccessSessionView {
   session: string;
@@ -531,10 +460,8 @@ export interface BudgetCaps {
   standingDaily: number | null;
 }
 
-/** One account of a venue, as the budget portion serves it
- *  (venue rework): every adapter carries its own budgets and
- *  an adapter can hold several accounts. The balance is null
- *  for an account the venue cannot dial yet — honest absence,
+/** One account of a venue, as the budget portion serves it (venue rework): every adapter carries its own budgets and
+ *  an adapter can hold several accounts. The balance is null for an account the venue cannot dial yet: honest absence,
  *  never a fabricated figure. */
 export interface BudgetAccountView {
   venue: string;
@@ -561,12 +488,9 @@ export interface BudgetView {
   caps: BudgetCaps;
   /** Every account of the venue, primary first. */
   accounts: BudgetAccountView[];
-  /** Venue kinds that carry no budget at all (a local machine
-   *  venue — unmetered, unlimited), as the budget portion serves
-   *  them: the venue name only, with a null budget. They are not
-   *  accounts and carry no figures — honest absence, rendered as
-   *  their own rows, never as zeroed accounts. The label rides
-   *  the projection like every other venue label. */
+  /** Venue kinds that carry no budget at all (a local machine venue, unmetered, unlimited), as the budget portion serves
+   *  them: the venue name only, with a null budget. They are not accounts and carry no figures: honest absence, rendered as
+   *  their own rows, never as zeroed accounts. The label rides the projection like every other venue label. */
   budgetlessVenues: { venue: string; venueLabel: string }[];
 }
 

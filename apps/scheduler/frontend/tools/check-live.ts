@@ -1,40 +1,14 @@
 #!/usr/bin/env tsx
-// Adapter-contract tests for the LIVE adapter (S8 deliverable
-// 4): the adapter is driven against the pipeline-served
-// payloads captured by tools/live/dump_served.py from the
-// real moved server over the S1-capture fixture store
-// (tools/live/payloads-current.json — the same capture the
-// served-payload diff verdict rests on). A stub fetch serves
-// those payloads at the /api/v1 routes; every assertion is
-// about the adapter's projections: schema conformance of the
-// mapped job views, the vocabulary translations, the
-// activity join, the served classification axis, the served
-// detail projections + config blocks, the G5 acked window,
-// the config save's POST round trip and refusal matrix, and
-// the G8 verb refusals. Exit 1 on any failure.
-//
-// Provenance discipline: the adapter must read the axis,
-// the config blocks, and the acked window FROM the payloads
-// — so the classification assertions first edit one served
-// axis in the payload (the adapter has no table to fall
-// back on; what it renders is what the payload says), and
-// the storage-watch config block exists ONLY in the stub's
-// served detail (the pipeline's backfilled block, as the
-// landed registry serves it — the fixture capture's entries
-// carry no blocks and serve null, asserted as such for the
-// other 25).
+// Adapter-contract tests for the LIVE adapter (S8 deliverable 4): the adapter is driven against the pipeline-served payloads captured by tools/live/dump_served.py from the real moved server over the S1-capture fixture store (tools/live/payloads-current.json, the same capture the served-payload diff verdict rests on). A stub fetch serves those payloads at the /api/v1 routes; every assertion is about the adapter's projections: schema conformance of the mapped job views, the vocabulary translations, the activity join, the served classification axis, the served detail projections + config blocks, the G5 acked window, the config save's POST round trip and refusal matrix, and the G8 verb refusals. Exit 1 on any failure.
+// Provenance discipline: the adapter must read the axis, the config blocks, and the acked window FROM the payloads, so the classification assertions first edit one served axis in the payload (the adapter has no table to fall back on; what it renders is what the payload says), and the storage-watch config block exists ONLY in the stub's served detail (the pipeline's backfilled block, as the landed registry serves it; the fixture capture's entries carry no blocks and serve null, asserted as such for the other 25).
 
 import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { LiveSchedulerApi } from "../src/live/live-adapter";
 
-// The unified argv guard (tools/argv.mjs): this tool
-// takes no arguments — any argument is a usage refusal
-// (exit 2) and --help prints the generated help. The
-// specifier rides a variable because the adapter is
-// untyped ESM and a literal specifier would fail the
-// app's strict tsc.
+// The unified argv guard (tools/argv.mjs): this tool takes no arguments: any argument is a usage refusal (exit 2) and --help prints the generated help. The
+// specifier rides a variable because the adapter is untyped ESM and a literal specifier would fail the app's strict tsc.
 const argvSpec = "../../../../tools/argv.mjs";
 const argvAdapter = (await import(argvSpec)) as any;
 const _argvOutcome = argvAdapter.parseOnly(
@@ -86,13 +60,8 @@ ajv.addSchema(readJson("schemas/job-view.schema.json"));
 const validateJobView = ajv.getSchema("job-view.schema.json")!;
 
 // --- the stub bridge: the captured payloads at their routes ----
-// storage-watch's served detail is augmented with the config
-// block the pipeline's landed registry serves for it
-// (pipeline/scheduling/jobs/storage-watch.yaml, version 1) —
-// the fixture capture's entries carry no blocks, so without
-// this the block would exist nowhere in the stubbed world
-// and the adapter's config path would have nothing served
-// to read.
+// storage-watch's served detail is augmented with the config block the pipeline's landed registry serves for it (pipeline/scheduling/jobs/storage-watch.yaml, version 1): the fixture capture's entries carry no blocks, so without
+// this the block would exist nowhere in the stubbed world and the adapter's config path would have nothing served to read.
 const SW_CONFIG_BLOCK = {
   version: 1,
   knobs: [
@@ -129,11 +98,8 @@ const swDetailServed = JSON.parse(
 );
 swDetailServed.detail.config = SW_CONFIG_BLOCK;
 
-// Provenance probe: edit bridge-drain's SERVED axis (list +
-// detail) to operator/null/null. If the adapter carried its
-// own classification table it would keep rendering the
-// table's venue/dispatch answer; reading the payload is the
-// only way it can render this one.
+// Provenance probe: edit bridge-drain's SERVED axis (list + detail) to operator/null/null. If the adapter carried its own classification table it would keep rendering the
+// table's venue/dispatch answer; reading the payload is the only way it can render this one.
 for (const job of payloads.jobs.jobs as Array<Record<string, any>>) {
   if (job.id === "bridge-drain") {
     job.audience = "operator";

@@ -16,14 +16,9 @@ import { findFileInTree } from "./shared";
 
 
 export async function datasetSql(h: LiveHost, repoSlug: string, path: string, sql: string): Promise<DatasetSqlResult> {
-  // The engine route first (POST /api/projects/code/{slug}/
-  // dataset/sql — the repos POST dispatch runs
-  // run_dataset_sql server-side); a refused or
-  // unreachable route falls back to the same engine
-  // over the served snapshot, labelled as such. In the
-  // frame form the postRepoDatasetSql action carries
-  // the same call over the relay, with the same
-  // fallback on refusal or unreachability.
+  // The engine route first (POST /api/projects/code/{slug}/dataset/sql: the repos POST dispatch runs run_dataset_sql server-side); a refused or
+  // unreachable route falls back to the same engine over the served snapshot, labelled as such. In the frame form the postRepoDatasetSql action carries
+  // the same call over the relay, with the same fallback on refusal or unreachability.
   type SqlPayload = {
     columns?: string[];
     rows?: unknown[][];

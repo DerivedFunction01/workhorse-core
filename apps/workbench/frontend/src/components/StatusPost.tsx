@@ -5,12 +5,8 @@ import type { GoalRecord, StatusPost } from "../lib/types";
 import { PickChip } from "../sections/Mockups";
 import { Row, Sub } from "./ui";
 
-// The task-mode status vocabulary (contract 06) as the app
-// renders it: the label on every chip and in every picker
-// comes from the served vocabulary rows — apps never
-// re-derive a label, a need, or a terminal flag, and never
-// render a raw code where a label is served. This file is
-// the one rendering, shared by the Overview goal panel and
+// The task-mode status vocabulary (contract 06) as the app renders it: the label on every chip and in every picker comes from the served vocabulary rows: apps never
+// re-derive a label, a need, or a terminal flag, and never render a raw code where a label is served. This file is the one rendering, shared by the Overview goal panel and
 // the Goals section.
 
 type Tone = { dot: string; bg: string; fg: string };
@@ -88,12 +84,8 @@ export function StatusChip({ post }: { post: StatusPost | null }) {
 
 const BLOCKED = new Set<StatusPost["status_code"]>(["BLOCKED-OWNER", "BLOCKED-HARD"]);
 
-/** The status-post form, as rows inside the caller's Group:
- *  the vocabulary as picker chips (served labels, never raw
- *  codes), the one-line summary, and — when a blocked code
- *  is picked — the basis-citation fields the contract 11
- *  amendment requires (the writer refuses an uncited
- *  blocked post; the refusal shows on the form's face). */
+/** The status-post form, as rows inside the caller's Group: the vocabulary as picker chips (served labels, never raw codes), the one-line summary, and, when a blocked code
+ *  is picked, the basis-citation fields the contract 11 amendment requires (the writer refuses an uncited blocked post; the refusal shows on the form's face). */
 export function StatusPostFormRows({ goal }: { goal: GoalRecord }) {
   const a = useAdapter();
   const vocab = a.statusVocabulary();

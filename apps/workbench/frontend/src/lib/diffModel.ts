@@ -1,9 +1,5 @@
-// The diff + anchor derivations both adapters share (the
-// arming.ts pattern: one pure model, two stores). The diff
-// model computes over the seam's RepoFile snapshots — HEAD
-// content vs staged vs working content — and normalizes
-// the pipeline's served /diff payload (files → hunks →
-// lines) into the same ProjectDiff shape.
+// The diff + anchor derivations both adapters share (the arming.ts pattern: one pure model, two stores). The diff model computes over the seam's RepoFile snapshots: HEAD
+// content vs staged vs working content, and normalizes the pipeline's served /diff payload (files → hunks → lines) into the same ProjectDiff shape.
 
 import { lineDiff } from "./lineDiff";
 import type {
@@ -47,9 +43,7 @@ const MODE_LABELS: Record<DiffMode, string> = {
   range: "Range",
 };
 
-/** Compute a project's diff from the store's file
- *  snapshots. Modes the snapshots cannot answer (committed,
- *  range — no per-commit content is served into the store)
+/** Compute a project's diff from the store's file snapshots. Modes the snapshots cannot answer (committed, range: no per-commit content is served into the store)
  *  return an honest note, never a fabricated diff. */
 export function computeDiff(
   files: RepoFile[],
@@ -85,9 +79,7 @@ export function computeDiff(
   };
 }
 
-/** Normalize the pipeline's served diff payload (the
- *  feeds document's per-project `diff`) into ProjectDiff.
- *  Returns null when the payload is an error or carries
+/** Normalize the pipeline's served diff payload (the feeds document's per-project `diff`) into ProjectDiff. Returns null when the payload is an error or carries
  *  no file list. */
 export function normalizeServedDiff(
   payload: unknown,
@@ -128,12 +120,8 @@ export function normalizeServedDiff(
   };
 }
 
-/** Parse a plan file's `## Questions` section (SPEC §5.1:
- *  questions live in the plan file as checklist lines —
- *  `- [ ] q1: text` open, `- [x] q1: text — answer`
- *  answered). The live adapter projects plan questions
- *  from the served markdown with this; the mock seeds the
- *  same shape directly. */
+/** Parse a plan file's `## Questions` section (SPEC §5.1: questions live in the plan file as checklist lines: `- [ ] q1: text` open, `- [x] q1: text — answer` answered). The live adapter projects plan questions
+ *  from the served markdown with this; the mock seeds the same shape directly. */
 export function parsePlanQuestions(raw: string): PlanQuestion[] {
   const out: PlanQuestion[] = [];
   let inSection = false;
@@ -159,9 +147,7 @@ export function parsePlanQuestions(raw: string): PlanQuestion[] {
   return out;
 }
 
-/** Write answers back into the plan file's Questions
- *  section — the client mirror of the backend's
- *  apply_answers: the open line becomes a checked line
+/** Write answers back into the plan file's Questions section: the client mirror of the backend's apply_answers: the open line becomes a checked line
  *  carrying the answer. */
 export function applyAnswersToRaw(
   raw: string,
@@ -179,9 +165,7 @@ export function applyAnswersToRaw(
     .join("\n");
 }
 
-/** Relocation derivation for one annotation thread against
- *  the plan's current text: the quote's line intact →
- *  anchored; the quote found in a changed line →
+/** Relocation derivation for one annotation thread against the plan's current text: the quote's line intact → anchored; the quote found in a changed line →
  *  relocated; the quote gone → orphaned. */
 export function anchorStatus(
   raw: string,

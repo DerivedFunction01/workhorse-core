@@ -37,17 +37,9 @@ function toEntry(e: EventView): LogRowEntry {
   };
 }
 
-/** Frame 5 — Events: kind filter chips + the TopBar text filter
- *  both work against the store's event stream. Rows are the
- *  kit's one LogRow (timeline-component study, Variant B);
- *  a row opens its drawer: full message, served facts, and
- *  the routing row for the lease the message names.
- *  V8 (logs depth): the Budget filter chip rides the served
- *  category (the panel's logCategory over the outbox
- *  vocabulary — budget events are their own category, not a
- *  kind), the timeline groups by the served day, and each
- *  entry carries a raw-record expansion: the record's JSON,
- *  served pretty-printed, rendered verbatim. */
+/** Frame 5, Events: kind filter chips + the TopBar text filter both work against the store's event stream. Rows are the kit's one LogRow (timeline-component study, Variant B); a row opens its drawer: full message, served facts, and the routing row for the lease the message names.
+ *  V8 (logs depth): the Budget filter chip rides the served category (the panel's logCategory over the outbox vocabulary: budget events are their own category, not a kind), the timeline groups by the served day, and each
+ *  entry carries a raw-record expansion: the record's JSON, served pretty-printed, rendered verbatim. */
 export function EventsView({
   snap,
   query,
@@ -100,10 +92,8 @@ export function EventsView({
         <EmptyState message="No events match" detail="The venue's lease and run events stream here." />
       ) : (
         groups.map((g) => (
-          // Fragment, not a div: a wrapper div makes the
-          // day label a :first-child and .rn-glabel's
-          // first-child rule zeroes its 20px section
-          // margin (spacing audit).
+          // Fragment, not a div: a wrapper div makes the day label a :first-child and .rn-glabel's
+          // first-child rule zeroes its 20px section margin (spacing audit).
           <Fragment key={g.key}>
             <GroupLabel>
               {g.label} · {g.events.length} event{g.events.length === 1 ? "" : "s"}

@@ -1,21 +1,6 @@
-// The live feeds document — the assembly the work-record
-// pipeline's server half produces in one pass
-// (pipeline/workrecord/server/assemble.py): every route
-// payload the pinned workbench served, keyed for the
-// adapter, plus the merged registry's status vocabulary,
-// the armed set, and the goal records.
-//
-// The serving shell injects this document as
-// globalThis.__WORKBENCH_FEEDS__ (its original topology);
-// the surface also serves it at GET /api/feeds, and the
-// published integration entry fetches it there and
-// injects the same global before the app loads.
-// store.tsx selects the live adapter when the document
-// is present and the mock adapter (the demo persona)
-// when it is not. Shapes below are the served shapes as
-// the pipeline produces them — wide payloads keep their
-// extra keys (index signatures); the adapter reads the
-// fields it projects.
+// The live feeds document: the assembly the work-record pipeline's server half produces in one pass (pipeline/workrecord/server/assemble.py): every route payload the pinned workbench served, keyed for the
+// adapter, plus the merged registry's status vocabulary, the armed set, and the goal records. The serving shell injects this document as globalThis.__WORKBENCH_FEEDS__ (its original topology); the surface also serves it at GET /api/feeds, and the
+// published integration entry fetches it there and injects the same global before the app loads. store.tsx selects the live adapter when the document is present and the mock adapter (the demo persona) when it is not. Shapes below are the served shapes as the pipeline produces them: wide payloads keep their extra keys (index signatures); the adapter reads the fields it projects.
 
 import type { ArmedRow, GoalRecord, StatusVocabularyRow } from "./types";
 
@@ -100,21 +85,15 @@ export interface FeedEntryDetail {
   files: { path: string; is_main: boolean; size_bytes: number }[];
 }
 
-/** One run inside a segment block: prose text, an inline
- *  code span, or a math node. A math node is the served
- *  shape the kit's Math component renders — {source,
- *  display, valid} — validity a served state, decided by
- *  the backend at serve time. */
+/** One run inside a segment block: prose text, an inline code span, or a math node. A math node is the served shape the kit's Math component renders: {source,
+ *  display, valid}: validity a served state, decided by the backend at serve time. */
 export type FeedSegmentRun =
   | { type: "text"; text: string }
   | { type: "code"; text: string }
   | { type: "math"; source: string; display: boolean; valid: boolean };
 
-/** A block of an entry's segmented document (the segment
- *  feed: GET /api/projects/{slug}/entries/{id}/segments).
- *  A standalone display equation is a math block; its
- *  equation number, when the document serves one, rides
- *  as `number` — document content, never a counter. */
+/** A block of an entry's segmented document (the segment feed: GET /api/projects/{slug}/entries/{id}/segments). A standalone display equation is a math block; its
+ *  equation number, when the document serves one, rides as `number`: document content, never a counter. */
 export type FeedSegmentBlock =
   | { kind: "heading"; level: number; runs: FeedSegmentRun[] }
   | { kind: "paragraph"; runs: FeedSegmentRun[] }
@@ -254,11 +233,8 @@ export interface FeedRepoSummary {
   root: string;
   branch: string | null;
   error: string | null;
-  // Null whenever error is set: a repo whose git probe
-  // failed (the census deadline's "git timed out" is the
-  // common case) serves its counts as honest absence,
-  // never as fabricated zeros — the original viewer's
-  // type declared the same | null.
+  // Null whenever error is set: a repo whose git probe failed (the census deadline's "git timed out" is the common case) serves its counts as honest absence,
+  // never as fabricated zeros: the original viewer's type declared the same | null.
   dirty_counts: { staged: number; unstaged: number; untracked: number } | null;
   exposure: { level: string; commits: number; files: number } | null;
   head_short: string | null;
@@ -266,12 +242,8 @@ export interface FeedRepoSummary {
   [key: string]: unknown;
 }
 
-/** One row of the unified project index (SPEC §21):
- * the canonical project with its code summary on the
- * row. Code detail (files, peeks, datasets, history)
- * is NOT in the document — the live adapter's live
- * mode projects the summary only, and the real client
- * serves detail on demand through the Code routes. */
+/** One row of the unified project index (SPEC §21): the canonical project with its code summary on the row. Code detail (files, peeks, datasets, history)
+ *  is NOT in the document: the live adapter's live mode projects the summary only, and the real client serves detail on demand through the Code routes. */
 export interface FeedProjectIndexRow {
   id: string;
   slug: string | null;

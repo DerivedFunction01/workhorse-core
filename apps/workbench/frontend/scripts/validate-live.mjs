@@ -1,35 +1,5 @@
-// validate-live.mjs — the live adapter contract check.
-//
-// Builds the fixture feeds document through the pipeline
-// server half (scripts/fixture_feeds.py over the shared
-// fixture workspace), bundles the live adapter, and drives
-// it headlessly:
-//   1. the adapter's armed rows are field-identical to the
-//      rows the pipeline served (contract 03's shape is a
-//      pass-through, not a re-render);
-//   2. the status vocabulary is the contract fixture's,
-//      exactly as served by the merged registry;
-//   3. the classification derivation for the fixture's
-//      armed todo is the SERVED progress block (verdict,
-//      cadence, last activity; missed checks within one
-//      interval of clock skew);
-//   4. projections land: manifest/catalog on projects,
-//      entry review states, plan state + steps, todo
-//      checkpoints/notes parsed from the served body,
-//      board lanes from the served portions, messages
-//      minus drafts, repo tree + dataset;
-//   5. the flows are exercised against live projections:
-//      doing arms (default cadence), done retires,
-//      guarded-save CAS (fresh sha saves, stale refuses
-//      untouched), the goal writer rules over injected
-//      contract-11 records riding the goal routes
-//      (uncited blocked refused, cited blocked stamped by
-//      the verifying party, terminal post clears
-//      owner-waiting, a retired ping refuses re-arm), and
-//      the annotation flows (served thread projects,
-//      create carries the §12 selection payload, reply
-//      appends through the root).
-//
+// validate-live.mjs, the live adapter contract check. Builds the fixture feeds document through the pipeline server half (scripts/fixture_feeds.py over the shared fixture workspace), bundles the live adapter, and drives it headlessly: 1. the adapter's armed rows are field-identical to the rows the pipeline served (contract 03's shape is a pass-through, not a re-render); 2. the status vocabulary is the contract fixture's, exactly as served by the merged registry; 3. the classification derivation for the fixture's armed todo is the SERVED progress block (verdict, cadence, last activity; missed checks within one interval of clock skew);
+// 4. projections land: manifest/catalog on projects, entry review states, plan state + steps, todo checkpoints/notes parsed from the served body, board lanes from the served portions, messages minus drafts, repo tree + dataset; 5. the flows are exercised against live projections: doing arms (default cadence), done retires, guarded-save CAS (fresh sha saves, stale refuses untouched), the goal writer rules over injected contract-11 records riding the goal routes (uncited blocked refused, cited blocked stamped by the verifying party, terminal post clears owner-waiting, a retired ping refuses re-arm), and the annotation flows (served thread projects, create carries the §12 selection payload, reply appends through the root).
 // Run: npm run validate:live   (exit 1 on any failure)
 
 import { execFileSync } from "node:child_process";
@@ -192,17 +162,11 @@ check(
 );
 
 // 5. flows over live projections
-// The flow writes ride the adapter's POST routes (D-4),
-// so a fixture write server stands in for the shell: the
-// todo route accepts, and the repo file route holds the
-// compare-and-swap over the README's served sha256 — the
-// CAS the checks below pin lives there now, not in the
-// adapter.
+// The flow writes ride the adapter's POST routes (D-4), so a fixture write server stands in for the shell: the todo route accepts, and the repo file route holds the
+// compare-and-swap over the README's served sha256: the CAS the checks below pin lives there now, not in the adapter.
 const { createHash } = await import("node:crypto");
 const sha256Hex = (s) => createHash("sha256").update(s).digest("hex");
-// The fixture server holds the README's working-tree
-// bytes (the fixture repo modifies it after the commit);
-// the peek serves them with their sha256, and the CAS
+// The fixture server holds the README's working-tree bytes (the fixture repo modifies it after the commit); the peek serves them with their sha256, and the CAS
 // below compares against that served sha.
 const README_SERVED =
   "# Delta fixture repo\n\nA plain repo the census finds.\n\nModified after the commit.\n";
@@ -243,9 +207,7 @@ globalThis.fetch = async (url, init) => {
   throw new Error(`fixture write server: unexpected ${init?.method ?? "GET"} ${u}`);
 };
 const flow = new LiveWorkbenchAdapter(structuredClone(doc));
-// Code detail serves on demand (SPEC §21): the file
-// peeks through the file route, and the dataset
-// projects through the dataset route — neither rides
+// Code detail serves on demand (SPEC §21): the file peeks through the file route, and the dataset projects through the dataset route: neither rides
 // the document anymore.
 const readmePeek = await flow.repoFileContent("delta-repo", "README.md");
 check(
@@ -287,16 +249,9 @@ check(
 );
 globalThis.fetch = flowRealFetch;
 
-// Goal writer rules (W-C5): the writes ride POST
-// /api/goals/{slug}/… to the goal-record store, so a
-// fixture goal server stands in for the shell — it holds
-// the writer rules the checks pin (uncited blocked
-// refused, cited blocked stamped by the verifying party,
-// terminal post clears owner-waiting and retires the
-// ping, a retired ping refuses re-arm), exactly as the
-// store's writer enforces them. The pipeline serves no
-// goal records yet (doc.goals is empty and says why), so
-// the record rides in seam shape here.
+// Goal writer rules (W-C5): the writes ride POST /api/goals/{slug}/… to the goal-record store, so a fixture goal server stands in for the shell: it holds the writer rules the checks pin (uncited blocked
+// refused, cited blocked stamped by the verifying party, terminal post clears owner-waiting and retires the ping, a retired ping refuses re-arm), exactly as the store's writer enforces them. The pipeline serves no
+// goal records yet (doc.goals is empty and says why), so the record rides in seam shape here.
 const goalDoc = structuredClone(doc);
 goalDoc.goals = [
   {
@@ -398,9 +353,7 @@ check(
   adapter.allGoals().length === 0 && adapter.counts().goalsActive === 0,
 );
 
-// Annotation flows (W-C5): the served annotation thread
-// projects from the fixture store's anchored message;
-// creates and replies ride POST /api/messages against a
+// Annotation flows (W-C5): the served annotation thread projects from the fixture store's anchored message; creates and replies ride POST /api/messages against a
 // fixture message server that echoes the stored row.
 const annAdapter = new LiveWorkbenchAdapter(structuredClone(doc));
 const servedThreads = annAdapter.annotationsForPlan("2026-10-25-fixture-work");
@@ -462,12 +415,8 @@ check(
 );
 globalThis.fetch = flowRealFetch;
 
-// 6. Entry pages (W1): the live adapter fetches the main
-//    file's exact bytes over the byte route's shape — the
-//    URL built from the served detail's file list — and a
-//    refusal (route refusal, no main file) carries its
-//    reason. fetch is stubbed: the route's construction
-//    and the result mapping are what is pinned here.
+// 6. Entry pages (W1): the live adapter fetches the main file's exact bytes over the byte route's shape, the URL built from the served detail's file list, and a
+//    refusal (route refusal, no main file) carries its reason. fetch is stubbed: the route's construction and the result mapping are what is pinned here.
 const pageAdapter = new LiveWorkbenchAdapter(structuredClone(doc));
 const realFetch = globalThis.fetch;
 const seenUrls = [];
@@ -505,11 +454,8 @@ check(
   downRefusal.ok === false && downRefusal.reason.includes("did not answer"),
 );
 globalThis.fetch = realFetch;
-// The fixture workspace holds no by-reference entry (every
-// entry is entry-dir with a main file), so the no-main-file
-// refusal is exercised over a document whose served detail
-// carries an empty file list — the shape a by-reference
-// entry serves (list_entry_files returns [] for one).
+// The fixture workspace holds no by-reference entry (every entry is entry-dir with a main file), so the no-main-file refusal is exercised over a document whose served detail
+// carries an empty file list: the shape a by-reference entry serves (list_entry_files returns [] for one).
 const byRefDoc = structuredClone(doc);
 byRefDoc.projectFeeds.alpha.entryDetails["spec-doc"].files = [];
 const byRefAdapter = new LiveWorkbenchAdapter(byRefDoc);
@@ -527,18 +473,9 @@ check(
   byRefPage.ok ? "served a page" : byRefPage.reason,
 );
 
-// The degraded repo document: the backend's error form
-// (the projects index's code summary, SPEC §21) — a repo
-// whose git probe failed serves error set with
-// dirty_counts null. Code detail is no longer in the
-// document (it serves on demand through the Code
-// routes), so the old composition's detail-null half
-// has no document face anymore. The store must project
-// the honest absence, never throw on it: the step-3
-// composed drive met a document whose every repo
-// carried this form (all probes timed out under load)
-// and the old store died in its constructor on the
-// first one.
+// The degraded repo document: the backend's error form (the projects index's code summary, SPEC §21): a repo whose git probe failed serves error set with dirty_counts null. Code detail is no longer in the
+// document (it serves on demand through the Code routes), so the old composition's detail-null half has no document face anymore. The store must project the honest absence, never throw on it: the step-3
+// composed drive met a document whose every repo carried this form (all probes timed out under load) and the old store died in its constructor on the first one.
 const degradedDoc = structuredClone(doc);
 const degradedRow = degradedDoc.projectsIndex.projects.find((r) => r.id === "alpha");
 degradedRow.code.error = "git timed out";

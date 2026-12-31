@@ -1,22 +1,6 @@
 #!/usr/bin/env tsx
-// Mock-discipline check (plan §8, mock-first amendment): every
-// mock payload is validated against the frozen contracts —
-//
-//   1. outbox pings        → contracts/schemas/outbox-ping.schema.json
-//   2. ledger events (raw) → contracts/schemas/ledger-event.schema.json
-//   3. job entries         → contract 14's field table (structural;
-//                            the pinned scheduler carries no
-//                            machine-readable entry schema — the
-//                            table in contract 14 is the frozen
-//                            statement, so the check encodes it)
-//   4. served views        → contract 09's frozen field lists
-//                            (presence of every named field)
-//
-// The contract fixtures' own ping/ledger specimens are validated
-// as positive controls. Runtime-generated records count too: the
-// checker drives actions first (run, suspend, ack), so minted
-// pings, op events and run events are validated as served, not
-// just as seeded. Exit 1 on any failure.
+// Mock-discipline check (plan §8, mock-first amendment): every mock payload is validated against the frozen contracts: 1. outbox pings → contracts/schemas/outbox-ping.schema.json; 2. ledger events (raw) → contracts/schemas/ledger-event.schema.json; 3. job entries → contract 14's field table (structural; the pinned scheduler carries no machine-readable entry schema, the table in contract 14 is the frozen statement, so the check encodes it); 4. served views → contract 09's frozen field lists (presence of every named field).
+// The contract fixtures' own ping/ledger specimens are validated as positive controls. Runtime-generated records count too: the checker drives actions first (run, suspend, ack), so minted pings, op events and run events are validated as served, not just as seeded. Exit 1 on any failure.
 
 import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -25,12 +9,8 @@ import { MockSchedulerAdapter } from "../src/mock/mock-adapter";
 import entriesJson from "../src/mock/seed-entries.json";
 import { CLASSIFICATION, ENTRY_CONFIG } from "../src/mock/seeds";
 
-// The unified argv guard (tools/argv.mjs): this tool
-// takes no arguments — any argument is a usage refusal
-// (exit 2) and --help prints the generated help. The
-// specifier rides a variable because the adapter is
-// untyped ESM and a literal specifier would fail the
-// app's strict tsc.
+// The unified argv guard (tools/argv.mjs): this tool takes no arguments: any argument is a usage refusal (exit 2) and --help prints the generated help. The
+// specifier rides a variable because the adapter is untyped ESM and a literal specifier would fail the app's strict tsc.
 const argvSpec = "../../../../tools/argv.mjs";
 const argvAdapter = (await import(argvSpec)) as any;
 const _argvOutcome = argvAdapter.parseOnly(
@@ -157,9 +137,7 @@ for (const entry of entries) {
 }
 
 // --- the served classification (contract 09 amendment) ---------
-// The store's classification table covers every seeded entry,
-// with the ruled counts: 6 operator, 20 built-in (13 family,
-// 7 direct); storage-watch is the direct-built-in
+// The store's classification table covers every seeded entry, with the ruled counts: 6 operator, 20 built-in (13 family, 7 direct); storage-watch is the direct-built-in
 // reclassification.
 {
   const ids = entries.map((e) => e.id);
@@ -200,9 +178,7 @@ for (const entry of entries) {
 }
 
 // --- entry config blocks (contract 09 amendment) ---------------
-// The knob-bearing seeds validate against the schema's
-// configBlock def; the knob-bearing set is exactly the two
-// evidence-backed entries.
+// The knob-bearing seeds validate against the schema's configBlock def; the knob-bearing set is exactly the two evidence-backed entries.
 for (const [jobId, block] of Object.entries(ENTRY_CONFIG)) {
   verdict(
     validateConfigBlock(block) === true,

@@ -19,12 +19,8 @@ import {
   Val,
 } from "../components/ui";
 
-// Frames 15–20 · Explorer + peek. One surface at two widths:
-// phone renders the explorer (folders push, files open the
-// peek); desktop renders the split view (TreeRail + peek
-// pane). Withheld (secret-shaped) files never render content
-// until the reveal dialog's verdict — and the reveal is
-// dropped when you leave the file (frame 19).
+// Frames 15–20 · Explorer + peek. One surface at two widths: phone renders the explorer (folders push, files open the peek); desktop renders the split view (TreeRail + peek
+// pane). Withheld (secret-shaped) files never render content until the reveal dialog's verdict, and the reveal is dropped when you leave the file (frame 19).
 
 export function findInTree(files: RepoFile[], path: string): RepoFile | undefined {
   let level: RepoFile[] | undefined = files;
@@ -266,11 +262,8 @@ export function PeekPane({
     <div>
       <div className="mb-3.5 flex flex-wrap items-center gap-3.5">
         <h2 className="m-0 min-w-0 text-2xl font-bold [overflow-wrap:anywhere]">{file.name}</h2>
-        {/* The segmented control must not be squeezed by the
-            pill beside it: flex-squeezed below two-pill width
-            it wraps its pills into a tall stacked track
-            (mobile critic). flex-none keeps the
-            control whole; the pill wraps instead. */}
+        {/* The segmented control must not be squeezed by the pill beside it: flex-squeezed below two-pill width it wraps its pills into a tall stacked track
+            (mobile critic). flex-none keeps the control whole; the pill wraps instead. */}
         <span className="ml-auto flex flex-wrap items-center gap-2.5 [&_fieldset]:flex-none">
           <SegmentedControl
             ariaLabel="Peek view"

@@ -1,12 +1,5 @@
-// Entry config for the mock adapter (split from
-// mock-adapter.ts): the served CONFIG constants, the
-// config projection, and the one writer path (contract
-// 09, amendment). The store is the source; the
-// engine reads the same record at fire time, and a save
-// lands in the same record — the save validates
-// everything before applying anything, ledgers one op
-// event per applied knob change, and the version CAS
-// guard refuses a stale writer with nothing applied.
+// Entry config for the mock adapter (split from mock-adapter.ts): the served CONFIG constants, the config projection, and the one writer path (contract 09, amendment). The store is the source; the
+// engine reads the same record at fire time, and a save lands in the same record: the save validates everything before applying anything, ledgers one op event per applied knob change, and the version CAS guard refuses a stale writer with nothing applied.
 import type {
   ActionResult,
   ConfigView,
@@ -67,10 +60,8 @@ export async function saveConfig(
     };
   }
   const state = rt.config;
-  // The CAS guard: the save must present the version it
-  // loaded. A moved version means another writer saved
-  // first — refuse with the closed set's compare-failure
-  // name and apply nothing.
+  // The CAS guard: the save must present the version it loaded. A moved version means another writer saved
+  // first: refuse with the closed set's compare-failure name and apply nothing.
   if (version !== state.version) {
     return {
       ok: false,
@@ -78,10 +69,8 @@ export async function saveConfig(
       detail: `${jobId} config changed since it was loaded (now version ${state.version}) — reload and re-apply.`,
     };
   }
-  // Validate everything before applying anything: unknown
-  // knob, non-number, non-integer, out of the served range,
-  // or a declared constraint violated refuses the whole
-  // save — never half-applied, never ledgered.
+  // Validate everything before applying anything: unknown knob, non-number, non-integer, out of the served range,
+  // or a declared constraint violated refuses the whole save: never half-applied, never ledgered.
   const merged: Record<string, number> = { ...state.values };
   for (const [key, value] of Object.entries(values)) {
     const knob = seed.knobs.find((k) => k.key === key);

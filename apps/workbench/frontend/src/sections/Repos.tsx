@@ -20,12 +20,8 @@ import {
   Val,
 } from "../components/ui";
 
-// Frame 14 · Code — the current project's git facet
-// (SPEC §21: the Repos list destination is retired; a
-// project is entered from Home/Projects and its Code
-// section is this surface): status & worktrees, with
-// the Status / Files / History segmented control the
-// explorer frames share.
+// Frame 14 · Code: the current project's git facet (SPEC §21: the Repos list destination is retired; a project is entered from Home/Projects and its Code
+// section is this surface): status & worktrees, with the Status / Files / History segmented control the explorer frames share.
 
 function SweepChip({ sweep }: { sweep: "swept" | "degraded" | "manifest-only" }) {
   const map = {

@@ -71,11 +71,8 @@ export function Row({
   return <div style={style}>{children}</div>;
 }
 
-// Long-text posture (stage-gate rule): single-line labels
-// truncate with ellipsis inside a min-w-0 box; wrapping text
-// breaks anywhere rather than overflowing; a row value may
-// take at most 60% of the row before it ellipsizes, so the
-// label always keeps a presence.
+// Long-text posture (stage-gate rule): single-line labels truncate with ellipsis inside a min-w-0 box; wrapping text breaks anywhere rather than overflowing; a row value may
+// take at most 60% of the row before it ellipsizes, so the label always keeps a presence.
 export function Lab({ children }: { children: ReactNode }) {
   return <span className="block min-w-0 truncate text-[14.5px] font-medium">{children}</span>;
 }
@@ -150,11 +147,8 @@ export function Subtitle({ children }: { children: ReactNode }) {
   );
 }
 
-/** Settings-row composition for the kit Toggle: the row
- *  carries its own visible label (a Lab or title span), so the
- *  Toggle's own label span is visually hidden — it stays in
- *  the accessibility tree as the switch's name. Passed through
- *  the Toggle's className seam; the kit is untouched. */
+/** Settings-row composition for the kit Toggle: the row carries its own visible label (a Lab or title span), so the Toggle's own label span is visually hidden: it stays in
+ *  the accessibility tree as the switch's name. Passed through the Toggle's className seam; the kit is untouched. */
 export const TOGGLE_LABEL_SR_ONLY = "[&>span:last-of-type]:sr-only";
 
 /** Ruled status → kit Chip (the ONE rendering, SPEC §5.1). */
@@ -228,10 +222,6 @@ export function relTime(iso: string, now: Date = new Date()): string {
   return `${Math.floor(h / 24)} d ago`;
 }
 
-/** Simple line diff (context / add / del) between HEAD and
- *  the working tree — the peek's Diff tab renders this.
- *  The implementation lives in lib/lineDiff (the adapters'
- *  diff model shares it, and the validate harness bundles
- *  seam code headlessly); re-exported here so existing
- *  imports keep their path. */
+/** Simple line diff (context / add / del) between HEAD and the working tree: the peek's Diff tab renders this. The implementation lives in lib/lineDiff (the adapters'
+ *  diff model shares it, and the validate harness bundles seam code headlessly); re-exported here so existing imports keep their path. */
 export { lineDiff } from "../lib/lineDiff";

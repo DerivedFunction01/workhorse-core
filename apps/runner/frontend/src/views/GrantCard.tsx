@@ -15,14 +15,9 @@ import {
   StatusChip,
 } from "../components/ui";
 
-/** The two-tier grant card — the panel's grant surface: the
- *  grant's until and burst spec, the snapshot caps it was
- *  granted under with spend against them, the leases its
- *  envelope attributes, and its two lifecycle acts (extend,
- *  revoke). Renders only what the served grant projection
- *  carries; a grant with no standing spend served shows the
- *  standing cap alone, as the panel does. Mounted wherever
- *  the grant is in play (Leases, the New lease grant form). */
+/** The two-tier grant card, the panel's grant surface: the grant's until and burst spec, the snapshot caps it was granted under with spend against them, the leases its
+ *  envelope attributes, and its two lifecycle acts (extend, revoke). Renders only what the served grant projection carries; a grant with no standing spend served shows the
+ *  standing cap alone, as the panel does. Mounted wherever the grant is in play (Leases, the New lease grant form). */
 export function GrantCard({ snap }: { snap: Snapshot }) {
   const grant = snap.grant;
   const [extendOpen, setExtendOpen] = useState(false);
@@ -93,10 +88,8 @@ export function GrantCard({ snap }: { snap: Snapshot }) {
           </RowValue>
         </Row>
         <Row>
-          {/* Stack form: beside the two-line label the
-              single-line value ellipsized at phone width
-              ("daily 250 · monthly 10…"), losing the
-              monthly figure. The value takes line 2 at
+          {/* Stack form: beside the two-line label the single-line value ellipsized at phone width
+              ("daily 250 · monthly 10…"), losing the monthly figure. The value takes line 2 at
               full width, as the lease details line does. */}
           <div className="rn-stack">
             <div className="rn-stack-top">

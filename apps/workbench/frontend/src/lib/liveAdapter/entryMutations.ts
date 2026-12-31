@@ -89,9 +89,7 @@ export async function setEntryMeta(h: LiveHost, id: string,
   if (patch.title !== undefined) {
     if (patch.title.trim().length === 0) throw new Error("title must not be empty");
   }
-  // Title is a registry field (the set verb); viewport
-  // and mode are not registry columns — they live in
-  // the entry's state document, so they ride set-state
+  // Title is a registry field (the set verb); viewport and mode are not registry columns: they live in the entry's state document, so they ride set-state
   // merged into the state the detail route serves.
   if (patch.title !== undefined) {
     await h.entryAction(e, {
@@ -219,9 +217,7 @@ export async function entryFileContent(h: LiveHost, id: string, path: string): P
   if (!(e.files ?? []).some((f) => f.path === path)) {
     return { ok: false, reason: `The entry serves no file at ${path}.` };
   }
-  // The file route's peek: content plus the sha256 the
-  // guarded save compares against — served, not computed.
-  // In the frame form the getEntryFile action carries
+  // The file route's peek: content plus the sha256 the guarded save compares against: served, not computed. In the frame form the getEntryFile action carries
   // the peek over the relay, adapted to the same shape.
   try {
     let peek: {
@@ -268,12 +264,8 @@ export async function saveEntryFile(h: LiveHost, id: string, path: string, conte
     return { ok: false, reason: "Open the file first — the guarded save needs the sha you opened." };
   }
   const e = entryOrThrow(h, id);
-  // The server's writer holds the compare-and-swap and
-  // answers with the saved sha256 (its stale-sha refusal
-  // carries the current sha256, surfaced verbatim). In
-  // the frame form the saveEntryFile action carries the
-  // same write over the relay, adapted to the same
-  // status/payload pair.
+  // The server's writer holds the compare-and-swap and answers with the saved sha256 (its stale-sha refusal carries the current sha256, surfaced verbatim). In
+  // the frame form the saveEntryFile action carries the same write over the relay, adapted to the same status/payload pair.
   let status: number;
   let payload: {
     sha256?: string;

@@ -1,9 +1,5 @@
-// Control exercise harness (split from exercise-ui.tsx):
-// the jsdom host, the global shims the kit's components
-// need, the one real React copy, and the DOM driver
-// helpers every exercise phase drives the app through.
-// Importing this module performs the setup; the phases
-// (exercise-ui.tsx's desktop frames, exercise-phone.ts)
+// Control exercise harness (split from exercise-ui.tsx): the jsdom host, the global shims the kit's components need, the one real React copy, and the DOM driver
+// helpers every exercise phase drives the app through. Importing this module performs the setup; the phases (exercise-ui.tsx's desktop frames, exercise-phone.ts)
 // import the prepared host from here.
 import { JSDOM } from "jsdom";
 const dom = new JSDOM(

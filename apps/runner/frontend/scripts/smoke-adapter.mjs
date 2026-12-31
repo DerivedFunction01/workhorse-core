@@ -1,20 +1,13 @@
-// Headless exercise of the mock adapter: every verb and every
-// flow the UI drives, asserted against the store's projections.
-// Not a unit suite — a lane smoke check that the controls the
-// report lists as "exercised" genuinely move state.
-//
-//   npx tsc src/venue/adapter.ts --module commonjs --target es2022 \
-//     --outDir dist-adapter --resolveJsonModule --skipLibCheck --esModuleInterop
+// Headless exercise of the mock adapter: every verb and every flow the UI drives, asserted against the store's projections. Not a unit suite; a lane smoke check that the controls the report lists as "exercised" genuinely move state.
+//   npx tsc src/venue/adapter.ts --module commonjs --target es2022 --outDir dist-adapter --resolveJsonModule --skipLibCheck --esModuleInterop
 //   node scripts/smoke-adapter.mjs
 
 import { parseOnly, USAGE_EXIT } from "../../../../tools/argv.mjs";
 import { createRequire } from "node:module";
 
-// The unified argv guard (tools/argv.mjs): this tool
-// takes no arguments — any argument is a usage refusal
-// (exit 2) and --help prints the generated help, so an
-// invocation can never fall through to the full job on
-// a stray or mistyped flag.
+// The unified argv guard (tools/argv.mjs): this tool takes no arguments, so any argument is a usage refusal
+// (exit 2) and --help prints the generated help, and an invocation can never fall through to the full job
+// on a stray or mistyped flag.
 const _argvOutcome = parseOnly({ name: "smoke-adapter" }, process.argv.slice(2));
 if (!_argvOutcome.ok) {
   console.error(_argvOutcome.error);

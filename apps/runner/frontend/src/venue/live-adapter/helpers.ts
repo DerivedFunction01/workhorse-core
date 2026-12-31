@@ -5,10 +5,8 @@
 
 import type { ShapeSpec } from "../types";
 
-/** Display labels for the venue kinds the core serves. A
- *  venue with no label here renders as its own id — the id is
- *  served data, the label is presentation, and an unlabelled
- *  venue is never silently dressed as another venue. */
+/** Display labels for the venue kinds the core serves. A venue with no label here renders as its own id: the id is
+ *  served data, the label is presentation, and an unlabelled venue is never silently dressed as another venue. */
 export const VENUE_LABELS: Record<string, string> = { colab: "Colab", local: "Local" };
 
 export function venueLabel(venue: string): string {
@@ -31,10 +29,8 @@ export function shapeClass(spec: ShapeSpec | null): string {
   return spec?.high_mem ? "high_ram" : "standard";
 }
 
-/** Session display names are served by the adapter, never
- *  derived in the frontend (the mock's rule). Live session
- *  ids carry a renewal suffix (-r<digits>) the display name
- *  drops; the base name title-cases word by word. */
+/** Session display names are served by the adapter, never derived in the frontend (the mock's rule). Live session
+ *  ids carry a renewal suffix (-r<digits>) the display name drops; the base name title-cases word by word. */
 export function liveSessionName(session: string): string {
   if (session === "?") return "Unnamed session";
   const base = session.replace(/-r\d+$/, "");

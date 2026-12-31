@@ -9,12 +9,8 @@ import type { SchedulerApi } from "../api";
 import { LargeTitle } from "../components/ui";
 import { fmtDateToken, fmtTimeOfDay } from "../format";
 
-// The ledger is a timeline surface: its rows are the kit's
-// one LogRow (timeline-component study, Variant B — the
-// mockup drew this frame unchanged from Events: kind badge
-// whole at the right, the detail as the headline, the time
-// on the meta line). The kind mapping is the app's served-
-// kind → badge presentation, as before.
+// The ledger is a timeline surface: its rows are the kit's one LogRow (timeline-component study, Variant B: the mockup drew this frame unchanged from Events: kind badge
+// whole at the right, the detail as the headline, the time on the meta line). The kind mapping is the app's served-kind → badge presentation, as before.
 function kindChip(kind: string, detail: string): { tone: LogRowTone; text: string } {
   switch (kind) {
     case "op":

@@ -1,35 +1,7 @@
 #!/usr/bin/env python3
-"""Diff the two served-payload captures (dump_served.py).
-
-Verdict rule (plan §5 S8 done-evidence + contract 09): the
-pipeline-served payloads must be IDENTICAL to the pinned app's
-for every preserve-listed route, except the differences a
-contract amendment itself orders. The ordered set is exactly
-amendment 3's migration family, which contract 09 names as
-not existing in the target:
-
-  - job view:            `migrated`            (pinned only)
-  - overview registry:   `migrated` count      (pinned only)
-  - job detail block:    `migrated_at`,
-                         `proof_pending`       (pinned only)
-
-The pipeline-serving landing (contract 09's pipeline-
-serving section) ordered a second set: additions the pin
-never served, which the live adapter now CONSUMES — the
-classification axis on every job view (audience / family /
-open_in, list + detail), the four detail projections
-(suspended_on / self_removal / catalog / config), and the
-whole G5 acked window (recent_pings: the route did not
-exist at the pin). Those are dispositioned as ADDITIONS:
-pipeline carries the path, the pin must not carry it at
-all. (260 axis/projection paths + the one window path on
-the fixture capture.)
-
-Any other difference fails the diff and is printed with its
-path and both values. Two measurements are reported but never
-failed: the process pid (an environment fact, not a shape)
-and the ledger store's byte size (a storage measurement whose
-event content is compared exactly elsewhere in the payload).
+"""Diff the two served-payload captures (dump_served.py). Verdict rule (plan §5 S8 done-evidence + contract 09): the pipeline-served payloads must be IDENTICAL to the pinned app's for every preserve-listed route, except the differences a contract amendment itself orders. The ordered set is exactly amendment 3's migration family, which contract 09 names as not existing in the target: job view `migrated` (pinned only); overview registry `migrated` count (pinned only); job detail block `migrated_at`, `proof_pending` (pinned only).
+The pipeline-serving landing (contract 09's pipeline-serving section) ordered a second set: additions the pin never served, which the live adapter now CONSUMES: the classification axis on every job view (audience / family / open_in, list + detail), the four detail projections (suspended_on / self_removal / catalog / config), and the whole G5 acked window (recent_pings: the route did not exist at the pin). Those are dispositioned as ADDITIONS: pipeline carries the path, the pin must not carry it at all. (260 axis/projection paths + the one window path on the fixture capture.)
+Any other difference fails the diff and is printed with its path and both values. Two measurements are reported but never failed: the process pid (an environment fact, not a shape) and the ledger store's byte size (a storage measurement whose event content is compared exactly elsewhere in the payload).
 """
 import importlib.util
 import json
@@ -98,9 +70,7 @@ def show(value):
     return text if len(text) <= 120 else text[:117] + "..."
 
 
-# The declared surface, parsed by the unified argv
-# module (pipeline/platform/argv.py): the two capture
-# paths are required positionals; a short or surplus
+# The declared surface, parsed by the unified argv module (pipeline/platform/argv.py): the two capture paths are required positionals; a short or surplus
 # argv is a usage refusal at exit 2, never an IndexError.
 DECL = {
     "name": "diff-served",

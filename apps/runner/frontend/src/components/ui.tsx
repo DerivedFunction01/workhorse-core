@@ -1,14 +1,5 @@
-// Storyboard chrome components (kit sheet: GroupedList, Row,
-// StatusChip, PickerChips, Dialog over Scrim, NoticeRow)
-// composed app-locally on Kit v1 tokens. The extracted
-// kit v1 ships the workbench's 24 primitives + tokens; these
-// named storyboard components are not among its files, so they
-// are built here from kit tokens only — no local palette, type,
-// or radius values. Recorded as a kit gap in the lane report.
-// The kit sheet's LogRow is NOT built here: since the
-// timeline-component study it ships in the kit
-// itself (@workhorse/kit/components/display/LogRow) and Events consumes
-// that one shared component.
+// Storyboard chrome components (kit sheet: GroupedList, Row, StatusChip, PickerChips, Dialog over Scrim, NoticeRow) composed app-locally on Kit v1 tokens. The extracted kit v1 ships the workbench's 24 primitives + tokens; these named storyboard components are not among its files, so they are built here from kit tokens only, with no local palette, type, or radius values. Recorded as a kit gap in the lane report.
+// The kit sheet's LogRow is NOT built here: since the timeline-component study it ships in the kit itself (@workhorse/kit/components/display/LogRow) and Events consumes that one shared component.
 
 import { useState, type ReactNode } from "react";
 import { ChevronRight, TriangleAlert } from "lucide-react";
@@ -42,15 +33,8 @@ export function Row({
   return <div className="rn-row">{inner}</div>;
 }
 
-/** RowText — the two-line stack form (the lease-row form,
- *  owner's row ruling, matching the kit Row): the
- *  label gets line 1 and truncates; the sub gets line 2,
- *  truncating, with the trailing content (`end` — a status
- *  chip, an action cluster) riding that line flex-none at its
- *  right. Neither text line ever competes with the chip for
- *  width, so the row can never balloon at phone width. With
- *  no sub, `end` rides the label line. Rows that flanked the
- *  text with a sibling rn-ml-auto chip span migrate to `end`. */
+/** RowText, the two-line stack form (the lease-row form, owner's row ruling, matching the kit Row): the label gets line 1 and truncates; the sub gets line 2, truncating, with the trailing content (`end`, a status chip, an action cluster) riding that line flex-none at its right. Neither text line ever competes with the chip for width, so the row can never balloon at phone width.
+ *  With no sub, `end` rides the label line. Rows that flanked the text with a sibling rn-ml-auto chip span migrate to `end`. */
 export function RowText({
   label,
   sub,
@@ -96,14 +80,9 @@ export function ActionRow({
 }: {
   label: string;
   danger?: boolean;
-  /** A not-applicable action (the served capability
-   *  set's verdict, lease-card unification Step 4):
-   *  the row renders disabled, never removed, in the
-   *  kit button's unavailable form — the native
-   *  disabled attribute, dimmed — with the served
-   *  reason carried as the control's title. The
-   *  disabled state and its reason attribute are the
-   *  rendering; no prose rides beside the row. */
+  /** A not-applicable action (the served capability set's verdict, lease-card unification Step 4): the row renders disabled, never removed, in the
+   *  kit button's unavailable form (the native disabled attribute, dimmed) with the served reason carried as the control's title. The
+   *  disabled state and its reason attribute are the rendering; no prose rides beside the row. */
   disabled?: boolean;
   disabledReason?: string | null;
   onClick: () => void;
@@ -202,12 +181,8 @@ export function PickerChips<T extends string>({
   );
 }
 
-/** Duration picker — the panel's shared duration set as
- *  chips (adapter-served options) plus a custom-hours input;
- *  typing a custom value supersedes the chips, and a value
- *  no chip carries renders as its own chip so the current
- *  choice is always visible. The value is hours throughout:
- *  the control is a duration, not a preset id. */
+/** Duration picker: the panel's shared duration set as chips (adapter-served options) plus a custom-hours input; typing a custom value supersedes the chips, and a value
+ *  no chip carries renders as its own chip so the current choice is always visible. The value is hours throughout: the control is a duration, not a preset id. */
 export function DurationPicker({
   options,
   value,

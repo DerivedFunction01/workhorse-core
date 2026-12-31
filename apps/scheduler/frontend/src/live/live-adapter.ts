@@ -1,41 +1,6 @@
-// The LIVE scheduler adapter (S8) — SchedulerApi over the
-// pipeline's /api/v1 (contract 09), fed by the moved
-// scheduling server's view projections over the pipeline
-// registry + scheduling stores.
-//
-// The server's payloads are the shapes of record (contract
-// 09 §2 payloads; the served-payload diff against the pinned
-// app over the S1-capture fixture store is EMPTY except the
-// dispositioned amendment-3 removals — tools/live/). This
-// adapter projects those payloads into the app's view types;
-// where an app field encodes something no route serves, the
-// app conformed to the served shape (types.ts carries the
-// per-field dispositions). Labels pass verbatim — they are
-// server-computed (contract 06); the only translations are
-// the run-status vocabulary (server failure / spawn_error →
-// the app's failed / could_not_start) and the activity state
-// acked → served_acked.
-//
-// The pipeline serving the S8 lane named as its remaining
-// home has landed (contract 09's pipeline-serving section):
-// the classification axis rides every job view, config
-// blocks ride the job detail with their version stamp, the
-// guarded config save is POST /api/v1/jobs/<id>/config, and
-// the acked-pings window is GET /api/v1/pings/recent. This
-// adapter consumes all of it from the payloads — it carries
-// no classification table and no config seed (the mock's
-// seed copies live with the mock). Where the served detail
-// carries config: null (a knobless entry, or a store whose
-// entries carry no blocks) the adapter serves null —
-// honest absence, exactly as served.
-//
-// Refresh model: the getters are synchronous over a snapshot
-// cache, exactly like the mock. refresh() pulls the five
-// list views in parallel and prefetches every job detail;
-// subscribe() polls on an interval. A failed refresh keeps
-// the last-good snapshot on screen (contract 09's
-// bridge-down rule: stale data, never a blank or a false
-// "server down") and records lastError for diagnostics.
+// The LIVE scheduler adapter (S8): SchedulerApi over the pipeline's /api/v1 (contract 09), fed by the moved scheduling server's view projections over the pipeline registry + scheduling stores. The server's payloads are the shapes of record (contract 09 §2 payloads; the served-payload diff against the pinned app over the S1-capture fixture store is EMPTY except the dispositioned amendment-3 removals, tools/live/). This adapter projects those payloads into the app's view types; where an app field encodes something no route serves, the app conformed to the served shape (types.ts carries the per-field dispositions).
+// Labels pass verbatim, they are server-computed (contract 06); the only translations are the run-status vocabulary (server failure / spawn_error → the app's failed / could_not_start) and the activity state acked → served_acked. The pipeline serving the S8 lane named as its remaining home has landed (contract 09's pipeline-serving section): the classification axis rides every job view, config blocks ride the job detail with their version stamp, the guarded config save is POST /api/v1/jobs/<id>/config, and the acked-pings window is GET /api/v1/pings/recent. This adapter consumes all of it from the payloads; it carries no classification table and no config seed (the mock's seed copies live with the mock). Where the served detail carries config: null (a knobless entry, or a store whose entries carry no blocks) the adapter serves null, honest absence, exactly as served.
+// Refresh model: the getters are synchronous over a snapshot cache, exactly like the mock. refresh() pulls the five list views in parallel and prefetches every job detail; subscribe() polls on an interval. A failed refresh keeps the last-good snapshot on screen (contract 09's bridge-down rule: stale data, never a blank or a false "server down") and records lastError for diagnostics.
 
 import type { SchedulerApi } from "../api";
 import type {
@@ -125,10 +90,8 @@ type ServerJobDetail = ServerJob & {
     report: ReportBlock;
     classification: string | null;
     lifetime: string | null;
-    // The detail projections the pipeline serving added:
-    // the entry's own fields, served (null where the entry
-    // carries none). catalog is projected to the view axis
-    // only ({origin, generality, use_case}).
+    // The detail projections the pipeline serving added: the entry's own fields, served (null where the entry
+    // carries none). catalog is projected to the view axis only ({origin, generality, use_case}).
     suspended_on: string | null;
     self_removal: string | null;
     catalog: CatalogBlock | null;
@@ -264,12 +227,8 @@ export function mapJobView(
 }
 
 export function mapRecentDues(detail: ServerJobDetail): DueView[] {
-  // The served window is the engine's agent_due records,
-  // projected with the app's established reading (the mock's
-  // own due projection): a record that folded cadence points
-  // (collapsed > 0) reads collapsed, else fired.
-  // skipped_overlap dues are run records, not due records —
-  // they surface in the Ledger view, as on the pinned app.
+  // The served window is the engine's agent_due records, projected with the app's established reading (the mock's own due projection): a record that folded cadence points
+  // (collapsed > 0) reads collapsed, else fired. skipped_overlap dues are run records, not due records: they surface in the Ledger view, as on the pinned app.
   const rows: DueView[] = detail.recent_dues.map((row) => ({
     due: row.due,
     outcome: row.collapsed > 0 ? "collapsed" : "fired",
@@ -319,11 +278,8 @@ export function mapPing(ping: ServerPing): PingView {
   return { ...ping, summary: summarize(ping) };
 }
 
-/** The G5 window's records → the app's ping view. The route
- *  serves the outbox records bare; age is arithmetic over
- *  served values (created vs the overview's server_now —
- *  the same arithmetic the mock performs), and an acked
- *  record is never overdue. */
+/** The G5 window's records → the app's ping view. The route serves the outbox records bare; age is arithmetic over served values (created vs the overview's server_now,
+ *  the same arithmetic the mock performs), and an acked record is never overdue. */
 export function mapRecentPing(ping: PingRecord, serverNow: string): PingView {
   const nowMs = Date.parse(serverNow);
   const createdMs = Date.parse(ping.created);
@@ -366,10 +322,8 @@ export function mapOverview(overview: ServerOverview): OverviewView {
 
 // ---------------------------------------------------------------
 
-/** The served timeout: a request that has not answered
- *  within it counts as a failed attempt. It is sized to the
- *  slowest legitimate view, not to the poll interval — inside
- *  the bound the state is "connecting", never "unreachable". */
+/** The served timeout: a request that has not answered within it counts as a failed attempt. It is sized to the
+ *  slowest legitimate view, not to the poll interval: inside the bound the state is "connecting", never "unreachable". */
 const SERVED_TIMEOUT_MS = 30_000;
 
 export type FetchLike = (
@@ -381,12 +335,8 @@ export type FetchLike = (
   },
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
-/** Reachability is a three-state read of the refresh cycle,
- *  never a verdict on an in-flight request: "connecting"
- *  while an attempt is running (or none has completed yet),
- *  the server's own status once a snapshot has landed, and
- *  "unreachable" only once an attempt has actually failed —
- *  a slow view (the jobs list above all) is slow, not down.
+/** Reachability is a three-state read of the refresh cycle, never a verdict on an in-flight request: "connecting" while an attempt is running (or none has completed yet),
+ *  the server's own status once a snapshot has landed, and "unreachable" only once an attempt has actually failed: a slow view (the jobs list above all) is slow, not down.
  *  The empty snapshot therefore starts at "connecting". */
 const EMPTY_OVERVIEW: OverviewView = {
   served_at: "",
@@ -417,12 +367,8 @@ const EMPTY_OVERVIEW: OverviewView = {
   notice: null,
 };
 
-/** G8's refusal for the verbs that do not graduate: contract
- *  09's preserve-listed read-only rule stands — the shell
- *  renders the registry and the outbox; the verbs live in the
- *  operator CLIs and chat. `outside_scope` is the app
- *  envelope's name for a refusal outside the shell's scope,
- *  refused before anything is staged (contract 04's closed
+/** G8's refusal for the verbs that do not graduate: contract 09's preserve-listed read-only rule stands; the shell renders the registry and the outbox; the verbs live in the
+ *  operator CLIs and chat. `outside_scope` is the app envelope's name for a refusal outside the shell's scope, refused before anything is staged (contract 04's closed
  *  error set, applied to the shell's surface). */
 function readOnlyRefusal(verb: string, home: string): ActionResult {
   return {
@@ -435,18 +381,9 @@ function readOnlyRefusal(verb: string, home: string): ActionResult {
   };
 }
 
-/** The live base rule (the ?api= cure — the
- *  runner entry's HIGH finding, cured there at b54ebb2 and
- *  here to the same standard): the live adapter answers
- *  from the serving origin, and an injected base is
- *  honoured only when it stays on that origin — "" (the
- *  origin root) or a same-origin path ("/...", never
- *  "//..."). An absolute, protocol-relative, scheme, or
- *  bare-relative base is refused to the origin root, so no
- *  injection — a crafted link, a foreign embed — can point
- *  the adapter's traffic, including the graduated config
- *  write, at another origin. The cure refuses the base,
- *  not the surface. */
+/** The live base rule (the ?api= cure, the runner entry's HIGH finding, cured there at b54ebb2 and here to the same standard): the live adapter answers from the serving origin, and an injected base is
+ *  honoured only when it stays on that origin, "" (the origin root) or a same-origin path ("/...", never "//..."). An absolute, protocol-relative, scheme, or bare-relative base is refused to the origin root, so no
+ *  injection (a crafted link, a foreign embed) can point the adapter's traffic, including the graduated config write, at another origin. The cure refuses the base, not the surface. */
 export function sanitizeBaseUrl(base: string): string {
   if (base === "") return "";
   if (base.startsWith("/") && !base.startsWith("//")) return base;
@@ -487,10 +424,8 @@ export class LiveSchedulerApi implements SchedulerApi {
     this.pollMs = opts.pollMs ?? 5000;
   }
 
-  /** The first snapshot load. Resolves even when the bridge
-   *  is down — a failed attempt reads "unreachable", an
-   *  attempt in flight reads "connecting", and polling keeps
-   *  retrying either way. */
+  /** The first snapshot load. Resolves even when the bridge is down: a failed attempt reads "unreachable", an
+   *  attempt in flight reads "connecting", and polling keeps retrying either way. */
   async ready(): Promise<void> {
     await this.refresh();
   }
@@ -676,20 +611,8 @@ export class LiveSchedulerApi implements SchedulerApi {
     );
   }
 
-  /** The graduated verb (contract 09 amendment): the
-   *  guarded config save, POST /api/v1/jobs/<id>/config.
-   *  The server is the writer — validation, the stale-stamp
-   *  CAS, and the ledgering all happen there; this adapter
-   *  presents the loaded version and the typed values and
-   *  surfaces the served envelope whole, exactly as the
-   *  mock surfaces its refusals (bad_request whole-refusal,
-   *  no_match stale-stamp, not_found unknown job). On
-   *  success the response carries the new served config,
-   *  which replaces the cached detail's block before this
-   *  resolves, so the form's post-save read is already
-   *  fresh. A bridge failure is an io_error refusal —
-   *  nothing was written that the adapter knows of, and the
-   *  typed values stay in the form. */
+  /** The graduated verb (contract 09 amendment): the guarded config save, POST /api/v1/jobs/<id>/config. The server is the writer: validation, the stale-stamp CAS, and the ledgering all happen there; this adapter presents the loaded version and the typed values and surfaces the served envelope whole, exactly as the mock surfaces its refusals (bad_request whole-refusal, no_match stale-stamp, not_found unknown job).
+   *  On success the response carries the new served config, which replaces the cached detail's block before this resolves, so the form's post-save read is already fresh. A bridge failure is an io_error refusal: nothing was written that the adapter knows of, and the typed values stay in the form. */
   async saveConfig(
     jobId: string,
     version: number,

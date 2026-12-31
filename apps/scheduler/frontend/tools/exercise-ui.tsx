@@ -1,13 +1,8 @@
 #!/usr/bin/env tsx
-// Control exercise — renders the real app (Preview → App → the
-// mock adapter) in jsdom and drives every storyboarded control
-// once, asserting the served state actually changed. This is the
-// done-evidence that the buttons work in the mock sense: state
-// changes, flows, and validation, end-to-end through the UI.
+// Control exercise: renders the real app (Preview → App → the mock adapter) in jsdom and drives every storyboarded control once, asserting the served state actually changed. This is the
+// done-evidence that the buttons work in the mock sense: state changes, flows, and validation, end-to-end through the UI.
 
-// Split for size: the jsdom harness and DOM driver
-// helpers live in ./exercise-harness, and the phone
-// phase in ./exercise-phone; this entry keeps the
+// Split for size: the jsdom harness and DOM driver helpers live in ./exercise-harness, and the phone phase in ./exercise-phone; this entry keeps the
 // desktop frames and the final tally.
 import {
   Preview,
@@ -74,9 +69,7 @@ check(
     (b) => (b.textContent ?? "").replace(/\s+/g, "") === "Jobs6",
   ),
 );
-// The shell's one search string filters Overview's own job
-// rows (the recent operator jobs), with the Jobs view's
-// predicate. Expectations derive from the store, not from
+// The shell's one search string filters Overview's own job rows (the recent operator jobs), with the Jobs view's predicate. Expectations derive from the store, not from
 // assumed seed order.
 const expectedRecent = mockApi
   .listJobs()
@@ -233,9 +226,7 @@ check(
     .getLedger(50)
     .events.some((e) => e.detail.startsWith("memory-index-watchdog completed ·")),
 );
-// bridge-wake's wake minting is a built-in's behavior now — its
-// detail carries no Run now, so the mint is driven adapter-side:
-// the seeded plan cycle's first run is "queue empty" (no mint);
+// bridge-wake's wake minting is a built-in's behavior now: its detail carries no Run now, so the mint is driven adapter-side: the seeded plan cycle's first run is "queue empty" (no mint);
 // the next cycle entry mints wakes.
 mockApi.runNow("bridge-wake");
 const bwRan = await waitFor("bridge-wake adapter run completion", () => {
@@ -607,13 +598,8 @@ await setSearch("");
 await sleep(150);
 
 // --- Appearance: owned by the unified shell Settings --------
-// Consolidation ruling: the app carries no
-// settings surface — no Settings destination, no in-app
-// appearance controls. Appearance arrives as root attributes
-// from the host; in this standalone render the preview
-// harness plays the host, and its palette/mode controls
-// re-theme the app frame exactly as the shell's unified
-// Settings drives the embedded app.
+// Consolidation ruling: the app carries no settings surface: no Settings destination, no in-app appearance controls. Appearance arrives as root attributes from the host; in this standalone render the preview
+// harness plays the host, and its palette/mode controls re-theme the app frame exactly as the shell's unified Settings drives the embedded app.
 check(
   "app carries no Settings surface",
   !buttons().some((b) => (b.textContent ?? "").trim() === "Settings") &&

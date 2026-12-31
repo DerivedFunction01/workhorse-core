@@ -10,31 +10,9 @@ import { useIsPhone } from "@kit/lib/responsive";
 import { useAdapter, useStoreVersion } from "../lib/store";
 import { sidebarKey, useNav, type NavTarget } from "../lib/nav";
 
-// The one shell (contract 09): the kit AppShell family owns
-// the chrome — this component supplies the app's name, tile,
-// destinations, live count badges, crumb, and global search,
-// and keeps its route state in the nav context.
-//
-// Composition note: the desktop presentation is composed
-// from the kit's exported SidebarNav + TopBar with an
-// unpadded content column, rather than the AppShell's
-// built-in content frame. That frame insets content by
-// 22px/26px — exactly the inset every view in this app
-// already carries (they were authored against an unpadded
-// frame), so the built-in frame would double every inset
-// against the storyboard exhibits. The phone presentation
-// is the kit PhoneShell whole: its navbar carries the
-// screen title (the view-level LargeTitle is suppressed at
-// the kit breakpoint in app.css, the Runner pattern), root
-// sections open from its grouped-list index, and pushed
-// detail screens carry phoneTitle/phoneBack.
-//
-// Full-bleed sections (browse, peek, editor — storyboard
-// frames 15–19) keep their section-owned forms: on desktop
-// the TopBar leaves and the sidebar stays; on phone the
-// section renders bare, as its phone exhibits are
-// self-contained screens hanging off the same useIsPhone
-// seam inside the sections themselves.
+// The one shell (contract 09): the kit AppShell family owns the chrome: this component supplies the app's name, tile, destinations, live count badges, crumb, and global search, and keeps its route state in the nav context.
+// Composition note: the desktop presentation is composed from the kit's exported SidebarNav + TopBar with an unpadded content column, rather than the AppShell's built-in content frame. That frame insets content by 22px/26px, exactly the inset every view in this app already carries (they were authored against an unpadded frame), so the built-in frame would double every inset against the storyboard exhibits. The phone presentation is the kit PhoneShell whole: its navbar carries the screen title (the view-level LargeTitle is suppressed at the kit breakpoint in app.css, the Runner pattern), root sections open from its grouped-list index, and pushed detail screens carry phoneTitle/phoneBack.
+// Full-bleed sections (browse, peek, editor, storyboard frames 15–19) keep their section-owned forms: on desktop the TopBar leaves and the sidebar stays; on phone the section renders bare, as its phone exhibits are self-contained screens hanging off the same useIsPhone seam inside the sections themselves.
 
 const NAV_ITEMS: { key: string; label: string; target: NavTarget }[] = [
   { key: "home", label: "Home", target: { section: "home" } },
