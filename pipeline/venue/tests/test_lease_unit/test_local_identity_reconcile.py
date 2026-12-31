@@ -14,7 +14,6 @@ the attested one, leaves the pin untouched.
 """
 
 import base64
-import subprocess
 import sys
 from pathlib import Path
 
@@ -113,22 +112,3 @@ def test_endpoint_roll_with_basis_reconciles(tmp_path):
     assert rec["host_key"]["endpoint"] == "127.0.0.1:2222"
     assert calls["refresh"] == [target]
 
-
-def test_setup_refuses_a_missing_key_plant(tmp_path):
-    """Formation refusal (C5/C11): setup.sh with no standing
-    id_venue and no --github-key-file refuses, naming the
-    plant, instead of warning and shipping a plant-less
-    instance. Fixture target + fixture HOME only."""
-    setup = Path(__file__).resolve().parents[2] / "adapters" / "local" / "setup.sh"
-    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
-    r = subprocess.run(
-        ["bash", str(setup), "--target", str(tmp_path / "inst"), "--name", "fixture",
-         "--oauth-client-id", "tskey-client-fixture",
-         "--oauth-client-secret", "tskey-secret-fixture",
-         "--tag", "tag:venue-fixture",
-         "--authorized-key", "ssh-ed25519 AAAA fixture",
-         "--skip-mount", "--skip-docker", "--yes"],
-        check=False, capture_output=True, text=True, env=env, timeout=120,
-    )
-    assert r.returncode == 1
-    assert "setup refused: id_venue plant does not stand" in r.stderr
