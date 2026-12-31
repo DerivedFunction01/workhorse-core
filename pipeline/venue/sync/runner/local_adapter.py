@@ -132,6 +132,28 @@ def _default_venue():
         return lease_pkg.local_venue
 
 
+def _local_pin_files(repo):
+    """Every local target's forwarder pin file, read from
+    the lease config: the surrogate bridge's credential
+    sources are the targets' own pins, named by the
+    config alone — no target's pin path is hardcoded
+    here, so a target rename is a config act only."""
+    try:
+        from .foundation import lease
+
+        config = lease.load_config(repo)
+    except ImportError:
+        import sys
+
+        lease_pkg = sys.modules.get("lease")
+        if lease_pkg is None:
+            return []
+        config = lease_pkg.load_config(repo)
+    targets = (config.get("venue_targets") or {}).get("local") or {}
+    return [Path(entry["fwd_pin"]) for entry in targets.values()
+            if isinstance(entry, dict) and entry.get("fwd_pin")]
+
+
 def _default_repo():
     """The venue tree root from the spine: the runner
     foundation's REPO — directly in package context, or
@@ -486,10 +508,7 @@ class LocalAdapter:
                 elif mode != "direct":
                     prox = surrogate_bridge.proxy_url(
                         int(surrogate["port"]),
-                        pin_files=[
-                            Path.home() / "workspace" / ".local-fwd.env",
-                            Path.home() / "workspace" / ".local-fwd-local-aux.env",
-                        ],
+                        pin_files=_local_pin_files(repo),
                     )
                     if prox:
                         if sock_var:
