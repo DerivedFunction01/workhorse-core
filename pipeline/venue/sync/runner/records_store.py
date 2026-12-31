@@ -83,6 +83,7 @@ SHARE_COLS = {"workers": "share_workers", "basis": "share_basis",
 CHILD_KINDS = (
     "transport", "measured_shape", "output_stats", "pull_failures",
     "bind_probe", "results", "placement", "upload_progress",
+    "placement_failover", "binding_replaced",
 )
 # List keys ride the list table, one row per element.
 LIST_KINDS = (

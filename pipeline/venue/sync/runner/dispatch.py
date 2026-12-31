@@ -314,8 +314,10 @@ def launch(args: list[str]) -> int:
     # $VENUE_CALLER; its registration settled in the pass above.
     caller = lease.resolve_caller(REPO, flag=claim_raw, env=env.get("VENUE_CALLER"))
     # Session pin: flag over the env seam, mirroring the caller
-    # claim's precedence. A pin names the lease this run must
-    # adopt (acquire refuses pin-unavailable, never substitutes).
+    # claim's precedence. A pin is a preference with one
+    # failover (C6): a refusal moves the fire to the next
+    # validating venue, and the record carries the requested
+    # pin plus the move's placement_failover stamp.
     pin_session = session_flag if session_flag is not None else env.get("VENUE_RUN_SESSION")
     # The job's shape, resolved before the placement leg
     # it constrains: a manifest may name it, else the
@@ -333,6 +335,8 @@ def launch(args: list[str]) -> int:
     # claim below, the record born held.
     _var_dir = Path(env.get("VENUE_RUNNER_VAR", REPO / "var"))
     _hold = None if resume else _hold_reading(_var_dir, pin_session, now_epoch=time.time())
+    _requested_pin = None
+    _pin_failover = None
     if not resume:
         # Placement leg (route-check semantics, tracked):
         # the fire's placement face is composed once here
@@ -341,10 +345,20 @@ def launch(args: list[str]) -> int:
         # upload or claim, its face in the refusal store.
         if pin_session:
             # The pinned fire's whole placement read (placement.pinned_dispatch_face, C6 + C7).
+            _requested_pin = pin_session
             _placement, _route_refusal, pin_session = _pinned_dispatch_face(
                 pin_session, var_dir=_var_dir, runs_dir=RUNS, now_epoch=time.time(),
                 required_shape=job.get("shape") or lease.default_shape(REPO),
                 shapes=_routecheck.session_shapes(var_dir=_var_dir) or None)
+            if pin_session != _requested_pin:
+                # The placement read's one failover, which
+                # wrote no journal of its own (the acquire
+                # seam's form is failover_acquire's): the
+                # move is stamped here so the requested pin
+                # stands on the record beside the binding.
+                _pin_failover = {"from": _requested_pin,
+                                 "to": pin_session,
+                                 "verdict": "placement-refusal"}
         else:
             # An unnamed fire is machinery-chosen, never
             # unplaced: power-of-two-choices over the load
@@ -621,6 +635,8 @@ def launch(args: list[str]) -> int:
     if use_lease:
         if pin_session:
             rec["session_pin"] = pin_session
+            if _pin_failover:
+                rec["placement_failover"] = _pin_failover
         # The window floor the acquire ranks by: this job's
         # timeout, capped at an hour — the floor only keeps a
         # fire off a lease in its final hour.

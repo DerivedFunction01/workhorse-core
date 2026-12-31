@@ -123,6 +123,27 @@ def test_round_trip_representative_records(tmp_path):
         ["run-a", "run-b", "run-c"]
 
 
+def test_placement_journals_round_trip(tmp_path):
+    # The failover and binding-replacement journals are
+    # child-table kinds: a record carrying them reads
+    # back whole, and session_pin keeps the requested
+    # pin the journals' "from" names.
+    store, _ = _store(tmp_path)
+    rec = {**UNIVERSAL, "session_pin": "sess-asked",
+           "placement_failover": {"from": "sess-asked",
+                                  "to": "sess-peer",
+                                  "verdict": "shape-mismatch"},
+           "binding_replaced": {"from": "sess-asked",
+                                "to": "sess-peer",
+                                "evidence": "absent",
+                                "at": STARTED}}
+    assert store.append_with_outbox(dict(rec)) is None
+    back = store.read(rec["run_id"])
+    assert back["placement_failover"] == rec["placement_failover"]
+    assert back["binding_replaced"] == rec["binding_replaced"]
+    assert back["session_pin"] == "sess-asked"
+
+
 def test_rewrite_sheds_absent_scalars(tmp_path):
     # The file form replaces the whole document: an
     # omitted scalar sheds, an explicit null clears.
