@@ -45,6 +45,19 @@ def _tailnet_target(pin):
     return target
 
 
+def test_compose_start_fills_the_dial_tokens_at_launch(repo, monkeypatch):
+    lv = lease.local_venue
+    monkeypatch.setattr(lv, "_dest_for", lambda target: ("10.0.0.9", 22))
+    cmd = ["bash", "-c", "exec fwd.py {name} 22 pin 2223 '' {address}"]
+    out = lv._compose_start(cmd, {"node_name": "venue-node"})
+    assert out == ["bash", "-c", "exec fwd.py venue-node 22 pin 2223 '' 10.0.0.9"]
+    plain = ["bash", "-c", "exec other.py"]
+    assert lv._compose_start(plain, {"node_name": "venue-node"}) is plain
+    monkeypatch.setattr(lv, "_dest_for", lambda target: None)
+    out = lv._compose_start(cmd, {"node_name": "venue-node"})
+    assert "{address}" not in out[2] and "venue-node 22 pin 2223 '' venue-node" in out[2]
+
+
 def test_refresh_writes_a_verified_candidate_and_keeps_other_lines(repo, tmp_path, monkeypatch):
     lv = lease.local_venue
     pin = tmp_path / "pin.env"

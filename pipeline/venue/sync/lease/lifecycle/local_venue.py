@@ -84,6 +84,21 @@ def _port_answers(target: dict) -> bool:
         return False
 
 
+def _compose_start(cmd: list, target: dict) -> list:
+    """The start command with its dial tokens filled at
+    launch: {name} is the target's node name, {address}
+    the discovery resolver's current address for it (the
+    name itself while unresolved — the forwarder dedupes
+    an address leg equal to its name leg). A command with
+    no tokens composes to itself."""
+    if not any("{name}" in part or "{address}" in part for part in cmd):
+        return cmd
+    name = str(target.get("node_name") or "")
+    dest = _dest_for(target)
+    address = dest[0] if dest else name
+    return [part.replace("{name}", name).replace("{address}", address) for part in cmd]
+
+
 def _launch_start(target: dict) -> bool:
     """Launch the target's configured start command detached
     (its own session, no inherited stdio): the transport it
@@ -92,6 +107,7 @@ def _launch_start(target: dict) -> bool:
     cmd = target.get("start")
     if not (isinstance(cmd, list) and cmd and all(isinstance(part, str) and part for part in cmd)):
         return False
+    cmd = _compose_start(cmd, target)
     try:
         subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)

@@ -49,6 +49,7 @@ DECLARATION = {
         {"name": "pin", "required": True, "help": "pin file, re-read on every CONNECT"},
         {"name": "listen_port", "help": "localhost listen port (default 2222)"},
         {"name": "funnel_pin", "help": "pin file naming the funnel route's endpoint (FUNNEL_HOST / FUNNEL_PORT lines); when it stands, a connection the proxy tailnet route fails retries through the funnel endpoint"},
+        {"name": "address", "help": "the target node's resolved address; when it stands and differs from target, the proxy route walks two legs — the node name (target) first, the resolved address second — before the funnel route"},
     ],
 }
 
@@ -61,8 +62,9 @@ def _usage_exit(message: str) -> SystemExit:
 
 def _parse_argv(argv):
     """((target host, target port), pin path, listen port,
-    funnel pin path or None) from the declared surface. A
-    refusal is a loud usage exit, never a fallback."""
+    funnel pin path or None, resolved address or None)
+    from the declared surface. A refusal is a loud usage
+    exit, never a fallback."""
     try:
         result = _argv.parse(DECLARATION, argv)
     except _argv.UsageError as exc:
@@ -77,10 +79,14 @@ def _parse_argv(argv):
     except ValueError:
         raise _usage_exit("port and listen_port must be integers") from None
     funnel = Path(pos["funnel_pin"]) if pos["funnel_pin"] else None
-    return (pos["target"], port), Path(pos["pin"]), listen, funnel
+    return (pos["target"], port), Path(pos["pin"]), listen, funnel, pos["address"]
 
 
-TARGET, PIN, _LAUNCH_LISTEN_PORT, FUNNEL_PIN = _parse_argv(sys.argv[1:])
+TARGET, PIN, _LAUNCH_LISTEN_PORT, FUNNEL_PIN, ADDRESS = _parse_argv(sys.argv[1:])
+# The dial order: the node name first, the resolved
+# address second, when the launch names both and they
+# differ. One leg when it names only the target.
+TARGETS = [TARGET] + ([(ADDRESS, TARGET[1])] if ADDRESS and ADDRESS != TARGET[0] else [])
 LAUNCH_URL = env.get("HTTPS_PROXY", "")
 
 _lock = threading.Lock()
@@ -114,6 +120,11 @@ _funnel_state = {
     "attempts": 0,
     "failures": 0,
 }
+# The dial legs' outcomes, recorded per leg beside the
+# credential sources: which leg carried the traffic is
+# the route pricing's own fact, read from here.
+_legs_state = {}
+_carried_leg = [None]
 _previous_instance = [None]
 _state_sig = [None]
 _state_written_at = [0.0]
@@ -134,6 +145,8 @@ def _state_snapshot() -> dict:
         "consecutive_failures": _overall_state["consecutive_failures"],
         "failing_since": _overall_state["failing_since"],
         "funnel": dict(_funnel_state, endpoint=_funnel_endpoint_label()),
+        "legs": {host: dict(entry) for host, entry in _legs_state.items()},
+        "carried_leg": _carried_leg[0],
         "previous_instance": _previous_instance[0],
     }
 
@@ -210,6 +223,20 @@ def _record_attempt(source: str, outcome: str) -> None:
         entry["attempts"] += 1
         if outcome != "established":
             entry["failures"] += 1
+        entry["last_outcome"] = outcome
+        entry["last_at"] = _now_iso()
+    _write_state()
+
+
+def _record_leg(leg, outcome: str) -> None:
+    with _state_lock:
+        entry = _legs_state.setdefault(
+            leg[0], {"last_outcome": None, "last_at": None, "attempts": 0, "failures": 0})
+        entry["attempts"] += 1
+        if outcome != "established":
+            entry["failures"] += 1
+        else:
+            _carried_leg[0] = leg[0]
         entry["last_outcome"] = outcome
         entry["last_at"] = _now_iso()
     _write_state()
@@ -316,11 +343,14 @@ def _candidates():
     return [url for _name, url in _candidate_sources()]
 
 
-def _attempt(url):
-    """One CONNECT attempt: ((socket, leftover), "established")
-    on a 200, else (None, outcome) with outcome the attempt's
-    class — "proxy-407" when the proxy rejected the credential
-    """
+def _attempt(url, leg=None):
+    """One CONNECT attempt against one dial leg:
+    ((socket, leftover), "established") on a 200, else
+    (None, outcome) — "proxy-407" when the proxy rejected
+    the credential itself, "connect-error" for everything
+    else. Leftover bytes past the header terminator are
+    already tunneled stream and belong to the client."""
+    leg = leg or TARGET
     u = urllib.parse.urlparse(url)
     cred = _cred(url)
     try:
@@ -331,7 +361,7 @@ def _attempt(url):
     try:
         auth = base64.b64encode(cred.encode()).decode()
         remote.sendall(
-            f"CONNECT {TARGET[0]}:{TARGET[1]} HTTP/1.1\r\nHost: {TARGET[0]}:{TARGET[1]}\r\n"
+            f"CONNECT {leg[0]}:{leg[1]} HTTP/1.1\r\nHost: {leg[0]}:{leg[1]}\r\n"
             f"Proxy-Authorization: Basic {auth}\r\n\r\n".encode()
         )
         resp = b""
@@ -440,16 +470,18 @@ def _attempt_funnel(url):
 
 
 def connect_remote():
-    for name, url in _candidate_sources():
-        got, outcome = _attempt(url)
-        _record_attempt(name, outcome)
-        if got is not None:
-            with _lock:
-                if _last_good[0] != url:
-                    print(f"credential failover -> [{_tag(url)}]", flush=True)
-                    _last_good[0] = url
-            _record_overall(True)
-            return got
+    for leg in TARGETS:
+        for name, url in _candidate_sources():
+            got, outcome = _attempt(url, leg)
+            _record_attempt(name, outcome)
+            _record_leg(leg, outcome)
+            if got is not None:
+                with _lock:
+                    if _last_good[0] != url:
+                        print(f"credential failover -> [{_tag(url)}]", flush=True)
+                        _last_good[0] = url
+                _record_overall(True)
+                return got
     if _funnel_endpoint() is not None:
         # The primary route failed on every credential:
         # the same candidates retry through the funnel

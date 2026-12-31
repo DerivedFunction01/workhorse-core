@@ -37,15 +37,17 @@ class FakeSocket:
         self.closed = True
 
 
-def load_fwd(monkeypatch, tmp_path, launch_url, pin_url=None, funnel=None):
+def load_fwd(monkeypatch, tmp_path, launch_url, pin_url=None, funnel=None, target="10.0.0.9", address=None):
     pin = tmp_path / "pin.env"
     if pin_url is not None:
         pin.write_text(f"HTTPS_PROXY={pin_url}\n")
-    argv = ["local_compute_fwd.py", "10.0.0.9", "22", str(pin)]
+    argv = ["local_compute_fwd.py", target, "22", str(pin)]
     if funnel is not None:
         fpin = tmp_path / "funnel.env"
         fpin.write_text(funnel)
         argv += ["2222", str(fpin)]
+    if address is not None:
+        argv += ["2222", "", address]
     monkeypatch.setattr(sys, "argv", argv)
     monkeypatch.setenv("HTTPS_PROXY", launch_url)
     spec = importlib.util.spec_from_file_location("local_compute_fwd_under_test", FWD)
@@ -104,6 +106,28 @@ def test_pin_path_argv_wins_over_env(monkeypatch, tmp_path):
     assert mod._pin_url() == URL_B
 
 
+def test_name_leg_failure_walks_to_the_address_leg(monkeypatch, tmp_path):
+    mod, _pin = load_fwd(monkeypatch, tmp_path, URL_A, pin_url=URL_B,
+                         target="venue-node", address="10.0.0.9")
+    refused1, refused2, ok = FakeSocket([REFUSED]), FakeSocket([REFUSED]), FakeSocket([OK])
+    script_proxy(monkeypatch, mod, [refused1, refused2, ok])
+    sock, _leftover = mod.connect_remote()
+    assert sock is ok
+    assert refused1.sent.startswith(b"CONNECT venue-node:22")
+    assert refused2.sent.startswith(b"CONNECT venue-node:22")
+    assert ok.sent.startswith(b"CONNECT 10.0.0.9:22")
+    snap = mod._state_snapshot()
+    assert snap["carried_leg"] == "10.0.0.9"
+    assert snap["legs"]["venue-node"]["failures"] == 2
+    assert snap["legs"]["10.0.0.9"]["last_outcome"] == "established"
+
+
+def test_address_leg_equal_to_the_name_is_one_leg(monkeypatch, tmp_path):
+    mod, _pin = load_fwd(monkeypatch, tmp_path, URL_A,
+                         target="venue-node", address="venue-node")
+    assert mod.TARGETS == [("venue-node", 22)]
+
+
 # --- the declared argv surface (BT11) -------------------------------
 
 
@@ -123,6 +147,7 @@ def test_parse_only_launch_forms(monkeypatch, tmp_path):
         "pin": "/pins/a.env",
         "listen_port": "2222",
         "funnel_pin": None,
+        "address": None,
     }
     short = mod._argv.parse_only(mod.DECLARATION, ["10.0.0.9", "22", "/pins/a.env"])
     assert short["ok"]
@@ -133,11 +158,17 @@ def test_parse_only_launch_forms(monkeypatch, tmp_path):
         ["10.0.0.9", "22", "/pins/a.env", "2222", "/pins/funnel.env"])
     assert with_funnel["ok"]
     assert with_funnel["result"]["positionals"]["funnel_pin"] == "/pins/funnel.env"
+    with_address = mod._argv.parse_only(
+        mod.DECLARATION,
+        ["venue-node", "22", "/pins/a.env", "2222", "", "10.0.0.9"])
+    assert with_address["ok"]
+    assert with_address["result"]["positionals"]["target"] == "venue-node"
+    assert with_address["result"]["positionals"]["address"] == "10.0.0.9"
     for bad in (
         [],
         ["10.0.0.9"],
         ["10.0.0.9", "22"],
-        ["10.0.0.9", "22", "/pins/a.env", "2222", "/pins/funnel.env", "extra"],
+        ["10.0.0.9", "22", "/pins/a.env", "2222", "/pins/funnel.env", "10.0.0.9", "extra"],
     ):
         out = mod._argv.parse_only(mod.DECLARATION, bad)
         assert not out["ok"] and out["exit_code"] == 2
