@@ -50,7 +50,11 @@ echo "$VENUE_USER ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/$VENUE_USER"
 chmod 440 "/etc/sudoers.d/$VENUE_USER"
 
 install -d -m 700 -o "$VENUE_USER" -g "$VENUE_USER" "/home/$VENUE_USER/.ssh"
-install -m 600 -o "$VENUE_USER" -g "$VENUE_USER" "$PUBKEY_FILE" "/home/$VENUE_USER/.ssh/authorized_keys"
+# A maintenance re-run may pass the standing authorized_keys as the key
+# source; installing a file onto itself fails and would abort the run.
+if [ ! "$PUBKEY_FILE" -ef "/home/$VENUE_USER/.ssh/authorized_keys" ]; then
+  install -m 600 -o "$VENUE_USER" -g "$VENUE_USER" "$PUBKEY_FILE" "/home/$VENUE_USER/.ssh/authorized_keys"
+fi
 
 cat > /etc/ssh/sshd_config.d/venue.conf <<'EOF'
 PasswordAuthentication no
