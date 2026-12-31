@@ -12,7 +12,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .foundation import REPO, RUNS, now
+from .foundation import REPO, now
 from . import records_store
 from .records_store import TerminalWriteRefused
 from .records_face import (
@@ -57,11 +57,11 @@ def is_terminal_face(rec: dict) -> bool:
 TERMINAL_PAIR = ("state", "error", "exit_code", "finished_at", "terminal_event_state", "terminal_event_at", "outcome_class")
 
 
-def write_record(rec: dict, runs_dir) -> None:
+def write_record(rec: dict) -> None:
     """Write one record into the record store: the
-    wrapper's save (runs_dir is the retired file store's
-    address, kept in the signature; the database is the
-    """
+    wrapper's save. The database is the sole record
+    form — no per-run record directory is written, and
+    no directory address stands in the signature."""
     records_store.save_record(rec)
 
 
@@ -69,7 +69,7 @@ def save_record(rec: dict) -> None:
     # Through the unified writer (S5, plan §4.15): the plain
     # in-place write this was is exactly the truncate-then-
     # denied class the writer's protocol makes impossible —
-    write_record(rec, RUNS)
+    write_record(rec)
 
 
 # A fresh launch's id is minted from a second-resolution
@@ -198,19 +198,12 @@ def stamp_terminal_consumption_evidence(collector: str, deadline: "float | None"
         if isinstance(pulled, list):
             names = [str(e["path"]) for e in pulled if isinstance(e, dict) and e.get("path")]
         if not names:
-            results_dir = REPO / "results" / str(rec.get("run_id"))
-            try:
-                if results_dir.is_dir():
-                    names = [p.name for p in sorted(results_dir.iterdir()) if p.is_file()]
-            except OSError:
-                names = []
-        if not names:
             continue
         try:
             note = (
                 f"closed by venue-runner (collector backstop): terminal {rec.get('state')} "
-                f"record carries pulled outputs on record ({', '.join(names)}) in "
-                f"results/{rec.get('run_id')}/ — the collection stands on the record; "
+                f"record carries pulled outputs on record ({', '.join(names)}) — "
+                "the collection stands on the record; "
                 "no separate consumption account was recorded")
             if stamp_consumption(rec, note, collector=collector):
                 stamped.append(str(rec.get("run_id")))

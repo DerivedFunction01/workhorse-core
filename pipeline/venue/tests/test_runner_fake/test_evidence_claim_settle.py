@@ -103,7 +103,7 @@ def test_save_stamps_the_evidence_face(tmp_path):
     records = _package("runner_c1_records", tmp_path)
     rec = {"run_id": "fixture-face-20260101T000000Z", "job": "fixture-face",
            "venue": "colab", "state": "running", "started_at": _iso(T0 - 60)}
-    records.write_record(rec, tmp_path / "runs")
+    records.write_record(rec)
     on_disk = records.load_run_record(rec["run_id"])
     assert on_disk["evidence_sampled_at"] == on_disk["observed_at"]
     assert on_disk["evidence_source_at"] == _iso(T0 - 60)
