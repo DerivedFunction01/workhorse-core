@@ -265,8 +265,17 @@ def session_verdict(name, *, var_dir, runs_dir, fresh=False, now=None, listing=N
             why = f"resolved {name} -> {resolved} (renewal lineage); {why}"
         return "UNKNOWN", why
     if fresh:
-        from . import node_state
+        try:
+            from . import node_state
+        except ImportError:  # standalone leaf load
+            import importlib.util as _ilu
+            from pathlib import Path as _P
 
+            _spec = _ilu.spec_from_file_location(
+                "node_state_sibling", _P(__file__).resolve().parent / "node_state.py"
+            )
+            node_state = _ilu.module_from_spec(_spec)
+            _spec.loader.exec_module(node_state)
         node_state.mirror_fresh(var_dir, resolved)
     verdict, why = _session_verdict_on(resolved, var_dir=var_dir,
                                        runs_dir=runs_dir, fresh=fresh, now=now)

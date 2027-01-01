@@ -1,8 +1,8 @@
 """The node-state mirror: a fresh route-check on a
 node-owned local target prices the node's own evidence -
 its samples and its liveness face - mirrored at fire
-time. The VM-side liveness pass skips node-owned targets
-for the same reason: their faces are the node's own.
+time, the target's lease record standing only in the
+node's own var.
 """
 
 import json
@@ -113,3 +113,13 @@ def test_mirror_writes_ride_the_platform_writer(tmp_path, monkeypatch):
     node_state.refresh_from_node(tmp_path, "other-family-00")
     dest = str(tmp_path / "liveness-other-family-00.json")
     assert dest in writes, "the mirrored face landed through the platform writer"
+
+
+def test_mirror_fresh_runs_on_the_config_declaration(tmp_path, monkeypatch):
+    """mirror_fresh gates on the config declaration alone:
+    no lease record stands in this var (the record's home
+    is the node's var), and the mirror still runs."""
+    _stub_fetch(monkeypatch, samples=[_sample(1)], face=None)
+    node_state.mirror_fresh(tmp_path, "other-family-00")
+    store = SampleStore(root=tmp_path)
+    assert len(store.history("other-family-00")) == 1

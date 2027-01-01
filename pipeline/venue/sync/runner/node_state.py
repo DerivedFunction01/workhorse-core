@@ -108,17 +108,11 @@ def refresh_from_node(var_dir, name: str, *, run=None) -> str | None:
 
 def mirror_fresh(var_dir, name: str) -> None:
     """The fresh-check act for one name: when the name is
-    a local target (its lease record carries the local
-    stamp) this mirrors its node evidence; anything else,
-    and every failure, is a no-op - the mirror never
-    blinds a verdict."""
-    try:
-        rec_path = Path(var_dir) / f"lease-{name}.json"
-        rec = json.loads(rec_path.read_text())
-    except (OSError, ValueError):
-        return
-    if not isinstance(rec, dict) or rec.get("venue") != "local":
-        return
+    a node-owned local target - its config declaration
+    carries node_var, the same declaration refresh reads -
+    this mirrors its node evidence; anything else, and
+    every failure, is a no-op: the mirror never blinds a
+    verdict."""
     try:
         refresh_from_node(var_dir, name)
     except Exception:  # noqa: BLE001 - pricing proceeds on standing evidence
