@@ -1,0 +1,22 @@
+id: venue-liveness
+title: Venue liveness (every 15m) — one check over every live lease in the fleet: bin/venue-liveness --all reads the lease records standing in the venue var directory fresh each pass and speaks per record under the liveness body's routing
+kind: scripted
+status: active
+cadence:
+  type: interval
+  every: 15m
+owner: none
+owner_reason: 'Fleet machinery: the target set is the lease records standing in pipeline/venue/var/ at runtime, read fresh each pass, so no per-target entry exists and no goal owns the fleet''s liveness.'
+run:
+  argv:
+    - python3
+    - ${REPO}/../venue/bin/venue-liveness
+    - --all
+timeout_secs: 300
+report:
+  when: on_failure
+  ok_exit_codes:
+    - 0
+escalate_body: bodies/venue-liveness.md
+classification: 'fixed command (bin/venue-liveness --all); the checker reads only local files (the lease records in the venue var directory, the CLI binding, the approval-gate state, the runner run records) and never dials a session; exit 0 when no live record speaks, exit 3 with one LIVENESS line per speaking record — the per-record findings route under bodies/venue-liveness.md (mechanical findings to the owning thread, the approval block to the main chat). Speaking is fully determined by the records'' enumerable state.'
+lifetime: permanent

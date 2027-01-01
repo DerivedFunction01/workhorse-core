@@ -90,6 +90,11 @@
    "id": "service-watch",
    "file": "service-watch.yaml",
    "class": "scripted"
+  },
+  {
+   "id": "venue-liveness",
+   "file": "venue-liveness.yaml",
+   "class": "scripted"
   }
  ]
 }
