@@ -155,18 +155,18 @@ def test_all_checks_every_record_and_aggregates(tmp_path):
     assert r.returncode == 0, r.stderr
     assert r.stdout == ""
     other = {
-        "session": "other-00", "caller": "secforms", "shape": "cpu-highram",
+        "session": "other-family-00", "caller": "secforms", "shape": "cpu-highram",
         "host": HOST,
         "acquired_at": fx.record()["acquired_at"],
         "deadline": fx.record()["deadline"],
         "last_pulse_at": fx.record()["last_pulse_at"],
         "last_pulse_result": "ok", "jobs": [],
     }
-    (fx.root / "var" / "lease-other-00.json").write_text(json.dumps(other))
+    (fx.root / "var" / "lease-other-family-00.json").write_text(json.dumps(other))
     r = fx.run("--all")
     assert r.returncode == 3, r.stdout + r.stderr
     lines = [line for line in r.stdout.splitlines() if line.startswith("LIVENESS")]
-    assert len(lines) == 1 and "other-00" in lines[0], r.stdout
+    assert len(lines) == 1 and "other-family-00" in lines[0], r.stdout
 
 def test_gone_session_self_disarms(tmp_path):
     fx = healthy(tmp_path)
@@ -690,11 +690,11 @@ def test_reconcile_retires_every_entry(tmp_path):
         rec = {"session": SESSION, "caller": "secforms"}
         live_entry = jobs / f"venue-liveness-{SESSION}.yaml"
         live_entry.write_text(le.render_entry(SESSION))
-        orphan = jobs / "venue-liveness-ghost-00.yaml"
-        orphan.write_text(le.render_entry("ghost-00"))
+        orphan = jobs / "venue-liveness-liveness-ghost-00.yaml"
+        orphan.write_text(le.render_entry("liveness-ghost-00"))
         out = le.reconcile(repo, [rec])
         assert out["armed"] == []
-        assert sorted(out["removed"]) == sorted([SESSION, "ghost-00"])
+        assert sorted(out["removed"]) == sorted([SESSION, "liveness-ghost-00"])
         assert not live_entry.exists() and not orphan.exists()
         out = le.reconcile(repo, [rec])
         assert out["removed"] == [], "a second pass finds nothing to retire"
