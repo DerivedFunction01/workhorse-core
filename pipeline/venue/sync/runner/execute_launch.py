@@ -10,6 +10,7 @@ import sys
 import os
 import subprocess
 import time
+from typing import NamedTuple
 
 from .foundation import REPO, colab, lease, now
 from .reader import read_reader, write_reader
@@ -22,6 +23,21 @@ sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 def _footprint_of(state) -> bool:
     return bool(state) and bool(state.get("job_pids") or state.get("exit_stamp") is not None or state.get("job_log_tail") or state.get("checkpoint"))
+
+
+LAUNCHER_RUNNER = REPO / "sync" / "runner" / "remote" / "launcher.py"
+
+
+class LauncherExec(NamedTuple):
+    """The launch exec's parameterization (venue-refresh
+    Step 12 remainder): the checked-in launcher runner
+    under remote/, plus the per-run values it rides —
+    the launch stamp (per-run job payload from
+    build_launch_stamp) and the share's sized
+    GATE_WORKERS, when the surface stamped one."""
+
+    stamp: str
+    gate_workers: "str | None"
 
 
 def drive_launch(rec, job, session, run_id, remote_out, launcher, beat, log_line):
@@ -49,13 +65,22 @@ def drive_launch(rec, job, session, run_id, remote_out, launcher, beat, log_line
     _confirm_error = None
     fires = 0
     stall_failed = False
+    # The launch exec rides the checked-in parameterized
+    # launcher (remote/launcher.py): the stamp and the
+    # run's out dir ride --env, never a generated script.
+    launcher_env = [
+        "--env", f"VENUE_STAMP={launcher.stamp}",
+        "--env", f"VENUE_REMOTE_OUT={remote_out}",
+    ]
+    if launcher.gate_workers is not None:
+        launcher_env += ["--env", f"VENUE_GATE_WORKERS={launcher.gate_workers}"]
     while True:
         fires += 1
         fire_timed_out = False
         launch_error = None  # each fire's outcome stands on its own
         beat()
         try:
-            lr = colab("exec", "-s", session, "--timeout", "120", "-f", str(launcher), timeout=launch_timeout)
+            lr = colab("exec", "-s", session, "--timeout", "120", *launcher_env, "-f", str(LAUNCHER_RUNNER), timeout=launch_timeout)
             if lr.returncode != 0 or "launched" not in lr.stdout:
                 launch_error = f"launch exec rc {lr.returncode}: {(lr.stderr or lr.stdout).strip()[-200:]}"
         except subprocess.TimeoutExpired:

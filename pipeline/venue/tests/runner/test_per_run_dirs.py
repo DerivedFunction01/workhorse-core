@@ -281,11 +281,29 @@ def test_prepare_branch_addresses_the_run_dir(tmp_path):
     assert err is None, err
     assert info == {"dest": "dest", "head": SHA}
     assert colab.uploads[0][-1] == "/content/runs/run-1/base_clone.sh"
-    driver = (tmp_path / "var" / "branch-run-1.py").read_text()
-    assert "runs/run-1/base_clone.sh" in driver
-    # The clone itself lands in the run's own dest under its
-    # directory — never the shared per-registry dest two
-    assert "'/content/runs/run-1/dest'" in driver
+    # The drive rides the checked-in parameterized runner
+    # (venue-refresh Step 12 remainder): no driver script
+    # is generated under var/, and the run's directory,
+    # the clone URL, the dest, the branch and the sha
+    # ride --env. The clone itself lands in the run's own
+    # dest under its directory — never the shared
+    # per-registry dest two runs could meet in — because
+    # the runner addresses /content/<run dir>/<dest>.
+    branch_argv = colab.exec_argv[-1]
+    assert branch_argv[-1].endswith("sync/runner/remote/branch_clone.py")
+    envs = {}
+    for i, token in enumerate(branch_argv):
+        if token == "--env":
+            key, _, value = branch_argv[i + 1].partition("=")
+            envs[key] = value
+    assert envs == {
+        "VENUE_RUN_DIR": "runs/run-1",
+        "VENUE_CLONE_URL": "https://example.invalid/r.git",
+        "VENUE_DEST": "dest",
+        "VENUE_BRANCH": "b",
+        "VENUE_SHA": SHA,
+    }
+    assert not (tmp_path / "var" / "branch-run-1.py").exists()
 
 
 def test_launch_path_takes_no_session_lock():

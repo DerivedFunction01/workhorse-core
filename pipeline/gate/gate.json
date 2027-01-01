@@ -182,16 +182,12 @@
      "path": "pipeline/venue/sync/runner/window_resume.py"
     },
     {
-     "kind": "exec-staging payloads: seed and launcher scripts staged under var/ to feed session execs; run records ride the lease core's writer seam",
+     "kind": "exec-staging payloads: dispatch-staged byte streams staged under var/ to feed session execs; run records ride the lease core's writer seam",
      "path": "pipeline/venue/sync/runner/execute.py"
     },
     {
      "kind": "exec-staging payload: the misplaced-output probe, staged under var/ to feed a session exec; regenerated per call",
      "path": "pipeline/venue/sync/runner/pull.py"
-    },
-    {
-     "kind": "exec-staging payload: the per-run reader script, staged under var/ to feed a session exec; regenerated per poll",
-     "path": "pipeline/venue/sync/runner/reader.py"
     },
     {
      "kind": "exec-staging payload: the per-run reap script, staged under var/ to feed a session exec; regenerated per reap",
