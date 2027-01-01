@@ -36,6 +36,7 @@ class LauncherExec(NamedTuple):
 
     stamp: str
     gate_workers: "str | None"
+    env_pairs: tuple = ()
 
 
 def drive_launch(rec, job, session, run_id, remote_out, launcher, beat, log_line):
@@ -72,6 +73,8 @@ def drive_launch(rec, job, session, run_id, remote_out, launcher, beat, log_line
     ]
     if launcher.gate_workers is not None:
         launcher_env += ["--env", f"VENUE_GATE_WORKERS={launcher.gate_workers}"]
+    for _key, _value in launcher.env_pairs:
+        launcher_env += ["--env", f"{_key}={_value}"]
     while True:
         fires += 1
         fire_timed_out = False

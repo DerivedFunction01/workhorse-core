@@ -381,7 +381,29 @@ RESULTS_PUSH_SOURCE = '''def _results_push(spec):
 '''
 
 
-def build_launch_stamp(remote_script: str, remote_out: str, job_args: str, run_id: str, results: "dict | None" = None) -> str:
+RENDEZVOUS_TRAILER_SOURCE = (
+    "def _rendezvous(spec):\n"
+    "    import json as _json, os as _os, subprocess as _sp, sys as _sys\n"
+    "    try:\n"
+    "        path = _os.path.join(_os.getcwd(), 'runs', spec['run_id'], 'bucket_rendezvous.py')\n"
+    "        with open(path, 'w') as fh:\n"
+    "            fh.write(spec['source'])\n"
+    "        env = dict(_os.environ)\n"
+    "        env['BUCKET_EXIT_CODE'] = str(spec['exit_code'])\n"
+    "        env['BUCKET_OUT_DIR'] = spec['out_dir']\n"
+    "        done = _sp.run([_sys.executable, path], env=env)\n"
+    "        verdict = {'ok': done.returncode == 0, 'exit': done.returncode}\n"
+    "    except Exception as exc:\n"
+    "        verdict = {'ok': False, 'error': str(exc)[:200]}\n"
+    "    try:\n"
+    "        with open(spec['out_dir'] + '.rendezvous.json', 'w') as fh:\n"
+    "            _json.dump(verdict, fh)\n"
+    "    except OSError:\n"
+    "        pass\n"
+)
+
+
+def build_launch_stamp(remote_script: str, remote_out: str, job_args: str, run_id: str, results: "dict | None" = None, rendezvous: "dict | None" = None) -> str:
     """The launch stamp wrapper's source: run the payload,
     reap the run's leaked processes (above), push the
     run's declared outputs to its results branch when the
@@ -456,6 +478,12 @@ def build_launch_stamp(remote_script: str, remote_out: str, job_args: str, run_i
             RESULTS_PUSH_SOURCE
             + f"try:\n    _results_push({{**{results!r}, 'out_dir': {remote_out!r}, 'run_id': {run_id!r}}})\nexcept Exception:\n    pass\n"
             if results is not None
+            else ""
+        )
+        + (
+            RENDEZVOUS_TRAILER_SOURCE
+            + f"try:\n    _rendezvous({{**{rendezvous!r}, 'exit_code': rc, 'out_dir': {remote_out!r}}})\nexcept Exception:\n    pass\n"
+            if rendezvous is not None
             else ""
         )
         + f"open({remote_out + '.exit-code'!r}, 'w').write(str(rc))\n"

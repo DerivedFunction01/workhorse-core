@@ -126,3 +126,32 @@ def test_marker_create_only_across_generations():
     backend.stamp_marker(PREFIX, marker)
     clock.at = T_BOUNDARY + 60
     assert backend.read_marker(PREFIX) == marker
+
+
+def test_rendezvous_env_plants_the_runs_face():
+    class _Backend:
+        def active_bucket_id(self):
+            return "bucket-active-00"
+
+    rec = {"run_id": "run-00", "caller": "fictional-caller", "attempt": 2,
+           "outputs": ["verdict.txt", "log.txt"],
+           "results": {"route": "bucket", "bucket": "bucket-base",
+                       "prefix": "runs/colab/run-00/attempt-2"}}
+    env = bucket.rendezvous_env(rec, _Backend(), "token-00")
+    assert env["BUCKET_ID"] == "bucket-active-00"
+    assert env["BUCKET_PREFIX"] == "runs/colab/run-00/attempt-2"
+    assert env["BUCKET_OUTPUTS"] == "verdict.txt,log.txt"
+    assert env["BUCKET_ATTEMPT"] == "2"
+    assert env["HF_TOKEN"] == "token-00"
+
+
+def test_the_stamp_trailer_runs_the_rendezvous_before_the_exit_code():
+    from runner.reap import build_launch_stamp
+
+    plain = build_launch_stamp("job.py", "out", "", "run-00")
+    assert "_rendezvous" not in plain
+    stamped = build_launch_stamp(
+        "job.py", "out", "", "run-00",
+        rendezvous={"run_id": "run-00", "source": "print('stage')"})
+    assert "bucket_rendezvous.py" in stamped
+    assert stamped.index("_rendezvous(") < stamped.index(".exit-code")

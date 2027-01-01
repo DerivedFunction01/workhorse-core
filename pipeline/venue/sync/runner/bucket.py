@@ -147,6 +147,12 @@ class BucketBackend:
         wrote."""
         raise NotImplementedError
 
+    def active_bucket_id(self):
+        """The bucket id the backend serves today (its
+        rotation applied) - the id a session-side staging
+        addresses. None when the backend names none."""
+        return None
+
 
 _BACKEND_FACTORIES = {}
 
@@ -177,6 +183,26 @@ def load_backend(name="hf"):
         return factory()
     except Exception:  # noqa: BLE001 — a backend that cannot form is absent
         return None
+
+
+def rendezvous_env(rec, backend, token) -> dict:
+    """The session-side rendezvous plant for one
+    bucket-declared run: the adapter's active bucket id,
+    the run's prefix, its declared outputs and out dir
+    key names, and the credential the plant channel
+    carries (the adapter doc's standing exception - the
+    credential rides the launch env, never a file)."""
+    results = rec.get("results") or {}
+    return {
+        "BUCKET_ID": backend.active_bucket_id() or results.get("bucket") or "",
+        "BUCKET_PREFIX": results.get("prefix") or "",
+        "BUCKET_OUTPUTS": ",".join(
+            n for n in rec.get("outputs") or [] if isinstance(n, str)),
+        "BUCKET_RUN_ID": rec.get("run_id") or "",
+        "BUCKET_ATTEMPT": str(rec.get("attempt", 1)),
+        "BUCKET_CALLER": rec.get("caller") or "",
+        "HF_TOKEN": token or "",
+    }
 
 
 def run_prefix(venue, run_id, attempt) -> str:

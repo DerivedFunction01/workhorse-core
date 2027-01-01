@@ -178,6 +178,9 @@ class HfBucketBackend(BucketBackend):
     def invalidate(self, prefix):
         self._remove_prefix(prefix)
 
+    def active_bucket_id(self):
+        return self._active_id()
+
     def grant_session(self, session, prefix, expires_at):
         # No CLI expression exists for a grant; the grant record itself is written into the
         # bucket, scoped to one run prefix with its expiry, and the collector checks the

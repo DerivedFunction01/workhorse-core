@@ -13,7 +13,7 @@ from pathlib import Path
 from .beat import LaunchBeat
 from .execute_launch import LauncherExec, drive_launch
 from .execute_poll import poll_and_finalize
-from .foundation import REPO, colab, lease, mirror, now
+from .foundation import REPO, colab, env, lease, mirror, now
 from .launch import UPLOAD_CHUNK_THRESHOLD_BYTES, build_launch_stamp, drive_branch_window, ensure_run_dir, rewrite_upload_args, run_upload_dir, stamp_transport_span, upload_one, upload_seed_files
 from .manifest_shape import heartbeat_max_age_of, heartbeat_of, manifest_entry_path, timeout_s_of
 from .payload_clone import drive_payload_leg, parse_payload_sources, payload_leg_face, transfer_leg_face
@@ -308,7 +308,39 @@ def execute(ctx: dict) -> int:
         # exec starts the job under nohup; the CLI is never the job's lifeline.
         # The payload runs under a stamp wrapper (launch.build_launch_stamp):
         job_args = "".join(f",'{a}'" for a in rewrite_upload_args(job.get("args", []), {Path(u).name for u in job.get("uploads", [])}, run_id) + (["--skip-clone"] if seeded else []) + extra_args)
-        stamp = build_launch_stamp(remote_script, remote_out, job_args, run_id, results=(rec.get("results") or {}).get("push_spec"))
+        # Bucket rendezvous (adapter doc, Form B): a
+        # bucket-declared run plants its grant and carries
+        # the rendezvous in its stamp - the snippet source
+        # read from its one tracked home, its env on the
+        # launcher - and a refused or absent adapter
+        # degrades the run to the pull route on its record
+        # rather than failing it.
+        _rendezvous_spec = None
+        _rendezvous_env: tuple = ()
+        _results_face = rec.get("results") or {}
+        if _results_face.get("route") == "bucket":
+            from . import bucket as _bucket_mod
+            from .records import stamp_route_degradation as _stamp_deg
+
+            _backend = _bucket_mod.load_backend()
+            if _backend is None:
+                _stamp_deg(rec, route="bucket", reason="adapter-absent", fallback_route="pull")
+                save_record(rec)
+            else:
+                try:
+                    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+
+                    _expires = (_dt.now(_tz.utc) + _td(seconds=timeout_s_of(job) + 3600)).isoformat()
+                    _backend.grant_session(session, _results_face.get("prefix"), _expires)
+                    _snippet = (REPO / "adapters" / "colab" / "snippets" / "jobs" / "bucket_rendezvous.py").read_text()
+                    _rendezvous_spec = {"run_id": run_id, "source": _snippet}
+                    _token = env.get("HF_TOKEN") or env.get("HUGGINGFACE_HUB_TOKEN") or ""
+                    _rendezvous_env = tuple(
+                        _bucket_mod.rendezvous_env(rec, _backend, _token).items())
+                except _bucket_mod.BucketUnavailable as _exc:
+                    _stamp_deg(rec, route="bucket", reason=_exc.reason, fallback_route="pull", reset_s=_exc.reset_s)
+                    save_record(rec)
+        stamp = build_launch_stamp(remote_script, remote_out, job_args, run_id, results=(rec.get("results") or {}).get("push_spec"), rendezvous=_rendezvous_spec)
         # The share's env half (venue-state mechanism, step 4):
         # the local launch stamps GATE_WORKERS into the run
         # environment from the record's share when the
@@ -317,7 +349,7 @@ def execute(ctx: dict) -> int:
         # The spawn's pid is the job tree's root on the
         # session (nohup execs the stamp wrapper under the
         # same pid, in its own session): the launcher prints
-        launcher = LauncherExec(stamp, str(_gate_workers) if _gate_workers else None)
+        launcher = LauncherExec(stamp, str(_gate_workers) if _gate_workers else None, _rendezvous_env)
         rec["launch_at"] = now()
         _beat.witness_save()
         launch_exit, reader = drive_launch(rec, job, session, run_id, remote_out, launcher, _beat, lambda note: _daemon_log_line(rec, note))
