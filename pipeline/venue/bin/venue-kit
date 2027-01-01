@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Kit enablement entry point: enable <node>, disable
+<node>, show - over the recorded enablement every kit
+act path fences on (see sync/runner/kit_enablement.py).
+Enablement defaults off; the owner's enable is the base
+act. Prints the record as one JSON line; exit 0.
+"""
+
+import importlib.util
+import json
+import sys
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _load
+
+REPO = _load.REPO
+
+spec = importlib.util.spec_from_loader("venue_run", SourceFileLoader("venue_run", str(REPO / "bin" / "venue-run")))
+cr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cr)
+
+sys.path.insert(0, str(REPO))
+from sync.runner import kit_enablement  # noqa: E402
+
+argv_mod = _load.platform_argv()
+
+DECL = {
+    "name": "venue-kit",
+    "summary": "Kit enablement: enable/disable one local venue's Colab kit under the epoch-fenced record, or show it.",
+    "positionals": [{"name": "verb"}, {"name": "node", "required": False}],
+}
+
+
+def main(argv=None) -> int:
+    try:
+        parsed = argv_mod.parse(DECL, sys.argv[1:] if argv is None else argv)
+    except argv_mod.UsageError as exc:
+        print(str(exc), file=sys.stderr)
+        print(argv_mod.help_text(DECL), file=sys.stderr)
+        return 2
+    if "help" in parsed:
+        print(parsed["help"])
+        return 0
+    verb = parsed["positionals"].get("verb")
+    node = parsed["positionals"].get("node")
+    var_dir = REPO / "var"
+    if verb == "show":
+        print(json.dumps(kit_enablement.read_record(var_dir), sort_keys=True))
+        return 0
+    if verb == "enable" and node:
+        print(json.dumps(kit_enablement.enable(var_dir, node, source="venue-kit"), sort_keys=True))
+        return 0
+    if verb == "disable" and node:
+        print(json.dumps(kit_enablement.disable(var_dir, node, source="venue-kit"), sort_keys=True))
+        return 0
+    print("usage: venue-kit enable <node>|disable <node>|show", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

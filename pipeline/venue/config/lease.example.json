@@ -129,11 +129,12 @@
     "half_open_fallback_s": 3600,
     "override_ttl_s": 3600
   },
-  "duty_election": {
-    "candidates": [
+  "kit_enablement": {
+    "chain": [
       "machine-a",
       "machine-b"
     ],
-    "heartbeat_fresh_s": 300
+    "stopping_bound_s": 300,
+    "confirm_fresh_s": 900
   }
 }

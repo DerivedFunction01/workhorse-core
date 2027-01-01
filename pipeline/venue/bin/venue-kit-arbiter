@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""The enablement arbiter pass: read the chain's
+mirrored faces, run the takeover act if it is grounded
+(the holder's stopping stamp aged past the bound, a
+fresh standby next in priority), and deliver the current
+holder's grant - name, epoch, confirmation stamp - into
+its node's var over the door. A fenced former holder is
+never re-confirmed; its grant goes stale inside the
+confirmation bound and its act path stands down.
+Prints one JSON line; exit 0.
+"""
+
+import importlib.util
+import json
+import subprocess
+import sys
+from datetime import datetime, timezone
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _load
+
+REPO = _load.REPO
+
+spec = importlib.util.spec_from_loader("venue_run", SourceFileLoader("venue_run", str(REPO / "bin" / "venue-run")))
+cr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cr)
+
+spec_l = importlib.util.spec_from_file_location(
+    "lease", REPO / "sync" / "lease" / "__init__.py",
+    submodule_search_locations=[str(REPO / "sync" / "lease")])
+lease = importlib.util.module_from_spec(spec_l)
+sys.modules["lease"] = lease
+spec_l.loader.exec_module(lease)
+
+from lease.core import foundation  # noqa: E402
+from lease.lifecycle import local_venue  # noqa: E402
+sys.path.insert(0, str(REPO))
+from sync.runner import kit_enablement  # noqa: E402
+
+
+def _deliver_grant(cfg: dict, name: str, grant: dict) -> bool:
+    target = (cfg.get("venue_targets", {}).get("local", {}) or {}).get(name) or {}
+    node_var = target.get("node_var")
+    if not node_var:
+        return False
+    args, _env = local_venue.ssh_args(cfg, name, target)
+    if args is None:
+        return False
+    text = json.dumps(grant, indent=1)
+    proc = subprocess.run([*args, f"cat > {node_var}/kit-grant.json"],
+                          input=text, capture_output=True, text=True, timeout=60)
+    return proc.returncode == 0
+
+
+def main() -> int:
+    var_dir = REPO / "var"
+    cfg = foundation.load_config(REPO)
+    decl = cfg.get("kit_enablement") or {}
+    candidates = list(decl.get("chain") or decl.get("candidates") or [])
+    now = datetime.now(timezone.utc)
+    faces = kit_enablement.read_faces(var_dir, candidates)
+    acted = kit_enablement.chain_seat(
+        var_dir, candidates, faces, now=now,
+        stopping_bound_s=int(decl.get("stopping_bound_s") or 300))
+    record = kit_enablement.read_record(var_dir)
+    delivered = None
+    holder = record.get("holder")
+    if holder:
+        grant = kit_enablement.grant_for(record, holder)
+        if grant is not None:
+            grant = {**grant, "confirmed_at": now.isoformat()}
+            delivered = _deliver_grant(cfg, holder, grant)
+    print(json.dumps({"roll": acted, "holder": holder,
+                      "epoch": record.get("epoch"),
+                      "grant_delivered": delivered}, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

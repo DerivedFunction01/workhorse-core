@@ -55,6 +55,7 @@ LEGS = (
     ("cli-guard", ("python3", str(SCHEDULING_ROOT / "bin" / "venue-cli-guard"), "--once"), 300),
     ("liveness", ("python3", str(VENUE_ROOT / "bin" / "venue-liveness"), "--all"), 900),
     ("extend-guard", ("python3", str(VENUE_ROOT / "bin" / "venue-extend-guard")), 1800),
+    ("kit-arbiter", ("python3", str(VENUE_ROOT / "bin" / "venue-kit-arbiter")), 300),
 )
 
 

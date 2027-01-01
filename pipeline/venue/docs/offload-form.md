@@ -109,3 +109,58 @@ surfaces (venue-lease-stop show). A stop issued in an
 away window takes full effect with no further presence:
 the record is the whole act, and every pass that reads
 it is already running.
+
+Enablement, not election, seats the kit. The computed
+election form stood for a day and was replaced on the
+owner's refinement, deleted rather than kept beside its
+successor: the kit is planted on every node, and
+enablement is a recorded state (var/kit-enablement.json,
+sync/runner/kit_enablement.py) - default off, enabled for
+exactly one node by the owner's manual act, carried in
+an epoch. The kit's act path fences on the epoch and on
+a fresh arbiter confirmation (bin/venue-kit-takeover, on
+the family cadence, delivers the current holder's grant
+into its node's var): a takeover increments the epoch,
+the arbiter never re-confirms a fenced holder, and a
+returning former holder's grant goes stale inside the
+confirmation bound and stands down. Takeover grounds on
+positive evidence only - the holder's daemon stamps
+stopping as it goes down (and clears the stamp at
+startup), the stamp standing past its bound with a fresh
+standby next in priority is the whole case, and silence
+or a failed route grounds nothing, the VM form carrying
+the duty meanwhile. An owner-disabled node never
+auto-enables; disabling the holder vacates the duty
+until the owner enables another. The lease stop binds
+above enablement on every node.
+
+The chain refinement (the owner's form, after the pay
+monitor's forward chain in the same estate): the
+candidates stand as one ordered chain in the config
+(kit_enablement.chain), local nodes first in the owner's
+stated order, and the VM as the chain's floor - the
+VM-batched form always exists, so the chain never
+bottoms out into no kit anywhere. Enablement sits at the
+highest standing node and rolls down the chain on the
+holder's loss; failback is the monitor's own walk from
+the top, so a higher node standing fresh again resumes
+the seat at the next arbiter pass. What transferred from
+the monitor's form: the ordered candidate chain walked
+from the top at every pass; standing decided on the
+node's own functional evidence, never on a process's
+mere presence (the monitor's canary probe is the analog
+of the node's self-stamped heartbeat); adoption over
+restart - a holder whose grant stands current is
+confirmed, not re-seated; and the roll as automatic
+machinery end to end, its outcome named in the pass's
+own record. What did not transfer, with its reason: the
+monitor decides a node is out on a failed functional
+probe - negative evidence - while the kit's roll-down
+requires the holder's positive stopping stamp, because
+the harm asymmetry runs the other way (a forward rolled
+on a false negative costs a re-dial; a kit rolled on one
+risks the double mint); and the monitor's chain has no
+floor - all candidates down is a held forward - while
+the kit's chain floors at the VM form, because the
+arbiter itself is a standing executor of the duty. The
+epoch fence applies at every roll, failback included.

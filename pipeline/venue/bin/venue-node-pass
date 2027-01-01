@@ -17,6 +17,7 @@ declares "local" writes in-process.
 """
 
 import json
+import signal
 import subprocess
 import sys
 import time
@@ -71,9 +72,27 @@ def cycle(var_dir: Path, state: dict, now_epoch: float) -> dict:
     return {"at": stamp, "exits": exits}
 
 
+def _stamp_stopping(var_dir: Path) -> None:
+    stamp = datetime.now(timezone.utc).isoformat()
+    writer.staged_write(str(var_dir / "duty-stopping.json"),
+                        json.dumps({"at": stamp}).encode())
+
+
 def main() -> int:
     var_dir = VENUE / "var"
     var_dir.mkdir(parents=True, exist_ok=True)
+    # Startup clears any stopping stamp: this daemon is
+    # running, and a stale stamp must not ground a
+    # takeover against a live holder.
+    writer.staged_write(str(var_dir / "duty-stopping.json"),
+                        json.dumps({"at": None}).encode())
+
+    def _on_term(signum, frame):
+        _stamp_stopping(var_dir)
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, _on_term)
+    signal.signal(signal.SIGINT, _on_term)
     state = _load_state(var_dir)
     while True:
         now_epoch = datetime.now(timezone.utc).timestamp()

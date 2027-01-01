@@ -94,6 +94,8 @@ def refresh_from_node(var_dir, name: str, *, run=None) -> str | None:
                  f"liveness-{name}.json", f"liveness-{name}.json")
     _mirror_face(Path(var_dir), name, target, run,
                  "duty-heartbeat.json", f"duty-heartbeat-{name}.json")
+    _mirror_face(Path(var_dir), name, target, run,
+                 "duty-stopping.json", f"duty-stopping-{name}.json")
     samples = _node_samples(Path(var_dir), name, target, run)
     if not samples:
         return None
