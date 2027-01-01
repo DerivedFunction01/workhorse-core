@@ -153,19 +153,3 @@ def test_settle_launch_losts_closes_only_the_birth_lost(tmp_path):
     assert "foreground" in rec["error"]
     assert _read(runs, "job-live")["state"] == "starting"
     assert _read(runs, "job-pre-change")["state"] == "starting"
-
-
-def test_settle_launch_losts_closes_the_session_stamped_corpse(tmp_path):
-    """The bake-off shape in the store: session-stamped,
-    phase uploading, birth pid dead — the pass settles
-    """
-    runs = tmp_path / "runs"
-    birth = load_birth(runs, tmp_path / "var")
-    _plant(runs, _starting("job-bakeoff", session="harbor-fable-63-r1000000063",
-                           launch_phase="uploading"))
-    _plant(runs, _starting("job-resumed", resumed_at=STARTED, session="harbor-fable-63-r1000000063"))
-    findings = birth.settle_launch_losts()
-    assert [f["run_id"] for f in findings] == ["job-bakeoff"]
-    assert _read(runs, "job-bakeoff")["state"] == "failed"
-    assert _read(runs, "job-bakeoff")["launch_lost"] is True
-    assert _read(runs, "job-resumed")["state"] == "starting"

@@ -409,7 +409,7 @@ def test_collect_pass_evidences_the_rd3_form(tmp_path):
 
 
 def test_collect_pass_evidences_the_beacon_form(tmp_path):
-    """The beacon7b specimen form: no collector fields at
+    """No collector fields at
     all and last_evidence_at still reading its birth
     """
     rid = "job-local-beacon-20261124T100000Z"

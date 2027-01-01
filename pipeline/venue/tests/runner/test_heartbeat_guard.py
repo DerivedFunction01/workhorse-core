@@ -97,8 +97,8 @@ def load_colab_actuate(tmp_path):
 
 def test_heartbeat_readers():
     ms = load_manifest_shape()
-    job = {"heartbeat": "efts-heartbeat.json", "heartbeat_max_age_s": 900}
-    assert ms.heartbeat_of(job) == "efts-heartbeat.json"
+    job = {"heartbeat": "heartbeat.json", "heartbeat_max_age_s": 900}
+    assert ms.heartbeat_of(job) == "heartbeat.json"
     assert ms.heartbeat_max_age_of(job) == 900
     assert ms.heartbeat_of({}) is None
     assert ms.heartbeat_max_age_of({}) is None
@@ -108,8 +108,8 @@ def test_heartbeat_readers():
 
 def test_heartbeat_shape_verdicts():
     ms = load_manifest_shape()
-    assert ms.manifest_shape_error({"heartbeat": "efts-heartbeat.json"}) is None
-    assert ms.manifest_shape_error({"heartbeat": "sub/efts-heartbeat.json"}) is not None
+    assert ms.manifest_shape_error({"heartbeat": "heartbeat.json"}) is None
+    assert ms.manifest_shape_error({"heartbeat": "sub/heartbeat.json"}) is not None
     assert ms.manifest_shape_error({"heartbeat": ".."}) is not None
     assert ms.manifest_shape_error({"heartbeat": ""}) is not None
     assert ms.manifest_shape_error({"heartbeat": 7}) is not None
@@ -126,14 +126,14 @@ def _run_driver(tmp_path, ca, *, heartbeat_age_s=None, declare=True):
     run_dir = root / "runs" / RUN_ID
     run_dir.mkdir(parents=True)
     if heartbeat_age_s is not None:
-        hb = run_dir / "efts-heartbeat.json"
+        hb = run_dir / "heartbeat.json"
         hb.write_text("{}")
         when = time.time() - heartbeat_age_s
         os.utime(hb, (when, when))
     source = ca.build_reap_source(
         RUN_ID,
         f"out-{RUN_ID}",
-        heartbeat="efts-heartbeat.json" if declare else None,
+        heartbeat="heartbeat.json" if declare else None,
     )
     payload = root / "reap.py"
     payload.write_text(source)
@@ -174,12 +174,12 @@ def test_driver_respects_a_declared_window(tmp_path):
     root = tmp_path / "session"
     run_dir = root / "runs" / RUN_ID
     run_dir.mkdir(parents=True)
-    hb = run_dir / "efts-heartbeat.json"
+    hb = run_dir / "heartbeat.json"
     hb.write_text("{}")
     when = time.time() - 700
     os.utime(hb, (when, when))
     source = ca.build_reap_source(
-        RUN_ID, f"out-{RUN_ID}", heartbeat="efts-heartbeat.json", heartbeat_max_age_s=900
+        RUN_ID, f"out-{RUN_ID}", heartbeat="heartbeat.json", heartbeat_max_age_s=900
     )
     payload = root / "reap.py"
     payload.write_text(source)
@@ -224,7 +224,7 @@ def test_pass_stamps_the_record_and_settles_nothing(tmp_path):
         "remote_out": f"out-{RUN_ID}",
         "started_at": SAMPLED_AT,
         "timeout_s": 21600,
-        "heartbeat": "efts-heartbeat.json",
+        "heartbeat": "heartbeat.json",
         "last_evidence_at": "2026-11-29T11:00:00+00:00",
     }
     marks = []
