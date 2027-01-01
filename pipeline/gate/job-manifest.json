@@ -2,14 +2,10 @@
  "jobs": {
   "pipeline/venue/adapters/colab/jobs": [
    "env-build",
-   "generic-battery",
-   "generic-profiler",
-   "generic-gathering",
    "harness-bootstrap",
    "plant-github-key",
    "smoke",
-   "stalestray",
-   "client-gate-colab"
+   "stalestray"
   ],
   "pipeline/venue/adapters/local/jobs": [
    "auth-bridge-probe",

@@ -677,11 +677,6 @@
      "root": "platform"
     },
     {
-     "kind": "stdlib platform module \u2014 the venue payload's own system probe; not the pipeline package (the component's stated name-collision limit)",
-     "path": "pipeline/venue/adapters/colab/snippets/jobs/generic_profiler.py",
-     "root": "platform"
-    },
-    {
      "kind": "bootstrap",
      "path": "pipeline/workrecord/init_venv.py",
      "root": "gate"

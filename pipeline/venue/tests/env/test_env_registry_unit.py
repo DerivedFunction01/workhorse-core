@@ -170,15 +170,3 @@ def test_setup_files_name_no_specific_repo(rel):
     for literal in FORBIDDEN_LITERALS:
         assert literal not in text, f"{rel} hardcodes {literal!r}"
 
-
-CONSUMER_FILES = [
-    "adapters/colab/snippets/jobs/generic_battery_job.py",
-    "adapters/colab/snippets/jobs/generic_gathering_job.py",
-]
-
-
-@pytest.mark.parametrize("rel", CONSUMER_FILES)
-def test_consumer_jobs_hardcode_no_clone_path(rel):
-    text = (REPO / rel).read_text()
-    assert "/content/acme-sec" not in text
-    assert "env-registry.json" in text  # they resolve via the remote registry
