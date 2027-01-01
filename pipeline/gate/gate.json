@@ -448,6 +448,21 @@
      "kind": "Priced: every execute in the dispatch ledger is LIMIT-bound or rides a paged iterator (the paged read, the no-limit query's paging engine, the limited execute, the per-job census); the bounds are composed in SQL the detector cannot parse, and the specimens seed past the page bound",
      "path": "pipeline/dispatch/ledger.py",
      "shape": "db-full-materialize"
+    },
+    {
+     "kind": "Priced: the overview's attention measure counts the attention store's items and kv by state; the store is the attention system's own record set, bounded by its population, not the venue run store F-18 names",
+     "path": "pipeline/scheduling/ops/gap_overview/attention.py",
+     "shape": "db-full-materialize"
+    },
+    {
+     "kind": "the armed store's own record directory, read at overview invocation; bounded by the armed record set",
+     "path": "pipeline/scheduling/ops/gap_overview/todos.py",
+     "shape": "json-glob-parse"
+    },
+    {
+     "kind": "the sampler's per-target sample journal read whole for its latest parseable stamp; bounded by the sampling cadence, not the claims or outbox journals F-03 names",
+     "path": "pipeline/scheduling/ops/gap_overview/venues.py",
+     "shape": "jsonl-full-read"
     }
    ]
   },
