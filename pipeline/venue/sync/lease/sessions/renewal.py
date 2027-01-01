@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from ..core import foundation, catalog, records, spend
 from ..access import gate as _mod_gate, grants
-from . import sessions, keepalive, cli_lifecycle
+from . import sessions, keepalive, cli_lifecycle, provisioning, identity
 
 # Renewal: a window may outlive several sessions. The renewal
 # kit's install rides the same stall-prone file channel as the
@@ -158,8 +158,41 @@ def _adopt_handover(colab, repo: Path, cfg: dict, rec: dict, now_dt: datetime) -
     old_session = rec["session"]
     rec["kit"] = "installed"  # the kit installs itself in the child
     _swap_session(colab, repo, rec, child, data.get("minted_at") or now_dt.isoformat(), now_dt)
+    _first_touch_battery(colab, repo, rec, child, now_dt, "adopted")
     sessions.stop_session_safe(colab, old_session)
     return {"driver": 1, "old_session": old_session, "new_session": child}
+
+
+def _first_touch_battery(colab, repo: Path, rec: dict, session: str, now_dt: datetime, origin: str) -> None:
+    """The new generation's first dials, concentrated in
+    the pass that created it - acquire's battery, mirrored:
+    the keepalive assignment, provisioning, the identity
+    baseline, a pulse with its stamp, and the host capture.
+    A renewal child left un-batteried is first dialed by
+    whatever cadence or fire reaches it later, at that
+    hour; batteried here, every later dial is a repeat."""
+    # Each leg is isolated: the swap already happened, and
+    # a leg that cannot run in this pass must not unwind
+    # the renewal - it simply leaves its dial to the next
+    # pass, the un-batteried form for that leg alone.
+    legs = (
+        lambda: keepalive.ensure_keepalive(colab, repo, session),
+        lambda: provisioning.ensure_provisioning(colab, repo, session),
+        lambda: identity.ensure_identity(colab, repo, session, origin),
+    )
+    for leg in legs:
+        try:
+            leg()
+        except Exception:  # noqa: BLE001 - concentration is best-effort per leg
+            pass
+    try:
+        rec["last_pulse_at"] = now_dt.isoformat()
+        rec["last_pulse_result"] = keepalive.kernel_pulse(colab, repo, session)
+        records.save_record(repo, rec)
+        if keepalive._capture_session_host(repo, rec, origin, spool_on_first=True):
+            records.save_record(repo, rec)
+    except Exception:  # noqa: BLE001 - the pulse leg is best-effort too
+        pass
 
 
 def _renew_fresh_session(colab, repo: Path, cfg: dict, rec: dict, now_dt: datetime) -> dict | None:
@@ -192,6 +225,7 @@ def _renew_fresh_session(colab, repo: Path, cfg: dict, rec: dict, now_dt: dateti
         return None
     old_session = rec["session"]
     _swap_session(colab, repo, rec, new_session, now_dt.isoformat(), now_dt)
+    _first_touch_battery(colab, repo, rec, new_session, now_dt, "renewal")
     kit = install_renewal_kit(colab, repo, rec, now_dt)
     if kit.get("kit") == "installed":
         rec["kit"] = "installed"
