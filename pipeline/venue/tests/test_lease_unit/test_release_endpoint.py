@@ -8,7 +8,7 @@ from datetime import timedelta
 
 from unit_harness import NOW, lease, repo  # noqa: F401
 
-EP = "m-hm-examp0-11yelhfhxjhw4"
+EP = "m-hm-examp0-fictive000001"
 OTHER_EP = "m-hm-examp0-99zzzzzzzzzzzz"
 PRIOR = "copper-vale-18-r1000000018"
 ASSIGNMENT = {"endpoint": EP, "shape_class": "high_ram", "variant": "DEFAULT", "accelerator": "NONE"}

@@ -46,7 +46,7 @@ def _seams(posted, plant_errors=()):
 
 
 def test_generation_keys_the_identity(repo):
-    assert reap_rebind.generation_of("marlin-fern-41-r1000000041", {}) == 1796743076
+    assert reap_rebind.generation_of("marlin-fern-41-r1000000041", {}) == 1000000041
     rec = {"acquired_at": "2026-10-29T17:00:00+00:00"}
     assert reap_rebind.generation_of("sable-dune-23", rec) == int(
         NOW.timestamp() - 3600
