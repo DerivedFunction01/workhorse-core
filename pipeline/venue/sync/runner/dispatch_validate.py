@@ -52,6 +52,7 @@ def admission(ns):
         pin_error=ns["pin_resolution_error"](ns["parse_transport"](job), repo=repo, repo_registry=ns["repo_registry"]),
         payload_error=ns["payload_fire_error"](job, repo=repo, repo_registry=ns["repo_registry"]),
         form_error=None if job.get("venue") == "local" else ns["manifest_form_error"](job, job_name),
+        catalog_error=ns["catalog_shape_error"](job, ns["lease_config"]),
         results_error=ns["results_fire_error"](job, claim_raw or env.get("VENUE_CALLER"), repo=repo, repo_registry=ns["repo_registry"]),
         sealed_files={f["name"] for f in seal_entry["files"]} if seal_entry else (),
     )

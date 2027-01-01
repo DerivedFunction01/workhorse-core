@@ -26,7 +26,7 @@ from .local_seal import open_for_dispatch as seal_open_for_dispatch
 from .local_union import clone_src, stage_constituents, union_payload
 from .envelope_errors import envelope_payload_error as _envelope_payload_error, envelope_results_error as _envelope_results_error
 from .manifest_form import form_error as _manifest_form_error, inject_form_defaults
-from .manifest_shape import form_local_entries, heartbeat_max_age_of, heartbeat_of, manifest_base, manifest_entry_path, parse_transport, pin_resolution_error, preflight_error, script_verdict_for, seal_entry_for, sealed_module, staged_uploads, timeout_s_of
+from .manifest_shape import catalog_for_repo, catalog_shape_error, form_local_entries, heartbeat_max_age_of, heartbeat_of, manifest_base, manifest_entry_path, parse_transport, pin_resolution_error, preflight_error, script_verdict_for, seal_entry_for, sealed_module, staged_uploads, timeout_s_of
 from .repeatcheck import dispatch_gate as _repeat_dispatch_gate
 from .payload_clone import payload_error, payload_fire_error
 from .placement_preclaim import channel_preclaim_refusal
@@ -268,6 +268,8 @@ def launch(args: list[str]) -> int:
         "payload_fire_error": payload_fire_error,
         "manifest_form_error": _manifest_form_error,
         "results_fire_error": results_fire_error,
+        "catalog_shape_error": catalog_shape_error,
+        "lease_config": catalog_for_repo(REPO),
         "payload_refusal_for_uploads": _payload_refusal_for_uploads,
         "channel_form_refusal": _channel_form_refusal,
         "seal_open_for_dispatch": seal_open_for_dispatch,

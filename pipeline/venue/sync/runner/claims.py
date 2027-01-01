@@ -16,7 +16,8 @@ from datetime import datetime, timedelta, timezone
 
 from .foundation import REPO, RUNS, env, epoch, now
 from .manifest_form import form_error as _manifest_form_error, inject_form_defaults
-from .manifest_shape import form_local_entries, manifest_base, manifest_entry_path, normalize_manifest, parse_transport, preflight_error, script_verdict_for, seal_entry_for
+from .manifest_shape import catalog_for_repo, catalog_shape_error, form_local_entries, manifest_base, manifest_entry_path, normalize_manifest, parse_transport, preflight_error, script_verdict_for, seal_entry_for
+from .results_form import results_error as _results_declared_error
 from .placement_preclaim import preclaim_refusal
 from .records import claim_first_save, load_run_record, mark_terminal, save_record, venue_write_off_s
 from .results_preclaim import results_preclaim_error
@@ -157,6 +158,8 @@ def spawn_daemon(job_name: str, args: list, manifest_path, venue=None) -> tuple[
         job,
         script_path=script_path,
         uploads_base=manifest_base(job, REPO),
+        catalog_error=catalog_shape_error(job, catalog_for_repo(REPO)),
+        results_error=_results_declared_error(job),
         shape_error=script_verdict_for(job),
         pin_error=pin_err,
         form_error=None if job.get("venue") == "local" else _manifest_form_error(job, job_name),

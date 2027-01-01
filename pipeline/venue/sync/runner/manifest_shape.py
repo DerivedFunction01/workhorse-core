@@ -4,6 +4,7 @@ fire form validates through the one home.
 Two verdicts, both loud-refusal strings naming the field and
 """
 
+import json
 import os
 import posixpath
 import re
@@ -448,7 +449,39 @@ def pin_resolution_error(transport, *, repo, repo_registry) -> "str | None":
     return None
 
 
-def preflight_error(job, *, script_path=None, uploads_base=None, claim_error=None, shape_error=None, pin_error=None, payload_error=None, results_error=None, form_error=None, sealed_files=()) -> "str | None":
+def catalog_for_repo(repo) -> dict:
+    """The catalog as it stands in the one file:
+    config/lease.json read directly - the formation leg
+    needs only its venue_shapes, verbatim."""
+    try:
+        parsed = json.loads((Path(repo) / "config" / "lease.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def catalog_shape_error(job, cfg) -> "str | None":
+    """The manifest's shape against the one catalog:
+    config/lease.json's venue_shapes is the single source
+    for shape ids - a manifest naming a shape outside its
+    venue kind's catalog refuses here, at formation, with
+    the catalog's real ids named. A kind with no catalog
+    in the config (the Colab space is the CLI's, dynamic)
+    is not bound by this leg."""
+    venue = job.get("venue") or "colab"
+    shapes = ((cfg or {}).get("venue_shapes") or {}).get(venue)
+    if not shapes:
+        return None
+    ids = [s.get("id") for s in shapes if isinstance(s, dict) and s.get("id")]
+    shape = job.get("shape")
+    if shape not in ids:
+        return (f"manifest shape {shape!r} is not in the {venue} catalog - "
+                f"config/lease.json venue_shapes.{venue} carries exactly: "
+                f"{', '.join(ids)} (names live in that one file)")
+    return None
+
+
+def preflight_error(job, *, script_path=None, uploads_base=None, claim_error=None, shape_error=None, pin_error=None, payload_error=None, results_error=None, form_error=None, catalog_error=None, sealed_files=()) -> "str | None":
     """The one pre-dispatch validation pass: every verdict a
     dispatch can know before any upload, lease, or launch
     work, composed in the order the fire would meet them —
@@ -456,6 +489,7 @@ def preflight_error(job, *, script_path=None, uploads_base=None, claim_error=Non
     return (
         manifest_shape_error(job)
         or transport_error(job)
+        or catalog_error
         or shape_error
         or form_error
         or presence_error(job, script_path=script_path, uploads_base=uploads_base, sealed_files=sealed_files)
