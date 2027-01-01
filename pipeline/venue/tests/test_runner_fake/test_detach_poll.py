@@ -111,17 +111,25 @@ def test_poll_loop_fails_fast_once_the_session_is_confirmed_absent(tmp_path):
     wrapper = tmp_path / "killer_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"
-        "import os, subprocess, sys\n"
+        "import json, os, subprocess, sys\n"
         "from pathlib import Path\n"
         "state = Path(os.environ['FAKE_COLAB_STATE'])\n"
         "args = sys.argv[1:]\n"
-        "if 'exec' in args and any('read-' in a for a in args):\n"
+        "if 'exec' in args and any(a.endswith('/remote/reader.py') for a in args):\n"
         "    marker = state / 'killed'\n"
         "    if not marker.exists():\n"
         "        state.mkdir(parents=True, exist_ok=True)\n"
         "        marker.write_text('1')\n"
         "        name = args[args.index('-s') + 1]\n"
         "        (state / 'sessions' / name / 'ACTIVE').unlink(missing_ok=True)\n"
+        "        binding_path = Path(os.environ['HOME']) / '.config' / 'colab-cli' / 'sessions.json'\n"
+        "        try:\n"
+        "            binding = json.loads(binding_path.read_text())\n"
+        "            if isinstance(binding, dict) and name in binding:\n"
+        "                del binding[name]\n"
+        "                binding_path.write_text(json.dumps(binding))\n"
+        "        except (OSError, ValueError):\n"
+        "            pass\n"
         "    print('killer wrapper: reader refused', file=sys.stderr)\n"
         "    sys.exit(1)\n"
         "sys.exit(subprocess.run([sys.executable, os.environ['FAKE_COLAB_REAL'], *args]).returncode)\n"
@@ -145,18 +153,24 @@ def test_poll_loop_fails_fast_once_the_session_is_confirmed_absent(tmp_path):
 
 
 def test_poll_classification_unknown_never_fails_the_run(tmp_path):
-    """E11: unknown is not death. With the sessions read answering
-    the auth prompt (the core's definitive unknown) and the
+    """E11: unknown is not death. With the session census
+    damaged — the CLI's local binding unreadable, the core's
+    definitive unknown (an unreadable census is no evidence,
+    never an absence) — and the
     """
-    env = flaky_env(tmp_path, ctl={"fail_reads": 99, "sessions_mode": "auth"})
+    env = flaky_env(tmp_path, ctl={"fail_reads": 99})
     out = _detach_smoke(env)
+    binding = Path(env["HOME"]) / ".config" / "colab-cli" / "sessions.json"
+    saved_binding = binding.read_text()
+    binding.write_text("")
     for _ in range(3):
         assert run_verb(env, "--poll", out["run_id"]).returncode == 3
     rec = read_record(runs_dir(env), out["run_id"])
     assert rec["state"] == "polling", "an unknown classification failed or orphaned the run"
     assert rec["poll_failures"] == 3
     assert rec["last_classification"]["verdict"] == "unknown"
-    set_flaky_ctl(env, {"fail_reads": 0, "sessions_mode": "normal"})
+    binding.write_text(saved_binding)
+    set_flaky_ctl(env, {"fail_reads": 0})
     rc = 3
     deadline = time.time() + 180
     while rc == 3 and time.time() < deadline:
@@ -170,7 +184,7 @@ def test_poll_failure_burst_below_the_bound_changes_nothing(tmp_path):
     """E11: transients are transients. Two refused reader execs
     (bound is three) are noted and the run completes on the next
     """
-    env = flaky_env(tmp_path, ctl={"fail_reads": 2, "sessions_mode": "normal"})
+    env = flaky_env(tmp_path, ctl={"fail_reads": 2})
     r = subprocess.run([sys.executable, str(run_bin(env)), "smoke"], capture_output=True, text=True, env=env, timeout=300)
     assert r.returncode == 0, r.stdout + r.stderr
     out = json.loads(r.stdout)
@@ -180,6 +194,33 @@ def test_poll_failure_burst_below_the_bound_changes_nothing(tmp_path):
     assert rec.get("poll_failures") == 0
 
 
+def _install_pull_smoke(env, name="smokepull"):
+    """The smoke job's heartbeat payload under a declared
+    pull results route: the fixture programme's default
+    route is the branch form, whose collection never rides
+    the download channel at all, so the chunked-transfer
+    specimen stands on a job that declares the pull
+    exception (with its reason, as the form requires).
+    Installed the stray-job way: the fixture repo's jobs
+    symlink is replaced by a real dir holding this one job.
+    """
+    root = Path(env["TEST_REPO_ROOT"])
+    jobs_dir = root / "adapters" / "colab" / "jobs"
+    if jobs_dir.is_symlink():
+        jobs_dir.unlink()
+    job_dir = jobs_dir / name
+    job_dir.mkdir(parents=True, exist_ok=True)
+    manifest = {"name": name, "script": "adapters/colab/snippets/jobs/heartbeat_job.py",
+                "args": ["--units", "3", "--unit-seconds", "1", "--seed", "smoke"],
+                "outputs": ["unit-0.bin", "unit-1.bin", "unit-2.bin", "checkpoint.json", "heartbeat.log"],
+                "shape": "cpu-highram", "checkpoint_pull_seconds": 2, "timeout": 600, "units": 3,
+                "footprint": {"workers": 1},
+                "results": {"route": "pull",
+                            "reason": "the chunked-transfer specimen (E6) rides the pull channel; the programme default is the branch route, which never downloads"}}
+    (job_dir / "job.json").write_text(json.dumps(manifest))
+    return name
+
+
 def test_pull_routes_an_oversize_output_through_the_chunked_transfer(tmp_path):
     """E6: an output above the 50 MB single-file ceiling moves
     via transfer.chunked_download — the downloads the channel
@@ -187,7 +228,10 @@ def test_pull_routes_an_oversize_output_through_the_chunked_transfer(tmp_path):
     wrapper = logging_wrapper(tmp_path)
     env = runner_env(tmp_path)
     env.update(COLAB_BIN=str(wrapper), FAKE_COLAB_REAL=str(FAKE))
-    out = _detach_smoke(env)
+    name = _install_pull_smoke(env)
+    r = subprocess.run([sys.executable, str(run_bin(env)), name, "--detach"], capture_output=True, text=True, env=env, timeout=300)
+    assert r.returncode == 0, r.stdout + r.stderr
+    out = json.loads(r.stdout)
     rec = read_record(runs_dir(env), out["run_id"])
     sandbox = Path(env["FAKE_COLAB_STATE"]) / "sessions" / rec["session"] / rec["remote_out"]
     checkpoint = sandbox / "checkpoint.json"

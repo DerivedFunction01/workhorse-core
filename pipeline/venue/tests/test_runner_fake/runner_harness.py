@@ -200,6 +200,12 @@ def _write_run_record(runs, run_id, session, state="running",
 def flaky_wrapper(tmp_path):
     """A COLAB_BIN wrapper with a test-controlled failure budget,
     steered by a JSON control file in the fake state dir:
+    fail_reads refuses that many reader execs — a reader exec
+    is the poll's bounded read of the run's session state,
+    whose argv carries the checked-in reader runner as its
+    -f file (sync/runner/remote/reader.py in production
+    form). The budget keys on that argv shape, never on a
+    name the payload happens to carry.
     """
     wrapper = tmp_path / "flaky_colab.py"
     wrapper.write_text(
@@ -210,10 +216,7 @@ def flaky_wrapper(tmp_path):
         "ctl_path = state / 'flaky.json'\n"
         "ctl = json.loads(ctl_path.read_text()) if ctl_path.exists() else {}\n"
         "args = sys.argv[1:]\n"
-        "if 'sessions' in args and ctl.get('sessions_mode') == 'auth':\n"
-        "    print('Enter the authorization code:')\n"
-        "    sys.exit(0)\n"
-        "if 'exec' in args and any('read-' in a for a in args):\n"
+        "if 'exec' in args and any(a.endswith('/remote/reader.py') for a in args):\n"
         "    left = int(ctl.get('fail_reads', 0))\n"
         "    if left > 0:\n"
         "        ctl['fail_reads'] = left - 1\n"
