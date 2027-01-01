@@ -524,14 +524,6 @@ def main(argv) -> int:
         now = datetime.now(timezone.utc)
         spoke = False
         for rec in liveness_entry.load_records(REPO):
-            target = local_target_for(rec)
-            if isinstance(target, dict) and target.get("node_var"):
-                # A node-owned target's face is the node's
-                # own (the offload form): its checker runs
-                # on the node, and this host reads the face
-                # by mirror at fire time, never by pricing
-                # the record's pulse stamp from here.
-                continue
             if check_session(rec["session"], now) == 3:
                 spoke = True
         return 3 if spoke else 0

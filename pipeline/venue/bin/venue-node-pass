@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The venue node's standing-pass daemon (the offload
 form, docs/offload-form.md): the node's own legs - the
-sampler, liveness, and transient-restore - cycled on
+sampler, liveness, transient-restore, and extend -
+cycled on
 this machine by its service manager, each leg keeping
 its cadence through the driver's due stamps, every
 cycle's exits stamped into var/venue-node-pass.jsonl so
@@ -39,6 +40,7 @@ LEGS = (
     ("sampler", ("python3", "bin/venue-state-sample", "--once"), 0),
     ("liveness", ("python3", "bin/venue-liveness", "--all"), 900),
     ("transient-restore", ("python3", "ops/mirror_transient.py", "restore"), 300),
+    ("extend", ("python3", "bin/venue-extend-guard"), 1800),
 )
 
 
