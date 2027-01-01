@@ -74,10 +74,8 @@ def main() -> int:
         except Exception as exc:
             record = {"at": datetime.now(timezone.utc).isoformat(), "error": str(exc)}
         with open(var_dir / LOG_NAME, "a") as fh:
-            fh.write(json.dumps(record) + "
-")
-        sys.stdout.write(json.dumps(record) + "
-")
+            fh.write(json.dumps(record) + chr(10))
+        sys.stdout.write(json.dumps(record) + chr(10))
         sys.stdout.flush()
         time.sleep(CYCLE_S)
 
