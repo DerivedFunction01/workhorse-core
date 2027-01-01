@@ -45,13 +45,26 @@ def upload_attempt_timeout_s(window_elapsed_s: float, base_timeout_s: float) -> 
     return max(1.0, min(float(base_timeout_s), remaining))
 
 
+# One probe attempt's share of the phase budget, the
+# run-dir attempt budget's sibling: the phase prices
+# several attempts against channel weather, so no
+# single attempt may hold the whole phase.
+PROBE_ATTEMPT_BUDGET_S = 40
+
+
+def probe_attempt_budget_s() -> float:
+    return float(env.get(
+        "VENUE_RUN_PROBE_ATTEMPT_BUDGET_S", str(PROBE_ATTEMPT_BUDGET_S)))
+
+
 def probe_attempt_timeout_s(phase_elapsed_s: float, base_timeout_s: float) -> float:
     """One probe attempt's subprocess bound: the base
-    probe timeout capped at the phase budget's remainder,
-    floored at 1 s. A single attempt always runs — the
+    probe timeout capped at the per-attempt budget and
+    at the phase budget's remainder, floored at 1 s.
+    A single attempt always runs — the
     """
     remaining = probe_phase_budget_s() - phase_elapsed_s
-    return max(1.0, min(float(base_timeout_s), remaining))
+    return max(1.0, min(float(base_timeout_s), probe_attempt_budget_s(), remaining))
 
 
 # The run-dir create's phase wall budget: a healthy

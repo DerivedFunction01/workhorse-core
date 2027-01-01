@@ -86,11 +86,11 @@ def probe_slot(session, probe, dest_name, expected_size, expected_sha, window_st
             if slot is not None:
                 # The parameterized form (venue-refresh Step 12):
                 # the checked-in probe runner, the slot rides --env.
-                pr = colab("exec", "-s", session, "--timeout", "120",
+                pr = colab("exec", "-s", session, "--timeout", str(int(attempt_timeout)),
                             "--env", f"VENUE_SLOTS={json.dumps([slot])}",
-                            "-f", str(_slot_probe_runner()), timeout=attempt_timeout)
+                            "-f", str(_slot_probe_runner()), timeout=attempt_timeout + 15)
             else:
-                pr = colab("exec", "-s", session, "--timeout", "120", "-f", str(probe), timeout=attempt_timeout)
+                pr = colab("exec", "-s", session, "--timeout", str(int(attempt_timeout)), "-f", str(probe), timeout=attempt_timeout + 15)
         except subprocess.TimeoutExpired:
             stall_error = f"upload verify timed out for {dest_name}"
             stall_detail = f"{dest_name}: verify probe timed out"
