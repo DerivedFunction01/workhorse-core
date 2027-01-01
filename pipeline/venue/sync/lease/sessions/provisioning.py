@@ -75,7 +75,66 @@ def _write_stamp(repo: Path, session: str, stamp: dict) -> None:
     foundation.staged_write(_stamp_path(repo, session), json.dumps(stamp).encode())
 
 
-def ensure_provisioning(colab, repo: Path, session: str) -> dict:
+DENYLIST_REMOTE_DIR = "/content/pipeline/platform/state"
+DENYLIST_NAMES = ("denylist.txt", "denylist.repo.txt")
+
+
+def _denylist_sources(repo: Path) -> list:
+    """The provisioned lists as they stand runner-side: the
+    env-named platform file (STARTER_DENYLIST_FILE) or the
+    repo's platform state file, plus the repo layer beside it.
+    """
+    import os
+
+    state_dir = Path(repo) / "pipeline" / "platform" / "state"
+    named = os.environ.get("STARTER_DENYLIST_FILE")
+    platform = Path(named) if named else state_dir / DENYLIST_NAMES[0]
+    return [platform, state_dir / DENYLIST_NAMES[1]]
+
+
+def ensure_denylist_plant(colab, repo: Path, session: str) -> dict:
+    """Plant the provisioned denylists at a fresh session's
+    root state, where the results-push leg reads them: a
+    generation minted without the plant refuses every bound
+    push. Once per generation (the stamp's denylist field
+    carries it), retried on the provisioning window after a
+    failure; absent sources plant nothing and the push leg
+    stays fail-closed on that session.
+    """
+    stamp = read_stamp(repo, session)
+    if stamp.get("denylist") == "planted":
+        return {"denylist": "planted"}
+    sources = [p for p in _denylist_sources(repo) if p.is_file()]
+    if not sources:
+        return {"denylist": "unprovisioned"}
+    now_ts = datetime.now(timezone.utc).timestamp()
+    attempted = foundation.epoch(stamp.get("denylist_attempted_at"))
+    if attempted is not None and now_ts - attempted < RETRY_AFTER_S:
+        return {"denylist": "pending"}
+    stamp = {**stamp, "denylist_attempted_at": datetime.now(timezone.utc).isoformat()}
+    _write_stamp(repo, session, stamp)
+    launcher = foundation.var_dir(repo) / "plant-denylist.py"
+    launcher.parent.mkdir(parents=True, exist_ok=True)
+    foundation.staged_write(launcher, (
+        "import os\n"
+        f"os.makedirs({DENYLIST_REMOTE_DIR!r}, exist_ok=True)\n"
+        "print('state dir ready')\n"
+    ).encode())
+    try:
+        r = colab("exec", "-s", session, "--timeout", "60", "-f", str(launcher), timeout=PROVISION_LAUNCH_TIMEOUT_S)
+        if r.returncode != 0:
+            return {"denylist": "launch-failed", "stage": "mkdir"}
+        for source in sources:
+            r = colab("upload", "-s", session, str(source), f"{DENYLIST_REMOTE_DIR}/{source.name}", timeout=PROVISION_UPLOAD_TIMEOUT_S)
+            if r.returncode != 0:
+                return {"denylist": "launch-failed", "stage": "upload"}
+    except Exception:  # noqa: BLE001
+        return {"denylist": "launch-failed", "stage": "upload"}
+    _write_stamp(repo, session, {**stamp, "denylist": "planted"})
+    return {"denylist": "planted"}
+
+
+def _ensure_chromium(colab, repo: Path, session: str) -> dict:
     """Launch the provisioning payload if this session needs it.
     Returns a small status dict for the acquire result:
     {"provisioning": "ok"} when a verdict already reads ok or
@@ -108,6 +167,18 @@ def ensure_provisioning(colab, repo: Path, session: str) -> dict:
     if r.returncode != 0:
         return {"provisioning": "launch-failed", "stage": "launch"}
     return {"provisioning": "launched"}
+
+
+def ensure_provisioning(colab, repo: Path, session: str) -> dict:
+    """The acquire/adopt provisioning ensure: the Chromium
+    libraries and the session-root denylist plant, each
+    stamped once per generation on the session's stamp.
+    """
+    if not _enabled(repo):
+        return {"provisioning": "disabled"}
+    out = _ensure_chromium(colab, repo, session)
+    out.update(ensure_denylist_plant(colab, repo, session))
+    return out
 
 
 def reconcile_provisioning(colab, repo: Path, session: str) -> dict:
