@@ -1,7 +1,12 @@
-"""Machine-written scheduler entries for live leases.
-Session liveness plan: every live lease carries a derived schedule in
-the scheduler server's registry — jobs/venue-liveness-
-<session>.yaml, a scripted entry running bin/venue-liveness
+"""The liveness registry's legacy entries and the records
+read the generic checker consumes. Built-in liveness is
+one generic scheduler entry running bin/venue-liveness
+--all over the live lease records; the per-session entries
+the lease core used to mint into the scheduler registry
+are legacy, and this module carries only their
+retirement: the --sync janitor deletes every standing
+entry, and a gone session's own check deletes its entry
+and state. load_records is the fleet's target-set read.
 """
 from __future__ import annotations
 
@@ -88,31 +93,6 @@ self_removal: 'the lease core deletes this entry in the same call that deletes t
 """
 
 
-def sync_for_record(repo: Path, rec: dict) -> str:
-    """Arm (or refresh) the entry for a live record. Returns a
-    status word; never raises. Arming is refused while the
-    entry's shared escalate body is absent from the scheduler
-    """
-    session = (rec or {}).get("session")
-    if not session:
-        return "no-session"
-    try:
-        path = entry_path(repo, session)
-        if path is None:
-            return "unavailable"
-        if not env_home.get("VENUE_LIVENESS_JOBS_DIR"):
-            body = path.parent.parent / "bodies" / "venue-liveness.md"
-            if not body.exists():
-                return "unavailable"
-        text = render_entry(session)
-        if path.exists() and path.read_text() == text:
-            return "present"
-        _route.staged_write(path, text.encode())
-        return "written"
-    except (OSError, _route.WriterError) as exc:
-        return f"error: {exc}"
-
-
 def write_state(path: Path, state: dict) -> None:
     """Write one checker's state file through the writer
     seam (register E5): the liveness-<session>.json file is
@@ -135,29 +115,20 @@ def remove_for_session(repo: Path, session: str) -> str:
         return f"error: {exc}"
 
 
-def live_sessions(records: list) -> set:
-    return {r.get("session") for r in records if isinstance(r, dict) and r.get("session")}
-
-
 def reconcile(repo: Path, records: list) -> dict:
-    """Bring the registry in line with the live records: arm
-    any live session missing an entry, retire any entry whose
-    session holds no record. Returns what changed."""
+    """The janitor pass: every standing per-session entry
+    is legacy under the generic liveness job, so each one
+    is retired, live session or not. Returns what changed;
+    armed is always empty - nothing mints entries."""
     jd = jobs_dir(repo)
     if jd is None:
         return {"armed": [], "removed": [], "unavailable": True}
-    live = live_sessions(records)
-    by_session = {r["session"]: r for r in records if isinstance(r, dict) and r.get("session")}
-    armed, removed = [], []
+    removed = []
     for path in sorted(jd.glob(f"{ENTRY_PREFIX}*.yaml")):
         session = path.name[len(ENTRY_PREFIX):-len(".yaml")]
-        if session not in live:
-            remove_for_session(repo, session)
-            removed.append(session)
-    for session in sorted(live):
-        if sync_for_record(repo, by_session[session]) == "written":
-            armed.append(session)
-    return {"armed": armed, "removed": removed}
+        remove_for_session(repo, session)
+        removed.append(session)
+    return {"armed": [], "removed": removed}
 
 
 def var_dir(repo: Path) -> Path:

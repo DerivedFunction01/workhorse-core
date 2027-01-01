@@ -328,13 +328,6 @@ def save_record(repo: Path, rec: dict) -> None:
         held = _valid_record(foundation.load_json(other, None))
         if held is not None and held.get("session") == session:
             other.unlink(missing_ok=True)
-    # Session liveness: a saved live record carries its derived
-    # scheduler entry (sync/liveness_entry.py). The sync never
-    # fails the save — drift is repaired by the reaper janitor.
-    try:
-        liveness_entry.sync_for_record(repo, rec)
-    except Exception:
-        pass
     # Session evidence (E2): the record's deadline projection,
     # refreshed on every save so every lifecycle write that
     # creates or moves a deadline leaves it current. Also
@@ -423,9 +416,3 @@ def delete_record(repo: Path, session: str) -> None:
     # record it projects: a released lease leaves no deadline
     # evidence behind for a session that no longer exists.
     session_evidence_path(repo, session).unlink(missing_ok=True)
-    # Session liveness: the derived scheduler entry dies with
-    # the record, in the same call.
-    try:
-        liveness_entry.remove_for_session(repo, session)
-    except Exception:
-        pass

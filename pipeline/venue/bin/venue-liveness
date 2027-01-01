@@ -3,8 +3,11 @@
 .plans/2026-11-06-venue-liveness-schedule.md).
 
     venue-liveness <session>   check one live lease
-    venue-liveness --sync      reconcile registry entries with
-                               the live records (janitor mode)
+    venue-liveness --all       check every live lease record
+                               in var/, aggregating the speech
+                               contract (exit 3 when any speaks)
+    venue-liveness --sync      retire the legacy per-session
+                               registry entries (janitor mode)
 
 The checker reads ONLY local files — the lease record, the
 CLI binding, the approval-gate state, the runner's run
@@ -142,7 +145,8 @@ DECL = {
     "name": "venue-liveness",
     "summary": "Session liveness checker: reads only local files, never dials the session.",
     "flags": {
-        "sync": {"help": "reconcile registry entries with the live records (janitor mode)"},
+        "sync": {"help": "retire the legacy per-session registry entries (janitor mode)"},
+        "all": {"help": "check every live lease record, aggregating the speech contract"},
     },
     "positionals": [{"name": "session"}],
     "verdict_codes": {"3": "something must be said (one LIVENESS line per item on stdout)"},
@@ -601,16 +605,31 @@ def main(argv) -> int:
         return 0
     session = parsed["positionals"].get("session")
     if parsed["flags"]["sync"]:
-        if session is not None:
-            print("usage: venue-liveness <session> | --sync", file=sys.stderr)
+        if session is not None or parsed["flags"]["all"]:
+            print("usage: venue-liveness <session> | --all | --sync", file=sys.stderr)
             return 2
         records = liveness_entry.load_records(REPO)
         print(json.dumps(liveness_entry.reconcile(REPO, records)))
         return 0
+    if parsed["flags"]["all"]:
+        if session is not None:
+            print("usage: venue-liveness <session> | --all | --sync", file=sys.stderr)
+            return 2
+        now = datetime.now(timezone.utc)
+        spoke = False
+        for rec in liveness_entry.load_records(REPO):
+            if check_session(rec["session"], now) == 3:
+                spoke = True
+        return 3 if spoke else 0
     if session is None:
-        print("usage: venue-liveness <session> | --sync", file=sys.stderr)
+        print("usage: venue-liveness <session> | --all | --sync", file=sys.stderr)
         return 2
-    now = datetime.now(timezone.utc)
+    return check_session(session, datetime.now(timezone.utc))
+
+
+def check_session(session, now) -> int:
+    """One session's check under the speech contract: its
+    LIVENESS lines on stdout, 3 when it speaks, else 0."""
     rec = find_record(session)
     state_path = liveness_entry.var_dir(REPO) / f"liveness-{session}.json"
     if rec is None:

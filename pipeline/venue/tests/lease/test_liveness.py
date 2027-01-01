@@ -144,6 +144,30 @@ def test_healthy_is_silent(tmp_path):
     assert fx.state()["open"] == {}
 
 
+
+def test_all_checks_every_record_and_aggregates(tmp_path):
+    """The generic job's mode: --all runs the per-session
+    check over every live record and aggregates the speech
+    contract - silent at exit 0 when none speaks, exit 3
+    with the speaking session's line when one does."""
+    fx = healthy(tmp_path)
+    r = fx.run("--all")
+    assert r.returncode == 0, r.stderr
+    assert r.stdout == ""
+    other = {
+        "session": "other-00", "caller": "secforms", "shape": "cpu-highram",
+        "host": HOST,
+        "acquired_at": fx.record()["acquired_at"],
+        "deadline": fx.record()["deadline"],
+        "last_pulse_at": fx.record()["last_pulse_at"],
+        "last_pulse_result": "ok", "jobs": [],
+    }
+    (fx.root / "var" / "lease-other-00.json").write_text(json.dumps(other))
+    r = fx.run("--all")
+    assert r.returncode == 3, r.stdout + r.stderr
+    lines = [line for line in r.stdout.splitlines() if line.startswith("LIVENESS")]
+    assert len(lines) == 1 and "other-00" in lines[0], r.stdout
+
 def test_gone_session_self_disarms(tmp_path):
     fx = healthy(tmp_path)
     entry = fx.jobs / f"venue-liveness-{SESSION}.yaml"
@@ -652,49 +676,11 @@ def test_render_entry_shape():
     assert "migrated" not in text
     assert "${REPO}/../venue/bin/venue-liveness" in text
     assert SESSION in text
-
-
-def test_lease_lifecycle_arms_and_disarms(tmp_path):
-    """Step 2's verify: acquire writes the session's entry via
-    the record writers, release removes it — no seam calls in
-    """
-    env, jobs = lease_cli_env(tmp_path)
-    out = run_lease_cli(env, "acquire", "--shape", "cpu")
-    session = out["record"]["session"]
-    entry = jobs / f"venue-liveness-{session}.yaml"
-    assert entry.exists(), "acquire must arm the liveness entry"
-    assert f"venue-liveness-{session}" in entry.read_text()
-    run_lease_cli(env, "release")
-    assert not entry.exists(), "release must retire the liveness entry"
-
-    text = le.render_entry(SESSION)
-    assert f"id: venue-liveness-{SESSION}" in text
-    assert "every: 15m" in text
-    assert "escalate_body: bodies/venue-liveness.md" in text
-    assert SESSION in text
-
-
-def test_arming_waits_for_the_escalate_body(tmp_path, monkeypatch):
-    """Default-resolution arming refuses while the entry's
-    shared escalate body is absent from the pipeline's
-    """
-    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
-    monkeypatch.delenv("VENUE_LIVENESS_JOBS_DIR", raising=False)
-    venue_root = tmp_path / "pipeline" / "venue"
-    venue_root.mkdir(parents=True)
-    monkeypatch.setattr(le, "_MODULE_REPO", venue_root)
-    jobs = tmp_path / "pipeline" / "scheduling" / "jobs"
-    jobs.mkdir(parents=True)
-    rec = {"session": "body-guard-00"}
-    assert le.sync_for_record(venue_root, rec) == "unavailable"
-    body = tmp_path / "pipeline" / "scheduling" / "bodies" / "venue-liveness.md"
-    body.parent.mkdir(parents=True)
-    body.write_text("# body\n")
-    assert le.sync_for_record(venue_root, rec) == "written"
-    assert (jobs / "venue-liveness-body-guard-00.yaml").exists()
-
-
-def test_sync_and_reconcile(tmp_path):
+def test_reconcile_retires_every_entry(tmp_path):
+    """The janitor contract under the generic liveness job:
+    every standing per-session entry is legacy, so reconcile
+    retires the live session's and the orphan's alike and
+    arms nothing."""
     jobs = tmp_path / "jobs"
     jobs.mkdir()
     repo = tmp_path / "runner"
@@ -702,20 +688,18 @@ def test_sync_and_reconcile(tmp_path):
     os.environ["VENUE_LIVENESS_JOBS_DIR"] = str(jobs)
     try:
         rec = {"session": SESSION, "caller": "secforms"}
-        assert le.sync_for_record(repo, rec) == "written"
-        assert le.sync_for_record(repo, rec) == "present", "refresh must not churn identical content"
+        live_entry = jobs / f"venue-liveness-{SESSION}.yaml"
+        live_entry.write_text(le.render_entry(SESSION))
         orphan = jobs / "venue-liveness-ghost-00.yaml"
         orphan.write_text(le.render_entry("ghost-00"))
         out = le.reconcile(repo, [rec])
-        assert out["removed"] == ["ghost-00"] and not orphan.exists()
-        assert le.remove_for_session(repo, SESSION) == "removed"
-        assert not (jobs / f"venue-liveness-{SESSION}.yaml").exists()
+        assert out["armed"] == []
+        assert sorted(out["removed"]) == sorted([SESSION, "ghost-00"])
+        assert not live_entry.exists() and not orphan.exists()
         out = le.reconcile(repo, [rec])
-        assert out["armed"] == [SESSION], "reconcile re-arms a live session whose entry was deleted"
+        assert out["removed"] == [], "a second pass finds nothing to retire"
     finally:
         del os.environ["VENUE_LIVENESS_JOBS_DIR"]
-
-
 def test_busy_pulse_is_a_live_verdict(tmp_path):
     """kernel_pulse reads a local timeout as busy because the
     kernel is already executing — the activity the pulse

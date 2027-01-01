@@ -383,13 +383,13 @@ def rebind(repo: Path, lease_rec: dict, *, trigger: str, seams: dict | None = No
     legs: dict = {}
     failed_leg = None
 
-    # (1) Liveness sampling bound to the new identity.
-    sync_result = liveness_entry.sync_for_record(repo, lease_rec)
+    # (1) Liveness sampling bound to the new identity: the
+    # generic liveness job maintains the state file; this
+    # leg only reads its standing.
     liveness_file = foundation.var_dir(repo) / f"liveness-{session}.json"
     liveness = foundation.load_json(liveness_file, None)
     legs["liveness"] = {
         "bound": True,
-        "sync": sync_result,
         "file": liveness_file.name,
         "standing": "present" if isinstance(liveness, dict) else "absent",
         "open_findings": sorted((liveness or {}).get("open") or {}),
