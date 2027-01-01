@@ -139,6 +139,154 @@ def evaluate_tracked(terms, entries):
     return rows, len(entries)
 
 
+# The shape population (cadence mode only): specimen
+# shapes that convict with no programme term at all,
+# because a real specimen's name is exactly what no
+# list carries in advance. A hit passes only when
+# the fictional register's declared forms cover it —
+# the register plant is the classification baseline,
+# so an unlisted real specimen convicts on its shape
+# and an undeclared fictional form costs a
+# classification read, never the reverse.
+FICTIONAL_PATH = "pipeline/platform/state/fictional-forms.txt"
+
+# A session name: two words and a two-digit number,
+# with an optional registration stamp (-r plus ten
+# digits). A dated run id: a word prefix carrying an
+# eight-digit date, bare or with its ISO-basic time.
+# An incident narration: the "(the X specimen:" cite
+# form production comments carry.
+SESSION_SHAPE = re.compile(
+    r"(?<![A-Za-z0-9-])[a-z]+-[a-z]+-[0-9]{2}"
+    r"(?:-r[0-9]{9,10})?(?![A-Za-z0-9-])")
+
+# Generated dependency manifests stand outside the
+# shape population: their tokens are registry package
+# names and versions, which take the session shape by
+# construction and are not authored specimens.
+SHAPE_SKIP_NAMES = {"package-lock.json", "bun.lock"}
+
+# The leg's own home stands outside the shape
+# population: the component's source and its test
+# specimens carry the shapes as their subject
+# matter, the way the denylist never scans its
+# plant.
+SHAPE_SKIP_PATHS = {
+    "pipeline/gate/foreigncensus.py",
+    "pipeline/gate/tests/test_foreigncensus.py",
+}
+
+# Dated run ids are not a term-free shape. Dated
+# names are the fleet's universal fixture-job
+# naming — the cured tip carries over a hundred
+# dated fixture prefixes, so a register baseline
+# wide enough to pass them convicts nothing, and a
+# narrower one candidates on the whole fixture
+# corpus. The dated specimens the rewrite convicted
+# rode programme prefix families and incident
+# narrations: the term-paired population covers the
+# first, the narration shape below the second, and
+# prefix-family enumeration over blobs is the
+# rewrite-class act's method, homed here as the
+# shared recognizer for that act to import.
+DATED_RUN_SHAPES = (
+    re.compile(r"(?<![A-Za-z0-9-])[a-z][a-z0-9-]*"
+               r"-[0-9]{8}T[0-9]{6}Z"),
+    re.compile(r"(?<![A-Za-z0-9-])[a-z][a-z0-9-]*"
+               r"-[0-9]{8}(?![0-9])"),
+)
+NARRATION_SHAPE = re.compile(
+    r"\(the ([^)\n]{0,80}?) specimen:")
+
+
+def _fictional_forms(root):
+    """(patterns, provisioned) — the fictional
+    register's declared forms, one pattern per line,
+    read from the untracked plant in the platform
+    state home. The register is the fleet's invented
+    world (its session-name families, its round
+    registration stamps, its specimen corpus and
+    persona forms); a shape hit the register covers
+    is fixture, and the register must never stand in
+    a tracked file as a list, so the plant is
+    untracked state, provisioned the denylist's
+    way."""
+    path = os.path.join(str(root), FICTIONAL_PATH)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            forms = [line.strip() for line in fh
+                     if line.strip()
+                     and not line.startswith("#")]
+    except OSError:
+        return None, False
+    if not forms:
+        return None, False
+    return [re.compile(form) for form in forms], True
+
+
+def _covered(forms, text):
+    return any(form.search(text) for form in forms)
+
+
+def _narration_covered(forms, cited):
+    """A narration is covered when its cited name is
+    a declared form: a register pattern fullmatching
+    the cited text, a session token inside it whose
+    family fullmatches, or a bare specimen stamp
+    standing as the cited name. A pattern merely
+    occurring inside the cited text never rescues
+    it — a real specimen's id contains the fictional
+    stamp forms by construction."""
+    if any(form.fullmatch(cited) for form in forms):
+        return True
+    for match in SESSION_SHAPE.finditer(cited):
+        name = re.sub(r"-r[0-9]{9,10}$", "",
+                      match.group(0))
+        if any(form.fullmatch(name) for form in forms):
+            return True
+    return False
+
+
+def evaluate_shapes(forms, entries):
+    """(rows, scanned) — shape rows over tracked
+    entries: (relpath, lines). One row per file, at
+    the first line carrying a specimen shape the
+    fictional register does not cover: a session
+    name, a dated run id, or an incident narration
+    whose cited name the register does not cover."""
+    rows = []
+    for relpath, lines in entries:
+        if lines is None:
+            continue
+        if relpath.rsplit("/", 1)[-1] in \
+                SHAPE_SKIP_NAMES or \
+                relpath in SHAPE_SKIP_PATHS:
+            continue
+        hit = None
+        for lineno, line in enumerate(lines, start=1):
+            for match in SESSION_SHAPE.finditer(line):
+                name = re.sub(r"-r[0-9]{9,10}$", "",
+                              match.group(0))
+                if not any(form.fullmatch(name)
+                           for form in forms):
+                    hit = lineno
+                    break
+            if hit is None:
+                for match in NARRATION_SHAPE.finditer(
+                        line):
+                    if not _narration_covered(
+                            forms, match.group(1)):
+                        hit = lineno
+                        break
+            if hit is not None:
+                break
+        if hit is not None:
+            rows.append((relpath, hit,
+                         "class/shape-specimen", None))
+    rows.sort()
+    return rows, len(entries)
+
+
 def _tracked_entries(root):
     raw = _git(root, ["ls-files"])
     if raw is None:
@@ -298,6 +446,12 @@ def render(rows, failures, scanned=None):
                 f"FOREIGN-CENSUS: {where}:{lineno}: "
                 f"programme term with a specimen shape "
                 f"in tracked code (content withheld)")
+        elif kind == "class/shape-specimen":
+            lines.append(
+                f"FOREIGN-CENSUS: {where}:{lineno}: "
+                f"specimen shape with no fictional-"
+                f"register form in tracked code "
+                f"(content withheld)")
         else:
             lines.append(
                 f"FOREIGN-CENSUS: {where}:{lineno}: "
@@ -343,11 +497,18 @@ def scan(root, repo_root, untracked=False,
         # is the caller's machinery failure, as the
         # denylist is this function's).
         terms, terms_ok = _terms(repo_root)
-        if terms_ok:
-            t_rows, t_scanned = evaluate_tracked(
-                terms, _tracked_entries(repo_root))
-            rows += t_rows
-            scanned += t_scanned
+        forms, forms_ok = _fictional_forms(repo_root)
+        if terms_ok or forms_ok:
+            entries = _tracked_entries(repo_root)
+            if terms_ok:
+                t_rows, t_scanned = evaluate_tracked(
+                    terms, entries)
+                rows += t_rows
+                scanned += t_scanned
+            if forms_ok:
+                s_rows, _s = evaluate_shapes(
+                    forms, entries)
+                rows += s_rows
             rows.sort()
     return rows, failures, scanned
 

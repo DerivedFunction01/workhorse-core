@@ -128,5 +128,100 @@ class TrackedSpecimenTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
 
 
+FORMS = [r"harbor-fable-[0-9]{2}(-r[0-9]+)?",
+         r"r10000000[0-9]",
+         r"earlier live"]
+
+
+class ShapeSpecimenTests(unittest.TestCase):
+    def _forms(self):
+        import re
+        return [re.compile(f) for f in FORMS]
+
+    def test_unlisted_session_name_flags(self):
+        entries = [("src/probe.py",
+                    ["TARGET = 'granite-heron-84'"])]
+        rows, _s = foreigncensus.evaluate_shapes(
+            self._forms(), entries)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][2],
+                         "class/shape-specimen")
+
+    def test_realistic_stamp_flags(self):
+        entries = [("src/probe.py",
+                    ["S = 'granite-heron-84"
+                     "-r1794547171'"])]
+        rows, _s = foreigncensus.evaluate_shapes(
+            self._forms(), entries)
+        self.assertEqual(len(rows), 1)
+
+    def test_registered_session_name_passes(self):
+        entries = [("src/probe.py",
+                    ["S = 'harbor-fable-12"
+                     "-r1794547171'",
+                     "T = 'harbor-fable-12'"])]
+        rows, _s = foreigncensus.evaluate_shapes(
+            self._forms(), entries)
+        self.assertEqual(rows, [])
+
+    def test_round_stamp_passes(self):
+        entries = [("src/probe.py",
+                    ["S = 'other-name-99-r100000001'"])]
+        rows, _s = foreigncensus.evaluate_shapes(
+            self._forms(), entries)
+        self.assertEqual(len(rows), 1)
+        entries = [("src/probe.py",
+                    ["S = 'harbor-fable-12-r100000001'"])]
+        rows, _s = foreigncensus.evaluate_shapes(
+            self._forms(), entries)
+        self.assertEqual(rows, [])
+
+    def test_dated_run_id_alone_passes(self):
+        # Dated names are the universal fixture-job
+        # form; no term-free dated shape stands.
+        entries = [("src/probe.py",
+                    ["JOB = 'specimen-runs"
+                     "-20261209T123948Z'"])]
+        rows, _s = foreigncensus.evaluate_shapes(
+            self._forms(), entries)
+        self.assertEqual(rows, [])
+
+    def test_narration_dated_id_flags(self):
+        entries = [("src/probe.py",
+                    ["# (the gate-specimens"
+                     "-20261209T123948Z specimen: "
+                     "the machinery's own run)"])]
+        rows, _s = foreigncensus.evaluate_shapes(
+            self._forms(), entries)
+        self.assertEqual(len(rows), 1)
+
+    def test_narration_bare_stamp_passes(self):
+        import re
+        forms = [re.compile(f) for f in
+                 FORMS + [r"T[0-9]{6}Z"]]
+        entries = [("src/probe.py",
+                    ["# (the T210955Z specimen: "
+                     "the register's stamp form)"])]
+        rows, _s = foreigncensus.evaluate_shapes(
+            forms, entries)
+        self.assertEqual(rows, [])
+
+    def test_narration_unlisted_flags(self):
+        entries = [("src/probe.py",
+                    ["# (the granite-heron-84 "
+                     "specimen: it wedged)"])]
+        rows, _s = foreigncensus.evaluate_shapes(
+            self._forms(), entries)
+        self.assertEqual(len(rows), 1)
+
+    def test_narration_registered_passes(self):
+        entries = [("src/probe.py",
+                    ["# (the earlier live specimen: "
+                     "kept as the fixture form)"])]
+        rows, _s = foreigncensus.evaluate_shapes(
+            self._forms(), entries)
+        self.assertEqual(rows, [])
+
+
 if __name__ == "__main__":
     unittest.main()

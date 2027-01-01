@@ -24,6 +24,8 @@ STATE_FILE = os.path.join(STATE_DIR, "last.json")
 
 def _key(row):
     where, _lineno, kind, _declared = row
+    if kind == "class/shape-specimen":
+        return "shape|" + where
     if kind == "class/tracked-specimen":
         return "specimen|" + where
     if kind == "denylist/message-literal":
@@ -72,6 +74,14 @@ def main():
               "on the principal tree; the tracked-code "
               "specimen population cannot run")
         return 1
+    _forms, forms_ok = foreigncensus._fictional_forms(
+        REPO_ROOT)
+    if not forms_ok:
+        print("FOREIGN-CENSUS: ERROR - required "
+              "fictional-forms plant not provisioned "
+              "on the principal tree; the shape "
+              "population cannot run")
+        return 1
     rows, failures, _scanned = foreigncensus.scan(
         REPO_ROOT, REPO_ROOT,
         untracked=True, all_refs=True, tracked=True)
@@ -89,7 +99,12 @@ def main():
         return 0
     for key in sorted(fresh):
         where, lineno, kind, _d = specimens[key]
-        if kind == "class/tracked-specimen":
+        if kind == "class/shape-specimen":
+            print(f"FOREIGN-CENSUS: {where}: specimen "
+                  f"shape with no fictional-register "
+                  f"form in tracked code (content "
+                  f"withheld)")
+        elif kind == "class/tracked-specimen":
             print(f"FOREIGN-CENSUS: {where}: programme "
                   f"term with a specimen shape in "
                   f"tracked code (content withheld)")
