@@ -17,17 +17,17 @@ from sync.runner import node_state, routecheck  # noqa: E402
 from sync.runner.venue_sample import SampleStore  # noqa: E402
 import sync.lease.core.foundation as foundation  # noqa: E402
 
-CFG = {"venue_targets": {"local": {"dlihp-venue": {"node_var": "/node/var"}}}}
+CFG = {"venue_targets": {"local": {"other-family-00": {"node_var": "/node/var"}}}}
 
 
 def _sample(minutes_ago: float) -> dict:
     at = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
-    return {"at": at.isoformat(), "venue": "dlihp-venue",
+    return {"at": at.isoformat(), "venue": "other-family-00",
             "cores": 16, "errors": [], "jobs": []}
 
 
 def _face(open_episodes: dict) -> str:
-    return json.dumps({"session": "dlihp-venue", "open": open_episodes,
+    return json.dumps({"session": "other-family-00", "open": open_episodes,
                        "updated_at": datetime.now(timezone.utc).isoformat()})
 
 
@@ -47,39 +47,39 @@ def test_mirror_appends_only_newer_samples(tmp_path, monkeypatch):
     store = SampleStore(root=tmp_path)
     store.append(_sample(30))
     _stub_fetch(monkeypatch, samples=[_sample(20), _sample(2)], face=None)
-    stamp = node_state.refresh_from_node(tmp_path, "dlihp-venue")
+    stamp = node_state.refresh_from_node(tmp_path, "other-family-00")
     assert stamp is not None
-    assert len(store.history("dlihp-venue")) == 3
+    assert len(store.history("other-family-00")) == 3
 
 
 def test_mirror_replaces_the_liveness_face(tmp_path, monkeypatch):
-    (tmp_path / "liveness-dlihp-venue.json").write_text(_face(
+    (tmp_path / "liveness-other-family-00.json").write_text(_face(
         {"pulse-stale": {"since": "2027-01-01T15:50:01+00:00", "detail": "frozen"}}))
     node_face = _face({"idle-capacity": {"since": "2027-01-01T17:00:00+00:00",
                                          "detail": "no live job trees"}})
     _stub_fetch(monkeypatch, samples=[], face=node_face)
-    node_state.refresh_from_node(tmp_path, "dlihp-venue")
-    mirrored = json.loads((tmp_path / "liveness-dlihp-venue.json").read_text())
+    node_state.refresh_from_node(tmp_path, "other-family-00")
+    mirrored = json.loads((tmp_path / "liveness-other-family-00.json").read_text())
     assert set(mirrored["open"]) == {"idle-capacity"}, "the node's face replaces the frozen one"
 
 
 def test_mirror_noop_without_declaration(tmp_path, monkeypatch):
     monkeypatch.setattr(foundation, "load_config",
-                        lambda repo: {"venue_targets": {"local": {"dlihp-venue": {}}}})
-    assert node_state.refresh_from_node(tmp_path, "dlihp-venue") is None
+                        lambda repo: {"venue_targets": {"local": {"other-family-00": {}}}})
+    assert node_state.refresh_from_node(tmp_path, "other-family-00") is None
 
 
 def _verdict(tmp_path):
-    (tmp_path / "lease-dlihp-venue.json").write_text(
-        json.dumps({"venue": "local", "session": "dlihp-venue"}))
-    return routecheck.session_verdict("dlihp-venue", var_dir=tmp_path,
+    (tmp_path / "lease-other-family-00.json").write_text(
+        json.dumps({"venue": "local", "session": "other-family-00"}))
+    return routecheck.session_verdict("other-family-00", var_dir=tmp_path,
                                       runs_dir=tmp_path, fresh=False)
 
 
 def test_verdict_ok_on_the_nodes_idle_face(tmp_path, monkeypatch):
     _stub_fetch(monkeypatch, samples=[], face=_face(
         {"idle-capacity": {"since": "2027-01-01T17:00:00+00:00", "detail": "capacity available"}}))
-    node_state.refresh_from_node(tmp_path, "dlihp-venue")
+    node_state.refresh_from_node(tmp_path, "other-family-00")
     verdict, why = _verdict(tmp_path)
     assert verdict == "OK", why
 
@@ -87,6 +87,29 @@ def test_verdict_ok_on_the_nodes_idle_face(tmp_path, monkeypatch):
 def test_verdict_stale_on_the_nodes_own_blocking_face(tmp_path, monkeypatch):
     _stub_fetch(monkeypatch, samples=[], face=_face(
         {"pulse-stale": {"since": "2027-01-01T15:50:01+00:00", "detail": "the node's own finding"}}))
-    node_state.refresh_from_node(tmp_path, "dlihp-venue")
+    node_state.refresh_from_node(tmp_path, "other-family-00")
     verdict, why = _verdict(tmp_path)
     assert verdict == "STALE", why
+
+
+def test_mirror_writes_ride_the_platform_writer(tmp_path, monkeypatch):
+    """The mirror's writes never touch the lease binding:
+    with the binding's write raising, the face still lands
+    through the platform writer."""
+    writes = {}
+
+    class _Writer:
+        @staticmethod
+        def staged_write(path, data, mode=None):
+            writes[str(path)] = data
+
+    def _raise(*a, **k):
+        raise RuntimeError("the performed binding is not stood in here")
+
+    monkeypatch.setattr(foundation, "staged_write", _raise)
+    monkeypatch.setattr(foundation, "WRITER", _Writer)
+    _stub_fetch(monkeypatch, samples=[], face=_face(
+        {"idle-capacity": {"since": "2027-01-01T17:00:00+00:00", "detail": "capacity available"}}))
+    node_state.refresh_from_node(tmp_path, "other-family-00")
+    dest = str(tmp_path / "liveness-other-family-00.json")
+    assert dest in writes, "the mirrored face landed through the platform writer"

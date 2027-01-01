@@ -47,6 +47,19 @@ def _node_samples(var_dir: Path, name: str, target: dict, run) -> list:
     return out
 
 
+def _writer():
+    """The mirror's write: a reader-side cache of evidence
+    the node authored, written through the platform
+    writer directly - never through the lease binding,
+    whose performed-by form needs a server this read
+    does not stand in."""
+    from ..lease.core import foundation
+
+    if foundation.WRITER is not None:
+        return foundation.WRITER.staged_write
+    return foundation.staged_write
+
+
 def _mirror_liveness(var_dir: Path, name: str, target: dict, run) -> bool:
     text = _fetch_text(var_dir, target, f"{target['node_var']}/liveness-{name}.json", run)
     if not text:
@@ -55,13 +68,11 @@ def _mirror_liveness(var_dir: Path, name: str, target: dict, run) -> bool:
         json.loads(text)
     except ValueError:
         return False
-    from ..lease.core import foundation
-
     dest = Path(var_dir) / f"liveness-{name}.json"
     current = dest.read_bytes() if dest.exists() else None
     if current == text.encode():
         return False
-    foundation.staged_write(dest, text.encode())
+    _writer()(str(dest), text.encode())
     return True
 
 
@@ -83,7 +94,7 @@ def refresh_from_node(var_dir, name: str, *, run=None) -> str | None:
     samples = _node_samples(Path(var_dir), name, target, run)
     if not samples:
         return None
-    store = SampleStore(root=Path(var_dir))
+    store = SampleStore(root=Path(var_dir), writer=_writer())
     history = store.history(name)
     last_at = history[-1].get("at") if history else None
     mirrored = None
