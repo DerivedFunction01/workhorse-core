@@ -449,6 +449,9 @@ def compute_findings(now, rec, state) -> dict:
     elif venue == "local":
         if not local_target_present(rec):
             findings["binding-missing"] = "no local target configured for the record"
+        drift = _load(liveness_entry.var_dir(REPO) / f"catalog-drift-{session}.json", {})
+        if isinstance(drift, dict) and drift.get("detail"):
+            findings["catalog-drift"] = str(drift["detail"])
     deadline = _dt(rec.get("deadline"))
     if deadline is None:
         findings["deadline-missing"] = "record carries no deadline"

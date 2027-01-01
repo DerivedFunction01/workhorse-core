@@ -42,6 +42,7 @@ LEGS = (
     ("liveness", ("python3", "bin/venue-liveness", "--all"), 900),
     ("transient-restore", ("python3", "ops/mirror_transient.py", "restore"), 300),
     ("extend", ("python3", "bin/venue-extend-guard"), 1800),
+    ("catalog", ("python3", "bin/venue-catalog-check"), 300),
 )
 
 
