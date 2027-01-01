@@ -369,7 +369,7 @@ def orphan_sweep() -> tuple[list[dict], bool]:
             if eff_session not in confirmed_absent:
                 since = lease.foundation.absent_since(REPO, eff_session)
                 now_dt = datetime.now(timezone.utc)
-                if since is None or (now_dt - since).total_seconds() < lease.foundation.ABSENT_CONFIRM_S:
+                if since is None or (now_dt - since).total_seconds() < lease.foundation.absent_confirm_s():
                     lease.foundation.stamp_absent(REPO, eff_session, since or now_dt, now_dt)
                     continue
                 confirmed_absent.add(eff_session)

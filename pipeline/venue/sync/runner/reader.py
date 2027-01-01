@@ -23,6 +23,11 @@ _env_spec.loader.exec_module(env)
 # session. The classification itself uses the reap pass's reduced
 # read budget (2 attempts x 45 s), so one classification costs a
 POLL_FAILURE_BOUND = 3
+
+
+def poll_failure_bound() -> int:
+    return int(env.get(
+        "VENUE_RUN_POLL_FAILURE_BOUND", str(POLL_FAILURE_BOUND)))
 # A launched job's footprint (its launcher log, opened by the
 # stamp wrapper at spawn) exists from the launch instant; total
 # absence of footprint this long after the launch exec is a
@@ -122,10 +127,10 @@ def register_poll_failure(rec: dict, session: str, error: str, collector: "str |
     # collector_at but never last_evidence_at.
     stamp_collector(rec, collector)
     save_collector_evidence(rec, collector)
-    if rec["poll_failures"] < POLL_FAILURE_BOUND:
+    if rec["poll_failures"] < poll_failure_bound():
         return "continue"
     diag: dict = {}
-    verdict = lease.session_state(colab, session, diag, attempts=lease._REAP_READ_ATTEMPTS, timeout=lease._REAP_READ_TIMEOUT_S)
+    verdict = lease.session_state(colab, session, diag, attempts=lease.reap_read_attempts(), timeout=lease.reap_read_timeout_s())
     rec["last_classification"] = {"verdict": verdict, "at": now(), **diag}
     if verdict == "absent":
         mark_terminal(
@@ -150,14 +155,14 @@ def register_poll_failure(rec: dict, session: str, error: str, collector: "str |
             rec["poll_unresolved_classifications"] = 0
             rec["poll_unresolved_anchor"] = evidence
         rec["poll_unresolved_classifications"] = int(rec.get("poll_unresolved_classifications") or 0) + 1
-        if rec["poll_unresolved_classifications"] >= POLL_FAILURE_BOUND:
+        if rec["poll_unresolved_classifications"] >= poll_failure_bound():
             mark_terminal(
                 rec,
                 "failed",
                 error=(
                     f"no readable checkpoint across {rec['poll_failures']} consecutive polls, with the session "
                     f"classification unresolved across {rec['poll_unresolved_classifications']} consecutive "
-                    f"classifications (bound {POLL_FAILURE_BOUND}): the collection never read the run's outcome — "
+                    f"classifications (bound {poll_failure_bound()}): the collection never read the run's outcome — "
                     f"a collection failure, not a payload verdict; relaunch with --resume {rec['run_id']} to "
                     f"continue from its remote run-id"
                 ),

@@ -34,8 +34,8 @@ def _absence_proven(pin: str) -> tuple[bool, str]:
     if lease.session_state(colab, target) != "absent":
         return False, ""
     since = lease.foundation.absent_since(REPO, target)
-    if since is not None and (datetime.now(timezone.utc) - since).total_seconds() >= lease.foundation.ABSENT_CONFIRM_S:
-        return True, f"session {target} read absent with the absence first stamped at {since.isoformat()}, past the {lease.foundation.ABSENT_CONFIRM_S}s confirmation window"
+    if since is not None and (datetime.now(timezone.utc) - since).total_seconds() >= lease.foundation.absent_confirm_s():
+        return True, f"session {target} read absent with the absence first stamped at {since.isoformat()}, past the {lease.foundation.absent_confirm_s()}s confirmation window"
     return False, ""
 
 

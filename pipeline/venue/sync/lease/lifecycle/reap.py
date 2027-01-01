@@ -124,7 +124,7 @@ def _reap_lifecycle(colab, repo: Path, cfg: dict, rec: dict, grant: dict | None,
         # single absent read is as often the session list's
         # flicker as the runtime's death (adopted
         since = foundation.absent_since(repo, rec["session"])
-        if since is None or (now_dt - since).total_seconds() < foundation.ABSENT_CONFIRM_S:
+        if since is None or (now_dt - since).total_seconds() < foundation.absent_confirm_s():
             foundation.stamp_absent(repo, rec["session"], since or now_dt, now_dt)
             return {"action": "kept-absent-unconfirmed", "session": rec["session"], "absent_since": (since or now_dt).isoformat()}, False
         foundation.clear_absent_stamp(repo, rec["session"])
@@ -238,7 +238,7 @@ def _reap_record(colab, repo: Path, cfg: dict, rec: dict, grant: dict | None, no
     pass composes the same legs in phases under the cycle
     """
     diag: dict = {}
-    state = sessions.session_state(colab, rec["session"], diag, attempts=sessions._REAP_READ_ATTEMPTS, timeout=sessions._REAP_READ_TIMEOUT_S)
+    state = sessions.session_state(colab, rec["session"], diag, attempts=sessions.reap_read_attempts(), timeout=sessions.reap_read_timeout_s())
     scoped = gate is not None and rec.get("host") in gate.pending_hosts
     out, kept = _reap_lifecycle(colab, repo, cfg, rec, grant, now_dt, state, diag, scoped=scoped)
     if kept:
@@ -306,7 +306,7 @@ def _reap_pass(colab, repo: Path, now_dt: datetime | None = None, gate: GateScop
     recs = records.all_records(repo)
     budget = _CycleBudget(_budget_s())
     diag: dict = {}
-    snapshot = sessions.list_snapshot(colab, diag, attempts=sessions._REAP_READ_ATTEMPTS, timeout=sessions._REAP_READ_TIMEOUT_S)
+    snapshot = sessions.list_snapshot(colab, diag, attempts=sessions.reap_read_attempts(), timeout=sessions.reap_read_timeout_s())
     live = sessions.live_sessions(colab, repo, text=snapshot) if snapshot is not None else None
     # Unattributed detection runs even with no records at all —
     # that is precisely the world where a stray matters.

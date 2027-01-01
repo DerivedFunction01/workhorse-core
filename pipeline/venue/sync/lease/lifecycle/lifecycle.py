@@ -111,7 +111,7 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
                 # stamp: an unconfirmed absence clears nothing —
                 # the candidate is skipped with its record
                 since = foundation.absent_since(repo, session)
-                if since is None or (now_dt - since).total_seconds() < foundation.ABSENT_CONFIRM_S:
+                if since is None or (now_dt - since).total_seconds() < foundation.absent_confirm_s():
                     foundation.stamp_absent(repo, session, since or now_dt, now_dt)
                     if pin_target is not None and session == pin_target:
                         # A pin asked for this record by name: the

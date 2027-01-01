@@ -22,6 +22,28 @@ from pathlib import Path
 CHUNK = 32 * 1024 * 1024
 PART_ATTEMPTS = 3
 PART_BACKOFF_S = 5
+_env_spec = _ilu.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
+env = _ilu.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
+_env_spec.loader.exec_module(env)
+
+
+def part_attempts() -> int:
+    return int(env.get("VENUE_RUN_PART_ATTEMPTS", str(PART_ATTEMPTS)))
+
+
+def part_backoff_s() -> float:
+    return float(env.get("VENUE_RUN_PART_BACKOFF_S", str(PART_BACKOFF_S)))
+
+
+def transfer_budget_s() -> float:
+    return float(env.get("VENUE_TRANSFER_UPLOAD_BUDGET_S", str(UPLOAD_BUDGET_S)))
+
+
+def health_window_minutes() -> int:
+    return int(env.get(
+        "VENUE_RUN_HEALTH_WINDOW_MINUTES", str(HEALTH_WINDOW_MINUTES)))
 # The chunked upload's wall budget: one deadline spanning
 # every attempt of every phase and the whole-transfer
 # retry. The per-call subprocess bounds (3600 s on a part
@@ -66,7 +88,7 @@ def _session_stall_detail(session: str) -> dict:
         lines = (REPO / "var" / "launch-health.jsonl").read_text().splitlines()
     except OSError:
         return {"degraded": False, "fails_since_ok": 0}
-    cutoff = datetime.now(timezone.utc) - timedelta(minutes=HEALTH_WINDOW_MINUTES)
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=health_window_minutes())
     last_ok = None
     last_fail = None
     fails_since_ok = 0
@@ -162,16 +184,17 @@ def _attempt(fn, deadline: float | None = None, wedge_probe=None) -> tuple:
     attempt. Returns (process, attempts_used); process is None when
     """
     proc = None
-    for i in range(1, PART_ATTEMPTS + 1):
+    for i in range(1, part_attempts() + 1):
         if i > 1:
             if deadline is not None:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     return proc, i - 1
-                if PART_BACKOFF_S:
-                    time.sleep(min(PART_BACKOFF_S * (i - 1), remaining))
-            elif PART_BACKOFF_S:
-                time.sleep(PART_BACKOFF_S * (i - 1))
+                backoff = part_backoff_s()
+                if backoff:
+                    time.sleep(min(backoff * (i - 1), remaining))
+            elif part_backoff_s():
+                time.sleep(part_backoff_s() * (i - 1))
         timed_out = False
         try:
             proc = fn()
@@ -180,7 +203,7 @@ def _attempt(fn, deadline: float | None = None, wedge_probe=None) -> tuple:
             timed_out = True
         if proc is not None and proc.returncode == 0:
             return proc, i
-        if timed_out and wedge_probe is not None and i < PART_ATTEMPTS:
+        if timed_out and wedge_probe is not None and i < part_attempts():
             if not wedge_probe():
                 raise _ChannelDead()
     return proc, PART_ATTEMPTS
@@ -275,7 +298,7 @@ def chunked_upload(session: str, local: Path, remote_name: str, progress=None, s
     Parts already on the VM with a matching SHA-256 are skipped
     (resume); each remaining part is retried up to PART_ATTEMPTS times.
     """
-    budget = UPLOAD_BUDGET_S if budget_s is None else budget_s
+    budget = transfer_budget_s() if budget_s is None else budget_s
     started = time.monotonic()
     deadline = started + budget
     result = _chunked_upload_pass(session, local, remote_name, progress=progress, staging_token=staging_token, deadline=deadline, started=started, budget_s=budget)

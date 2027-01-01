@@ -268,7 +268,7 @@ class ColabAdapter:
         since = self.lease.absent_since(self.repo, session)
         if since is not None:
             age = (datetime.now(timezone.utc) - since).total_seconds()
-            if age >= self.lease.ABSENT_CONFIRM_S:
+            if age >= self.lease.absent_confirm_s():
                 return {"state": "absent-confirmed", "session": session, "absent_since": since.isoformat()}
         return {
             "state": "unknown",

@@ -72,6 +72,11 @@ def run_dir_phase_budget_s() -> float:
 RUN_DIR_ATTEMPT_BUDGET_S = 40
 
 
+def run_dir_attempt_budget_s() -> float:
+    return float(env.get(
+        "VENUE_RUN_DIR_ATTEMPT_BUDGET_S", str(RUN_DIR_ATTEMPT_BUDGET_S)))
+
+
 def run_dir_attempt_timeout_s(phase_elapsed_s: float, base_timeout_s: float) -> float:
     """One run-dir attempt's subprocess bound: the base
     bound capped at the per-attempt budget and at the
@@ -79,7 +84,7 @@ def run_dir_attempt_timeout_s(phase_elapsed_s: float, base_timeout_s: float) -> 
     probe_attempt_timeout_s's rule priced
     """
     remaining = run_dir_phase_budget_s() - phase_elapsed_s
-    return max(1.0, min(float(base_timeout_s), RUN_DIR_ATTEMPT_BUDGET_S, remaining))
+    return max(1.0, min(float(base_timeout_s), run_dir_attempt_budget_s(), remaining))
 
 
 def channel_stall_error(dest_name: str, phase: str, elapsed_s: float, budget_s: float) -> str:
@@ -114,7 +119,9 @@ def degraded_gate(session: str, dest_name: str) -> "str | None":
     except Exception:  # noqa: BLE001 — an unreadable journal is no signal
         return None
     fails = int(detail.get("fails_since_ok") or 0)
-    cluster = int(getattr(transfer, "HEALTH_FAILURE_CLUSTER", 2))
+    cluster = int(env.get(
+        "VENUE_RUN_HEALTH_FAILURE_CLUSTER",
+        str(getattr(transfer, "HEALTH_FAILURE_CLUSTER", 2))))
     if fails >= cluster:
         return (f"channel stall: session {session} reads degraded in the launch-health journal "
                 f"({fails} consecutive launch failures, no success since) — refusing to stack "

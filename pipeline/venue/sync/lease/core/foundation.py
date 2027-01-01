@@ -268,6 +268,11 @@ def append_reaper_event(repo: Path, event: dict) -> bool:
 ABSENT_CONFIRM_S = 900
 
 
+def absent_confirm_s() -> float:
+    return float(env.get(
+        "VENUE_LEASE_ABSENT_CONFIRM_S", str(ABSENT_CONFIRM_S)))
+
+
 def absent_stamp_path(repo: Path, session: str) -> Path:
     return var_dir(repo) / f"absent-{session}.json"
 

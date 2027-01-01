@@ -186,6 +186,11 @@ def upload_one(session: str, src: Path, dest_name: str, tag: str, remote_dir: st
 PLANT_PROBE_TIMEOUT_S = 120
 
 
+def plant_probe_timeout_s() -> int:
+    return int(env.get(
+        "VENUE_RUN_PLANT_PROBE_TIMEOUT_S", str(PLANT_PROBE_TIMEOUT_S)))
+
+
 def verify_git_plant(session: str, run_id: str, heartbeat=None) -> str | None:
     """Verify the session's GitHub git plant before a branch
     clone trusts it (plant cure). The plant —
@@ -221,7 +226,8 @@ def verify_git_plant(session: str, run_id: str, heartbeat=None) -> str | None:
     if heartbeat is not None:
         heartbeat()
     try:
-        r = colab("exec", "-s", session, "--timeout", str(PLANT_PROBE_TIMEOUT_S), "-f", str(driver), timeout=PLANT_PROBE_TIMEOUT_S + 60)
+        probe_timeout = plant_probe_timeout_s()
+        r = colab("exec", "-s", session, "--timeout", str(probe_timeout), "-f", str(driver), timeout=probe_timeout + 60)
         out = r.stdout or ""
     except subprocess.TimeoutExpired:
         return f"git plant probe on session {session} timed out"

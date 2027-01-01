@@ -55,6 +55,16 @@ _REAP_READ_ATTEMPTS = 2
 _REAP_READ_TIMEOUT_S = 45
 
 
+def reap_read_attempts() -> int:
+    return int(env_home.get(
+        "VENUE_LEASE_REAP_READ_ATTEMPTS", str(_REAP_READ_ATTEMPTS)))
+
+
+def reap_read_timeout_s() -> int:
+    return int(env_home.get(
+        "VENUE_LEASE_REAP_READ_TIMEOUT_S", str(_REAP_READ_TIMEOUT_S)))
+
+
 def _read_sessions_text(colab, diag: dict | None = None, attempts: int | None = None, timeout: int = 120) -> str | None:
     """The session census in listing-text form (venue-refresh
     Step 16): the names on the google-colab-cli's own session
