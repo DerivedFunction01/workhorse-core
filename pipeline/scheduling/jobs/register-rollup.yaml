@@ -5,7 +5,6 @@ status: active
 cadence:
   type: interval
   every: 1h
-timezone: America/New_York
 owner: goal:workhorse-superapp-build
 run:
   argv:
