@@ -171,34 +171,6 @@ class GapOverviewCase(unittest.TestCase):
             ),
         )
         write(
-            self.tmp / "specimen" / "state.json",
-            json.dumps(
-                {
-                    "commissioned": {"slug-d": {"at": "2026-11-28"}},
-                    "replaced": {"slug-b": "lanes/slug-b.md"},
-                    "returned": {},
-                }
-            ),
-        )
-        lanes = [
-            {"slug": "slug-a", "state": "past-interval",
-             "last_record_at": "2026-11-28T11:00:00+00:00"},
-            {"slug": "slug-b", "state": "returned-incomplete",
-             "last_record_at": "2026-11-28T11:00:00+00:00"},
-            {"slug": "slug-c", "state": "live",
-             "last_record_at": "2026-11-28T11:55:00+00:00"},
-            {"slug": "slug-d", "state": "past-interval",
-             "last_record_at": "2026-11-28T11:00:00+00:00"},
-        ]
-        write(
-            self.tmp / "specimen" / "heartbeat.jsonl",
-            json.dumps({"ts": "2026-11-28T11:45:00+00:00",
-                        "lanes": []})
-            + "\n"
-            + json.dumps({"ts": NOW1, "lanes": lanes})
-            + "\n",
-        )
-        write(
             self.tmp / "venue-var" / "venue-state-opal.json",
             json.dumps({"classification": "live"}),
         )
@@ -216,12 +188,6 @@ class GapOverviewCase(unittest.TestCase):
                 ),
                 "GAP_OVERVIEW_LOCAL_TEST_DISPOSITIONS": str(
                     self.tmp / "local-test-dispositions.json"
-                ),
-                "GAP_OVERVIEW_SPECIMEN_STATE": str(
-                    self.tmp / "specimen" / "state.json"
-                ),
-                "GAP_OVERVIEW_SPECIMEN_HEARTBEAT": str(
-                    self.tmp / "specimen" / "heartbeat.jsonl"
                 ),
                 "GAP_OVERVIEW_OUTBOX": str(self.tmp / "outbox.json"),
                 "GAP_OVERVIEW_VENUE_VAR": str(self.tmp / "venue-var"),
@@ -580,8 +546,7 @@ class GapOverviewCase(unittest.TestCase):
         episodes = {e["id"]: e for e in ov["watcher_episodes"]}
         self.assertEqual(
             set(episodes),
-            {"local-test:sig-recent", "local-test:sig-old",
-             "specimen:slug-a"},
+            {"local-test:sig-recent", "local-test:sig-old"},
         )
         self.assertEqual(episodes["local-test:sig-recent"]["age_s"],
                          1800)
@@ -589,7 +554,6 @@ class GapOverviewCase(unittest.TestCase):
                          49 * 3600)
         flagged = {i["id"] for i in ov["flagged"]}
         self.assertIn("watcher:local-test:sig-old", flagged)
-        self.assertIn("watcher:specimen:slug-a", flagged)
         self.assertNotIn("watcher:local-test:sig-recent", flagged)
         old = next(
             i for i in ov["flagged"]
@@ -604,8 +568,7 @@ class GapOverviewCase(unittest.TestCase):
             {
                 "local_test_open": 2,
                 "local_test_over_bound": 1,
-                "specimen_standing": 1,
-                "episodes": 3,
+                "episodes": 2,
             },
         )
 

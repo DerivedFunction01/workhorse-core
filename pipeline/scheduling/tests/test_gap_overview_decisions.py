@@ -140,12 +140,6 @@ class GapOverviewDecisionsCase(unittest.TestCase):
                 "GAP_OVERVIEW_LOCAL_TEST_DISPOSITIONS": str(
                     self.tmp / "local-test-dispositions.json"
                 ),
-                "GAP_OVERVIEW_SPECIMEN_STATE": str(
-                    self.tmp / "specimen" / "state.json"
-                ),
-                "GAP_OVERVIEW_SPECIMEN_HEARTBEAT": str(
-                    self.tmp / "specimen" / "heartbeat.jsonl"
-                ),
                 "GAP_OVERVIEW_OUTBOX": str(self.tmp / "outbox.json"),
                 "GAP_OVERVIEW_DECISION_JOURNAL": str(
                     self.tmp / "decision-actuate" / "journal.json"

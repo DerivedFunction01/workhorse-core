@@ -145,12 +145,6 @@ class GapOverviewGoalsCase(unittest.TestCase):
                 "GAP_OVERVIEW_LOCAL_TEST_DISPOSITIONS": str(
                     tmp / "local-test-dispositions.json"
                 ),
-                "GAP_OVERVIEW_SPECIMEN_STATE": str(
-                    tmp / "specimen" / "state.json"
-                ),
-                "GAP_OVERVIEW_SPECIMEN_HEARTBEAT": str(
-                    tmp / "specimen" / "heartbeat.jsonl"
-                ),
                 "GAP_OVERVIEW_OUTBOX": str(tmp / "outbox.json"),
                 "GAP_OVERVIEW_VENUE_VAR": str(tmp / "venue-var"),
                 "GAP_OVERVIEW_STATE_DIR": str(tmp / "state"),
