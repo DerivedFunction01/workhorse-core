@@ -11,17 +11,17 @@ from runner import output_names, pull  # noqa: E402
 
 
 def test_collected_outputs_appends_the_payload_log():
-    assert output_names.collected_outputs({"outputs": ["a.log"]}) == ["a.log", "output.log"]
+    assert output_names.collected_outputs({"outputs": ["a.log"]}) == ["a.log", "output.log", "heartbeat.log"]
 
 
 def test_collected_outputs_dedupes_a_declared_payload_log():
     job = {"outputs": ["output.log", "a.log"]}
-    assert output_names.collected_outputs(job) == ["output.log", "a.log"]
+    assert output_names.collected_outputs(job) == ["output.log", "a.log", "heartbeat.log"]
 
 
 def test_collected_outputs_on_an_undeclared_job():
-    assert output_names.collected_outputs({}) == ["output.log"]
-    assert output_names.collected_outputs(None) == ["output.log"]
+    assert output_names.collected_outputs({}) == ["output.log", "heartbeat.log"]
+    assert output_names.collected_outputs(None) == ["output.log", "heartbeat.log"]
 
 
 def _fake_download(deliver: dict):

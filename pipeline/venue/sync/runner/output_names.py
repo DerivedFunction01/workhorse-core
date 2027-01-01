@@ -46,7 +46,13 @@ def _manifest_outputs(job_name) -> list:
     return _output_names(manifest.get("outputs"))
 
 
-MACHINERY_OUTPUTS = ("output.log",)
+# The payload log's name is the dispatch form's own: the
+# envelope and local forms write output.log beside the
+# declared set; the shell channel's payload output lands in
+# its heartbeat.log (framed by the channel's start/complete
+# lines). The collected set carries both names; each form
+# collects the one it writes, the other stats absent.
+MACHINERY_OUTPUTS = ("output.log", "heartbeat.log")
 
 
 def collected_outputs(job) -> list:
