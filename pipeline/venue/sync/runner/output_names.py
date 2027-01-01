@@ -46,6 +46,20 @@ def _manifest_outputs(job_name) -> list:
     return _output_names(manifest.get("outputs"))
 
 
+MACHINERY_OUTPUTS = ("output.log",)
+
+
+def collected_outputs(job) -> list:
+    """The collected set: the declared outputs plus the
+    machinery's standing outputs (the payload log the
+    dispatch forms write beside the declared set)."""
+    names = declared_outputs(job)
+    for name in MACHINERY_OUTPUTS:
+        if name not in names:
+            names.append(name)
+    return names
+
+
 def normalize_manifest_outputs(job) -> None:
     """Reduce a loaded manifest's declared outputs to plain
     local names, in place, once at load — so every downstream

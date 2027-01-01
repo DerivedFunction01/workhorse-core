@@ -244,6 +244,16 @@ def stop_session_safe(colab, session: str) -> str:
                 return "unassigned-fallback"
             if attempt < 2:
                 time.sleep(2)
+    if endpoint is not None:
+        # The binding-driven list can carry a name whose
+        # assignment is already gone server-side (its endpoint
+        # answers 404): the assignments read is the absence
+        # evidence the tiers above cannot see.
+        assignments = assignments_list()
+        if assignments is not None and not any(
+            endpoints_match(a.get("endpoint"), endpoint) for a in assignments
+        ):
+            return "stopped"
     return "stop-failed"
 
 

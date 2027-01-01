@@ -16,6 +16,7 @@ from .claims import ManifestUnreadable, load_manifest
 from .foundation import JOBS, REPO, RUNS, TOKEN, lease, mirror, now
 from .manifest_shape import timeout_s_of
 from .pull import finalize_run, normalize_manifest_outputs, pull_outputs, results_route
+from .output_names import collected_outputs
 from .reader import _absence_grace_s, _launch_age_s, read_reader, register_poll_failure, write_reader
 from .records import TERMINAL_STATES, claim_first_save, collector_stale, is_shard_parent, load_run_record, mark_terminal, newest_record_for_job, save_collector_evidence, save_record, shard_set_state, stamp_collector, stamp_consumption, stamp_evidence
 from .sweep import finalize_local_record, orphan_sweep
@@ -262,7 +263,7 @@ def poll_run(run_id: str, decline_hold: bool = False) -> int:
     if not session or not remote_out:
         print(json.dumps({"run_id": run_id, "state": rec.get("state"), "error": "record predates launch (no session/remote_out); --resume relaunches it"}, indent=2))
         return 1
-    reader = write_reader(run_id, remote_out, job.get("outputs", []))
+    reader = write_reader(run_id, remote_out, collected_outputs(job))
     poll_timeout = int(env.get("VENUE_RUN_POLL_TIMEOUT_S", "300"))
     state, poll_error = read_reader(session, reader, poll_timeout)
     if state is None:

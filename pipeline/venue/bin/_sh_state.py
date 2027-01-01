@@ -40,15 +40,30 @@ def _lease_module():
     return lease
 
 
+def _resolved(name: str) -> str:
+    """The generation a plain or lineage name binds: the
+    standing lease record's session when one resolves,
+    the name itself when none does."""
+    try:
+        resolved = _lease_module().resolve_session_record(REPO, name)
+    except Exception:  # noqa: BLE001
+        return name
+    if resolved is not None:
+        return resolved["session"]
+    return name
+
+
 def resolve_session(flag: str | None) -> str | None:
     """-s flag, then $COLAB_SH_SESSION, then the most recently
     used lease record — the core's own definition (records
     .load_record), the one every other consumer resolves by.
+    A named target resolves to its standing generation first:
+    the CLI creates a runtime for an unresolved name.
     """
     if flag:
-        return flag
+        return _resolved(flag)
     if env.get("COLAB_SH_SESSION"):
-        return env.require("COLAB_SH_SESSION")
+        return _resolved(env.require("COLAB_SH_SESSION"))
     try:
         rec = _lease_module().load_record(REPO)
     except Exception:  # noqa: BLE001

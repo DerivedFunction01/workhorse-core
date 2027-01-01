@@ -43,9 +43,19 @@ def pull_outputs(rec: dict, job: dict, session: str, remote_out: str, reader_sta
     pulled_now = []
     stats = (reader_state or {}).get("outputs") or {}
     stored = rec.setdefault("output_stats", {})
-    for name in job.get("outputs", []):
+
+    def stamp(name: str, message: str, machinery: bool) -> None:
+        if not machinery:
+            _stamp_pull_error(rec, name, message)
+
+    declared = list(job.get("outputs", []))
+    pull_set = [(name, False) for name in declared]
+    pull_set += [(name, True) for name in MACHINERY_OUTPUTS if name not in declared]
+    for name, machinery in pull_set:
         dest = REPO / "results" / rec["run_id"] / name
         stat = stats.get(name)
+        if machinery and stat is None:
+            continue
         if stat is not None and stored.get(name) == stat and dest.exists():
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -54,7 +64,7 @@ def pull_outputs(rec: dict, job: dict, session: str, remote_out: str, reader_sta
         if stat is not None and stat["size"] > SINGLE_FILE_CEILING_BYTES:
             res = transfer.chunked_download(session, f"{remote_out}/{name}", staging)
             if not res.get("ok"):
-                _stamp_pull_error(rec, name, f"chunked pull of {name} failed at {now()}: {res.get('stage', 'unknown stage')}")
+                stamp(name, f"chunked pull of {name} failed at {now()}: {res.get('stage', 'unknown stage')}", machinery)
                 staging.unlink(missing_ok=True)
                 continue
             entry = {"path": name, "bytes": res["bytes"], "sha256": res["sha256"], "route": "chunked"}
@@ -62,14 +72,14 @@ def pull_outputs(rec: dict, job: dict, session: str, remote_out: str, reader_sta
             try:
                 colab("download", "-s", session, f"/content/{remote_out}/{name}", str(staging), timeout=600)
             except subprocess.TimeoutExpired:
-                _stamp_pull_error(rec, name, f"checkpoint pull of {name} timed out at {now()}")
+                stamp(name, f"checkpoint pull of {name} timed out at {now()}", machinery)
                 staging.unlink(missing_ok=True)
                 continue
             except (SystemExit, OSError) as exc:
                 # The download channel refusing or failing is a
                 # failed pull, never a landed one: whatever file
                 # the attempt left behind is not the output.
-                _stamp_pull_error(rec, name, f"checkpoint pull of {name} failed at {now()}: {exc}")
+                stamp(name, f"checkpoint pull of {name} failed at {now()}: {exc}", machinery)
                 staging.unlink(missing_ok=True)
                 continue
             if staging.exists():
@@ -78,7 +88,7 @@ def pull_outputs(rec: dict, job: dict, session: str, remote_out: str, reader_sta
                     # Pull truthfulness: a landed size that
                     # disagrees with the reader's stat for the
                     # output is not a pull — a failed or partial
-                    _stamp_pull_error(rec, name, f"pull of {name} landed {entry['bytes']} bytes against a remote size of {stat['size']} at {now()}")
+                    stamp(name, f"pull of {name} landed {entry['bytes']} bytes against a remote size of {stat['size']} at {now()}", machinery)
                     staging.unlink(missing_ok=True)
                     continue
         if entry is None:
@@ -162,7 +172,7 @@ def misplaced_outputs(session: str, missing: list, started_epoch: "float | None"
     return [e for e in found if isinstance(e, dict) and e.get("name") in wanted]
 
 
-from .output_names import _manifest_outputs, _output_names, declared_outputs, normalize_manifest_outputs
+from .output_names import MACHINERY_OUTPUTS, _manifest_outputs, _output_names, declared_outputs, normalize_manifest_outputs
 
 
 def _session_records(session: str, exclude_run_id: str) -> list:

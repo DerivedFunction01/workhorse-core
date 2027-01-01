@@ -6,7 +6,7 @@ import json
 from unit_harness import REPO, cp, gate_permissive, lease, repo  # noqa: F401
 
 
-def _stop_harness(monkeypatch, tmp_path, *, stop_rc, alive, unassign_rc):
+def _stop_harness(monkeypatch, tmp_path, *, stop_rc, alive, unassign_rc, assignments="present"):
     """Wire stop_session_safe's seams to stubs: the colab callable,
     the local binding, the fallback subprocess, and the server-side
     """
@@ -16,7 +16,15 @@ def _stop_harness(monkeypatch, tmp_path, *, stop_rc, alive, unassign_rc):
     binding.write_text(json.dumps({"sess": {"endpoint": "m-s-fake-endpoint"}}))
     monkeypatch.setattr(lease.sessions, "local_sessions_path", lambda: binding)
     monkeypatch.setattr(lease.sessions, "session_alive", lambda c, s: alive)
+    monkeypatch.setattr(lease.sessions, "session_state", lambda c, s: "alive")
     monkeypatch.setattr(lease.sessions, "time", SimpleNamespace(sleep=lambda s: None))
+    if assignments == "present":
+        rows = [{"endpoint": "m-s-fake-endpoint"}]
+    elif assignments == "absent":
+        rows = [{"endpoint": "m-s-other-endpoint"}]
+    else:
+        rows = None
+    monkeypatch.setattr(lease.sessions, "assignments_list", lambda **kwargs: rows)
     calls = []
 
     def fake_run(args, **kwargs):
@@ -46,6 +54,19 @@ def test_stop_session_safe_fallback_verdict_verified(monkeypatch, tmp_path):
 
 def test_stop_session_safe_fallback_still_alive_is_failed(monkeypatch, tmp_path):
     colab, _ = _stop_harness(monkeypatch, tmp_path, stop_rc=1, alive=True, unassign_rc=0)
+    assert lease.stop_session_safe(colab, "sess") == "stop-failed"
+
+
+def test_stop_session_safe_server_gone_is_stopped(monkeypatch, tmp_path):
+    # The binding list still names the session while the server
+    # assignments carry no such endpoint: the generation died
+    # out of band, and the stop verdict is stopped.
+    colab, _ = _stop_harness(monkeypatch, tmp_path, stop_rc=1, alive=True, unassign_rc=1, assignments="absent")
+    assert lease.stop_session_safe(colab, "sess") == "stopped"
+
+
+def test_stop_session_safe_unreadable_assignments_is_failed(monkeypatch, tmp_path):
+    colab, _ = _stop_harness(monkeypatch, tmp_path, stop_rc=1, alive=True, unassign_rc=1, assignments=None)
     assert lease.stop_session_safe(colab, "sess") == "stop-failed"
 
 

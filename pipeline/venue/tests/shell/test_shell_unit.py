@@ -101,6 +101,18 @@ def test_resolve_session_precedence(tmp_path, monkeypatch):
     assert sh.resolve_session("from-flag") == "from-flag"
 
 
+def test_resolve_session_binds_a_plain_name_to_its_generation(tmp_path, monkeypatch):
+    # A plain lineage name handed to the CLI unresolved makes
+    # the CLI create a runtime for it; the named target binds
+    # to the standing record's generation instead.
+    monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
+    monkeypatch.delenv("COLAB_SH_SESSION", raising=False)
+    _plant_record(tmp_path, "ridge-9-r4242", "2026-11-08T12:00:00+00:00")
+    assert sh.resolve_session("ridge-9") == "ridge-9-r4242"
+    assert sh.resolve_session("ridge-9-r4242") == "ridge-9-r4242"
+    assert sh.resolve_session("no-record-name") == "no-record-name"
+
+
 def test_resolve_session_ignores_the_retired_lease_json(tmp_path, monkeypatch):
     # E9 pin move: the legacy single-record file alone resolves to
     # nothing — it is deleted code, not a fallback.

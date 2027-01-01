@@ -13,6 +13,7 @@ import time
 from typing import NamedTuple
 
 from .foundation import REPO, colab, lease, now
+from .output_names import collected_outputs
 from .reader import read_reader, write_reader
 from .records import mark_terminal, save_collector_evidence, stamp_collector, stamp_consumption, stamp_evidence
 import importlib.util
@@ -46,7 +47,7 @@ def drive_launch(rec, job, session, run_id, remote_out, launcher, beat, log_line
     # The launch exec's outcome is CHECKED, and the launch is
     # then confirmed against the venue before the record may
     # claim polling. Until this existed the exec's result was
-    reader = write_reader(run_id, remote_out, job.get("outputs", []))
+    reader = write_reader(run_id, remote_out, collected_outputs(job))
     # The confirmation is a reader pass and shares the poll
     # timeout's discipline (a test that shrinks poll timeouts
     # shrinks this one too), capped at 120 s so a wedged
