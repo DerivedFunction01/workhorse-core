@@ -156,9 +156,12 @@ def test_upload_one_remote_dir_chunked_carries_the_prefixed_name(tmp_path):
 
 def _create_calls(colab):
     """The fake's exec calls that were creates, as opposed
-    to the verify-before-retry existence read-backs (the
+    to the verify-before-retry existence read-backs: the
+    Step 12 parameterized runner carries the mode on its
+    VENUE_MODE --env value (create vs exists), where the
+    retired per-run scripts carried it in their names.
     """
-    return [a for a in colab.exec_argv if "run-dir-exists-" not in a[-1]]
+    return [a for a in colab.exec_argv if "VENUE_MODE=create" in a]
 
 
 def test_ensure_run_dir_ok_and_timeout(tmp_path, monkeypatch):
@@ -169,7 +172,9 @@ def test_ensure_run_dir_ok_and_timeout(tmp_path, monkeypatch):
     assert colab.exec_calls == 1
     # The far-side create is idempotent: an existing directory
     # is success (makedirs exist_ok), so a retry after a
-    script_text = (tmp_path / "var" / "run-dir-run-9.py").read_text()
+    # lost answer is safe. The create rides the checked-in
+    # parameterized runner (Step 12), never a staged script.
+    script_text = (REPO / "sync" / "runner" / "remote" / "mkdirs.py").read_text()
     assert "exist_ok=True" in script_text
     # A timeout is a stall signature, retried to the attempt
     # bound (default 3) before the stage fails — with one

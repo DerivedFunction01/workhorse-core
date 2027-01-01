@@ -145,7 +145,7 @@ def _plant_job(repo_root: Path):
                 "script": f"adapters/colab/jobs/{JOB}/run.sh", "uploads": [],
                 "shape": "cpu-highram", "timeout": 180,
                 "footprint": {"workers": 1}, "heartbeat": "hb.txt",
-                "results": {"route": "pull"}}
+                "results": {"route": "pull", "reason": "the specimen's stated reason"}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     (job_dir / "run.sh").write_text("#!/bin/sh\n")
     (repo_root / "token").write_text("x")
