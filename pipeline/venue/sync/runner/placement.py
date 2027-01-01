@@ -197,8 +197,7 @@ def failover_acquire(got, *, acquire, rec, shape_id, caller, pin_session,
 def footprint_cores(footprint) -> "float | None":
     """A manifest footprint's per-job core claim: an explicit
     cores claim, else workers x threads_per_connection (the
-    pool form manifest_form defaults). None when the
-    footprint declares neither."""
+    pool form manifest_form defaults). None when the"""
     if not isinstance(footprint, dict):
         return None
     cores = footprint.get("cores")
@@ -229,10 +228,7 @@ def footprint_mem_bytes(footprint) -> "int | None":
 def measured_slots(*, host_cores, host_mem_bytes, footprint) -> "int | None":
     """Step 14's measured slot count for one local host:
     min(mem x 0.8 / per-job mem, cores x 0.8 / per-job cores)
-    over the legs the footprint declares, probed from the
-    host's own cores and memory at placement time — never a
-    constant. None when the footprint declares no leg (the
-    placement is unmeasured, and stamps so)."""
+    over the legs the footprint declares, probed from the"""
     legs = []
     per_job_mem = footprint_mem_bytes(footprint)
     if per_job_mem and host_mem_bytes:
@@ -248,8 +244,7 @@ def measured_slots(*, host_cores, host_mem_bytes, footprint) -> "int | None":
 def resource_caps(footprint) -> dict:
     """The cgroup caps one local launch carries, derived
     from its declared footprint (Step 14): MemoryMax and
-    CPUQuota from the declared legs, MemorySwapMax=0
-    always. Undeclared legs are absent, never invented."""
+    CPUQuota from the declared legs, MemorySwapMax=0"""
     caps = {"MemorySwapMax": "0"}
     mem = footprint_mem_bytes(footprint)
     if mem:

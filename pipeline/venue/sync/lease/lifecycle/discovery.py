@@ -144,11 +144,7 @@ def _tag_form(tag):
 def match_device(devices, node_name, tag=None):
     """The device record standing under a node name:
     the record whose device name the target's node name
-    is, exactly — one name per target, the tailnet
-    device name, with no hostname or short-name form
-    standing in for it. Narrowed to the target's tag
-    when it declares one. None when no record stands
-    under the name."""
+    is, exactly — one name per target, the tailnet"""
     for device in devices or []:
         if node_name != (device.get("name") or ""):
             continue

@@ -1,7 +1,6 @@
 """The sampler's entry-unavailable pass: a target whose
-door entry is unavailable in the sampler's process class
-was not read — no backoff stamp moves, no sample is
-taken, and the pass reports the skip with its reason."""
+door entry is unavailable was not read: no backoff stamp
+moves, no sample taken; the skip reports its reason."""
 
 import sys
 import types

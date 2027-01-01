@@ -103,14 +103,8 @@ def ops_client_fake(tmp_path_factory):
         token_auth,
     )
     patched = _patch_ops_client(fake)
-    # The serving form rides alongside: a subprocess the
-    # suite spawns cannot be reached by the in-process
-    # swap, so the fake also serves the wire protocol on
-    # a loopback port, and harnesses that drive
-    # subprocesses plant its coordinates (exported under
-    # their own names, never the endpoint names, so the
-    # fail-closed endpoint below still governs every
-    # in-process real-client use).
+    # Subprocesses cannot be reached by the in-process swap, so the
+    # fake also serves the wire protocol on a loopback port.
     from ops_fake import OpsFakeServer
 
     server = OpsFakeServer(

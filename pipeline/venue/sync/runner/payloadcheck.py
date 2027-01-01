@@ -57,9 +57,7 @@ def _face_exemption(job, verdict):
 def channel_form_refusal(job):
     """The channel-form exception refusal (venue-refresh
     Step 1): a bundle payload-in declaration or a pull
-    results-out declaration stands only with a stated
-    reason on its face; an unstated one refuses here, at
-    preflight. Branch is the default on both legs."""
+    results-out declaration stands only with a stated"""
     transport = job.get("transport")
     if isinstance(transport, dict) and transport.get("kind") == "bundle":
         reason = transport.get("reason")

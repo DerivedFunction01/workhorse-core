@@ -1,9 +1,6 @@
-"""The bucket rotation: generation math at the core, and
-the HF backend's resolution over an in-memory transport -
-writes land in the active generation, reads resolve across
-the overlap, and the retired generation stands wiped once
-its window passes.
-"""
+"""The bucket rotation over an in-memory transport:
+writes land in the active generation, reads resolve
+across the overlap, the retired generation wiped."""
 
 import subprocess
 import sys
@@ -114,8 +111,7 @@ def test_write_read_across_the_rotation_with_overlap():
     assert new_active != active
     assert f"{PREFIX}/new.txt" in backend.store[new_active]
     # Past the overlap the retired generation stands
-    # wiped by the next rendezvous pass, and its objects
-    # no longer resolve.
+    # wiped, and its objects no longer resolve.
     clock.at = T_BOUNDARY + OVERLAP + 60
     assert backend.read_output(PREFIX, "new.txt") == b"fresh"
     backend.list_runs()

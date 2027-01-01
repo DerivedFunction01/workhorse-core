@@ -1,10 +1,7 @@
 """The local door: a target's declarative entry binding.
-
 A door-bound target declares {binding: <path>} naming a
 platform binding file (target and entry as data). Tracked
-code carries the schema and the verdict only; the binding
-values are platform data and are never tracked.
-"""
+code carries the schema and the verdict only; the binding"""
 import base64
 import json
 import socket
@@ -60,8 +57,7 @@ def entry_available(target: dict) -> bool:
 def door_ssh(target: dict) -> dict | None:
     """The ssh coordinates for a door-bound target: the
     binding's address, port, user, and key, plus the
-    ProxyCommand that rides the door shim (none for a
-    direct entry); None when no door is declared."""
+    ProxyCommand that rides the door shim (none for a"""
     got = parts(target)
     if got is None:
         return None
@@ -94,8 +90,7 @@ def _banner(sock: socket.socket, rest: bytes) -> bool:
 def _connect(entry: dict, proxy_url: str, dest: tuple[str, int]):
     """One CONNECT through the entry's proxy: (state, sock,
     rest) with state established | refused | unavailable —
-    unavailable when the proxy itself cannot be reached,
-    which is this process's entry face, not the venue's."""
+    unavailable when the proxy itself cannot be reached,"""
     u = urllib.parse.urlparse(proxy_url)
     port = int(entry.get("proxy_port") or u.port or 0)
     if not u.hostname or not port:
@@ -134,8 +129,7 @@ def _connect(entry: dict, proxy_url: str, dest: tuple[str, int]):
 def verdict(target: dict) -> bool | None:
     """The door verdict for one target: True on a CONNECT
     established with an SSH banner behind it, False on a
-    refusal, None when the entry is unavailable in this
-    process — unverified, never a verdict on the venue."""
+    refusal, None when the entry is unavailable in this"""
     got = parts(target)
     if got is None:
         return None

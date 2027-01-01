@@ -504,9 +504,8 @@ def _venue_state(var, name, state, jobs=None, age_s=0, signal="evidence"):
 
 
 def test_renewed_generation_idle_venue_state_verdicts_ok(tmp_path):
-    # A renewed Colab generation: no liveness file ever
-    # stands for one; the sampler's venue-state face is
-    # its only composed evidence.
+    # A renewed generation has no liveness file; the
+    # sampler's venue-state face is its only evidence.
     var, runs = _roots(tmp_path)
     _venue_state(var, "walnut-1-r1798000000", "idle")
     verdict, why = rc.session_verdict(

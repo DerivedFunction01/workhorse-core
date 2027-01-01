@@ -33,10 +33,8 @@ def parse(argv: list[str]) -> tuple[str, dict, list[str]]:
             opts[a] = args[i + 1]
             i += 2
         elif a == "--env":
-            # The real CLI passes --env values into the
-            # exec'd script's environment (the run-dir
-            # runner is parameterized this way); collect
-            # the pairs for the exec branch below.
+            # The real CLI passes --env values into the exec'd
+            # script's environment; collect the pairs.
             opts.setdefault("--env", []).append(args[i + 1])
             i += 2
         elif a == "--":

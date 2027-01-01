@@ -74,9 +74,8 @@ def test_declared_pull_form(tmp_path):
     # for the caller, and resolves with no home at all.
     decl, source = form.resolve_results(job, "results-program:lane-02", REGISTRY, home_repo=None)
     assert decl == {"route": "pull", "reason": reason} and source == "declared"
-    # The pull route is a declared exception and requires
-    # its reason field (Step 1): a reason-less declaration
-    # is refused on its face and parses to nothing.
+    # The pull route requires its reason field (Step 1):
+    # a reason-less declaration is refused on its face.
     bare = {"venue": "colab", "results": {"route": "pull"}}
     assert "requires its reason field" in form.results_error(bare)
     assert form.parse_results(bare) is None

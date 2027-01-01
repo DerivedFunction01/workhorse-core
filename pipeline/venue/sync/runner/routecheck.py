@@ -94,9 +94,7 @@ def _live_runs(runs_dir, now):
 def _venue_state(var_dir, name):
     """The venue-state face for one name, or None: derived
     at read time from the sample store when the store
-    holds samples for the name (a sampled local target);
-    the state file only for a name with no samples (a
-    Colab session's lease-projected face)."""
+    holds samples for the name (a sampled local target);"""
     try:
         from .venue_classify import derive_state
 
@@ -118,9 +116,7 @@ def _venue_state_age_s(state, now):
 def _listing_carries(name, listing):
     """Whether a server-side listing carries a name:
     a renewal generation is carried when its lineage
-    base is listed — the listing names the runtime by
-    its plain name; the generation is this machinery's
-    lineage over that same runtime."""
+    base is listed — the listing names the runtime by"""
     if listing is None:
         return True
     return name in listing or _lineage(name) in listing
@@ -408,8 +404,6 @@ def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
         # The sampler's per-venue face is the only
         # evidence composed for a Colab generation (no
         # liveness file ever stands for one): a fresh
-        # idle is the idle-capacity finding in this
-        # face, and advancing is live work standing.
         vjobs = vstate.get("jobs") or []
         if vstate.get("state") == "idle" and not vjobs:
             return ("OK", f"venue-state idle on fresh sampler evidence "

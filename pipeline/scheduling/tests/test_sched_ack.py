@@ -1,9 +1,7 @@
 """Unit tests for the routed `sched ack` (cli/state_cmds.py).
 
 The server leg is faked at the urlopen seam: no live server,
-no real store. The direct-store fallback is proven by a
-Ledger that must never be constructed on the served paths.
-"""
+no real store."""
 import io
 import json
 import os

@@ -26,11 +26,7 @@ def ssh(repo, venue, target: dict, remote: str, input_bytes: bytes | None = None
 def scoped_remote(remote: str, caps: dict, run_id: str) -> str:
     """Wrap one local launch's remote command in its
     systemd-run scope (venue-refresh Step 14): the caps
-    dict (placement.resource_caps' form) becomes -p
-    properties on a per-run transient scope, so an
-    over-claiming job dies at its own ceiling instead of
-    taking the host. An empty caps dict leaves the
-    command unwrapped."""
+    dict (placement.resource_caps' form) becomes -p"""
     if not caps:
         return remote
     props = []

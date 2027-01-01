@@ -490,11 +490,6 @@ def parse_sample(text: str, venue: str, at) -> dict:
 # --- declared backoff for DOWN / stale / absent targets ---
 # Register N-3, priced by the tailscale plan: a target that
 # does not answer is re-read on a doubling interval from the
-# sampler's own cadence floor to a one-hour cap, and a live
-# reading resets the interval to the floor. The schedule is
-# state, carried per target in the sample store (the
-# next-read stamp below); consumers read the stamp, never a
-# flat cadence guess.
 BACKOFF_FLOOR_S = 120
 BACKOFF_CAP_S = 3600
 BACKOFF_FACTOR = 2
@@ -503,8 +498,7 @@ BACKOFF_FACTOR = 2
 def next_interval_s(current, *, live: bool):
     """The interval after one reading: the floor when the
     target answered live; double the standing interval
-    (from the floor when none stands) capped at BACKOFF_CAP_S
-    when the reading was DOWN, stale, or absent."""
+    (from the floor when none stands) capped at BACKOFF_CAP_S"""
     if live:
         return BACKOFF_FLOOR_S
     base = current if isinstance(current, (int, float)) and current > 0 else BACKOFF_FLOOR_S
@@ -514,9 +508,7 @@ def next_interval_s(current, *, live: bool):
 def backoff_stamp(previous, *, live: bool, at_epoch):
     """One target's next-read stamp after a reading at
     at_epoch: {interval_s, next_read_at, live}. previous is
-    the standing stamp dict or None. This stamp is the
-    mechanism every consumer reads: a target is due exactly
-    when at_epoch reaches next_read_at."""
+    the standing stamp dict or None. This stamp is the"""
     current = previous.get("interval_s") if isinstance(previous, dict) else None
     interval = next_interval_s(current, live=live)
     return {

@@ -17,10 +17,8 @@ from unit_harness import lease, repo  # noqa: F401
 
 @pytest.fixture(autouse=True)
 def _dest_stub(monkeypatch):
-    """The refresh specimens price candidates against a
-    fixture destination carried on the target; discovery
-    resolution is the discovery suite's subject, stubbed
-    here at the local_venue seam."""
+    """Discovery resolution is stubbed at the local_venue
+    seam; specimens price against the fixture destination."""
     monkeypatch.setattr(
         lease.local_venue, "_dest_for",
         lambda target: target.get("_dest"))

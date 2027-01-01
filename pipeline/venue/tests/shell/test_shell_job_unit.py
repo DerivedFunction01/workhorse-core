@@ -102,10 +102,8 @@ def test_script_resolves_to_the_runs_own_upload_dir(tmp_path):
 
 
 def test_relative_out_reaches_the_payload_absolute(tmp_path, monkeypatch):
-    # The runner addresses the out dir by its session-root
-    # name (relative); the payload receives SHELL_JOB_OUT
-    # absolute, so a write through it after a cd lands in
-    # the out dir, not under the payload's tree.
+    # The payload receives SHELL_JOB_OUT absolute, so a
+    # write through it after a cd lands in the out dir.
     monkeypatch.chdir(tmp_path)
     out = tmp_path / "job-out-rel1"
     r = subprocess.run(

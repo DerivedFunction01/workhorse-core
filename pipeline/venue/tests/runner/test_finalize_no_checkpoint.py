@@ -291,12 +291,8 @@ def test_declared_output_the_payload_never_wrote_is_missing_not_push_failed(tmp_
 
 
 def test_live_pass_without_a_completion_face_holds_for_the_push(tmp_path):
-    """A live reader pass carrying no completion face at
-    all (no checkpoint, no exit stamp, no push verdict)
-    while the branch stands missing: the push may still
-    be in flight, so the finalize holds at collecting
-    instead of terminalizing the run results-push-failed.
-    """
+    """A live pass with no completion face holds at
+    collecting: the push may still be in flight."""
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     rec = _stamped_rec(origin, RUN_ID)
@@ -311,9 +307,7 @@ def test_live_pass_without_a_completion_face_holds_for_the_push(tmp_path):
 
 def test_live_pass_without_a_completion_face_closes_when_the_hold_is_declined(tmp_path):
     """The same face with the hold declined closes failed,
-    named results-push-failed — the bound, not the race,
-    is what terminalizes.
-    """
+    named results-push-failed."""
     mods = load_pkg(tmp_path)
     origin = _bare_origin(tmp_path)
     rec = _stamped_rec(origin, RUN_ID)

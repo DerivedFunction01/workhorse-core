@@ -823,6 +823,10 @@
     {
      "kind": "tooling-layer probes: standalone tools whose subject is the environment they drive \u2014 the ops double's env is the smoke's own fixture, composed by the tool itself",
      "path": "pipeline/venue/probes/**"
+    },
+    {
+     "kind": "remote-executed payload: snippet code runs on the venue under its own conventions, shipped without the repo tree; the env home cannot ride it",
+     "path": "pipeline/venue/sync/runner/remote/**"
     }
    ],
    "homes": [

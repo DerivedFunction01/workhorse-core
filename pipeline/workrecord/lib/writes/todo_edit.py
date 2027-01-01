@@ -188,16 +188,9 @@ _CHECKPOINT_LINE = "progress-checkpoint: "
 # Landing stamps (read by the sweep's unlanded leg)
 # ----------------------------------------------------------------
 
-# The front-matter keys a landing seat stamps in the
-# landing act: the commit the todo's work landed as,
-# and the ref it landed on (absent reads as origin/main
-# at the consumer). The surgical editors ride these
-# lines verbatim like any other; set_todo_fields is the
-# one writer that creates or replaces them, and it
-# validates at write time — the sha must resolve to a
-# commit in the bundle's repo and the target to a ref
-# there — so a stamp naming nothing real is refused
-# here, never discovered by the sweep.
+# The landing-stamp keys: set_todo_fields is the one
+# writer that creates or replaces them, validating at
+# write time (sha resolves to a commit, target to a ref).
 LAND_FIELDS = ("land-commit", "land-target")
 
 

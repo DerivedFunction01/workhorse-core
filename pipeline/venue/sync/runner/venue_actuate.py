@@ -25,12 +25,7 @@ STATE_FRESH_S = 360
 def load_state(var_dir, venue):
     """One venue's state dict, or None. The face is
     derived at read time from the sample store
-    (venue_classify.derive_state) whenever the store
-    holds samples for the venue — no maintained state
-    file stands for a sampled target. The state file is
-    read only for a venue with no samples (a Colab
-    session, whose face the lease lifecycle projects).
-    A measure never fails on the surface's absence."""
+    (venue_classify.derive_state) whenever the store"""
     try:
         from .venue_classify import derive_state
 

@@ -2,13 +2,7 @@
 """The bucket route's adapter interface (venue-refresh
 Step 3): the backend seam, the verb surface, and the
 run-record format every bucket backend speaks. This is
-core code — it names no provider. A provider backend
-(bucket_hf.py) registers behind this seam exactly as a
-venue adapter registers behind the venue contract; the
-runner runs whole with no backend registered, and a
-bucket-declared leg then refuses as a route refusal,
-never as a runner failure.
-"""
+core code — it names no provider. A provider backend"""
 
 import hashlib
 import json
@@ -35,14 +29,9 @@ HOMES = ("bucket", "origin", "programme-store")
 RETENTION_DAYS = 7
 SIZE_BOUND_BYTES = 25 * 1024 * 1024 * 1024
 
-# The rotation (owner-adopted design): two buckets
-# alternate as the active bucket on a weekly period; at a
-# rotation the retired bucket stays readable for the
-# overlap window, then stands wiped, so no in-flight run
-# loses its rendezvous at a rotation boundary. The
-# generations are "a" and "b"; the period index counts
-# from the Unix epoch, so every process derives the same
-# active generation from the clock alone, no state file.
+# The rotation: two buckets alternate as the active
+# bucket on a weekly period; the retired bucket stays
+# readable for the overlap window, then stands wiped.
 ROTATION_PERIOD_S = 7 * 86400
 ROTATION_OVERLAP_S = 24 * 3600
 ROTATION_GENERATIONS = ("a", "b")
@@ -89,17 +78,13 @@ def rotated_bucket_id(base, generation) -> str:
 # The rate bound, read from the provider documentation
 # at build time and recorded here as adapter config (the
 # figures' home is docs/bucket-adapter.md): no
-# bucket-specific limit is published; the bounding class
-# is the Hub API class — 1,000 requests per 5-minute
-# window on a free token — if bucket calls meter there.
 RATE_BOUND = {"window_requests": 1000, "window_s": 300, "metering": "unconfirmed"}
 
 
 class BucketUnavailable(Exception):
     """A bucket verb's refusal, classified for the
     degradation rule: reason is "adapter-absent",
-    "rate-limited", or "refused"; reset_s carries the
-    refusal's stated reset when the backend names one."""
+    "rate-limited", or "refused"; reset_s carries the"""
 
     def __init__(self, reason, detail="", reset_s=None):
         super().__init__(detail or reason)
@@ -111,10 +96,7 @@ class BucketUnavailable(Exception):
 class BucketBackend:
     """The verb surface every bucket backend implements.
     Rendezvous verbs: put_outputs, stamp_marker,
-    read_marker, read_output, list_runs. Lifecycle verbs:
-    expire, wipe, invalidate, grant_session. A verb
-    raises BucketUnavailable on refusal; it never
-    returns a silent failure."""
+    read_marker, read_output, list_runs. Lifecycle verbs:"""
 
     name = "abstract"
 
@@ -179,8 +161,7 @@ def register_backend(name, factory) -> None:
 def load_backend(name="hf"):
     """The named backend, or None when it is absent: the
     factory is not registered, or the backend's own
-    requirements do not stand on this machine. Absence
-    refuses bucket-declared legs only."""
+    requirements do not stand on this machine. Absence"""
     factory = _BACKEND_FACTORIES.get(name)
     if factory is None:
         # The in-tree backend registers on import; an
@@ -211,8 +192,7 @@ def sha256_hex(data: bytes) -> str:
 def catalog_entry(name, data, home, ref=None) -> dict:
     """One output's catalog entry. For home "bucket",
     data is the payload bytes; for a referenced home,
-    data is None and size/sha256 ride the ref's own
-    record — the caller passes them through ref."""
+    data is None and size/sha256 ride the ref's own"""
     entry = {"name": name, "home": home, "ref": ref}
     if data is not None:
         entry["size"] = len(data)
@@ -223,8 +203,7 @@ def catalog_entry(name, data, home, ref=None) -> dict:
 def build_catalog(run_id, attempt, caller, venue, state, outputs, stamps) -> dict:
     """The catalog record: identity, state, stamps, and
     one entry per output. The catalog always
-    materializes; payload bytes materialize only when
-    no addressable home already carries them."""
+    materializes; payload bytes materialize only when"""
     return {
         "run_id": run_id,
         "attempt": attempt,
@@ -252,9 +231,7 @@ def build_heartbeat(at, progress) -> dict:
 def heartbeat_interval_s(detection_bound_s, live_runs) -> float:
     """The heartbeat interval as one number carrying both
     prices: the larger of the run's declared detection
-    bound and the budget bound the rate limit imposes at
-    the fleet's live-run count (one heartbeat write per
-    live run per interval against RATE_BOUND)."""
+    bound and the budget bound the rate limit imposes at"""
     runs = max(1, int(live_runs))
     budget_bound = RATE_BOUND["window_s"] * runs / RATE_BOUND["window_requests"]
     return max(float(detection_bound_s), math.ceil(budget_bound))
@@ -269,10 +246,7 @@ def _verify_landed(backend, prefix, name, data) -> None:
 def put_run_outputs(backend, prefix, staged, catalog) -> dict:
     """The Form A/B write discipline over any backend:
     staged payload bytes (home "bucket" entries only)
-    and the catalog go in one batch; every write is
-    verified landed by a direct read-back of size and
-    hash before this returns. staged maps name -> bytes
-    for the outputs materializing in the bucket."""
+    and the catalog go in one batch; every write is"""
     files = [(name, data) for name, data in sorted(staged.items())]
     files.append((CATALOG_NAME, json.dumps(catalog, sort_keys=True).encode()))
     backend.put_outputs(prefix, files)
@@ -322,14 +296,7 @@ def cleanup_expired(backend, now_epoch, retention_days=RETENTION_DAYS,
                     size_bound_bytes=SIZE_BOUND_BYTES, terminal_check=None) -> dict:
     """The expire driver (Step 4): decides purely from
     the record format — age and state read from catalog
-    and marker records, never from payload contents. A
-    prefix expires when its marker stands (terminal) and
-    its finished stamp is past the retention bound; a
-    prefix with no marker is in flight and never
-    expires. terminal_check, when given, is the records
-    store's word: a prefix it does not confirm terminal
-    is kept. Past the size bound, the oldest terminal
-    prefixes expire until the bound holds."""
+    and marker records, never from payload contents. A"""
     retention_s = retention_days * 86400
     decided = []
     total = 0
@@ -370,9 +337,7 @@ def cleanup_expired(backend, now_epoch, retention_days=RETENTION_DAYS,
 def cleanup_wipe(backend, live_prefixes) -> dict:
     """The hard wipe's guard: refuses while any
     non-terminal bucket-declared run stands (the caller
-    reads them from the records store, inside declared
-    wall-time plus grace); otherwise empties the bucket
-    through the wipe verb."""
+    reads them from the records store, inside declared"""
     if live_prefixes:
         raise BucketUnavailable(
             "refused",
@@ -384,8 +349,7 @@ def cleanup_wipe(backend, live_prefixes) -> dict:
 def stamp_route_degradation(rec, *, route, reason, fallback_route, reset_s=None) -> None:
     """The degradation stamp on a run record: a bucket
     leg refused or rate-limited degrades to a declared
-    exception route, and the record says so — the
-    rendezvous never fails a run silently."""
+    exception route, and the record says so — the"""
     rec["route_degradation"] = {
         "route": route,
         "reason": reason,

@@ -294,10 +294,8 @@ class GapOverviewCase(unittest.TestCase):
         self.assertEqual(ov["expectations"]["persisting"], [])
 
     def test_armed_row_reads_its_own_workrecord_tree(self):
-        # A row armed under a project the repos registry
-        # does not carry still measures from the todo file
-        # standing in the armed store's own tree; a row
-        # with no file anywhere keeps the blind reading.
+        # A row armed under a project the registry does not
+        # carry still measures from its own tree's todo file.
         write(
             self.tmp / ".plans" / "bundle-a" / "todos" / "owntree.md",
             "status: doing\n"

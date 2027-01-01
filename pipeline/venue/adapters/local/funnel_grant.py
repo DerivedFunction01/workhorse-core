@@ -373,9 +373,7 @@ def _get_policy(key):
 def _resolve_addresses(key, nodes):
     """Each configured node's tailnet IPv4 address, from
     the devices read: a node matches by its device name,
-    exactly — one name per node, with no hostname or
-    short-name form standing in for it. A name no
-    """
+    exactly — one name per node, with no hostname or"""
     status, _h, text = _api(key, "GET", "/tailnet/-/devices")
     if status != 200:
         raise RuntimeError("resolve: the devices read answered %d" % status)

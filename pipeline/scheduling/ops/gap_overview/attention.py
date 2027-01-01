@@ -27,10 +27,7 @@ def _carried_ids(node, found):
 
 
 def _past_due_digest_items(items, digest, now):
-    """Overview lines for open store items past their
-    due_at that the digest assembly carries: the digest
-    is the sweep's report-to-main surface, so a past-due
-    item it does not carry earns no digest line."""
+    """Overview lines for open store items past their due_at."""
     carried = set()
     _carried_ids(digest, carried)
     lines = []
@@ -56,15 +53,7 @@ def _past_due_digest_items(items, digest, now):
 
 
 def measure_attention(st, now):
-    """The attention dataset in the workbench store as
-    inputs of record: a direct read-only sqlite read of
-    the minimal SCHEMA_V1 subset (items, handlers, kv,
-    shapes — the shapes/kv forms of
-    workrecord/lib/attention/constants.py), never the
-    retired state file and with no JSON fallback. Waits
-    and non-ok source health ride the kv table as flags;
-    a missing or unreadable store is itself flagged,
-    never a silent absence."""
+    """The attention dataset read read-only from the workbench store."""
     flagged = []
     try:
         conn = sqlite3.connect(
@@ -157,25 +146,7 @@ REGISTER_OPEN_STATES = ("ready", "claimed", "doing",
 
 
 def measure_register(st, now):
-    """The work register in the workbench store
-    (register.db, read read-only; the schema subset of
-    workrecord/lib/register/store.py): per-program
-    counts and the two gap readings. A claimable row
-    (state ready, every prereq done) unclaimed past one
-    cadence flags register-ready-unclaimed — the gap
-    the sweep actuates like IDLE; a claimed or doing
-    row past its checkpoint due flags
-    register-checkpoint-overdue for the stall path.
-    The counts ride the coverage rows as
-    register_open / register_ready / register_doing:
-    open register rows are the doing-nothing
-    denominator, so a program with open rows and no
-    active worker scores idle instead of vanishing.
-    A missing store is the register's boot state (the
-    workbench service autoinits it on start): the
-    summary reads absent and nothing flags. An existing
-    but unreadable store is itself flagged, never a
-    silent absence."""
+    """Per-program register counts and the two gap readings."""
     flagged = []
     if not st["register_db"].is_file():
         return {"present": False, "programmes": {}}, flagged, {}

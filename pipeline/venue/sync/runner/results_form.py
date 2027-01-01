@@ -212,7 +212,6 @@ def resolve_results(job, caller, registry, home_repo=None) -> "tuple[dict | None
         # The flipped default (venue-refresh Step 1): an
         # undeclared results face takes the branch form on
         # the job's home repo, under the default branch —
-        # pull is never the silent default.
         return {"repo": home_repo, "branch": default_results_branch(job)}, "default-branch"
     return None, None
 
@@ -547,8 +546,7 @@ def stamp_results(rec, job, decl, source, clone_url) -> None:
 def stamp_results_bucket(rec, decl, source) -> None:
     """Stamp the record's results face at claim for the
     bucket form: route "bucket", the declared bucket, and
-    the run's prefix under the adapter's record format —
-    the address the collector reads the marker from."""
+    the run's prefix under the adapter's record format —"""
     from . import bucket as _bucket_mod
 
     prefix = _bucket_mod.run_prefix(rec.get("venue") or "colab", rec.get("run_id"), rec.get("attempt", 1))

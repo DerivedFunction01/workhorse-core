@@ -138,13 +138,8 @@ class TestAutoCommit(Fixture):
                  env=self.env).stdout, "detached work\n")
 
     def test_dirty_tree_under_cap_stands_uncommitted(self):
-        # The auto-commit serves the cut alone (the selection-first
-        # cure for the 2026-12-31 specimen class, where the trim's
-        # generated-subject commits captured standing lane work
-        # mid-flight): under the cap the tree stands with its work
-        # exactly as the lane left it — uncommitted, its status
-        # dirty, its branch unmoved. This specimen supersedes the
-        # under-cap auto-commit form it replaces.
+        # The auto-commit serves the cut alone: under the cap,
+        # the tree stands with its work as the lane left it.
         tree = self.add_tree("repo-a-c-wt", "feat/c",
                              [("c.txt", "committed\n")], NOW - 4000)
         (tree / "c.txt").write_text("work in progress\n")

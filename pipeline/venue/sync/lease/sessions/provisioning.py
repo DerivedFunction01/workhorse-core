@@ -32,8 +32,7 @@ REMOTE_VERDICT = "/content/provision-verdict.json"
 def pre_claim_plant_refusal(local_path) -> "str | None":
     """The pre-claim plant verdict (venue-refresh Step 2):
     an unhealthy git-identity plant at the source checkout
-    refuses before claim, naming its state — never as a
-    transport failure after launch. None when healthy."""
+    refuses before claim, naming its state — never as a"""
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
@@ -87,7 +86,7 @@ def _denylist_sources(repo: Path) -> list:
     import os
 
     state_dir = Path(repo) / "pipeline" / "platform" / "state"
-    named = os.environ.get("STARTER_DENYLIST_FILE")
+    named = foundation.env.get("STARTER_DENYLIST_FILE")
     platform = Path(named) if named else state_dir / DENYLIST_NAMES[0]
     return [platform, state_dir / DENYLIST_NAMES[1]]
 
@@ -95,12 +94,7 @@ def _denylist_sources(repo: Path) -> list:
 def ensure_denylist_plant(colab, repo: Path, session: str) -> dict:
     """Plant the provisioned denylists at a fresh session's
     root state, where the results-push leg reads them: a
-    generation minted without the plant refuses every bound
-    push. Once per generation (the stamp's denylist field
-    carries it), retried on the provisioning window after a
-    failure; absent sources plant nothing and the push leg
-    stays fail-closed on that session.
-    """
+    generation minted without the plant refuses every bound"""
     stamp = read_stamp(repo, session)
     if stamp.get("denylist") == "planted":
         return {"denylist": "planted"}

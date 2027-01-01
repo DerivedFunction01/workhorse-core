@@ -58,13 +58,7 @@ _REAP_READ_TIMEOUT_S = 45
 def _read_sessions_text(colab, diag: dict | None = None, attempts: int | None = None, timeout: int = 120) -> str | None:
     """The session census in listing-text form (venue-refresh
     Step 16): the names on the google-colab-cli's own session
-    state, as a JSON list — the carrier's census, not a dialed
-    `colab sessions` listing. None when the CLI state is
-    unreadable or damaged (unknown, never absent: a lease
-    record once vanished under a listing read as empty).
-    The attempts/timeout parameters stand for the callers
-    that pass their read budgets; a local state read has no
-    channel to retry against."""
+    state, as a JSON list — the carrier's census, not a dialed"""
     if binding_damaged():
         if diag is not None:
             diag.update({"attempts": 1, "read_error": "binding-damaged"})
@@ -248,7 +242,6 @@ def stop_session_safe(colab, session: str) -> str:
         # The binding-driven list can carry a name whose
         # assignment is already gone server-side (its endpoint
         # answers 404): the assignments read is the absence
-        # evidence the tiers above cannot see.
         assignments = assignments_list()
         if assignments is not None and not any(
             endpoints_match(a.get("endpoint"), endpoint) for a in assignments

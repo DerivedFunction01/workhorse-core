@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
-"""The HF Buckets backend: the one module that knows the provider - its CLI bucket
-commands, the hf://buckets/ address form, credentials read from the environment at
-invocation (never planted), and its rate/reset face. It registers behind bucket.py's
-adapter seam on import; absent the CLI or a token it forms no backend.
-
-The backend serves bucket.py's two-generation rotation: VENUE_BUCKET_ID names the
-base id, writes resolve to the active generation's bucket, reads resolve across
-the readable generations (the retired one inside its overlap window), and a write
-or listing pass wipes the retired generation once its window has passed.
-"""
+"""The HF Buckets backend: the provider's CLI bucket
+commands and address form, credentials read from the
+environment at invocation (never planted); serves
+bucket.py's two-generation rotation."""
 
 import json
 import shutil
@@ -23,8 +17,7 @@ from .foundation import env
 
 # The bucket base this backend serves, named by the
 # environment at invocation: VENUE_BUCKET_ID, in the
-# provider's namespace/name form. The rotation's
-# generation suffix derives from it per call.
+# provider's namespace/name form.
 _BUCKET_ENV = "VENUE_BUCKET_ID"
 _TOKEN_ENVS = ("HF_TOKEN", "HUGGINGFACE_HUB_TOKEN")
 _CLI_TIMEOUT_S = 600
@@ -94,12 +87,9 @@ class HfBucketBackend(BucketBackend):
             return dest.read_bytes()
 
     def _actuate_rotation_wipe(self):
-        """The rotation's wipe, actuated opportunistically
-        on the rendezvous verbs: once the retired
-        generation's overlap window has passed, its
-        standing prefixes are removed. Stateless - an
-        already-wiped generation lists empty and the
-        pass is a no-op."""
+        """The rotation's wipe, actuated on the rendezvous
+        verbs once the retired generation's overlap
+        window has passed. Stateless."""
         due = _bucket.wipe_due_generation(self._now())
         if due is None:
             return

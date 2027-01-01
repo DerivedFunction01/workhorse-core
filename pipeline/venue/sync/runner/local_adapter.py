@@ -135,9 +135,7 @@ def _default_venue():
 def _local_pin_files(repo):
     """Every local target's forwarder pin file, read from
     the lease config: the surrogate bridge's credential
-    sources are the targets' own pins, named by the
-    config alone — no target's pin path is hardcoded
-    here, so a target rename is a config act only."""
+    sources are the targets' own pins, named by the"""
     try:
         from .foundation import lease
 

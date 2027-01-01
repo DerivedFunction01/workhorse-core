@@ -111,14 +111,8 @@ class BatchFunnel:
         outcome = self.exec_script.pop(0)
         if outcome[0] == "timeout":
             raise subprocess.TimeoutExpired(argv, timeout)
-        # The Step 12 form discriminates nothing by script
-        # name: the batched read and the batched face's
-        # per-leg fallback both ride the checked-in
-        # slot_probe.py, told apart only by the scripted
-        # outcome kind. A probe outcome renders keyed by
-        # the VENUE_SLOTS payload when the exec carries
-        # one (the fallback's parameterized form), bare
-        # otherwise (the generated per-slot probe).
+        # Both rides ride slot_probe.py, told apart only by
+        # the scripted outcome kind, never by script name.
         if outcome[0] == "batch":
             self.batch_exec_calls += 1
             return subprocess.CompletedProcess(argv, 0, json.dumps(outcome[1]) + "\n", "")
@@ -243,10 +237,8 @@ def test_read_slots_parses_and_names_its_slots(tmp_path):
     leaf = load_leaf(tmp_path, colab)
     assert leaf.read_slots("sess", "run-1", "pre", ["runs/run-1/a.py", "runs/run-1/b.py"]) == readings
     assert colab.exec_calls == 1
-    # One exec for the whole set: the checked-in
-    # parameterized runner (Step 12) rides -f, and every
-    # slot it reads rides the VENUE_SLOTS --env payload —
-    # no staged script names them.
+    # One exec for the whole set: every slot rides the
+    # VENUE_SLOTS --env payload; no staged script names them.
     argv = colab.exec_argv[0]
     script = Path(argv[argv.index("-f") + 1])
     assert script.name == "slot_probe.py"

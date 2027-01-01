@@ -56,10 +56,7 @@ def _resolved(name: str) -> str:
 def resolve_session(flag: str | None) -> str | None:
     """-s flag, then $COLAB_SH_SESSION, then the most recently
     used lease record — the core's own definition (records
-    .load_record), the one every other consumer resolves by.
-    A named target resolves to its standing generation first:
-    the CLI creates a runtime for an unresolved name.
-    """
+    .load_record), the one every other consumer resolves by."""
     if flag:
         return _resolved(flag)
     if env.get("COLAB_SH_SESSION"):

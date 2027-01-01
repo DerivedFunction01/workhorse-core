@@ -38,7 +38,6 @@ def pull_outputs(rec: dict, job: dict, session: str, remote_out: str, reader_sta
         # Pull is retired for bucket-declared Colab runs
         # (venue-refresh Step 5): the route refuses the
         # pull leg — the run settles from its bucket
-        # marker, never from a download.
         return rec.get("pulled", [])
     pulled_now = []
     stats = (reader_state or {}).get("outputs") or {}
@@ -330,8 +329,6 @@ def finalize_run(rec: dict, job: dict, session: str, remote_out: str, reader_sta
         # The bucket form's finalize is the collector's
         # bucket settle (records_collector.settle_from_
         # bucket via execute_poll's bucket path); a pull
-        # finalize on a bucket-declared run is a refused
-        # leg, named on the result.
         return 2, {
             "run_id": rec["run_id"], "state": "failed",
             "error": "pull refused: this run declared the bucket route — its completion settles from the bucket-side marker, and no pull leg rides it",

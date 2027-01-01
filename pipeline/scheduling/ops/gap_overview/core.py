@@ -11,6 +11,13 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
+_env_spec.loader.exec_module(env)
+
 HERE = Path(__file__).resolve()
 SCHED_ROOT = HERE.parents[2]  # pipeline/scheduling
 PIPELINE_ROOT = HERE.parents[3]  # pipeline
@@ -31,7 +38,7 @@ TERMINAL_RUN_STATES = ("succeeded", "failed", "complete", "orphaned")  # settled
 
 
 def _env_path(name, default):
-    raw = os.environ.get(name)
+    raw = env.get(name)
     return Path(raw) if raw else default
 
 
@@ -88,13 +95,9 @@ def stores():
     }
 
 
-# The parse intent's home for this cluster is the
-# workrecord lib's util (the date-family map: scheduling
-# ops bind it by derived path) — the tolerant instant
-# parse lives there, never copied here. util is a package
-# module (it imports its sibling paths relatively), so it
-# is loaded under a synthetic package rooted at the lib
-# dir, the local_test_ledger seam's form.
+# The parse intent's home is the workrecord lib's
+# util, loaded under a synthetic package rooted at
+# the lib dir; never copied here.
 import importlib.util as _importlib_util
 import sys as _sys
 import types as _types
@@ -189,10 +192,7 @@ def project_roots(registry_path):
 
 
 def _load_harness():
-    """The workrecord harness's armed-row sync and its
-    project sweep, imported in place (its lib package
-    rides its own tree). None when the tree runs
-    standalone, outside the mega repo."""
+    """The workrecord harness's sync and sweep; None standalone."""
     root = PIPELINE_ROOT / "workrecord"
     if not (root / "lib" / "progress"
             / "attention.py").is_file():
@@ -208,19 +208,8 @@ def _load_harness():
 
 
 def reconcile_armed(st):
-    """Reconcile the armed store against the todo files
-    before the measure reads it: rows for closed,
-    disarmed, or archived todos are removed, missing
-    rows for armed todos are written, lapsed rows are
-    refreshed (the harness's sync_all over the registry
-    roots). Production form only: the pass runs it when
-    the armed dir and the registry are the live stores,
-    or when GAP_OVERVIEW_ARMED_RECONCILE=1 forces it;
-    =0 disables it outright — fixture runs, which
-    override the stores, never reconcile. Never raises:
-    a reconcile failure is named in the outcome and the
-    measure proceeds on the store as it stands."""
-    mode = os.environ.get("GAP_OVERVIEW_ARMED_RECONCILE")
+    """Reconcile the armed store against the todo files."""
+    mode = env.get("GAP_OVERVIEW_ARMED_RECONCILE")
     if mode == "0":
         return {"action": "disabled"}
     if mode != "1":
@@ -240,15 +229,8 @@ def reconcile_armed(st):
     attention, sweep_mod = harness
     try:
         # The project set is the harness's own sweep over
-        # the registry roots — the same enumeration the
-        # workbench server measures from. sync_all's
-        # removal leg trusts the set's completeness: a
-        # project the enumeration misses would lose its
-        # live rows, so the set is never hand-built from
-        # the registry's root paths (a repo root need not
-        # carry its plans at its top — the workrecord's
-        # own plans live under its pipeline subdir, found
-        # by the sweep's manifest walk).
+        # the registry roots; the set is never hand-built,
+        # since sync_all's removal leg trusts its completeness.
         roots = sorted(
             set(project_roots(st["repos_registry"]).values()))
         swept = sweep_mod.sweep(roots)
@@ -263,19 +245,7 @@ CHECKPOINT_PREFIX = "progress-checkpoint:"
 
 
 def todo_measure(todo_path):
-    """(status, newest progress, stop line) from a todo
-    file; (None, None, None) when the file is absent.
-
-    Progress evidence is the newest of two machine
-    records the workbench itself writes into the file:
-    a conforming progress-checkpoint stamp (an ISO
-    instant at the head of the line) and a transition
-    record (the set-status act log, one JSON object per
-    line carrying its `at`). Prose checkpoints carry no
-    instant and never count; a lane whose checkpoints
-    stand in prose form still moves its basis by its
-    transitions, so a frozen armed_at never ages a
-    working row stalled on this measure's face."""
+    """(status, newest progress, stop line) from a todo file."""
     try:
         lines = Path(todo_path).read_text(
             encoding="utf-8", errors="replace"

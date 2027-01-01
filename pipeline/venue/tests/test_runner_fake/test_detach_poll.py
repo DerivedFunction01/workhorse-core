@@ -153,11 +153,8 @@ def test_poll_loop_fails_fast_once_the_session_is_confirmed_absent(tmp_path):
 
 
 def test_poll_classification_unknown_never_fails_the_run(tmp_path):
-    """E11: unknown is not death. With the session census
-    damaged — the CLI's local binding unreadable, the core's
-    definitive unknown (an unreadable census is no evidence,
-    never an absence) — and the
-    """
+    """E11: unknown is not death: an unreadable census is
+    no evidence, never an absence."""
     env = flaky_env(tmp_path, ctl={"fail_reads": 99})
     out = _detach_smoke(env)
     binding = Path(env["HOME"]) / ".config" / "colab-cli" / "sessions.json"
@@ -195,15 +192,8 @@ def test_poll_failure_burst_below_the_bound_changes_nothing(tmp_path):
 
 
 def _install_pull_smoke(env, name="smokepull"):
-    """The smoke job's heartbeat payload under a declared
-    pull results route: the fixture programme's default
-    route is the branch form, whose collection never rides
-    the download channel at all, so the chunked-transfer
-    specimen stands on a job that declares the pull
-    exception (with its reason, as the form requires).
-    Installed the stray-job way: the fixture repo's jobs
-    symlink is replaced by a real dir holding this one job.
-    """
+    """Install the smoke job the stray-job way: the jobs
+    symlink becomes a real dir holding this one job."""
     root = Path(env["TEST_REPO_ROOT"])
     jobs_dir = root / "adapters" / "colab" / "jobs"
     if jobs_dir.is_symlink():

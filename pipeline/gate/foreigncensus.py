@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
 """Foreign-content census component: the census governs
-the whole tracked surface of the repo — tracked contents
-first, with commit messages and untracked state as
-additional surfaces. The gate leg reads commit messages;
-the cadence pass reads all three surfaces, tracked
-contents through the specimen population. A missing
-denylist is an error, never a skip.
-"""
+the whole tracked surface; a missing denylist is an
+error, never a skip."""
 import os
 import re
 import subprocess
@@ -49,21 +44,12 @@ def _text_in_scope(rel):
 
 
 # The tracked-code specimen population (cadence mode
-# only): a tracked file is a census candidate when a
-# programme term and a specimen shape stand in it
-# together. A term alone is public vocabulary and
-# never convicts; a shape alone is machinery noise.
-# Candidates escalate for classification — the census
-# detects, it does not judge.
+# only): a candidate carries a programme term and a
+# specimen shape together; either alone never convicts.
 TERMS_PATH = "pipeline/platform/state/programme-terms.txt"
 
-# Specimen shapes: a full git sha (a live commit's
-# fingerprint), a run stamp (letters running into
-# three or more digits, the fleet's run-id form), a
-# dated job name (a word carrying an eight-digit
-# date, the per-fire job folder form), and an
-# embedded run timestamp (the ISO-basic stamp a
-# live run's id carries).
+# Specimen shapes: a full git sha, a run stamp, a
+# dated job name, and an embedded run timestamp.
 SPECIMEN_SHAPES = (
     re.compile(r"\b[0-9a-f]{40}\b"),
     re.compile(r"\b[a-z][a-z0-9]*[0-9]{3,}[a-z0-9-]*\b"),
@@ -73,13 +59,9 @@ SPECIMEN_SHAPES = (
 
 
 def _terms(root):
-    """(terms, provisioned) — the programme terms for
-    the tracked-code specimen population, read from
-    the untracked plant in the platform state home.
-    Terms are programme names and handles: public
-    vocabulary that must never stand in a tracked
-    file as a list, so the plant is untracked state,
-    provisioned the denylist's way."""
+    """(terms, provisioned) — the programme terms,
+    read from the untracked plant in the platform
+    state home."""
     path = os.path.join(str(root), TERMS_PATH)
     try:
         with open(path, encoding="utf-8") as fh:
@@ -95,9 +77,7 @@ def _terms(root):
 
 def _term_pattern(term):
     """Whole-word match for a programme term: no
-    letter on either side (the boundary rule), so a
-    longer word carrying the term's letters is not
-    the term."""
+    letter on either side (the boundary rule)."""
     return re.compile(
         r"(?<![A-Za-z])" + re.escape(term) +
         r"(?![A-Za-z])", re.IGNORECASE)
@@ -105,12 +85,8 @@ def _term_pattern(term):
 
 def evaluate_tracked(terms, entries):
     """(rows, scanned) — specimen rows over tracked
-    entries: (relpath, lines). One row per file, at
-    the first line where a programme term and a
-    specimen shape stand together in the file (not
-    necessarily the same line: a specimen file binds
-    its term and its live fingerprint across its
-    whole text)."""
+    entries: one row per file, at the first line where
+    a term and a specimen shape stand together."""
     patterns = [_term_pattern(term) for term in terms]
     rows = []
     for relpath, lines in entries:
@@ -140,55 +116,33 @@ def evaluate_tracked(terms, entries):
 
 
 # The shape population (cadence mode only): specimen
-# shapes that convict with no programme term at all,
-# because a real specimen's name is exactly what no
-# list carries in advance. A hit passes only when
-# the fictional register's declared forms cover it —
-# the register plant is the classification baseline,
-# so an unlisted real specimen convicts on its shape
-# and an undeclared fictional form costs a
-# classification read, never the reverse.
+# shapes that convict with no programme term at all;
+# the fictional register plant is the baseline.
 FICTIONAL_PATH = "pipeline/platform/state/fictional-forms.txt"
 
 # A session name: two words and a two-digit number,
-# with an optional registration stamp (-r plus ten
-# digits). A dated run id: a word prefix carrying an
-# eight-digit date, bare or with its ISO-basic time.
-# An incident narration: the "(the X specimen:" cite
-# form production comments carry.
+# with an optional registration stamp. A dated run
+# id and the "(the X specimen:" narration form.
 SESSION_SHAPE = re.compile(
     r"(?<![A-Za-z0-9-])[a-z]+-[a-z]+-[0-9]{2}"
     r"(?:-r[0-9]{9,10})?(?![A-Za-z0-9-])")
 
 # Generated dependency manifests stand outside the
-# shape population: their tokens are registry package
-# names and versions, which take the session shape by
-# construction and are not authored specimens.
+# shape population: their tokens take the session
+# shape by construction.
 SHAPE_SKIP_NAMES = {"package-lock.json", "bun.lock"}
 
 # The leg's own home stands outside the shape
-# population: the component's source and its test
-# specimens carry the shapes as their subject
-# matter, the way the denylist never scans its
-# plant.
+# population: its source and tests carry the shapes
+# as their subject matter.
 SHAPE_SKIP_PATHS = {
     "pipeline/gate/foreigncensus.py",
     "pipeline/gate/tests/test_foreigncensus.py",
 }
 
-# Dated run ids are not a term-free shape. Dated
-# names are the fleet's universal fixture-job
-# naming — the cured tip carries over a hundred
-# dated fixture prefixes, so a register baseline
-# wide enough to pass them convicts nothing, and a
-# narrower one candidates on the whole fixture
-# corpus. The dated specimens the rewrite convicted
-# rode programme prefix families and incident
-# narrations: the term-paired population covers the
-# first, the narration shape below the second, and
-# prefix-family enumeration over blobs is the
-# rewrite-class act's method, homed here as the
-# shared recognizer for that act to import.
+# Dated run ids are not a term-free shape: dated
+# names are the fleet's universal fixture-job naming,
+# so the recognizers below are a shared home only.
 DATED_RUN_SHAPES = (
     re.compile(r"(?<![A-Za-z0-9-])[a-z][a-z0-9-]*"
                r"-[0-9]{8}T[0-9]{6}Z"),
@@ -201,16 +155,8 @@ NARRATION_SHAPE = re.compile(
 
 def _fictional_forms(root):
     """(patterns, provisioned) — the fictional
-    register's declared forms, one pattern per line,
-    read from the untracked plant in the platform
-    state home. The register is the fleet's invented
-    world (its session-name families, its round
-    registration stamps, its specimen corpus and
-    persona forms); a shape hit the register covers
-    is fixture, and the register must never stand in
-    a tracked file as a list, so the plant is
-    untracked state, provisioned the denylist's
-    way."""
+    register's declared forms, read from the untracked
+    plant in the platform state home."""
     path = os.path.join(str(root), FICTIONAL_PATH)
     try:
         with open(path, encoding="utf-8") as fh:
@@ -229,14 +175,9 @@ def _covered(forms, text):
 
 
 def _narration_covered(forms, cited):
-    """A narration is covered when its cited name is
-    a declared form: a register pattern fullmatching
-    the cited text, a session token inside it whose
-    family fullmatches, or a bare specimen stamp
-    standing as the cited name. A pattern merely
-    occurring inside the cited text never rescues
-    it — a real specimen's id contains the fictional
-    stamp forms by construction."""
+    """A narration is covered when a register pattern
+    fullmatches its cited name or a session token in
+    it; a pattern merely occurring inside never does."""
     if any(form.fullmatch(cited) for form in forms):
         return True
     for match in SESSION_SHAPE.finditer(cited):
@@ -249,11 +190,8 @@ def _narration_covered(forms, cited):
 
 def evaluate_shapes(forms, entries):
     """(rows, scanned) — shape rows over tracked
-    entries: (relpath, lines). One row per file, at
-    the first line carrying a specimen shape the
-    fictional register does not cover: a session
-    name, a dated run id, or an incident narration
-    whose cited name the register does not cover."""
+    entries: one row per file, at the first specimen
+    shape the fictional register does not cover."""
     rows = []
     for relpath, lines in entries:
         if lines is None:
@@ -492,10 +430,7 @@ def scan(root, repo_root, untracked=False,
     if tracked:
         # Cadence mode only: specimen rows are census
         # candidates for classification, never gate
-        # failures, so they join rows alone. The caller
-        # has verified the terms plant (a missing plant
-        # is the caller's machinery failure, as the
-        # denylist is this function's).
+        # failures, so they join rows alone.
         terms, terms_ok = _terms(repo_root)
         forms, forms_ok = _fictional_forms(repo_root)
         if terms_ok or forms_ok:

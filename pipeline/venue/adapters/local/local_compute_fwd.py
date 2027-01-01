@@ -63,8 +63,7 @@ def _usage_exit(message: str) -> SystemExit:
 def _parse_argv(argv):
     """((target host, target port), pin path, listen port,
     funnel pin path or None, resolved address or None)
-    from the declared surface. A refusal is a loud usage
-    exit, never a fallback."""
+    from the declared surface. A refusal is a loud usage"""
     try:
         result = _argv.parse(DECLARATION, argv)
     except _argv.UsageError as exc:

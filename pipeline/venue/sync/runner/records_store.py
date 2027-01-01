@@ -528,8 +528,7 @@ class Store:
     def iter_all(self, state=None):
         """Yield every assembled record in (started_at,
         run_id) order, optionally in one state. The scan
-        materializes under the read retry: a lock hit mid-scan
-        restarts it whole on a fresh connection."""
+        materializes under the read retry: a lock hit mid-scan"""
         if not self.db_path.exists():
             return
         def _attempt(conn):

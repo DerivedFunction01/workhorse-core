@@ -20,13 +20,7 @@ def measure_venues(st):
 
 
 def _standing_tenants(jobs):
-    """Live tenants on one sampler jobs face: a face
-    stands when its tree (the process leg's tree_alive)
-    or its session (the evidence leg's session_live)
-    stands and its verdict is not pre-launch — the
-    classifier's own live derivation (venue_classify),
-    mirrored. A face carrying neither liveness field
-    stands on its presence in the projection alone."""
+    """Live tenants on one sampler jobs face."""
     count = 0
     for face in jobs or []:
         if not isinstance(face, dict):
@@ -46,14 +40,7 @@ def _standing_tenants(jobs):
 
 
 def _record_tenants(st):
-    """Non-terminal run records per named session: the
-    census face for a session the sampler projects no
-    jobs face for. A terminal record is settled history
-    and never counts — but a session whose records are
-    all terminal still stands in the map at zero: its
-    presence is the fresher face, so the census reads
-    its count from here whenever it stands in the map
-    at all."""
+    """Non-terminal run records per named session."""
     counts = {}
     for rec, _source in _runs.records(st["runs"]):
         if not isinstance(rec, dict):
@@ -69,18 +56,7 @@ def _record_tenants(st):
 
 
 def _sampler_stale(age_s, now, backoff):
-    """The staleness verdict for one session's sample.
-    The flat bound (SAMPLER_STALE_S) governs a target
-    the sampler reads on its own cadence. A target
-    under a declared backoff is read on the backoff's
-    schedule instead: its sample legitimately ages to
-    the declared interval between reads, so the flag
-    stands only once the age clears the interval plus
-    the flat bound AND the declared next read (plus
-    the flat bound as grace for the read to land) has
-    passed. A backoff record missing a field leaves
-    that field's form unapplied; a record with neither
-    field falls back to the flat bound entire."""
+    """The staleness verdict for one session's sample."""
     if age_s is None or age_s < SAMPLER_STALE_S:
         return False
     if not isinstance(backoff, dict):
@@ -99,14 +75,7 @@ def _sampler_stale(age_s, now, backoff):
 
 
 def _store_sample_stamp(var_dir, name):
-    """The sampler's latest sample stamp for one target
-    from its sample store (venue-samples-<name>.jsonl in
-    the same var dir): the last parseable sample's at.
-    None when the store holds no parseable sample — the
-    store is the sampler's current write (the refresh
-    plan's ninth step retired the face-file write), so
-    where it stands it governs the sample age; targets
-    the store never carries fall back to the face file."""
+    """The sampler's latest sample stamp for one target, or None."""
     path = var_dir / f"venue-samples-{name}.jsonl"
     try:
         lines = path.read_text().splitlines()
@@ -129,29 +98,7 @@ def _store_sample_stamp(var_dir, name):
 
 
 def measure_sessions(st, now):
-    """Per-session sampler and tenancy readings: for
-    every session carrying a venue-state file or a lease
-    record — the sample age from the sampler's sample
-    store (its latest sample's stamp, the face file's
-    sampled_at as the fallback where the store holds
-    none) with its sampler_stale flag (the flat
-    cadence bound, or the target's declared backoff
-    where a backoff record stands), the flag scoped
-    to live sessions (a gone
-    session's file never advances by design, so its age
-    never flags; the age rides every entry regardless),
-    and the tenant census from live faces only: where
-    the sampler projects a jobs face, its standing jobs
-    govern; for a session it projects none for, the
-    non-terminal run records naming it govern where
-    records stand, and the lease record's own list —
-    pruned to its live projection at every save — is
-    the remaining face. A session is live when its
-    classification stands and is not gone, or its
-    lease record stands. A lease record naming a
-    distinct target folds into the target's entry —
-    one entry per machine, the lease's session name
-    carried as its alias."""
+    """Per-session sampler and tenancy readings."""
     sessions = {}
     sampler_faced = set()
     for path in sorted(st["venue_var"].glob("venue-state-*.json")):
@@ -221,17 +168,9 @@ def measure_sessions(st, now):
         if isinstance(target, str) and target and target != name:
             entry["_lease_target"] = target
     record_tenants = None
-    # One machine, one entry: a lease record naming a
-    # distinct target is the same machine the sampler
-    # reads under the target's name (the local venues'
-    # lease face and sampler face) — fold the lease face
-    # into the target's entry, carrying the lease's own
-    # session name as the entry's alias, so a still-up
-    # check keyed to either name finds the whole face.
-    # The folded entry carries its own census, read by
-    # the same live-face rule as any session the sampler
-    # projects no jobs face for; the machine's tenancy
-    # is the stronger of its two faces' counts.
+    # One machine, one entry: fold a lease face naming a
+    # distinct target into the target's entry, carrying the
+    # lease's session name as the entry's alias.
     for name in [n for n, e in sessions.items() if "_lease_target" in e]:
         lease_entry = sessions.pop(name)
         target = lease_entry.pop("_lease_target")
@@ -258,12 +197,9 @@ def measure_sessions(st, now):
         entry.setdefault("sampler_stale", False)
         entry.setdefault("lease_present", False)
         if name not in sampler_faced and "tenants" not in entry:
-            # No sampler jobs face for this session: the
-            # run records naming it are its census where
-            # records stand (read once, on first need);
-            # where none do, the lease record's own list,
-            # pruned to its live projection at every save,
-            # is the remaining face.
+            # No sampler jobs face: the run records naming
+            # it are its census where they stand; otherwise
+            # the lease record's own list is the face.
             if record_tenants is None:
                 record_tenants = _record_tenants(st)
             entry["tenants"] = (
@@ -276,24 +212,14 @@ def measure_sessions(st, now):
             entry["lease_present"]
             or (entry["state"] is not None and entry["state"] != "gone")
         )
-        # Staleness is a claim about a session the sampler
-        # still carries: a session that is not live here is
-        # gone — its lease record left the store and its
-        # state file terminalized in place, so its sample
-        # never advances again by design and its age is
-        # not neglect. The age itself rides the entry
-        # regardless; only the flag is scoped. A carried
-        # session keeps the face entire, whatever its
-        # state file still says (dark, or gone in the
-        # return window before its first fresh sample):
-        # its un-advanced sample is a true reading.
+        # Staleness is scoped to live sessions: a gone
+        # session's sample never advances by design, so
+        # its age is not neglect; the age rides regardless.
         if not entry["live"]:
             entry["sampler_stale"] = False
         # The contradiction face: the sampler reads the
-        # session idle — no live job trees — while the
-        # census stands above zero. The two faces cannot
-        # both be true; the flag surfaces the measure
-        # defect, never a not-tenant-free rationale.
+        # session idle while the census stands above zero;
+        # the flag surfaces the measure defect.
         entry["idle_state_with_tenants"] = bool(
             entry["state"] == "idle" and entry["tenants"] > 0
         )

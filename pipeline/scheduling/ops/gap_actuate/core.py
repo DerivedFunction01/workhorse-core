@@ -10,6 +10,13 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import importlib.util as _env_importlib
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_scheduling_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
+_env_spec.loader.exec_module(env)
+
 HERE = Path(__file__).resolve()
 SCHED_ROOT = HERE.parents[2]  # pipeline/scheduling
 PIPELINE_ROOT = HERE.parents[3]  # pipeline
@@ -19,21 +26,15 @@ BODY_REF = "bodies/gap-actuate.md"
 BIN_DIR = SCHED_ROOT / "bin"
 SAMPLER_SEAT_CALLER = "venue-runner"
 VENUE_RUN_TIMEOUT_S = 120
-# A pass fires its re-placements sequentially, and each
-# fire costs seconds of runner validation; an unbounded
-# candidate set (a fleet-wide freeze can name ~90) spends
-# the job's whole 300 s bound on fires and the pass dies
-# before its record write — losing every issued successor
-# with it. The pass therefore carries a fire budget: once
-# it is spent, the remaining candidates record as
-# deferred and the next pass (5 min cadence) takes them.
+# A pass carries a fire budget: once spent, remaining
+# candidates record as deferred for the next pass.
 # GAP_ACTUATE_FIRE_BUDGET_S re-points it for tests.
 PASS_FIRE_BUDGET_S = 210.0
 
 
 
 def _env_path(name, default):
-    raw = os.environ.get(name)
+    raw = env.get(name)
     return Path(raw) if raw else default
 
 
@@ -91,10 +92,7 @@ parse_iso = _util.parse_instant
 
 
 def _load_writer():
-    """The pipeline platform's unified writer (contract
-    15), loaded by path — the ops/paths seam's pattern.
-    None when the tree runs standalone, outside the mega
-    repo."""
+    """The platform's unified writer, loaded by path; None standalone."""
     path = PIPELINE_ROOT / "platform" / "writer.py"
     if not path.is_file():
         return None
@@ -107,14 +105,7 @@ def _load_writer():
 
 
 def _routecheck():
-    """routecheck loaded from its home in the venue
-    tree under the synthetic venue_runner package —
-    the seam bin/gap_held's loader stands on, shared
-    with it: the package either bin minted is reused,
-    never re-minted. None when the venue tree does
-    not stand beside this one, or the leaf does not
-    load: no home, no verdict — the re-place
-    conditions price nothing."""
+    """routecheck loaded from the venue tree; None when it does not stand."""
     runner = PIPELINE_ROOT / "venue" / "sync" / "runner"
     if not (runner / "routecheck.py").is_file():
         return None
@@ -143,13 +134,7 @@ _FROZEN_BOUND = "unread"
 
 
 def _frozen_bound_s():
-    """FROZEN_EVIDENCE_S loaded from its home,
-    bin/gap-overview — the overview's one-cadence
-    bound the re-place condition prices the hold's
-    age against — never restated here. None when the
-    home does not stand beside this leg or does not
-    load: the aged condition then prices nothing, an
-    honest absence."""
+    """FROZEN_EVIDENCE_S loaded from bin/gap-overview; None when absent."""
     global _FROZEN_BOUND
     if _FROZEN_BOUND != "unread":
         return _FROZEN_BOUND
@@ -177,13 +162,7 @@ def read_json(path):
 
 
 def load_owners(path):
-    """(exact, namespaces, prefixes) caller routing from
-    the owners config — the restart-reconcile sweep's
-    form and file: `owners` maps a full caller name to
-    {chat}; `namespaces` maps a caller's namespace (the
-    segment before its first colon) to {chat}; `prefixes`
-    maps a caller-name prefix to {chat}. A missing or
-    malformed config resolves nobody."""
+    """(exact, namespaces, prefixes) caller routing from the owners config."""
     empty = ({}, {}, {})
     if str(SCHED_ROOT) not in _sys.path:
         _sys.path.insert(0, str(SCHED_ROOT))
@@ -235,10 +214,7 @@ def resolve_owner(caller, owners):
 
 
 def _load_outbox(state_dir):
-    """The scheduler outbox substrate (pipeline/dispatch),
-    the restart-reconcile planting form: Outbox over the
-    state dir with its Ledger. None when the substrate
-    is absent (a standalone tree)."""
+    """The scheduler outbox substrate; None when absent."""
     if str(PIPELINE_ROOT) not in _sys.path:
         _sys.path.insert(0, str(PIPELINE_ROOT))
     try:

@@ -227,13 +227,8 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertEqual(MOD.SAMPLER_STALE_S, 900)
 
     def test_sampler_staleness_reads_the_declared_backoff(self):
-        # The specimen pair from the live store: a sample
-        # aged 1125 s against a declared 960 s backoff
-        # whose next read stands eleven minutes out never
-        # flags; a sample aged past its interval plus the
-        # flat bound, with the declared read long past,
-        # still does. Both targets are live sessions, so
-        # the gone-scoping does not mask the verdicts.
+        # A sample aged inside its declared backoff never
+        # flags; aged past interval plus bound, it still does.
         from datetime import datetime, timezone
 
         now1 = datetime(2026, 11, 28, 12, 0, 0,
@@ -298,13 +293,8 @@ class GapOverviewPredicateCase(unittest.TestCase):
                          sessions["teal"])
 
     def test_sampler_staleness_reads_the_sample_store(self):
-        # The sampler writes the sample store, not the
-        # face files (the refresh plan's ninth step): a
-        # target whose face stamp froze at the last
-        # face-file write reads its age from the store's
-        # latest sample — fresh in the store, it never
-        # flags; and the store governs in the convicting
-        # direction too, against a fresh face stamp.
+        # The sampler writes the sample store, not the face
+        # files; the store governs the sample age both ways.
         from datetime import datetime, timezone
 
         now1 = datetime(2026, 11, 28, 12, 0, 0,

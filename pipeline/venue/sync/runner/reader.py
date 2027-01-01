@@ -2,9 +2,7 @@
 """The reader path: the reader payload (the checked-in
 parameterized runner under remote/), one bounded
 reader exec, and the poll-failure classification (E11) that
-decides whether a failing poll means a flaky reader, a busy
-kernel, or a session that died with its payload.
-"""
+decides whether a failing poll means a flaky reader, a busy"""
 
 import json
 import sys
@@ -55,9 +53,7 @@ READER_RUNNER = REPO / "sync" / "runner" / "remote" / "reader.py"
 class ReaderExec(NamedTuple):
     """One reader exec's parameterization (venue-refresh
     Step 12 remainder): the checked-in reader runner
-    under remote/, plus the run's remote out dir and
-    declared output names every poll of the run shares.
-    write_reader builds it; read_reader execs it."""
+    under remote/, plus the run's remote out dir and"""
 
     remote_out: str
     outputs: tuple
@@ -66,12 +62,7 @@ class ReaderExec(NamedTuple):
 def write_reader(run_id: str, remote_out: str, outputs: list) -> ReaderExec:
     """The reader exec's parameterization: checkpoint,
     heartbeat tail, launcher log tail, payload pids —
-    plus each declared output's size/mtime, the change
-    evidence pull_outputs skips on (E6). The payload
-    itself is the checked-in runner (remote/reader.py);
-    the run id named the per-run generated file this
-    replaces and names nothing now.
-    """
+    plus each declared output's size/mtime, the change"""
     return ReaderExec(remote_out, tuple(outputs))
 
 
@@ -92,8 +83,6 @@ def read_reader(session: str, reader: ReaderExec, poll_timeout: int) -> tuple[di
         # A refused exec is positive evidence about the
         # channel, not an unreadable answer: the refusal's
         # own content (the CLI's stderr) is the error, so
-        # the record's poll face names the refusal instead
-        # of collapsing it into the no-state class.
         detail = (chk.stderr or chk.stdout or "").strip()[-200:]
         return None, f"checkpoint poll refused (rc {chk.returncode}) at {now()}: {detail}"
     try:

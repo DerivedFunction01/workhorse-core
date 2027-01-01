@@ -32,10 +32,7 @@ LAUNCHER_RUNNER = REPO / "sync" / "runner" / "remote" / "launcher.py"
 class LauncherExec(NamedTuple):
     """The launch exec's parameterization (venue-refresh
     Step 12 remainder): the checked-in launcher runner
-    under remote/, plus the per-run values it rides —
-    the launch stamp (per-run job payload from
-    build_launch_stamp) and the share's sized
-    GATE_WORKERS, when the surface stamped one."""
+    under remote/, plus the per-run values it rides —"""
 
     stamp: str
     gate_workers: "str | None"

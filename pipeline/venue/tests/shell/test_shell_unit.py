@@ -102,9 +102,8 @@ def test_resolve_session_precedence(tmp_path, monkeypatch):
 
 
 def test_resolve_session_binds_a_plain_name_to_its_generation(tmp_path, monkeypatch):
-    # A plain lineage name handed to the CLI unresolved makes
-    # the CLI create a runtime for it; the named target binds
-    # to the standing record's generation instead.
+    # A plain name binds to the standing record's
+    # generation instead of creating a runtime for it.
     monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path))
     monkeypatch.delenv("COLAB_SH_SESSION", raising=False)
     _plant_record(tmp_path, "ridge-9-r4242", "2026-11-08T12:00:00+00:00")

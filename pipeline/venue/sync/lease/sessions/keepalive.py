@@ -87,14 +87,6 @@ def ensure_keepalive(colab, repo: Path, session: str) -> dict:
 # --- the held-session hold: bounded exec-probe form ---
 # Survival is kernel activity, not a control-plane read:
 # a heartbeat file read does not reset idle reclamation,
-# an exec does (the reaper's kernel pulse is the pattern
-# of record). The hold below is the only kept-session
-# survival form: real exec probes on a 240 s interval
-# with 30 s jitter, a 25-minute active hold, a 5-minute
-# no-probe grace, a 30-minute hard cap, and an automated
-# safety-stop on cap or grace expiry. heartbeat_age above
-# survives as a reporting read only (state faces); no
-# survival decision reads it.
 HOLD_PROBE_INTERVAL_S = 240
 HOLD_PROBE_JITTER_S = 30
 HOLD_ACTIVE_S = 25 * 60
@@ -105,8 +97,7 @@ HOLD_CAP_S = 30 * 60
 def exec_fresh(colab, repo: Path, session: str) -> tuple[bool, str]:
     """Exec-class freshness: one kernel pulse; the session
     reads fresh exactly when its kernel answers (ok) or is
-    positively busy executing (busy). This replaces the
-    heartbeat-read freshness on every survival path."""
+    positively busy executing (busy). This replaces the"""
     result = kernel_pulse(colab, repo, session)
     return (result in ("ok", "busy"), result)
 
@@ -115,13 +106,7 @@ def hold_session(colab, repo: Path, session: str, *, clock=None,
                  sleep=None, rng=None, probe=None) -> dict:
     """Hold one session inside the bounded exec-probe form
     and stop on the bound: probes ride kernel_pulse (an
-    exec, never a read) every HOLD_PROBE_INTERVAL_S plus
-    uniform jitter; the hold ends "cap" at HOLD_CAP_S,
-    "grace-expired" when no probe has succeeded for
-    HOLD_GRACE_S, and "active-done" when the active hold
-    completes with the final probe inside grace. The
-    safety-stop is automated: this function returns, and
-    no probe is issued past the cap."""
+    exec, never a read) every HOLD_PROBE_INTERVAL_S plus"""
     import random
     import time as _time
 

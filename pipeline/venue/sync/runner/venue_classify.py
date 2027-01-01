@@ -430,13 +430,7 @@ def write_state(state: dict, var_dir) -> Path:
 def stamp_actuate_decisions(state, sample, records_by_run_id, *, now_epoch):
     """The actuate-tier collapse (register V-6): the reap
     decisions are taken at the sampler's own read, in the
-    same pass that took the samples — the corroborating
-    fresh face is this read itself (a wedged candidate's
-    root standing in the fresh table, or absent from it).
-    The decisions are stamped on the state face as
-    actuate_decisions; the actuate pass executes the stamp
-    and computes no decisions of its own. Returns the
-    stamp dict."""
+    same pass that took the samples — the corroborating"""
     from .venue_actuate import reap_decisions
 
     faces = {}
@@ -471,15 +465,7 @@ def stamp_actuate_decisions(state, sample, records_by_run_id, *, now_epoch):
 def derive_state(var_dir, venue, records_by_run_id=None):
     """The venue's state face, derived at read time
     (register V-3): the classifier run over the sample
-    store's last two samples for the venue, with the disk
-    block and the backoff stamp composed in — the same
-    face write_state used to maintain as a file, computed
-    by the reader instead. Returns None when the store
-    holds no sample for the venue (a Colab session's face
-    is the lease lifecycle's own projection and never
-    stands in this store). Records default to the records
-    store's read per sampled run id; a record that cannot
-    be read prices as an empty record, never a failure."""
+    store's last two samples for the venue, with the disk"""
     from . import venue_sample as sample_mod
 
     store = sample_mod.SampleStore(root=var_dir)

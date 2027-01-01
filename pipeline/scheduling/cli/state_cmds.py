@@ -32,10 +32,7 @@ LOGS_DECLS = {
 
 
 def _ack_via_server(values, ping_id):
-    """POST the ack to the running server. Returns the acked
-    ping record on its 200, "no-such-ping" on its 404 verdict,
-    and None when the server does not answer (the caller then
-    opens the store directly, the server-down fallback)."""
+    """POST the ack to the running server; None when it does not answer."""
     import json
     import urllib.error
     import urllib.request

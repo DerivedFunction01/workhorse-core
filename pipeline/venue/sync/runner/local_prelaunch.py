@@ -32,12 +32,7 @@ def transport_conflict(job_name, seed, resume_id, transport_decl):
 def stamp_tenancy(rec, facts):
     """Stamp the run's measured tenancy (venue-refresh
     Step 14): when the facts carry the job's declared
-    footprint and a host probe (the host's cores and
-    memory, read at placement time), the record gains
-    {slots, caps, host} — slots from placement's measured
-    formula, caps for the launch's systemd-run scope.
-    Absent either input the stamp is skipped, never
-    fabricated."""
+    footprint and a host probe (the host's cores and"""
     footprint = facts.get("footprint")
     probe = facts.get("host_probe")
     if not isinstance(footprint, dict) or not isinstance(probe, dict):

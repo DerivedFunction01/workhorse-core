@@ -432,10 +432,8 @@ def test_birth_constructs_the_record_with_its_venue(tmp_path, monkeypatch):
 
 
 class FakeColab:
-    """The launch exec's fake: captures the launcher
-    exec's --env parameterization it is handed, answers
-    the seed apply for the checked-in seed runner,
-    """
+    """The launch exec's fake: captures the launcher's --env
+    parameterization and answers the seed apply."""
 
     def __init__(self):
         self.launcher_envs = []

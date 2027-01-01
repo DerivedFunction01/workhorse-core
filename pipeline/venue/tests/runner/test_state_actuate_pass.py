@@ -164,11 +164,8 @@ def test_exec_timeout_clamps_to_the_deadline():
 
 
 def test_fresh_faces_retired_the_pass_takes_no_fresh_probe(monkeypatch):
-    """Step 11 (actuate-tier collapse): the pass executes
-    the sampler's stamped decisions and takes no fresh
-    probe of its own — _fresh_faces is retired, and a
-    face carrying no stamp licenses nothing here.
-    """
+    """The pass executes the sampler's stamped decisions
+    and takes no fresh probe of its own."""
     entry = load_entry()
     assert not hasattr(entry, "_fresh_faces")
     seen = []

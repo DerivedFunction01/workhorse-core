@@ -101,15 +101,7 @@ def stamp_consumption(rec: dict, note: str, *, collector: "str | None" = None, s
 def settle_from_bucket(rec: dict, backend=None, retries: int = 2, sleep=time.sleep):
     """The bucket rendezvous' record-side settle leg
     (venue-refresh Step 5, challenge surviving form):
-    read the run's marker and catalog through the
-    adapter verbs — a direct get of the marker object,
-    never a listing — and stamp the bucket face onto
-    the record. Returns the marker dict when one
-    stands, else None. A rate-limited read retries on
-    the refusal's stated reset (bounded), then degrades
-    with the stamp on the record; an absent adapter
-    degrades the same way. No venue exec rides this
-    read."""
+    read the run's marker and catalog through the"""
     from . import bucket as _bucket_mod
 
     stamp = rec.get("results") or {}
@@ -158,10 +150,7 @@ def settle_from_bucket(rec: dict, backend=None, retries: int = 2, sleep=time.sle
 def bucket_heartbeat_stale(rec: dict, backend, at: "float | None" = None) -> bool:
     """The rendezvous' death read: the run's heartbeat
     object is stale past the write-off clock (the
-    standing 900 s machinery's bound), read by a direct
-    get. No heartbeat object at all is not staleness —
-    the write-off clock runs from the record's own
-    stamps in that case, as it does for every route."""
+    standing 900 s machinery's bound), read by a direct"""
     from . import bucket as _bucket_mod
     from .records_face import WRITE_OFF_CLOCK_S
 

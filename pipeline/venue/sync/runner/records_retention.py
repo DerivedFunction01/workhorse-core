@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
 """Run-record retention: the age-and-count cap the
 records store's maintenance verb enforces.
-
 Only terminal rows are removable, and a row's satellite
-rows (children, lists, residue, events) leave with it.
-Non-terminal rows are never removed, so a store whose
-live set alone exceeds the count cap reports the excess
-standing rather than dropping live records.
-
-The pass reads only the columns it decides on, streamed
-from the store: run id, state, and the two stamps. Whole
-records are never assembled here.
-"""
+rows (children, lists, residue, events) leave with it."""
 
 import time
 
@@ -38,8 +29,7 @@ def enforce_retention(store, *, max_age_days=RETENTION_MAX_AGE_DAYS,
                       max_runs=RETENTION_MAX_RUNS, now_epoch=None) -> dict:
     """Enforce the cap on one store: terminal rows past
     the age bound leave first, then the oldest terminal
-    rows until the count cap holds. Returns the removed
-    and standing counts with the caps applied."""
+    rows until the count cap holds. Returns the removed"""
     from . import records_store
 
     now_epoch = time.time() if now_epoch is None else now_epoch

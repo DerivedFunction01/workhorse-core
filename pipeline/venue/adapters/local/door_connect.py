@@ -1,11 +1,9 @@
 """SSH ProxyCommand shim driven by a declarative door binding.
-
 The binding file (JSON, named by the first argument, or by
 VENUE_DOOR_CONFIG when the argument is "-") declares the
-target and the entry kind with its parameters as data;
-this shim carries no platform values of its own.
-"""
+target and the entry kind with its parameters as data;"""
 import base64
+import importlib.util as _env_importlib
 import json
 import os
 import socket
@@ -14,13 +12,19 @@ import threading
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+_env_spec = _env_importlib.spec_from_file_location(
+    "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "env.py"))
+env = _env_importlib.module_from_spec(_env_spec)
+sys.modules[_env_spec.name] = env
+_env_spec.loader.exec_module(env)
+
 
 def _load_binding() -> dict:
     """The door binding this invocation serves: the file
     the first argument names (or VENUE_DOOR_CONFIG when
     the argument is "-"), parsed."""
     raw = sys.argv[1]
-    path = os.environ["VENUE_DOOR_CONFIG"] if raw == "-" else raw
+    path = env.require("VENUE_DOOR_CONFIG") if raw == "-" else raw
     return json.loads(Path(path).read_text())
 
 
@@ -28,7 +32,7 @@ def _connect_proxy(entry: dict, target: str) -> socket.socket:
     """One CONNECT through the entry's proxy: the proxy URL
     is read from the environment variable the entry names,
     with the port replaced by the entry's declared port."""
-    px = urlparse(os.environ[entry["proxy_env"]])
+    px = urlparse(env.require(entry["proxy_env"]))
     port = int(entry.get("proxy_port") or px.port)
     sock = socket.create_connection((px.hostname, port), timeout=30)
     auth = ""

@@ -27,12 +27,8 @@ from env_fixtures import runner_env as _base_runner_env  # noqa: E402
 
 def runner_env(tmp_path, **extra):
     env = _base_runner_env(tmp_path, **extra)
-    # The suite's ops fake serves the wire protocol on a
-    # loopback port for subprocesses no in-process patch
-    # can reach (the conftest exports its coordinates):
-    # plant them under the endpoint names the spawned
-    # venue-run's ops client resolves, replacing the
-    # fail-closed session values this env inherits.
+    # Plant the fake's coordinates under the endpoint names
+    # the spawned venue-run's ops client resolves.
     port = os.environ.get("VENUE_OPS_FAKE_PORT")
     token_dir = os.environ.get("VENUE_OPS_FAKE_TOKEN_DIR")
     if port and token_dir:
@@ -67,10 +63,8 @@ def outbox_events(env):
 
 
 def terminal_events(env, run_id):
-    # The outbox stands in the record store now (its
-    # outbox table, served by outbox_after); the file face
-    # the harness used to read is the drained copy a UI
-    # consumer writes, and no consumer runs in the fixture.
+    # The outbox stands in the record store now, served
+    # by outbox_after; no file face is read here.
     store = _store(runs_dir(env))
     return [e for e in store.outbox_after(0)
             if e.get("kind") == "run-terminal"
@@ -112,12 +106,8 @@ _STORE_CLASS = None
 
 
 def _store_class():
-    """The runner's record-store class, loaded as a
-    package leaf: records_store imports its siblings
-    (records_face, foundation, outcome), so it loads
-    inside a unit package over sync/runner with the
-    foundation and outcome the suite's other units
-    stub, never as a bare file."""
+    """The runner's record-store class, loaded inside a
+    unit package over sync/runner, never as a bare file."""
     global _STORE_CLASS
     if _STORE_CLASS is not None:
         return _STORE_CLASS
@@ -166,9 +156,7 @@ def _stamp_epoch(value):
 
 
 def _store(runs):
-    """The record store standing beside a runs dir: the
-    runner's records live in the store, the file tree
-    beside it is the retired form."""
+    """The record store standing beside a runs dir."""
     return _store_class()(Path(runs).parent / "runs.db")
 
 
@@ -179,8 +167,7 @@ def read_record(runs, run_id):
 
 def write_record(runs, rec):
     """Seed or restamp a record in both forms the suite's
-    readers use: the store (the runner's own reads) and
-    the file beside it (the suite's file-face readers)."""
+    readers use: the store and the file beside it."""
     _store(runs).append_with_outbox(rec)
     path = Path(runs) / f"{rec['run_id']}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -198,15 +185,8 @@ def _write_run_record(runs, run_id, session, state="running",
 
 
 def flaky_wrapper(tmp_path):
-    """A COLAB_BIN wrapper with a test-controlled failure budget,
-    steered by a JSON control file in the fake state dir:
-    fail_reads refuses that many reader execs — a reader exec
-    is the poll's bounded read of the run's session state,
-    whose argv carries the checked-in reader runner as its
-    -f file (sync/runner/remote/reader.py in production
-    form). The budget keys on that argv shape, never on a
-    name the payload happens to carry.
-    """
+    """A COLAB_BIN wrapper with a test-controlled failure
+    budget, keyed on the reader exec's argv shape."""
     wrapper = tmp_path / "flaky_colab.py"
     wrapper.write_text(
         "#!/usr/bin/env python3\n"

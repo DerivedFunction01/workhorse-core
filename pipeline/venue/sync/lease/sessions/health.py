@@ -40,13 +40,7 @@ def confirm_death(repo: Path, session: str, *, probe_ok: bool,
                   census_sessions) -> dict:
     """Two-signal death confirmation: a failed exec probe
     alone never writes a death verdict — the session
-    census must also read the session absent. census_sessions
-    is the census's live session names, or None when the
-    census itself could not be read (no verdict). The
-    verdict is journaled as a launch outcome at stage
-    "death" (ok = still standing). Returns {"dead": bool,
-    "signals": {"probe_ok": ..., "census": "present" |
-    "absent" | "unreadable"}}."""
+    census must also read the session absent. census_sessions"""
     if probe_ok:
         verdict = {"dead": False,
                    "signals": {"probe_ok": True, "census": "not-read"}}

@@ -24,11 +24,7 @@ _env_spec.loader.exec_module(env)
 def _bucket_poll_and_finalize(rec, job, run_id, usage_before):
     """The bucket rendezvous' poll (venue-refresh Step
     5, challenge surviving form): completion, progress,
-    and death detection read the bucket on the standing
-    cadence — a direct marker get per pass, the
-    heartbeat read feeding the write-off clock — and
-    no per-run polling rides venue execs. The record
-    settles from the bucket-side marker alone."""
+    and death detection read the bucket on the standing"""
     from . import bucket as _bucket_mod
     from .records_collector import bucket_heartbeat_stale, settle_from_bucket
 
@@ -74,7 +70,6 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
         # Bucket-declared Colab runs settle from the
         # bucket side: the through-session completion
         # poll does not run for them (deleted, not
-        # dual-run), and no pull leg rides them.
         return _bucket_poll_and_finalize(rec, job, run_id, usage_before)
     deadline = time.time() + timeout_s_of(job)
     cadence = job.get("checkpoint_pull_seconds", 300)
@@ -110,8 +105,6 @@ def poll_and_finalize(rec, job, session, run_id, remote_out, reader, usage_befor
             # Held-session poll form: the poll carries the
             # session's output stream and checkpoint
             # progress on the record, not a state-only read
-            # — a poll that only reads state is reporting,
-            # and reporting does not hold a session.
             rec["held_progress_units"] = done_units
             rec["held_output_tail"] = (state.get("job_log_tail") or [])[-20:]
             save_collector_evidence(rec, rec.get("caller"))

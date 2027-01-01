@@ -252,11 +252,6 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
         # A live reader pass stands, but it carries no
         # completion face at all — no checkpoint, no exit
         # stamp, no push verdict: the poll loop broke on
-        # another face (the heartbeat completion line)
-        # while this pass's reads raced the reap, so the
-        # push may still be in flight. The hold bounds it;
-        # only a finalize with no reader state at all (the
-        # orphan form) closes failed on this face.
         rec["collection_pending"] = declared
         rec.setdefault("collection_since", now())
         stamp["push_pending"] = outcome["error"]

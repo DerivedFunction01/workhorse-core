@@ -8,13 +8,11 @@ import subprocess
 import importlib.util as _importlib_util
 
 from .core import (BIN_DIR, HERE, SCHED_ROOT, VENUE_RUN_TIMEOUT_S, _frozen_bound_s, _routecheck, parse_iso)
+from .core import env as env_home
 
 
 def _fire_replacement(venue_run, job, caller):
-    """One re-placement fire through the runner's verb,
-    unpinned and daemonized. Returns (run_id, None) on a
-    claimed fire, (None, detail) on a refusal — a
-    refusal mints nothing and is the caller's to record."""
+    """One re-placement fire; (run_id, None) or (None, detail)."""
     argv = [str(venue_run), job, "--caller", caller, "--daemonize"]
     try:
         proc = subprocess.run(
@@ -43,18 +41,10 @@ def _fire_replacement(venue_run, job, caller):
 
 
 def _fire_admission(venue_run, job, caller, run_id, directive):
-    """One admission fire through the runner's
-    daemonize-resume combination (held-state plan,
-    Decision 3): venue-run <job> --caller <caller>
-    --resume <run_id> --daemonize, the directive
-    riding VENUE_RUN_HELD_EXIT (unset for admit).
-    The parent verifies the record stands held and
-    prints the fire's face naming the same run id —
-    no run is minted, so the echo is the issued face.
-    (True, None) issued; (False, detail) refused."""
+    """One admission fire; (True, None) issued, (False, detail) refused."""
     argv = [str(venue_run), job, "--caller", caller,
             "--resume", run_id, "--daemonize"]
-    env = dict(os.environ)
+    env = env_home.mapping()
     if directive == "admit":
         env.pop("VENUE_RUN_HELD_EXIT", None)
     else:
@@ -80,11 +70,9 @@ def _fire_admission(venue_run, job, caller, run_id, directive):
     return False, detail[-500:] or f"venue-run exit {proc.returncode}"
 
 
-# The replacement candidacy — which candidates may
-# fire, and on what corroborated basis — is the
-# candidacy leaf's (bin/gap_replace.py), loaded by
-# path in the cluster's leaf form and re-exported
-# under its standing names.
+# Replacement candidacy is the candidacy leaf's
+# (bin/gap_replace.py), loaded by path and
+# re-exported under its standing names.
 _replace_spec = _importlib_util.spec_from_file_location(
     "gap_replace", str(BIN_DIR / "gap_replace.py"))
 _replace = _importlib_util.module_from_spec(_replace_spec)
@@ -94,37 +82,7 @@ plan_replacements = _replace.plan_replacements
 
 
 def plan_admissions(overview, state, now, var_dir, runs_dir):
-    """The held runs of this overview, each with the
-    exit the driver plans for it (held-state plan,
-    Decision 3), priced in the bound's own order:
-
-    - terminal: the hold's age is at or past the
-      record's own timeout_s, read from held_at — a
-      hold that outlives its job's declared window
-      has no window left to run in, whatever admits;
-    - replace, on the target's route verdict:
-      refusal-grade (STALE or UNKNOWN,
-      routecheck.verdict_face over the fleet's faces)
-      — it cannot be bound even drained, so an
-      admission fire's pin would refuse; no wait;
-    - admit: the overview's admission_open reading
-      stands — the target's face admits;
-    - replace, on age: the hold aged at or past the
-      overview's one-cadence bound (FROZEN_EVIDENCE_S,
-      loaded from its home) while the target still
-      reads saturated and another session's face
-      admits (routecheck.best_alternative).
-
-    A held run meeting no condition plans nothing —
-    it stands held for the next pass. Each entry
-    carries its dedup reading against the leg's
-    admissions state: a fire already standing for the
-    same directive on the same hold instance (held_at
-    and held_count unmoved since it fired) is not
-    re-planned — its child is the hold's driver until
-    the hold moves. The plan fires nothing itself:
-    main issues the planned fires in live mode and
-    writes the admissions state they stand on."""
+    """Plan each held run's exit: terminal, replace, or admit."""
     routecheck = _routecheck()
     frozen_bound = _frozen_bound_s()
     planned = []

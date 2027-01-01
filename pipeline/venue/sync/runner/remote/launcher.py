@@ -1,16 +1,7 @@
 """Parameterized remote runner, detached-launch shape
 (venue-refresh Step 12 remainder).
-
 Checked in once; every detached launch rides this file
-instead of a per-run generated script under var/.
-Parameters arrive as exec --env values: VENUE_STAMP (the
-launch stamp wrapper's source — per-run job payload,
-built by build_launch_stamp), VENUE_REMOTE_OUT (the
-run's out dir, whose .log takes the spawn's output) and
-the optional VENUE_GATE_WORKERS (the share's sized
-worker count, stamped into the spawn's environment).
-Prints the spawn's root pid and the launched marker.
-"""
+instead of a per-run generated script under var/."""
 
 import os
 import subprocess

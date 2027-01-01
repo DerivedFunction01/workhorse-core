@@ -1,11 +1,7 @@
 """Parameterized remote runner, run-dir shape (venue-refresh Step 12).
-
 Checked in once; every run-dir create/exists exec rides this
 file instead of a per-run generated script under var/.
-Parameters arrive as exec --env values: VENUE_RELS (JSON list
-of directories, relative to the session root) and VENUE_MODE
-("create" prints {"ok": true}; "exists" prints {"exists": bool}).
-"""
+Parameters arrive as exec --env values: VENUE_RELS (JSON list"""
 
 import json
 import os

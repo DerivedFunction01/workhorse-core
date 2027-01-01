@@ -8,12 +8,7 @@ from .core import (LOCAL_TEST_EPISODE_BOUND_S, PING_ACK_BOUND_S, RECONCILE_BODY_
 
 
 def measure_watchers(st, now):
-    """The watcher source the sweep lacked: local-test-
-    watch dispositions. Open undispositioned episodes
-    stand as named lines in watcher_episodes; a
-    local-test episode surviving
-    LOCAL_TEST_EPISODE_BOUND_S is flagged as a
-    watcher-episode defect in the flagged-set form."""
+    """Local-test-watch dispositions and episode aging."""
     episodes = []
     flagged = []
     local_open = 0
@@ -71,22 +66,7 @@ def measure_watchers(st, now):
 
 
 def measure_pings(st, now):
-    """The scheduler outbox's agent-due restart-
-    reconcile pings, aged against the ack bound.
-    Planting and routing are the reconcile sweep's
-    and the keeper's; the account that follows —
-    the owner thread's posted disposition and its
-    ack — is this measure's: a ping standing
-    unacked past the bound flags
-    reconcile-ping-overdue with its age, its
-    target chat, and its item count, and the
-    summary carries the whole unacked population
-    so the pass record shows the measure even
-    under the bound. A missing outbox is the
-    scheduler's boot state (nothing planted yet):
-    the summary reads absent and nothing flags.
-    An existing but unreadable outbox is itself
-    flagged, never a silent absence."""
+    """The outbox's agent-due pings, aged against the ack bound."""
     flagged = []
     if not st["outbox"].is_file():
         return {"present": False, "unacked": 0, "overdue": 0,

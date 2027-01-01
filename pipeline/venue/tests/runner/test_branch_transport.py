@@ -263,8 +263,7 @@ def test_resolve_branch_ctx(tmp_path):
     assert err is None
     assert ctx == {"clone_url": "https://example.invalid/r.git", "dest": "specimen-repo"}
     # An entry carrying a local plant is health-checked
-    # before the claim (Step 2): an unhealthy plant refuses
-    # here, naming its state.
+    # before the claim: an unhealthy plant refuses here.
     class PlantRegistry:
         @staticmethod
         def load_local_registry(root):

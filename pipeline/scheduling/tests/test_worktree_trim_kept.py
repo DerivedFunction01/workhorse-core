@@ -1,14 +1,7 @@
 """Kept-tree specimens for the worktree trim: the auto-commit
 serves the cut alone.
 
-A tree the cut does not take is never committed by the
-trim — a lane's standing work is not captured mid-flight
-by a pass that leaves the tree up (the 2026-12-31 specimen
-class: lane trees auto-committed under the trim's subject
-while their lanes were still working in them). A tree the
-cut does take is committed before its archive act, exactly
-as before the selection-first form.
-"""
+A tree the cut does not take is never committed by the trim."""
 
 import unittest
 

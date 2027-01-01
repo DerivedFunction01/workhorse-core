@@ -60,9 +60,7 @@ TERMINAL_PAIR = ("state", "error", "exit_code", "finished_at", "terminal_event_s
 def stamp_route_degradation(rec: dict, *, route: str, reason: str, fallback_route: str, reset_s=None) -> None:
     """The route-degradation stamp (venue-refresh Step
     3): a bucket leg refused or rate-limited degrades to
-    a declared exception route, stamped here, in the
-    records layer's route stamping — the rendezvous
-    never fails a run and never loses its signal."""
+    a declared exception route, stamped here, in the"""
     from . import bucket as _bucket_mod
 
     _bucket_mod.stamp_route_degradation(
@@ -72,8 +70,7 @@ def stamp_route_degradation(rec: dict, *, route: str, reason: str, fallback_rout
 def write_record(rec: dict) -> None:
     """Write one record into the record store: the
     wrapper's save. The database is the sole record
-    form — no per-run record directory is written, and
-    no directory address stands in the signature."""
+    form — no per-run record directory is written, and"""
     records_store.save_record(rec)
 
 

@@ -1,17 +1,6 @@
-"""A refused reader exec names its refusal.
-
-read_reader's contract: a readable poll returns the
-state; a timeout and an unparseable answer are the
-no-evidence classes. A reader exec the channel REFUSES
-(nonzero exit, the reason on stderr) was collapsed into
-the unparseable class — the record's poll face read "no
-readable state" and the refusal's content was discarded,
-so a launch or poll facing a refusing channel could not
-distinguish the refusal from garbage output. The pins:
-a refused exec returns the refusal error carrying the
-stderr content; the clean and garbage classes stand
-unchanged.
-"""
+"""A refused reader exec names its refusal: it returns
+the refusal error carrying the stderr content; the clean
+and garbage classes stand unchanged."""
 
 import importlib.util
 import json

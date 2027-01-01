@@ -23,7 +23,6 @@ from .warnings import name_warnings
 # The bundle seed's apply rides the checked-in
 # parameterized runner (remote/seed_apply.py,
 # venue-refresh Step 12 remainder): the run's
-# coordinates ride --env, never a generated script.
 SEED_APPLY_RUNNER = REPO / "sync" / "runner" / "remote" / "seed_apply.py"
 
 
@@ -318,10 +317,6 @@ def execute(ctx: dict) -> int:
         # The spawn's pid is the job tree's root on the
         # session (nohup execs the stamp wrapper under the
         # same pid, in its own session): the launcher prints
-        # it as root_pid (drive_launch reads it back). The
-        # launcher is the checked-in parameterized runner
-        # (remote/launcher.py, Step 12 remainder): the
-        # stamp and the sized workers ride --env.
         launcher = LauncherExec(stamp, str(_gate_workers) if _gate_workers else None)
         rec["launch_at"] = now()
         _beat.witness_save()

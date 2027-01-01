@@ -47,7 +47,6 @@ UPLOAD_CHUNK_THRESHOLD_BYTES = 50 * 1024 * 1024
 # The branch transport drive rides the checked-in
 # parameterized runner (remote/branch_clone.py,
 # venue-refresh Step 12 remainder): the run's
-# coordinates ride --env, never a generated script.
 BRANCH_CLONE_RUNNER = REPO / "sync" / "runner" / "remote" / "branch_clone.py"
 
 # The plain upload's size-scaled timeout and the plain

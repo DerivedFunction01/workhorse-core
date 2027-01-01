@@ -9,10 +9,6 @@ import json
 # The declared backoff (floor, doubling, cap, next-read
 # stamp) has one home — venue_sample — and is re-exported
 # here so a Colab sampling pass prices a dark session on
-# the same schedule as a dark local target, never a second
-# definition. The sibling loads by package import in the
-# runner package and by file path in the standalone leaf
-# context (the unit tests' module loader).
 try:
     from .venue_sample import (
         BACKOFF_CAP_S,

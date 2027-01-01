@@ -1,17 +1,6 @@
 """Landing stamps on todos (land-commit / land-target):
-the landing seat stamps the fields in the landing act
-through the set-fields writer, validated at write time
-against the bundle's repo, and the sweep's unlanded
-leg reads them back mechanically.
-
-Here: a stamp naming a real commit lands on the file
-in full-sha form; a short sha resolves to the full
-form; a re-stamp replaces in place (one line, never
-two); an unknown sha and an unresolvable target are
-refused at write with the file untouched; and an
-unrelated front-matter line rides a land stamp
-verbatim, the preservation property the convention
-stands on."""
+stamped in the landing act through the set-fields writer,
+validated at write time against the bundle's repo."""
 
 import subprocess
 import sys

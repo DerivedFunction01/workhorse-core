@@ -1,16 +1,7 @@
 """Parameterized remote runner, reader shape (venue-refresh
 Step 12 remainder).
-
 Checked in once; every checkpoint poll rides this file
-instead of a per-run generated script under var/.
-Parameters arrive as exec --env values: VENUE_REMOTE_OUT
-(the run's out dir, relative to the session root) and
-VENUE_OUTPUTS (JSON list of declared output names).
-Prints the reader state as one JSON object: checkpoint,
-heartbeat and launcher-log tails, exit stamp, results-push
-verdict, payload pids, the cgroup-aware machine probe, and
-each declared output's size/mtime.
-"""
+instead of a per-run generated script under var/."""
 
 import json
 import os

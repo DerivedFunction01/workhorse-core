@@ -9,30 +9,7 @@ from .watch import DECISION_DEFAULTED_OUTCOMES
 
 
 def measure_decisions(st, now):
-    """The decision-class machinery measured against
-    its journal: the decision-actuate leg's journal
-    (state/decision-actuate/journal.json) and the
-    outbox's standing decision instances (agent-due
-    pings whose detail carries a decision_class).
-    Per class present in either source, four counts:
-    pending (an instance standing inside its
-    deadline), defaulted (a journal entry with an
-    actuated or defaulted outcome), vetoed (a journal
-    entry with a vetoed outcome, plus an instance
-    retired before its deadline with no journal
-    entry — the owner's veto act), and
-    overdue-unactuated (an instance past its deadline
-    with no journal entry — the defect face, named in
-    the section's overdue list). A journal entry is
-    matched to its instance on class, subject, and
-    deadline, so a journaled instance is counted once,
-    on the journal's word. Classes are read from the
-    data, never a hardcoded list. A missing journal
-    file is the leg's pre-first-run state: it reads
-    as an empty journal, never an error; an unreadable
-    journal or outbox likewise reads empty here — the
-    counts are a measure, and the overdue face is
-    where a standing gap surfaces."""
+    """Decision-class counts per class from the journal and outbox."""
     journal = []
     journal_present = st["decision_journal"].is_file()
     if journal_present:

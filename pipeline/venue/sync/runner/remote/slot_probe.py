@@ -1,11 +1,7 @@
 """Parameterized remote runner, upload-verify shape (Step 12).
-
 Checked in once; every upload verify probe rides this file
 instead of a per-run generated script under var/. Parameters
-arrive as exec --env values: VENUE_SLOTS (JSON list of slot
-paths, relative to the session root when not absolute).
-Prints {slot: {"size": int|null, "sha256": str|null}}.
-"""
+arrive as exec --env values: VENUE_SLOTS (JSON list of slot"""
 
 import hashlib
 import json

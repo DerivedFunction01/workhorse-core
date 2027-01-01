@@ -58,9 +58,8 @@ def test_stop_session_safe_fallback_still_alive_is_failed(monkeypatch, tmp_path)
 
 
 def test_stop_session_safe_server_gone_is_stopped(monkeypatch, tmp_path):
-    # The binding list still names the session while the server
-    # assignments carry no such endpoint: the generation died
-    # out of band, and the stop verdict is stopped.
+    # The generation died out of band: the binding list names
+    # the session, the server assignments carry no endpoint.
     colab, _ = _stop_harness(monkeypatch, tmp_path, stop_rc=1, alive=True, unassign_rc=1, assignments="absent")
     assert lease.stop_session_safe(colab, "sess") == "stopped"
 

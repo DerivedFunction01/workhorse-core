@@ -27,12 +27,7 @@ SLOT_PROBE_RUNNER = REPO / "sync" / "runner" / "remote" / "slot_probe.py"
 def read_slots(session, tag, phase, slots, heartbeat=None):
     """One probe exec reading every named slot's size
     and SHA-256 — the verify probe's model pointed at
-    the window's leg list instead of one slot. Returns
-    the readings dict, or None on any channel failure.
-    The exec rides the checked-in parameterized probe
-    runner (venue-refresh Step 12): the slot list rides
-    --env, never a generated script under var/.
-    """
+    the window's leg list instead of one slot. Returns"""
     if heartbeat is not None:
         heartbeat()
     timeout = int(env.get("VENUE_RUN_PROBE_TIMEOUT_S", "300"))

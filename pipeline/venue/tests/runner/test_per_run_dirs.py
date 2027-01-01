@@ -155,12 +155,8 @@ def test_upload_one_remote_dir_chunked_carries_the_prefixed_name(tmp_path):
 
 
 def _create_calls(colab):
-    """The fake's exec calls that were creates, as opposed
-    to the verify-before-retry existence read-backs: the
-    Step 12 parameterized runner carries the mode on its
-    VENUE_MODE --env value (create vs exists), where the
-    retired per-run scripts carried it in their names.
-    """
+    """The fake's exec calls that were creates: the mode
+    rides the runner's VENUE_MODE --env value."""
     return [a for a in colab.exec_argv if "VENUE_MODE=create" in a]
 
 
@@ -170,10 +166,8 @@ def test_ensure_run_dir_ok_and_timeout(tmp_path, monkeypatch):
     launch, _journal = load_launch(tmp_path, colab)
     assert launch.ensure_run_dir("sess", "run-9") is None
     assert colab.exec_calls == 1
-    # The far-side create is idempotent: an existing directory
-    # is success (makedirs exist_ok), so a retry after a
-    # lost answer is safe. The create rides the checked-in
-    # parameterized runner (Step 12), never a staged script.
+    # The far-side create is idempotent (makedirs exist_ok),
+    # so a retry after a lost answer is safe.
     script_text = (REPO / "sync" / "runner" / "remote" / "mkdirs.py").read_text()
     assert "exist_ok=True" in script_text
     # A timeout is a stall signature, retried to the attempt
@@ -286,14 +280,8 @@ def test_prepare_branch_addresses_the_run_dir(tmp_path):
     assert err is None, err
     assert info == {"dest": "dest", "head": SHA}
     assert colab.uploads[0][-1] == "/content/runs/run-1/base_clone.sh"
-    # The drive rides the checked-in parameterized runner
-    # (venue-refresh Step 12 remainder): no driver script
-    # is generated under var/, and the run's directory,
-    # the clone URL, the dest, the branch and the sha
-    # ride --env. The clone itself lands in the run's own
-    # dest under its directory — never the shared
-    # per-registry dest two runs could meet in — because
-    # the runner addresses /content/<run dir>/<dest>.
+    # No driver script is generated under var/: the run's
+    # directory, clone URL, dest, branch and sha ride --env.
     branch_argv = colab.exec_argv[-1]
     assert branch_argv[-1].endswith("sync/runner/remote/branch_clone.py")
     envs = {}

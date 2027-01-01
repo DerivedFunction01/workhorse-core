@@ -22,8 +22,7 @@ _BUCKET_FIELDS = ("bucket", "path")
 def _bucket_adapter_present() -> bool:
     """Whether a bucket backend stands registered and
     available. The core names only the generic route
-    kind; every provider fact lives behind bucket.py's
-    adapter seam."""
+    kind; every provider fact lives behind bucket.py's"""
     try:
         from . import bucket as _bucket_mod
 

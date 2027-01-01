@@ -8,22 +8,7 @@ from .core import (EVIDENCE_STALE_S, FROZEN_EVIDENCE_S, LANE_LOOKBACK_S, TERMINA
 
 
 def measure_runs(st, now):
-    """Non-terminal records aged against evidence/bounds,
-    recent terminal records as unconsumed candidates,
-    per-program active-worker counts, and the per-caller
-    lane roll-up: every caller with a live, held, or
-    stalled run, an unconsumed terminal, or any run
-    inside the lane lookback is a measured lane in its
-    own right. A held run counts held, never live.
-
-    Unconsumed means the terminal outcome never came
-    home: the record carries none of the stamps that
-    bring it home — no collected_at / delivered_at, no
-    collector attendance (collector_at), and no terminal
-    settlement (finished_at, the stamp the runner's
-    settle writes with the outcome captured in the
-    record); whether a lane then builds on a settled
-    outcome is that lane's own checkpoint business."""
+    """Runs measures: non-terminal aging, terminal candidates, lanes."""
     flagged = []
     terminal_candidates = []
     run_entries = []
@@ -201,11 +186,9 @@ def measure_runs(st, now):
         face = _attendant.reading(rec, attendant_faces)
         if face is not None:
             entry["attendant"] = face
-        # Lane A's stamped evidence face rides the
-        # entry beside the attendant face, so the
-        # actuation leg's candidacy prices the face's
-        # freshness without re-reading the record
-        # (bin/gap_replace.py's face_reading).
+        # Lane A's stamped evidence face rides the entry
+        # beside the attendant face, so candidacy prices
+        # its freshness without re-reading the record.
         for key in ("evidence_sampled_at", "evidence_leg",
                     "sample_time", "source_leg", "venue"):
             if rec.get(key) is not None:

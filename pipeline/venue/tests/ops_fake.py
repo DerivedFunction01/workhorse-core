@@ -88,13 +88,7 @@ class FakeOpsClient:
 
 class OpsFakeServer:
     """The serving form of the fake: the same ops.perform
-    the in-process client wraps, spoken over HTTP on a
-    loopback port. A subprocess the suite spawns (a
-    venue-run drive against a fixture repo) cannot be
-    reached by the conftest's in-process OPS_CLIENT swap;
-    it speaks the real wire protocol — POST /ops, JSON
-    body, bearer token — to this server instead, and the
-    writes land in the same fake store."""
+    spoken over HTTP on a loopback port for subprocesses."""
 
     def __init__(self, ops, values, token_dir, token_auth):
         self._ops = ops
