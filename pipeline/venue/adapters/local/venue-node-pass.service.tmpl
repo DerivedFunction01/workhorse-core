@@ -1,0 +1,20 @@
+[Unit]
+Description=Venue node standing passes (sampler, liveness, transient-restore)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=agent
+WorkingDirectory=@TREE@/pipeline/venue
+Environment=SCHEDULER_PORT=8796
+Environment=HTTPS_PROXY=
+Environment=HTTP_PROXY=
+Environment=https_proxy=
+Environment=http_proxy=
+ExecStart=/usr/bin/python3 @TREE@/pipeline/venue/bin/venue-node-pass
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

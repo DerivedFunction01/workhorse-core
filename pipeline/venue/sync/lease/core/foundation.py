@@ -131,6 +131,22 @@ def _load_ops_client():
 WRITER = _load_writer()
 OPS_CLIENT = _load_ops_client()
 
+
+def _writer_binding() -> str:
+    """The node's declared writer binding, from its own
+    venue config: "local" binds the writer's protocol in
+    this process; anything else (including no declaration)
+    keeps the performed-by-/ops binding. A node whose
+    process classes are never write-denied declares
+    "local"; the declaration is per-node config, never
+    code, so the fleet's nodes bind independently."""
+    cfg = load_config(venue_dir())
+    declared = cfg.get("writer_binding") if isinstance(cfg, dict) else None
+    return "local" if declared == "local" else "ops"
+
+
+WRITER_BINDING = _writer_binding()
+
 # The seam's /ops caller: a machinery caller (code
 # constant, the venue AGENTS.md rule), registered in the
 # scheduler's connector registry with the write-state
@@ -142,7 +158,7 @@ def staged_write(path: Path, data: bytes, mode: int | None = None) -> None:
     protocol, performed by the /ops service: stage to a
     fresh sibling, flush + fsync, read back and compare,
     """
-    if OPS_CLIENT is not None:
+    if OPS_CLIENT is not None and WRITER_BINDING != "local":
         try:
             OPS_CLIENT.staged_write(OPS_CALLER, str(path), data, mode=mode)
         except OPS_CLIENT.WriterError as exc:
