@@ -278,6 +278,24 @@ def reap(colab, repo: Path, now_dt: datetime | None = None, gate: GateScope | No
         return _reap_pass(colab, repo, now_dt, gate=gate)
 
 
+def _census_leg(repo, leg, run):
+    """One census leg of the reap pass. Both census faces
+    are pure derivations from the live census and the
+    record set, re-derived whole on the next pass - so a
+    writer failure on a census write (the coupled serve's
+    restart window refusing the ops route past its retry
+    ladder) degrades the leg to a deferral stamped on the
+    pass, never a dead pass: the record acts below are
+    the pass's substance and they still run."""
+    try:
+        return run()
+    except foundation.WRITER.WriterError as exc:
+        foundation.append_reaper_event(repo, {
+            "kind": "census-leg-deferred", "leg": leg,
+            "detail": f"{exc.name}: {exc.detail}"[:200]})
+        return {"deferred": leg, "reason": "writer-unreachable"}
+
+
 def _reap_pass(colab, repo: Path, now_dt: datetime | None = None, gate: GateScope | None = None) -> dict:
     """Hook duty: reap every lease record. The top-level
     action/fields are the most consequential per-record result —
@@ -292,11 +310,15 @@ def _reap_pass(colab, repo: Path, now_dt: datetime | None = None, gate: GateScop
     live = sessions.live_sessions(colab, repo, text=snapshot) if snapshot is not None else None
     # Unattributed detection runs even with no records at all —
     # that is precisely the world where a stray matters.
-    unattributed = access.detect_unattributed(colab, repo, now_dt, live=live)
+    unattributed = _census_leg(
+        repo, "unattributed",
+        lambda: access.detect_unattributed(colab, repo, now_dt, live=live))
     # Nameless detection rides the same pass: an assignment
     # with no usable name is invisible to every name-keyed
     # verdict above, so it is censused by endpoint here, the
-    nameless = orphans.detect_nameless(repo, live, now_dt)
+    nameless = _census_leg(
+        repo, "nameless",
+        lambda: orphans.detect_nameless(repo, live, now_dt))
     if not recs:
         out = {"action": "none", "records": [], "unattributed": unattributed, "nameless": nameless, "budget": budget.report()}
         if gate is not None:
