@@ -470,6 +470,7 @@ def load_face(*, var_dir, runs_dir, now=None, listing=None):
              for p in glob.glob(os.path.join(var_dir, "liveness-*.json"))}
     names |= {os.path.basename(p)[len("venue-state-"):-len(".json")]
               for p in glob.glob(os.path.join(var_dir, "venue-state-*.json"))}
+    names.discard("colab")  # the kind's aggregate face: no session
     for name in sorted(names):
         resolved = resolve_name(name, var_dir=var_dir, runs_dir=runs_dir, now=now,
                                 listing=listing)
@@ -618,8 +619,7 @@ def best_alternative(*, var_dir, runs_dir, skip, now=None, rng=None, listing=Non
             if shapes.get(name) == required_shape:
                 return name
         return None
-    choice = choose_session(var_dir=var_dir, runs_dir=runs_dir,
-                            now=now, skip=skip, rng=rng, listing=listing)
+    choice = choose_session(var_dir=var_dir, runs_dir=runs_dir, now=now, skip=skip, rng=rng, listing=listing, require_shape=required_shape)
     return choice["session"] if choice else None
 
 

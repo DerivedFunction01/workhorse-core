@@ -185,8 +185,11 @@ def failover_acquire(got, *, acquire, rec, shape_id, caller, pin_session,
         shapes=routecheck.session_shapes(var_dir=str(var_dir)) or None)
     if not alt:
         return (got, pin_session)
-    rec["placement_failover"] = {"from": pin_session, "to": alt,
-                                 "verdict": got["action"]}
+    failover = {"from": pin_session, "to": alt,
+                "verdict": got["action"]}
+    if got.get("reason"):
+        failover["first_reason"] = got["reason"]
+    rec["placement_failover"] = failover
     rec["session_pin"] = alt
     return (acquire(rec, shape_id, caller, alt, min_window_s, resume), alt)
 

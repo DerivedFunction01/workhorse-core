@@ -550,3 +550,82 @@ def test_renewed_generation_gone_and_stale_verdict_unknown(tmp_path):
     verdict, _why = rc.session_verdict(
         "walnut-1-r1798000000", var_dir=var, runs_dir=runs, now=NOW)
     assert verdict == "UNKNOWN"
+
+
+def test_kind_aggregate_face_is_never_a_candidate(tmp_path):
+    var, runs = _roots(tmp_path)
+    _venue_state(var, "colab", "idle",
+                 jobs=[{"run_id": "other-1", "session": "sess-live"}])
+    _venue_state(var, "sess-live", "idle")
+    face = rc.load_face(var_dir=var, runs_dir=runs, now=NOW)
+    assert set(face) == {"sess-live"}
+    assert rc.best_alternative(
+        var_dir=var, runs_dir=runs, skip="sess-live", now=NOW) is None
+    choice = rc.choose_session(var_dir=var, runs_dir=runs, now=NOW)
+    assert choice["session"] == "sess-live"
+
+
+def test_best_alternative_honors_required_shape_without_a_shapes_map(tmp_path):
+    var, runs = _roots(tmp_path)
+    _venue_state(var, "sess-a", "idle")
+    _venue_state(var, "sess-b", "idle")
+    (Path(var) / "lease-sess-a.json").write_text(json.dumps({"shape": "cpu"}))
+    (Path(var) / "lease-sess-b.json").write_text(json.dumps({"shape": "gpu"}))
+    alt = rc.best_alternative(var_dir=var, runs_dir=runs, skip="sess-x",
+                              now=NOW, required_shape="gpu", shapes=None)
+    assert alt == "sess-b"
+    assert rc.best_alternative(var_dir=var, runs_dir=runs, skip="sess-x",
+                               now=NOW, required_shape="tpu",
+                               shapes=None) is None
+
+
+def _load_placement(tmp_path, runs):
+    _PKG_SEQ[0] += 1
+    pkg = f"runner_rc_placement_{_PKG_SEQ[0]}"
+    package = types.ModuleType(pkg)
+    package.__path__ = [str(RUNNER)]
+    sys.modules[pkg] = package
+    foundation = types.ModuleType(f"{pkg}.foundation")
+    foundation.REPO = tmp_path
+    foundation.RUNS = Path(runs)
+    foundation.RUNS_DB = tmp_path / "runs.db"
+    foundation.VENUE = "test-venue"
+    foundation.now = lambda: _stamp(0)
+    foundation.epoch = _epoch
+    foundation.staged_write = \
+        lambda path, data: Path(path).write_bytes(data)
+    sys.modules[f"{pkg}.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
+    load_module(f"{pkg}.routecheck", RUNNER / "routecheck.py", register=True)
+    return load_module(f"{pkg}.placement", RUNNER / "placement.py",
+                       register=True)
+
+
+def test_failover_acquire_keeps_the_first_refusals_reason(tmp_path):
+    var, runs = _roots(tmp_path)
+    placement = _load_placement(tmp_path, runs)
+    _liveness(var, "sess-local", {"open": {}, "shape": "local"}, age_s=30)
+    _liveness(var, "sess-peer", {"open": {}, "shape": "cpu-highram"},
+              age_s=30)
+
+    def acquire(rec, shape_id, caller, pin, window, resume):
+        return {"action": "pin-unavailable",
+                "reason": "no lease record for the named session"}
+
+    rec = {"run_id": "run-2"}
+    got, pin = placement.failover_acquire(
+        {"action": "pin-unavailable",
+         "reason": "named session is absent (absence unconfirmed)"},
+        acquire=acquire, rec=rec, shape_id="cpu-highram",
+        caller="caller-x", pin_session="sess-local",
+        min_window_s=600, resume=None, var_dir=var, runs_dir=runs)
+    assert pin == "sess-peer"
+    assert got["action"] == "pin-unavailable"
+    assert rec["session_pin"] == "sess-peer"
+    assert rec["placement_failover"]["first_reason"] == (
+        "named session is absent (absence unconfirmed)")
