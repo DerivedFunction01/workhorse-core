@@ -1,0 +1,25 @@
+id: venue-family-pass
+title: Venue family pass (every 5m) — one pass over the lease plant carrying four legs at their own cadences inside the pass: transient-restore, cli-guard, liveness (15m), extend-guard (30m)
+kind: scripted
+status: active
+cadence:
+  type: interval
+  every: 5m
+owner: goal:multi-venue-multi-account-venue-runner
+run:
+  argv:
+    - python3
+    - ${REPO}/../venue/bin/venue-family-pass
+timeout_secs: 3000
+report:
+  when: on_failure
+  ok_exit_codes:
+    - 0
+escalate_body: bodies/venue-family-pass.md
+state_paths:
+  - ${REPO}/../venue/var/venue-family-pass.json
+  - ${REPO}/../venue/var/extend-guard-state.json
+  - ${REPO}/../venue/state/transient/
+  - ${REPO}/state/venue-cli-guard/pass-record.json
+classification: 'fixed command (bin/venue-family-pass): the driver runs each due leg in pass order (transient-restore, cli-guard, liveness, extend-guard) with its standing argv; the slower legs keep their cadences through the driver''s due stamps in var/venue-family-pass.json (a leg with no stamp is due). Each leg keeps its own speech contract — stdout lines pass through verbatim, the cli-guard leg plants its own pings — and the pass exit merges the legs'': 3 when any leg speaks at 3, else 1 on any nonzero, else 0; a failed leg never starves a later one. Named division: inside this entry the extend-guard leg''s fleet policy runs whole while its actuation on door-bound local records reads extend-unverified-entry and defers, because the scheduler server''s process class cannot present the door entry; the door-bound actuation stands on the venue hook surface, reading the same records.'
+lifetime: permanent
