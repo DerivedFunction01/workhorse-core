@@ -180,3 +180,73 @@ def test_a_lock_outlasting_the_attempts_raises_on_read(tmp_path,
         raised = exc
     assert raised is not None and "locked" in str(raised).lower()
     assert len(attempts) == 3
+
+
+def test_iter_all_lands_after_locked_attempts(tmp_path, monkeypatch):
+    mod = _load_store(tmp_path)
+    db = tmp_path / "runs.db"
+    store = mod.Store(db, lock_attempts=8, lock_delay_s=0)
+    store.append_with_outbox(_rec())
+    attempts = []
+    monkeypatch.setattr(mod, "connect_readonly",
+                        _flaky_readonly(mod, attempts, 2))
+    recs = list(store.iter_all())
+    assert [r["run_id"] for r in recs] == ["run-lock-1"]
+    assert len(attempts) == 3
+
+
+def test_iter_all_lock_outlasting_the_attempts_raises(tmp_path,
+                                                      monkeypatch):
+    mod = _load_store(tmp_path)
+    db = tmp_path / "runs.db"
+    store = mod.Store(db, lock_attempts=3, lock_delay_s=0)
+    store.append_with_outbox(_rec())
+    attempts = []
+    monkeypatch.setattr(mod, "connect_readonly",
+                        _flaky_readonly(mod, attempts, 99))
+    try:
+        list(store.iter_all())
+        raised = None
+    except Exception as exc:  # noqa: BLE001 - the specimen reads it
+        raised = exc
+    assert raised is not None and "locked" in str(raised).lower()
+    assert len(attempts) == 3
+
+
+class _LateFlakyConn:
+    """A readonly connection that answers its first execute
+    and raises a lock error on the second, mid-scan."""
+
+    def __init__(self, real):
+        self._real = real
+        self._seen = 0
+
+    def execute(self, *args, **kw):
+        self._seen += 1
+        if self._seen == 2:
+            raise sqlite3.OperationalError("database is locked")
+        return self._real.execute(*args, **kw)
+
+    def close(self):
+        self._real.close()
+
+
+def test_iter_all_mid_scan_lock_restarts_the_scan(tmp_path,
+                                                  monkeypatch):
+    mod = _load_store(tmp_path)
+    db = tmp_path / "runs.db"
+    store = mod.Store(db, lock_attempts=4, lock_delay_s=0)
+    store.append_with_outbox(_rec("run-lock-1"))
+    store.append_with_outbox(_rec("run-lock-2"))
+    real = mod.connect_readonly
+    calls = []
+
+    def connect_readonly(db_path, **kw):
+        calls.append(1)
+        conn = real(db_path, busy_timeout_ms=50)
+        return _LateFlakyConn(conn) if len(calls) == 1 else conn
+
+    monkeypatch.setattr(mod, "connect_readonly", connect_readonly)
+    recs = list(store.iter_all())
+    assert [r["run_id"] for r in recs] == ["run-lock-1", "run-lock-2"]
+    assert len(calls) == 2

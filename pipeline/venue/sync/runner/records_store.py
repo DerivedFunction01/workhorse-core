@@ -527,20 +527,19 @@ class Store:
 
     def iter_all(self, state=None):
         """Yield every assembled record in (started_at,
-        run_id) order, optionally in one state."""
-        conn = self._ro()
-        if conn is None:
+        run_id) order, optionally in one state. The scan
+        materializes under the read retry: a lock hit mid-scan
+        restarts it whole on a fresh connection."""
+        if not self.db_path.exists():
             return
-        try:
+        def _attempt(conn):
             where, params = _filters((("state", state),))
-            ids = conn.execute(
+            ids = [run_id for (run_id,) in conn.execute(
                 f"SELECT run_id FROM runs {where} "
                 "ORDER BY COALESCE(started_at, ''), run_id",
-                params)
-            for (run_id,) in ids:
-                yield self._fetch(conn, run_id)
-        finally:
-            conn.close()
+                params)]
+            return [self._fetch(conn, run_id) for run_id in ids]
+        yield from self._read(_attempt)
 
     def find_claim(self, run_id):
         """The record when it stands as an outstanding
