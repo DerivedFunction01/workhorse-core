@@ -1,4 +1,5 @@
 """State-store commands: ack (the outbox) and the logs family (the ledger store): stats, prune, export, verify.
+The ack rides the running server's endpoint first (the server's process class is never flap-denied) and opens the store directly only when the server does not answer.
 Each logs verb's surface is a unified-argv declaration: both value forms parse identically; a flag in last position is a usage refusal, never a traceback."""
 import os
 
@@ -30,8 +31,35 @@ LOGS_DECLS = {
 }
 
 
+def _ack_via_server(values, ping_id):
+    """POST the ack to the running server. Returns the acked
+    ping record on its 200, "no-such-ping" on its 404 verdict,
+    and None when the server does not answer (the caller then
+    opens the store directly, the server-down fallback)."""
+    import json
+    import urllib.error
+    import urllib.request
+
+    url = f"http://{values['host']}:{values['port']}/pings/{ping_id}/ack"
+    request = urllib.request.Request(url, data=b"", method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=5) as resp:
+            return json.loads(resp.read().decode("utf-8"))["ping"]
+    except urllib.error.HTTPError as exc:
+        return "no-such-ping" if exc.code == 404 else None
+    except (urllib.error.URLError, OSError):
+        return None
+
+
 def cmd_ack(ping_id):
     values, _sources = config_mod.resolve()
+    served = _ack_via_server(values, ping_id)
+    if served == "no-such-ping":
+        print(f"no such ping: {ping_id}")
+        return 1
+    if served is not None:
+        print(f"ping {ping_id} ({served['job_id']}): {served['state']}")
+        return 0
     state_dir = os.path.join(values["home"], "state")
     ledger = Ledger(state_dir)
     try:
