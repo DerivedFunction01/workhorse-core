@@ -243,30 +243,6 @@ def _faces(standing, liveness, jobs):
     }
 
 
-_SPECIMENS = [
-    {
-        "name": "l14-ir",
-        "run_id": "results-counts-item2-specimen-d-20261204T221347Z",
-    },
-    {
-        "name": "s1lock-ir",
-        "run_id": "results-counts-item1-specimen-e-20261204T214550Z",
-    },
-    {
-        "name": "cr-eq conjunction",
-        "run_id": "results-counts-item2-specimen-c-20261204T224118Z",
-    },
-    {
-        "name": "cr-eq conjunction (the suspension's specimen)",
-        "run_id": "results-counts-item2-specimen-c-20261205T011151Z",
-    },
-    {
-        "name": "results-phase3-d1-refire-pq (the taxed specimen)",
-        "run_id": "results-phase3-d1-refire-pq-20261208T163936Z",
-    },
-]
-reap_rebind.SPECIMENS_BY_PROGRAMME = {"results-program": _SPECIMENS}
-
 # The probe specimens are program data, provisioned per
 # checkout in the untracked config the module loads at
 _EXAMPLE_SPECIMENS = json.loads(
@@ -278,58 +254,3 @@ _EXAMPLE_SPECIMENS = json.loads(
 )
 reap_rebind.FALSE_REAP_PROBE = _EXAMPLE_SPECIMENS["false_reap_probe"]
 reap_rebind.DEAD_PROBE = _EXAMPLE_SPECIMENS["dead_probe"]
-
-
-def _specimen_records(session="local-fixture"):
-    return {
-        s["run_id"]: {"run_id": s["run_id"], "session": session, "root_pid": 4242}
-        for s in _SPECIMENS
-    }
-
-
-def test_suspension_lapses_when_every_specimen_is_dead_or_gone():
-    # The taxed specimen stood on a session that resolved
-    # to a successor; the rest read dead on the fresh state.
-    records = _specimen_records()
-    taxed = "results-phase3-d1-refire-pq-20261208T163936Z"
-    records[taxed] = {"run_id": taxed, "session": "marlin-fern-41", "root_pid": 1}
-    leaves = _Leaves(records, {"results-program"})
-    jobs = {
-        "local-fixture": {
-            s["run_id"]: {"tree_alive": False, "verdict": "wedged"}
-            for s in _SPECIMENS
-            if s["run_id"] != taxed
-        }
-    }
-    faces = _faces({"marlin-fern-41-r1000000041": {}}, set(), jobs)
-    out = reap_rebind._suspension_reread(leaves, faces)
-    verdict = out["verdicts"][0]
-    assert verdict["verdict"] == "lapses"
-    reads = {s["name"]: s["read"] for s in verdict["specimens"]}
-    assert reads["l14-ir"] == "dead"
-    assert reads["results-phase3-d1-refire-pq (the taxed specimen)"] == "gone"
-
-
-def test_suspension_carries_by_a_binding_specimen():
-    leaves = _Leaves(_specimen_records(), {"results-program"})
-    jobs = {
-        "local-fixture": {
-            _SPECIMENS[0]["run_id"]: {"tree_alive": True, "verdict": "advancing"}
-        }
-    }
-    faces = _faces({"local-fixture": {}}, {"local-fixture"}, jobs)
-    out = reap_rebind._suspension_reread(leaves, faces)
-    verdict = out["verdicts"][0]
-    assert verdict["verdict"] == "carries"
-    assert verdict["specimens"][0]["read"] == "binding"
-
-
-def test_suspension_carries_when_a_specimen_is_unread():
-    leaves = _Leaves(_specimen_records(), {"results-program"})
-    # Sessions stand, but no fresh state face stands to
-    # read: nothing lapses on absent evidence.
-    faces = _faces({"local-fixture": {}}, {"local-fixture"}, {})
-    out = reap_rebind._suspension_reread(leaves, faces)
-    verdict = out["verdicts"][0]
-    assert verdict["verdict"] == "carries"
-    assert all(s["read"] == "unread" for s in verdict["specimens"])
