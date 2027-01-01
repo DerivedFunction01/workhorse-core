@@ -232,6 +232,77 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertEqual(opal["tenants"], 0)
         self.assertEqual(MOD.SAMPLER_STALE_S, 900)
 
+    def test_sampler_staleness_reads_the_declared_backoff(self):
+        # The specimen pair from the live store: a sample
+        # aged 1125 s against a declared 960 s backoff
+        # whose next read stands eleven minutes out never
+        # flags; a sample aged past its interval plus the
+        # flat bound, with the declared read long past,
+        # still does. Both targets are live sessions, so
+        # the gone-scoping does not mask the verdicts.
+        from datetime import datetime, timezone
+
+        now1 = datetime(2026, 11, 28, 12, 0, 0,
+                        tzinfo=timezone.utc)
+        var = self.tmp / "venue-var"
+        write(
+            var / "venue-state-birch.json",
+            json.dumps(
+                {
+                    "venue": "birch",
+                    "state": "advancing",
+                    "sampled_at": "2026-11-28T11:41:15+00:00",
+                    "jobs": [],
+                }
+            ),
+        )
+        write(
+            var / "venue-sample-backoff-birch.json",
+            json.dumps(
+                {
+                    "interval_s": 960,
+                    "live": False,
+                    "next_read_at": now1.timestamp() + 660,
+                }
+            ),
+        )
+        write(
+            var / "venue-state-cedar.json",
+            json.dumps(
+                {
+                    "venue": "cedar",
+                    "state": "advancing",
+                    "sampled_at": "2026-11-28T11:10:00+00:00",
+                    "jobs": [],
+                }
+            ),
+        )
+        write(
+            var / "venue-sample-backoff-cedar.json",
+            json.dumps(
+                {
+                    "interval_s": 960,
+                    "live": False,
+                    "next_read_at": now1.timestamp() - 3600,
+                }
+            ),
+        )
+        self.assertEqual(MOD.main(["--once"]), 0)
+        sessions = {s["session"]: s
+                    for s in self.overview()["sessions"]}
+        birch = sessions["birch"]
+        self.assertEqual(birch["sample_age_s"], 1125)
+        self.assertEqual(birch["sampler_backoff_interval_s"], 960)
+        self.assertFalse(birch["sampler_stale"])
+        cedar = sessions["cedar"]
+        self.assertEqual(cedar["sample_age_s"], 3000)
+        self.assertTrue(cedar["sampler_stale"])
+        # The flat-bound session from the base fixture is
+        # unchanged: no backoff record stands for teal.
+        self.assertTrue(sessions["teal"]["sampler_stale"])
+        self.assertNotIn("sampler_backoff_interval_s",
+                         sessions["teal"])
+
     def test_lease_target_folds_into_the_machines_entry(self):
         # A local venue's two faces: the sampler reads the machine under its target name, the lease record stands under the lease's session
         # name and names the target. The overview carries the machine once, keyed by the target, with the lease face folded in and the lease name as its alias: a still-up check keyed to either name finds the sampler's payload.

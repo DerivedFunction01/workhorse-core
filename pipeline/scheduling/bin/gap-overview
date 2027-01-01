@@ -154,7 +154,13 @@ spends itself only on judgment and actuators:
   venue-state file's sampled_at, with a sampler_stale
   flag at the same 900 s scoped to the sessions the
   sampler still carries (a gone session's file never
-  advances by design and never flags), and the tenant
+  advances by design and never flags); a target whose
+  sampler reads ride a declared backoff (its
+  venue-sample-backoff record in the same var dir) is
+  judged against that declaration — a sample aging
+  inside the backoff window, or before the declared
+  next read plus the same 900 s as grace, never
+  flags — and the tenant
   census (live jobs per session from the sampler's
   venue-state jobs face, or the non-terminal run
   records naming the session where the sampler
@@ -1626,12 +1632,44 @@ def _record_tenants(st):
     return counts
 
 
+def _sampler_stale(age_s, now, backoff):
+    """The staleness verdict for one session's sample.
+    The flat bound (SAMPLER_STALE_S) governs a target
+    the sampler reads on its own cadence. A target
+    under a declared backoff is read on the backoff's
+    schedule instead: its sample legitimately ages to
+    the declared interval between reads, so the flag
+    stands only once the age clears the interval plus
+    the flat bound AND the declared next read (plus
+    the flat bound as grace for the read to land) has
+    passed. A backoff record missing a field leaves
+    that field's form unapplied; a record with neither
+    field falls back to the flat bound entire."""
+    if age_s is None or age_s < SAMPLER_STALE_S:
+        return False
+    if not isinstance(backoff, dict):
+        return True
+    interval = backoff.get("interval_s")
+    if isinstance(interval, (int, float)) and not isinstance(
+        interval, bool
+    ):
+        if age_s < interval + SAMPLER_STALE_S:
+            return False
+    nxt = backoff.get("next_read_at")
+    if isinstance(nxt, (int, float)) and not isinstance(nxt, bool):
+        if now.timestamp() < nxt + SAMPLER_STALE_S:
+            return False
+    return True
+
+
 def measure_sessions(st, now):
     """Per-session sampler and tenancy readings: for
     every session carrying a venue-state file or a lease
     record — the sample age from the state file's
-    sampled_at with its sampler_stale flag at one
-    cadence, the flag scoped to live sessions (a gone
+    sampled_at with its sampler_stale flag (the flat
+    cadence bound, or the target's declared backoff
+    where a backoff record stands), the flag scoped
+    to live sessions (a gone
     session's file never advances by design, so its age
     never flags; the age rides every entry regardless),
     and the tenant census from live faces only: where
@@ -1666,8 +1704,23 @@ def measure_sessions(st, now):
         entry["state"] = data.get("classification") or data.get("state")
         entry["sampled_at"] = data.get("sampled_at")
         entry["sample_age_s"] = age_s
-        entry["sampler_stale"] = (
-            age_s is not None and age_s >= SAMPLER_STALE_S
+        backoff = None
+        backoff_path = st["venue_var"] / (
+            f"venue-sample-backoff-{name}.json"
+        )
+        if backoff_path.exists():
+            try:
+                backoff = read_json(backoff_path)
+            except (OSError, json.JSONDecodeError):
+                backoff = None
+        if isinstance(backoff, dict) and isinstance(
+            backoff.get("interval_s"), (int, float)
+        ):
+            entry["sampler_backoff_interval_s"] = backoff[
+                "interval_s"
+            ]
+        entry["sampler_stale"] = _sampler_stale(
+            age_s, now, backoff
         )
         if isinstance(data.get("jobs"), list):
             sampler_faced.add(name)
