@@ -67,7 +67,14 @@ def outbox_events(env):
 
 
 def terminal_events(env, run_id):
-    return [e for e in outbox_events(env) if e.get("kind") == "run-terminal" and e.get("detail", {}).get("run_id") == run_id]
+    # The outbox stands in the record store now (its
+    # outbox table, served by outbox_after); the file face
+    # the harness used to read is the drained copy a UI
+    # consumer writes, and no consumer runs in the fixture.
+    store = _store(runs_dir(env))
+    return [e for e in store.outbox_after(0)
+            if e.get("kind") == "run-terminal"
+            and e.get("detail", {}).get("run_id") == run_id]
 
 
 def logging_wrapper(tmp_path):
