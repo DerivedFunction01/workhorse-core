@@ -229,10 +229,9 @@ snippet jobs:
   packages in the VM's system python, so nothing installs there
   and no `--with-system` opt-in exists. System-python consumers
   are stdlib-only (keepalive, heartbeat, resource probe,
-  reachability, renewal) or venv-served (the `colab-check` gate,
-  the generic jobs, and
-  `bootstrap_remote.py`'s optional requirements install, which
-  builds an isolated scratch venv). Named exceptions, both probes
+  reachability, renewal) or venv-served (the `colab-check` gate
+  and `bootstrap_remote.py`'s optional requirements install,
+  which builds an isolated scratch venv). Named exceptions, both probes
   of the image itself that install nothing and are never gate
   substrates: `smoke_duckdb.py` reads the image's bundled DuckDB,
   and the OOM ramps use the image's torch (unavailability is
