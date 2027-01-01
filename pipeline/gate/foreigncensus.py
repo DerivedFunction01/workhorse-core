@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Foreign-content census component: the denylist over
 the surfaces the tree scanners do not read — commit
-messages, and in cadence mode untracked state. A
-missing denylist is an error, never a skip.
+messages, and in cadence mode untracked state and the
+tracked-code specimen population. A missing denylist
+is an error, never a skip.
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -42,6 +44,122 @@ def _text_in_scope(rel):
     roots' run state."""
     return not rel.startswith(STATE_HOMES) and \
         not rel.startswith(JOBS_ROOTS)
+
+
+# The tracked-code specimen population (cadence mode
+# only): a tracked file is a census candidate when a
+# programme term and a specimen shape stand in it
+# together. A term alone is public vocabulary and
+# never convicts; a shape alone is machinery noise.
+# Candidates escalate for classification — the census
+# detects, it does not judge.
+TERMS_PATH = "pipeline/platform/state/programme-terms.txt"
+
+# Specimen shapes: a full git sha (a live commit's
+# fingerprint), a run stamp (letters running into
+# three or more digits, the fleet's run-id form), a
+# dated job name (a word carrying an eight-digit
+# date, the per-fire job folder form), and an
+# embedded run timestamp (the ISO-basic stamp a
+# live run's id carries).
+SPECIMEN_SHAPES = (
+    re.compile(r"\b[0-9a-f]{40}\b"),
+    re.compile(r"\b[a-z][a-z0-9]*[0-9]{3,}[a-z0-9-]*\b"),
+    re.compile(r"\b[a-z][a-z0-9-]*[0-9]{8}\b"),
+    re.compile(r"[0-9]{8}T[0-9]{6}Z"),
+)
+
+
+def _terms(root):
+    """(terms, provisioned) — the programme terms for
+    the tracked-code specimen population, read from
+    the untracked plant in the platform state home.
+    Terms are programme names and handles: public
+    vocabulary that must never stand in a tracked
+    file as a list, so the plant is untracked state,
+    provisioned the denylist's way."""
+    path = os.path.join(str(root), TERMS_PATH)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            terms = [line.strip() for line in fh
+                     if line.strip()
+                     and not line.startswith("#")]
+    except OSError:
+        return None, False
+    if not terms:
+        return None, False
+    return terms, True
+
+
+def _term_pattern(term):
+    """Whole-word match for a programme term: no
+    letter on either side (the boundary rule), so a
+    longer word carrying the term's letters is not
+    the term."""
+    return re.compile(
+        r"(?<![A-Za-z])" + re.escape(term) +
+        r"(?![A-Za-z])", re.IGNORECASE)
+
+
+def evaluate_tracked(terms, entries):
+    """(rows, scanned) — specimen rows over tracked
+    entries: (relpath, lines). One row per file, at
+    the first line where a programme term and a
+    specimen shape stand together in the file (not
+    necessarily the same line: a specimen file binds
+    its term and its live fingerprint across its
+    whole text)."""
+    patterns = [_term_pattern(term) for term in terms]
+    rows = []
+    for relpath, lines in entries:
+        if lines is None:
+            continue
+        term_line = None
+        shape_line = None
+        for lineno, line in enumerate(lines, start=1):
+            if term_line is None and any(
+                    pattern.search(line)
+                    for pattern in patterns):
+                term_line = lineno
+            if shape_line is None and any(
+                    shape.search(line)
+                    for shape in SPECIMEN_SHAPES):
+                shape_line = lineno
+            if term_line is not None and \
+                    shape_line is not None:
+                break
+        if term_line is not None and \
+                shape_line is not None:
+            rows.append((relpath, min(term_line,
+                                      shape_line),
+                         "class/tracked-specimen", None))
+    rows.sort()
+    return rows, len(entries)
+
+
+def _tracked_entries(root):
+    raw = _git(root, ["ls-files"])
+    if raw is None:
+        return []
+    entries = []
+    for rel in raw.splitlines():
+        rel = rel.strip()
+        if not rel or not portability._scannable(rel):
+            continue
+        full = os.path.join(str(root), rel)
+        lines = None
+        try:
+            if os.path.isfile(full) and \
+                    os.path.getsize(full) <= MAX_TEXT_BYTES:
+                with open(full, "rb") as fh:
+                    data = fh.read()
+                if b"\0" not in data[:4096]:
+                    lines = data.decode(
+                        "utf-8", errors="replace").splitlines()
+        except OSError:
+            lines = None
+        entries.append((rel, lines))
+    return entries
 
 
 def _literals(root):
@@ -173,6 +291,11 @@ def render(rows, failures, scanned=None):
                 f"FOREIGN-CENSUS: {where}: denylist "
                 f"literal in an untracked path name "
                 f"(content withheld)")
+        elif kind == "class/tracked-specimen":
+            lines.append(
+                f"FOREIGN-CENSUS: {where}:{lineno}: "
+                f"programme term with a specimen shape "
+                f"in tracked code (content withheld)")
         else:
             lines.append(
                 f"FOREIGN-CENSUS: {where}:{lineno}: "
@@ -193,7 +316,7 @@ def render(rows, failures, scanned=None):
 
 
 def scan(root, repo_root, untracked=False,
-         all_refs=False):
+         all_refs=False, tracked=False):
     literals, provisioned = _literals(repo_root)
     if not provisioned:
         row = ("denylist", 0, "denylist-unprovisioned",
@@ -210,6 +333,20 @@ def scan(root, repo_root, untracked=False,
         scanned += u_scanned
         rows.sort()
         failures.sort()
+    if tracked:
+        # Cadence mode only: specimen rows are census
+        # candidates for classification, never gate
+        # failures, so they join rows alone. The caller
+        # has verified the terms plant (a missing plant
+        # is the caller's machinery failure, as the
+        # denylist is this function's).
+        terms, terms_ok = _terms(repo_root)
+        if terms_ok:
+            t_rows, t_scanned = evaluate_tracked(
+                terms, _tracked_entries(repo_root))
+            rows += t_rows
+            scanned += t_scanned
+            rows.sort()
     return rows, failures, scanned
 
 

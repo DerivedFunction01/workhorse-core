@@ -81,5 +81,52 @@ class UntrackedCensusTests(unittest.TestCase):
                           foreigncensus.STATE_HOMES)
 
 
+TERMS = ["fable programme", "fable"]
+
+
+class TrackedSpecimenTests(unittest.TestCase):
+    def test_term_and_shape_together_flag(self):
+        entries = [("src/probe.py",
+                    ["# the fable run, wedged",
+                     "RUN = 'fb4820'"])]
+        rows, scanned = foreigncensus.evaluate_tracked(
+            TERMS, entries)
+        self.assertEqual(scanned, 1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][0], "src/probe.py")
+        self.assertEqual(rows[0][2],
+                         "class/tracked-specimen")
+
+    def test_term_alone_passes(self):
+        entries = [("src/notes.py",
+                    ["# the fable programme is a story"])]
+        rows, _s = foreigncensus.evaluate_tracked(
+            TERMS, entries)
+        self.assertEqual(rows, [])
+
+    def test_shape_alone_passes(self):
+        entries = [("src/probe.py",
+                    ["STAMP = 'fb4820'",
+                     "SHA = '" + "a" * 40 + "'"])]
+        rows, _s = foreigncensus.evaluate_tracked(
+            TERMS, entries)
+        self.assertEqual(rows, [])
+
+    def test_term_inside_longer_word_passes(self):
+        entries = [("src/probe.py",
+                    ["# fableton notes, run fb4820"])]
+        rows, _s = foreigncensus.evaluate_tracked(
+            TERMS, entries)
+        self.assertEqual(rows, [])
+
+    def test_sha_shape_flags(self):
+        entries = [("src/probe.py",
+                    ["# fable incident",
+                     "at " + "b" * 40])]
+        rows, _s = foreigncensus.evaluate_tracked(
+            TERMS, entries)
+        self.assertEqual(len(rows), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

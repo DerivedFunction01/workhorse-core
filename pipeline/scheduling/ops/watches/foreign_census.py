@@ -24,6 +24,8 @@ STATE_FILE = os.path.join(STATE_DIR, "last.json")
 
 def _key(row):
     where, _lineno, kind, _declared = row
+    if kind == "class/tracked-specimen":
+        return "specimen|" + where
     if kind == "denylist/message-literal":
         return "message|" + where
     if kind == "denylist/untracked-path":
@@ -63,9 +65,16 @@ def main():
               "denylist not provisioned on the "
               "principal tree; census cannot run")
         return 1
+    _terms, terms_ok = foreigncensus._terms(REPO_ROOT)
+    if not terms_ok:
+        print("FOREIGN-CENSUS: ERROR - required "
+              "programme-terms plant not provisioned "
+              "on the principal tree; the tracked-code "
+              "specimen population cannot run")
+        return 1
     rows, failures, _scanned = foreigncensus.scan(
         REPO_ROOT, REPO_ROOT,
-        untracked=True, all_refs=True)
+        untracked=True, all_refs=True, tracked=True)
     counts = {}
     specimens = {}
     for row in rows:
@@ -80,7 +89,11 @@ def main():
         return 0
     for key in sorted(fresh):
         where, lineno, kind, _d = specimens[key]
-        if kind == "denylist/message-literal":
+        if kind == "class/tracked-specimen":
+            print(f"FOREIGN-CENSUS: {where}: programme "
+                  f"term with a specimen shape in "
+                  f"tracked code (content withheld)")
+        elif kind == "denylist/message-literal":
             print(f"FOREIGN-CENSUS: {where} message "
                   f"line {lineno}: denylist literal "
                   f"in a commit message (content "
