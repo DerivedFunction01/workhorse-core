@@ -16,10 +16,11 @@ report:
   when: on_output
   ok_exit_codes:
     - 0
+    - 3
 state_paths:
   - ${REPO}/state/worktree-trim
   - ${WS}/worktree-archive
   - ${REPO}/../venue/results
   - ${REPO}/state/trim-pass-last-deep
-classification: 'fixed command (one bash driver): the legs run in sequence with their standing argv and rules — worktree_trim.sh --tier soft, venue_trim_dispatch.sh (the venue-side trim under identical caps), staging_sweep.py (exit 3 is its speak class, never a pass failure), and worktree_trim.sh --tier deep when the pass state stamp shows 12h elapsed. No state exempts a tree, branch, or staging artifact from the legs'' caps. The pass prints every leg''s lines and exits 1 only on a hard leg failure; speaking is fully determined by the legs'' enumerable branches.'
+classification: 'fixed command (one bash driver): the legs run in sequence with their standing argv and rules — worktree_trim.sh --tier soft, venue_trim_dispatch.sh (the venue-side trim under identical caps), staging_sweep.py (exit 3 is its speak class, never a pass failure), and worktree_trim.sh --tier deep when the pass state stamp shows 12h elapsed. No state exempts a tree, branch, or staging artifact from the legs'' caps. The legs share one exit alphabet: 0 clean, 3 completed with partials (the trim legs'' standing ok outcome), anything else a hard failure; the pass exits 1 on a hard leg failure, else 3 when any leg read partial, else 0, and the deep tier''s 12h stamp advances only when the deep leg completes in its ok alphabet. Speaking is fully determined by the legs'' enumerable branches.'
 lifetime: permanent
