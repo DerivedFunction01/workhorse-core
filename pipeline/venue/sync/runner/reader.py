@@ -88,6 +88,14 @@ def read_reader(session: str, reader: ReaderExec, poll_timeout: int) -> tuple[di
             "-f", str(READER_RUNNER), timeout=poll_timeout)
     except subprocess.TimeoutExpired:
         return None, f"checkpoint poll timed out at {now()}"
+    if chk.returncode != 0:
+        # A refused exec is positive evidence about the
+        # channel, not an unreadable answer: the refusal's
+        # own content (the CLI's stderr) is the error, so
+        # the record's poll face names the refusal instead
+        # of collapsing it into the no-state class.
+        detail = (chk.stderr or chk.stdout or "").strip()[-200:]
+        return None, f"checkpoint poll refused (rc {chk.returncode}) at {now()}: {detail}"
     try:
         return json_object_from_output(chk.stdout), None
     except (ValueError, json.JSONDecodeError):
