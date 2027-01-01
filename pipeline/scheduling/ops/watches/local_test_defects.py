@@ -176,7 +176,7 @@ def _parse_stamp(at):
 
 
 def _load_posting(scheduling_root):
-    """The workbench store's posting seam (lib/attention posting), loaded the specimen-watcher's lib form: the workrecord root goes on sys.path for the import and comes off again."""
+    """The workbench store's posting seam (lib/attention posting): the workrecord root goes on sys.path for the import and comes off again."""
     pipeline_root = os.path.dirname(scheduling_root)
     workrecord_root = os.path.join(pipeline_root, "workrecord")
     sys.path.insert(0, workrecord_root)

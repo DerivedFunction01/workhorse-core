@@ -85,8 +85,8 @@ spends itself only on judgment and actuators:
   defaulted or vetoed on the journal's word, and an
   instance past its deadline with no journal entry
   as the overdue-unactuated defect face;
-- the watcher sources: local-test-watch episodes and
-  dispositions, and specimen-watcher state — open
+- the watcher source: local-test-watch episodes and
+  dispositions — open
   undispositioned episodes as named lines, an episode
   surviving its bound as a defect-class flag;
 - the venue-state files the sampler writes: which venues
@@ -208,7 +208,7 @@ from ops.gap_overview.core import (  # noqa: F401,E402
 from ops.gap_overview.todos import (boot_stamps, _stamp_answering, channel_health, stall_reading, measure_todos, measure_lanes)  # noqa: F401
 from ops.gap_overview.runs import (measure_runs)  # noqa: F401
 from ops.gap_overview.attention import (_json_or_none, _carried_ids, _past_due_digest_items, measure_attention, measure_register)  # noqa: F401
-from ops.gap_overview.watch import (_last_heartbeat_lanes, measure_watchers, measure_pings)  # noqa: F401
+from ops.gap_overview.watch import (measure_watchers, measure_pings)  # noqa: F401
 from ops.gap_overview.decisions import (measure_decisions)  # noqa: F401
 from ops.gap_overview.venues import (measure_venues, _standing_tenants, _record_tenants, _sampler_stale, _store_sample_stamp, measure_sessions)  # noqa: F401
 

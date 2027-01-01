@@ -110,9 +110,7 @@ cap_bound() {
 # holds each ref's delta against the standing base
 # instead of the base's whole history: on a store
 # whose branches share a long history, the full form's
-# walk exceeds any bound the pass can afford (the
-# specimen store's union bundle measured past 900 s
-# against seconds for the delta form), and its
+# walk exceeds any bound the pass can afford, and its
 # timeout recorded bundle-create-failed while the
 # store's whole selection stood. A prerequisite is an
 # ancestor of the base by construction, so the bundle

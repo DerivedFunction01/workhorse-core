@@ -4,36 +4,16 @@ re-exports every name here.
 """
 
 import json
-from pathlib import Path
 from .core import (LOCAL_TEST_EPISODE_BOUND_S, PING_ACK_BOUND_S, RECONCILE_BODY_REF, parse_iso, read_json)
 
 
-def _last_heartbeat_lanes(path):
-    try:
-        lines = Path(path).read_text(
-            encoding="utf-8", errors="replace"
-        ).splitlines()
-    except OSError:
-        return []
-    for line in reversed(lines):
-        if not line.strip():
-            continue
-        try:
-            return json.loads(line).get("lanes") or []
-        except json.JSONDecodeError:
-            return []
-    return []
-
-
 def measure_watchers(st, now):
-    """The watcher sources the sweep lacked: local-test-
-    watch dispositions and specimen-watcher state.
-    Open undispositioned episodes stand as named lines
-    in watcher_episodes; a local-test episode surviving
-    LOCAL_TEST_EPISODE_BOUND_S and a specimen lane
-    standing past-interval / returned-incomplete with no
-    replaced or commissioned entry are flagged as
-    watcher-episode defects in the flagged-set form."""
+    """The watcher source the sweep lacked: local-test-
+    watch dispositions. Open undispositioned episodes
+    stand as named lines in watcher_episodes; a
+    local-test episode surviving
+    LOCAL_TEST_EPISODE_BOUND_S is flagged as a
+    watcher-episode defect in the flagged-set form."""
     episodes = []
     flagged = []
     local_open = 0
@@ -82,51 +62,9 @@ def measure_watchers(st, now):
                     },
                 }
             )
-    standing = 0
-    try:
-        state = read_json(st["specimen_state"])
-    except (OSError, json.JSONDecodeError):
-        state = {}
-    lanes = (state.get("last_heartbeat") or {}).get("lanes")
-    if lanes is None:
-        lanes = _last_heartbeat_lanes(st["specimen_heartbeat"])
-    replaced = state.get("replaced") or {}
-    commissioned = state.get("commissioned") or {}
-    for lane in lanes or []:
-        slug = lane.get("slug")
-        if lane.get("state") not in (
-            "past-interval",
-            "returned-incomplete",
-        ):
-            continue
-        if slug in replaced or slug in commissioned:
-            continue
-        standing += 1
-        episodes.append(
-            {
-                "source": "specimen-watcher",
-                "id": f"specimen:{slug}",
-                "slug": slug,
-                "state": lane.get("state"),
-                "last_record_at": lane.get("last_record_at"),
-            }
-        )
-        flagged.append(
-            {
-                "kind": "watcher-episode",
-                "id": f"watcher:specimen:{slug}",
-                "detail": {
-                    "source": "specimen-watcher",
-                    "slug": slug,
-                    "state": lane.get("state"),
-                    "last_record_at": lane.get("last_record_at"),
-                },
-            }
-        )
     summary = {
         "local_test_open": local_open,
         "local_test_over_bound": local_over,
-        "specimen_standing": standing,
         "episodes": len(episodes),
     }
     return summary, episodes, flagged

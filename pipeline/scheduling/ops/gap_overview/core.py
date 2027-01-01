@@ -69,14 +69,6 @@ def stores():
             "GAP_OVERVIEW_LOCAL_TEST_DISPOSITIONS",
             SCHED_ROOT / "state" / "local-test-watch-dispositions.json",
         ),
-        "specimen_state": _env_path(
-            "GAP_OVERVIEW_SPECIMEN_STATE",
-            SCHED_ROOT / "state" / "specimen-watcher" / "state.json",
-        ),
-        "specimen_heartbeat": _env_path(
-            "GAP_OVERVIEW_SPECIMEN_HEARTBEAT",
-            SCHED_ROOT / "state" / "specimen-watcher" / "heartbeat.jsonl",
-        ),
         "outbox": _env_path(
             "GAP_OVERVIEW_OUTBOX", SCHED_ROOT / "state" / "outbox.json"
         ),

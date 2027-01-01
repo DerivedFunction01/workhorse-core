@@ -147,11 +147,10 @@ cap_execute_store() {
   # union from the live store on every pass: the
   # namespace was never cleaned on the failure path,
   # so each failed pass left its staged refs standing
-  # in it and the next union had to carry them all —
-  # on the specimen store the namespace reached 51
-  # refs and the union create died at its bound on
-  # every pass while the staged create beside it
-  # succeeded. Passes serialize only here, never on
+  # in it and the next union had to carry them all,
+  # until the union create died at its bound on every
+  # pass while the staged create beside it succeeded.
+  # Passes serialize only here, never on
   # bundle creation above.
   local cap_lock="$cap_dir/.merge.lock"
   local manifest_tmp="$cap_dir/.manifest.tsv.merge-$$"
