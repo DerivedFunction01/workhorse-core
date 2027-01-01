@@ -147,10 +147,9 @@ def run_repo_foreigncensus(repo_root: Path,
 
 def run_repo_contracttokens(repo_root: Path,
                             packages: list[Package]) -> LegOutcome:
-    """The repo-scoped contract-token leg: the provisioned
-    programme contract tokens over tracked code; fails on a
-    registered token standing in a tracked file, and errors
-    when no token plant is provisioned."""
+    """The repo-scoped contract-token leg over tracked
+    code; fails on a registered token, and errors when
+    no token plant is provisioned."""
     rows, failures, scanned = contracttokens.scan(
         repo_root, repo_root)
     for line in contracttokens.render(

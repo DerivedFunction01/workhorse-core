@@ -1,8 +1,6 @@
-"""Contract-token leg: a registered programme contract
-token standing in tracked code errors; clean code passes.
-Every token here is fictional (the quux programme does
-not exist); real tokens live only in the untracked
-plant, never in the tree or its tests."""
+"""Contract-token leg: a registered token standing in
+tracked code errors; clean code passes. Every token
+here is fictional; real tokens live only in the plant."""
 import os
 import shutil
 import subprocess
@@ -51,10 +49,8 @@ class TokenMatchTests(unittest.TestCase):
             TOKENS))
 
     def test_strict_prefix_of_a_longer_identifier_passes(self):
-        # The token rule: a token ending in an alphanumeric
-        # convicts only where the next character is not a
-        # letter or digit, so a token that is a strict
-        # prefix of a generic identifier never convicts.
+        # A token that is a strict prefix of a longer
+        # identifier never convicts (the delimitation rule).
         self.assertFalse(contracttokens.token_matches(
             "QUUX_WATCHDOG=1", ["QUUX_WATCH"]))
         self.assertFalse(contracttokens.token_matches(

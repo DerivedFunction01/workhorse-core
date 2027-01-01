@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
 """Contract-token census component: the provisioned
-programme contract tokens over tracked code. A
-programme's complex binds in tracked code through its
-contract tokens: env-var prefixes, machinery input
-names, state-home paths. Those are specific strings,
-convictable mechanically, where the programme's public
-name is not. A missing plant is an error, never a skip.
-"""
+programme contract tokens over tracked code, where a
+programme's complex binds through specific strings.
+A missing plant is an error, never a skip."""
 import os
 import sys
 
@@ -36,17 +32,9 @@ def _is_alnum(char):
 
 
 def _token_hit(folded, needle):
-    """True when some occurrence of the needle in the
-    folded line is delimited. The neighbour on a side
-    must not be an ASCII letter or digit, unless the
-    token's own edge on that side is not alphanumeric
-    either: a token ending in a non-alphanumeric (an
-    env prefix's trailing underscore, a path's slash)
-    carries its own delimiter, so what follows it is
-    the token's continuation, not a longer identifier.
-    A token ending in an alphanumeric that stands as a
-    strict prefix of a longer identifier (the needle
-    followed by a letter or digit) never convicts."""
+    """True when an occurrence of the needle in the
+    folded line is delimited: each side's neighbour is
+    non-alphanumeric, or the token's own edge there is."""
     start = 0
     while True:
         idx = folded.find(needle, start)
@@ -87,10 +75,9 @@ def _with_layer(ground):
 
 
 def _token_paths(root):
-    """(paths, notice) — the layered provisioning form,
-    resolved the denylist's way: the env-named ground
-    wins (set-but-unreadable never falls through); else
-    the repo home under pipeline/platform/state/."""
+    """(paths, notice): the layered provisioning form,
+    resolved the denylist's way; the env-named ground
+    wins, else the repo home under platform/state."""
     env = env_home.get(ENV_VAR)
     if env:
         if os.path.isfile(env):

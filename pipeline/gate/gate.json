@@ -91,6 +91,10 @@
     },
     {
      "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
+     "path": "pipeline/gate/contracttokens.py"
+    },
+    {
+     "kind": "gate component CLI default: the invocation directory is the default scan root; the runner always passes the root explicitly",
      "path": "pipeline/gate/venueparity.py"
     },
     {
