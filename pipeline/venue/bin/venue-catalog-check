@@ -19,9 +19,7 @@ import _load
 
 REPO = _load.REPO
 
-spec = importlib.util.spec_from_loader("venue_run", SourceFileLoader("venue_run", str(REPO / "bin" / "venue-run")))
-cr = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cr)
+_writer = _load.platform_writer()
 
 sys.path.insert(0, str(REPO))
 from sync.runner import catalog_keeper  # noqa: E402
@@ -45,7 +43,7 @@ def main() -> int:
         drift = catalog_keeper.catalog_drift(cfg, report)
         drift_path = var_dir / f"catalog-drift-{name}.json"
         if drift is not None:
-            cr.staged_write(drift_path, json.dumps(
+            _writer.staged_write(drift_path, json.dumps(
                 {**drift, "at": datetime.now(timezone.utc).isoformat()},
                 indent=1).encode())
             out["drift"] = drift["detail"]
@@ -54,7 +52,7 @@ def main() -> int:
         identity_path = var_dir / f"identity-{name}.json"
         record = catalog_keeper.identity_change(_read(identity_path), report)
         if record is not None:
-            cr.staged_write(identity_path, json.dumps(
+            _writer.staged_write(identity_path, json.dumps(
                 {**record, "at": datetime.now(timezone.utc).isoformat()},
                 indent=1).encode())
             out["identity_changed"] = bool(record.get("changed"))
