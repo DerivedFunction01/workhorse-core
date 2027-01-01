@@ -632,6 +632,24 @@ def measure_todos(st, now):
                 / "todos"
                 / f"{row.get('todo')}.md"
             )
+        if todo_path is None or not todo_path.exists():
+            # The armed row's own tree: the workbench
+            # harness arms its rows under its own project
+            # name, which the repos registry need not
+            # carry, and a repo root need not carry its
+            # plans at its top. The todo file the harness
+            # itself reads stands under the armed store's
+            # own workrecord tree; the measure reads it
+            # there before it reads the row blind.
+            own = (
+                Path(st["armed"]).parent
+                / ".plans"
+                / (row.get("bundle") or "")
+                / "todos"
+                / f"{row.get('todo')}.md"
+            )
+            if own.exists():
+                todo_path = own
         status, newest, stop = (
             todo_measure(todo_path)
             if todo_path

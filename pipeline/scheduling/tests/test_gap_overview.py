@@ -327,6 +327,48 @@ class GapOverviewCase(unittest.TestCase):
         self.assertEqual(len(ov["expectations"]["new"]), 7)
         self.assertEqual(ov["expectations"]["persisting"], [])
 
+    def test_armed_row_reads_its_own_workrecord_tree(self):
+        # A row armed under a project the repos registry
+        # does not carry still measures from the todo file
+        # standing in the armed store's own tree; a row
+        # with no file anywhere keeps the blind reading.
+        write(
+            self.tmp / ".plans" / "bundle-a" / "todos" / "owntree.md",
+            "status: doing\n"
+            "progress-checkpoint: 2026-11-28T11:58:00Z — moving\n",
+        )
+        for name, todo in (("owntree", "owntree"), ("ghost", "ghost")):
+            write(
+                self.tmp / "armed" / f"wb-armed-harness-self-{name}.json",
+                json.dumps(
+                    {
+                        "armed_at": "2026-11-28T10:00:00+00:00",
+                        "bundle": "bundle-a",
+                        "cadence_minutes": 15,
+                        "programme": "harness-self",
+                        "project": "harness-self",
+                        "status": "doing",
+                        "todo": todo,
+                        "title": f"todo {name}",
+                    }
+                ),
+            )
+        self.assertEqual(MOD.main(["--once"]), 0)
+        ov = self.overview()
+        ids = {item["id"] for item in ov["flagged"]}
+        self.assertNotIn("todo:harness-self:owntree", ids)
+        self.assertIn("todo:harness-self:ghost", ids)
+        ghost = next(
+            i for i in ov["flagged"]
+            if i["id"] == "todo:harness-self:ghost"
+        )
+        self.assertEqual(
+            ghost["last_progress_at"], "2026-11-28T10:00:00+00:00")
+        self.assertEqual(
+            ov["coverage"]["harness-self"],
+            {"armed": 2, "doing": 2, "flagged": 1},
+        )
+
     def test_transition_records_move_the_progress_basis(self):
         # A lane whose progress-checkpoint lines stand in prose form (no leading instant) still records its acts in the file's machine
         # transition log; the basis is the newest transition, never the frozen armed_at.
