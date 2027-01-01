@@ -671,8 +671,11 @@ def _local_main() -> int:
         # entry's form of the dispatch path's refusal. A
         # resume is a continuation, never a re-fire.
         _repeat_block = lease.load_config(REPO).get("repeat_refusal")
+        _gate_job = job
+        if seal_entry is not None:
+            _gate_job = {**job, "seal": {"hash": repeatcheck.seal_identity(seal_entry)}}
         _verdict, _override, _refusal = repeatcheck.dispatch_gate(
-            job_name, job, runs_dir=RUNS,
+            job_name, _gate_job, runs_dir=RUNS,
             config=_repeat_block if isinstance(_repeat_block, dict) else None,
             target_venue="local", target_session=session)
         if _refusal is not None:
@@ -688,6 +691,7 @@ def _local_main() -> int:
          "acquired_record": acquired["record"], "uploads": uploads,
          "transport": local_transport.stamp_for(transport_decl),
          "shard_stamp": shard_stamp, "seal_entry": seal_entry,
+         "seal_hash": repeatcheck.seal_identity(seal_entry) if seal_entry is not None else None,
          "union_payload": union_payload, "venue_state": venue_state,
          "pre_adopted": pre_adopted,
          "adopt_attempted": adopt_attempted,

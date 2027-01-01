@@ -130,9 +130,8 @@ def birth_record(job_name, job, ctx, seams) -> tuple[dict, str]:
         rec.update(ctx["shard_stamp"])
     if ctx["seal_entry"] is not None:
         rec["sealed"] = True
-        from . import repeatcheck as _repeatcheck
-
-        rec["seal"] = {"hash": _repeatcheck.seal_identity(ctx["seal_entry"])}
+        if ctx.get("seal_hash"):
+            rec["seal"] = {"hash": ctx["seal_hash"]}
     if ctx["union_payload"] is not None:
         rec["constituents"] = ctx["union_payload"]["constituents"]
     # The share stamp: the job's parallelism share rides
