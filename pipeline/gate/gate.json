@@ -218,10 +218,6 @@
      "path": "pipeline/evaluation/tests/test_repo_state.py"
     },
     {
-     "kind": "append-only evidence log \u2014 the specimen watcher heartbeat (one JSON line per cycle in its state dir) is diagnostic evidence, not a state store: the watcher's state file rides the platform staged writer; a torn final heartbeat line loses one cycle's evidence and corrupts nothing, so the staged-write protocol has nothing to protect there",
-     "path": "pipeline/scheduling/bin/specimen-watcher"
-    },
-    {
      "kind": "test fixture \u2014 seeds a prior-pass ledger only inside the suite's temporary directory",
      "path": "pipeline/scheduling/tests/test_worktree_trim_verify.py"
     },
