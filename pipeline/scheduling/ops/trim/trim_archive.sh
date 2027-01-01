@@ -126,15 +126,18 @@ auto_commit_tree() {
 
 trim_rank_cut() {
   # --- rank + cut ----------------------------------------------
-  # Auto-commit first: every dirty tree is committed in
-  # place and re-enters this same ranking as a clean tree
-  # — no state holds a tree out of the cap (the header's
-  # no-held-set contract). A failed auto-commit is
-  # reported by name as a record and nothing more: the
-  # tree still ranks, its dirty state riding the archive
-  # if the cut takes it, and the pass does not end
-  # partial for it. Then the whole population ranks:
-  # the cap binds every tree alike.
+  # The whole population ranks on the state it stands in:
+  # the cap binds every tree alike, and no state holds a
+  # tree out of the ranking (the header's no-held-set
+  # contract). The trim touches a tree's content only once
+  # the cut has selected it: the auto-commit serves the
+  # trim set alone, so a tree the cut does not take is
+  # never committed by the trim and a lane's standing work
+  # is never captured mid-flight. A failed auto-commit on
+  # a selected tree is reported by name as a record and
+  # nothing more: the tree is still trimmed, its dirty
+  # state riding the archive, and the pass does not end
+  # partial for it.
   #
   # One failure class is a disposition, not a refusal
   # (owner ruling, 2026-12-05): foreign staged state on a
@@ -144,39 +147,14 @@ trim_rank_cut() {
   # this same selection, and the archive act preserves
   # its staged diff as a patch record in the archive
   # package. (The principal is never a census row, so it
-  # never reaches this phase; the main_dir guard below
-  # is the backstop, not the mechanism.)
+  # never reaches this phase; the main_dir guard in the
+  # staged read is the backstop, not the mechanism.)
   local -a ranked_rows=()
   local -a staged_paths=()
   while IFS=$'\t' read -r act p b h a m d k; do
-    if [ "$d" = "1" ] && [ -d "$p" ]; then
-      local ac_out
-      if ac_out="$(auto_commit_tree "$p" "$b")"; then
-        b="${ac_out%%$'\t'*}"; h="${ac_out##*$'\t'}"
-        a="$($GIT -C "$p" rev-list --count "$base_branch..HEAD" 2>/dev/null || echo -1)"
-        m=0; $GIT -C "$p" merge-base --is-ancestor HEAD "$base_branch" 2>/dev/null && m=1
-        d=0
-        echo "AUTOCOMMIT repo=$slug tree=$(basename "$p") branch=$b head=$h cleanup-defect=originating-seat trim-role=backstop" >>"$RESULT_FILE"
-        echo "act=autocommit repo=$slug tree=$(basename "$p") branch=$b head=$h epoch=$NOW" >>"$LEDGER_FILE"
-      else
-        local ac_step="${ac_out%% *}" ac_reason="${ac_out##* }"
-        if [ "$ac_step" = "step=add" ] \
-           && [ "$ac_reason" = "reason=staged-state-present" ] \
-           && [ "$p" != "$main_dir" ]; then
-          staged_paths+=("$p")
-        else
-          # A failed auto-commit is a record, not a
-          # pass outcome (owner ruling, 2026-12-25):
-          # the trim does not do the commit, and the
-          # tree's disposition proceeds on the standing
-          # forms — it still ranks, and the archive
-          # move takes it with its dirty state riding.
-          # The failure never holds the tree out of
-          # the cut and never ends the pass partial.
-          echo "AUTOCOMMIT-FAILED repo=$slug tree=$(basename "$p") branch=$b $ac_step $ac_reason" >>"$RESULT_FILE"
-          echo "act=autocommit-failed repo=$slug tree=$(basename "$p") branch=$b $ac_step $ac_reason epoch=$NOW" >>"$LEDGER_FILE"
-        fi
-      fi
+    if [ "$d" = "1" ] && [ -d "$p" ] && [ "$p" != "$main_dir" ] \
+       && tree_has_staged "$p"; then
+      staged_paths+=("$p")
     fi
     ranked_rows+=("$act|$p|$b|$h|$a|$m|$d|$k")
   done <"$rows_file"
@@ -196,6 +174,51 @@ trim_rank_cut() {
   while IFS='|' read -r act p b h a m d k; do
     if ! is_in "$p" "${keep[@]:-}" || is_in "$p" "${staged_paths[@]:-}"; then trimset+=("$act|$p|$b|$h|$a|$m|$d|$k"); fi
   done < <(printf '%s\n' "${ranked_rows[@]:-}" | grep -v '^$' | sort -t'|' -k1,1n -k2,2)
+
+  # auto-commit the trim set's dirty trees, in place, so
+  # each archived tree's state stands committed on its
+  # branch (a detached tree on the deterministic
+  # trim/autocommit-<tree> branch auto_commit_tree names).
+  # Staged-disposition trees are skipped: their staged
+  # diff rides the archive as its patch record.
+  local i t
+  for i in "${!trimset[@]}"; do
+    t="${trimset[$i]}"
+    local act p b h a m d k rest
+    act="${t%%|*}"; rest="${t#*|}"
+    p="${rest%%|*}"; rest="${rest#*|}"
+    b="${rest%%|*}"; rest="${rest#*|}"
+    h="${rest%%|*}"; rest="${rest#*|}"
+    a="${rest%%|*}"; rest="${rest#*|}"
+    m="${rest%%|*}"; rest="${rest#*|}"
+    d="${rest%%|*}"; k="${rest##*|}"
+    [ "$d" = "1" ] && [ -d "$p" ] || continue
+    is_in "$p" "${staged_paths[@]:-}" && continue
+    local ac_out
+    if ac_out="$(auto_commit_tree "$p" "$b")"; then
+      b="${ac_out%%$'\t'*}"; h="${ac_out##*$'\t'}"
+      a="$($GIT -C "$p" rev-list --count "$base_branch..HEAD" 2>/dev/null || echo -1)"
+      m=0; $GIT -C "$p" merge-base --is-ancestor HEAD "$base_branch" 2>/dev/null && m=1
+      d=0
+      echo "AUTOCOMMIT repo=$slug tree=$(basename "$p") branch=$b head=$h cleanup-defect=originating-seat trim-role=backstop" >>"$RESULT_FILE"
+      echo "act=autocommit repo=$slug tree=$(basename "$p") branch=$b head=$h epoch=$NOW" >>"$LEDGER_FILE"
+      trimset[$i]="$act|$p|$b|$h|$a|$m|$d|$k"
+    else
+      local ac_step="${ac_out%% *}" ac_reason="${ac_out##* }"
+      if [ "$ac_step" = "step=add" ] \
+         && [ "$ac_reason" = "reason=staged-state-present" ] \
+         && [ "$p" != "$main_dir" ]; then
+        # Staged state arrived between the census and
+        # here: the disposition form takes it — the tree
+        # is already in the trim set and its staged diff
+        # rides the archive.
+        staged_paths+=("$p")
+      else
+        echo "AUTOCOMMIT-FAILED repo=$slug tree=$(basename "$p") branch=$b $ac_step $ac_reason" >>"$RESULT_FILE"
+        echo "act=autocommit-failed repo=$slug tree=$(basename "$p") branch=$b $ac_step $ac_reason epoch=$NOW" >>"$LEDGER_FILE"
+      fi
+    fi
+  done
 }
 
 trim_targets() {

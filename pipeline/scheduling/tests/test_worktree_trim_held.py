@@ -137,24 +137,34 @@ class TestAutoCommit(Fixture):
                  "trim/autocommit-repo-a-x-wt:x.txt",
                  env=self.env).stdout, "detached work\n")
 
-    def test_dirty_tree_under_cap_autocommits_and_stands(self):
-        # The auto-commit is not a trim act: under the cap the tree stands,
-        # with its work committed, its status clean, and its branch advanced.
+    def test_dirty_tree_under_cap_stands_uncommitted(self):
+        # The auto-commit serves the cut alone (the selection-first
+        # cure for the 2026-12-31 specimen class, where the trim's
+        # generated-subject commits captured standing lane work
+        # mid-flight): under the cap the tree stands with its work
+        # exactly as the lane left it — uncommitted, its status
+        # dirty, its branch unmoved. This specimen supersedes the
+        # under-cap auto-commit form it replaces.
         tree = self.add_tree("repo-a-c-wt", "feat/c",
                              [("c.txt", "committed\n")], NOW - 4000)
         (tree / "c.txt").write_text("work in progress\n")
+        tip_before = _git(self.main, "rev-parse", "feat/c",
+                          env=self.env).stdout.strip()
         out = self.run_trim("--tier", "soft")
         self.assertEqual(out.returncode, 0, out.stderr)
-        self.assertIn("AUTOCOMMIT repo=repo-a tree=repo-a-c-wt "
-                      "branch=feat/c", out.stdout)
+        self.assertNotIn("AUTOCOMMIT repo=repo-a tree=repo-a-c-wt",
+                         out.stdout)
         self.assertNotIn("ARCHIVED", out.stdout)
         self.assertTrue(tree.exists())
         self.assertEqual(
             _git(tree, "status", "--porcelain",
-                 env=self.env).stdout, "")
+                 env=self.env).stdout, " M c.txt\n")
         self.assertEqual(
             _git(tree, "show", "HEAD:c.txt",
-                 env=self.env).stdout, "work in progress\n")
+                 env=self.env).stdout, "committed\n")
+        self.assertEqual(
+            _git(self.main, "rev-parse", "feat/c",
+                 env=self.env).stdout.strip(), tip_before)
 
     def test_dirty_tree_with_a_live_process_autocommits(self):
         # No activity state gates the auto-commit either: a dirty tree a process is planted in is committed in place (the commit reads the working state; it does not move the process's files)

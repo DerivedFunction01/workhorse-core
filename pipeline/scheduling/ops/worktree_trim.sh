@@ -29,8 +29,9 @@
 # keep a surface up indefinitely by claiming it, and the
 # population grew behind each one. Preservation rides
 # the trim's own mechanisms only:
-#   - uncommitted work is AUTO-COMMITTED in place before
-#     ranking: the trim commits the tree's full working
+#   - uncommitted work on a tree the cut selects is
+#     AUTO-COMMITTED in place before the archive act: the
+#     trim commits the selected tree's full working
 #     state (git add -A under the trim's own capture
 #     exclusions and noise bound — trim_archive.sh) on
 #     its checked-out branch — for
@@ -63,9 +64,12 @@
 #     branch stands while the archive stands, and
 #     restoration inside the grace window is mechanical
 #     (ops/worktree_restore.sh).
-# After auto-commit, every tree ranks by activity alike:
-# the newest up to the tier cap stand, every older tree
-# is trimmed. A repo still over cap when the pass
+# Every tree ranks by activity alike, on the state it
+# stands in: the newest up to the tier cap stand, every
+# older tree is trimmed. A tree the cut does not take is
+# never committed by the trim — the auto-commit reaches
+# the trim set alone, so standing lane work is never
+# captured mid-flight by a pass that leaves the tree up. A repo still over cap when the pass
 # completes (an archive act failed) is reported by name
 # — CAP-OVER — and the pass ends partial: an over-cap
 # population is a defect in the trim, never a standing
