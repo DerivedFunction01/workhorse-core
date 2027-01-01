@@ -108,7 +108,7 @@ gate is fired through (the venue runner's gate jobs).
   - `pipeline/gate/foreigncensus.py`:
     - **The literal is never reported.** A finding names its surface and location only; matched content is withheld.
     - **Jobs roots are name-only.** Entries under a venue jobs root are censused by path name only — a job's run state is the runner's working surface, not census text — so a foreign job still shows as an unrecorded folder name at the root.
-    - **Cadence widens the surfaces.** The scheduler's cadence pass also covers every local branch and untracked state; the repo gate leg covers commit messages over HEAD's history.
+    - **The census governs the whole tracked surface.** Tracked contents stand first, with commit messages and untracked state as additional surfaces. The repo gate leg reads commit messages over HEAD's history only and states that exclusion here; the scheduler's cadence pass reads all three surfaces, tracked contents through the specimen population, and covers every local branch.
     - **Exit codes.** 0 = no findings; 1 = findings, or an unprovisioned denylist; 2 = usage error.
   - `pipeline/gate/importisolation.py`:
     - **Guards the import graph between surfaces.** Not gate.isolation, the test-isolation state hash; the names stay visibly distinct because the invariants are distinct. The scan is AST-level over every tracked Python source in the package. The pipeline packages import by their directory names, so the package names are the import roots: attention, dispatch, evaluation, gate, platform, registry, scheduling, venue, workrecord.

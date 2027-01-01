@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Foreign-content census component: the denylist over
-the surfaces the tree scanners do not read — commit
-messages, and in cadence mode untracked state and the
-tracked-code specimen population. A missing denylist
-is an error, never a skip.
+"""Foreign-content census component: the census governs
+the whole tracked surface of the repo — tracked contents
+first, with commit messages and untracked state as
+additional surfaces. The gate leg reads commit messages;
+the cadence pass reads all three surfaces, tracked
+contents through the specimen population. A missing
+denylist is an error, never a skip.
 """
 import os
 import re
