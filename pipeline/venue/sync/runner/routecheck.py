@@ -13,6 +13,8 @@ import time
 from datetime import datetime, timezone
 
 FRESH_S = 15 * 60  # one supervision cadence
+
+from .episodes_face import _episode_age_s, _open_episodes, _work_in_flight  # noqa: E402
 # Soft per-tree spread cap: at most this many live jobs of
 # one job tree on one session, while another eligible
 # session stands under the cap. Callers may pass their own.
@@ -134,42 +136,6 @@ def _run_terminal(runs_dir, run_id):
         "complete", "failed", "orphaned")
 
 
-def _open_episodes(liv):
-    """Every open finding on the sampler face, as (kind,
-    since, detail) in the face's own order."""
-    if not isinstance(liv, dict):
-        return []
-    out = []
-    for kind, body in (liv.get("open") or {}).items():
-        since = body.get("since") if isinstance(body, dict) else None
-        detail = body.get("detail") if isinstance(body, dict) else None
-        out.append((kind, since, detail))
-    return out
-
-
-def _episode_age_s(since, now):
-    """The standing age of an episode from its ISO stamp;
-    None when the stamp does not parse."""
-    if not since:
-        return None
-    try:
-        when = datetime.fromisoformat(str(since).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if when.tzinfo is None:
-        when = when.replace(tzinfo=timezone.utc)
-    return max(0, int(now - when.timestamp()))
-
-
-def _work_in_flight(liv):
-    """The runs the sampler face itself names in flight on
-    the session (its work block, written by the same
-    checker pass that wrote the findings)."""
-    if not isinstance(liv, dict):
-        return []
-    work = liv.get("work") or {}
-    runs = work.get("runs_in_flight") if isinstance(work, dict) else None
-    return runs if isinstance(runs, list) else []
 
 
 _RENEWAL_SUFFIX = re.compile(r"-r\d+$")
@@ -285,6 +251,10 @@ def session_verdict(name, *, var_dir, runs_dir, fresh=False, now=None, listing=N
         if resolved != name:
             why = f"resolved {name} -> {resolved} (renewal lineage); {why}"
         return "UNKNOWN", why
+    if fresh:
+        from . import node_state
+
+        node_state.mirror_fresh(var_dir, resolved)
     verdict, why = _session_verdict_on(resolved, var_dir=var_dir,
                                        runs_dir=runs_dir, fresh=fresh, now=now)
     if resolved != name:
