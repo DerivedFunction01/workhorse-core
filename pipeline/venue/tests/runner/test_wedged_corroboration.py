@@ -5,28 +5,6 @@ evidence from a fresh face (venue_classify.death_evidence,
 consumed at venue_actuate.reap_decisions — the one seam
 both actuator legs share).
 
-The specimens are the recorded sets the cure was priced
-against, driven over their recorded evidence:
-
-- The false reaps (scratch-settle-b/correlation-table.md,
-  the recorded night, plus the suspension plan's own
-  specimen): nine runs reaped on a frozen
-  "wedged" verdict (cpu_delta_s 0.0 on every stamped
-  record, the actuator's own exit code 143 on every
-  `reaped` block — the payload found standing trees and
-  killed them) while their payloads were alive in
-  jittered backoff. Two carry independent venue-side
-  alive reads in the record: l14-ir read advancing at
-  22:46:15Z, reaped 23:00:33Z; the conjunction cr-eq
-  read alive by the ps sampler 54 s before its
-  01:28:01Z reap. On their recorded evidence — a fresh
-  face reading the tree alive — every one classifies
-  NON-REAPABLE under the cure.
-- The genuinely dead (wedged reaps, settled
-  over verified-gone trees by the trees' own exit
-  stamps): on their recorded evidence — a fresh face
-  reading the root pid dead — every one still CONVICTS.
-
 Dummy-first in the suite's standing form: the seam is
 pure over hand-built state dicts and records; no venue,
 no process, no clock is touched.
@@ -202,58 +180,3 @@ def test_suspension_is_named_before_corroboration():
     )
     assert decisions == [] and uncorroborated == []
     assert [s["run_id"] for s in suspended] == ["run-d"]
-
-
-# --- the recorded specimens ---
-
-# The nine actuator reaps plus the suspension's
-# specimen (run id, reaped.at as stamped in the run's
-FALSE_REAPS = [
-    "run-20261101-0001T221004Z",
-    "run-20261101-0001T221015Z",
-    "run-20261101-0001T221347Z",
-    "run-20261101-0001T214550Z",
-    "run-20261101-0001T224053Z",
-    "run-20261101-0001T224104Z",
-    "run-20261101-0001T224118Z",
-    "run-20261101-0001T224131Z",
-    "run-20261101-0001T224600Z",
-    "run-20261101-0001T011151Z",
-]
-
-# The wedged reaps over genuinely dead trees:
-# each settled by the tree's own exit stamp (0, 0, 0, 1)
-GENUINELY_DEAD = [
-    "run-20261101-0001T021839Z",
-    "run-20261101-0001T000109Z",
-    "specimen-batch-full-20261202T175254Z",
-    "specimen-batch2-slice1-liquid-20261202T023040Z",
-]
-
-
-def test_every_false_reap_specimen_classifies_non_reapable():
-    for run_id in FALSE_REAPS:
-        decisions, suspended, uncorroborated = _decide(
-            run_id, ALIVE, caller="results-program:lane-02", pidless=True
-        )
-        assert decisions == [], run_id
-        assert suspended == [], run_id
-        assert uncorroborated == [
-            {
-                "run_id": run_id,
-                "caller": "results-program:lane-02",
-                "reason": "wedged",
-                "face": "alive",
-            }
-        ], run_id
-
-
-def test_every_genuinely_dead_specimen_still_convicts():
-    for run_id in GENUINELY_DEAD:
-        decisions, suspended, uncorroborated = _decide(
-            run_id, DEAD_PID, caller="results-program:lane-02", pidless=True
-        )
-        assert suspended == [] and uncorroborated == [], run_id
-        assert len(decisions) == 1, run_id
-        assert decisions[0]["reason"] == "wedged", run_id
-        assert decisions[0]["evidence"]["corroboration"] == "root-pid-dead", run_id

@@ -1,10 +1,6 @@
 import importlib.util
 """Large local outputs: the chunked read at finalize
-(the read-side cure; the specimen is run
-run-20261101-0001T024317Z, whose
-90 MB declared output timed its single 90 s base64 pass
-out through finalize_pull, and whose 46 MB checkpoint
-form already had).
+(the read-side cure).
 
 The pins drive the REAL LocalAdapter leaf — its _ssh
 seam scripted with a venue file held in memory — through

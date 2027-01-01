@@ -7,11 +7,7 @@ reads the present-but-unlaunched run dir as evidence and
 advances last_evidence_at on every pass, while the
 sweep's stale-starting terminalization (the census
 branch) is gated on Colab session names and never visits
-a local record. The specimen is
-specimen-mining-peel3-20261201T032906Z: uploads
-complete at 03:30:24Z, no .launched / root.pid /
-output.log, the record still "starting" 3.5 h past its
-own 3600 s timeout, attended the whole time.
+a local record.
 
 The cure hooks the census branch's footprint test into
 _local_reconcile for "starting" records: the local
@@ -23,7 +19,7 @@ the leg forces: launcher-side stamps only (started_at,
 resumed_at, claim_adopted_at), never the attendance
 stamps (last_evidence_at / collector_at) the reconcile
 itself advances — a clock reading those could never
-age, which is exactly how the specimen survived.
+age.
 
 Drives sweep.py against a stub foundation rooted in a
 tmp dir (test_settlement_evidenced's loader shape), with
@@ -171,7 +167,7 @@ def _starting_rec(run_id: str, started_at: str, **over) -> dict:
 
 
 def test_absent_stale_starting_settles_despite_fresh_attendance(tmp_path):
-    """The specimen's shape: started long past the
+    """Started long past the
     stale-starting bound, the footprint pass reads a
     """
     runs, var = tmp_path / "runs", tmp_path / "var"

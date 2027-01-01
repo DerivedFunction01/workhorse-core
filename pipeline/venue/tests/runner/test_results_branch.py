@@ -604,14 +604,14 @@ def test_preclaim_caller_resolution(tmp_path):
 
     mods["foundation"].repo_registry = FakeRegistry
     job = {"venue": "colab", "caller": "results-program"}
-    args = ["run-20261101-0001", "--daemonize"]
+    args = ["job-name", "--daemonize"]
     with _env("VENUE_CALLER", None):
         # (a) the manifest's caller, no invocation
         # caller: the program default resolves.
         assert preclaim.results_preclaim_error(job, args, None, repo=tmp_path) is None
         # (b) an explicitly named caller governs: it
         # refuses on the named (unregistered) program
-        err = preclaim.results_preclaim_error(job, ["run-20261101-0001", "--daemonize", "--caller", "other-program:lane-01"], None, repo=tmp_path)
+        err = preclaim.results_preclaim_error(job, ["job-name", "--daemonize", "--caller", "other-program:lane-01"], None, repo=tmp_path)
         assert "declares no results form" in err and "branch default cannot resolve for other-program" in err
         assert preclaim.results_preclaim_error({"venue": "colab"}, ["job-name", "--caller", "results-program:lane-02"], None, repo=tmp_path) is None
         # (c) no caller anywhere: the standing refusal.

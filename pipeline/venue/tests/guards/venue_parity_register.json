@@ -1359,7 +1359,7 @@
    "name": "Known gap: daemonized Colab launch record-claim",
    "status": "known-gap",
    "gap": "daemonize-record-claim",
-   "note": "Named gap: a daemonized Colab launch once minted a run id yet left neither a run record, a session footprint, nor a log (run-20261101-0001 T190805Z; the fire was re-issued in --detach form). The pre-claim's job resolution and form settlement are cured (b849cf66; Batch D daemonize pins), but no pin covers the claim-to-child handoff leaving no trace, so the gap stays named until one does."
+   "note": "Named gap: a daemonized Colab launch once minted a run id yet left neither a run record, a session footprint, nor a log; the fire was re-issued in --detach form. The pre-claim's job resolution and form settlement are cured (b849cf66; Batch D daemonize pins), but no pin covers the claim-to-child handoff leaving no trace, so the gap stays named until one does."
   },
   {
    "id": "G3",

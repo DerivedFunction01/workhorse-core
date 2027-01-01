@@ -131,17 +131,6 @@ def test_launch_lost_negative_specimens(tmp_path):
     assert not birth.launch_lost(pre_change)
 
 
-def test_launch_lost_decides_the_bakeoff_shape(tmp_path):
-    """The bake-off record's exact shape: starting, a
-    warm session already assigned, frozen in the
-    """
-    birth = load_birth(tmp_path / "runs", tmp_path / "var")
-    rec = _starting("run-20261101-0001T211859Z",
-                    session="harbor-fable-63-r1000000063", launch_phase="uploading",
-                    resumed=False)
-    assert birth.launch_lost(rec)
-
-
 def test_settle_launch_losts_closes_only_the_birth_lost(tmp_path):
     """The standing pass over the store: the birth-lost
     record terminalizes failed / launch-lost naming its

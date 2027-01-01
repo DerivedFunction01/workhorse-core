@@ -71,12 +71,10 @@ RESULTS_PUSH_SOURCE = '''def _results_push(spec):
     # joins the same name against — and the Python legs
     # below resolve it there; the git legs run with the
     # scratch dir as their working directory (-C work),
-    # where the bare name does not resolve (proof fires
-    # run-20261101-0001 and
-    # run-20261101-0001T190453Z:
-    # hash-object's fatal open on the bare path, with the
-    # payload's outputs standing hashed in the verdict's
-    # own files face). Resolve the name against the root
+    # where the bare name does not resolve: a bare name
+    # there dies at hash-object's open, with the payload's
+    # outputs standing hashed in the verdict's own files
+    # face. Resolve the name against the root
     # once, here, so every leg names the same directory.
     if not os.path.isabs(out_dir):
         out_dir = os.path.join(os.getcwd(), out_dir)
@@ -215,13 +213,10 @@ RESULTS_PUSH_SOURCE = '''def _results_push(spec):
         # process's ambient home or git config alone: the
         # ambient config falls back to a default known_hosts
         # carrying no pinned GitHub key and dies at host-key
-        # verification (proof fire
-        # run-20261101-0001T163848Z),
-        # and an expanduser-only resolution never asks where
-        # the plant stands (proof fire
-        # run-20261101-0001T175652Z —
-        # the wrapper resolved /root from its ambient env,
-        # on a session whose plant stood in no home at all).
+        # verification, and an expanduser-only resolution
+        # never asks where the plant stands — it resolved
+        # /root from its ambient env, on a session whose
+        # plant stood in no home at all.
         # The plant's standing form is the record: it
         # installs the pair under its own exec context's
         # $HOME and writes that home's global git config —

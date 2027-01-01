@@ -1,6 +1,5 @@
 """The results push's plant-standing resolution (the
-plant-standing cure, proof fire
-run-20261101-0001T175652Z): the
+plant-standing cure): the
 """
 
 import types

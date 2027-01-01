@@ -180,8 +180,7 @@ def sealed_tree(tmp_path):
 
 
 def test_sealed_uploads_stage_from_opened_blobs(tmp_path):
-    """The sealed specimen (specimen-stream-batch2):
-    a sealed job whose manifest uploads name
+    """A sealed job whose manifest uploads name
     """
     shape = load_shape()
     root, job_dir = sealed_tree(tmp_path)
