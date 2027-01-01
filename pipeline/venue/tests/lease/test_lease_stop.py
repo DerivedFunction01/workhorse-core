@@ -50,12 +50,12 @@ def test_kill_releases_colab_leases_and_spares_local(tmp_path):
     repo = _repo(tmp_path)
     base = {"shape": "cpu", "acquired_at": NOW.isoformat(),
             "deadline": "2027-01-02T00:00:00+00:00", "jobs": []}
-    records.save_record(repo, {**base, "session": "fable-fleet-01"})
+    records.save_record(repo, {**base, "session": "fable-fern-01"})
     records.save_record(repo, {**base, "session": "machine-a", "venue": "local"})
     lease_stop.set_stop(repo, "kill", source="test", now_dt=NOW)
     out = lease_stop.execute_kill(_colab, repo)
     assert [o["action"] for o in out] == ["released"]
-    assert records.load_record(repo, "fable-fleet-01") is None
+    assert records.load_record(repo, "fable-fern-01") is None
     assert records.load_record(repo, "machine-a") is not None
     # Idempotent: a second broadcast finds nothing to do.
     assert lease_stop.execute_kill(_colab, repo) == []
