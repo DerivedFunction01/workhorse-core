@@ -87,7 +87,7 @@ class TestPrincipalBranches(Fixture):
         self.assertEqual(sorted(r[0] for r in rows), names[:2])
 
     def test_drain_refuses_and_drops_principal_charges(self):
-        # a standing cap charge naming main (the incident's exact residue) and a legacy bare charge naming dev: the drain refuses both with reason=principal and drops them;
+        # a standing cap charge naming main and a legacy bare charge naming dev: the drain refuses both with reason=principal and drops them;
         # no delete is attempted against the fixture remote, whatever code wrote the charges.
         self.add_dev_flow()
         main_tip = _git(self.main, "rev-parse", "main",
@@ -139,10 +139,10 @@ class TestPrincipalBranches(Fixture):
 
 
 class TestDeclaredPrincipals(Fixture):
-    """Declared principals: a tenant repo's shape, the base and the remote's default both resolve to main, while the program lands through dev, its standing integration branch. No derivation sees dev, so an hourly pass cap-archived origin dev at 00fb3e09 and deleted the ref. The deployment declares dev in repos.conf's 4th field; the declared branch is then principal in every phase: sweep, cap census, seed, drain.
+    """Declared principals: a tenant repo's shape, the base and the remote's default both resolve to main, while the program lands through dev, its standing integration branch. No derivation sees dev, so an hourly pass can cap-archive origin dev and delete the ref. The deployment declares dev in repos.conf's 4th field; the declared branch is then principal in every phase: sweep, cap census, seed, drain.
     In the sweep and drain legs the identical fixture WITHOUT the declaration trims it, proving the declaration, not the name, is what protects it there; in the cap leg the verified-landing rule protects an unlanded dev either way, and the declaration's cap-leg work is the census exclusion itself (dev stands outside the selectable population by derivation, not by the landing test's outcome)."""
 
-    def add_steam_shape(self):
+    def add_tenant_shape(self):
         """main base + main remote default; dev one commit ahead of main (uncontained, never tip-equal) with the OLDEST tip in the population; three lane branches standing at main's tip (landing-verified cap material under the verified-landing rule, where the pre-cure fixture grew unlanded orphans).
         All pushed to origin."""
         origin = self.add_origin()
@@ -194,7 +194,7 @@ class TestDeclaredPrincipals(Fixture):
     def test_declared_integration_branch_survives_cap(self):
         # population 5 per side, branch cap 3: the excess is drawn from the selectable branches alone; dev, though it carries the oldest tip, is never selected, never archived, and stands in both scopes;
         # the two oldest lane branches go instead.
-        names = self.add_steam_shape()
+        names = self.add_tenant_shape()
         self.write_config("dev")
         out = self.run_with_config()
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
@@ -217,9 +217,9 @@ class TestDeclaredPrincipals(Fixture):
         self.assertEqual(sorted(r[0] for r in rows), names[:2])
 
     def test_undeclared_integration_branch_stands_at_cap(self):
-        # the control: the identical fixture with no 4th field. Pre-cure this was the pass that took dev: the oldest selectable branch, archived and trimmed in both scopes, the incident form. Under the verified-landing rule dev is unlanded (one commit ahead of main), so the cap may not take it declared or not; the excess comes from the landing-verified lane branches alone, exactly as in the declared case.
+        # the control: the identical fixture with no 4th field. Under the verified-landing rule dev is unlanded (one commit ahead of main), so the cap may not take it declared or not; the excess comes from the landing-verified lane branches alone, exactly as in the declared case.
         # The declaration's distinguishing power now stands in the sweep and drain legs (see test_sweep_never_enqueues_declared_principal and test_drain_refuses_declared_principal_charge), where containment, not the cap, is the actor.
-        names = self.add_steam_shape()
+        names = self.add_tenant_shape()
         self.write_config()
         out = self.run_with_config()
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
@@ -237,9 +237,9 @@ class TestDeclaredPrincipals(Fixture):
         self.assertEqual(sorted(r[0] for r in rows), names[:2])
 
     def test_drain_refuses_declared_principal_charge(self):
-        # a standing cap charge naming dev, the incident class of residue, is refused and dropped by the drain once dev is declared;
+        # a standing cap charge naming dev is refused and dropped by the drain once dev is declared;
         # no delete is attempted against the fixture remote.
-        self.add_steam_shape()
+        self.add_tenant_shape()
         self.write_config("dev")
         dev_tip = _git(self.main, "rev-parse", "dev",
                        env=self.env).stdout.strip()

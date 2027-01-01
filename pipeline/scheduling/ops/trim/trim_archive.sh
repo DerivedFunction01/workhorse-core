@@ -244,8 +244,8 @@ trim_targets() {
 
 # tree_has_staged <path>: the tree's index differs from
 # its HEAD — foreign staged state the auto-commit never
-# takes. Such state rides an archive as a patch record
-# (the preservation form): the staged diff,
+# takes. Such state rides an archive as a patch record:
+# the staged diff,
 # captured into the archive package before the move and
 # named in the manifest and the ARCHIVED line.
 tree_has_staged() {

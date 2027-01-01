@@ -68,25 +68,14 @@
 #        both derivations resolve to main — declares it
 #        in repos.conf's optional 4th field, and it is
 #        principal in every phase (sweep, cap census,
-#        seed, drain). The 2026-11-24 hourly pass
-#        cap-archived a tenant repo's origin dev at
-#        00fb3e09 and deleted the ref: the cap ranked it
-#        as an ordinary lane branch because no derivation
-#        could see it. The declaration is deployment data
+#        seed, drain). The declaration is deployment data
 #        in the same untracked config that names the
 #        target set and the caps; the script still
 #        carries no name literals, and an undeclared repo
-#        behaves exactly as before.
-#        The 2026-11-23 hourly pass cap-archived
-#        the tenant repo's main — strictly contained in its
-#        base, dev — attempted its origin deletion
-#        twice, and left a standing cap charge for it;
-#        only the remote's own default-branch refusal
-#        stood in the way (attempts on main reach back
-#        to 2026-11-17), and a cap charge carries no
-#        containment verdict the drain could re-verify.
-#        A census cannot take its own reference points
-#        as material.
+#        behaves exactly as before. A cap charge
+#        carries no containment verdict the drain could
+#        re-verify. A census cannot take its own
+#        reference points as material.
 #      - checked-out branches: a branch with a live
 #        worktree checkout is not directly deletable —
 #        git refuses, and the cap never detaches a tree

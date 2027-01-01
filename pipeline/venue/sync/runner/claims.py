@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Single-flight claims: one run id, one execution.
-The twin-execution root (diagnosed from the Steam battery
-record): a daemonized fire's claim landed AFTER the parent's
+The twin-execution root: a daemonized fire's claim landed
+AFTER the parent's
 bounded wait had already declared it dead, and a lane
 """
 

@@ -268,10 +268,9 @@ run_worker() {
   # pair above cannot see a standing integration branch
   # that is neither the base nor the remote's default —
   # a tenant repo lands through dev while both derivations
-  # resolve to main, and the 2026-11-24 hourly pass
-  # cap-archived origin dev at 00fb3e09 and deleted the
-  # ref. The deployment declares such branches in
-  # repos.conf's 4th field (principals_for); they join
+  # resolve to main. The deployment declares such
+  # branches in repos.conf's 4th field (principals_for);
+  # they join
   # the principal set for every phase below.
   local -a declared_principals=()
   local dpb
