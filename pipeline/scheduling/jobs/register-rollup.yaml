@@ -1,0 +1,20 @@
+id: register-rollup
+title: Work-register hourly roll-up — one scripted read of the work register through its endpoint, printing per-programme open / ready / doing counts and the total; a programme's register is its completion record (zero open rows completes it), and this print is how the counts are read off the register rather than narrated
+kind: scripted
+status: active
+cadence:
+  type: interval
+  every: 1h
+timezone: America/New_York
+owner: goal:workhorse-superapp-build
+run:
+  argv:
+    - python3
+    - ${REPO}/bin/register-rollup
+timeout_secs: 120
+report:
+  when: on_failure
+  ok_exit_codes:
+    - 0
+classification: 'fixed command (bin/register-rollup); every outcome branches on the endpoint answer or the exit code (exit 0 with the counts printed, exit 1 when the register endpoint does not answer, exit 2 a usage refusal); the report rule speaks only on a non-zero exit — no content judgment anywhere in the job'
+lifetime: permanent

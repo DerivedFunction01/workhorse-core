@@ -1,0 +1,30 @@
+id: file-watch
+title: File watch (every 5m) — one watch pass over the file surfaces: the write-denial flap leg and the file-registry leg
+kind: scripted
+status: active
+cadence:
+  type: interval
+  every: 5m
+owner: none
+owner_reason: 'Fleet-health instrumentation: the write-denial flap series and the file registry serve every project on the machine, so no single goal owns the pass.'
+run:
+  argv:
+    - python3
+    - ${REPO}/ops/watches/watch_pass.py
+    - flap
+    - file-registry
+timeout_secs: 600
+report:
+  when: on_output
+  ok_exit_codes:
+    - 0
+    - 3
+state_paths:
+  - ${REPO}/state/flap-watch.json
+  - ${REPO}/state/flap-watch-series.jsonl
+  - ${REPO}/state/flap-watch-arms
+  - ${REPO}/state/flap-probe-study
+  - ${REPO}/registry/file-registry.yaml
+  - ${REPO}/state/file-registry-state.json
+classification: 'fixed command (one driver, named legs): the flap leg runs the flap canary from a plain server-tree child, appends the verdict to the flap series, and speaks only on a verdict transition (baseline adoption silent); the registry leg checks the file registry''s recorded set against the tree under its standing rules. The pass prints every leg line and exits 3 when a leg''s source is unreadable, 1 on a hard leg failure, else 0; speaking is fully determined by the legs'' enumerable branches.'
+lifetime: permanent

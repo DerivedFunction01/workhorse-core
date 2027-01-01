@@ -1,0 +1,26 @@
+id: service-watch
+title: Service watch (every 15m) — one watch pass over the service surfaces: the bridged-card leg and the storage leg
+kind: scripted
+status: active
+cadence:
+  type: interval
+  every: 15m
+owner: none
+owner_reason: 'Fleet-health instrumentation: the bridged card source and the machine''s storage serve every project on it, so no single goal owns the pass.'
+run:
+  argv:
+    - python3
+    - ${REPO}/ops/watches/watch_pass.py
+    - card
+    - storage
+timeout_secs: 2100
+report:
+  when: on_output
+  ok_exit_codes:
+    - 0
+state_paths:
+  - ${REPO}/state/connector-bridge
+  - ${REPO}/ops-tokens/card-watch.token
+  - ${REPO}/state/storage-watch
+classification: 'fixed command (one driver, named legs): the card leg builds the bridged card source under its read-only caller and branches on the registry watcher core''s enumerable outcomes (exit 0 pass complete and silent, exit 3 source-stale non-run, exit 4 partial history, a CARD_WATCH_DEFECT line a failure on an otherwise-normal exit); the storage leg censuses the machine''s storage surfaces and speaks on its standing findings. The pass prints every leg line and exits 1 when a leg fails hard, else 0; speaking is fully determined by the legs'' enumerable branches.'
+lifetime: permanent

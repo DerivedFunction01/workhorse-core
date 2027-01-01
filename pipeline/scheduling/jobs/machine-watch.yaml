@@ -1,0 +1,28 @@
+id: machine-watch
+title: Machine watch (every 1m) — one watch pass over this machine: the load monitor leg and the local-execution leg
+kind: scripted
+status: active
+cadence:
+  type: interval
+  every: 1m
+owner: none
+owner_reason: 'Fleet-health instrumentation: this machine''s load and execution discipline serve every project on it, so no single goal owns the pass.'
+run:
+  argv:
+    - python3
+    - ${REPO}/ops/watches/watch_pass.py
+    - load
+    - local-test
+timeout_secs: 120
+report:
+  when: on_output
+  ok_exit_codes:
+    - 0
+state_paths:
+  - ${REPO}/state/load-venue-watch.json
+  - ${REPO}/state/load-monitor-snapshot.json
+  - ${REPO}/state/local-test-watch.json
+  - ${REPO}/state/local-test-watch-routes.json
+  - ${REPO}/state/local-test-watch-dispositions.json
+classification: 'fixed command (one driver, named legs): the load leg samples load and per-process CPU and speaks on an overload episode under its standing episode rule; the local-test leg samples running processes and flags local check/code execution under its standing matcher and episode discipline, raising its defect item on first sighting. The pass prints every leg line and exits 3 when a leg''s /proc source is unreadable (loud by design), 1 on a hard leg failure, else 0; speaking is fully determined by the legs'' enumerable branches.'
+lifetime: permanent

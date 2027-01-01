@@ -1,0 +1,25 @@
+id: trim-pass
+title: Trim pass (hourly) — one pass of the trim system over every target: the controller-side worktree trim (soft tier every pass, deep tier on its 12-hour boundary), the venue trim dispatch to both local venues, and the venue staging sweep
+kind: scripted
+status: active
+cadence:
+  type: interval
+  every: 1h
+owner: goal:workhorse-superapp-build
+run:
+  argv:
+    - bash
+    - ${REPO}/ops/trim/trim_pass.sh
+timeout_secs: 3600
+refire_on_interrupt: true
+report:
+  when: on_output
+  ok_exit_codes:
+    - 0
+state_paths:
+  - ${REPO}/state/worktree-trim
+  - ${WS}/worktree-archive
+  - ${REPO}/../venue/results
+  - ${REPO}/state/trim-pass-last-deep
+classification: 'fixed command (one bash driver): the legs run in sequence with their standing argv and rules — worktree_trim.sh --tier soft, venue_trim_dispatch.sh (the venue-side trim under identical caps), staging_sweep.py (exit 3 is its speak class, never a pass failure), and worktree_trim.sh --tier deep when the pass state stamp shows 12h elapsed. No state exempts a tree, branch, or staging artifact from the legs'' caps. The pass prints every leg''s lines and exits 1 only on a hard leg failure; speaking is fully determined by the legs'' enumerable branches.'
+lifetime: permanent

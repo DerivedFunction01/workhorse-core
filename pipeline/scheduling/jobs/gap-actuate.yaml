@@ -1,5 +1,5 @@
 id: gap-actuate
-title: Gap-closure actuation leg (every 5m, live mode) — one scripted pass over the overview bin/gap-overview just wrote (state/gap-overview/overview.json), issuing the three deterministic actuations as pure functions of its predicates: a frozen-evidence non-terminal run re-placed in-script through bin/venue-run (unpinned, --daemonize, the frozen run's caller; both run ids in the pass record; a run whose recorded successor stands non-terminal is not re-fired; a refusal records and mints nothing), a sampler-stale session posted as a named defect item to the venue-runner seat (agent-due ping, bodies/gap-actuate.md), and each terminal-unconsumed run delivered to its owning thread by agent-due ping and marked consumed in the leg's own state. Actuations are computed, recorded, and issued; the mode rides this entry's argv --mode word, set by a gated landing. The interval grid anchors at this entry's first persisted next_due, admitted after gap-overview's, which is the offset the pair carries — the leg consumes the newest overview standing.
+title: Gap-closure actuation pass (every 5m, live mode) — one scripted pass issuing the sweep's two actuation legs in sequence: the gap actuations over the overview bin/gap-overview just wrote, and the decision-class actuations over the scheduler outbox and the supervision registry
 kind: scripted
 status: active
 cadence:
@@ -9,11 +9,8 @@ owner: goal:15-minute-gap-closure-sweep
 run:
   argv:
     - python3
-    - ${REPO}/bin/gap-actuate
-    - --once
-    - --mode
-    - live
-timeout_secs: 300
+    - ${REPO}/ops/gap_actuate_pass.py
+timeout_secs: 600
 report:
   when: on_failure
   ok_exit_codes:
@@ -21,5 +18,7 @@ report:
 state_paths:
   - ${REPO}/state/gap-actuate/pass-record.json
   - ${REPO}/state/gap-actuate/state.json
-classification: 'fixed command (bin/gap-actuate --once --mode live); every outcome branches on enumerable state or exit codes (the overview predicates frozen_evidence / sampler_stale / the terminal-unconsumed candidate set, the replacement state the leg itself keeps, the owners routing file, and venue-run''s exit code and JSON claim); hard limits on its face: never starts or kills a session (a re-placement binds existing sessions only; no validating session is a recorded refusal, never a mint), never pushes, never approves a hard stop, never sends external; live mode issues each actuation as computed — venue-run fires, outbox writes, and the leg's own state marks — and records each actuation with its issued status; exit 0 with the pass record written and one summary JSON line printed, exit 1 reserved for the tool''s own store defects, exit 2 a usage refusal; the report rule speaks only on a non-zero exit, which is the leg''s named hard-failure item — no content judgment: blocked-basis verification, provenance, and every judgment class stay with the sweep''s agent pass'
+  - ${REPO}/state/decision-actuate/pass-record.json
+  - ${REPO}/state/decision-actuate/journal.json
+classification: 'fixed command (ops/gap_actuate_pass.py running bin/gap-actuate --once --mode live, then bin/decision-actuate --once --mode live): every outcome branches on enumerable state — the overview predicates, the outbox's standing decision instances and their deadline/veto readings, the registry's decision-class rows, and the legs' own state. Hard limits on its face, both legs: never starts or kills a session, never pushes, never approves a hard stop, never sends external, never actuates outside the registry's closed vocabulary. Exit 0 with both pass records written, non-zero reserved for a leg's own store defects or a usage refusal; the report rule speaks only on a non-zero exit — no content judgment in either leg.'
 lifetime: permanent

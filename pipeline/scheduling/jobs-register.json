@@ -7,16 +7,6 @@
    "class": "document"
   },
   {
-   "id": "bridge-drain",
-   "file": "bridge-drain.yaml",
-   "class": "agent"
-  },
-  {
-   "id": "card-watch",
-   "file": "card-watch.yaml",
-   "class": "scripted"
-  },
-  {
    "id": "venue-runner-transient-restore",
    "file": "venue-runner-transient-restore.yaml",
    "class": "scripted"
@@ -27,28 +17,13 @@
    "class": "scripted"
   },
   {
-   "id": "file-registry-check",
-   "file": "file-registry-check.yaml",
-   "class": "scripted"
-  },
-  {
    "id": "foreign-census",
    "file": "foreign-census.yaml",
    "class": "scripted"
   },
   {
-   "id": "flap-watch",
-   "file": "flap-watch.yaml",
-   "class": "scripted"
-  },
-  {
    "id": "formation-clone-sweep",
    "file": "formation-clone-sweep.yaml",
-   "class": "scripted"
-  },
-  {
-   "id": "decision-actuate",
-   "file": "decision-actuate.yaml",
    "class": "scripted"
   },
   {
@@ -62,28 +37,8 @@
    "class": "scripted"
   },
   {
-   "id": "load-monitor",
-   "file": "load-monitor.yaml",
-   "class": "scripted"
-  },
-  {
-   "id": "local-test-watch",
-   "file": "local-test-watch.yaml",
-   "class": "scripted"
-  },
-  {
    "id": "restart-reconcile",
    "file": "restart-reconcile.yaml",
-   "class": "scripted"
-  },
-  {
-   "id": "stale-mockup-cleanup",
-   "file": "stale-mockup-cleanup.yaml",
-   "class": "scripted"
-  },
-  {
-   "id": "storage-watch",
-   "file": "storage-watch.yaml",
    "class": "scripted"
   },
   {
@@ -107,28 +62,33 @@
    "class": "scripted"
   },
   {
-   "id": "venue-trim-hourly",
-   "file": "venue-trim-hourly.yaml",
-   "class": "scripted"
-  },
-  {
-   "id": "vm-restart-detector",
-   "file": "vm-restart-detector.yaml",
-   "class": "scripted"
-  },
-  {
    "id": "workbench-viewer-doctor",
    "file": "workbench-viewer-doctor.yaml",
    "class": "scripted"
   },
   {
-   "id": "worktree-trim-deep",
-   "file": "worktree-trim-deep.yaml",
+   "id": "register-rollup",
+   "file": "register-rollup.yaml",
    "class": "scripted"
   },
   {
-   "id": "worktree-trim-hourly",
-   "file": "worktree-trim-hourly.yaml",
+   "id": "trim-pass",
+   "file": "trim-pass.yaml",
+   "class": "scripted"
+  },
+  {
+   "id": "machine-watch",
+   "file": "machine-watch.yaml",
+   "class": "scripted"
+  },
+  {
+   "id": "file-watch",
+   "file": "file-watch.yaml",
+   "class": "scripted"
+  },
+  {
+   "id": "service-watch",
+   "file": "service-watch.yaml",
    "class": "scripted"
   }
  ]
