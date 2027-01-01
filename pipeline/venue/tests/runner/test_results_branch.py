@@ -64,15 +64,22 @@ def test_declared_pull_form(tmp_path):
     """
     mods = load_pkg(tmp_path)
     form = mods["results_form"]
-    job = {"venue": "colab", "results": {"route": "pull"}}
+    reason = "the specimen's stated reason"
+    job = {"venue": "colab", "results": {"route": "pull", "reason": reason}}
     assert form.results_error(job) is None
-    assert form.parse_results(job) == {"route": "pull"}
+    assert form.parse_results(job) == {"route": "pull", "reason": reason}
     decl, source = form.resolve_results(job, "panel", REGISTRY)
-    assert decl == {"route": "pull"} and source == "declared"
+    assert decl == {"route": "pull", "reason": reason} and source == "declared"
     # A declared pull wins over a program default standing
     # for the caller, and resolves with no home at all.
     decl, source = form.resolve_results(job, "results-program:lane-02", REGISTRY, home_repo=None)
-    assert decl == {"route": "pull"} and source == "declared"
+    assert decl == {"route": "pull", "reason": reason} and source == "declared"
+    # The pull route is a declared exception and requires
+    # its reason field (Step 1): a reason-less declaration
+    # is refused on its face and parses to nothing.
+    bare = {"venue": "colab", "results": {"route": "pull"}}
+    assert "requires its reason field" in form.results_error(bare)
+    assert form.parse_results(bare) is None
 
     class ExplodingRegistry:
         @staticmethod
@@ -81,14 +88,14 @@ def test_declared_pull_form(tmp_path):
 
     assert form.results_fire_error(job, "panel", repo=tmp_path, repo_registry=ExplodingRegistry) is None
     rec = {"run_id": "pull-run"}
-    form.stamp_results_pull(rec, source)
-    assert rec["results"] == {"route": "pull", "source": "declared"}
+    form.stamp_results_pull(rec, source, reason)
+    assert rec["results"] == {"route": "pull", "source": "declared", "reason": reason}
     assert form.results_route(rec) == "pull"
     both = {"venue": "colab", "results": {"route": "pull", "branch": BRANCH}}
     assert "name one form" in form.results_error(both)
     assert form.parse_results(both) is None
-    assert "must be \"pull\"" in form.results_error({"venue": "colab", "results": {"route": "branch", "branch": BRANCH}})
-    assert "must be \"pull\"" in form.results_error({"venue": "colab", "results": {"route": 7}})
+    assert "must be \"pull\" or \"bucket\"" in form.results_error({"venue": "colab", "results": {"route": "branch", "branch": BRANCH}})
+    assert "must be \"pull\" or \"bucket\"" in form.results_error({"venue": "colab", "results": {"route": 7}})
 
 
 def test_cap_verdict_and_grouped_share(tmp_path):
@@ -158,7 +165,8 @@ def test_fire_verdict_against_fake_origin(tmp_path):
     undeclared = {"venue": "colab"}
     assert form.results_fire_error(undeclared, "results-program:lane-02", repo=tmp_path, repo_registry=FakeRegistry) is None
     err = form.results_fire_error(undeclared, "other-program:lane-01", repo=tmp_path, repo_registry=FakeRegistry)
-    assert "declares no results branch" in err and "the pull form is never taken undeclared" in err
+    assert "declares no results form" in err and "branch default cannot resolve for other-program" in err
+    assert "no default branch stands" in err
     heads = _heads(origin)
     form.origin_heads = lambda _url: (heads + [f"x{i}" for i in range(form.RESULTS_HEAD_CAP)], None)
     err = form.results_fire_error({"venue": "colab", "results": {"repo": "results-repo", "branch": "results/other"}}, "results-program:lane-02", repo=tmp_path, repo_registry=FakeRegistry)
@@ -604,15 +612,15 @@ def test_preclaim_caller_resolution(tmp_path):
         # (b) an explicitly named caller governs: it
         # refuses on the named (unregistered) program
         err = preclaim.results_preclaim_error(job, ["run-20261101-0001", "--daemonize", "--caller", "other-program:lane-01"], None, repo=tmp_path)
-        assert "declares no results branch" in err and "other-program" in err
+        assert "declares no results form" in err and "branch default cannot resolve for other-program" in err
         assert preclaim.results_preclaim_error({"venue": "colab"}, ["job-name", "--caller", "results-program:lane-02"], None, repo=tmp_path) is None
         # (c) no caller anywhere: the standing refusal.
         err = preclaim.results_preclaim_error({"venue": "colab"}, args, None, repo=tmp_path)
-        assert "declares no results branch" in err and "the pull form is never taken undeclared" in err
+        assert "declares no results form" in err and "no default branch stands" in err
         # (d) the manifest's caller names a program
         # with no default standing: the standing
         err = preclaim.results_preclaim_error({"venue": "colab", "caller": "other-program:lane-01"}, args, None, repo=tmp_path)
-        assert "declares no results branch" in err and "other-program" in err
+        assert "declares no results form" in err and "branch default cannot resolve for other-program" in err
     # The environment seam stands behind the
     # manifest's key, as the attached pass reads it.
     with _env("VENUE_CALLER", "results-program:lane-02"):

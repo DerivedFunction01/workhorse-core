@@ -111,13 +111,23 @@ class BatchFunnel:
         outcome = self.exec_script.pop(0)
         if outcome[0] == "timeout":
             raise subprocess.TimeoutExpired(argv, timeout)
-        script = Path(argv[argv.index("-f") + 1]).name
+        # The Step 12 form discriminates nothing by script
+        # name: the batched read and the batched face's
+        # per-leg fallback both ride the checked-in
+        # slot_probe.py, told apart only by the scripted
+        # outcome kind. A probe outcome renders keyed by
+        # the VENUE_SLOTS payload when the exec carries
+        # one (the fallback's parameterized form), bare
+        # otherwise (the generated per-slot probe).
         if outcome[0] == "batch":
-            assert "batch" in script, script
             self.batch_exec_calls += 1
             return subprocess.CompletedProcess(argv, 0, json.dumps(outcome[1]) + "\n", "")
         assert outcome[0] == "probe", outcome
-        assert "batch" not in script, script
+        slots = [a.split("=", 1)[1] for a in argv
+                 if isinstance(a, str) and a.startswith("VENUE_SLOTS=")]
+        if slots:
+            readings = {slot: outcome[1] for slot in json.loads(slots[0])}
+            return subprocess.CompletedProcess(argv, 0, json.dumps(readings) + "\n", "")
         return subprocess.CompletedProcess(argv, 0, json.dumps(outcome[1]) + "\n", "")
 
 
@@ -192,10 +202,12 @@ class ScriptedColab:
     def __init__(self, script):
         self.script = list(script)
         self.exec_calls = 0
+        self.exec_argv = []
 
     def __call__(self, *argv, timeout=None):
         assert argv[0] == "exec", argv
         self.exec_calls += 1
+        self.exec_argv.append(argv)
         outcome = self.script.pop(0)
         if outcome[0] == "timeout":
             raise subprocess.TimeoutExpired(argv, timeout)
@@ -231,11 +243,19 @@ def test_read_slots_parses_and_names_its_slots(tmp_path):
     leaf = load_leaf(tmp_path, colab)
     assert leaf.read_slots("sess", "run-1", "pre", ["runs/run-1/a.py", "runs/run-1/b.py"]) == readings
     assert colab.exec_calls == 1
-    # The staged script names the window, the phase, and
-    # every slot it reads — one exec for the whole set.
-    script = (tmp_path / "var" / "upload-probe-run-1-batch-pre.py").read_text()
-    assert "runs/run-1/a.py" in script and "runs/run-1/b.py" in script
-    assert "hashlib.sha256" in script
+    # One exec for the whole set: the checked-in
+    # parameterized runner (Step 12) rides -f, and every
+    # slot it reads rides the VENUE_SLOTS --env payload —
+    # no staged script names them.
+    argv = colab.exec_argv[0]
+    script = Path(argv[argv.index("-f") + 1])
+    assert script.name == "slot_probe.py"
+    payloads = [a.split("=", 1)[1] for a in argv
+                if isinstance(a, str) and a.startswith("VENUE_SLOTS=")]
+    assert len(payloads) == 1
+    assert json.loads(payloads[0]) == ["runs/run-1/a.py", "runs/run-1/b.py"]
+    runner_text = (REPO / "sync" / "runner" / "remote" / "slot_probe.py").read_text()
+    assert "hashlib.sha256" in runner_text
 
 
 def test_read_slots_unanswered_reads_none(tmp_path):

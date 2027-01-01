@@ -250,6 +250,10 @@ def test_resolve_branch_ctx(tmp_path):
             return repo_id, {"clone_url": "https://example.invalid/r.git", "dest": "specimen-repo"}
 
     foundation.repo_registry = Registry
+    # Step 2's plant-health seam rides the same foundation
+    # import as the registry: a healthy plant by default.
+    foundation.git_identity = types.SimpleNamespace(
+        plant_health=lambda path: {"healthy": True, "state": "healthy"})
     assert launch.resolve_branch_ctx(None, None) == (None, None)
     err, ctx = launch.resolve_branch_ctx(BRANCH, {"manifest": {}})
     assert err is not None and "both" in err and ctx is None
@@ -258,6 +262,26 @@ def test_resolve_branch_ctx(tmp_path):
     err, ctx = launch.resolve_branch_ctx(BRANCH, None)
     assert err is None
     assert ctx == {"clone_url": "https://example.invalid/r.git", "dest": "specimen-repo"}
+    # An entry carrying a local plant is health-checked
+    # before the claim (Step 2): an unhealthy plant refuses
+    # here, naming its state.
+    class PlantRegistry:
+        @staticmethod
+        def load_local_registry(root):
+            return {}
+
+        @staticmethod
+        def get_entry(registry, repo_id):
+            return repo_id, {"clone_url": "https://example.invalid/r.git",
+                             "dest": "specimen-repo", "local_path": "/plant"}
+
+    foundation.repo_registry = PlantRegistry
+    foundation.git_identity = types.SimpleNamespace(
+        plant_health=lambda path: {"healthy": False, "state": "stale"})
+    err, ctx = launch.resolve_branch_ctx(BRANCH, None)
+    assert err is not None and ctx is None
+    assert err == ("branch transport: plant health at /plant stands stale "
+                   "— the claim refuses until the plant is healthy")
 
 
 # --- the drive (Step 2) ---

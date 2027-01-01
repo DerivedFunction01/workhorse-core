@@ -390,9 +390,14 @@ def test_backstop_stamps_only_on_record_evidence(tmp_path):
     (rdir / "out.txt").write_text("x")
 
     stamped = records.stamp_terminal_consumption_evidence("collector-sweep")
-    assert sorted(stamped) == sorted([pulled["run_id"], indir["run_id"]])
+    assert stamped == [pulled["run_id"]]
     assert "counts.json" in _read(runs, pulled["run_id"])["closure_note"]
-    assert "out.txt" in _read(runs, indir["run_id"])["closure_note"]
+    # Step 6 (DB is the sole record form): a results
+    # directory's contents are not record evidence — the
+    # record's own pulled list is the only pointer, so the
+    # indir record stands unstamped however its directory
+    # reads.
+    assert "collected_at" not in _read(runs, indir["run_id"]), "results-dir record was stamped on directory evidence"
     assert "collected_at" not in _read(runs, bare["run_id"]), "no-evidence record was blanket-stamped"
     assert "collected_at" not in _read(runs, live["run_id"])
     assert _read(runs, done["run_id"])["closure_note"] == "closed earlier, on a lane account"

@@ -163,39 +163,42 @@ def test_exec_timeout_clamps_to_the_deadline():
     assert entry._exec_timeout(now - 5) == 0.0
 
 
-def test_fresh_faces_honours_the_supplied_timeout(monkeypatch):
+def test_fresh_faces_retired_the_pass_takes_no_fresh_probe(monkeypatch):
+    """Step 11 (actuate-tier collapse): the pass executes
+    the sampler's stamped decisions and takes no fresh
+    probe of its own — _fresh_faces is retired, and a
+    face carrying no stamp licenses nothing here.
+    """
     entry = load_entry()
+    assert not hasattr(entry, "_fresh_faces")
     seen = []
 
     def fake_run(args, **kwargs):
-        seen.append(kwargs["timeout"])
-        raise entry.subprocess.TimeoutExpired(
-            cmd=args, timeout=kwargs["timeout"])
+        seen.append(kwargs.get("timeout"))
+        raise AssertionError("the pass takes no fresh probe")
 
     monkeypatch.setattr(entry.subprocess, "run", fake_run)
-    state = {"venue": "machine", "jobs": [
-        {"run_id": "r1", "verdict": "wedged", "tree_alive": True}]}
+    state = {"sampled_at": "fresh", "jobs": []}
+    actuate = types.SimpleNamespace(
+        load_state=lambda var_dir, target_id: state,
+        epoch=lambda stamp: time.time(),
+    )
+    mods = {
+        "actuate": actuate,
+        "records": types.SimpleNamespace(
+            load_run_record=lambda run_id: None
+        ),
+    }
     local_venue = types.SimpleNamespace(
         ensure_transport=lambda target: True,
         ssh_args=lambda repo, target: ["ssh", "machine"],
     )
-    mods = {
-        "sample": types.SimpleNamespace(
-            build_probe_command=lambda: "probe",
-            parse_sample=lambda *a: {"jobs": []},
-        ),
-        "records": types.SimpleNamespace(
-            TERMINAL_STATES=("complete", "failed", "orphaned")
-        ),
-        "foundation": types.SimpleNamespace(
-            now=lambda: "2026-11-29T12:00:00+00:00"),
-    }
-    faces = entry._fresh_faces(
-        mods, local_venue, REPO, {"host": "m"}, state, {"r1": {}},
-        timeout_s=7,
+    out = entry._pass_target(
+        "m", {"host": "m"}, REPO, REPO / "var", mods, local_venue,
+        deadline=None,
     )
-    assert faces == {}
-    assert seen == [7]
+    assert out == {"target": "m", "action": "no-stamped-decisions"}
+    assert seen == []
 
 
 class _CountingTable(dict):
