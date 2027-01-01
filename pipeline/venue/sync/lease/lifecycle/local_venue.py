@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..core import foundation, records
-from . import discovery, local_identity, mesh_state, route_pricing, run_state, transport_revival
+from . import discovery, local_door, local_identity, mesh_state, route_pricing, run_state, transport_revival
 from .run_state import read_run_state  # noqa: F401 — re-exported for standing callers
 import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
@@ -54,6 +54,16 @@ def ssh_args(repo: Path, target: dict, connect_timeout: int = CONNECT_TIMEOUT_S)
     """The ssh argv for the venue target: key-only, batch mode
     (a prompt is a failure, never a hang), bounded connect."""
     args = ["ssh", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={connect_timeout}", "-o", "StrictHostKeyChecking=accept-new"]
+    door = local_door.door_ssh(target)
+    if door is not None:
+        if door["proxy_command"]:
+            args += ["-o", f"ProxyCommand={door['proxy_command']}"]
+        if door["port"]:
+            args += ["-p", str(door["port"])]
+        if door["key"]:
+            args += ["-i", door["key"]]
+        args.append(f"{door['user'] or target.get('user', '')}@{door['address']}")
+        return args
     if target.get("port"):
         args += ["-p", str(target["port"])]
     if target.get("identity_file"):
@@ -290,6 +300,13 @@ def _tunnel_banner_ok(target: dict) -> bool:
         return False
 
 
+def entry_available(target: dict) -> bool:
+    """Whether this process can use the target's entry
+    (the door module's read, re-exported for the sampler).
+    """
+    return local_door.entry_available(target)
+
+
 ADOPT_ENSURE_ATTEMPTS = 3
 ADOPT_ENSURE_PAUSE_S = 20
 
@@ -314,6 +331,8 @@ def ensure_transport(target: dict | None) -> bool:
     """
     if not target:
         return False
+    if local_door.parts(target) is not None:
+        return local_door.verdict(target) is True
     fwd = _fwd_pin_path(target) is not None and _dest_for(target) is not None
     managed = target.get("host") in _LOOPBACK_HOSTS
     if fwd:
@@ -395,6 +414,13 @@ def probe(repo: Path, now_dt: datetime | None = None, target_id: str | None = No
     cached = foundation.dial_cache_read(repo, cache, now)
     if cached is not None:
         return bool(cached)
+    if local_door.parts(target) is not None:
+        door_verdict = local_door.verdict(target)
+        if door_verdict is None:
+            return None
+        ok = _ssh_probe(repo, target) if door_verdict else False
+        foundation.dial_cache_write(repo, cache, ok, now)
+        return ok
     ok = _ssh_probe(repo, target)
     if not ok and ensure_transport(target):
         ok = _ssh_probe(repo, target)

@@ -230,6 +230,17 @@ def _pass_target(target_id, target, repo, var_dir, mods, local_venue,
             "interval_s": stamp.get("interval_s"),
             "next_read_at": stamp.get("next_read_at"),
         }
+    if not local_venue.entry_available(target):
+        # The target's entry is unavailable in this process
+        # class: it was not read, so no backoff stamp moves
+        # and no dark face derives from this pass.
+        return {
+            "target": target_id,
+            "state": "backoff-skip",
+            "reason": "entry-unavailable",
+            "interval_s": stamp.get("interval_s"),
+            "next_read_at": stamp.get("next_read_at"),
+        }
     sample = _take_sample(mods, local_venue, repo, target_id, target, at)
     new_stamp = sample_mod.backoff_stamp(
         stamp, live=sample is not None, at_epoch=at_epoch

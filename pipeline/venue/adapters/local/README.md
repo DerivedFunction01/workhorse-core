@@ -5,7 +5,12 @@ sidecar + workspace container, SSH into the container only. Jobs run through
 the runner (`bin/venue-run`) against the lease config's local
 targets; `local_compute_fwd.py` here is the tunnel forwarder the
 lease's transport lifecycle launches (its pin file rides as
-argv[3], its listen port as argv[4], default 2222).
+argv[3], its listen port as argv[4], default 2222). A target may
+instead declare a door binding (`door: {binding: <path>}` naming a
+platform binding file): its SSH rides `door_connect.py`, the
+CONNECT shim the binding's entry drives, and its transport
+verdict is the CONNECT-plus-banner read in
+`sync/lease/lifecycle/local_door.py` — no forwarder, no pin.
 
 Layers, kept separate:
 

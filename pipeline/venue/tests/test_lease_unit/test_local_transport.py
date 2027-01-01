@@ -3,9 +3,11 @@ The defect class: the runtime proxy's credentials are issued
 per shell and die at unpredictable times, so a forwarder can
 """
 
+import json
 import os
 import stat
 import threading
+import types
 from pathlib import Path
 
 import pytest
@@ -723,3 +725,4 @@ def test_funnel_verdict_refused_only_when_every_candidate_is_refused(repo, tmp_p
     assert rp.funnel_verdict(target, env={"HTTPS_PROXY": CAND_PORTED}) == "refused"
     monkeypatch.setattr(rp, "_funnel_once", lambda candidate, endpoint: "inconclusive")
     assert rp.funnel_verdict(target, env={"HTTPS_PROXY": CAND_PORTED}) == "inconclusive"
+
