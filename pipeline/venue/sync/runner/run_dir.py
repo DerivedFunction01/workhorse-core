@@ -19,9 +19,10 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
-# One create attempt's subprocess bound, the backstop:
-# the kernel --timeout 120 rides inside it, and the
-# phase wall budget caps the bound each attempt
+# One create attempt's base bound, before the phase
+# remainder and the per-attempt budget cap it in
+# run_dir_attempt_timeout_s: the kernel --timeout rides
+# the capped bound, never the whole phase
 RUN_DIR_ATTEMPT_TIMEOUT_S = 300
 
 
@@ -52,11 +53,12 @@ def _mkdirs_exec(session: str, rels: list[str], mode: str, timeout: float):
     """One exec of the checked-in parameterized run-dir
     runner (venue-refresh Step 12): the run's directories
     and the mode ride --env, never a generated script."""
+    cli_timeout = max(1, int(timeout))
     return colab(
-        "exec", "-s", session, "--timeout", "120",
+        "exec", "-s", session, "--timeout", str(cli_timeout),
         "--env", f"VENUE_RELS={json.dumps(rels)}",
         "--env", f"VENUE_MODE={mode}",
-        "-f", str(MKDIR_RUNNER), timeout=max(1.0, timeout))
+        "-f", str(MKDIR_RUNNER), timeout=cli_timeout + 15)
 
 
 def _remote_dirs_exist(session: str, run_id: str, rels: list[str], tag: str, timeout: float) -> bool:

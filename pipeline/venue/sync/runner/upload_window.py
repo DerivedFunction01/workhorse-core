@@ -64,13 +64,22 @@ def run_dir_phase_budget_s() -> float:
     return float(env.get("VENUE_RUN_DIR_BUDGET_S", str(RUN_DIR_PHASE_BUDGET_S)))
 
 
+# One run-dir attempt's share of the phase budget: the
+# phase prices several attempts against channel weather,
+# so no single attempt may hold the whole phase - a hung
+# exec dies at this bound and the loop retries or verifies
+# inside the remainder.
+RUN_DIR_ATTEMPT_BUDGET_S = 40
+
+
 def run_dir_attempt_timeout_s(phase_elapsed_s: float, base_timeout_s: float) -> float:
     """One run-dir attempt's subprocess bound: the base
-    bound capped at the run-dir phase budget's remainder,
-    floored at 1 s — probe_attempt_timeout_s's rule priced
+    bound capped at the per-attempt budget and at the
+    run-dir phase budget's remainder, floored at 1 s —
+    probe_attempt_timeout_s's rule priced
     """
     remaining = run_dir_phase_budget_s() - phase_elapsed_s
-    return max(1.0, min(float(base_timeout_s), remaining))
+    return max(1.0, min(float(base_timeout_s), RUN_DIR_ATTEMPT_BUDGET_S, remaining))
 
 
 def channel_stall_error(dest_name: str, phase: str, elapsed_s: float, budget_s: float) -> str:
