@@ -14,7 +14,20 @@ from datetime import datetime, timezone
 
 FRESH_S = 15 * 60  # one supervision cadence
 
-from .episodes_face import _episode_age_s, _open_episodes, _work_in_flight  # noqa: E402
+try:
+    from .episodes_face import _episode_age_s, _open_episodes, _work_in_flight
+except ImportError:  # standalone leaf load
+    import importlib.util as _ilu
+    from pathlib import Path as _P
+
+    _spec = _ilu.spec_from_file_location(
+        "episodes_face_sibling", _P(__file__).resolve().parent / "episodes_face.py"
+    )
+    _ef = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module(_ef)
+    _episode_age_s = _ef._episode_age_s
+    _open_episodes = _ef._open_episodes
+    _work_in_flight = _ef._work_in_flight
 # Soft per-tree spread cap: at most this many live jobs of
 # one job tree on one session, while another eligible
 # session stands under the cap. Callers may pass their own.
