@@ -75,6 +75,13 @@ def main() -> int:
         return 2
 
     out = Path(args.out)
+    if not out.is_absolute():
+        # The runner addresses the out dir by its session-root
+        # name; the payload receives it absolute (SHELL_JOB_OUT
+        # below), so a payload that cds into its tree still
+        # writes its outputs into the run's out dir.
+        root = Path("/content") if Path.cwd() == Path("/content") else Path.cwd()
+        out = root / out
     out.mkdir(parents=True, exist_ok=True)
     job = out / "job.sh"
     job.write_text(script)
