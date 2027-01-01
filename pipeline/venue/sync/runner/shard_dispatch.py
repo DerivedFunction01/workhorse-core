@@ -15,8 +15,13 @@ _env_spec = _env_importlib.spec_from_file_location(
 env_home = _env_importlib.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
-FIRE_TIMEOUT_S = 600
 
 
 def _claimed_run_id(stdout: str) -> "str | None":
@@ -57,9 +62,9 @@ def _fire_shard(job_name, index, count, parent_id, flags, seams):
     try:
         proc = subprocess.run(
             argv, env=env, capture_output=True, text=True,
-            timeout=FIRE_TIMEOUT_S)
+            timeout=tunables.value("shard_fire_timeout_s"))
     except subprocess.TimeoutExpired:
-        return None, f"shard {index}: dispatch timed out at {FIRE_TIMEOUT_S}s"
+        return None, f"shard {index}: dispatch timed out at {tunables.value("shard_fire_timeout_s")}s"
     run_id = _claimed_run_id(proc.stdout)
     if proc.returncode != 0 or run_id is None:
         tail = (proc.stderr or proc.stdout).strip()[-300:]

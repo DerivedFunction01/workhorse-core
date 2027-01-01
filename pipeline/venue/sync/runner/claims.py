@@ -23,7 +23,12 @@ from .records import claim_first_save, load_run_record, mark_terminal, save_reco
 from .results_preclaim import results_preclaim_error
 from .union_form import union_form as _union_form
 
-CLAIM_DEADLINE_S = 180
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 from . import claims_manifest as _claims_manifest
 from .claims_manifest import JobDiverged, JobUnsealed, ManifestUnreadable, diverged_job_files, load_manifest, unsealed_job_files
@@ -65,7 +70,7 @@ def pre_claim(job_name: str, run_id: str, shape_id, caller, venue=None) -> dict:
     (its run_id carries any collision suffix). Raises on a
     """
     born = now()
-    deadline = datetime.now(timezone.utc) + timedelta(seconds=CLAIM_DEADLINE_S)
+    deadline = datetime.now(timezone.utc) + timedelta(seconds=tunables.value("claim_deadline_s"))
     # Claim-to-advance binding (consolidation C2): the claim also carries
     # its launch-confirmation deadline, priced from the venue type's
     # write-off clock; claims_expire is its settle.

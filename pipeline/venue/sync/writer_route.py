@@ -18,6 +18,13 @@ env = _ilu.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
 _paths_spec = _ilu.spec_from_file_location(
@@ -35,7 +42,6 @@ CALLER = "workhorse"
 # (the wave's quota face). Any other failure — a read-back
 DENIAL_ERRNOS = frozenset({errno.EPERM, errno.EDQUOT})
 
-DEFAULT_ATTEMPTS = 4
 DEFAULT_BACKOFF_S = (3.0, 8.0, 20.0)
 
 # The /ops client's two transport faces, as its perform()
@@ -76,8 +82,8 @@ def _attempts(env) -> int:
     try:
         n = int(env.get("VENUE_WRITER_ATTEMPTS", ""))
     except ValueError:
-        return DEFAULT_ATTEMPTS
-    return n if n >= 1 else DEFAULT_ATTEMPTS
+        return tunables.value("writer_route_attempts")
+    return n if n >= 1 else tunables.value("writer_route_attempts")
 
 
 def _backoff(env) -> tuple:

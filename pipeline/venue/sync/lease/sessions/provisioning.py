@@ -7,6 +7,7 @@ a missing shared library until someone provisions the session
 import importlib.util as _ilu
 import json
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,12 +21,14 @@ _paths_spec = _ilu.spec_from_file_location(
 _paths = _ilu.module_from_spec(_paths_spec)
 _paths_spec.loader.exec_module(_paths)
 
-PROVISION_UPLOAD_TIMEOUT_S = 30
-PROVISION_LAUNCH_TIMEOUT_S = 90
-VERDICT_READ_TIMEOUT_S = 30
+_tunables_spec = _ilu.spec_from_file_location(
+    "pipeline_venue_tunables", Path(__file__).resolve().parent.parent.parent.parent / "tunables.py")
+tunables = _ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 # A failed attempt (or one whose verdict never landed) may be
 # retried once this long has passed since the attempt stamp.
-RETRY_AFTER_S = 1800
 REMOTE_VERDICT = "/content/provision-verdict.json"
 
 
@@ -103,7 +106,7 @@ def ensure_denylist_plant(colab, repo: Path, session: str) -> dict:
         return {"denylist": "unprovisioned"}
     now_ts = datetime.now(timezone.utc).timestamp()
     attempted = foundation.epoch(stamp.get("denylist_attempted_at"))
-    if attempted is not None and now_ts - attempted < RETRY_AFTER_S:
+    if attempted is not None and now_ts - attempted < tunables.value("provision_retry_after_s"):
         return {"denylist": "pending"}
     stamp = {**stamp, "denylist_attempted_at": datetime.now(timezone.utc).isoformat()}
     _write_stamp(repo, session, stamp)
@@ -115,11 +118,11 @@ def ensure_denylist_plant(colab, repo: Path, session: str) -> dict:
         "print('state dir ready')\n"
     ).encode())
     try:
-        r = colab("exec", "-s", session, "--timeout", "60", "-f", str(launcher), timeout=PROVISION_LAUNCH_TIMEOUT_S)
+        r = colab("exec", "-s", session, "--timeout", "60", "-f", str(launcher), timeout=tunables.value("provision_launch_timeout_s"))
         if r.returncode != 0:
             return {"denylist": "launch-failed", "stage": "mkdir"}
         for source in sources:
-            r = colab("upload", "-s", session, str(source), f"{DENYLIST_REMOTE_DIR}/{source.name}", timeout=PROVISION_UPLOAD_TIMEOUT_S)
+            r = colab("upload", "-s", session, str(source), f"{DENYLIST_REMOTE_DIR}/{source.name}", timeout=tunables.value("provision_upload_timeout_s"))
             if r.returncode != 0:
                 return {"denylist": "launch-failed", "stage": "upload"}
     except Exception:  # noqa: BLE001
@@ -140,10 +143,10 @@ def _ensure_chromium(colab, repo: Path, session: str) -> dict:
         return {"provisioning": stamp["chromium"]}
     now_ts = datetime.now(timezone.utc).timestamp()
     attempted = foundation.epoch(stamp.get("attempted_at"))
-    if attempted is not None and now_ts - attempted < RETRY_AFTER_S:
+    if attempted is not None and now_ts - attempted < tunables.value("provision_retry_after_s"):
         return {"provisioning": "pending"}
     try:
-        colab("upload", "-s", session, str(foundation.snippet_path(repo, "lease/session_provision.py")), "/content/session_provision.py", timeout=PROVISION_UPLOAD_TIMEOUT_S)
+        colab("upload", "-s", session, str(foundation.snippet_path(repo, "lease/session_provision.py")), "/content/session_provision.py", timeout=tunables.value("provision_upload_timeout_s"))
     except Exception:  # noqa: BLE001
         return {"provisioning": "launch-failed", "stage": "upload"}
     launcher = foundation.var_dir(repo) / "launch-provision.py"
@@ -155,7 +158,7 @@ def _ensure_chromium(colab, repo: Path, session: str) -> dict:
     ).encode())
     _write_stamp(repo, session, {"attempted_at": datetime.now(timezone.utc).isoformat(), "state": "launched"})
     try:
-        r = colab("exec", "-s", session, "--timeout", "120", "-f", str(launcher), timeout=PROVISION_LAUNCH_TIMEOUT_S)
+        r = colab("exec", "-s", session, "--timeout", "120", "-f", str(launcher), timeout=tunables.value("provision_launch_timeout_s"))
     except Exception:  # noqa: BLE001
         return {"provisioning": "launch-failed", "stage": "launch"}
     if r.returncode != 0:
@@ -185,7 +188,7 @@ def reconcile_provisioning(colab, repo: Path, session: str) -> dict:
         return stamp
     dest = foundation.var_dir(repo) / f"provision-verdict-{session}.json"
     try:
-        r = colab("download", "-s", session, REMOTE_VERDICT, str(dest), timeout=VERDICT_READ_TIMEOUT_S)
+        r = colab("download", "-s", session, REMOTE_VERDICT, str(dest), timeout=tunables.value("provision_verdict_read_timeout_s"))
         if r.returncode != 0 or not dest.exists():
             return stamp
         verdict = json.loads(dest.read_text())

@@ -92,7 +92,7 @@ def test_warmup_exhaustion_refuses_naming_the_warmup(monkeypatch):
     err = mod._launch(REC, SCRIPT, TARGET)
     assert err is not None and err.startswith("venue warmup:"), err
     assert "unreachable" not in err
-    assert fake.count("mkdir") == mod.LAUNCH_ATTEMPTS
+    assert fake.count("mkdir") == mod.tunables.value("local_launch_attempts")
     assert fake.count("upload") == 0 and fake.count("launch") == 0
 
 
@@ -157,5 +157,5 @@ def test_setup_failure_exhaustion_names_the_warmup_and_the_error(monkeypatch):
     assert err is not None and err.startswith("venue warmup:"), err
     assert "banner exchange" in err
     assert "unreachable" not in err
-    assert fake.count("mkdir") == mod.LAUNCH_ATTEMPTS
+    assert fake.count("mkdir") == mod.tunables.value("local_launch_attempts")
     assert fake.count("upload") == 0 and fake.count("launch") == 0

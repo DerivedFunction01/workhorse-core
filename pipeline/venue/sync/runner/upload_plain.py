@@ -24,11 +24,15 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # The plain upload's timeout, size-scaled (improvement
 # commissioned from a fleet datum: in a dead
 # channel window, three launches each burned the flat 600 s
-UPLOAD_TIMEOUT_FLOOR_S = 120
-UPLOAD_TIMEOUT_CAP_S = 600
 UPLOAD_ASSUMED_MIN_BPS = 8192
 
 
@@ -36,9 +40,9 @@ def _upload_timeout_s(size_bytes: int) -> int:
     # The floor is env-tunable for the reason the probe's
     # timeout is (VENUE_RUN_PROBE_TIMEOUT_S precedent): tests
     # shrink it to watch a dead channel confess quickly.
-    floor = int(env.get("VENUE_RUN_UPLOAD_FLOOR_S", str(UPLOAD_TIMEOUT_FLOOR_S)))
+    floor = tunables.value("upload_timeout_floor_s")
     scaled = size_bytes // UPLOAD_ASSUMED_MIN_BPS
-    return max(floor, min(UPLOAD_TIMEOUT_CAP_S, scaled))
+    return max(floor, min(tunables.value("upload_timeout_cap_s"), scaled))
 
 
 SLOT_PROBE_RUNNER = None  # resolved lazily from REPO below

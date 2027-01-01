@@ -22,9 +22,14 @@ _env_spec = importlib.util.spec_from_file_location(
 env_home = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # The reader exec's own poll budget, the sweep's standing
 # default (VENUE_RUN_POLL_TIMEOUT_S's fallback in sweep.py).
-POLL_TIMEOUT_S = 300
 
 
 def _target_parts(target) -> tuple[str | None, str | None]:
@@ -159,11 +164,13 @@ class ColabAdapter:
 
     # ------------------------------------------------ reads
 
-    def read_run(self, rec: dict, outputs=None, poll_timeout: int = POLL_TIMEOUT_S) -> RunReading:
+    def read_run(self, rec: dict, outputs=None, poll_timeout: int | None = None) -> RunReading:
         """One reader pass over the run's launch session,
         mapped to the contract's RunReading:
         - exit — the reader's exit_stamp is the payload's
         """
+        if poll_timeout is None:
+            poll_timeout = tunables.value("adapter_poll_timeout_s")
         session = rec.get("launch_session") or rec.get("session")
         remote_out = rec.get("remote_out")
         if not session or not remote_out:
@@ -183,11 +190,13 @@ class ColabAdapter:
             return RunReading(kind="running")
         return RunReading(kind="absent")
 
-    def stat_outputs(self, session: str, remote_out: str, names, run_id: str = "adapter-stat", poll_timeout: int = POLL_TIMEOUT_S) -> dict | None:
+    def stat_outputs(self, session: str, remote_out: str, names, run_id: str = "adapter-stat", poll_timeout: int | None = None) -> dict | None:
         """The reader-stat leg pull's change detection rides:
         {name: {size, mtime} | None} for the declared outputs
         in the run's out dir, or None when the stat pass itself
         """
+        if poll_timeout is None:
+            poll_timeout = tunables.value("adapter_poll_timeout_s")
         reader_path = self.reader.write_reader(run_id, remote_out, list(names))
         state, _err = self.reader.read_reader(session, reader_path, poll_timeout)
         if state is None:

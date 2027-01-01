@@ -14,13 +14,17 @@ from .records import TERMINAL_STATES, load_run_record, save_record
 # The census walks every tree under runs/ — on a full
 # session that is a real walk, so its bounds are wider
 # than a probe's: the kernel bound rides inside the
-CENSUS_KERNEL_TIMEOUT_S = 300
-CENSUS_TIMEOUT_S = 360
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # A removal deletes bytes; a large tree's rmtree is the
 # slowest act this leg performs, so its bounds are the
 # widest the leg carries.
-REMOVE_KERNEL_TIMEOUT_S = 600
-REMOVE_TIMEOUT_S = 660
 
 
 def _stage_payload(session: str, tag: str, body: str):
@@ -92,7 +96,7 @@ def census(session: str):
         "print(json.dumps({'trees': trees, 'out_trees': out_trees}))\n"
     )
     script = _stage_payload(session, "content-reclaim-census", body)
-    landed, error = _exec_payload(session, script, CENSUS_KERNEL_TIMEOUT_S, CENSUS_TIMEOUT_S)
+    landed, error = _exec_payload(session, script, tunables.value("reclaim_census_kernel_timeout_s"), tunables.value("reclaim_census_timeout_s"))
     if error is not None:
         return None, None, error
     trees = landed.get("trees")
@@ -203,7 +207,7 @@ def _remove(session: str, run_ids: list):
         "print(json.dumps({'outcomes': outcomes}))\n"
     )
     script = _stage_payload(session, "content-reclaim-remove", body)
-    landed, error = _exec_payload(session, script, REMOVE_KERNEL_TIMEOUT_S, REMOVE_TIMEOUT_S)
+    landed, error = _exec_payload(session, script, tunables.value("reclaim_remove_kernel_timeout_s"), tunables.value("reclaim_remove_timeout_s"))
     if error is not None:
         return None, error
     outcomes = landed.get("outcomes")
@@ -246,7 +250,7 @@ def _remove_out(session: str, trees: list):
         "print(json.dumps({'outcomes': outcomes}))\n"
     )
     script = _stage_payload(session, "content-reclaim-remove-out", body)
-    landed, error = _exec_payload(session, script, REMOVE_KERNEL_TIMEOUT_S, REMOVE_TIMEOUT_S)
+    landed, error = _exec_payload(session, script, tunables.value("reclaim_remove_kernel_timeout_s"), tunables.value("reclaim_remove_timeout_s"))
     if error is not None:
         return None, error
     outcomes = landed.get("outcomes")

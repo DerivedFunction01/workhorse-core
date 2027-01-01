@@ -39,7 +39,7 @@ def bind_probe(colab, repo, session) -> dict:
                 bind_probe=keepalive.bind_probe,
                 live_sessions=sessions.live_sessions,
                 absent_since=foundation.absent_since,
-                ABSENT_CONFIRM_S=foundation.absent_confirm_s(),
+                absent_confirm_s=foundation.absent_confirm_s,
                 foundation=foundation)
             verdict = module.ColabAdapter(colab_fn=colab, repo=repo, lease_pkg=pkg).probe(session)
             return verdict.as_dict() if hasattr(verdict, "as_dict") else dict(verdict)

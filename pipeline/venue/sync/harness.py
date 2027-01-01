@@ -22,6 +22,13 @@ env = _env_importlib.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 _ENVELOPE_ID_RE = re.compile(r"[A-Za-z0-9._-]{1,128}")
 # The scheduler repo is the sibling deployment this module's
 # driver mints tokens from and ships the client out of: resolved
@@ -53,7 +60,6 @@ SERVICE_URL = _service_url()
 FERRY_OUT_REMOTE = "/content/harness-ferry/out"
 FERRY_IN_REMOTE = "/content/harness-ferry/in"
 CLIENT_DIR_REMOTE = "/content/harness-client"
-RELAY_TIMEOUT_S = 120
 
 
 # --- request execution (home side, loopback) ----------------------------
@@ -145,7 +151,7 @@ def _exec_script(colab, repo: Path, session: str, script_text: str, tag: str) ->
     script = repo / "var" / f"harness-relay-{session}-{os.getpid()}-{tag}.py"
     script.parent.mkdir(parents=True, exist_ok=True)
     script.write_text(script_text)
-    r = colab("exec", "-s", session, "--timeout", str(RELAY_TIMEOUT_S), "-f", str(script), timeout=RELAY_TIMEOUT_S + 30)
+    r = colab("exec", "-s", session, "--timeout", str(tunables.value("relay_timeout_s")), "-f", str(script), timeout=tunables.value("relay_timeout_s") + 30)
     if r.returncode != 0:
         raise RuntimeError(f"relay exec ({tag}) failed rc={r.returncode}: {(r.stderr or r.stdout or '')[-200:]}")
     lines = (r.stdout or "").strip().splitlines()

@@ -161,6 +161,10 @@ lease = importlib.util.module_from_spec(_spec_l)
 sys.modules["lease"] = lease
 _spec_l.loader.exec_module(lease)
 local_venue = lease.local_venue
+_spec_t = importlib.util.spec_from_file_location("pipeline_venue_tunables", REPO / "tunables.py")
+tunables = importlib.util.module_from_spec(_spec_t)
+sys.modules[_spec_t.name] = tunables
+_spec_t.loader.exec_module(tunables)
 venue_actuate = importlib.import_module("runner.venue_actuate")
 surrogate_bridge = importlib.import_module("runner.surrogate_bridge")
 claims = importlib.import_module("runner.claims")
@@ -221,13 +225,12 @@ def _ssh(target: dict, remote: str, input_bytes: bytes | None = None, timeout: i
 # entry's own names (and its module globals — a patched
 # LAUNCH_BACKOFF_S or _ssh is the binding the launch
 # reads) over the leaf's primitives.
-LAUNCH_ATTEMPTS = local_launch.LAUNCH_ATTEMPTS
 LAUNCH_BACKOFF_S = local_launch.LAUNCH_BACKOFF_S
 
 
 def _launch_step(step) -> tuple[str | None, bool]:
     return local_launch.launch_step(
-        step, local_adapter._setup_failure, LAUNCH_ATTEMPTS, LAUNCH_BACKOFF_S)
+        step, local_adapter._setup_failure, tunables.value("local_launch_attempts"), LAUNCH_BACKOFF_S)
 
 
 def _launch(rec: dict, script: bytes, target: dict, uploads=(), redrive=False) -> str | None:

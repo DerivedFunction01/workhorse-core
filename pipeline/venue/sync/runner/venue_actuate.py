@@ -4,14 +4,22 @@ The classifier (sync/runner/venue_classify.py) verdicts; this
 leaf turns verdicts into the mechanism's three acts:
 """
 
+import importlib.util as _tunables_ilu
 import json
+import os
+import sys
 
 from .foundation import env, epoch
+
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 from .venue_classify import death_evidence, face_reading
 from .reap_payload import (
-    HEARTBEAT_DEFAULT_MAX_AGE_S,
     REAP_EXIT_CODE,
-    TERM_GRACE_S,
     build_reap_command,
     parse_reap_output,
 )
@@ -19,7 +27,8 @@ from .reap_payload import (
 # A state file older than this is not evidence: the sampler
 # writes every 120 s, so three missed cycles mean the
 # surface is dark, and a dark surface refuses nothing and
-STATE_FRESH_S = 360
+def state_fresh_s() -> int:
+    return tunables.value("venue_actuate_state_fresh_s")
 
 
 def load_state(var_dir, venue):
@@ -55,11 +64,13 @@ def _fresh(state, now_epoch, max_age_s):
     return -60 <= now_epoch - sampled <= max_age_s
 
 
-def saturation_refusal(state, *, now_epoch, max_age_s=STATE_FRESH_S):
+def saturation_refusal(state, *, now_epoch, max_age_s=None):
     """The preflight refusal for a dispatch to a saturated
     venue, or None. Only a fresh "saturated" verdict
     refuses, and the refusal names the state and the table
     """
+    if max_age_s is None:
+        max_age_s = tunables.value("venue_actuate_state_fresh_s")
     if not _fresh(state, now_epoch, max_age_s):
         return None
     if state.get("state") != "saturated":
@@ -98,11 +109,13 @@ def _chunk_for(workers: int) -> int:
     return workers
 
 
-def share_for(state, cores, *, now_epoch, max_age_s=STATE_FRESH_S, gate_class=False, live_workers=0, known_exact=False, venue_cores=None, demand=None, min_floor=None):
+def share_for(state, cores, *, now_epoch, max_age_s=None, gate_class=False, live_workers=0, known_exact=False, venue_cores=None, demand=None, min_floor=None):
     """The parallelism share a dispatch stamps for one job.
     With a fresh state file carrying the table's occupancy,
     the share is the declared cores scaled by the free pid
     """
+    if max_age_s is None:
+        max_age_s = tunables.value("venue_actuate_state_fresh_s")
     if not cores:
         return {"workers": None, "free_fraction": None, "basis": "no-cores-declared"}
     cores = int(cores)

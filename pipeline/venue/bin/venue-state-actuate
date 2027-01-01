@@ -101,6 +101,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _load  # noqa: E402
 
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", Path(__file__).resolve().parent.parent / "tunables.py")
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 _argv = _load.platform_argv()
 
 DECLARATION = {
@@ -126,7 +133,6 @@ DECLARATION = {
 # with a KILL and two table reads behind it; a venue that
 # cannot answer inside this bound is unread for this pass,
 # and an unread reap is a hold, never a settle.
-REAP_TIMEOUT_S = 90
 
 # The face's freshness licence for acting at all:
 # two sampler cycles plus slack. (The leaf's own freshness
@@ -134,7 +140,6 @@ REAP_TIMEOUT_S = 90
 # wedged verdict, which the sampler reached over two
 # samples already, so this entry's bound is the looser one
 # — and still minutes, never hours.)
-ACTUATE_FRESH_S = 600
 
 # The whole pass's budget, inside the calling job's own
 # timeout (600 s): the pass is a sum of independently
@@ -184,12 +189,12 @@ def _exec_timeout(deadline):
     reap bound, or what is left of the budget when that
     is less — an exec never burns past the pass's end."""
     if deadline is None:
-        return REAP_TIMEOUT_S
-    return max(0.0, min(REAP_TIMEOUT_S, deadline - time.time()))
+        return tunables.value("state_actuate_reap_timeout_s")
+    return max(0.0, min(tunables.value("state_actuate_reap_timeout_s"), deadline - time.time()))
 
 
 def _execute_reap(mods, local_venue, repo, target, decision, rec=None,
-                  timeout_s=REAP_TIMEOUT_S):
+                  timeout_s=None):
     """Run one reap payload and return its parsed verdict,
     or None when the exec never produced one (transport
     down, timeout, unparseable output). The record's
@@ -197,6 +202,8 @@ def _execute_reap(mods, local_venue, repo, target, decision, rec=None,
     Colab leg's write_reap_payload form: rec.get reads,
     stamped on the record at launch) — the payload stats
     it venue-side before it signals anything."""
+    if timeout_s is None:
+        timeout_s = tunables.value("state_actuate_reap_timeout_s")
     if not local_venue.ensure_transport(target):
         return None
     rec = rec or {}
@@ -294,7 +301,7 @@ def _pass_target(target_id, target, repo, var_dir, mods, local_venue,
     if state is None:
         return {"target": target_id, "action": "no-state"}
     sampled = actuate.epoch(state.get("sampled_at"))
-    if sampled is None or time.time() - sampled > ACTUATE_FRESH_S:
+    if sampled is None or time.time() - sampled > tunables.value("state_actuate_fresh_s"):
         return {"target": target_id, "action": "stale-state"}
     records_by_run_id = {}
     for job in state.get("jobs", []):

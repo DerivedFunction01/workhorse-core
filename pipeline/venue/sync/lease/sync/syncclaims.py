@@ -1,8 +1,17 @@
+import importlib.util as _tunables_ilu
 import json
 import os
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from ..core import foundation, records, callers, run_store
+
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 # --- Synchronous channel claims ----------------------------------------------
 # Local why: a runtime admits exactly one SSH connection, and a
@@ -14,8 +23,6 @@ CLAIM_KEY = "sync_claim"
 # what "still running" means because both read the one place.
 NONTERMINAL_RUN_STATES = records.RUN_NONTERMINAL_STATES
 NONTERMINAL_DETACHED_STATES = records.DETACHED_LIVE_STATES
-DEFAULT_TTL_MINUTES = 60
-DEFAULT_ATTACH_WINDOW_MINUTES = 15
 DEFAULT_MAX_SYNC_SECONDS = 300
 
 # The journal evidence read is a bounded tail, not the whole file:
@@ -26,11 +33,9 @@ JOURNAL_TAIL_BYTES = 256 * 1024
 # Run-record activity evidence carries a freshness bound: a
 # live run's record file is re-saved on every reconcile outcome
 # (checkpoint read, poll failure, state change), so a record
-RUN_EVIDENCE_STALE_S = 65 * 60
 # A free detached record (one not registered on a lease) stays
 # evidence at most one session lifetime: nothing outlives the
 # 12 h cap of the session it runs on.
-DETACHED_EVIDENCE_STALE_S = 12 * 3600
 
 
 def _parse(text) -> datetime | None:
@@ -52,7 +57,7 @@ def sync_claim_policy(repo: Path) -> dict:
     if not isinstance(block, dict):
         block = {}
     out = {}
-    for key, default in (("ttl_minutes", DEFAULT_TTL_MINUTES), ("attach_window_minutes", DEFAULT_ATTACH_WINDOW_MINUTES), ("max_sync_seconds", DEFAULT_MAX_SYNC_SECONDS)):
+    for key, default in (("ttl_minutes", tunables.value("claim_ttl_minutes")), ("attach_window_minutes", tunables.value("claim_attach_window_minutes")), ("max_sync_seconds", DEFAULT_MAX_SYNC_SECONDS)):
         value = block.get(key)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
             value = default
@@ -191,13 +196,13 @@ def active_callers(repo: Path, session: str, now_dt: datetime | None = None) -> 
         # A non-terminal record is evidence only while it is
         # fresh: past RUN_EVIDENCE_STALE_S untouched, it is a
         # dead launcher's residue, not its caller's activity.
-        if run.get("session") == session and run.get("state") in NONTERMINAL_RUN_STATES and now.timestamp() - mtime <= RUN_EVIDENCE_STALE_S:
+        if run.get("session") == session and run.get("state") in NONTERMINAL_RUN_STATES and now.timestamp() - mtime <= tunables.value("run_evidence_stale_s"):
             add(run.get("caller"), {"kind": "run", "run_id": run.get("run_id"), "state": run.get("state")})
     for det in detached:
         if det.get("id") in seen_detached:
             continue
         started = _parse(det.get("started_at"))
-        if det.get("session") == session and det.get("state") in NONTERMINAL_DETACHED_STATES and started is not None and (now - started).total_seconds() <= DETACHED_EVIDENCE_STALE_S:
+        if det.get("session") == session and det.get("state") in NONTERMINAL_DETACHED_STATES and started is not None and (now - started).total_seconds() <= tunables.value("detached_evidence_stale_s"):
             add(det.get("caller"), {"kind": "detached", "id": det.get("id")})
     # An unexpired long hold is its holder's live evidence until
     # its stated end (the decision-1 amendment): the holder makes

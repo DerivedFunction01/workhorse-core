@@ -20,7 +20,14 @@ from .manifest_shape import normalize_manifest, seal_entry_for
 # The manifest read: a job manifest is written by tooling
 # outside the runner, through channels whose landing a
 # reader can race — a staged write's rename, a shell write
-MANIFEST_READ_ATTEMPTS = 3
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 MANIFEST_READ_BACKOFF_S = (2, 5)
 
 
@@ -31,7 +38,7 @@ class ManifestUnreadable(Exception):
     """
 
     def __init__(self, path, face, missing):
-        super().__init__(f"job manifest {path}: {face} (after {MANIFEST_READ_ATTEMPTS} read attempts)")
+        super().__init__(f"job manifest {path}: {face} (after {tunables.value("manifest_read_attempts")} read attempts)")
         self.path = path
         self.face = face
         self.missing = missing
@@ -297,7 +304,7 @@ def load_manifest(manifest_path, *, check_tracked_state=True):
     """
     face = "missing"
     missing = True
-    for attempt in range(MANIFEST_READ_ATTEMPTS):
+    for attempt in range(tunables.value("manifest_read_attempts")):
         if attempt:
             time.sleep(MANIFEST_READ_BACKOFF_S[min(attempt - 1, len(MANIFEST_READ_BACKOFF_S) - 1)])
         try:

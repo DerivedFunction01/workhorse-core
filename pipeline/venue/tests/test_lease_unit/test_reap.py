@@ -30,7 +30,7 @@ def test_reap_clears_only_on_confirmed_absent(repo, tmp_path, monkeypatch):
     out = lease.reap(lambda *a, **k: cp("[]"), repo, now_dt=NOW)
     assert out["action"] == "kept-absent-unconfirmed"
     assert lease.load_record(repo) is not None
-    later = NOW + timedelta(seconds=lease.ABSENT_CONFIRM_S + 1)
+    later = NOW + timedelta(seconds=lease.absent_confirm_s() + 1)
     out = lease.reap(lambda *a, **k: cp("[]"), repo, now_dt=later)
     assert out["action"] == "cleared-dead"
     assert lease.load_record(repo) is None
@@ -50,7 +50,7 @@ def test_reap_live_read_resets_absence_confirmation(repo, tmp_path, monkeypatch)
 
     out = lease.reap(alive, repo, now_dt=NOW + timedelta(seconds=60))
     assert out["action"] == "kept"
-    later = NOW + timedelta(seconds=lease.ABSENT_CONFIRM_S + 120)
+    later = NOW + timedelta(seconds=lease.absent_confirm_s() + 120)
     out = lease.reap(lambda *a, **k: cp("[]"), repo, now_dt=later)
     assert out["action"] == "kept-absent-unconfirmed"
     assert lease.load_record(repo) is not None
@@ -142,8 +142,8 @@ def test_heartbeat_age_stall_degrades_to_unknown_with_short_bound(repo, tmp_path
 
     assert lease.heartbeat_age(stall, repo, "standard") is None
     assert seen["args"][0] == "download"
-    assert seen["timeout"] == lease.HEARTBEAT_READ_TIMEOUT_S
-    assert lease.HEARTBEAT_READ_TIMEOUT_S <= 15
+    assert seen["timeout"] == lease.keepalive_read_timeout_s()
+    assert lease.keepalive_read_timeout_s() <= 15
 
 
 def test_heartbeat_age_reads_a_fresh_heartbeat(repo, tmp_path, monkeypatch):
@@ -189,8 +189,8 @@ def test_ensure_keepalive_stalled_upload_is_a_result_not_an_exception(repo, tmp_
     out = lease.ensure_keepalive(stall_upload, repo, "standard")
     assert out["keepalive"] == "launch-failed"
     assert out["stage"] == "upload"
-    assert seen["timeout"] == lease.KEEPALIVE_UPLOAD_TIMEOUT_S
-    assert lease.KEEPALIVE_UPLOAD_TIMEOUT_S <= 30
+    assert seen["timeout"] == lease.keepalive_upload_timeout_s()
+    assert lease.keepalive_upload_timeout_s() <= 30
 
 
 def test_ensure_keepalive_stalled_launch_is_a_result_not_an_exception(repo, tmp_path, monkeypatch):

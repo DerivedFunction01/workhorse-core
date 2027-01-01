@@ -80,7 +80,7 @@ def test_stamped_ok_session_is_never_reprovisioned(repo):
 
 
 def test_failed_attempt_retries_only_past_its_window(repo):
-    old = (datetime.now(timezone.utc) - timedelta(seconds=provisioning.RETRY_AFTER_S + 60)).isoformat()
+    old = (datetime.now(timezone.utc) - timedelta(seconds=provisioning.tunables.value("provision_retry_after_s") + 60)).isoformat()
     provisioning._write_stamp(repo, "sess-3", {"attempted_at": old, "state": "launched"})
     stub = StubColab()
     assert provisioning.ensure_provisioning(stub, repo, "sess-3") == {"provisioning": "launched"}

@@ -19,26 +19,29 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # E11: consecutive poll failures before the poller classifies the
 # session. The classification itself uses the reap pass's reduced
 # read budget (2 attempts x 45 s), so one classification costs a
-POLL_FAILURE_BOUND = 3
 
 
 def poll_failure_bound() -> int:
-    return int(env.get(
-        "VENUE_RUN_POLL_FAILURE_BOUND", str(POLL_FAILURE_BOUND)))
+    return tunables.value("poll_failure_bound")
 # A launched job's footprint (its launcher log, opened by the
 # stamp wrapper at spawn) exists from the launch instant; total
 # absence of footprint this long after the launch exec is a
-LAUNCH_ABSENCE_GRACE_S = 600
 
 
 def _absence_grace_s() -> int:
     """The launch-absence grace: env-tunable for the reason the
     poll timeout is (tests shrink it), defaulting to the
     constant."""
-    return int(env.get("VENUE_RUN_ABSENCE_GRACE_S", str(LAUNCH_ABSENCE_GRACE_S)))
+    return tunables.value("reader_absence_grace_s")
 
 
 def _launch_age_s(rec: dict) -> float:

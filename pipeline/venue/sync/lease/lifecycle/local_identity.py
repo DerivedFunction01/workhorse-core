@@ -15,7 +15,14 @@ from ..sessions import identity as _identity
 # The probe's bound is the local channel's own (the SSH
 # liveness probe's 45 s): a managed transport's tunnel can
 # take tens of seconds to establish under load, and a probe
-PROBE_TIMEOUT_S = 45
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 _PROBE_COMMAND = "cat /proc/sys/kernel/random/boot_id; cat /proc/uptime"
 
@@ -35,7 +42,7 @@ def read_facts(target: dict, ssh_argv: list, now_dt: datetime | None = None) -> 
     now_ts = (now_dt or datetime.now(timezone.utc)).timestamp()
     try:
         r = subprocess.run(
-            ssh_argv + [_PROBE_COMMAND], capture_output=True, text=True, timeout=PROBE_TIMEOUT_S
+            ssh_argv + [_PROBE_COMMAND], capture_output=True, text=True, timeout=tunables.value("local_identity_probe_timeout_s")
         )
     except (OSError, subprocess.TimeoutExpired):
         return facts

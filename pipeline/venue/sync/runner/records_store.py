@@ -23,6 +23,7 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+tunables = env.load_sibling("pipeline_venue_tunables", "tunables.py")
 
 
 def _fd():
@@ -708,7 +709,6 @@ def default_store() -> Store:
 # The wrapper: the records layer's verb surface against
 # the database, the store of record.
 
-CLAIM_ATTEMPTS = 100
 
 
 def iter_records():
@@ -733,14 +733,14 @@ def claim_first_save(rec) -> str:
     it, suffixing -2, -3, ...; RuntimeError if none."""
     store = default_store()
     base = rec["run_id"]
-    for n in range(1, CLAIM_ATTEMPTS + 1):
+    for n in range(1, tunables.value("records_claim_attempts") + 1):
         candidate = base if n == 1 else f"{base}-{n}"
         rec["run_id"] = candidate
         if store.claim_insert(rec):
             return candidate
     rec["run_id"] = base
     raise RuntimeError(
-        f"no free run id for {base} in {CLAIM_ATTEMPTS} attempts")
+        f"no free run id for {base} in {tunables.value("records_claim_attempts")} attempts")
 
 
 def load_run_record(run_id):

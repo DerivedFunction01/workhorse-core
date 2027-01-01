@@ -9,7 +9,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from ..core import foundation
 
-WINDOW_MINUTES = 30
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 FAILURE_CLUSTER = 2
 
 
@@ -68,7 +75,7 @@ def launch_health(repo: Path, now_dt: datetime | None = None) -> dict:
     window. A session is degraded when its most recent outcome
     """
     now_dt = now_dt or datetime.now(timezone.utc)
-    cutoff = now_dt - timedelta(minutes=WINDOW_MINUTES)
+    cutoff = now_dt - timedelta(minutes=tunables.value("lease_health_window_minutes"))
     health: dict = {}
     try:
         lines = launch_health_path(repo).read_text().splitlines()

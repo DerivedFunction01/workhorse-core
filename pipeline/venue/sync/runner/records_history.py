@@ -5,9 +5,19 @@ history is the evidence. Leafed out of records.py along
 the history seam (the records_shards.py precedent);
 """
 
+import importlib.util as _tunables_ilu
+import os
+import sys
 from datetime import datetime, timezone
 
 from .records_shards import TERMINAL_STATES
+
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 # Venue fragility classes: the shard form's trigger is
@@ -25,7 +35,6 @@ def venue_fragility(venue) -> str:
 # Failure-history pricing: the venue class is the prior;
 # the run-record store's own history is the evidence, and
 # evidence outranks the prior. A venue or session that
-HISTORY_WINDOW_DAYS = 7
 HISTORY_FRAGILE_MIN_EVENTS = 2
 HISTORY_FRAGILE_MIN_RATE = 0.25
 HISTORY_STEADY_MIN_RUNS = 3
@@ -40,11 +49,13 @@ def job_family(job_name: str) -> str:
 
 
 def failure_history(records, *, job=None, venue=None, session=None,
-                    target=None, days=HISTORY_WINDOW_DAYS, now_dt=None) -> dict:
+                    target=None, days=None, now_dt=None) -> dict:
     """The failure-history reading over a record set:
     records in scope (same job family; venue, session, or
     target when named) inside the recent window, counted
     """
+    if days is None:
+        days = tunables.value("history_window_days")
     if now_dt is None:
         now_dt = datetime.now(timezone.utc)
     cutoff = now_dt.timestamp() - days * 86400

@@ -12,23 +12,31 @@ from pathlib import Path
 # the launch discipline): a --poll fires right after
 # ensure_transport, whose success is the transport's port
 READ_BACKOFF_S = (5, 15)
-POLL_S = 5
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 # The one --wait default bound, both venue kinds: an
 # attach with no --max waits at most this long (capped by
 # the record's own timeout_s when it carries one, in
-WAIT_DEFAULT_MAX_S = 3600
 
 
-def wait_loop(run_id: str, bound_s, seams: dict, cycle, bound_out, poll_s: int = POLL_S) -> int:
+def wait_loop(run_id: str, bound_s, seams: dict, cycle, bound_out, poll_s: int | None = None) -> int:
     """The one --wait loop: the record-watch definition both
     venue kinds share. Reload the record, run the caller's
     settlement cycle, repeat until the cycle settles the run
     """
+    if poll_s is None:
+        poll_s = tunables.value("local_attach_poll_s")
     rec = seams["load_run_record"](run_id)
     if rec is None:
         return seams["fail"](f"no run record for {run_id}")
-    bound = WAIT_DEFAULT_MAX_S if bound_s is None else bound_s
+    bound = tunables.value("local_wait_max_s") if bound_s is None else bound_s
     if rec.get("timeout_s"):
         bound = min(bound, int(rec["timeout_s"]))
     deadline = time.monotonic() + bound
@@ -329,7 +337,7 @@ def attach_parent(rec: dict, flags: dict, seams: dict) -> int:
             {"run_id": rec["run_id"], "state": derived["state"],
              "shards": derived}, indent=2))
         return 3 if derived["state"] == "running" else 0
-    max_s = WAIT_DEFAULT_MAX_S
+    max_s = tunables.value("local_wait_max_s")
     if flags.get("max") is not None:
         try:
             max_s = int(flags["max"])
@@ -547,7 +555,7 @@ def attach(flags: dict, target_token, seams: dict) -> int:
         if mode == "--poll":
             print(json.dumps({"run_id": rec["run_id"], **claim_face(rec)}, indent=2))
             return 3
-        max_s = WAIT_DEFAULT_MAX_S
+        max_s = tunables.value("local_wait_max_s")
         if flags.get("max") is not None:
             try:
                 max_s = int(flags["max"])
@@ -555,8 +563,8 @@ def attach(flags: dict, target_token, seams: dict) -> int:
                 return fail("--max must be an integer number of seconds")
         waited = 0
         while waited < max_s:
-            time.sleep(POLL_S)
-            waited += POLL_S
+            time.sleep(tunables.value("local_attach_poll_s"))
+            waited += tunables.value("local_attach_poll_s")
             fresh = seams["load_run_record"](rec["run_id"])
             if fresh is None:
                 return fail(f"run {rec['run_id']} vanished from the record store during the wait")
@@ -580,7 +588,7 @@ def attach(flags: dict, target_token, seams: dict) -> int:
         # 3 while the run is still running, as venue-run's
         # poll has always read; a poll that settles the run
         return 3 if out["state"] == "running" else 0
-    max_s = WAIT_DEFAULT_MAX_S
+    max_s = tunables.value("local_wait_max_s")
     if flags.get("max") is not None:
         try:
             max_s = int(flags["max"])

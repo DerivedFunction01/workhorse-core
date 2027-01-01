@@ -20,8 +20,14 @@ def shape_id_for(gpu, tpu, high_mem) -> str:
 # Local why: the option set is parsed, never hand-listed, so a CLI
 # format change surfaces as `catalog_error` instead of an invented
 
-CLI_CATALOG_TTL_S = 24 * 3600
-SHAPE_TIMEOUT_S = 18000  # the configured accelerator shapes' timeout
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 def parse_cli_shapes(help_text: str) -> dict | None:
@@ -62,8 +68,8 @@ def _cli_shapes(repo: Path, colab=None):
         try:
             age = (datetime.now(timezone.utc) - foundation.parse_dt(cache["fetched_at"])).total_seconds()
         except Exception:  # noqa: BLE001
-            age = CLI_CATALOG_TTL_S + 1
-        if age <= CLI_CATALOG_TTL_S:
+            age = tunables.value("catalog_ttl_s") + 1
+        if age <= tunables.value("catalog_ttl_s"):
             return cached, None
     if colab is None:
         return cached, None
@@ -99,7 +105,7 @@ def _shape_entries(shapes: dict | None) -> dict:
     def add(label, gpu, tpu, high_mem):
         sid = shape_id_for(gpu, tpu, high_mem)
         if sid not in out:
-            out[sid] = {"id": sid, "label": label, "gpu": gpu, "tpu": tpu, "high_mem": high_mem, "timeout": SHAPE_TIMEOUT_S}
+            out[sid] = {"id": sid, "label": label, "gpu": gpu, "tpu": tpu, "high_mem": high_mem, "timeout": tunables.value("lease_shape_timeout_s")}
 
     if shapes:
         for gpu in shapes["gpu"]:
@@ -154,7 +160,7 @@ def _config_shape_entries(repo: Path, venue: str) -> dict:
                 continue
             entry = {"id": item["id"], "label": item.get("label") if isinstance(item.get("label"), str) else item["id"],
                      "gpu": None, "tpu": None, "high_mem": False,
-                     "timeout": item["timeout"] if isinstance(item.get("timeout"), (int, float)) else SHAPE_TIMEOUT_S}
+                     "timeout": item["timeout"] if isinstance(item.get("timeout"), (int, float)) else tunables.value("lease_shape_timeout_s")}
             for key, value in item.items():
                 if key not in entry and isinstance(value, (str, int, float, bool)):
                     entry[key] = value

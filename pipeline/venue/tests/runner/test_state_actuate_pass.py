@@ -156,8 +156,8 @@ def test_exhausted_budget_skips_every_target_by_enumeration(
 def test_exec_timeout_clamps_to_the_deadline():
     entry = load_entry()
     now = time.time()
-    assert entry._exec_timeout(None) == entry.REAP_TIMEOUT_S
-    assert entry._exec_timeout(now + 10_000) == entry.REAP_TIMEOUT_S
+    assert entry._exec_timeout(None) == entry.tunables.value("state_actuate_reap_timeout_s")
+    assert entry._exec_timeout(now + 10_000) == entry.tunables.value("state_actuate_reap_timeout_s")
     clamped = entry._exec_timeout(now + 30)
     assert 0 < clamped <= 30
     assert entry._exec_timeout(now - 5) == 0.0

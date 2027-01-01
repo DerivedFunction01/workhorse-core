@@ -10,12 +10,31 @@ from . import sessions, keepalive, cli_lifecycle, provisioning, identity
 # Renewal: a window may outlive several sessions. The renewal
 # kit's install rides the same stall-prone file channel as the
 # keepalive, so its timeouts are bounded the same way and a failed
-SESSION_CAP_HOURS = 12.0
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 RENEWAL_MARGIN = timedelta(minutes=30)
-KIT_UPLOAD_TIMEOUT_S = 30
-KIT_LAUNCH_TIMEOUT_S = 90
-HANDOVER_READ_TIMEOUT_S = 30
 RENEWAL_KIT_REMOTE = "/content/renewal-kit"
+
+
+def session_cap_hours() -> float:
+    return tunables.value("session_cap_hours")
+
+
+def kit_upload_timeout_s() -> int:
+    return tunables.value("kit_upload_timeout_s")
+
+
+def kit_launch_timeout_s() -> int:
+    return tunables.value("kit_launch_timeout_s")
+
+
+def handover_read_timeout_s() -> int:
+    return tunables.value("handover_read_timeout_s")
 
 
 def _shape_spec_for(repo: Path, shape_id: str | None, rec: dict | None = None) -> dict:
@@ -50,7 +69,7 @@ def install_renewal_kit(colab, repo: Path, rec: dict, now_dt: datetime | None = 
         "session": session,
         "deadline": rec.get("deadline"),
         "acquired_at": rec.get("acquired_at"),
-        "cap_seconds": SESSION_CAP_HOURS * 3600,
+        "cap_seconds": session_cap_hours() * 3600,
         "margin_seconds": RENEWAL_MARGIN.total_seconds(),
         "high_mem": spec["high_mem"],
         "gpu": spec["gpu"],
@@ -66,7 +85,7 @@ def install_renewal_kit(colab, repo: Path, rec: dict, now_dt: datetime | None = 
     ]
     for src, dest in uploads:
         try:
-            r = colab("upload", "-s", session, src, dest, timeout=KIT_UPLOAD_TIMEOUT_S)
+            r = colab("upload", "-s", session, src, dest, timeout=tunables.value("kit_upload_timeout_s"))
         except Exception:  # noqa: BLE001
             return {"kit": "install-failed", "stage": "upload"}
         if r.returncode != 0:
@@ -80,7 +99,7 @@ def install_renewal_kit(colab, repo: Path, rec: dict, now_dt: datetime | None = 
         "print('renewal kit setup launched')\n"
     ).encode())
     try:
-        r = colab("exec", "-s", session, "--timeout", "120", "-f", str(launcher), timeout=KIT_LAUNCH_TIMEOUT_S)
+        r = colab("exec", "-s", session, "--timeout", "120", "-f", str(launcher), timeout=tunables.value("kit_launch_timeout_s"))
     except Exception:  # noqa: BLE001
         return {"kit": "install-failed", "stage": "launch"}
     if r.returncode != 0:
@@ -119,7 +138,7 @@ def _adopt_handover(colab, repo: Path, cfg: dict, rec: dict, now_dt: datetime) -
     """
     dest = foundation.var_dir(repo) / "lease-handover.json"
     try:
-        r = colab("download", "-s", rec["session"], "/content/lease-handover.json", str(dest), timeout=HANDOVER_READ_TIMEOUT_S)
+        r = colab("download", "-s", rec["session"], "/content/lease-handover.json", str(dest), timeout=tunables.value("handover_read_timeout_s"))
     except Exception:  # noqa: BLE001
         return None
     if r.returncode != 0 or not dest.exists():
@@ -247,7 +266,7 @@ def _attempt_renewal(colab, repo: Path, cfg: dict, rec: dict, state: str, now_dt
         result = None
         if state == "alive" and rec.get("kit") == "installed":
             result = _adopt_handover(colab, repo, cfg, rec, now_dt)
-            if result is None and now_dt - foundation.parse_dt(rec["acquired_at"]) < timedelta(hours=SESSION_CAP_HOURS):
+            if result is None and now_dt - foundation.parse_dt(rec["acquired_at"]) < timedelta(hours=session_cap_hours()):
                 return None
         if result is None:
             result = _renew_fresh_session(colab, repo, cfg, rec, now_dt)
@@ -270,7 +289,7 @@ def _ensure_remote_dirs(colab, repo: Path, session: str, dirs: list[str], tag: s
     runner = var / f"mkdir-{tag}.py"
     foundation.staged_write(runner, ("import os\n" + "".join(f"os.makedirs({d!r}, exist_ok=True)\n" for d in dirs) + "print('dirs ready')\n").encode())
     try:
-        r = colab("exec", "-s", session, "--timeout", "60", "-f", str(runner), timeout=KIT_LAUNCH_TIMEOUT_S)
+        r = colab("exec", "-s", session, "--timeout", "60", "-f", str(runner), timeout=tunables.value("kit_launch_timeout_s"))
         return r.returncode == 0
     except Exception:  # noqa: BLE001
         return False

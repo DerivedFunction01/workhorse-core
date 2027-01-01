@@ -18,6 +18,13 @@ env = _ilu.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
 
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
 _paths_spec = _ilu.spec_from_file_location(
@@ -71,7 +78,6 @@ def resolve_session(flag: str | None) -> str | None:
 # Rapid successive attaches reuse a short-TTL liveness cache
 # (E4): a burst of small ops pays one dial, not one per op. The
 # cache lives in the session's liveness file (var/liveness-
-LIVENESS_CACHE_TTL_S = 60
 _CACHE_KEY = "colab_sh_cache"
 
 
@@ -85,7 +91,7 @@ def _liveness_cache_read(session: str) -> bool:
         at = datetime.fromisoformat(entry["at"])
         if at.tzinfo is None:
             at = at.replace(tzinfo=timezone.utc)
-        return (datetime.now(timezone.utc) - at).total_seconds() <= LIVENESS_CACHE_TTL_S
+        return (datetime.now(timezone.utc) - at).total_seconds() <= tunables.value("sh_liveness_cache_ttl_s")
     except Exception:  # noqa: BLE001
         return False
 
@@ -113,7 +119,6 @@ def _liveness_cache_write(session: str) -> None:
 # The mirror restore is a subprocess every attach used to pay
 # (E4). The wrapper keeps its own freshness stamp in var/ and
 # skips the restore while the last successful one is fresh.
-MIRROR_FRESH_S = 300
 
 
 def _mirror_fresh() -> bool:
@@ -121,7 +126,7 @@ def _mirror_fresh() -> bool:
         at = datetime.fromisoformat((_var_dir() / "mirror-restore.stamp").read_text().strip())
         if at.tzinfo is None:
             at = at.replace(tzinfo=timezone.utc)
-        return (datetime.now(timezone.utc) - at).total_seconds() <= MIRROR_FRESH_S
+        return (datetime.now(timezone.utc) - at).total_seconds() <= tunables.value("sh_mirror_fresh_s")
     except Exception:  # noqa: BLE001
         return False
 

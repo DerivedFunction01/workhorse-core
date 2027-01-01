@@ -18,12 +18,17 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 CA_NAME = "ca-bundle.pem"
 SOCKET_NAME = ".auth.sock"
 PORT_BASE = 13200
 PORT_SLOTS = 100
-EXPIRE_MARGIN_S = 1800
 CREDENTIALS_CONFIG_NAME = "surrogate-credentials.json"
 REGISTRATION_NAME = "surrogate-registration.json"
 
@@ -324,7 +329,7 @@ def start_bridge(repo: Path, target: dict, run_id: str, timeout_s: int, ssh_args
         return {"error": "surrogate bridge: the venue account's home does not resolve over the venue channel — the bridge socket path is the venue's own $HOME, never a locally constructed home path"}
     # The self-expire bound: the bridge can outlive its run
     # by the margin and no longer, settle or no settle.
-    expire_s = int(timeout_s) + EXPIRE_MARGIN_S
+    expire_s = int(timeout_s) + tunables.value("surrogate_expire_margin_s")
     tried = set()
     bind_died = False
     for _attempt in range(6):

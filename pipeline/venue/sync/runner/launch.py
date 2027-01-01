@@ -39,6 +39,12 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # Pre-launch uploads above this size move through the chunked
 # transfer (which verifies the whole-file hash) instead of the
 # plain upload: the single-file ceiling the fs tools enforce.
@@ -183,12 +189,10 @@ def upload_one(session: str, src: Path, dest_name: str, tag: str, remote_dir: st
 # The plant probe's budget: one bounded ssh greeting plus
 # local file/config reads — a pre-clone gate, never a second
 # launch, so its confession stays at seconds scale.
-PLANT_PROBE_TIMEOUT_S = 120
 
 
 def plant_probe_timeout_s() -> int:
-    return int(env.get(
-        "VENUE_RUN_PLANT_PROBE_TIMEOUT_S", str(PLANT_PROBE_TIMEOUT_S)))
+    return tunables.value("plant_probe_timeout_s")
 
 
 def verify_git_plant(session: str, run_id: str, heartbeat=None) -> str | None:

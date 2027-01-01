@@ -1,16 +1,32 @@
+import importlib.util as _tunables_ilu
 import json
+import os
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from ..core import foundation, catalog, spend
 from ..access import gate as _mod_gate, grants
 from ..sessions import renewal
 
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
+
+def bridge_read_timeout_s() -> int:
+    return tunables.value("bridge_read_timeout_s")
+
+
+def bridge_heartbeat_stale_s() -> int:
+    return tunables.value("bridge_heartbeat_stale_s")
+
 BRIDGE_KIT_REMOTE = "/content/bridge-kit"
 BRIDGE_REMOTE = "/content/bridge"
 BRIDGE_PROTOCOL = 2
-BRIDGE_READ_TIMEOUT_S = 10
 BRIDGE_INSTALL_COOLDOWN_S = 600
-BRIDGE_HEARTBEAT_STALE_S = 45
 
 
 # --- The standing bridge -------------------------------------------------------
@@ -78,7 +94,7 @@ def bridge_status_read(colab, repo: Path, session: str) -> dict | None:
     unknown, never an error."""
     dest = foundation.var_dir(repo) / "bridge-status-dl.json"
     try:
-        r = colab("download", "-s", session, f"{BRIDGE_REMOTE}/status.json", str(dest), timeout=BRIDGE_READ_TIMEOUT_S)
+        r = colab("download", "-s", session, f"{BRIDGE_REMOTE}/status.json", str(dest), timeout=tunables.value("bridge_read_timeout_s"))
         if r.returncode != 0 or not dest.exists():
             return None
         data = json.loads(dest.read_text())
@@ -122,7 +138,7 @@ def install_bridge_kit(colab, repo: Path, rec: dict, generation: str) -> dict:
     ]
     for src, dest in uploads:
         try:
-            r = colab("upload", "-s", session, src, dest, timeout=renewal.KIT_UPLOAD_TIMEOUT_S)
+            r = colab("upload", "-s", session, src, dest, timeout=renewal.kit_upload_timeout_s())
         except Exception:  # noqa: BLE001
             return {"bridge_install": "install-failed", "stage": "upload"}
         if r.returncode != 0:
@@ -136,7 +152,7 @@ def install_bridge_kit(colab, repo: Path, rec: dict, generation: str) -> dict:
         "print('bridge kit setup launched')\n"
     ).encode())
     try:
-        r = colab("exec", "-s", session, "--timeout", "120", "-f", str(launcher), timeout=renewal.KIT_LAUNCH_TIMEOUT_S)
+        r = colab("exec", "-s", session, "--timeout", "120", "-f", str(launcher), timeout=renewal.kit_launch_timeout_s())
     except Exception:  # noqa: BLE001
         return {"bridge_install": "install-failed", "stage": "launch"}
     if r.returncode != 0:
@@ -252,7 +268,7 @@ def _bridge_ferry(colab, repo: Path, session: str, status: dict, now_dt: datetim
         if planted.get(path.stem) == gen:
             continue
         try:
-            r = colab("upload", "-s", session, str(path), f"{BRIDGE_REMOTE}/queue/{path.name}", timeout=BRIDGE_READ_TIMEOUT_S * 3)
+            r = colab("upload", "-s", session, str(path), f"{BRIDGE_REMOTE}/queue/{path.name}", timeout=tunables.value("bridge_read_timeout_s") * 3)
         except Exception:  # noqa: BLE001
             continue
         if r.returncode == 0:
@@ -289,7 +305,7 @@ def bridge_duty(colab, repo: Path, now_dt: datetime | None = None) -> dict:
                 age = max(0.0, now_dt.timestamp() - foundation.parse_dt(status["ts"]).timestamp())
             except Exception:  # noqa: BLE001
                 age = None
-        out: dict = {"bridge": "armed" if (age is not None and age <= BRIDGE_HEARTBEAT_STALE_S) else "down", "generation": arm["generation"][:8]}
+        out: dict = {"bridge": "armed" if (age is not None and age <= tunables.value("bridge_heartbeat_stale_s")) else "down", "generation": arm["generation"][:8]}
         if age is not None:
             out["heartbeat_age_s"] = round(age)
         if out["bridge"] == "armed":

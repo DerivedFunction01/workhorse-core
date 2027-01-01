@@ -11,8 +11,14 @@ from datetime import datetime, timezone
 from .foundation import epoch
 from .records import TERMINAL_STATES, checkpoint_terminal_face, evidence_face, mark_terminal, save_record, settle_from_terminal_face
 
-UNKNOWN_WINDOW_S = 900
-UNKNOWN_MAX_WINDOWS = 2
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 def _iso(at_epoch: float) -> str:
@@ -47,30 +53,30 @@ def unknown_decision(rec: dict, *, at_epoch: float, evidence_advanced: bool = Fa
         return {
             "action": "spare",
             "window": 1,
-            "deadline_epoch": at_epoch + UNKNOWN_WINDOW_S,
+            "deadline_epoch": at_epoch + tunables.value("unknown_window_s"),
         }
     anchor = _anchor(rec)
     if anchor is None:
         return {
             "action": "spare",
             "window": _windows(rec) + 1,
-            "deadline_epoch": at_epoch + UNKNOWN_WINDOW_S,
+            "deadline_epoch": at_epoch + tunables.value("unknown_window_s"),
         }
     age = at_epoch - anchor
-    if age < UNKNOWN_WINDOW_S:
+    if age < tunables.value("unknown_window_s"):
         return {
             "action": "spare",
             "window": _windows(rec) + 1,
-            "remaining_s": round(UNKNOWN_WINDOW_S - age, 1),
-            "deadline_epoch": anchor + UNKNOWN_WINDOW_S,
+            "remaining_s": round(tunables.value("unknown_window_s") - age, 1),
+            "deadline_epoch": anchor + tunables.value("unknown_window_s"),
         }
-    if _windows(rec) < UNKNOWN_MAX_WINDOWS - 1:
+    if _windows(rec) < tunables.value("unknown_max_windows") - 1:
         return {
             "action": "extend",
             "window": _windows(rec) + 2,
-            "deadline_epoch": at_epoch + UNKNOWN_WINDOW_S,
+            "deadline_epoch": at_epoch + tunables.value("unknown_window_s"),
         }
-    return {"action": "dead-letter", "window": UNKNOWN_MAX_WINDOWS}
+    return {"action": "dead-letter", "window": tunables.value("unknown_max_windows")}
 
 
 def settle_unknown(
@@ -112,24 +118,24 @@ def settle_unknown(
         if not rec.get("unknown_since"):
             rec["unknown_since"] = _iso(at_epoch)
             rec["unknown_windows"] = 0
-            rec["unknown_deadline"] = _iso(at_epoch + UNKNOWN_WINDOW_S)
+            rec["unknown_deadline"] = _iso(at_epoch + tunables.value("unknown_window_s"))
             save(rec)
     elif action == "extend":
         rec["unknown_windows"] = _windows(rec) + 1
         rec["unknown_extended_at"] = _iso(at_epoch)
-        rec["unknown_deadline"] = _iso(at_epoch + UNKNOWN_WINDOW_S)
+        rec["unknown_deadline"] = _iso(at_epoch + tunables.value("unknown_window_s"))
         save(rec)
     elif action == "dead-letter":
         mark(
             rec,
             "orphaned",
             verdict="UNKNOWN_DEAD_LETTER",
-            unknown_windows=UNKNOWN_MAX_WINDOWS,
+            unknown_windows=tunables.value("unknown_max_windows"),
             dead_lettered_at=_iso(at_epoch),
             error=(
                 "run state stayed UNKNOWN across "
-                f"{UNKNOWN_MAX_WINDOWS} decision windows "
-                f"({UNKNOWN_WINDOW_S}s each) with no advancing evidence: "
+                f"{tunables.value("unknown_max_windows")} decision windows "
+                f"({tunables.value("unknown_window_s")}s each) with no advancing evidence: "
                 "written off to the dead-letter list for off-critical-path "
                 "review; relaunch with --resume "
                 f"{rec.get('run_id')} to retry under changed conditions"

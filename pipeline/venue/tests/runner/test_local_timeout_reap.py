@@ -399,7 +399,7 @@ def test_timeout_due_prices_the_bound_and_the_grace(tmp_path):
     # No declaration, no price — however old the record.
     assert leaf.timeout_due({"started_at": rec["started_at"]}, at_epoch=base + 10 * 3600) is None
     assert leaf.timeout_due({"timeout_s": 3600}, at_epoch=base + 10 * 3600) is None
-    assert leaf.TIMEOUT_GRACE_S == 900
+    assert leaf.tunables.value("local_timeout_grace_s") == 900
 
 
 def test_reap_with_no_resolvable_target_stands(tmp_path):

@@ -15,10 +15,15 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # The contract's grace, priced as one supervision
 # interval: the reap fires when now stands past
 # started_at + timeout_s + TIMEOUT_GRACE_S with no
-TIMEOUT_GRACE_S = 900
 
 
 def timeout_due(rec: dict, at_epoch=None):
@@ -36,7 +41,7 @@ def timeout_due(rec: dict, at_epoch=None):
     except (TypeError, ValueError):
         return None
     now_epoch = time.time() if at_epoch is None else at_epoch
-    if now_epoch > started_epoch + bound + TIMEOUT_GRACE_S:
+    if now_epoch > started_epoch + bound + tunables.value("local_timeout_grace_s"):
         return timeout_s
     return None
 
@@ -90,14 +95,14 @@ def _reap_one(rec: dict, seams: dict, timeout_s, via_parent=None) -> dict | None
     units = progress_units(rec)
     if via_parent is None:
         reason = (f"the timeout reap (declared timeout_s {timeout_s} plus the "
-                  f"{TIMEOUT_GRACE_S}s grace expired with no exit face read)")
+                  f"{tunables.value("local_timeout_grace_s")}s grace expired with no exit face read)")
     else:
         reason = (f"the timeout reap of shard parent {via_parent} (its declared "
-                  f"timeout_s {timeout_s} plus the {TIMEOUT_GRACE_S}s grace expired)")
+                  f"timeout_s {timeout_s} plus the {tunables.value("local_timeout_grace_s")}s grace expired)")
     provenance = ("timeout_reap", {
         "at": seams["now"](),
         "timeout_s": timeout_s,
-        "grace_s": TIMEOUT_GRACE_S,
+        "grace_s": tunables.value("local_timeout_grace_s"),
         "progress_units": units,
     })
     _rc, out = local_attach.stop_run_single(rec, reason, seams, provenance=provenance)
@@ -107,13 +112,13 @@ def _reap_one(rec: dict, seams: dict, timeout_s, via_parent=None) -> dict | None
     if via_parent is None:
         action = (
             f"marked {state} (timeout reap): the run stood past its declared "
-            f"timeout_s {timeout_s} plus the {TIMEOUT_GRACE_S}s grace with no "
+            f"timeout_s {timeout_s} plus the {tunables.value("local_timeout_grace_s")}s grace with no "
             f"exit face read; its tree was stopped and the verdict carries "
             f"its last progress counter ({units})")
     else:
         action = (
             f"marked {state} (timeout reap): shard of {via_parent}, whose "
-            f"declared timeout_s {timeout_s} plus the {TIMEOUT_GRACE_S}s "
+            f"declared timeout_s {timeout_s} plus the {tunables.value("local_timeout_grace_s")}s "
             f"grace expired; the shard's tree was stopped and the verdict "
             f"carries its last progress counter ({units})")
     return {"run_id": rec["run_id"], "job": rec.get("job"), "action": action}

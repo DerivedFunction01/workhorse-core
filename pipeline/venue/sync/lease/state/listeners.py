@@ -4,13 +4,21 @@ A leaked listener — a gate's dev serve whose job ended,
 parented to init, cwd deleted — outlives every run record and
 """
 
+import importlib.util as _tunables_ilu
 import json
+import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from ..core import foundation
 
-CENSUS_INTERVAL_S = 600
-CENSUS_EXEC_TIMEOUT_S = 90
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 # A listener starting within this skew before the lease's own
 # acquisition is the lease's own provisioning era, not a
 # predecessor's leftover.
@@ -72,7 +80,7 @@ def collect_census(colab, repo: Path, session: str, now_dt: datetime | None = No
         probe = foundation.var_dir(repo) / "listener-census-probe.py"
         probe.parent.mkdir(parents=True, exist_ok=True)
         foundation.staged_write(probe, foundation.snippet_path(repo, "lease/listener_census.py").read_bytes())
-        r = colab("exec", "-s", session, "--timeout", "60", "-f", str(probe), timeout=CENSUS_EXEC_TIMEOUT_S)
+        r = colab("exec", "-s", session, "--timeout", "60", "-f", str(probe), timeout=tunables.value("census_exec_timeout_s"))
         result = _parse_probe(r.stdout or "") if r.returncode == 0 else None
         if result is None:
             stamp["error"] = "probe-failed"
@@ -115,7 +123,7 @@ def maybe_collect(colab, repo: Path, rec: dict, now_dt: datetime | None = None) 
     if stamp is not None:
         try:
             age = (now_dt - foundation.parse_dt(stamp["at"])).total_seconds()
-            if age < CENSUS_INTERVAL_S:
+            if age < tunables.value("census_interval_s"):
                 return None
         except (KeyError, ValueError, TypeError):
             pass

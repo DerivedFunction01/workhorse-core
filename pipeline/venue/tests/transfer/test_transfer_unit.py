@@ -119,7 +119,7 @@ def harness(tmp_path, monkeypatch):
     fake = FakeColab()
     monkeypatch.setattr(xfer, "REPO", tmp_path)
     monkeypatch.setattr(xfer, "CHUNK", 64)
-    monkeypatch.setattr(xfer, "PART_BACKOFF_S", 0)
+    monkeypatch.setattr(xfer, "part_backoff_s", lambda: 0)
     monkeypatch.setattr(xfer, "colab", fake)
     local = tmp_path / "big.bin"
     local.write_bytes(CONTENT)
@@ -147,7 +147,7 @@ def test_upload_into_a_run_directory_stages_its_parts_there(tmp_path, monkeypatc
     # The staging follows the target (the runner cure): a
     # chunked upload into a per-run directory stages its parts
     fake, local = harness(tmp_path, monkeypatch)
-    fake.fail_uploads["big.bin.part-002"] = xfer.PART_ATTEMPTS
+    fake.fail_uploads["big.bin.part-002"] = xfer.part_attempts()
     r = xfer.chunked_upload("s", local, "runs/run-9/big.bin")
     assert not r["ok"] and r["stage"] == "upload part 2"
     staged = sorted(fake.remote)
@@ -159,7 +159,7 @@ def test_two_runs_chunking_the_same_payload_stage_apart(tmp_path, monkeypatch):
     # The segfin packet shape: several runs on one session
     # stage the identical payload (one tree tar) under the
     fake, local = harness(tmp_path, monkeypatch)
-    fake.fail_uploads["big.bin.part-002"] = xfer.PART_ATTEMPTS
+    fake.fail_uploads["big.bin.part-002"] = xfer.part_attempts()
     r = xfer.chunked_upload("s", local, "runs/run-10/big.bin")
     assert not r["ok"]
     fake.fail_uploads.clear()
@@ -227,7 +227,7 @@ def test_upload_exhaustion_reports_stage_then_rerun_resumes(tmp_path, monkeypatc
     fake, local = harness(tmp_path, monkeypatch)
     fake.fail_uploads["big.bin.part-002"] = 99
     r = xfer.chunked_upload("s", local, "big.bin")
-    assert not r["ok"] and r["stage"] == "upload part 2" and r["attempts"] == xfer.PART_ATTEMPTS
+    assert not r["ok"] and r["stage"] == "upload part 2" and r["attempts"] == xfer.part_attempts()
     fake.fail_uploads.clear()
     calls_before = len(fake.upload_calls)
     r2 = xfer.chunked_upload("s", local, "big.bin")
@@ -312,7 +312,7 @@ def test_download_exhaustion_reports_stage_then_rerun_resumes(tmp_path, monkeypa
     fake.fail_downloads["big.bin.dl-002"] = 99  # part 2 never lands
     dest = tmp_path / "down" / "big.bin"
     r = xfer.chunked_download("s", "big.bin", dest)
-    assert not r["ok"] and r["stage"].endswith("/big.bin.dl-002") and r["attempts"] == xfer.PART_ATTEMPTS
+    assert not r["ok"] and r["stage"].endswith("/big.bin.dl-002") and r["attempts"] == xfer.part_attempts()
     fake.fail_downloads.clear()
     calls_before = len(fake.download_calls)
     r2 = xfer.chunked_download("s", "big.bin", dest)
@@ -327,7 +327,7 @@ def test_download_from_a_run_directory_stages_apart(tmp_path, monkeypatch):
     # split of a file inside a per-run directory stages its
     fake, local = harness(tmp_path, monkeypatch)
     fake.remote["run-out-9/gate.log"] = CONTENT
-    fake.fail_downloads["gate.log.dl-002"] = xfer.PART_ATTEMPTS
+    fake.fail_downloads["gate.log.dl-002"] = xfer.part_attempts()
     dest = tmp_path / "down" / "gate.log"
     r = xfer.chunked_download("s", "run-out-9/gate.log", dest)
     assert not r["ok"]
@@ -358,7 +358,7 @@ def verb_harness(tmp_path, monkeypatch):
     t = verb.transfer
     monkeypatch.setattr(t, "REPO", tmp_path)
     monkeypatch.setattr(t, "CHUNK", 64)
-    monkeypatch.setattr(t, "PART_BACKOFF_S", 0)
+    monkeypatch.setattr(t, "part_backoff_s", lambda: 0)
     monkeypatch.setattr(t, "colab", fake)
     monkeypatch.setattr(verb, "XFERS", tmp_path / "xfers")
     monkeypatch.delenv("VENUE_CALLER", raising=False)
@@ -616,12 +616,12 @@ def test_upload_part0_exhaustion_retries_the_whole_transfer_once(tmp_path, monke
     fake, local = harness(tmp_path, monkeypatch)
     counter = ProbeCounter(fake)
     monkeypatch.setattr(xfer, "colab", counter)
-    fake.fail_uploads["big.bin.part-000"] = xfer.PART_ATTEMPTS
+    fake.fail_uploads["big.bin.part-000"] = xfer.part_attempts()
     r = xfer.chunked_upload("s", local, "big.bin")
     assert r["ok"] and r.get("whole_transfer_retry") is True
     assert fake.remote["big.bin"] == CONTENT
     assert counter.probes == 2
-    assert fake.upload_calls.count("big.bin.part-000") == xfer.PART_ATTEMPTS + 1
+    assert fake.upload_calls.count("big.bin.part-000") == xfer.part_attempts() + 1
 
 
 def test_upload_part0_failure_past_the_whole_retry_reports_the_stage(tmp_path, monkeypatch):
@@ -632,7 +632,7 @@ def test_upload_part0_failure_past_the_whole_retry_reports_the_stage(tmp_path, m
     fake.fail_uploads["big.bin.part-000"] = 99
     r = xfer.chunked_upload("s", local, "big.bin")
     assert not r["ok"] and r["stage"] == "upload part 0" and r.get("whole_transfer_retry") is True
-    assert fake.upload_calls.count("big.bin.part-000") == 2 * xfer.PART_ATTEMPTS
+    assert fake.upload_calls.count("big.bin.part-000") == 2 * xfer.part_attempts()
 
 
 def test_upload_later_part_failure_never_restarts_the_transfer(tmp_path, monkeypatch):
@@ -642,7 +642,7 @@ def test_upload_later_part_failure_never_restarts_the_transfer(tmp_path, monkeyp
     fake, local = harness(tmp_path, monkeypatch)
     counter = ProbeCounter(fake)
     monkeypatch.setattr(xfer, "colab", counter)
-    fake.fail_uploads["big.bin.part-002"] = xfer.PART_ATTEMPTS
+    fake.fail_uploads["big.bin.part-002"] = xfer.part_attempts()
     r = xfer.chunked_upload("s", local, "big.bin")
     assert not r["ok"] and r["stage"] == "upload part 2"
     assert "whole_transfer_retry" not in r

@@ -7,8 +7,14 @@ the lease registration in bin/venue-run's local main.
 
 import time
 
-PIN_ENSURE_ATTEMPTS = 3
-PIN_ENSURE_PAUSE_S = 20
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 def venue_state_legs(job_name, job, target_pin, seams, resume_id=None):
@@ -33,12 +39,12 @@ def venue_state_legs(job_name, job, target_pin, seams, resume_id=None):
         # the route's establishment flaps at minute scale:
         # it is consulted under a bounded retry (the
         answered = False
-        for attempt in range(PIN_ENSURE_ATTEMPTS):
+        for attempt in range(tunables.value("pin_ensure_attempts")):
             if seams["ensure_transport"](pinned_target):
                 answered = True
                 break
-            if attempt + 1 < PIN_ENSURE_ATTEMPTS:
-                time.sleep(PIN_ENSURE_PAUSE_S)
+            if attempt + 1 < tunables.value("pin_ensure_attempts"):
+                time.sleep(tunables.value("pin_ensure_pause_s"))
         if not answered:
             return (f"job {job_name}: pin-unavailable: target {target_pin!r} does not answer — its transport could not be ensured; refusing the pinned launch rather than substituting another target", None)
         target_id = target_pin

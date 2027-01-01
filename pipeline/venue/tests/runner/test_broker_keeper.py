@@ -213,5 +213,5 @@ def test_keeper_ssh_args_carry_the_raised_connect_bound():
     target = {"port": 2222, "identity_file": "/k",
               "user": "agent", "host": "127.0.0.1"}
     argv = mod._keeper_ssh_args(Path("/repo"), target)
-    assert f"ConnectTimeout={mod.CONNECT_TIMEOUT_S}" in argv
+    assert f"ConnectTimeout={mod.connect_timeout_s()}" in argv
     assert "ConnectTimeout=20" not in argv

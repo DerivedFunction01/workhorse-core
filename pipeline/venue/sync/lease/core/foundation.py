@@ -10,6 +10,12 @@ _env_spec = _ilu.spec_from_file_location(
 env = _ilu.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
@@ -39,7 +45,6 @@ def load_json(path: Path, default):
 # A state read should not re-dial the account for a value it
 # read seconds ago. A cache file in var/ beside the liveness
 
-DIAL_CACHE_TTL_S = 30
 
 
 def dial_cache_read(repo: Path, name: str, now_dt: datetime):
@@ -57,7 +62,7 @@ def dial_cache_read(repo: Path, name: str, now_dt: datetime):
     if fetched.tzinfo is None:
         fetched = fetched.replace(tzinfo=UTC)
     age = (now_dt - fetched).total_seconds()
-    if age < 0 or age > DIAL_CACHE_TTL_S:
+    if age < 0 or age > dial_cache_ttl_s():
         return None
     return data["value"]
 
@@ -265,12 +270,14 @@ def append_reaper_event(repo: Path, event: dict) -> bool:
 # Absence confirmation: a lease record is deleted
 # only on a confirmed-absent session reading, and one reading
 # inside one flicker window is not a confirmation — the session
-ABSENT_CONFIRM_S = 900
+
+
+def dial_cache_ttl_s() -> int:
+    return tunables.value("dial_cache_ttl_s")
 
 
 def absent_confirm_s() -> float:
-    return float(env.get(
-        "VENUE_LEASE_ABSENT_CONFIRM_S", str(ABSENT_CONFIRM_S)))
+    return tunables.value("absent_confirm_s")
 
 
 def absent_stamp_path(repo: Path, session: str) -> Path:

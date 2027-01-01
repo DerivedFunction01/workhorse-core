@@ -19,11 +19,16 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # One create attempt's base bound, before the phase
 # remainder and the per-attempt budget cap it in
 # run_dir_attempt_timeout_s: the kernel --timeout rides
 # the capped bound, never the whole phase
-RUN_DIR_ATTEMPT_TIMEOUT_S = 300
 
 
 def run_upload_dir(run_id: str) -> str:
@@ -100,7 +105,7 @@ def _ensure_remote_dirs(session: str, run_id: str, rels: list[str], tag: str, he
         if heartbeat is not None:
             heartbeat()
         attempt_timeout = run_dir_attempt_timeout_s(
-            time.monotonic() - phase_started, RUN_DIR_ATTEMPT_TIMEOUT_S)
+            time.monotonic() - phase_started, tunables.value("run_dir_attempt_base_s"))
         try:
             r = _mkdirs_exec(session, rels, "create", attempt_timeout)
         except subprocess.TimeoutExpired:
@@ -129,7 +134,7 @@ def _ensure_remote_dirs(session: str, run_id: str, rels: list[str], tag: str, he
                 heartbeat()
             if _remote_dirs_exist(
                 session, run_id, rels, tag,
-                run_dir_attempt_timeout_s(elapsed, RUN_DIR_ATTEMPT_TIMEOUT_S),
+                run_dir_attempt_timeout_s(elapsed, tunables.value("run_dir_attempt_base_s")),
             ):
                 return None
     return error

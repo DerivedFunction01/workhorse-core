@@ -12,10 +12,27 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # The heartbeat read is deliberately short-bounded: the file
 # channel can stall indefinitely, so a stall degrades the age to
 # unknown (None) instead of wedging status/state reads behind it.
-HEARTBEAT_READ_TIMEOUT_S = 10
+
+
+def keepalive_read_timeout_s() -> int:
+    return tunables.value("keepalive_read_timeout_s")
+
+
+def keepalive_upload_timeout_s() -> int:
+    return tunables.value("keepalive_upload_timeout_s")
+
+
+def bind_probe_timeout_s() -> int:
+    return tunables.value("keepalive_bind_probe_timeout_s")
 
 
 def heartbeat_age(colab, repo: Path, session: str) -> float | None:
@@ -25,7 +42,7 @@ def heartbeat_age(colab, repo: Path, session: str) -> float | None:
     """
     dest = foundation.var_dir(repo) / "keepalive-tail.log"
     try:
-        r = colab("download", "-s", session, "/content/keepalive.log", str(dest), timeout=HEARTBEAT_READ_TIMEOUT_S)
+        r = colab("download", "-s", session, "/content/keepalive.log", str(dest), timeout=keepalive_read_timeout_s())
         if r.returncode != 0 or not dest.exists():
             return None
         lines = dest.read_text(errors="replace").strip().split("\n")
@@ -50,8 +67,6 @@ def prime_session_host(colab, repo: Path, session: str) -> dict:
 # The keepalive launch is bounded and non-raising for the same
 # reason: its upload rides the stall-prone file channel. A failed
 # launch is a result ("launch-failed"), never an exception — the
-KEEPALIVE_UPLOAD_TIMEOUT_S = 30
-KEEPALIVE_LAUNCH_TIMEOUT_S = 90
 
 
 def ensure_keepalive(colab, repo: Path, session: str) -> dict:
@@ -63,7 +78,7 @@ def ensure_keepalive(colab, repo: Path, session: str) -> dict:
     if not cfg.get("enabled"):
         return {"keepalive": "disabled"}
     try:
-        colab("upload", "-s", session, str(foundation.snippet_path(repo, "lease/keepalive.py")), "/content/keepalive.py", timeout=KEEPALIVE_UPLOAD_TIMEOUT_S)
+        colab("upload", "-s", session, str(foundation.snippet_path(repo, "lease/keepalive.py")), "/content/keepalive.py", timeout=keepalive_upload_timeout_s())
     except Exception:  # noqa: BLE001
         return {"keepalive": "launch-failed", "stage": "upload"}
     launcher = foundation.var_dir(repo) / "launch-keepalive.py"
@@ -78,7 +93,7 @@ def ensure_keepalive(colab, repo: Path, session: str) -> dict:
         "print('keepalive launched')\n"
     ).encode())
     try:
-        r = colab("exec", "-s", session, "--timeout", "120", "-f", str(launcher), timeout=KEEPALIVE_LAUNCH_TIMEOUT_S)
+        r = colab("exec", "-s", session, "--timeout", "120", "-f", str(launcher), timeout=tunables.value("keepalive_launch_timeout_s"))
     except Exception:  # noqa: BLE001
         return {"keepalive": "launch-failed", "stage": "launch"}
     return {"keepalive": "launched" if r.returncode == 0 else "launch-failed", "stdout_tail": r.stdout.strip()[-120:]}
@@ -87,11 +102,8 @@ def ensure_keepalive(colab, repo: Path, session: str) -> dict:
 # --- the held-session hold: bounded exec-probe form ---
 # Survival is kernel activity, not a control-plane read:
 # a heartbeat file read does not reset idle reclamation,
-HOLD_PROBE_INTERVAL_S = 240
 HOLD_PROBE_JITTER_S = 30
 HOLD_ACTIVE_S = 25 * 60
-HOLD_GRACE_S = 5 * 60
-HOLD_CAP_S = 30 * 60
 
 
 def exec_fresh(colab, repo: Path, session: str) -> tuple[bool, str]:
@@ -106,7 +118,7 @@ def hold_session(colab, repo: Path, session: str, *, clock=None,
                  sleep=None, rng=None, probe=None) -> dict:
     """Hold one session inside the bounded exec-probe form
     and stop on the bound: probes ride kernel_pulse (an
-    exec, never a read) every HOLD_PROBE_INTERVAL_S plus"""
+    exec, never a read) every hold-probe interval plus"""
     import random
     import time as _time
 
@@ -119,13 +131,13 @@ def hold_session(colab, repo: Path, session: str, *, clock=None,
     probes = 0
     while True:
         elapsed = clock() - start
-        if elapsed >= HOLD_CAP_S:
+        if elapsed >= tunables.value("hold_cap_s"):
             return {"session": session, "held_s": round(elapsed, 1),
                     "probes": probes, "stopped": "cap"}
-        if last_ok is not None and elapsed - last_ok > HOLD_GRACE_S:
+        if last_ok is not None and elapsed - last_ok > tunables.value("hold_grace_s"):
             return {"session": session, "held_s": round(elapsed, 1),
                     "probes": probes, "stopped": "grace-expired"}
-        if last_ok is None and elapsed > HOLD_GRACE_S:
+        if last_ok is None and elapsed > tunables.value("hold_grace_s"):
             return {"session": session, "held_s": round(elapsed, 1),
                     "probes": probes, "stopped": "grace-expired"}
         result = probe()
@@ -135,7 +147,7 @@ def hold_session(colab, repo: Path, session: str, *, clock=None,
             if last_ok >= HOLD_ACTIVE_S:
                 return {"session": session, "held_s": round(last_ok, 1),
                         "probes": probes, "stopped": "active-done"}
-        sleep(HOLD_PROBE_INTERVAL_S + rng.uniform(0, HOLD_PROBE_JITTER_S))
+        sleep(tunables.value("hold_probe_interval_s") + rng.uniform(0, HOLD_PROBE_JITTER_S))
 
 
 def kernel_pulse(colab, repo: Path, session: str) -> str:
@@ -158,8 +170,6 @@ def kernel_pulse(colab, repo: Path, session: str) -> str:
 # The bind probe's bounds: one exec, tight against the launch
 # channel's own timeouts (120 s remote / 300 s client at the
 # run-dir stage) — a channel that cannot answer an inert
-BIND_PROBE_REMOTE_TIMEOUT_S = 20
-BIND_PROBE_TIMEOUT_S = 30
 
 
 # A transport reset aborts one HTTP attempt, not the
@@ -176,7 +186,7 @@ BIND_PROBE_RESET_SIGNATURES = (
 
 def _bind_probe_attempt(colab, probe: Path, session: str) -> tuple[str, str]:
     try:
-        r = colab("exec", "-s", session, "--timeout", str(BIND_PROBE_REMOTE_TIMEOUT_S), "-f", str(probe), timeout=BIND_PROBE_TIMEOUT_S)
+        r = colab("exec", "-s", session, "--timeout", str(tunables.value("bind_probe_remote_timeout_s")), "-f", str(probe), timeout=tunables.value("keepalive_bind_probe_timeout_s"))
         result = "ok" if r.returncode == 0 else "failed"
         detail = "" if r.returncode == 0 else (r.stderr or r.stdout or "").strip()[-200:]
     except subprocess.TimeoutExpired:

@@ -20,34 +20,36 @@ import time
 from pathlib import Path
 
 CHUNK = 32 * 1024 * 1024
-PART_ATTEMPTS = 3
-PART_BACKOFF_S = 5
 _env_spec = _ilu.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env.py"))
 env = _ilu.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 def part_attempts() -> int:
-    return int(env.get("VENUE_RUN_PART_ATTEMPTS", str(PART_ATTEMPTS)))
+    return tunables.value("transfer_part_attempts")
 
 
 def part_backoff_s() -> float:
-    return float(env.get("VENUE_RUN_PART_BACKOFF_S", str(PART_BACKOFF_S)))
+    return tunables.value("transfer_part_backoff_s")
 
 
 def transfer_budget_s() -> float:
-    return float(env.get("VENUE_TRANSFER_UPLOAD_BUDGET_S", str(UPLOAD_BUDGET_S)))
+    return tunables.value("transfer_upload_budget_s")
 
 
 def health_window_minutes() -> int:
-    return int(env.get(
-        "VENUE_RUN_HEALTH_WINDOW_MINUTES", str(HEALTH_WINDOW_MINUTES)))
+    return tunables.value("health_window_minutes")
 # The chunked upload's wall budget: one deadline spanning
 # every attempt of every phase and the whole-transfer
 # retry. The per-call subprocess bounds (3600 s on a part
-UPLOAD_BUDGET_S = 1200
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
 _paths_spec = _ilu.spec_from_file_location(
@@ -72,8 +74,6 @@ json_object_from_output = cli.json_object_from_output
 # Launch-health journal (written by the runner's launch path,
 # sync/lease/sessions/health.py owns the shape): the trailing window and
 # failure cluster that mark a session degraded.
-HEALTH_WINDOW_MINUTES = 30
-HEALTH_FAILURE_CLUSTER = 2
 
 
 def _session_stall_detail(session: str) -> dict:
@@ -114,7 +114,7 @@ def _session_stall_detail(session: str) -> dict:
     return {
         "degraded": bool(
             (last_fail and (last_ok is None or last_fail > last_ok))
-            or fails_since_ok >= HEALTH_FAILURE_CLUSTER
+            or fails_since_ok >= tunables.value("health_failure_cluster")
         ),
         "fails_since_ok": fails_since_ok,
     }
@@ -206,7 +206,7 @@ def _attempt(fn, deadline: float | None = None, wedge_probe=None) -> tuple:
         if timed_out and wedge_probe is not None and i < part_attempts():
             if not wedge_probe():
                 raise _ChannelDead()
-    return proc, PART_ATTEMPTS
+    return proc, part_attempts()
 
 
 def _xfer_dir(digest: str, remote_name: str = "") -> str:

@@ -5,8 +5,17 @@ style — an adjective, a noun, and a two-digit number
 (`amber-otter-42`) — legible in the panel, the logs, and approval
 """
 
+import os
 import random
 import re
+import sys
+
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 ADJECTIVES = (
     "amber", "azure", "brisk", "calm", "cedar", "coral", "cozy", "crisp",
@@ -31,7 +40,6 @@ NOUNS = (
     "wave", "wren",
 )
 
-MAX_ATTEMPTS = 200
 
 
 _RENEWAL_SUFFIX = re.compile(r"-r\d+$")
@@ -54,7 +62,7 @@ def generate_name(taken, rng: random.Random | None = None) -> str:
     — with ~400k names in the space, that is a defect signal (a
     """
     rng = rng or random.SystemRandom()
-    for _ in range(MAX_ATTEMPTS):
+    for _ in range(tunables.value("naming_max_attempts")):
         name = f"{rng.choice(ADJECTIVES)}-{rng.choice(NOUNS)}-{rng.randrange(100):02d}"
         if name not in taken:
             return name

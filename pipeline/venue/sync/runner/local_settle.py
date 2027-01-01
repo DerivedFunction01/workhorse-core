@@ -2,13 +2,13 @@
 """The sweep's local legs: the stale-state launch tests
 and the evidence-age clock the local reconcile reads.
 The local legs live here with their clock
-(STALE_RUNNING_S), the mirror of starting_settle.py's
+(tunables.value("local_stale_running_s")), the mirror of starting_settle.py's
 """
 
 import importlib
 from datetime import datetime, timezone
 
-from .starting_settle import STALE_STARTING_S, _freshest_launcher_stamp
+from .starting_settle import _freshest_launcher_stamp
 
 
 def _foundation():
@@ -27,7 +27,14 @@ def _records():
 # A record still in "running" (the pre-confirmation state) this
 # long after its start, with no fresher evidence, had its
 # launcher die mid-launch: live launchers pass through the state
-STALE_RUNNING_S = 1200
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # The stale-"starting" bound (STALE_STARTING_S) lives with
 
 
@@ -63,7 +70,7 @@ def _local_starting_launch_test(rec: dict) -> dict | None:
         except OSError:
             freshest = None
     age = datetime.now(timezone.utc).timestamp() - freshest if freshest is not None else 0
-    if age <= STALE_STARTING_S:
+    if age <= tunables.value("starting_stale_s"):
         return None
     _records().mark_terminal(rec, "failed", launch_lost=True, error=f"record still 'starting' {int(age // 60)} min after its start: the launcher died before the launch landed; relaunch with --resume {rec['run_id']} to retry")
     return {"run_id": rec["run_id"], "job": rec.get("job"), "action": "marked failed (launch-lost): stale 'starting' record whose launcher died pre-launch; relaunch with --resume RUN_ID"}
@@ -79,7 +86,7 @@ def _local_stale_running_test(rec: dict) -> dict | None:
         evidence_age = (datetime.now(timezone.utc) - datetime.fromisoformat(rec["last_evidence_at"])).total_seconds() if rec.get("last_evidence_at") else None
     except (KeyError, ValueError):
         return None
-    if started_age <= STALE_RUNNING_S or (evidence_age is not None and evidence_age <= STALE_RUNNING_S):
+    if started_age <= tunables.value("local_stale_running_s") or (evidence_age is not None and evidence_age <= tunables.value("local_stale_running_s")):
         return None
     try:
         confirm = _local_adapter().confirm_launch(rec)

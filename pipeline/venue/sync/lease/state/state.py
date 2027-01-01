@@ -142,7 +142,6 @@ def specs(repo: Path, colab=None) -> list[dict]:
 # State composition dialed the account on every read: the
 # budget portion's usage call and the orphan census's live
 
-STATE_DIAL_CACHE_TTL_S = foundation.DIAL_CACHE_TTL_S
 _dial_cache_read = foundation.dial_cache_read
 _dial_cache_write = foundation.dial_cache_write
 
@@ -354,7 +353,7 @@ def _bridge_block(colab, repo: Path) -> dict | None:
     except Exception:  # noqa: BLE001
         pass
     return {
-        "armed": age is not None and age <= bridge.BRIDGE_HEARTBEAT_STALE_S,
+        "armed": age is not None and age <= bridge.bridge_heartbeat_stale_s(),
         "generation": str(status.get("gen", ""))[:8],
         "heartbeat_age_s": age,
         "auth_down": bool(status.get("auth_down")),

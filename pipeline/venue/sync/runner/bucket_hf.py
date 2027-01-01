@@ -20,7 +20,14 @@ from .foundation import env
 # provider's namespace/name form.
 _BUCKET_ENV = "VENUE_BUCKET_ID"
 _TOKEN_ENVS = ("HF_TOKEN", "HUGGINGFACE_HUB_TOKEN")
-_CLI_TIMEOUT_S = 600
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 def _token_present() -> bool:
@@ -63,7 +70,7 @@ class HfBucketBackend(BucketBackend):
             result = subprocess.run(
                 [self.hf_bin, *args],
                 input=input_bytes, capture_output=True, env=env_map,
-                timeout=_CLI_TIMEOUT_S)
+                timeout=tunables.value("bucket_cli_timeout_s"))
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise BucketUnavailable("refused", f"hf {' '.join(args[:3])} could not run ({type(exc).__name__})") from exc
         if result.returncode != 0:
@@ -81,7 +88,7 @@ class HfBucketBackend(BucketBackend):
             dest = Path(tmp) / name
             result = subprocess.run(
                 [self.hf_bin, "buckets", "cp", self._addr(prefix, name, bucket_id), str(dest)],
-                capture_output=True, env=dict(env.mapping()), timeout=_CLI_TIMEOUT_S)
+                capture_output=True, env=dict(env.mapping()), timeout=tunables.value("bucket_cli_timeout_s"))
             if result.returncode != 0 or not dest.is_file():
                 return None
             return dest.read_bytes()

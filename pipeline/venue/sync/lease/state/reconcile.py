@@ -4,13 +4,22 @@ readings of one fleet, and when they disagree — a session
 live on the channel with no lease record, or a live lease
 """
 
+import importlib.util as _tunables_ilu
 import json
+import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 from ..core import foundation
 
-JOURNAL_WINDOW_S = 3600
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 # The dedup scan reads the journal's tail, not the whole
 # file: a (session, kind) pair's last line inside the window
 # is what the scan is for, and the sync-claims journal set
@@ -62,7 +71,7 @@ def journal_disagreement(repo: Path, session: str, kind: str, local_reading: str
                 age = (now_dt - foundation.parse_dt(entry["ts"])).total_seconds()
             except (KeyError, TypeError, ValueError):
                 age = None
-            if age is not None and 0 <= age < JOURNAL_WINDOW_S:
+            if age is not None and 0 <= age < tunables.value("journal_window_s"):
                 return False
         break
     entry = {

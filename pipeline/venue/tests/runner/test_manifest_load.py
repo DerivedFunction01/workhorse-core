@@ -70,7 +70,7 @@ def load_claims(runs: Path):
 def _attempts():
     # The read-attempts constant lives in claims_manifest
     # since the claims decomposition; claims loads it as a
-    return sys.modules["runner_manifest_unit.claims_manifest"].MANIFEST_READ_ATTEMPTS
+    return sys.modules["runner_manifest_unit.claims_manifest"].tunables.value("manifest_read_attempts")
 
 
 def no_sleep(claims):

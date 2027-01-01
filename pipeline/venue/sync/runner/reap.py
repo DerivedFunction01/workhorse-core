@@ -9,7 +9,14 @@ reap lives in its source, and the selection is kept as
 # A job's payload can leave processes behind on the session:
 # a server an early leg starts for the job's own later legs
 
-REAP_GRACE_S = 3
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 REAP_SELECT_SOURCE = '''def _reap_select(procs, scope_dirs, own_pid, group_pid):
     """Choose the job-end reap's victims from a process-table
@@ -449,7 +456,7 @@ def build_launch_stamp(remote_script: str, remote_out: str, job_args: str, run_i
         + "            os.kill(pid, signal.SIGTERM)\n"
         + "        except OSError:\n"
         + "            pass\n"
-        + f"    deadline = time.time() + {REAP_GRACE_S}\n"
+        + f"    deadline = time.time() + {tunables.value("run_reap_grace_s")}\n"
         + "    survivors = [p for p in reaped if os.path.exists('/proc/%d' % p)]\n"
         + "    while survivors and time.time() < deadline:\n"
         + "        time.sleep(0.2)\n"

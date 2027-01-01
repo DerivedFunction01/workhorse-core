@@ -45,6 +45,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _load
 
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", Path(__file__).resolve().parent.parent / "tunables.py")
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 REPO = _load.REPO
 import importlib.util
 
@@ -100,7 +107,6 @@ DECL = {
 # this cadence while the gate runs — the runner's pull
 # form — so a long gate is supervised from its progress
 # records, not from one blocking exec's final output.
-PULL_CADENCE_S = 120
 
 
 def _last_json(stdout: str) -> dict | None:
@@ -293,7 +299,7 @@ def main() -> int:
         # a worker process on the VM writes heartbeat.log and
         # checkpoint.json into its out dir while the check runs,
         # and this wrapper polls and pulls those declared outputs
-        # at PULL_CADENCE_S instead of holding one blocking exec
+        # at the pull cadence instead of holding one blocking exec
         # open for the gate's whole life.
         remote_out = f"/content/gate-out-{lease_id}"
         worker_remote = f"/content/gate-worker-{lease_id}.py"
@@ -416,7 +422,7 @@ def main() -> int:
         last_poll_error = None
         last_beat_line = None
         while time.time() < deadline:
-            time.sleep(min(PULL_CADENCE_S, max(1, deadline - time.time())))
+            time.sleep(min(tunables.value("colab_check_pull_cadence_s"), max(1, deadline - time.time())))
             try:
                 polled = cr.colab("exec", "-s", session, "--timeout", "300", "-f", str(poll), timeout=400)
                 candidate = _last_json(polled.stdout)

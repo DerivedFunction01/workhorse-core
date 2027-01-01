@@ -12,8 +12,8 @@ sys.path.insert(0, str(REPO / "sync"))
 from runner import bucket  # noqa: E402
 from runner.bucket_hf import HfBucketBackend  # noqa: E402
 
-PERIOD = bucket.ROTATION_PERIOD_S
-OVERLAP = bucket.ROTATION_OVERLAP_S
+PERIOD = bucket.tunables.value("bucket_rotation_period_s")
+OVERLAP = bucket.tunables.value("bucket_rotation_overlap_s")
 # A stamp deep inside one period, and one just after the
 # next rotation boundary.
 T_EVEN = 3 * PERIOD + 1000

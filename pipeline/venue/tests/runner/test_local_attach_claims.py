@@ -70,7 +70,7 @@ def test_poll_serves_the_claim_face_and_reads_still_in_flight(capsys):
 
 def test_wait_rides_the_claim_until_the_birth_composes(capsys, monkeypatch):
     mod = load_attach()
-    monkeypatch.setattr(mod, "POLL_S", 0)
+    monkeypatch.setenv("VENUE_LOCAL_ATTACH_POLL_S", "0")
     claiming = dict(CLAIM)
     composed = dict(CLAIM, state="running", target="local-aux")
     loads = iter([claiming, composed])

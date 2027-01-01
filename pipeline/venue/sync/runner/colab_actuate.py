@@ -14,7 +14,6 @@ from .foundation import REPO, colab, epoch, now
 from .records import TERMINAL_STATES, load_run_record, mark_terminal, save_record
 from .venue_actuate import (
     REAP_EXIT_CODE,
-    TERM_GRACE_S,
     load_state,
     parse_reap_output,
     reap_decisions,
@@ -24,22 +23,25 @@ from .venue_actuate import (
 # The state file's freshness licence for acting at all —
 # the local entry's bound (bin/venue-state-actuate's
 # ACTUATE_FRESH_S): two sampler cycles plus slack, minutes
-STATE_FRESH_S = 600
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 # One reap exec's bounds: the kernel-side exec timeout the
 # reader path uses (120 s — the payload's TERM grace is
 # ~8 s with a KILL and three table reads behind it), and
-REAP_KERNEL_TIMEOUT_S = 120
-REAP_EXEC_TIMEOUT_S = 300
 
 # A declared heartbeat's default freshness window when the
 # manifest names no window of its own: the classifier's
-# grace (venue_classify.GRACE_S) — a payload proving life
-HEARTBEAT_DEFAULT_MAX_AGE_S = 600
+# grace (venue_classify.grace_s()) — a payload proving life
 
 # The reader read that settles a reap: the poll path's
 # default subprocess bound.
-READ_TIMEOUT_S = 300
 
 
 def colab_state_sessions(var_dir, local_ids) -> list[str]:
@@ -205,7 +207,7 @@ def main():
             os.kill(pid, signal.SIGTERM)
         except OSError:
             pass
-    deadline = time.time() + TERM_GRACE_S
+    deadline = time.time() + tunables.value("reap_term_grace_s")
     survivors = _select()
     while survivors and time.time() < deadline:
         time.sleep(0.5)
@@ -243,11 +245,11 @@ def build_reap_source(
     """
     from .launch import REAP_SELECT_SOURCE
 
-    window = heartbeat_max_age_s if heartbeat_max_age_s else HEARTBEAT_DEFAULT_MAX_AGE_S
+    window = heartbeat_max_age_s if heartbeat_max_age_s else tunables.value("heartbeat_max_age_s")
     driver = (
         _DRIVER.replace("__RUN_ID__", json.dumps(str(run_id)))
         .replace("__REMOTE_OUT__", json.dumps(str(remote_out or "")))
-        .replace("__TERM_GRACE_S__", str(TERM_GRACE_S))
+        .replace("__TERM_GRACE_S__", str(tunables.value("reap_term_grace_s")))
         .replace("__HEARTBEAT_NAME__", json.dumps(str(heartbeat or "")))
         .replace("__HEARTBEAT_MAX_AGE_S__", str(int(window)))
         .replace("__OUTPUT_NAMES__", json.dumps([str(name) for name in (outputs or [])]))
@@ -294,10 +296,10 @@ def execute_reap(session, decision, rec, *, exec_fn=None):
             "-s",
             session,
             "--timeout",
-            str(REAP_KERNEL_TIMEOUT_S),
+            str(tunables.value("actuate_reap_kernel_timeout_s")),
             "-f",
             str(payload),
-            timeout=REAP_EXEC_TIMEOUT_S,
+            timeout=tunables.value("actuate_reap_exec_timeout_s"),
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -313,7 +315,7 @@ def read_run_state(session, rec, *, read_fn=None):
     from .reader import read_reader, write_reader
 
     reader = write_reader(rec["run_id"], rec.get("remote_out") or "", [])
-    state, _err = read_reader(session, reader, READ_TIMEOUT_S)
+    state, _err = read_reader(session, reader, tunables.value("actuate_read_timeout_s"))
     return state
 
 
@@ -400,7 +402,7 @@ def pass_session(session, var_dir, *, now_epoch=None, seams=None) -> dict:
     if state is None:
         return {"target": session, "venue": "colab", "action": "no-state"}
     sampled = epoch(state.get("sampled_at"))
-    if sampled is None or now_epoch - sampled > STATE_FRESH_S:
+    if sampled is None or now_epoch - sampled > tunables.value("actuate_state_fresh_s"):
         return {"target": session, "venue": "colab", "action": "stale-state"}
     records_by_run_id = {}
     for job in state.get("jobs", []):

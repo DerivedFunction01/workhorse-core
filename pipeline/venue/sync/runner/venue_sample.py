@@ -4,8 +4,18 @@ One SSH exec per local venue per cycle runs the probe payload
 the container's pid occupancy, its cgroup memory reading, the
 """
 
+import importlib.util as _tunables_ilu
 import json
+import os
+import sys
 from pathlib import Path
+
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 # Declared pid budgets by venue shape id, used only when the
 # venue's live pids.max cannot be read (the probe reports it
@@ -490,9 +500,6 @@ def parse_sample(text: str, venue: str, at) -> dict:
 # --- declared backoff for DOWN / stale / absent targets ---
 # Register N-3, priced by the tailscale plan: a target that
 # does not answer is re-read on a doubling interval from the
-BACKOFF_FLOOR_S = 120
-BACKOFF_CAP_S = 3600
-BACKOFF_FACTOR = 2
 
 
 def next_interval_s(current, *, live: bool):
@@ -500,9 +507,9 @@ def next_interval_s(current, *, live: bool):
     target answered live; double the standing interval
     (from the floor when none stands) capped at BACKOFF_CAP_S"""
     if live:
-        return BACKOFF_FLOOR_S
-    base = current if isinstance(current, (int, float)) and current > 0 else BACKOFF_FLOOR_S
-    return min(BACKOFF_CAP_S, base * BACKOFF_FACTOR)
+        return tunables.value("sample_backoff_floor_s")
+    base = current if isinstance(current, (int, float)) and current > 0 else tunables.value("sample_backoff_floor_s")
+    return min(tunables.value("sample_backoff_cap_s"), base * tunables.value("sample_backoff_factor"))
 
 
 def backoff_stamp(previous, *, live: bool, at_epoch):

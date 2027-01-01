@@ -167,7 +167,14 @@ def session_sample(repo: Path, rec: dict, *, session_live: bool, at: str) -> dic
 # timeout rides inside the client bound, both in the
 # lease furniture's own ranges (the pulse's 60/90, the
 PROBE_REMOTE_TIMEOUT_S = "120"
-PROBE_CLIENT_TIMEOUT_S = 150
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 def colab_process_read(colab, repo: Path, session: str, candidates: list):
@@ -193,7 +200,7 @@ def colab_process_read(colab, repo: Path, session: str, candidates: list):
             PROBE_REMOTE_TIMEOUT_S,
             "-f",
             str(script),
-            timeout=PROBE_CLIENT_TIMEOUT_S,
+            timeout=tunables.value("venue_state_probe_timeout_s"),
         )
     except Exception:  # noqa: BLE001 — the channel's failure is the read's absence
         return None
@@ -224,7 +231,7 @@ def session_sample_read(
         return sample
     parsed_at = foundation.parse_dt(at)
     at_epoch = int(parsed_at.timestamp()) if parsed_at is not None else None
-    grace_s = _leaves()["venue_classify"].GRACE_S
+    grace_s = _leaves()["venue_classify"].grace_s()
     candidates = []
     for job in jobs:
         anchor = meta[job["run_id"]]["anchor"]

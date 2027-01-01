@@ -27,6 +27,12 @@ _env_spec = importlib.util.spec_from_file_location(
 env_home = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form, as
 # the lease core binds it.
@@ -43,16 +49,16 @@ from .local_acquire import acquire_local  # noqa: F401 — re-exported for stand
 _PROBE_CACHE = "local-probe.json"
 
 
-CONNECT_TIMEOUT_S = 20
-VERDICT_CONNECT_TIMEOUT_S = 90
 # Two connect bounds, by what the read carries. A quick read
 # keeps the short bound: its failure degrades to an honest
 # unknown. A verdict read — one whose answer is believed as
 
 
-def ssh_args(repo: Path, target: dict, connect_timeout: int = CONNECT_TIMEOUT_S) -> list[str]:
+def ssh_args(repo: Path, target: dict, connect_timeout: int | None = None) -> list[str]:
     """The ssh argv for the venue target: key-only, batch mode
     (a prompt is a failure, never a hang), bounded connect."""
+    if connect_timeout is None:
+        connect_timeout = tunables.value("local_connect_timeout_s")
     args = ["ssh", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={connect_timeout}", "-o", "StrictHostKeyChecking=accept-new"]
     door = local_door.door_ssh(target)
     if door is not None:
@@ -80,7 +86,6 @@ def _probe_cache_name(target_id: str | None) -> str:
 
 
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
-_START_WAIT_S = 20
 
 
 def _port_answers(target: dict) -> bool:
@@ -307,7 +312,6 @@ def entry_available(target: dict) -> bool:
     return local_door.entry_available(target)
 
 
-ADOPT_ENSURE_ATTEMPTS = 3
 ADOPT_ENSURE_PAUSE_S = 20
 
 
@@ -316,10 +320,10 @@ def ensure_transport_adopt(target: dict | None) -> bool:
     adoption (or a pinned launch) is refused on this
     verdict, and the route's establishment flaps at
     """
-    for attempt in range(ADOPT_ENSURE_ATTEMPTS):
+    for attempt in range(tunables.value("local_adopt_attempts")):
         if ensure_transport(target):
             return True
-        if attempt + 1 < ADOPT_ENSURE_ATTEMPTS:
+        if attempt + 1 < tunables.value("local_adopt_attempts"):
             time.sleep(ADOPT_ENSURE_PAUSE_S)
     return False
 
@@ -359,7 +363,7 @@ def _await_transport(target: dict, fwd: bool) -> bool:
     """Wait out a launched start command: the port, and for
     a forwarder target the banner behind it, within the
     start bound."""
-    deadline = time.monotonic() + _START_WAIT_S
+    deadline = time.monotonic() + tunables.value("local_start_wait_s")
     while time.monotonic() < deadline:
         if _port_answers(target):
             if not fwd or _tunnel_banner_ok(target):
@@ -395,7 +399,7 @@ def _ssh_probe(repo: Path, target: dict) -> bool:
     # believed as the venue's state by the extend path and
     # the reap pulse, so it rides the verdict connect bound
     try:
-        r = subprocess.run(ssh_args(repo, target, connect_timeout=VERDICT_CONNECT_TIMEOUT_S) + ["true"], capture_output=True, timeout=150)
+        r = subprocess.run(ssh_args(repo, target, connect_timeout=tunables.value("local_verdict_connect_timeout_s")) + ["true"], capture_output=True, timeout=150)
         return r.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -433,7 +437,6 @@ def probe(repo: Path, now_dt: datetime | None = None, target_id: str | None = No
     return ok
 
 
-_MESH_FACE_TTL_S = 300
 
 
 def _mesh_api_key() -> str:
@@ -503,7 +506,7 @@ def host_mesh(repo: Path, target_id: str | None = None, now_dt: datetime | None 
             fetched = foundation.parse_dt(face["fetched_at"])
             if fetched.tzinfo is None:
                 fetched = fetched.replace(tzinfo=timezone.utc)
-            if 0 <= (now - fetched).total_seconds() <= _MESH_FACE_TTL_S:
+            if 0 <= (now - fetched).total_seconds() <= tunables.value("local_mesh_ttl_s"):
                 return {"state": face.get("state", "unknown"),
                         "last_seen": face.get("last_seen")}
         except (TypeError, ValueError):

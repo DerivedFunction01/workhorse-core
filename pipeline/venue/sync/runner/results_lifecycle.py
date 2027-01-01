@@ -21,14 +21,19 @@ _env_spec = importlib.util.spec_from_file_location(
 env_home = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # The retirement grace: a branch's youngest settled
 # results face must be at least this old before the branch
 # retires. Env-tunable for the reason the poll graces are
-RETIRE_GRACE_S = 24 * 60 * 60
 
 
 def _grace_s() -> int:
-    return int(env_home.get("VENUE_RESULTS_RETIRE_GRACE_S", str(RETIRE_GRACE_S)))
+    return tunables.value("results_retire_grace_s")
 
 
 def _settled_epoch(rec) -> "float | None":

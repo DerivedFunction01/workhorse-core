@@ -16,30 +16,34 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # The /ops client's two transport faces, as its
 # perform() publishes them in the WriterError detail.
 # Stated here, not imported — the client's constants
 _UNREACHABLE_MARK = "ops server unreachable"
 _LOST_MARK = "response was lost"
 
-DEFAULT_ATTEMPTS = 2
-DEFAULT_RETRY_S = 5.0
 
 
 def _attempts(env) -> int:
     try:
         n = int(env.get("VENUE_BEAT_ATTEMPTS", ""))
     except ValueError:
-        return DEFAULT_ATTEMPTS
-    return n if n >= 1 else DEFAULT_ATTEMPTS
+        return tunables.value("beat_attempts")
+    return n if n >= 1 else tunables.value("beat_attempts")
 
 
 def _retry_s(env) -> float:
     try:
         s = float(env.get("VENUE_BEAT_RETRY_S", ""))
     except ValueError:
-        return DEFAULT_RETRY_S
-    return s if s >= 0 else DEFAULT_RETRY_S
+        return tunables.value("beat_retry_s")
+    return s if s >= 0 else tunables.value("beat_retry_s")
 
 
 def is_transient_write_failure(exc) -> bool:

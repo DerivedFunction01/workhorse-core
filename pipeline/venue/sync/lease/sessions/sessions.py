@@ -14,6 +14,12 @@ _env_spec = importlib.util.spec_from_file_location(
 env_home = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # --- Generated session names ----------------------------------------------------
 # Local why: names are never reused, so a claims-journal attribution
 # can never silently come to name a different lease.
@@ -51,18 +57,14 @@ def generate_session_name(repo: Path, colab=None) -> str:
 # The reap pass runs on the hook's fixed budget (420 s) and repeats
 # every couple of minutes, so its classifications take a smaller
 # read budget than the interactive paths: a stall classifies
-_REAP_READ_ATTEMPTS = 2
-_REAP_READ_TIMEOUT_S = 45
 
 
 def reap_read_attempts() -> int:
-    return int(env_home.get(
-        "VENUE_LEASE_REAP_READ_ATTEMPTS", str(_REAP_READ_ATTEMPTS)))
+    return tunables.value("reap_read_attempts")
 
 
 def reap_read_timeout_s() -> int:
-    return int(env_home.get(
-        "VENUE_LEASE_REAP_READ_TIMEOUT_S", str(_REAP_READ_TIMEOUT_S)))
+    return tunables.value("reap_read_timeout_s")
 
 
 def _read_sessions_text(colab, diag: dict | None = None, attempts: int | None = None, timeout: int = 120) -> str | None:

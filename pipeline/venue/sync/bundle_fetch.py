@@ -4,17 +4,25 @@ bundle for lineage. The fetch fails — and the gate dies before
 any verdict — when the clone lacks the bundle's prerequisite
 """
 
+import os
 import re
 import subprocess
+import sys
 import time
 from pathlib import Path
+
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 _PREREQ_RE = re.compile(r"^([0-9a-f]{40}) ", re.MULTILINE)
 
 # Measured fetch retry (venue-refresh Step 2): a fetch that
 # does not land retries with backoff; the verdict stamps
 # the attempt count and the bundle's bytes.
-FETCH_ATTEMPTS = 3
 FETCH_BACKOFF_S = (5, 15)
 
 
@@ -35,7 +43,7 @@ def _fetch_with_retry(argv, timeout, sleep=time.sleep):
                 return result, attempts
         except Exception:  # noqa: BLE001 — a dead leg retries on the same bound
             result = None
-        if attempts >= FETCH_ATTEMPTS:
+        if attempts >= tunables.value("bundle_fetch_attempts"):
             return result, attempts
         sleep(FETCH_BACKOFF_S[min(attempts - 1, len(FETCH_BACKOFF_S) - 1)])
 

@@ -54,7 +54,7 @@ def test_failed_snapshot_costs_one_retry_sequence(repo):
     out = lease.reap(boom, repo, now_dt=NOW)
     assert out["action"] == "kept-unknown"
     assert out["read_error"]
-    assert len([c for c in calls if c and c[0] == "sessions"]) == lease.sessions._REAP_READ_ATTEMPTS
+    assert len([c for c in calls if c and c[0] == "sessions"]) == lease.sessions.reap_read_attempts()
     assert lease.load_record(repo) is not None
 
 

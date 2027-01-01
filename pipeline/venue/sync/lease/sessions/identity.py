@@ -14,7 +14,14 @@ from . import sessions
 # The probe rides one kernel exec, bounded like the kernel
 # pulse's: a wedged channel degrades the reading to unknown,
 # never wedges the acquire or reap pass carrying it.
-PROBE_TIMEOUT_S = 75
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # A boot-epoch replacement verdict needs the new boot to
 # postdate the stamped one by more than this: each reading's
 # epoch is a local wall clock minus a remote uptime, with
@@ -70,7 +77,7 @@ def probe_identity(colab, repo: Path, session: str) -> dict:
         payload = foundation.var_dir(repo) / "identity-probe.py"
         payload.parent.mkdir(parents=True, exist_ok=True)
         foundation.staged_write(payload, _PROBE_SOURCE.encode())
-        r = colab("exec", "-s", session, "--timeout", "60", "-f", str(payload), timeout=PROBE_TIMEOUT_S)
+        r = colab("exec", "-s", session, "--timeout", "60", "-f", str(payload), timeout=tunables.value("identity_probe_timeout_s"))
     except Exception:  # noqa: BLE001
         return ident
     if getattr(r, "returncode", 1) != 0:

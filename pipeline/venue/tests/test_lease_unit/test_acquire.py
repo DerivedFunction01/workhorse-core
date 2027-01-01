@@ -91,7 +91,7 @@ def test_acquire_never_clears_record_on_unconfirmed_absence(repo, tmp_path, monk
     assert lease.load_record(repo, "standard") is not None
     stamp = lease.foundation.absent_stamp_path(repo, "standard")
     data = json.loads(stamp.read_text())
-    data["first_absent_at"] = (NOW - timedelta(seconds=lease.ABSENT_CONFIRM_S + 1)).isoformat()
+    data["first_absent_at"] = (NOW - timedelta(seconds=lease.absent_confirm_s() + 1)).isoformat()
     stamp.write_text(json.dumps(data))
     out = lease.acquire(_acquire_stub, repo, "cpu", now_dt=NOW)
     assert out["action"] == "created"

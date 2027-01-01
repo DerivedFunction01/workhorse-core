@@ -43,9 +43,14 @@ DECL = {
 }
 
 VENUE_ROOT = Path(__file__).resolve().parent.parent
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", VENUE_ROOT / "tunables.py")
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 SCHEDULING_ROOT = VENUE_ROOT.parent / "scheduling"
 STATE_NAME = "venue-family-pass.json"
-LEG_TIMEOUT_S = 600
 
 # The leg table: name, argv, cadence. The argv forms are
 # the legs' own standing entry forms, resolved against
@@ -85,7 +90,7 @@ def run_leg(argv) -> int:
     """One leg's pass, its stdout/stderr inherited so its
     speech passes through verbatim."""
     try:
-        proc = subprocess.run(argv, timeout=LEG_TIMEOUT_S)
+        proc = subprocess.run(argv, timeout=tunables.value("family_leg_timeout_s"))
     except (OSError, subprocess.TimeoutExpired):
         return 1
     return proc.returncode

@@ -5,10 +5,20 @@ run-record format every bucket backend speaks. This is
 core code — it names no provider. A provider backend"""
 
 import hashlib
+import importlib.util as _tunables_ilu
 import json
 import math
+import os
+import sys
 
 from . import foundation
+
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 ROUTE_KIND = "bucket"
 
@@ -26,20 +36,16 @@ HOMES = ("bucket", "origin", "programme-store")
 # The lifecycle bound (Step 4): prefixes expire at this
 # age, and the expire rule holds the bucket under the
 # size bound between wipes.
-RETENTION_DAYS = 7
-SIZE_BOUND_BYTES = 25 * 1024 * 1024 * 1024
 
 # The rotation: two buckets alternate as the active
 # bucket on a weekly period; the retired bucket stays
 # readable for the overlap window, then stands wiped.
-ROTATION_PERIOD_S = 7 * 86400
-ROTATION_OVERLAP_S = 24 * 3600
 ROTATION_GENERATIONS = ("a", "b")
 
 
 def rotation_period_index(now_epoch) -> int:
     """The rotation period a stamp falls in."""
-    return int(now_epoch // ROTATION_PERIOD_S)
+    return int(now_epoch // tunables.value("bucket_rotation_period_s"))
 
 
 def active_generation(now_epoch) -> str:
@@ -52,8 +58,8 @@ def readable_generations(now_epoch) -> tuple:
     active one, plus the retired one while the overlap
     window after the latest rotation still stands."""
     active = active_generation(now_epoch)
-    into_period = now_epoch - rotation_period_index(now_epoch) * ROTATION_PERIOD_S
-    if into_period < ROTATION_OVERLAP_S:
+    into_period = now_epoch - rotation_period_index(now_epoch) * tunables.value("bucket_rotation_period_s")
+    if into_period < tunables.value("bucket_rotation_overlap_s"):
         retired = ROTATION_GENERATIONS[(rotation_period_index(now_epoch) - 1) % 2]
         return (active, retired)
     return (active,)
@@ -318,11 +324,15 @@ def _prefix_bytes(catalog) -> int:
     return total
 
 
-def cleanup_expired(backend, now_epoch, retention_days=RETENTION_DAYS,
-                    size_bound_bytes=SIZE_BOUND_BYTES, terminal_check=None) -> dict:
+def cleanup_expired(backend, now_epoch, retention_days=None,
+                    size_bound_bytes=None, terminal_check=None) -> dict:
     """The expire driver (Step 4): decides purely from
     the record format — age and state read from catalog
     and marker records, never from payload contents. A"""
+    if retention_days is None:
+        retention_days = tunables.value("bucket_retention_days")
+    if size_bound_bytes is None:
+        size_bound_bytes = tunables.value("bucket_size_bound_bytes")
     retention_s = retention_days * 86400
     decided = []
     total = 0

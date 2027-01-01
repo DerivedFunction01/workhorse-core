@@ -12,11 +12,13 @@ from pathlib import Path
 
 from ..core import foundation
 
-REVIVAL_GRACE_S = 60
-REVIVAL_WINDOW_S = 60
-REVIVAL_LOCK_WAIT_S = 90
-_LOCK_STALE_S = REVIVAL_LOCK_WAIT_S + 120
-_LOCK_POLL_S = 0.25
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 _FORWARDER_MARK = "local_compute_fwd"
 _ESTABLISHED = "established"
@@ -46,10 +48,10 @@ def kill_licensed(state: dict | None, now: datetime) -> bool:
         return False
     now_s = now.timestamp()
     started = foundation.epoch(state.get("started_at"))
-    if started is None or now_s - started < REVIVAL_GRACE_S:
+    if started is None or now_s - started < tunables.value("revival_grace_s"):
         return False
     failing_since = foundation.epoch(state.get("failing_since"))
-    if failing_since is None or now_s - failing_since < REVIVAL_WINDOW_S:
+    if failing_since is None or now_s - failing_since < tunables.value("revival_window_s"):
         return False
     if not _is_failure(state.get("last_outcome")):
         return False
@@ -71,7 +73,7 @@ def kill_licensed(state: dict | None, now: datetime) -> bool:
 class revival_lock:
     """The per-target revival lock: a create-exclusive
     file beside the pin. Entering waits up to
-    REVIVAL_LOCK_WAIT_S for a revival already in progress
+    tunables.value("revival_lock_wait_s") for a revival already in progress
     """
 
     def __init__(self, pin: Path):
@@ -79,7 +81,7 @@ class revival_lock:
         self._held = False
 
     def __enter__(self) -> bool:
-        deadline = time.monotonic() + REVIVAL_LOCK_WAIT_S
+        deadline = time.monotonic() + tunables.value("revival_lock_wait_s")
         while True:
             try:
                 fd = os.open(self._path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -88,7 +90,7 @@ class revival_lock:
                     age = time.time() - self._path.stat().st_mtime
                 except OSError:
                     age = 0.0
-                if age > _LOCK_STALE_S:
+                if age > (tunables.value("revival_lock_wait_s") + 120):
                     try:
                         self._path.unlink()
                     except OSError:
@@ -96,7 +98,7 @@ class revival_lock:
                     continue
                 if time.monotonic() >= deadline:
                     return False
-                time.sleep(_LOCK_POLL_S)
+                time.sleep(tunables.value("revival_lock_poll_s"))
                 continue
             except OSError:
                 return False

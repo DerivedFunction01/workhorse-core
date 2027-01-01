@@ -324,7 +324,7 @@ def test_execute_reap_rides_the_funnel_and_parses(tmp_path):
     assert args[:4] == ("exec", "-s", SESSION, "--timeout")
     assert args[5] == "-f"
     assert args[6] == str(tmp_path / "var" / f"reap-{RUN_ID}.py")
-    assert kwargs["timeout"] == ca.REAP_EXEC_TIMEOUT_S
+    assert kwargs["timeout"] == ca.tunables.value("actuate_reap_exec_timeout_s")
     # The payload shipped is the launch selection verbatim
     # plus the actuator driver, scoped to the run's dirs.
     source = (tmp_path / "var" / f"reap-{RUN_ID}.py").read_text()

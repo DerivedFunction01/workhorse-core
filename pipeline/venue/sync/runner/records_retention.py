@@ -4,12 +4,21 @@ records store's maintenance verb enforces.
 Only terminal rows are removable, and a row's satellite
 rows (children, lists, residue, events) leave with it."""
 
+import importlib.util as _tunables_ilu
+import os
+import sys
 import time
 
 from . import foundation
 from .records_shards import TERMINAL_STATES
 
-RETENTION_MAX_AGE_DAYS = 30
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 RETENTION_MAX_RUNS = 5000
 
 _SATELLITE_TABLES = ("run_children", "run_lists", "run_residue", "events")
@@ -25,7 +34,7 @@ def _stamp_epoch(finished_at, started_at) -> "float | None":
     return None
 
 
-def enforce_retention(store, *, max_age_days=RETENTION_MAX_AGE_DAYS,
+def enforce_retention(store, *, max_age_days=None,
                       max_runs=RETENTION_MAX_RUNS, now_epoch=None) -> dict:
     """Enforce the cap on one store: terminal rows past
     the age bound leave first, then the oldest terminal
@@ -33,6 +42,8 @@ def enforce_retention(store, *, max_age_days=RETENTION_MAX_AGE_DAYS,
     from . import records_store
 
     now_epoch = time.time() if now_epoch is None else now_epoch
+    if max_age_days is None:
+        max_age_days = tunables.value("retention_max_age_days")
     age_cutoff = now_epoch - max_age_days * 86400
     marks = ",".join("?" for _ in TERMINAL_STATES)
     total = 0

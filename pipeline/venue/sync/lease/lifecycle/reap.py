@@ -18,19 +18,20 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # --- Cycle budget ---------------------------------------------------------------
 # Local why: the hook bounds a reap pass at 420 s and kills the
 # wait; the pass itself carried no budget, so at peak channel load
 
-_REAP_BUDGET_DEFAULT_S = 300.0
 
 
 def _budget_s() -> float:
-    raw = env.get("VENUE_LEASE_REAP_BUDGET_S")
-    try:
-        return float(raw) if raw else _REAP_BUDGET_DEFAULT_S
-    except ValueError:
-        return _REAP_BUDGET_DEFAULT_S
+    return tunables.value("reap_budget_s")
 
 
 # --- Approval-gate scope -------------------------------------------------------
@@ -155,7 +156,7 @@ def _reap_lifecycle(colab, repo: Path, cfg: dict, rec: dict, grant: dict | None,
     if rec.get("renew") and not rec.get("standing"):
         # Renewal threshold: the session's age passes the platform cap
         # minus the overlap margin while the window is still open.
-        if now_dt - foundation.parse_dt(rec["acquired_at"]) >= timedelta(hours=renewal.SESSION_CAP_HOURS) - renewal.RENEWAL_MARGIN:
+        if now_dt - foundation.parse_dt(rec["acquired_at"]) >= timedelta(hours=renewal.session_cap_hours()) - renewal.RENEWAL_MARGIN:
             renewed = renewal._attempt_renewal(colab, repo, cfg, rec, state, now_dt)
             if renewed is not None:
                 return {"action": "renewed", "session": rec["session"], **renewed}, False

@@ -42,6 +42,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _load  # noqa: E402
 
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", Path(__file__).resolve().parent.parent / "tunables.py")
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 lease = _load._exec_package("lease", _load.REPO / "sync" / "lease")
 local_venue = lease.local_venue
 
@@ -111,7 +118,8 @@ def _parse(argv: list[str]) -> dict:
     return _argv.parse(DECLARATION, list(argv))
 
 
-CONNECT_TIMEOUT_S = 90
+def connect_timeout_s() -> int:
+    return tunables.value("broker_connect_timeout_s")
 # The keeper's connect patience: the shared ssh_args bound
 # (20s) prices an idle venue's banner, but under sustained
 # load the banner through the tunnel runs past it (measured
@@ -129,7 +137,7 @@ def _keeper_ssh_args(repo: Path, target: dict) -> list[str]:
     i = 0
     while i < len(args):
         if args[i] == "-o" and i + 1 < len(args) and args[i + 1].startswith("ConnectTimeout="):
-            out += ["-o", f"ConnectTimeout={CONNECT_TIMEOUT_S}"]
+            out += ["-o", f"ConnectTimeout={connect_timeout_s()}"]
             i += 2
         else:
             out.append(args[i])
@@ -146,7 +154,7 @@ def _ssh(repo: Path, target: dict, script: str, timeout: int) -> tuple[int, str]
 
 def _scp(repo: Path, target: dict, local: Path, remote_path: str) -> bool:
     args = ["scp", "-o", "BatchMode=yes",
-            "-o", f"ConnectTimeout={CONNECT_TIMEOUT_S}",
+            "-o", f"ConnectTimeout={connect_timeout_s()}",
             "-o", "StrictHostKeyChecking=accept-new"]
     if target.get("port"):
         args += ["-P", str(target["port"])]

@@ -14,7 +14,6 @@ from pathlib import Path
 from .claims import ManifestUnreadable, load_manifest
 from .content_reclaim import reclaim_content
 from .dispatch import launch
-from .local_attach import WAIT_DEFAULT_MAX_S
 from .foundation import JOBS, VENUE, now
 from .records import TERMINAL_STATES, claim_first_save, is_shard_parent, load_run_record, mark_terminal, save_record, stamp_parent, store_failure_history, venue_fragility
 from .shard_dispatch import dispatch as shard_set_dispatch
@@ -26,6 +25,12 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 # The unified argv contract home, loaded by location under
 # a private name (the stdlib owns the bare name `platform`),
 # through the venue paths spine — the form foundation.py
@@ -210,7 +215,7 @@ def main() -> int:
     if "wait" in present:
         # The one --wait default bound, both venue kinds
         # (local_attach.WAIT_DEFAULT_MAX_S).
-        max_seconds = WAIT_DEFAULT_MAX_S
+        max_seconds = tunables.value("local_wait_max_s")
         if "max" in present:
             try:
                 max_seconds = int(flags["max"])

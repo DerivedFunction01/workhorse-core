@@ -34,8 +34,11 @@ def _json_object_from_output(text):
 
 
 class _LeaseStub:
-    _REAP_READ_ATTEMPTS = 2
-    _REAP_READ_TIMEOUT_S = 45
+    def reap_read_attempts(self):
+        return 2
+
+    def reap_read_timeout_s(self):
+        return 45
 
     def session_state(self, colab, session, diag=None, attempts=None, timeout=None):
         return "unknown"

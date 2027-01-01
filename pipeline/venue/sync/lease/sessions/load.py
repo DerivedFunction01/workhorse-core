@@ -6,12 +6,21 @@ read from the runner's own results store
 
 from __future__ import annotations
 
+import importlib.util as _tunables_ilu
+import os
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ..core import foundation, run_store
 
-LOAD_WINDOW_MINUTES = 120
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 NONTERMINAL_STATES = {"starting", "launching", "polling", "running", "active"}
 
 
@@ -22,7 +31,7 @@ def session_load(repo: Path, now_dt: datetime | None = None) -> dict[str, int]:
     """
     now_dt = now_dt or datetime.now(timezone.utc)
     counts: dict[str, int] = {}
-    horizon = now_dt - timedelta(minutes=LOAD_WINDOW_MINUTES)
+    horizon = now_dt - timedelta(minutes=tunables.value("load_window_minutes"))
     for record in run_store.records(repo):
         if record.get("state") not in NONTERMINAL_STATES:
             continue

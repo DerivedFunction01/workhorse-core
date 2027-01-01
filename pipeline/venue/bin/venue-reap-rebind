@@ -35,6 +35,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _load  # noqa: E402
 
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", Path(__file__).resolve().parent.parent / "tunables.py")
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 _argv = _load.platform_argv()
 
 DECLARATION = {
@@ -54,8 +61,6 @@ DECLARATION = {
 
 # The plant job's own bound: its manifest timeout is
 # 900 s; the wait allows that plus the settle slack.
-PLANT_WAIT_S = 1200
-PLANT_POLL_S = 15
 
 
 def _post_defect(repo: Path):
@@ -150,12 +155,12 @@ def production_seams(repo: Path) -> dict:
         return run_id
 
     def wait_plant(run_id: str):
-        deadline = time.time() + PLANT_WAIT_S
+        deadline = time.time() + tunables.value("rebind_plant_wait_s")
         while time.time() < deadline:
             rec = records.load_run_record(run_id)
             if rec is not None and rec.get("state") in records.TERMINAL_STATES:
                 return rec
-            time.sleep(PLANT_POLL_S)
+            time.sleep(tunables.value("rebind_plant_poll_s"))
         return None
 
     return {

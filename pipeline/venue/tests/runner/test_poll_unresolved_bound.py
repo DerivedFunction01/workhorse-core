@@ -78,8 +78,11 @@ class _LeaseStub:
     verdict and a call count. The reap-budget constants
     """
 
-    _REAP_READ_ATTEMPTS = 2
-    _REAP_READ_TIMEOUT_S = 45
+    def reap_read_attempts(self):
+        return 2
+
+    def reap_read_timeout_s(self):
+        return 45
 
     def __init__(self, verdict):
         self.verdict = verdict

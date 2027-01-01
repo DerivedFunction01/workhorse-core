@@ -474,12 +474,12 @@ def test_ssh_args_bounds_split_by_what_the_read_carries():
     target = {"port": 2222, "identity_file": "/k",
               "user": "agent", "host": "127.0.0.1"}
     default = lv.ssh_args(Path("/repo"), target)
-    assert f"ConnectTimeout={lv.CONNECT_TIMEOUT_S}" in default
+    assert f"ConnectTimeout={lv.tunables.value("local_connect_timeout_s")}" in default
     verdict = lv.ssh_args(
         Path("/repo"), target,
-        connect_timeout=lv.VERDICT_CONNECT_TIMEOUT_S)
-    assert f"ConnectTimeout={lv.VERDICT_CONNECT_TIMEOUT_S}" in verdict
-    assert f"ConnectTimeout={lv.CONNECT_TIMEOUT_S}" not in verdict
+        connect_timeout=lv.tunables.value("local_verdict_connect_timeout_s"))
+    assert f"ConnectTimeout={lv.tunables.value("local_verdict_connect_timeout_s")}" in verdict
+    assert f"ConnectTimeout={lv.tunables.value("local_connect_timeout_s")}" not in verdict
 
 
 def test_ssh_probe_rides_the_verdict_bound(monkeypatch):
@@ -501,8 +501,8 @@ def test_ssh_probe_rides_the_verdict_bound(monkeypatch):
     target = {"port": 2222, "identity_file": "/k",
               "user": "agent", "host": "127.0.0.1"}
     assert lv._ssh_probe(Path("/repo"), target) is True
-    assert f"ConnectTimeout={lv.VERDICT_CONNECT_TIMEOUT_S}" in seen["args"]
-    assert seen["timeout"] > lv.VERDICT_CONNECT_TIMEOUT_S
+    assert f"ConnectTimeout={lv.tunables.value("local_verdict_connect_timeout_s")}" in seen["args"]
+    assert seen["timeout"] > lv.tunables.value("local_verdict_connect_timeout_s")
 
 
 CAND_PORTED = "http://new:new@proxy.invalid:3128"

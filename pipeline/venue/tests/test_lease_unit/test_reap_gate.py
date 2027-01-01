@@ -142,7 +142,7 @@ def test_pending_absent_record_still_clears(repo):
     stub = make_stub({PROVEN}, calls)
     out = lease.reap(stub, repo, now_dt=NOW, gate=gate)
     assert entry(out, PENDING)["action"] == "kept-absent-unconfirmed"
-    later = NOW + timedelta(seconds=lease.ABSENT_CONFIRM_S + 1)
+    later = NOW + timedelta(seconds=lease.absent_confirm_s() + 1)
     out = lease.reap(stub, repo, now_dt=later, gate=gate)
     assert entry(out, PENDING)["action"] == "cleared-dead"
     assert lease.load_record(repo, PENDING) is None

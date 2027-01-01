@@ -70,7 +70,7 @@ def test_standing_disagreement_journals_once_per_window(repo):
     assert reconcile.journal_disagreement(repo, "sess-1", "live-no-record", "no-record", "live", "state", now_dt=T0 + timedelta(minutes=30)) is False
     assert len(_journal(repo)) == 1
     # Past the window the standing disagreement re-journals.
-    assert reconcile.journal_disagreement(repo, "sess-1", "live-no-record", "no-record", "live", "state", now_dt=T0 + timedelta(seconds=reconcile.JOURNAL_WINDOW_S + 1)) is True
+    assert reconcile.journal_disagreement(repo, "sess-1", "live-no-record", "no-record", "live", "state", now_dt=T0 + timedelta(seconds=reconcile.tunables.value("journal_window_s") + 1)) is True
     assert len(_journal(repo)) == 2
 
 

@@ -255,9 +255,9 @@ def xfer_harness(tmp_path, monkeypatch, mode, budget):
     fake = StallColab(mode)
     monkeypatch.setattr(xfer, "REPO", tmp_path)
     monkeypatch.setattr(xfer, "CHUNK", 64)
-    monkeypatch.setattr(xfer, "PART_BACKOFF_S", 0)
+    monkeypatch.setattr(xfer, "part_backoff_s", lambda: 0)
     monkeypatch.setattr(xfer, "colab", fake)
-    monkeypatch.setattr(xfer, "UPLOAD_BUDGET_S", budget)
+    monkeypatch.setattr(xfer, "transfer_budget_s", lambda: budget)
     local = tmp_path / "big.bin"
     local.write_bytes(CONTENT)
     return xfer, fake, local

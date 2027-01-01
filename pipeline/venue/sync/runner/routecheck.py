@@ -12,7 +12,13 @@ import re
 import time
 from datetime import datetime, timezone
 
-FRESH_S = 15 * 60  # one supervision cadence
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 try:
     from .episodes_face import _episode_age_s, _open_episodes, _work_in_flight
@@ -97,7 +103,7 @@ def _live_runs(runs_dir, now):
     """Non-terminal run records with fresh evidence, by session."""
     by_session = {}
     for rec, age in _store_records(runs_dir, now):
-        if age > FRESH_S:
+        if age > tunables.value("routecheck_fresh_s"):
             continue
         if str(rec.get("state") or "").lower() not in LIVE_STATES:
             continue
@@ -222,10 +228,10 @@ def resolve_name(name, *, var_dir, runs_dir, now=None, listing=None):
         if runs.get(n):
             return True
         _, mtime = _liveness(var_dir, n)
-        if mtime is not None and now - mtime <= FRESH_S:
+        if mtime is not None and now - mtime <= tunables.value("routecheck_fresh_s"):
             return True
         age = _venue_state_age_s(_venue_state(var_dir, n), now)
-        return age is not None and age <= FRESH_S
+        return age is not None and age <= tunables.value("routecheck_fresh_s")
 
     if current(name):
         return name
@@ -290,7 +296,7 @@ def _freshest_run_age_s(runs_dir, name, now):
     None when no live record stands."""
     best = None
     for rec, age in _store_records(runs_dir, now):
-        if age > FRESH_S:
+        if age > tunables.value("routecheck_fresh_s"):
             continue
         if str(rec.get("state") or "").lower() not in LIVE_STATES:
             continue
@@ -357,7 +363,7 @@ def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
         stamp_age = _pulse_stamp_age_s(var_dir, name, now)
         fresher_idle_file = (idle is not None
                              and episode_age is not None
-                             and episode_age <= FRESH_S
+                             and episode_age <= tunables.value("routecheck_fresh_s")
                              and stamp_age is not None
                              and episode_age < stamp_age)
         if fresher_idle or fresher_runs or fresher_idle_file:
@@ -392,7 +398,7 @@ def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
     vstate = _venue_state(var_dir, name)
     vage = _venue_state_age_s(vstate, now)
     if (isinstance(vstate, dict) and vstate.get("signal") == "evidence"
-            and vage is not None and vage <= FRESH_S):
+            and vage is not None and vage <= tunables.value("routecheck_fresh_s")):
         # The sampler's per-venue face is the only
         # evidence composed for a Colab generation (no
         # liveness file ever stands for one): a fresh
@@ -408,7 +414,7 @@ def _session_verdict_on(name, *, var_dir, runs_dir, fresh=False, now=None):
                                 f"{len(vjobs)} live job tree(s){note}")
             return ("OK", f"venue-state advancing, fresh sampler "
                           f"evidence (age {int(vage)}s){note}")
-    if mtime is not None and now - mtime <= FRESH_S:
+    if mtime is not None and now - mtime <= tunables.value("routecheck_fresh_s"):
         return ("OK", f"sampler file fresh, no open findings{note}")
     if liv is not None:
         return ("STALE", f"no fresh evidence; sampler file age {int(now - (mtime or now))}s")
@@ -420,7 +426,7 @@ def _live_run_records(runs_dir, now):
     (session, record) pairs — the load face's raw read."""
     out = []
     for rec, age in _store_records(runs_dir, now):
-        if age > FRESH_S:
+        if age > tunables.value("routecheck_fresh_s"):
             continue
         if str(rec.get("state") or "").lower() not in LIVE_STATES:
             continue

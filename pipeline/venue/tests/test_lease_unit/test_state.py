@@ -83,7 +83,7 @@ def test_state_dials_cache_within_ttl_and_redial_past_it(repo):
             return cp(json.dumps(["stray-1"]))
         return cp("")
 
-    ttl = _state_mod.STATE_DIAL_CACHE_TTL_S
+    ttl = _state_mod.foundation.dial_cache_ttl_s()
     first = lease.budget_snapshot(stub, repo, now_dt=NOW)
     assert first["balance"] == 500
     again = lease.budget_snapshot(stub, repo, now_dt=NOW + timedelta(seconds=10))
@@ -117,7 +117,7 @@ def test_access_list_rides_the_live_list_dial_cache(repo):
     assert [e["session"] for e in again] == ["stray-1"] and calls["sessions"] == 1
     census = lease.state_orphans(stub, repo, now_dt=NOW + timedelta(seconds=10))
     assert [o["session"] for o in census["orphans"]] == ["stray-1"] and calls["sessions"] == 1
-    lease.access_list(stub, repo, now_dt=NOW + timedelta(seconds=_state_mod.STATE_DIAL_CACHE_TTL_S + 60))
+    lease.access_list(stub, repo, now_dt=NOW + timedelta(seconds=_state_mod.foundation.dial_cache_ttl_s() + 60))
     assert calls["sessions"] == 2
 
 

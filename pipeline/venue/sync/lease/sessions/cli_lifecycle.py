@@ -6,8 +6,14 @@ session state: the census reads the CLI's state file"""
 import json
 from pathlib import Path
 
-CREATE_TIMEOUT_S = 600
-STOP_TIMEOUT_S = 120
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 def cli_state_path() -> Path:
@@ -39,11 +45,13 @@ def census_names(state_path: Path | None = None) -> list[str] | None:
     return sorted(state) if state is not None else None
 
 
-def acquire_or_adopt(colab, session: str, shape_args=(), timeout: int = CREATE_TIMEOUT_S,
+def acquire_or_adopt(colab, session: str, shape_args=(), timeout: int | None = None,
                      adopt: bool = True, state_path: Path | None = None) -> dict:
     """Adopt the named session when the CLI's census
     carries it, else create it with `colab new` under the
     given shape args. An unreadable census refuses both:"""
+    if timeout is None:
+        timeout = tunables.value("cli_create_timeout_s")
     names = census_names(state_path)
     if names is None:
         return {"action": "census-unknown", "session": session}
@@ -71,9 +79,11 @@ def extend_session(colab, session: str, state_path: Path | None = None) -> dict:
     return {"action": "extended", "session": session, "carrier": "google-colab-cli"}
 
 
-def stop_session(colab, session: str, timeout: int = STOP_TIMEOUT_S) -> dict:
+def stop_session(colab, session: str, timeout: int | None = None) -> dict:
     """Stop one session through the CLI verb, with the
     funnel's explicit timeout. Never raises."""
+    if timeout is None:
+        timeout = tunables.value("cli_stop_timeout_s")
     try:
         r = colab("stop", "-s", session, timeout=timeout)
     except Exception as exc:  # noqa: BLE001

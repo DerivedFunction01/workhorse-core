@@ -1,6 +1,9 @@
 """The reaping tunables carry env-backed defaults:
 the reap's read bounds and the absence-confirmation
-window read their VENUE_LEASE_* names at use.
+window read their VENUE_LEASE_* names at use through
+the one tunables home. The stub lands on the tunables
+module's own env binding - the single seam every
+consumer's reader passes through.
 """
 
 import sys
@@ -22,7 +25,7 @@ def _env(values):
 def test_reap_read_bounds_default_and_override(monkeypatch):
     assert sessions.reap_read_attempts() == 2
     assert sessions.reap_read_timeout_s() == 45
-    monkeypatch.setattr(sessions, "env_home", _env({
+    monkeypatch.setattr(sessions.tunables, "env", _env({
         "VENUE_LEASE_REAP_READ_ATTEMPTS": "3",
         "VENUE_LEASE_REAP_READ_TIMEOUT_S": "60",
     }))
@@ -32,6 +35,6 @@ def test_reap_read_bounds_default_and_override(monkeypatch):
 
 def test_absent_confirm_default_and_override(monkeypatch):
     assert foundation.absent_confirm_s() == 900
-    monkeypatch.setattr(foundation, "env",
+    monkeypatch.setattr(foundation.tunables, "env",
                         _env({"VENUE_LEASE_ABSENT_CONFIRM_S": "300"}))
     assert foundation.absent_confirm_s() == 300

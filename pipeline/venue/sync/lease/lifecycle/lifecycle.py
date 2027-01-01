@@ -226,7 +226,7 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
         rec["caller"] = caller
     if work_class:
         rec["work_class"] = work_class
-    if effective_hours > renewal.SESSION_CAP_HOURS:
+    if effective_hours > renewal.session_cap_hours():
         # A window longer than one session's life is a window lease
         # from birth (lease-extension plan): the reaper renews the
         # session under this same deadline.
@@ -470,7 +470,7 @@ def adopt_orphan(colab, repo: Path, session: str, deadline=None, hours: float | 
     if record_caller:
         rec["caller"] = record_caller
     acquired_dt = orphans._dt_or_none(acquired_at) or now_dt
-    if (target - acquired_dt).total_seconds() > renewal.SESSION_CAP_HOURS * 3600 or census.get("kit_installed"):
+    if (target - acquired_dt).total_seconds() > renewal.session_cap_hours() * 3600 or census.get("kit_installed"):
         # The window outlives any one runtime, or the kit is
         # already installed in the session: either way the
         # renewal driver owns the successor line.

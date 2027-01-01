@@ -47,7 +47,13 @@ def _to_manifest_relative(entry, base, manifest_dir_rel) -> str:
     return posixpath.relpath(entry, manifest_dir_rel or ".")
 
 
-DEFAULT_TIMEOUT_S = 18000
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 def timeout_s_of(job) -> int:
@@ -56,7 +62,7 @@ def timeout_s_of(job) -> int:
     the manifest declares none. The one read every consumer
     """
     value = job.get("timeout_s")
-    return int(value) if value is not None else DEFAULT_TIMEOUT_S
+    return int(value) if value is not None else tunables.value("manifest_default_timeout_s")
 
 
 def heartbeat_of(job) -> "str | None":

@@ -18,15 +18,21 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 from .foundation import REPO, colab, lease, now
 from .birth import settle_launch_losts
 from .collection_settle import settle_stale_collection_holds
 from .claims import daemon_orphan, settle_daemon_orphan, settle_daemon_orphans
 from .records import TERMINAL_STATES, _pass_records, collector_stale, emit_terminal_event, finalize_local_record, load_run_record, mark_terminal, progress_units, save_record, save_collector_evidence, stamp_collector, stamp_terminal_consumption_evidence
 from .unknown_settle import settle_unknown
-from .reader import POLL_FAILURE_BOUND, launch_reading, read_reader, write_reader
-from .starting_settle import STALE_STARTING_S, _colab_starting_launch_test, _freshest_launcher_stamp
-from .local_settle import STALE_RUNNING_S, _evidence_age_s, _local_starting_launch_test, _local_stale_running_test
+from .reader import launch_reading, poll_failure_bound, read_reader, write_reader
+from .starting_settle import _colab_starting_launch_test, _freshest_launcher_stamp
+from .local_settle import _evidence_age_s, _local_starting_launch_test, _local_stale_running_test
 from .local_timeout import reap_record
 
 
@@ -109,10 +115,6 @@ def _timeout_killed(rec: dict, error: str) -> None:
 
 _ADAPTERS: dict = {}
 
-# The consecutive-failure bound for an evidenced record's
-# unresolved reads: the reader's own poll-failure bound, one
-# home for the number.
-SETTLEMENT_READ_FAILURE_BOUND = POLL_FAILURE_BOUND
 
 
 def _adapter(venue: str):
@@ -186,7 +188,7 @@ def _note_unresolved_read(rec: dict) -> dict | None:
     """
     failures = int(rec.get("settlement_read_failures") or 0) + 1
     rec["settlement_read_failures"] = failures
-    if failures < SETTLEMENT_READ_FAILURE_BOUND:
+    if failures < poll_failure_bound():
         save_record(rec)
         return None
     mark_terminal(
@@ -194,7 +196,7 @@ def _note_unresolved_read(rec: dict) -> dict | None:
         "failed",
         error=(
             f"record past its own timeout bound with its venue read unresolved across "
-            f"{failures} consecutive settlement passes (bound {SETTLEMENT_READ_FAILURE_BOUND}): "
+            f"{failures} consecutive settlement passes (bound {poll_failure_bound()}): "
             f"no read has advanced this run's evidence within its budget and the venue "
             f"read still resolves nothing; relaunch with --resume {rec['run_id']} to continue "
             f"from its remote run-id"
@@ -203,7 +205,7 @@ def _note_unresolved_read(rec: dict) -> dict | None:
     return {
         "run_id": rec["run_id"],
         "job": rec.get("job"),
-        "action": f"marked failed: evidenced record past its own bound whose venue read stayed unresolved across {failures} consecutive settlement passes (bound {SETTLEMENT_READ_FAILURE_BOUND})",
+        "action": f"marked failed: evidenced record past its own bound whose venue read stayed unresolved across {failures} consecutive settlement passes (bound {poll_failure_bound()})",
     }
 
 
@@ -281,7 +283,7 @@ def _local_reconcile(rec: dict) -> dict | None:
             # has gone stale and whose container a
             # second read confirms absent: the run dir
             age = _evidence_age_s(rec)
-            if age is None or age > STALE_RUNNING_S:
+            if age is None or age > tunables.value("local_stale_running_s"):
                 confirm = _local_reading(rec)
                 if confirm.get("reading") == "absent":
                     _orphan(rec)
@@ -389,7 +391,7 @@ def orphan_sweep() -> tuple[list[dict], bool]:
                 evidence_age = (datetime.now(timezone.utc) - datetime.fromisoformat(rec["last_evidence_at"])).total_seconds() if rec.get("last_evidence_at") else None
             except (KeyError, ValueError):
                 started_age, evidence_age = 0, None
-            if started_age > STALE_RUNNING_S and (evidence_age is None or evidence_age > STALE_RUNNING_S):
+            if started_age > tunables.value("local_stale_running_s") and (evidence_age is None or evidence_age > tunables.value("local_stale_running_s")):
                 # Time alone never writes the run off: one
                 # reader pass over the launch session decides
                 # (VENUE DEFECT 2, leg c — a launch that had
@@ -425,7 +427,6 @@ def orphan_sweep() -> tuple[list[dict], bool]:
 # someone polls it, and a consumer that waits on the record
 # file instead wedges silently — the record reads "polling"
 COLLECT_PASS_MAX = 3
-COLLECT_PASS_BUDGET_S = 240
 COLLECTOR_CALLER = "collector-sweep"
 
 
@@ -437,11 +438,13 @@ def _evidence_epoch(rec: dict) -> float:
         return 0.0
 
 
-def collect_stale_detached(budget_s: int = COLLECT_PASS_BUDGET_S, max_records: int = COLLECT_PASS_MAX) -> dict:
+def collect_stale_detached(budget_s: int | None = None, max_records: int = COLLECT_PASS_MAX) -> dict:
     """One bounded collection pass over stale detached records.
     Candidates: non-terminal, collector-stale at the standing
     600 s bound, and detached_launch — stalest first. The
     """
+    if budget_s is None:
+        budget_s = tunables.value("sweep_collect_budget_s")
     from .verbs import poll_run  # lazy: verbs imports this module
 
     summary: dict = {"checked": 0, "attended": [], "finalized": [], "errors": [], "capped": False, "terminaled_never_evidenced": [], "terminaled_daemon_orphaned": [], "terminaled_birth_lost": [], "terminaled_collection_holds": [], "terminal_stamped_consumed": []}

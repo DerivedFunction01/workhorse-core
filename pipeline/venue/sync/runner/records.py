@@ -40,6 +40,12 @@ _env_spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env
 _env_spec.loader.exec_module(env)
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 def is_terminal_face(rec: dict) -> bool:
@@ -84,7 +90,6 @@ def save_record(rec: dict) -> None:
 # A fresh launch's id is minted from a second-resolution
 # timestamp, so two launches of the same job inside one
 # second mint the same id — and with unconditional saves,
-CLAIM_ATTEMPTS = 100
 
 
 def claim_first_save(rec: dict) -> str:
@@ -128,7 +133,6 @@ def settle_from_terminal_face(rec: dict, face: "dict | None") -> bool:
 # records_collector (its seam); records re-exports its
 # names and injects the layer's verbs it calls back.
 from .records_collector import (
-    COLLECTOR_STALE_S,
     collector_stale,
     progress_units,
     save_collector_evidence,
@@ -169,7 +173,6 @@ from .records_history import (  # noqa: E402
     HISTORY_FRAGILE_MIN_EVENTS,
     HISTORY_FRAGILE_MIN_RATE,
     HISTORY_STEADY_MIN_RUNS,
-    HISTORY_WINDOW_DAYS,
     VENUE_FRAGILITY,
     failure_history,
     job_family,

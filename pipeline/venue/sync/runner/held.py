@@ -30,7 +30,7 @@ def saturation_reading(state, *, now_epoch, max_age_s=None):
     """
     if not isinstance(state, dict):
         return None
-    bound = venue_actuate.STATE_FRESH_S if max_age_s is None else max_age_s
+    bound = venue_actuate.state_fresh_s() if max_age_s is None else max_age_s
     if not venue_actuate._fresh(state, now_epoch, bound):
         return None
     if state.get("state") != "saturated":

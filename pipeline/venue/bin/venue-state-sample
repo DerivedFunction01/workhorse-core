@@ -69,6 +69,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _load  # noqa: E402
 
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", Path(__file__).resolve().parent.parent / "tunables.py")
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 _argv = _load.platform_argv()
 
 DECLARATION = {
@@ -93,7 +100,6 @@ DECLARATION = {
 # One sampling exec's bound: the probe is a /proc walk, and
 # a venue that cannot answer inside it is unreachable for
 # this pass, not a hang for the cron.
-SAMPLE_TIMEOUT_S = 45
 
 
 def _load_runner_modules():
@@ -163,7 +169,7 @@ def _take_sample(mods, local_venue, repo, target_id, target, at):
             args,
             capture_output=True,
             text=True,
-            timeout=SAMPLE_TIMEOUT_S,
+            timeout=tunables.value("state_sample_timeout_s"),
         )
     except (OSError, subprocess.TimeoutExpired):
         return None

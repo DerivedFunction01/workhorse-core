@@ -5,14 +5,29 @@ venue-state classification + state surface). A venue's truth
 is its process table, never a run record's face: the sampler
 """
 
+import importlib.util as _tunables_ilu
 import json
+import os
+import sys
 from pathlib import Path
 
 from .envelope import SYSTEM_RESERVE_THREADS
 from .foundation import epoch, staged_write
 
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 SATURATION_RATIO = 0.85
-GRACE_S = 600
+
+
+def grace_s() -> int:
+    # The classifier's grace: registry key classify_grace_s,
+    # env VENUE_RUN_CLASSIFY_GRACE_S.
+    return tunables.value("classify_grace_s")
 
 
 def _saturation_threshold(capacity, saturation_ratio):
@@ -212,7 +227,7 @@ def _classify_mixed(prev_sample, sample, records, *, hz):
                 now_epoch=now_epoch,
                 first_sample=prev_sample is None,
                 hz=job_hz,
-                grace_s=GRACE_S,
+                grace_s=tunables.value("classify_grace_s"),
             )
             face = {
                 "run_id": run_id,
@@ -301,12 +316,14 @@ def classify(
     *,
     hz=100,
     saturation_ratio=SATURATION_RATIO,
-    grace_s=GRACE_S,
+    grace_s=None,
 ):
     """Classify one venue from two consecutive samples.
     prev_sample is the prior SAMPLE dict (None on the first
     pass ever); sample is the current one; records_by_run_id
     """
+    if grace_s is None:
+        grace_s = tunables.value("classify_grace_s")
     eff_hz = sample.get("hz") or hz
     records = records_by_run_id or {}
     if sample.get("signal") == "evidence":

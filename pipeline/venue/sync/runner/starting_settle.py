@@ -14,7 +14,14 @@ from .records import checkpoint_terminal_face, mark_terminal, settle_from_termin
 # The stale-"starting" bound for the sweep: "starting" is a
 # pre-launch state whose worst legitimate hold is one wedged
 # upload call (subprocess bound 3600 s) plus the phases around
-STALE_STARTING_S = 7200
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 def _freshest_launcher_stamp(rec: dict, keys: tuple) -> float | None:
@@ -69,7 +76,7 @@ def _colab_starting_launch_test(rec: dict, terminal_state=None) -> dict | None:
         except OSError:
             freshest = None
     age = datetime.now(timezone.utc).timestamp() - freshest if freshest is not None else 0
-    if age <= STALE_STARTING_S:
+    if age <= tunables.value("starting_stale_s"):
         return None
     phase = rec.get("launch_phase") or "pre-launch"
     mark_terminal(rec, "failed", launch_lost=True, error=f"record still 'starting' {int(age // 60)} min after its freshest launcher stamp, frozen in launch phase '{phase}': the launcher died before the launch landed; relaunch with --resume {rec['run_id']} to retry")

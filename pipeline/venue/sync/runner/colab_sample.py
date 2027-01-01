@@ -11,9 +11,6 @@ import json
 # here so a Colab sampling pass prices a dark session on
 try:
     from .venue_sample import (
-        BACKOFF_CAP_S,
-        BACKOFF_FACTOR,
-        BACKOFF_FLOOR_S,
         backoff_due,
         backoff_stamp,
         next_interval_s,
@@ -27,9 +24,6 @@ except ImportError:  # standalone leaf load
     )
     _vs = _ilu.module_from_spec(_spec)
     _spec.loader.exec_module(_vs)
-    BACKOFF_CAP_S = _vs.BACKOFF_CAP_S
-    BACKOFF_FACTOR = _vs.BACKOFF_FACTOR
-    BACKOFF_FLOOR_S = _vs.BACKOFF_FLOOR_S
     backoff_due = _vs.backoff_due
     backoff_stamp = _vs.backoff_stamp
     next_interval_s = _vs.next_interval_s

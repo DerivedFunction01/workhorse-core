@@ -7,6 +7,15 @@ birth-lost verdict (birth.launch_lost) are pid verdicts:
 
 import time
 
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 # Every package handle below resolves at call time, never
 # at this module's load: the settles' importers load this
 # leaf implicitly under stub packages whose foundation and
@@ -42,7 +51,7 @@ def _heartbeat_leg(rec: dict, now_epoch: float):
     a stamp or the daemon log stands and reads older
     """
     from .foundation import RUNS
-    from .starting_settle import STALE_STARTING_S, _freshest_launcher_stamp
+    from .starting_settle import _freshest_launcher_stamp
 
     freshest = _freshest_launcher_stamp(rec, ("claim_adopted_at", "launch_at"))
     try:
@@ -54,7 +63,7 @@ def _heartbeat_leg(rec: dict, now_epoch: float):
         freshest = log_mtime if freshest is None else max(freshest, log_mtime)
     if freshest is None:
         return None
-    return now_epoch - freshest <= STALE_STARTING_S
+    return now_epoch - freshest <= tunables.value("starting_stale_s")
 
 
 def driver_face(rec: dict, *, now_epoch: float | None = None) -> dict:

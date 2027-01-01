@@ -22,8 +22,14 @@ from pathlib import Path
 
 RECORD_NAME = "kit-enablement.json"
 VM_FLOOR = "vm"
-STOPPING_BOUND_S = 300
-CONFIRM_FRESH_S = 900
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 def _writer():
@@ -79,6 +85,8 @@ def enable(var_dir, name: str, source: str,
     """The owner's base act: this node holds the kit,
     under a new epoch; an earlier disable of the same
     node is lifted by the same word."""
+    if stopping_bound_s is None:
+        stopping_bound_s = tunables.value("kit_stopping_bound_s")
     now = now or datetime.now(timezone.utc)
     record = read_record(var_dir)
     record["holder"] = name
@@ -121,7 +129,7 @@ def _standing(face: dict | None, now: datetime, fresh_s: int,
 
 def chain_seat(var_dir, chain, faces: dict,
                now: datetime | None = None,
-               stopping_bound_s: int = STOPPING_BOUND_S,
+               stopping_bound_s: int | None = None,
                fresh_s: int = 300) -> dict | None:
     """The chain's seat for this pass, after the pay
     monitor's forward chain: enablement sits at the
@@ -186,7 +194,7 @@ def grant_for(record: dict, name: str) -> dict | None:
 
 
 def kit_may_act(grant: dict | None, name: str, now: datetime,
-                confirm_fresh_s: int = CONFIRM_FRESH_S,
+                confirm_fresh_s: int | None = None,
                 stop: str | None = None) -> bool:
     """The fencing check in the kit's act path: act only
     holding a grant under the current epoch, freshly
@@ -195,6 +203,8 @@ def kit_may_act(grant: dict | None, name: str, now: datetime,
     arbiter never re-confirms a fenced holder), and only
     while no lease stop stands - the stop binds above
     enablement on every node."""
+    if confirm_fresh_s is None:
+        confirm_fresh_s = tunables.value("kit_confirm_fresh_s")
     if stop is not None or not grant:
         return False
     if grant.get("holder") != name or grant.get("epoch") is None:

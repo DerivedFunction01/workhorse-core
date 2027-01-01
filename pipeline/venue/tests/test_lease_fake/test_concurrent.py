@@ -107,7 +107,7 @@ def test_reap_covers_concurrent_leases_independently(tmp_path, monkeypatch):
     fake.alive.discard("two")
     out = lease_mod.reap(fake, repo, now_dt=PNOW)
     assert {r["session"]: r["action"] for r in out["records"]} == {"one": "kept", "two": "kept-absent-unconfirmed"}
-    out = lease_mod.reap(fake, repo, now_dt=PNOW + timedelta(seconds=lease_mod.ABSENT_CONFIRM_S + 1))
+    out = lease_mod.reap(fake, repo, now_dt=PNOW + timedelta(seconds=lease_mod.absent_confirm_s() + 1))
     assert {r["session"]: r["action"] for r in out["records"]} == {"one": "kept", "two": "cleared-dead"}
 
 

@@ -83,13 +83,19 @@ def _upload_types():
 _upload = _upload_types()
 
 
-CONFIRMATION_READS = 2
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 ABSENCE_WINDOW_S = None
 
 # The launch warmup discipline, carried verbatim from
 # bin/venue-run's local twin (launch-path plan, Step 3): a
 # launch step that times out retries with bounded backoff
-LAUNCH_ATTEMPTS = 3
 LAUNCH_BACKOFF_S = (10, 30)
 
 _RUN_ID_SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -98,13 +104,11 @@ _RUN_ID_SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 # chunked-download discipline, ported to the SSH channel):
 # a file that fits one chunk rides one base64 pass, exactly
 READ_CHUNK_BYTES = 8 * 1024 * 1024
-READ_ATTEMPTS = 3
 _READ_LARGE = "__VENUE_LARGE__"
 
 # The upload leg's part discipline (sync/transfer.py's
 # PART_ATTEMPTS, ported): a launch's manifest uploads
 # are parts of the job's sealed input set, and a part
-PART_ATTEMPTS = 3
 PARTS_ROOT = "runs-parts"
 
 
@@ -213,7 +217,7 @@ def _launch_step(step) -> tuple[str | None, bool]:
     refusal for an answered failure; timed_out marks a
     """
     last_setup: str | None = None
-    for attempt in range(LAUNCH_ATTEMPTS):
+    for attempt in range(tunables.value("local_launch_attempts")):
         try:
             error = step()
         except subprocess.TimeoutExpired:
@@ -222,7 +226,7 @@ def _launch_step(step) -> tuple[str | None, bool]:
             if error is None or not _setup_failure(error):
                 return error, False
             last_setup = error
-        if attempt + 1 < LAUNCH_ATTEMPTS:
+        if attempt + 1 < tunables.value("local_launch_attempts"):
             time.sleep(LAUNCH_BACKOFF_S[min(attempt, len(LAUNCH_BACKOFF_S) - 1)])
     return last_setup, True
 
@@ -234,9 +238,9 @@ class LocalAdapter:
 
     name = "local"
     capabilities = AdapterCapabilities(
-        collect_is_noop=True, confirmation_reads=CONFIRMATION_READS,
+        collect_is_noop=True, confirmation_reads=tunables.value("local_confirmation_reads"),
         ending_semantics="record-only", resume_form="flag", stop_form="tree-term")
-    confirmation_reads = CONFIRMATION_READS
+    confirmation_reads = tunables.value("local_confirmation_reads")
     absence_window_s = ABSENCE_WINDOW_S
 
     def __init__(self, repo=None, venue=None):
@@ -315,7 +319,7 @@ class LocalAdapter:
             return _ssh(self.venue, self.repo, target, remote, input_bytes=input_bytes, timeout=timeout)
 
         try:
-            error = _upload.put_bytes(ssh, remote_path, data, READ_CHUNK_BYTES, READ_ATTEMPTS)
+            error = _upload.put_bytes(ssh, remote_path, data, READ_CHUNK_BYTES, tunables.value("local_read_attempts"))
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise PutFileError(f"upload to {remote_path} did not answer: {exc}") from exc
         if error is not None:
@@ -399,7 +403,7 @@ class LocalAdapter:
 
     def _read_chunk(self, target: dict, run_id: str, name: str, index: int, want: int):
         """One byte-range chunk of a large read, attempted
-        READ_ATTEMPTS times (transfer.py's PART_ATTEMPTS
+        tunables.value("local_read_attempts") times (transfer.py's tunables.value("local_part_attempts")
         discipline): each pass must answer, decode, and
         """
         remote = (
@@ -407,7 +411,7 @@ class LocalAdapter:
             f"dd if=\"$f\" bs={READ_CHUNK_BYTES} skip={index} count=1 status=none | base64 -w 0; echo"
         )
         error = "no attempt ran"
-        for _ in range(READ_ATTEMPTS):
+        for _ in range(tunables.value("local_read_attempts")):
             try:
                 r = _ssh(self.venue, self.repo, target, remote, timeout=90)
             except (OSError, subprocess.TimeoutExpired) as exc:
@@ -475,7 +479,7 @@ class LocalAdapter:
             # supplies the launch's own coordinates.
             return _upload.part_step(
                 ssh, base, parts_dir, name, data, part_digests[name],
-                READ_CHUNK_BYTES, PART_ATTEMPTS, READ_ATTEMPTS)
+                READ_CHUNK_BYTES, tunables.value("local_part_attempts"), tunables.value("local_read_attempts"))
 
 
         def launch() -> str | None:
@@ -549,7 +553,7 @@ class LocalAdapter:
             except OSError as exc:
                 return {"launched": False, "error": f"venue unreachable: {exc}", "root_pid": rec.get("root_pid"), "launched_marker": False}
             if timed_out:
-                warmup = (f"venue warmup: launch timed out on all {LAUNCH_ATTEMPTS} attempts; "
+                warmup = (f"venue warmup: launch timed out on all {tunables.value("local_launch_attempts")} attempts; "
                           "the transport was still warming and the venue was not reached — "
                           "the dispatch may be retried")
                 if err is not None:

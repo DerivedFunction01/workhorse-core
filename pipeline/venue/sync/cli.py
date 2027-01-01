@@ -24,6 +24,13 @@ env_home = _ilu.module_from_spec(_env_spec)
 sys.modules[_env_spec.name] = env_home
 _env_spec.loader.exec_module(env_home)
 
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
+
 # The paths spine (paths.py at the package root) owns the
 # root derivation; bound by path — the bootstrap form.
 _paths_spec = _ilu.spec_from_file_location(
@@ -155,7 +162,6 @@ def venue_verbs(venue: str = VENUE) -> dict:
 
 AUTH_PROMPT = "Enter the authorization code"
 AUTH_RC = 3
-TOKEN_MIN_REFRESH_LEN = 20
 
 
 def _var_dir() -> Path:
@@ -186,7 +192,7 @@ def _token_valid(data: bytes | None) -> bool:
     if not isinstance(parsed, dict):
         return False
     rt = parsed.get("refresh_token")
-    return isinstance(rt, str) and len(rt) >= TOKEN_MIN_REFRESH_LEN
+    return isinstance(rt, str) and len(rt) >= tunables.value("cli_token_min_refresh_len")
 
 
 def _atomic_write_token(data: bytes) -> None:

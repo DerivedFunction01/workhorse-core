@@ -12,7 +12,14 @@ from .records_shards import TERMINAL_STATES
 
 # A non-terminal record untouched in this bound reads
 # as unattended (collector_stale) — the display bound.
-COLLECTOR_STALE_S = 600
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 save_record = None
 load_run_record = None
@@ -172,7 +179,7 @@ def bucket_heartbeat_stale(rec: dict, backend, at: "float | None" = None) -> boo
 def collector_stale(rec: dict, at: "float | None" = None) -> bool:
     """Derived, never stored: a non-terminal record is
     collector-stale when its freshest collector stamp is
-    older than COLLECTOR_STALE_S (attendance only)."""
+    older than tunables.value("collector_stale_s") (attendance only)."""
     if rec.get("state") in TERMINAL_STATES:
         return False
     stamp = rec.get("collector_at") or rec.get("last_evidence_at") or rec.get("started_at")
@@ -182,5 +189,5 @@ def collector_stale(rec: dict, at: "float | None" = None) -> bool:
         epoch = datetime.fromisoformat(str(stamp)).timestamp()
     except ValueError:
         return False
-    return (time.time() if at is None else at) - epoch > COLLECTOR_STALE_S
+    return (time.time() if at is None else at) - epoch > tunables.value("collector_stale_s")
 

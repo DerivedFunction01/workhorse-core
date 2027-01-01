@@ -17,8 +17,14 @@ from . import mesh_state
 
 _API_BASE = "https://api.tailscale.com/api/v2"
 _DEVICES_PATH = "/tailnet/-/devices"
-FRESH_S = 15 * 60
-_MEMO_TTL_S = 30
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 
 # --- credential -------------------------------------------------------
@@ -119,7 +125,7 @@ def device_list(fetch=None):
     if fetch is not None:
         return fetch()
     now = time.monotonic()
-    if _MEMO["devices"] is not None and now - _MEMO["at"] <= _MEMO_TTL_S:
+    if _MEMO["devices"] is not None and now - _MEMO["at"] <= tunables.value("discovery_memo_ttl_s"):
         return _MEMO["devices"]
     devices = fetch_devices()
     _MEMO.update({"devices": devices, "at": now})
@@ -310,7 +316,7 @@ def resolve(target_id, target, now_dt=None, fetch=None,
     entry = cache_read(target_id, repo=repo, cache_dir=cache_dir)
     if entry is not None and not force:
         age = cache_age_s(entry, now)
-        if age is not None and age <= FRESH_S and (
+        if age is not None and age <= tunables.value("discovery_fresh_s") and (
                 not node_name or entry.get("name") == node_name):
             return _from_entry(entry, now)
     try:

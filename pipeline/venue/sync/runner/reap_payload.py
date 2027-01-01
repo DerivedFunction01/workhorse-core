@@ -13,12 +13,18 @@ REAP_EXIT_CODE = 143
 
 # The TERM grace inside the reap payload before the KILL:
 # the reconciliation charter's ~8 s.
-TERM_GRACE_S = 8
+import os
+import sys
+import importlib.util as _tunables_ilu
+_tunables_spec = _tunables_ilu.spec_from_file_location(
+    "pipeline_venue_tunables", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tunables.py"))
+tunables = _tunables_ilu.module_from_spec(_tunables_spec)
+sys.modules[_tunables_spec.name] = tunables
+_tunables_spec.loader.exec_module(tunables)
 
 # A declared heartbeat's default freshness window when the
 # manifest names no window of its own: the classifier's
-# grace (venue_classify.GRACE_S) — a payload proving life
-HEARTBEAT_DEFAULT_MAX_AGE_S = 600
+# grace (venue_classify.grace_s()) — a payload proving life
 
 
 # --- the reap payload (venue side) ---
@@ -213,7 +219,7 @@ def main():
         print("REAPJ " + json.dumps(verdict))
         return
     termed = signal_all(matched, signal.SIGTERM)
-    deadline = time.time() + TERM_GRACE_S
+    deadline = time.time() + tunables.value("reap_term_grace_s")
     left = matching(read_table(), ROOT_PID, run_dir, root_pgid, exclude)
     while left and time.time() < deadline:
         time.sleep(0.5)
@@ -263,11 +269,11 @@ def build_reap_command(
     run's whole match (tree, process group, run-dir name)
     with TERM, wait the grace, KILL the survivors, verify
     """
-    window = heartbeat_max_age_s if heartbeat_max_age_s else HEARTBEAT_DEFAULT_MAX_AGE_S
+    window = heartbeat_max_age_s if heartbeat_max_age_s else tunables.value("heartbeat_max_age_s")
     script = (
         _REAP_SCRIPT.replace("__RUN_ID__", json.dumps(str(run_id)))
         .replace("__ROOT_PID__", json.dumps(root_pid))
-        .replace("__TERM_GRACE_S__", str(TERM_GRACE_S))
+        .replace("__TERM_GRACE_S__", str(tunables.value("reap_term_grace_s")))
         .replace("__REAP_EXIT__", str(REAP_EXIT_CODE))
         .replace("__REMOTE_OUT__", json.dumps(str(remote_out or "")))
         .replace("__HEARTBEAT_NAME__", json.dumps(str(heartbeat or "")))
