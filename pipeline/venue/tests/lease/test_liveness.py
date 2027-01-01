@@ -423,109 +423,25 @@ def test_venue_unreachable_carried_ok_reading_is_no_disk_finding(tmp_path):
     assert "disk-" not in r.stdout
 
 
-def _fwd_state(**over):
-    """A forwarder state record in the shape
-    local_compute_fwd.py writes: every credential source
-    """
-    failing = {"last_outcome": "proxy-407", "last_at": iso(now() - timedelta(minutes=20)), "attempts": 4, "failures": 4}
-    state = {
-        "target": "10.0.0.9:22",
-        "listen_port": 2222,
-        "started_at": iso(now() - timedelta(hours=1)),
-        "sources": {
-            "last_good": dict(failing),
-            "launch": dict(failing, last_outcome="connect-error"),
-            "pin_file": dict(failing),
-        },
-        "last_outcome": "failed",
-        "last_at": iso(now() - timedelta(minutes=20)),
-        "consecutive_failures": 12,
-        "failing_since": iso(now() - timedelta(minutes=20)),
-        "previous_instance": None,
-    }
-    state.update(over)
-    return state
-
-
-def _fwd_fx(tmp_path, state):
-    """A local record whose target is a forwarder — the lease
-    config names fwd_pin — with the forwarder's
-    """
+def test_local_record_composes_no_pulse_finding(tmp_path):
+    """A local target record carries no keepalive pulse:
+    an ancient, failed pulse stamp on it composes no
+    finding - its health face is its binding presence and
+    the sampler's venue-state findings."""
     fx = Fixture(tmp_path)
-    fx.record(venue="local", host=None, shape="local", last_pulse_result="failed")
+    fx.record(venue="local", host=None, shape="local",
+              last_pulse_result="failed",
+              last_pulse_at=iso(now() - timedelta(days=2)))
     fx.gate_state(contact_ok=True, blocked=False)
-    pin = fx.root / "fwd-pin.env"
-    pin.write_text("HTTPS_PROXY=http://x:x@proxy.invalid\n")
     cfg_dir = fx.root / "config"
     cfg_dir.mkdir(parents=True, exist_ok=True)
     (cfg_dir / "lease.json").write_text(json.dumps({
-        "venue_targets": {"local": {
-            "host": "127.0.0.1", "port": 2222, "user": "agent", "session": SESSION,
-            "fwd_pin": str(pin),
-        }},
+        "venue_targets": {"local": {"host": "127.0.0.1", "port": 2222, "user": "agent", "session": SESSION}},
         "venue_shapes": {"local": [{"id": "local", "label": "Local machine"}]},
     }))
-    if state is not None:
-        Path(str(pin) + ".state.json").write_text(json.dumps(state))
-    return fx
-
-
-def test_forwarder_exhaustion_replaces_pulse_failing(tmp_path):
-    fx = _fwd_fx(tmp_path, _fwd_state())
-    r = fx.run(SESSION)
-    assert r.returncode == 3 and "forwarder-credential-exhaustion" in r.stdout
-    open_now = fx.state()["open"]
-    assert "forwarder-credential-exhaustion" in open_now
-    assert "pulse-failing" not in open_now
-    r2 = fx.run(SESSION)
-    assert r2.returncode == 0 and r2.stdout == "", "a persisting finding must not re-speak"
-
-
-def test_forwarder_connect_error_only_streak_is_not_exhaustion(tmp_path):
-    """Every attempted source failing on connect-error
-    alone — the destination closed, no credential ever
-    """
-    state = _fwd_state()
-    for entry in state["sources"].values():
-        entry["last_outcome"] = "connect-error"
-    fx = _fwd_fx(tmp_path, state)
-    r = fx.run(SESSION)
-    assert r.returncode == 3 and "pulse-failing" in r.stdout
-    assert "forwarder-credential-exhaustion" not in r.stdout
-    assert "forwarder-credential-exhaustion" not in fx.state()["open"]
-
-
-def test_forwarder_recent_established_clears_the_pulse_finding(tmp_path):
-    state = _fwd_state(
-        last_outcome="established",
-        last_at=iso(now() - timedelta(minutes=2)),
-        consecutive_failures=0,
-        failing_since=None,
-    )
-    fx = _fwd_fx(tmp_path, state)
     r = fx.run(SESSION)
     assert r.returncode == 0, r.stdout + r.stderr
     assert fx.state()["open"] == {}
-
-
-def test_forwarder_fresh_streak_is_not_yet_exhaustion(tmp_path):
-    state = _fwd_state(
-        last_at=iso(now() - timedelta(minutes=2)),
-        consecutive_failures=2,
-        failing_since=iso(now() - timedelta(minutes=2)),
-    )
-    fx = _fwd_fx(tmp_path, state)
-    r = fx.run(SESSION)
-    assert r.returncode == 3 and "pulse-failing" in r.stdout
-    assert "forwarder-credential-exhaustion" not in r.stdout
-    assert "forwarder-credential-exhaustion" not in fx.state()["open"]
-
-
-def test_local_pulse_failing_stands_without_a_forwarder_state(tmp_path):
-    fx = _fwd_fx(tmp_path, None)
-    r = fx.run(SESSION)
-    assert r.returncode == 3 and "pulse-failing" in r.stdout
-    assert "forwarder-credential-exhaustion" not in r.stdout
 
 
 def test_host_divergence(tmp_path):

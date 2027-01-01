@@ -46,20 +46,12 @@ never an owner act — and the funnel's served binding
 state (var/binding-state
 .json): a damaged CLI session-binding store serves as
 binding-damaged, so a fleet-wide blindness reads as its
-own finding rather than as every session missing. For a
-local record whose target is a forwarder, the forwarder's
-own state file (<pin>.state.json, written by the forwarder
-beside its pin) is read too: every credential source
-failing over a sustained window, with at least one
-credential actually refused (a proxy-407 among the
-sources' last outcomes), serves as
-forwarder-credential-exhaustion in place of the bare
-pulse-failing it explains — a streak of connect-errors
-alone refused no credential and is the closed
-destination's own face, never this finding — and a recently established
-tunnel in that record is positive evidence the route is
-alive, clearing the pulse finding the tunnel's health
-contradicts.
+own finding rather than as every session missing. The pulse findings bind leased (Colab) records only: a
+local target record carries no keepalive pulse - nothing
+in the local regime stamps one - and its health face is
+its binding presence and the sampler's venue-state
+findings, so a local record's pulse fields compose no
+finding here.
 The venue-state surface is consumed here too (venue-state
 mechanism, step 5): a fresh state file for the record's
 venue (var/venue-state-<venue>.json — the sampler writes
@@ -165,12 +157,6 @@ PULSE_STALE_S = int(os.environ.get("VENUE_LIVENESS_PULSE_STALE_S", "1800"))
 # every consumer of the open set (route-check first) reads
 # a working fleet as down.
 PULSE_LIVE_RESULTS = ("ok", "busy")
-# The forwarder window: on the order of the beacon cadence
-# (the beacon restocks forwarder pins every ten minutes), so
-# a credential-exhaustion reading must outlast one restock
-# cycle before it speaks, and an established tunnel counts
-# as recent route evidence for the same span.
-FWD_EXHAUSTION_S = int(os.environ.get("VENUE_LIVENESS_FWD_EXHAUSTION_S", "600"))
 SESSION_GRACE_S = int(os.environ.get("VENUE_LIVENESS_SESSION_GRACE_S", "900"))
 # The venue-state surface's freshness bound for findings:
 # the sampler writes every 120 s and the reap pass at its
@@ -413,75 +399,6 @@ def venue_state_findings(now, rec) -> dict:
     return findings
 
 
-def forwarder_reading(now, rec):
-    """(exhaustion detail or None, route-alive flag) from the
-    forwarder state file of the record's target — the
-    `<pin>.state.json` the forwarder writes beside its pin
-    (local_compute_fwd.py). Exhaustion: a failing streak is
-    open, every credential source the instance has attempted
-    last failed (proxy-407 or connect-error), at least one
-    of them was refused at a proxy-407, and the streak
-    has run at least FWD_EXHAUSTION_S. Route-alive: the
-    record's last overall outcome is an established tunnel
-    inside the same window — positive evidence from the
-    forwarder's own record, read as a local file, never a
-    dial."""
-    target = local_target_for(rec)
-    pin = target.get("fwd_pin") if isinstance(target, dict) else None
-    if not pin:
-        return None, False
-    state = _load(Path(str(pin) + ".state.json"), {})
-    if not isinstance(state, dict) or not state:
-        return None, False
-    last_at = _dt(state.get("last_at"))
-    alive = (
-        state.get("last_outcome") == "established"
-        and last_at is not None
-        and 0 <= _age_s(now, last_at) <= FWD_EXHAUSTION_S
-    )
-    failing_since = _dt(state.get("failing_since"))
-    sources = state.get("sources") if isinstance(state.get("sources"), dict) else {}
-    attempted = [
-        entry for entry in sources.values()
-        if isinstance(entry, dict) and (entry.get("attempts") or 0) > 0
-    ]
-    all_failing = bool(attempted) and all(
-        entry.get("last_outcome") in ("proxy-407", "connect-error") for entry in attempted
-    )
-    # Exhaustion is a credential verdict, and a credential is
-    # only ever refused at a proxy-407: a streak whose every
-    # failure is a connect-error has had no credential refused
-    # at all — the CONNECT itself died, which is the closed
-    # destination's face (route-check carries it as
-    # destination-closed), and restocking a pin against it
-    # only resets this streak's clock so it re-trips the
-    # window forever. Such a streak is not exhaustion: the
-    # bare pulse-failing stands.
-    any_refused = any(
-        entry.get("last_outcome") == "proxy-407" for entry in attempted
-    )
-    if (
-        not alive
-        and all_failing
-        and any_refused
-        and failing_since is not None
-        and (state.get("consecutive_failures") or 0) > 0
-        and _age_s(now, failing_since) >= FWD_EXHAUSTION_S
-    ):
-        outcomes = ", ".join(
-            f"{name}={entry.get('last_outcome')}"
-            for name, entry in sorted(sources.items())
-            if isinstance(entry, dict) and (entry.get("attempts") or 0) > 0
-        )
-        detail = (
-            f"forwarder credential exhaustion: every credential source failing "
-            f"for {_age_s(now, failing_since)}s (since {state.get('failing_since')}, "
-            f"{state.get('consecutive_failures')} consecutive failures; {outcomes})"
-        )
-        return detail, False
-    return None, alive
-
-
 def find_record(session: str):
     for rec in liveness_entry.load_records(REPO):
         if rec.get("session") == session:
@@ -538,27 +455,16 @@ def compute_findings(now, rec, state) -> dict:
     elif deadline < now:
         findings["deadline-overdue"] = f"deadline passed {_age_s(now, deadline)}s ago with the record still live (reap overdue)"
     acquired = _dt(rec.get("acquired_at"))
-    pulse_at = _dt(rec.get("last_pulse_at"))
-    pulse_result = rec.get("last_pulse_result")
-    if pulse_result is not None and pulse_result not in PULSE_LIVE_RESULTS:
-        findings["pulse-failing"] = f"last pulse result {pulse_result!r} at {rec.get('last_pulse_at')}"
-    elif pulse_at is None:
-        if acquired and _age_s(now, acquired) > SESSION_GRACE_S:
-            findings["pulse-stale"] = "no pulse verdict on the record"
-    elif _age_s(now, pulse_at) > PULSE_STALE_S and acquired and _age_s(now, acquired) > SESSION_GRACE_S:
-        findings["pulse-stale"] = f"no pulse verdict for {_age_s(now, pulse_at)}s (last at {rec.get('last_pulse_at')})"
-    if venue == "local":
-        # The forwarder's own record explains or contradicts
-        # the pulse: exhaustion over the window is the finding
-        # (the pulse failure is its symptom), and a recently
-        # established tunnel is positive route evidence that
-        # clears the pulse finding.
-        exhaustion, route_alive = forwarder_reading(now, rec)
-        if exhaustion is not None:
-            findings.pop("pulse-failing", None)
-            findings["forwarder-credential-exhaustion"] = exhaustion
-        elif route_alive:
-            findings.pop("pulse-failing", None)
+    if venue != "local":
+        pulse_at = _dt(rec.get("last_pulse_at"))
+        pulse_result = rec.get("last_pulse_result")
+        if pulse_result is not None and pulse_result not in PULSE_LIVE_RESULTS:
+            findings["pulse-failing"] = f"last pulse result {pulse_result!r} at {rec.get('last_pulse_at')}"
+        elif pulse_at is None:
+            if acquired and _age_s(now, acquired) > SESSION_GRACE_S:
+                findings["pulse-stale"] = "no pulse verdict on the record"
+        elif _age_s(now, pulse_at) > PULSE_STALE_S and acquired and _age_s(now, acquired) > SESSION_GRACE_S:
+            findings["pulse-stale"] = f"no pulse verdict for {_age_s(now, pulse_at)}s (last at {rec.get('last_pulse_at')})"
     gate = _load(gate_state_path(), {})
     hosts = gate.get("hosts", {}) if isinstance(gate, dict) else {}
     gmeta = hosts.get(rec.get("host") or "")
