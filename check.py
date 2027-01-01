@@ -377,6 +377,11 @@ def main() -> int:
         outcome = runner.run_repo_foreigncensus(REPO_ROOT, packages)
         verdicts["repo-foreigncensus"] = outcome.ok
 
+    if not args.legs or "repocontracttokens" in args.legs.split(","):
+        print("\n##### repo (contract tokens)")
+        outcome = runner.run_repo_contracttokens(REPO_ROOT, packages)
+        verdicts["repo-contracttokens"] = outcome.ok
+
     if not args.legs or "repoimportisolation" in args.legs.split(","):
         print("\n##### repo (import isolation)")
         outcome = runner.run_repo_importisolation(REPO_ROOT, packages)

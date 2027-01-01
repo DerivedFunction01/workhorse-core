@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import argvidioms, fixturebudget, fixturehome, foldercensus, foreigncensus, importisolation, jobregistry, venueparity
+from . import argvidioms, contracttokens, fixturebudget, fixturehome, foldercensus, foreigncensus, importisolation, jobregistry, venueparity
 from . import linecap, perfshapes, registerrequired, staticlegs, writeruniqueness
 from .runner import LegOutcome, Package, census_config, load_families
 
@@ -142,6 +142,22 @@ def run_repo_foreigncensus(repo_root: Path,
         print(line)
     return LegOutcome(
         name="repo foreign census", ok=not failures,
+        code=0 if not failures else 1)
+
+
+def run_repo_contracttokens(repo_root: Path,
+                            packages: list[Package]) -> LegOutcome:
+    """The repo-scoped contract-token leg: the provisioned
+    programme contract tokens over tracked code; fails on a
+    registered token standing in a tracked file, and errors
+    when no token plant is provisioned."""
+    rows, failures, scanned = contracttokens.scan(
+        repo_root, repo_root)
+    for line in contracttokens.render(
+            rows, failures, scanned):
+        print(line)
+    return LegOutcome(
+        name="repo contract tokens", ok=not failures,
         code=0 if not failures else 1)
 
 

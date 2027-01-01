@@ -471,6 +471,11 @@
   },
   {
    "exceptions": [],
+   "leg": "repocontracttokens",
+   "name": "repo contract tokens (a registered programme contract token standing in tracked code is a gate error; the token plant is provisioned like the denylist and a missing plant is an error, never a skip)"
+  },
+  {
+   "exceptions": [],
    "leg": "repovenueparitydiff",
    "name": "repo venue parity diff"
   },

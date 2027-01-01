@@ -169,7 +169,8 @@ def run_root_portability(repo_root: Path,
 from .repolegs import (  # noqa: F401 — re-exported for check.py
     linecap_config, repo_leg_config, run_folder_census,
     run_repo_argvidioms, run_repo_fixturebudget, run_repo_fixturehome,
-    run_repo_foreigncensus, run_repo_importisolation,
+    run_repo_contracttokens, run_repo_foreigncensus,
+    run_repo_importisolation,
     run_repo_jobregistry, run_repo_perfshapes,
     run_repo_linecap, run_repo_registerrequired,
     run_repo_scanners, run_repo_writeruniqueness)
@@ -505,7 +506,7 @@ def run_package(pkg: Package, *, repo_root: Path,
                     "repoperfshapes",
                     "repofixturehome", "repofixturebudget",
                     "repojobregistry", "repoforeigncensus",
-                    "repovenueparitydiff",
+                    "repocontracttokens", "repovenueparitydiff",
                     "repoimportisolation", "reposcanners",
                     "registerrequired"):
             # Repo-scoped: executed once per run by the
