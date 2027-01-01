@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from .beat import LaunchBeat
-from .execute_launch import drive_launch
+from .execute_launch import LauncherExec, drive_launch
 from .execute_poll import poll_and_finalize
 from .foundation import REPO, colab, lease, mirror, now
 from .launch import UPLOAD_CHUNK_THRESHOLD_BYTES, build_launch_stamp, drive_branch_window, ensure_run_dir, rewrite_upload_args, run_upload_dir, stamp_transport_span, upload_one, upload_seed_files
@@ -19,6 +19,12 @@ from .manifest_shape import heartbeat_max_age_of, heartbeat_of, manifest_entry_p
 from .payload_clone import drive_payload_leg, parse_payload_sources, payload_leg_face, transfer_leg_face
 from .records import mark_terminal, save_collector_evidence, save_record, stamp_consumption
 from .warnings import name_warnings
+
+# The bundle seed's apply rides the checked-in
+# parameterized runner (remote/seed_apply.py,
+# venue-refresh Step 12 remainder): the run's
+# coordinates ride --env, never a generated script.
+SEED_APPLY_RUNNER = REPO / "sync" / "runner" / "remote" / "seed_apply.py"
 
 
 def close_launch_failure(rec: dict, error: str, leg: str) -> None:
@@ -245,20 +251,20 @@ def execute(ctx: dict) -> int:
             # own bundle copy and verify the manifest's tree in
             # the seed's own output before any launch. The dest
             _ident = seed_ctx.get("git_identity")
-            _ident_args = (
-                f",'--user-name',{_ident['name']!r},'--user-email',{_ident['email']!r}"
-                if _ident
-                else ""
-            )
-            seed_remote = REPO / "var" / f"seed-{run_id}.py"
-            seed_remote.write_text(
-                "import subprocess\n"
-                f"r = subprocess.run(['python3','{run_upload_dir(run_id)}/apply_bundle_remote.py','{run_upload_dir(run_id)}/{seed_ctx['bundle_path'].name}','{run_upload_dir(run_id)}/{seed_ctx['dest']}','--origin-url','{seed_ctx['clone_url']}'{_ident_args}], capture_output=True, text=True)\n"
-                "print(r.stdout); print(r.stderr[-500:])\n"
-            )
+            seed_env = [
+                "--env", f"VENUE_RUN_DIR={run_upload_dir(run_id)}",
+                "--env", f"VENUE_BUNDLE_NAME={seed_ctx['bundle_path'].name}",
+                "--env", f"VENUE_DEST={seed_ctx['dest']}",
+                "--env", f"VENUE_ORIGIN_URL={seed_ctx['clone_url']}",
+            ]
+            if _ident:
+                seed_env += [
+                    "--env", f"VENUE_USER_NAME={_ident['name']}",
+                    "--env", f"VENUE_USER_EMAIL={_ident['email']}",
+                ]
             _beat()
             try:
-                sr = colab("exec", "-s", session, "--timeout", "1800", "-f", str(seed_remote), timeout=1900)
+                sr = colab("exec", "-s", session, "--timeout", "1800", *seed_env, "-f", str(SEED_APPLY_RUNNER), timeout=1900)
                 seed_out = sr.stdout
             except subprocess.TimeoutExpired:
                 # A seed timeout is a failed seed (the verify
@@ -309,22 +315,14 @@ def execute(ctx: dict) -> int:
         # environment from the record's share when the
         _share = rec.get("share") or {}
         _gate_workers = _share.get("workers") if _share.get("basis") == "state" else None
-        _env_setup = ""
-        _env_arg = ""
-        if _gate_workers:
-            _env_setup = f"import os; _env = dict(os.environ); _env['GATE_WORKERS'] = {str(_gate_workers)!r}; "
-            _env_arg = ", env=_env"
         # The spawn's pid is the job tree's root on the
         # session (nohup execs the stamp wrapper under the
         # same pid, in its own session): the launcher prints
-        launch = (
-            f"import subprocess; {_env_setup}_root = subprocess.Popen(['nohup','python3','-c',{stamp!r}],"
-            f" stdout=open('{remote_out}.log','w'), stderr=subprocess.STDOUT, start_new_session=True{_env_arg}); "
-            f"print('root_pid=' + str(getattr(_root, 'pid', '') or ''))"
-        )
-        launcher = REPO / "var" / f"launch-{run_id}.py"
-        launcher.parent.mkdir(parents=True, exist_ok=True)
-        launcher.write_text(launch + "\nprint('launched')\n")
+        # it as root_pid (drive_launch reads it back). The
+        # launcher is the checked-in parameterized runner
+        # (remote/launcher.py, Step 12 remainder): the
+        # stamp and the sized workers ride --env.
+        launcher = LauncherExec(stamp, str(_gate_workers) if _gate_workers else None)
         rec["launch_at"] = now()
         _beat.witness_save()
         launch_exit, reader = drive_launch(rec, job, session, run_id, remote_out, launcher, _beat, lambda note: _daemon_log_line(rec, note))

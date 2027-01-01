@@ -44,6 +44,12 @@ _env_spec.loader.exec_module(env)
 # plain upload: the single-file ceiling the fs tools enforce.
 UPLOAD_CHUNK_THRESHOLD_BYTES = 50 * 1024 * 1024
 
+# The branch transport drive rides the checked-in
+# parameterized runner (remote/branch_clone.py,
+# venue-refresh Step 12 remainder): the run's
+# coordinates ride --env, never a generated script.
+BRANCH_CLONE_RUNNER = REPO / "sync" / "runner" / "remote" / "branch_clone.py"
+
 # The plain upload's size-scaled timeout and the plain
 # path's two legs (the verify-probe phase, the byte
 # upload) live in upload_plain.py — decomposed along
@@ -247,17 +253,17 @@ def prepare_branch(session: str, transport: dict, clone_url: str, dest: str, run
     err = upload_one(session, REPO / "sync" / "base_clone.sh", "base_clone.sh", run_id, remote_dir=run_upload_dir(run_id), heartbeat=heartbeat)
     if err is not None:
         return f"branch transport: base_clone.sh upload: {err}", {}
-    driver = REPO / "var" / f"branch-{run_id}.py"
-    driver.parent.mkdir(parents=True, exist_ok=True)
-    driver.write_text(
-        "import subprocess\n"
-        f"r = subprocess.run(['bash',{run_upload_dir(run_id) + '/base_clone.sh'!r},{clone_url!r},{'/content/' + run_upload_dir(run_id) + '/' + dest!r},{transport['branch']!r},{transport['sha']!r}], capture_output=True, text=True)\n"
-        "print(r.stdout); print(r.stderr[-500:])\n"
-    )
     if heartbeat is not None:
         heartbeat()
     try:
-        r = colab("exec", "-s", session, "--timeout", "1800", "-f", str(driver), timeout=1900)
+        r = colab(
+            "exec", "-s", session, "--timeout", "1800",
+            "--env", f"VENUE_RUN_DIR={run_upload_dir(run_id)}",
+            "--env", f"VENUE_CLONE_URL={clone_url}",
+            "--env", f"VENUE_DEST={dest}",
+            "--env", f"VENUE_BRANCH={transport['branch']}",
+            "--env", f"VENUE_SHA={transport['sha']}",
+            "-f", str(BRANCH_CLONE_RUNNER), timeout=1900)
         out = r.stdout or ""
     except subprocess.TimeoutExpired:
         out = ""

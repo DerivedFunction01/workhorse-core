@@ -432,19 +432,25 @@ def test_birth_constructs_the_record_with_its_venue(tmp_path, monkeypatch):
 
 
 class FakeColab:
-    """The launch exec's fake: captures the launcher file
-    it is handed, answers the seed apply for a seed file,
+    """The launch exec's fake: captures the launcher
+    exec's --env parameterization it is handed, answers
+    the seed apply for the checked-in seed runner,
     """
 
     def __init__(self):
-        self.launcher_texts = []
+        self.launcher_envs = []
 
     def __call__(self, *argv, timeout=None):
         assert argv[0] == "exec", argv
         path = Path(argv[argv.index("-f") + 1])
-        if path.name.startswith("seed-"):
+        if path.name == "seed_apply.py":
             return subprocess.CompletedProcess(argv, 0, '{"applied": true, "tree": "tree123"}\n', "")
-        self.launcher_texts.append(path.read_text())
+        envs = {}
+        for i, token in enumerate(argv):
+            if token == "--env":
+                key, _, value = argv[i + 1].partition("=")
+                envs[key] = value
+        self.launcher_envs.append(envs)
         return subprocess.CompletedProcess(argv, 0, "root_pid=4321\nlaunched\n", "")
 
 
@@ -538,9 +544,9 @@ def test_launch_stamps_uploads_and_carries_gate_workers(tmp_path, capsys):
     final = saves[-1]
     assert final["uploads"] == ["data.bin"]
     assert final["share"]["workers"] == 3
-    assert len(colab.launcher_texts) == 1
-    assert "_env['GATE_WORKERS'] = '3'" in colab.launcher_texts[0]
-    assert "env=_env" in colab.launcher_texts[0]
+    assert len(colab.launcher_envs) == 1
+    assert colab.launcher_envs[0]["VENUE_STAMP"] == "STAMP"
+    assert colab.launcher_envs[0]["VENUE_GATE_WORKERS"] == "3"
 
 
 def test_no_gate_workers_when_the_surface_did_not_size_the_share(tmp_path, capsys):
@@ -554,8 +560,7 @@ def test_no_gate_workers_when_the_surface_did_not_size_the_share(tmp_path, capsy
     assert execute_mod.execute(ctx) == 0
     capsys.readouterr()
     assert saves[-1]["uploads"] == ["data.bin"]
-    assert "GATE_WORKERS" not in colab.launcher_texts[0]
-    assert "env=_env" not in colab.launcher_texts[0]
+    assert "VENUE_GATE_WORKERS" not in colab.launcher_envs[0]
 
 
 def test_seed_window_uploads_extend_the_stamp(tmp_path, capsys):
