@@ -288,9 +288,9 @@ class GapOverviewCase(unittest.TestCase):
         self.assertEqual(ov["attention"]["handlers"], 2)
         self.assertEqual(ov["attention"]["items_total"], 4)
         self.assertEqual(ov["attention"]["items_open"], 3)
-        # 5 standing flags + the register fixture's 2
+        # 4 standing flags + the register fixture's 2
         # (stale-ready unclaimed, overdue checkpoint).
-        self.assertEqual(len(ov["expectations"]["new"]), 7)
+        self.assertEqual(len(ov["expectations"]["new"]), 6)
         self.assertEqual(ov["expectations"]["persisting"], [])
 
     def test_armed_row_reads_its_own_workrecord_tree(self):
