@@ -274,6 +274,8 @@ def extend(colab, repo: Path, session: str, hours: float, now_dt: datetime | Non
         # listing, so the listing test reads every local lease
         # as absent: a local record's state is its target
         probed = local_venue.probe_for_record(repo, rec, now_dt)
+        if probed is None and not local_venue.entry_available_for_record(repo, rec):
+            return {"action": "extend-unverified-entry", "session": session}
         state = {True: "alive", False: "absent", None: "unknown"}[probed]
     else:
         state = sessions.session_state(colab, session, diag)

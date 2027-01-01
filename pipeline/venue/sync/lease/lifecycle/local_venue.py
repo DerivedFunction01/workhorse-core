@@ -537,6 +537,22 @@ def probe_for_record(repo: Path, rec: dict, now_dt: datetime | None = None) -> b
     return probe(repo, now_dt=now_dt, target_id=tid)
 
 
+def entry_available_for_record(repo: Path, rec: dict) -> bool:
+    """Whether this process can present the entry of the
+    target a lease record belongs to (the record's own
+    target, else its shape's binding). A record whose
+    target does not resolve reads available: its probe's
+    None is a genuine unknown, not an entry absence."""
+    target_id = rec.get("target")
+    if isinstance(target_id, str) and target_id:
+        _tid, target = resolve_target(repo, None, target_id)
+    else:
+        _shape, _tid, target = shape_target(repo, rec.get("shape") or "")
+    if target is None:
+        return True
+    return entry_available(target)
+
+
 def session_name(repo: Path, shape: dict) -> str:
     """The session name for a shape's machine: its target's
     configured session, else the shape's, else the default."""
