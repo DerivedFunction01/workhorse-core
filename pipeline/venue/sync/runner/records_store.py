@@ -76,7 +76,7 @@ SHARE_COLS = {"workers": "share_workers", "basis": "share_basis",
 
 # Stable nested dicts ride one child table, one row per key.
 CHILD_KINDS = (
-    "transport", "measured_shape", "output_stats", "pull_failures",
+    "transport", "measured_shape", "output_stats", "pull_failures", "seal",
     "bind_probe", "results", "placement", "upload_progress",
     "placement_failover", "binding_replaced", "terminal_correction",
 )

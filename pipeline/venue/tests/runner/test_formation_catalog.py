@@ -21,9 +21,9 @@ def test_a_catalogued_shape_passes():
 
 
 def test_a_nickname_refuses_naming_the_real_ids():
-    err = catalog_shape_error({"venue": "local", "shape": "local-hp"}, CFG)
+    err = catalog_shape_error({"venue": "local", "shape": "local-nick"}, CFG)
     assert err is not None
-    assert "local-hp" in err and "local-compact" in err
+    assert "local-nick" in err and "local-compact" in err
 
 
 def test_a_missing_shape_refuses():
@@ -36,6 +36,6 @@ def test_an_uncatalogued_kind_is_not_bound():
 
 
 def test_the_preflight_pass_composes_the_catalog_leg():
-    err = preflight_error({"venue": "local", "shape": "local-hp"},
-                          catalog_error=catalog_shape_error({"venue": "local", "shape": "local-hp"}, CFG))
+    err = preflight_error({"venue": "local", "shape": "local-nick"},
+                          catalog_error=catalog_shape_error({"venue": "local", "shape": "local-nick"}, CFG))
     assert err is not None and "local-compact" in err

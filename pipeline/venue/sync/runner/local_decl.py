@@ -16,6 +16,7 @@ DECL = {
         "wait": {"help": "attach: wait for an existing run to settle"},
         "stop": {"help": "attach: stop an existing run's venue-side execution and settle its record (run id, or a job name's newest run)"},
         "seal": {"help": "seal a job's script files in place"},
+        "repeat-override": {"takes_value": True, "help": "fire a repeat-convicted job under a stated reason (the repeat-failure refusal's own unlock)"},
         "verify-sealed": {"help": "verify a sealed job's blobs against the register"},
         "detach": {"help": "dispatch and return at once (dispatch is detached on the venue either way)"},
         "caller": {"takes_value": True, "help": "caller tag"},

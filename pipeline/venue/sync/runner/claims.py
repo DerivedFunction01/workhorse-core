@@ -191,9 +191,12 @@ def spawn_daemon(job_name: str, args: list, manifest_path, venue=None) -> tuple[
         _cfg = _lease.load_config(REPO)
         if isinstance(_cfg, dict):
             _repeat_block = _cfg.get("repeat_refusal")
+    _candidate = {**job, "extra_args": _extra_args}
+    if seal_entry is not None:
+        _candidate["seal"] = {"hash": _repeatcheck.seal_identity(seal_entry)}
     _verdict, _override, _refusal = _repeatcheck.dispatch_gate(
         job_name,
-        {**job, "extra_args": _extra_args},
+        _candidate,
         runs_dir=RUNS,
         config=_repeat_block if isinstance(_repeat_block, dict) else None,
         target_venue=venue,

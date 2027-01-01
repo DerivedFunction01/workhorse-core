@@ -81,7 +81,24 @@ def _payload_hash(source: dict) -> str:
         value = source.get(key)
         if isinstance(value, str) and value:
             return value
+    seal = source.get("seal")
+    if isinstance(seal, dict):
+        value = seal.get("hash")
+        if isinstance(value, str) and value:
+            return value
     return ""
+
+
+def seal_identity(seal_entry) -> str:
+    """A seal entry's payload identity: the hash of its
+    files' (name, sha256) set - the local form's payload
+    fingerprint leg, so a re-sealed payload is a changed
+    payload in the fingerprint and in change evidence."""
+    files = (seal_entry or {}).get("files") or []
+    pairs = sorted(
+        (str(f.get("name")), str(f.get("sha256")))
+        for f in files if isinstance(f, dict))
+    return hashlib.sha256(json.dumps(pairs).encode()).hexdigest()[:16]
 
 
 def _inputs_hash(source: dict) -> str:
@@ -365,7 +382,8 @@ def refusal_line(job_name: str, verdict: dict) -> str:
         f"{verdict['aggregate_spend_s']:.0f}s. The signature is the code's defect: "
         f"diagnose and cure it, or fire under changed conditions (a changed payload, "
         f"a named inter-fire change, a new session generation, a different venue), "
-        f"or pass --repeat-override with a reason"
+        f"or pass --repeat-override with a reason, or wait out the time "
+        f"fallback (3600s since the last failure)"
     )
 
 

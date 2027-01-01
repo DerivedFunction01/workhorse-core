@@ -528,3 +528,36 @@ def test_cli_verbs_work_the_store(tmp_path, capsys):
     assert rc.main(["expire", "--runs-dir", store]) == 0
     assert json.loads(capsys.readouterr().out) == {"expired": []}
     assert not list(tmp_path.rglob("*.jsonl"))
+
+
+def test_seal_identity_moves_the_fingerprint_and_unlocks(tmp_path):
+    """The local form's unlock: a re-sealed payload is a
+    changed payload - the fingerprint moves with the
+    seal, so a history convicted under the old seal no
+    longer exact-matches the cured fire, while the same
+    seal still convicts.
+    """
+    seal_a = {"files": [{"name": "run.sh", "sha256": "a" * 64}]}
+    seal_b = {"files": [{"name": "run.sh", "sha256": "b" * 64}]}
+    assert rc.seal_identity(seal_a) != rc.seal_identity(seal_b)
+    assert rc.seal_identity(seal_a) == rc.seal_identity(
+        {"files": [{"sha256": "a" * 64, "name": "run.sh"}]})
+
+    def sealed_rec(run_id, start, seal):
+        rec = _rec(run_id, start=start, venue="local", session="machine-a")
+        rec.pop("transport", None)
+        rec["seal"] = {"hash": rc.seal_identity(seal)}
+        return rec
+
+    def sealed_cand(seal):
+        cand = _candidate(venue="local", session="machine-a")
+        cand.pop("transport", None)
+        cand["seal"] = {"hash": rc.seal_identity(seal)}
+        return cand
+
+    three = [sealed_rec("r1", BASE, seal_a),
+             sealed_rec("r2", BASE + timedelta(minutes=10), seal_a),
+             sealed_rec("r3", BASE + timedelta(minutes=20), seal_a)]
+    runs = _store(tmp_path, three)
+    assert _verdict(runs, sealed_cand(seal_a))["verdict"] == "CONVICTED"
+    assert _verdict(runs, sealed_cand(seal_b))["verdict"] == "CLEAR"
