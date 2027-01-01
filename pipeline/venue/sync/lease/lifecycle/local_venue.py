@@ -539,10 +539,8 @@ def probe_for_record(repo: Path, rec: dict, now_dt: datetime | None = None) -> b
 
 def entry_available_for_record(repo: Path, rec: dict) -> bool:
     """Whether this process can present the entry of the
-    target a lease record belongs to (the record's own
-    target, else its shape's binding). A record whose
-    target does not resolve reads available: its probe's
-    None is a genuine unknown, not an entry absence."""
+    target a lease record belongs to. A record whose
+    target does not resolve reads available."""
     target_id = rec.get("target")
     if isinstance(target_id, str) and target_id:
         _tid, target = resolve_target(repo, None, target_id)
