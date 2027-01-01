@@ -42,11 +42,6 @@
    "class": "scripted"
   },
   {
-   "id": "venue-state-sampler",
-   "file": "venue-state-sampler.yaml",
-   "class": "scripted"
-  },
-  {
    "id": "workbench-viewer-doctor",
    "file": "workbench-viewer-doctor.yaml",
    "class": "scripted"
