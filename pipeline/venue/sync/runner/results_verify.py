@@ -193,6 +193,7 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
     # The reader state is evidence, not a guarantee, and
     # this leg reads it guarded throughout: the foreground
     # poll loop assigns a failed poll's None into its state
+    had_reader_state = isinstance(reader_state, dict)
     reader_state = reader_state or {}
     verdict = reader_state.get("results_push")
     if isinstance(verdict, dict):
@@ -242,6 +243,20 @@ def finalize_results_branch(rec, job, session, remote_out, reader_state, usage_b
         # The payload's completion stands (its exit
         # code) but no push verdict does: the push is
         # still in flight, so the hold bounds it.
+        rec["collection_pending"] = declared
+        rec.setdefault("collection_since", now())
+        stamp["push_pending"] = outcome["error"]
+        save_collector_evidence(rec, rec.get("caller"))
+        return 3, {"run_id": rec["run_id"], "state": "collecting", "collection_pending": declared, "pulled": []}
+    if outcome["outcome"] == "push-failed" and not isinstance(verdict, dict) and exit_code is None and had_reader_state and hold:
+        # A live reader pass stands, but it carries no
+        # completion face at all — no checkpoint, no exit
+        # stamp, no push verdict: the poll loop broke on
+        # another face (the heartbeat completion line)
+        # while this pass's reads raced the reap, so the
+        # push may still be in flight. The hold bounds it;
+        # only a finalize with no reader state at all (the
+        # orphan form) closes failed on this face.
         rec["collection_pending"] = declared
         rec.setdefault("collection_since", now())
         stamp["push_pending"] = outcome["error"]

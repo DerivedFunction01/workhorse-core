@@ -288,3 +288,37 @@ def test_declared_output_the_payload_never_wrote_is_missing_not_push_failed(tmp_
     assert result["missing_outputs"] == ["absent.txt"]
     assert rec["missing_outputs"] == ["absent.txt"]
     assert [e["path"] for e in result["pulled"]] == ["counts.json"]
+
+
+def test_live_pass_without_a_completion_face_holds_for_the_push(tmp_path):
+    """A live reader pass carrying no completion face at
+    all (no checkpoint, no exit stamp, no push verdict)
+    while the branch stands missing: the push may still
+    be in flight, so the finalize holds at collecting
+    instead of terminalizing the run results-push-failed.
+    """
+    mods = load_pkg(tmp_path)
+    origin = _bare_origin(tmp_path)
+    rec = _stamped_rec(origin, RUN_ID)
+    state = {"checkpoint": None, "exit_stamp": None, "results_push": None}
+    rc, result = mods["results_verify"].finalize_results_branch(rec, {"outputs": ["counts.json"]}, "sess", "job-out-x", state, "")
+    assert rc == 3
+    assert result["state"] == "collecting"
+    assert rec["state"] == "polling"
+    assert rec["collection_pending"] == ["counts.json"]
+    assert rec["results"]["checkpoint"] == "absent"
+
+
+def test_live_pass_without_a_completion_face_closes_when_the_hold_is_declined(tmp_path):
+    """The same face with the hold declined closes failed,
+    named results-push-failed — the bound, not the race,
+    is what terminalizes.
+    """
+    mods = load_pkg(tmp_path)
+    origin = _bare_origin(tmp_path)
+    rec = _stamped_rec(origin, RUN_ID)
+    state = {"checkpoint": None, "exit_stamp": None, "results_push": None}
+    rc, result = mods["results_verify"].finalize_results_branch(rec, {"outputs": ["counts.json"]}, "sess", "job-out-x", state, "", hold=False)
+    assert rc == 1
+    assert result["state"] == "failed"
+    assert rec["error"].startswith("results-push-failed:")
