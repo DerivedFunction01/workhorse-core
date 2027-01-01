@@ -50,6 +50,8 @@ def load_placement():
     foundation = types.ModuleType("runner_consol_placement_unit.foundation")
     foundation.RUNS = Path("/fixture-runs")
     foundation.now = lambda: "2026-12-13T00:00:00+00:00"
+    foundation.VENUE = "fixture-venue"
+    foundation.epoch = _stamp_epoch
     foundation.staged_write = _staged_write
     sys.modules["runner_consol_placement_unit.foundation"] = foundation
     _env_spec = importlib.util.spec_from_file_location(
@@ -423,6 +425,18 @@ def test_failover_acquire_leaves_a_resume_and_a_fleet_wide_refusal(tmp_path):
 # --- placement_preclaim: the listing read at the parent ---
 
 
+def _stamp_epoch(value):
+    if not value:
+        return None
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(
+            str(value).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
 def load_preclaim(listing_sessions):
     package = types.ModuleType("runner_consol_preclaim_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
@@ -430,6 +444,8 @@ def load_preclaim(listing_sessions):
     foundation = types.ModuleType("runner_consol_preclaim_unit.foundation")
     foundation.RUNS = Path("/fixture-runs")
     foundation.now = lambda: "2026-12-13T00:00:00+00:00"
+    foundation.VENUE = "fixture-venue"
+    foundation.epoch = _stamp_epoch
     foundation.staged_write = _staged_write
     foundation.colab = object()
     lease = types.SimpleNamespace(

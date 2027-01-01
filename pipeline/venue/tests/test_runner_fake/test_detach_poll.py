@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from runner_harness import FAKE, _detach_smoke, _write_run_record, cli_calls, flaky_env, logging_wrapper, run_bin, run_verb, runner_env, runs_dir, set_flaky_ctl, terminal_events  # noqa: F401
+from runner_harness import FAKE, _detach_smoke, _write_run_record, cli_calls, flaky_env, logging_wrapper, read_record, run_bin, run_verb, runner_env, runs_dir, set_flaky_ctl, terminal_events, write_record  # noqa: F401
 
 
 def test_detach_returns_at_once_and_poll_reconciles_to_complete(tmp_path):
@@ -20,7 +20,7 @@ def test_detach_returns_at_once_and_poll_reconciles_to_complete(tmp_path):
     env = runner_env(tmp_path)
     out = _detach_smoke(env)
     assert out["session"], "detach printed no session"
-    rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     assert rec["state"] == "polling", "the record advanced with no poller alive"
     assert rec.get("detached_launch") is True
     rc = 3
@@ -28,7 +28,7 @@ def test_detach_returns_at_once_and_poll_reconciles_to_complete(tmp_path):
     while rc == 3 and time.time() < deadline:
         rc = run_verb(env, "--poll", out["run_id"]).returncode
     assert rc == 0, "the reconciles never drove the run to completion"
-    rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     assert rec["state"] == "complete"
     events = terminal_events(env, out["run_id"])
     assert len(events) == 1 and events[0]["detail"]["state"] == "complete"
@@ -44,7 +44,7 @@ def test_detach_record_carries_root_pid_from_the_launch(tmp_path):
     """
     env = runner_env(tmp_path)
     out = _detach_smoke(env)
-    rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     assert rec["state"] == "polling"
     assert isinstance(rec["root_pid"], int) and rec["root_pid"] > 0
 
@@ -55,17 +55,16 @@ def test_poll_routes_by_the_launch_session_not_the_binding(tmp_path):
     """
     env = runner_env(tmp_path)
     out = _detach_smoke(env)
-    path = runs_dir(env) / f"{out['run_id']}.json"
-    rec = json.loads(path.read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     assert rec["launch_session"] == out["session"], "the launch never stamped its session as the launch record"
     rec["session"] = "reaped-binding-name"
-    path.write_text(json.dumps(rec))
+    write_record(runs_dir(env), rec)
     rc = 3
     deadline = time.time() + 180
     while rc == 3 and time.time() < deadline:
         rc = run_verb(env, "--poll", out["run_id"]).returncode
     assert rc == 0, "the poll never collected the run from its launch session"
-    rec = json.loads(path.read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     assert rec["state"] == "complete"
 
 
@@ -99,9 +98,8 @@ def test_wait_resolves_a_job_name_to_its_newest_run(tmp_path):
         ("waitjob-20261101T000000Z", "failed", "2026-11-01T00:00:00+00:00"),
         ("waitjob-20261102T000000Z", "complete", "2026-11-02T00:00:00+00:00"),
     ):
-        (runs / f"{run_id}.json").write_text(json.dumps(
-            {"run_id": run_id, "job": "waitjob", "venue": "colab",
-             "session": "some-session", "state": state, "started_at": started}))
+        _write_run_record(runs, run_id, "some-session", state=state,
+                          job="waitjob", started=started)
     assert run_verb(env, "--wait", "waitjob").returncode == 0
     assert run_verb(env, "--wait", "no-such-job").returncode == 2
 
@@ -137,7 +135,7 @@ def test_poll_loop_fails_fast_once_the_session_is_confirmed_absent(tmp_path):
     assert r.returncode == 1, r.stdout + r.stderr
     out = json.loads(r.stdout)
     assert out["state"] == "failed"
-    rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     assert rec["state"] == "failed"
     assert "confirmed absent" in rec["error"] and f"--resume {out['run_id']}" in rec["error"]
     assert rec["last_classification"]["verdict"] == "absent"
@@ -154,7 +152,7 @@ def test_poll_classification_unknown_never_fails_the_run(tmp_path):
     out = _detach_smoke(env)
     for _ in range(3):
         assert run_verb(env, "--poll", out["run_id"]).returncode == 3
-    rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     assert rec["state"] == "polling", "an unknown classification failed or orphaned the run"
     assert rec["poll_failures"] == 3
     assert rec["last_classification"]["verdict"] == "unknown"
@@ -164,7 +162,7 @@ def test_poll_classification_unknown_never_fails_the_run(tmp_path):
     while rc == 3 and time.time() < deadline:
         rc = run_verb(env, "--poll", out["run_id"]).returncode
     assert rc == 0
-    rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     assert rec["state"] == "complete"
 
 
@@ -177,7 +175,7 @@ def test_poll_failure_burst_below_the_bound_changes_nothing(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     out = json.loads(r.stdout)
     assert out["state"] == "complete"
-    rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     assert "last_classification" not in rec, "a sub-bound burst was classified"
     assert rec.get("poll_failures") == 0
 
@@ -190,7 +188,7 @@ def test_pull_routes_an_oversize_output_through_the_chunked_transfer(tmp_path):
     env = runner_env(tmp_path)
     env.update(COLAB_BIN=str(wrapper), FAKE_COLAB_REAL=str(FAKE))
     out = _detach_smoke(env)
-    rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     sandbox = Path(env["FAKE_COLAB_STATE"]) / "sessions" / rec["session"] / rec["remote_out"]
     checkpoint = sandbox / "checkpoint.json"
     deadline = time.time() + 120
@@ -212,7 +210,7 @@ def test_pull_routes_an_oversize_output_through_the_chunked_transfer(tmp_path):
     landed = Path(env["TEST_REPO_ROOT"]) / "results" / out["run_id"] / "unit-0.bin"
     assert landed.stat().st_size == len(pattern)
     assert hashlib.sha256(landed.read_bytes()).hexdigest() == hashlib.sha256(pattern).hexdigest()
-    rec = json.loads((runs_dir(env) / f"{out['run_id']}.json").read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     pulled = {p["path"]: p for p in rec["pulled"]}
     assert pulled["unit-0.bin"]["route"] == "chunked"
 
@@ -223,16 +221,15 @@ def test_poll_reconciles_a_foreground_shaped_record(tmp_path):
     """
     env = runner_env(tmp_path)
     out = _detach_smoke(env)
-    path = runs_dir(env) / f"{out['run_id']}.json"
-    rec = json.loads(path.read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     rec.pop("detached_launch", None)  # the foreground shape
-    path.write_text(json.dumps(rec))
+    write_record(runs_dir(env), rec)
     rc = 3
     deadline = time.time() + 180
     while rc == 3 and time.time() < deadline:
         rc = run_verb(env, "--poll", out["run_id"]).returncode
     assert rc == 0
-    rec = json.loads(path.read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     assert rec["state"] == "complete"
     assert rec.get("collector_at"), "the reconciling polls never stamped their touches"
     assert rec.get("last_evidence_at"), "the record carries no evidence stamp"
@@ -244,16 +241,15 @@ def test_wait_reports_collector_staleness_from_the_record(tmp_path):
     """
     env = runner_env(tmp_path)
     out = _detach_smoke(env)
-    path = runs_dir(env) / f"{out['run_id']}.json"
     r = run_verb(env, "--wait", out["run_id"], "--max", "0")
     assert r.returncode == 3, r.stdout + r.stderr
     assert json.loads(r.stdout)["collector_stale"] is False
-    rec = json.loads(path.read_text())
+    rec = read_record(runs_dir(env), out["run_id"])
     old = "2026-11-12T00:00:00+00:00"
     rec["started_at"] = old
     rec["last_evidence_at"] = old
     rec.pop("collector_at", None)
-    path.write_text(json.dumps(rec))
+    write_record(runs_dir(env), rec)
     r = run_verb(env, "--wait", out["run_id"], "--max", "0")
     assert r.returncode == 3, r.stdout + r.stderr
     assert json.loads(r.stdout)["collector_stale"] is True

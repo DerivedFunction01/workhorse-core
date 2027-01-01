@@ -103,6 +103,26 @@ def ops_client_fake(tmp_path_factory):
         token_auth,
     )
     patched = _patch_ops_client(fake)
+    # The serving form rides alongside: a subprocess the
+    # suite spawns cannot be reached by the in-process
+    # swap, so the fake also serves the wire protocol on
+    # a loopback port, and harnesses that drive
+    # subprocesses plant its coordinates (exported under
+    # their own names, never the endpoint names, so the
+    # fail-closed endpoint below still governs every
+    # in-process real-client use).
+    from ops_fake import OpsFakeServer
+
+    server = OpsFakeServer(
+        ops,
+        {"workspace_root": str(basetemp), "capture_cap_bytes": 65536},
+        token_dir,
+        token_auth,
+    ).start()
+    fake_env = ("VENUE_OPS_FAKE_PORT", "VENUE_OPS_FAKE_TOKEN_DIR")
+    saved_fake = {name: os.environ.get(name) for name in fake_env}
+    os.environ["VENUE_OPS_FAKE_PORT"] = str(server.port)
+    os.environ["VENUE_OPS_FAKE_TOKEN_DIR"] = str(token_dir)
 
     saved = {name: os.environ.get(name) for name in _ENDPOINT_ENV}
     os.environ["SCHEDULER_HOST"] = "127.0.0.1"
@@ -111,6 +131,12 @@ def ops_client_fake(tmp_path_factory):
     try:
         yield
     finally:
+        server.stop()
+        for name, value in saved_fake.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
         for name, value in saved.items():
             if value is None:
                 os.environ.pop(name, None)

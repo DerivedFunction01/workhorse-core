@@ -32,6 +32,13 @@ def parse(argv: list[str]) -> tuple[str, dict, list[str]]:
         if a in ("-s", "--timeout", "-f", "--gpu", "--tpu"):
             opts[a] = args[i + 1]
             i += 2
+        elif a == "--env":
+            # The real CLI passes --env values into the
+            # exec'd script's environment (the run-dir
+            # runner is parameterized this way); collect
+            # the pairs for the exec branch below.
+            opts.setdefault("--env", []).append(args[i + 1])
+            i += 2
         elif a == "--":
             pos.extend(args[i + 1:])
             break
@@ -113,7 +120,11 @@ def main() -> int:
         if not local_f.exists():
             shutil.copy2(f, local_f)
         extra = pos[1:] if cmd == "run" else []
-        r = subprocess.run([sys.executable, str(local_f), *extra], cwd=root, capture_output=True, text=True)
+        script_env = dict(os.environ)
+        for pair in opts.get("--env", []):
+            key, _, value = pair.partition("=")
+            script_env[key] = value
+        r = subprocess.run([sys.executable, str(local_f), *extra], cwd=root, capture_output=True, text=True, env=script_env)
         if Path(f).name == "misplaced-probe.py":
             # Production shape: the real CLI's exec stdout
             # opens with its update-check preamble, whose

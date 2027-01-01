@@ -158,7 +158,7 @@ def _plant_job(repo_root: Path):
                 "script": f"adapters/colab/jobs/{JOB}/run.sh", "uploads": [],
                 "shape": "cpu-highram", "timeout": 180,
                 "footprint": {"workers": 1}, "heartbeat": "hb.txt",
-                "results": {"route": "pull"}}
+                "results": {"route": "pull", "reason": "fixture: the parity specimens read their outputs back from the session"}}
     (job_dir / "job.json").write_text(json.dumps(manifest))
     (job_dir / "run.sh").write_text("#!/bin/sh\n")
     (repo_root / "token").write_text("x")
@@ -461,6 +461,7 @@ def load_execute(repo_root: Path, colab) -> tuple:
     sys.modules["runner_b2_exec_unit"] = package
     foundation = types.ModuleType("runner_b2_exec_unit.foundation")
     foundation.REPO = repo_root
+    foundation.JOBS = repo_root / "adapters" / "colab" / "jobs"
     foundation.colab = colab
     foundation.lease = StubLease()
     foundation.mirror = lambda op: None

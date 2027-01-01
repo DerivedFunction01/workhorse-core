@@ -4,6 +4,7 @@ Owns the fixtures import (the CLI environment builder lives in
 """
 
 import hashlib
+import importlib.util
 import io
 import itertools
 import json
@@ -21,7 +22,24 @@ FAKE = REPO / "tests" / "fixtures" / "fake_colab.py"
 
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
 import module_loader  # noqa: E402
-from env_fixtures import runner_env  # noqa: E402, F401
+from env_fixtures import runner_env as _base_runner_env  # noqa: E402
+
+
+def runner_env(tmp_path, **extra):
+    env = _base_runner_env(tmp_path, **extra)
+    # The suite's ops fake serves the wire protocol on a
+    # loopback port for subprocesses no in-process patch
+    # can reach (the conftest exports its coordinates):
+    # plant them under the endpoint names the spawned
+    # venue-run's ops client resolves, replacing the
+    # fail-closed session values this env inherits.
+    port = os.environ.get("VENUE_OPS_FAKE_PORT")
+    token_dir = os.environ.get("VENUE_OPS_FAKE_TOKEN_DIR")
+    if port and token_dir:
+        env["SCHEDULER_HOST"] = "127.0.0.1"
+        env["SCHEDULER_PORT"] = port
+        env["SCHED_OPS_TOKEN_DIR"] = token_dir
+    return env
 
 
 def control_sha(seed: str, unit: int) -> str:
@@ -83,12 +101,93 @@ def _fire_smoke(env):
     return json.loads(r.stdout)
 
 
-def _write_run_record(runs, run_id, session, state="running"):
-    p = runs / f"{run_id}.json"
+_STORE_CLASS = None
+
+
+def _store_class():
+    """The runner's record-store class, loaded as a
+    package leaf: records_store imports its siblings
+    (records_face, foundation, outcome), so it loads
+    inside a unit package over sync/runner with the
+    foundation and outcome the suite's other units
+    stub, never as a bare file."""
+    global _STORE_CLASS
+    if _STORE_CLASS is not None:
+        return _STORE_CLASS
+    package = types.ModuleType("runner_fake_records_unit")
+    package.__path__ = [str(REPO / "sync" / "runner")]
+    sys.modules["runner_fake_records_unit"] = package
+    foundation = types.ModuleType("runner_fake_records_unit.foundation")
+    foundation.REPO = REPO
+    foundation.RUNS = REPO / "results" / "runs"
+    foundation.RUNS_DB = REPO / "results" / "runs.db"
+    foundation.VENUE = "colab"
+    foundation.now = lambda: "2026-12-13T00:00:00+00:00"
+    foundation.epoch = _stamp_epoch
+    foundation.staged_write = \
+        lambda path, data: Path(path).write_bytes(data)
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py"))
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
+    sys.modules["runner_fake_records_unit.foundation"] = foundation
+    outcome = types.ModuleType("runner_fake_records_unit.outcome")
+    outcome.classify_outcome = lambda rec: None
+    outcome.TERMINAL_STATES = ("complete", "failed", "orphaned")
+    sys.modules["runner_fake_records_unit.outcome"] = outcome
+    module_loader.load_module(
+        "runner_fake_records_unit.records_face",
+        REPO / "sync" / "runner" / "records_face.py", register=True)
+    module = module_loader.load_module(
+        "runner_fake_records_unit.records_store",
+        REPO / "sync" / "runner" / "records_store.py", register=True)
+    _STORE_CLASS = module.Store
+    return _STORE_CLASS
+
+
+def _stamp_epoch(value):
+    if not value:
+        return None
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(
+            str(value).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def _store(runs):
+    """The record store standing beside a runs dir: the
+    runner's records live in the store, the file tree
+    beside it is the retired form."""
+    return _store_class()(Path(runs).parent / "runs.db")
+
+
+def read_record(runs, run_id):
+    """A record as the runner reads it: from the store."""
+    return _store(runs).read(run_id)
+
+
+def write_record(runs, rec):
+    """Seed or restamp a record in both forms the suite's
+    readers use: the store (the runner's own reads) and
+    the file beside it (the suite's file-face readers)."""
+    _store(runs).append_with_outbox(rec)
+    path = Path(runs) / f"{rec['run_id']}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rec))
+    return path
+
+
+def _write_run_record(runs, run_id, session, state="running",
+                      job="smoke", started="2000-01-01T00:00:00+00:00"):
     # The venue stamp every real record carries (records
     # ._prepare stamps it at birth): the unified entry's
-    p.write_text(json.dumps({"run_id": run_id, "job": "smoke", "venue": "colab", "session": session, "state": state, "started_at": "2000-01-01T00:00:00+00:00"}))
-    return p
+    rec = {"run_id": run_id, "job": job, "venue": "colab",
+           "session": session, "state": state, "started_at": started}
+    return write_record(runs, rec)
 
 
 def flaky_wrapper(tmp_path):

@@ -100,8 +100,6 @@ def _db_store(tmp_path, monkeypatch):
     monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
     foundation = sys.modules["runner_rc_unit.foundation"]
     monkeypatch.setattr(foundation, "RUNS_DB", tmp_path / "runs.db")
-    records = sys.modules["runner_rc_unit.records"]
-    monkeypatch.setattr(records, "RUNS", tmp_path / "runs")
 
 
 def _store_handle(tmp_path):
