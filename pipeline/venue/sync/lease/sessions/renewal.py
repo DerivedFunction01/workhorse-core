@@ -3,6 +3,7 @@ import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from ..core import foundation, catalog, records, spend
+from ..lifecycle import lease_stop
 from ..access import gate as _mod_gate, grants
 from . import sessions, keepalive, cli_lifecycle, provisioning, identity
 
@@ -240,6 +241,8 @@ def _attempt_renewal(colab, repo: Path, cfg: dict, rec: dict, state: str, now_dt
     adoption) is preferred when the kit is installed; driver 2 is the
     fallback — immediately when the session is gone or no kit is
     """
+    if lease_stop.current(repo) is not None:
+        return None
     try:
         result = None
         if state == "alive" and rec.get("kit") == "installed":

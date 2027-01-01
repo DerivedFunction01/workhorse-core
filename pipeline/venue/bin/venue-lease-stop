@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""The lease stop entry point: halt, kill, resume, show -
+over the recorded stop every minting path reads (see
+sync/lease/lifecycle/lease_stop.py). `kill` also executes
+the release in this act; the reaper's passes re-run it
+while the stop stands. Prints one JSON line; exit 0.
+"""
+
+import importlib.util
+import json
+import sys
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _load
+
+REPO = _load.REPO
+
+spec = importlib.util.spec_from_loader("venue_run", SourceFileLoader("venue_run", str(REPO / "bin" / "venue-run")))
+cr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cr)
+
+spec_l = importlib.util.spec_from_file_location(
+    "lease", REPO / "sync" / "lease" / "__init__.py",
+    submodule_search_locations=[str(REPO / "sync" / "lease")])
+lease = importlib.util.module_from_spec(spec_l)
+sys.modules["lease"] = lease
+spec_l.loader.exec_module(lease)
+
+from lease.lifecycle import lease_stop  # noqa: E402
+
+argv_mod = _load.platform_argv()
+
+DECL = {
+    "name": "venue-lease-stop",
+    "summary": "The lease stop: halt (no extensions, no successors), kill (release standing Colab leases), resume, show.",
+    "positionals": [{"name": "verb"}],
+}
+
+
+def main(argv=None) -> int:
+    try:
+        parsed = argv_mod.parse(DECL, sys.argv[1:] if argv is None else argv)
+    except argv_mod.UsageError as exc:
+        print(str(exc), file=sys.stderr)
+        print(argv_mod.help_text(DECL), file=sys.stderr)
+        return 2
+    if "help" in parsed:
+        print(parsed["help"])
+        return 0
+    verb = parsed["positionals"].get("verb")
+    if verb == "show":
+        print(json.dumps({"stop": lease_stop.current(REPO)}, sort_keys=True))
+        return 0
+    if verb == "resume":
+        print(json.dumps({"resumed": lease_stop.clear_stop(REPO)}, sort_keys=True))
+        return 0
+    if verb in lease_stop.LEVELS:
+        stop = lease_stop.set_stop(REPO, verb, source="venue-lease-stop")
+        out = {"stop": stop}
+        if verb == "kill":
+            out["released"] = lease_stop.execute_kill(cr.colab, REPO)
+        print(json.dumps(out, sort_keys=True))
+        return 0
+    print("usage: venue-lease-stop halt|kill|resume|show", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -32,16 +32,21 @@ def _age_s(now: datetime, stamp) -> float | None:
 
 
 def elect(candidates, heartbeats: dict, now: datetime,
-          fresh_s: int = HEARTBEAT_FRESH_S) -> dict:
+          fresh_s: int = HEARTBEAT_FRESH_S, stop: str | None = None) -> dict:
     """The duty holder for this moment: the first candidate
     in priority order whose heartbeat age is within the
     freshness bound, else the VM. The per-candidate ages
-    ride the result, so a reader sees the whole board."""
+    ride the result, so a reader sees the whole board.
+    Under a standing lease stop the duty never sits on a
+    node: the VM holds it, and its mint sites are gated
+    by the same stop - a stop binds every minter, and it
+    survives any node's death because it is read from the
+    record, not carried by a node."""
     ages = {}
     holder = VM_HOLDER
     for name in candidates:
         age = _age_s(now, (heartbeats or {}).get(name))
         ages[name] = age
-        if holder == VM_HOLDER and age is not None and age <= fresh_s:
+        if stop is None and holder == VM_HOLDER and age is not None and age <= fresh_s:
             holder = name
-    return {"holder": holder, "ages_s": ages, "fresh_s": fresh_s}
+    return {"holder": holder, "ages_s": ages, "fresh_s": fresh_s, "stop": stop}

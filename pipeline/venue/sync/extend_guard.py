@@ -191,6 +191,10 @@ def run_guard(lease_mod, colab, repo: Path, now_dt: datetime | None = None, poli
             verdicts[session] = {"action": action, "at": now_dt.isoformat()}
             lines.append({"session": session, "action": action, "decision": True})
             return
+        if action == "refused-stop":
+            verdicts[session] = {"action": action, "at": now_dt.isoformat()}
+            lines.append({"session": session, "action": action, "decision": True})
+            return
         if action == "extended":
             episodes.pop(session, None)
             verdicts[session] = {"action": "extended", "at": now_dt.isoformat(), "idle": not _is_active(lease_mod, repo, rec, inflight, now_dt, idle_after_s), "last_used_at": rec.get("last_used_at")}

@@ -79,3 +79,33 @@ elects the next candidate (or the VM), and the duty
 resumes from the record - the gap is bounded by the
 freshness bound plus one read, minutes against lease
 deadlines measured in hours.
+
+## The stop
+
+Two recorded levels, one record (var/lease-stop.json,
+sync/lease/lifecycle/lease_stop.py): halt - no extensions
+and no successor generations, standing sessions living
+out their caps - and kill - standing Colab leases
+released through the endings machinery. The record is
+written by whichever surface the owner reaches; the
+actuation surface is bin/venue-lease-stop, and a chat
+word is the always-available writer of it. Every minting
+path reads the record before it mints - the acquire
+creation branch, the renewal attempt, the extension path
+- so a stop issued through any one surface binds every
+minter, and it survives any node's death because it is
+read from the shared store, not carried by a node. Under
+a standing stop the duty election never seats a node:
+the VM holds the duty, its own mint sites gated by the
+same record. The kill side carries the owner's
+asymmetry: killing broadcasts freely - the kill act
+itself and every reaper pass while the stop stands -
+duplicates harmless because release is idempotent, while
+minting stays singleton under the election and
+stop-gated, because a double mint is the harm. Resume is
+the owner's word recorded the same way (the record is
+removed), and the standing state reads back on the same
+surfaces (venue-lease-stop show). A stop issued in an
+away window takes full effect with no further presence:
+the record is the whole act, and every pass that reads
+it is already running.

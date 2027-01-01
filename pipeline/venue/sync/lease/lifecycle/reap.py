@@ -11,7 +11,7 @@ from ..core import foundation, records, spend
 from ..access import access, grants
 from ..sessions import sessions, keepalive, renewal, identity
 from ..state import listeners, orphans
-from . import lifecycle, local_venue
+from . import endings, lease_stop, lifecycle, local_venue
 import importlib.util
 _env_spec = importlib.util.spec_from_file_location(
     "pipeline_venue_env", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "env.py"))
@@ -100,6 +100,14 @@ def _reap_lifecycle(colab, repo: Path, cfg: dict, rec: dict, grant: dict | None,
     the pre-two-tier reap logic (hard deadline, idle shutdown,
     death-clearing, renewal) plus grant-expiry enforcement for
     """
+    stop = lease_stop.current(repo)
+    if stop is not None and stop["level"] == "kill" and (rec.get("venue") or foundation.VENUE) != "local":
+        # The kill broadcast leg: every cycle re-runs the
+        # release while the stop stands, so a lease minted
+        # in a race with the stop is released on the next
+        # pass; release is idempotent, duplicates harmless.
+        out = endings.release(colab, repo, reason="kill-stop", session=rec["session"], now_dt=now_dt)
+        return out, out.get("action") != "released"
     if state == "unknown":
         return {"action": "kept-unknown", "session": rec["session"], "read_error": diag.get("read_error"), "attempts": diag.get("attempts")}, False
     if state == "absent":

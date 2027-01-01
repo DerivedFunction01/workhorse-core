@@ -46,3 +46,10 @@ def test_mid_duty_death_moves_at_the_next_read():
 
 def test_no_candidates_the_vm_holds():
     assert duty_election.elect([], {}, NOW)["holder"] == "vm"
+
+
+def test_a_standing_stop_keeps_the_duty_on_the_vm():
+    out = duty_election.elect(CANDS, {"machine-a": _hb(1), "machine-b": _hb(1)}, NOW, stop="halt")
+    assert out["holder"] == "vm" and out["stop"] == "halt"
+    out = duty_election.elect(CANDS, {"machine-a": _hb(1)}, NOW, stop="kill")
+    assert out["holder"] == "vm"

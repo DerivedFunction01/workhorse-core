@@ -5,7 +5,7 @@ from ..core import foundation, catalog, callers, records, spend
 from ..access import gate, access, grants
 from ..sessions import sessions, keepalive, renewal, health, provisioning, identity, load, cli_lifecycle
 from ..state import orphans
-from . import local_venue
+from . import lease_stop, local_venue
 from .bindprobe import bind_probe, pin_refusal
 from .endings import _job_record, finish_job, release, touch_job, ungrant
 
@@ -186,6 +186,9 @@ def acquire(colab, repo: Path, shape_id: str, now_dt: datetime | None = None, ho
         if probe_failures:
             refusal["bind_probe_failures"] = probe_failures
         return refusal
+    refusal = lease_stop.mint_refusal(repo)
+    if refusal is not None:
+        return refusal
     session = sessions.generate_session_name(repo, colab)
     created = cli_lifecycle.acquire_or_adopt(
         colab, session, catalog._session_shape_args(shape), timeout=600, adopt=False)
@@ -266,6 +269,9 @@ def extend(colab, repo: Path, session: str, hours: float, now_dt: datetime | Non
     rec = records.load_record(repo, session)
     if rec is None:
         return {"action": "extend-no-lease"}
+    refusal = lease_stop.mint_refusal(repo)
+    if refusal is not None:
+        return {**refusal, "session": session}
     if rec.get("standing") and grants.grant_active(grants.load_grant(repo), now_dt):
         return {"action": "extend-standing-managed"}
     diag: dict = {}
