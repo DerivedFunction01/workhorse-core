@@ -123,3 +123,16 @@ def test_mirror_fresh_runs_on_the_config_declaration(tmp_path, monkeypatch):
     node_state.mirror_fresh(tmp_path, "other-family-00")
     store = SampleStore(root=tmp_path)
     assert len(store.history("other-family-00")) == 1
+
+
+def test_mirror_carries_the_heartbeat_face(tmp_path, monkeypatch):
+    def fetch(var_dir, target, remote_path, run):
+        if remote_path.endswith("duty-heartbeat.json"):
+            return json.dumps({"at": "2027-01-01T18:00:00+00:00"})
+        return None
+
+    monkeypatch.setattr(node_state, "_fetch_text", fetch)
+    monkeypatch.setattr(foundation, "load_config", lambda repo: CFG)
+    node_state.refresh_from_node(tmp_path, "other-family-00")
+    mirrored = json.loads((tmp_path / "duty-heartbeat-other-family-00.json").read_text())
+    assert mirrored["at"] == "2027-01-01T18:00:00+00:00"

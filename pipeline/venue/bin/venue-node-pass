@@ -62,7 +62,13 @@ def cycle(var_dir: Path, state: dict, now_epoch: float) -> dict:
         exits[name] = proc.returncode
         state[name] = now_epoch
     writer.staged_write(str(var_dir / STATE_NAME), json.dumps(state, indent=1).encode())
-    return {"at": datetime.fromtimestamp(now_epoch, timezone.utc).isoformat(), "exits": exits}
+    # The duty-election heartbeat: this node's candidacy
+    # face for the fleet-singleton duties, stamped every
+    # cycle and mirrored with the liveness face.
+    stamp = datetime.fromtimestamp(now_epoch, timezone.utc).isoformat()
+    writer.staged_write(str(var_dir / "duty-heartbeat.json"),
+                        json.dumps({"at": stamp}).encode())
+    return {"at": stamp, "exits": exits}
 
 
 def main() -> int:

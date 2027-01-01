@@ -60,15 +60,15 @@ def _writer():
     return foundation.staged_write
 
 
-def _mirror_liveness(var_dir: Path, name: str, target: dict, run) -> bool:
-    text = _fetch_text(var_dir, target, f"{target['node_var']}/liveness-{name}.json", run)
+def _mirror_face(var_dir: Path, name: str, target: dict, run, remote_name: str, local_name: str) -> bool:
+    text = _fetch_text(var_dir, target, f"{target['node_var']}/{remote_name}", run)
     if not text:
         return False
     try:
         json.loads(text)
     except ValueError:
         return False
-    dest = Path(var_dir) / f"liveness-{name}.json"
+    dest = Path(var_dir) / local_name
     current = dest.read_bytes() if dest.exists() else None
     if current == text.encode():
         return False
@@ -90,7 +90,10 @@ def refresh_from_node(var_dir, name: str, *, run=None) -> str | None:
     target = targets.get(name)
     if not isinstance(target, dict) or not target.get("node_var"):
         return None
-    _mirror_liveness(Path(var_dir), name, target, run)
+    _mirror_face(Path(var_dir), name, target, run,
+                 f"liveness-{name}.json", f"liveness-{name}.json")
+    _mirror_face(Path(var_dir), name, target, run,
+                 "duty-heartbeat.json", f"duty-heartbeat-{name}.json")
     samples = _node_samples(Path(var_dir), name, target, run)
     if not samples:
         return None

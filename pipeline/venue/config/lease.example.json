@@ -128,5 +128,12 @@
     "spend_multiple": 3.0,
     "half_open_fallback_s": 3600,
     "override_ttl_s": 3600
+  },
+  "duty_election": {
+    "candidates": [
+      "machine-a",
+      "machine-b"
+    ],
+    "heartbeat_fresh_s": 300
   }
 }
