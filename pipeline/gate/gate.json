@@ -226,7 +226,7 @@
      "path": "pipeline/scheduling/tests/test_worktree_trim_verify.py"
     },
     {
-     "kind": "test fixture — seeds a prior-pass ledger only inside the suite's temporary directory",
+     "kind": "test fixture \u2014 seeds a prior-pass ledger only inside the suite's temporary directory",
      "path": "pipeline/scheduling/tests/test_worktree_trim_singleton.py"
     }
    ],
@@ -521,12 +521,12 @@
      "root": "dispatch"
     },
     {
-     "kind": "ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
-     "path": "pipeline/scheduling/bin/gap-actuate",
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "path": "pipeline/scheduling/ops/gap_actuate/core.py",
      "root": "dispatch"
     },
     {
-     "kind": "ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
      "path": "pipeline/scheduling/bin/venue-cli-guard",
      "root": "dispatch"
     },
@@ -611,17 +611,17 @@
      "root": "dispatch"
     },
     {
-     "kind": "ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
      "path": "pipeline/scheduling/tests/test_gap_actuate.py",
      "root": "dispatch"
     },
     {
-     "kind": "ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
      "path": "pipeline/scheduling/tests/test_gap_actuate_candidacy.py",
      "root": "dispatch"
     },
     {
-     "kind": "ledger/outbox composition — scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
+     "kind": "ledger/outbox composition \u2014 scheduling consumes the dispatch ledger and outbox by design; dispatch is their one home (tests mirror the seam)",
      "path": "pipeline/scheduling/tests/test_venue_cli_guard.py",
      "root": "dispatch"
     },
@@ -806,7 +806,7 @@
      "path": "pipeline/venue/adapters/colab/jobs/**"
     },
     {
-     "kind": "tooling-layer probes: standalone tools whose subject is the environment they drive — the ops double's env is the smoke's own fixture, composed by the tool itself",
+     "kind": "tooling-layer probes: standalone tools whose subject is the environment they drive \u2014 the ops double's env is the smoke's own fixture, composed by the tool itself",
      "path": "pipeline/venue/probes/**"
     }
    ],
