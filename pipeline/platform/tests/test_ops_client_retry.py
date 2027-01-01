@@ -140,7 +140,7 @@ class PostClassificationTest(unittest.TestCase):
             return _FakeResponse(body)
 
         with mock.patch.object(urllib.request, "urlopen", fake_urlopen):
-            return ops_client.post({"caller": CALLER, "op": "exec"}, 5, env={})
+            return ops_client.post({"caller": CALLER, "op": "exec"}, 5, env={"SCHEDULER_PORT": "18765"})
 
     def test_empty_body_classifies_as_lost(self):
         self.assertEqual(self.post_with_body(b""), ops_client.UNKNOWN)

@@ -7,7 +7,10 @@ import os
 import re
 import subprocess
 import sys
-from . import env as env_home
+try:
+    from . import env as env_home
+except ImportError:  # standalone script use
+    import env as env_home
 
 try:
     from . import denylist_match

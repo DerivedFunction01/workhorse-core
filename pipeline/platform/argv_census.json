@@ -382,21 +382,6 @@
    "migrated": true
   },
   {
-   "path": "pipeline/venue/adapters/local/setup.sh",
-   "family": "venue",
-   "migrated": true
-  },
-  {
-   "path": "pipeline/venue/adapters/local/template/disk-guard.sh",
-   "family": "venue",
-   "migrated": true
-  },
-  {
-   "path": "pipeline/venue/adapters/local/template/entrypoint.sh",
-   "family": "venue",
-   "migrated": true
-  },
-  {
    "path": "pipeline/venue/bin/colab-bridge",
    "family": "venue-bin",
    "migrated": true

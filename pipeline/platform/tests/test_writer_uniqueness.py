@@ -72,6 +72,12 @@ TRANSPORTS = (
     ("pipeline/platform/ops_client.py",
      "the /ops client: WriterError only; writes are "
      "performed by the server-side writer over HTTP"),
+    ("pipeline/scheduling/ops/gap_actuate/core.py",
+     "a helper loader: loads sibling modules by path for the "
+     "gap-actuate bin; writes ride the ops paths seam"),
+    ("pipeline/scheduling/ops/gap_overview/core.py",
+     "a helper loader: loads sibling modules by path for the "
+     "gap-overview bin; writes ride the ops paths seam"),
 )
 
 # Every spine whose writer constant the census resolves: the seams' own spines plus the foundation spines the chained ones re-export (scheduling's and workrecord's package spines).
