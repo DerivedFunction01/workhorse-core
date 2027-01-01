@@ -35,6 +35,57 @@ HOMES = ("bucket", "origin", "programme-store")
 RETENTION_DAYS = 7
 SIZE_BOUND_BYTES = 25 * 1024 * 1024 * 1024
 
+# The rotation (owner-adopted design): two buckets
+# alternate as the active bucket on a weekly period; at a
+# rotation the retired bucket stays readable for the
+# overlap window, then stands wiped, so no in-flight run
+# loses its rendezvous at a rotation boundary. The
+# generations are "a" and "b"; the period index counts
+# from the Unix epoch, so every process derives the same
+# active generation from the clock alone, no state file.
+ROTATION_PERIOD_S = 7 * 86400
+ROTATION_OVERLAP_S = 24 * 3600
+ROTATION_GENERATIONS = ("a", "b")
+
+
+def rotation_period_index(now_epoch) -> int:
+    """The rotation period a stamp falls in."""
+    return int(now_epoch // ROTATION_PERIOD_S)
+
+
+def active_generation(now_epoch) -> str:
+    """The generation writes go to at a stamp."""
+    return ROTATION_GENERATIONS[rotation_period_index(now_epoch) % 2]
+
+
+def readable_generations(now_epoch) -> tuple:
+    """The generations reads may resolve at a stamp: the
+    active one, plus the retired one while the overlap
+    window after the latest rotation still stands."""
+    active = active_generation(now_epoch)
+    into_period = now_epoch - rotation_period_index(now_epoch) * ROTATION_PERIOD_S
+    if into_period < ROTATION_OVERLAP_S:
+        retired = ROTATION_GENERATIONS[(rotation_period_index(now_epoch) - 1) % 2]
+        return (active, retired)
+    return (active,)
+
+
+def wipe_due_generation(now_epoch):
+    """The generation standing wiped at a stamp, or None
+    while its overlap window still stands: the retired
+    generation once the window has passed."""
+    readable = readable_generations(now_epoch)
+    for generation in ROTATION_GENERATIONS:
+        if generation not in readable:
+            return generation
+    return None
+
+
+def rotated_bucket_id(base, generation) -> str:
+    """One generation's bucket id from the base id."""
+    return f"{base}-{generation}"
+
+
 # The rate bound, read from the provider documentation
 # at build time and recorded here as adapter config (the
 # figures' home is docs/bucket-adapter.md): no
