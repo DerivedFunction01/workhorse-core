@@ -303,6 +303,68 @@ class GapOverviewPredicateCase(unittest.TestCase):
         self.assertNotIn("sampler_backoff_interval_s",
                          sessions["teal"])
 
+    def test_sampler_staleness_reads_the_sample_store(self):
+        # The sampler writes the sample store, not the
+        # face files (the refresh plan's ninth step): a
+        # target whose face stamp froze at the last
+        # face-file write reads its age from the store's
+        # latest sample — fresh in the store, it never
+        # flags; and the store governs in the convicting
+        # direction too, against a fresh face stamp.
+        from datetime import datetime, timezone
+
+        now1 = datetime(2026, 11, 28, 12, 0, 0,
+                        tzinfo=timezone.utc)
+        var = self.tmp / "venue-var"
+        write(
+            var / "venue-state-birch.json",
+            json.dumps(
+                {
+                    "venue": "birch",
+                    "state": "advancing",
+                    "sampled_at": "2026-11-28T10:00:00+00:00",
+                    "jobs": [],
+                }
+            ),
+        )
+        write(
+            var / "venue-samples-birch.jsonl",
+            json.dumps(
+                {"venue": "birch",
+                 "at": "2026-11-28T11:30:00+00:00"}
+            ) + "\n" + json.dumps(
+                {"venue": "birch",
+                 "at": "2026-11-28T11:58:20+00:00"}
+            ) + "\n",
+        )
+        write(
+            var / "venue-state-cedar.json",
+            json.dumps(
+                {
+                    "venue": "cedar",
+                    "state": "advancing",
+                    "sampled_at": "2026-11-28T11:59:00+00:00",
+                    "jobs": [],
+                }
+            ),
+        )
+        write(
+            var / "venue-samples-cedar.jsonl",
+            json.dumps(
+                {"venue": "cedar",
+                 "at": "2026-11-28T11:00:00+00:00"}
+            ) + "\n",
+        )
+        self.assertEqual(MOD.main(["--once"]), 0)
+        sessions = {s["session"]: s
+                    for s in self.overview()["sessions"]}
+        birch = sessions["birch"]
+        self.assertEqual(birch["sample_age_s"], 100)
+        self.assertFalse(birch["sampler_stale"])
+        cedar = sessions["cedar"]
+        self.assertEqual(cedar["sample_age_s"], 3600)
+        self.assertTrue(cedar["sampler_stale"])
+
     def test_lease_target_folds_into_the_machines_entry(self):
         # A local venue's two faces: the sampler reads the machine under its target name, the lease record stands under the lease's session
         # name and names the target. The overview carries the machine once, keyed by the target, with the lease face folded in and the lease name as its alias: a still-up check keyed to either name finds the sampler's payload.

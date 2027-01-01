@@ -151,7 +151,9 @@ spends itself only on judgment and actuators:
   is recorded undetermined with its reasons, and
   rolls nothing;
 - per session: the sampler's sample age from the
-  venue-state file's sampled_at, with a sampler_stale
+  sample store's latest stamp (the venue-state file's
+  sampled_at where the store holds none), with a
+  sampler_stale
   flag at the same 900 s scoped to the sessions the
   sampler still carries (a gone session's file never
   advances by design and never flags); a target whose
@@ -1662,11 +1664,43 @@ def _sampler_stale(age_s, now, backoff):
     return True
 
 
+def _store_sample_stamp(var_dir, name):
+    """The sampler's latest sample stamp for one target
+    from its sample store (venue-samples-<name>.jsonl in
+    the same var dir): the last parseable sample's at.
+    None when the store holds no parseable sample — the
+    store is the sampler's current write (the refresh
+    plan's ninth step retired the face-file write), so
+    where it stands it governs the sample age; targets
+    the store never carries fall back to the face file."""
+    path = var_dir / f"venue-samples-{name}.jsonl"
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        return None
+    stamp = None
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            sample = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(sample, dict):
+            parsed = parse_iso(sample.get("at"))
+            if parsed is not None:
+                stamp = parsed
+    return stamp
+
+
 def measure_sessions(st, now):
     """Per-session sampler and tenancy readings: for
     every session carrying a venue-state file or a lease
-    record — the sample age from the state file's
-    sampled_at with its sampler_stale flag (the flat
+    record — the sample age from the sampler's sample
+    store (its latest sample's stamp, the face file's
+    sampled_at as the fallback where the store holds
+    none) with its sampler_stale flag (the flat
     cadence bound, or the target's declared backoff
     where a backoff record stands), the flag scoped
     to live sessions (a gone
@@ -1695,6 +1729,9 @@ def measure_sessions(st, now):
         if not name or name == "colab":
             continue
         sampled = parse_iso(data.get("sampled_at"))
+        store_stamp = _store_sample_stamp(st["venue_var"], name)
+        if store_stamp is not None:
+            sampled = store_stamp
         age_s = (
             int((now - sampled).total_seconds())
             if sampled is not None
@@ -1702,7 +1739,10 @@ def measure_sessions(st, now):
         )
         entry = sessions.setdefault(name, {"session": name})
         entry["state"] = data.get("classification") or data.get("state")
-        entry["sampled_at"] = data.get("sampled_at")
+        entry["sampled_at"] = (
+            sampled.isoformat() if sampled is not None
+            else data.get("sampled_at")
+        )
         entry["sample_age_s"] = age_s
         backoff = None
         backoff_path = st["venue_var"] / (
