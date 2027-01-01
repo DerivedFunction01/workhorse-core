@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""The venue-state family's consolidated pass: one driver
+over the lease plant, carrying the family's four legs as
+named legs of a single pass at the family's working
+cadence (5 minutes), each leg keeping its own cadence
+inside the pass through the driver's due stamps.
+
+    venue-family-pass            run every due leg
+    venue-family-pass --force LEG  run one leg now
+
+Legs, in pass order (the restore repairs the plant the
+later legs read): transient-restore (5m), cli-guard (5m),
+liveness (15m), extend-guard (30m). Each leg keeps its
+own speech contract exactly: its stdout lines pass
+through verbatim, its ping plants itself, and the pass's
+exit merges the legs' - 3 when any leg speaks at 3, else
+1 when any leg exits nonzero, else 0. A leg's failure
+never starves a later leg: every due leg runs, and the
+merge happens at the end. Due stamps stand in
+var/venue-family-pass.json, written through the writer
+seam; a leg with no stamp is due.
+"""
+
+import json
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _load  # noqa: E402
+
+argv_mod = _load.platform_argv()
+writer = _load.platform_writer()
+
+DECL = {
+    "name": "venue-family-pass",
+    "summary": "One consolidated pass over the lease plant: transient-restore, cli-guard, liveness, and extend-guard as due-stamped legs with merged speech.",
+    "flags": {
+        "force": {"takes_value": True, "help": "run the named leg now, ignoring its due stamp"},
+    },
+    "verdict_codes": {"3": "a leg spoke at 3 (its lines on stdout)", "1": "a leg failed (its output on stdout/stderr)"},
+}
+
+VENUE_ROOT = Path(__file__).resolve().parent.parent
+SCHEDULING_ROOT = VENUE_ROOT.parent / "scheduling"
+STATE_NAME = "venue-family-pass.json"
+LEG_TIMEOUT_S = 600
+
+# The leg table: name, argv, cadence. The argv forms are
+# the legs' own standing entry forms, resolved against
+# the venue tree and its scheduling sibling.
+LEGS = (
+    ("transient-restore", ("python3", str(VENUE_ROOT / "ops" / "mirror_transient.py"), "restore"), 300),
+    ("cli-guard", ("python3", str(SCHEDULING_ROOT / "bin" / "venue-cli-guard"), "--once"), 300),
+    ("liveness", ("python3", str(VENUE_ROOT / "bin" / "venue-liveness"), "--all"), 900),
+    ("extend-guard", ("python3", str(VENUE_ROOT / "bin" / "venue-extend-guard")), 1800),
+)
+
+
+def _var_dir() -> Path:
+    import os
+    return Path(os.environ.get("VENUE_RUNNER_VAR", VENUE_ROOT / "var"))
+
+
+def _load_state(var_dir: Path) -> dict:
+    try:
+        parsed = json.loads((var_dir / STATE_NAME).read_text())
+    except (OSError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _due(state: dict, name: str, cadence_s: int, now_epoch: float, force: str | None) -> bool:
+    if force == name:
+        return True
+    last = state.get(name)
+    if not isinstance(last, (int, float)):
+        return True
+    return now_epoch - float(last) >= cadence_s
+
+
+def run_leg(argv) -> int:
+    """One leg's pass, its stdout/stderr inherited so its
+    speech passes through verbatim."""
+    try:
+        proc = subprocess.run(argv, timeout=LEG_TIMEOUT_S)
+    except (OSError, subprocess.TimeoutExpired):
+        return 1
+    return proc.returncode
+
+
+def main(argv) -> int:
+    try:
+        parsed = argv_mod.parse(DECL, argv)
+    except argv_mod.UsageError as exc:
+        print(str(exc), file=sys.stderr)
+        print(argv_mod.help_text(DECL), file=sys.stderr)
+        return 2
+    if "help" in parsed:
+        print(parsed["help"])
+        return 0
+    force = parsed["flags"].get("force")
+    names = {name for name, _argv, _cadence in LEGS}
+    if force is not None and force not in names:
+        print(f"usage: venue-family-pass [--force {'|'.join(sorted(names))}]", file=sys.stderr)
+        return 2
+    var_dir = _var_dir()
+    state = _load_state(var_dir)
+    now_epoch = datetime.now(timezone.utc).timestamp()
+    exits = []
+    for name, leg_argv, cadence_s in LEGS:
+        if not _due(state, name, cadence_s, now_epoch, force):
+            continue
+        exits.append(run_leg(leg_argv))
+        state[name] = now_epoch
+    var_dir.mkdir(parents=True, exist_ok=True)
+    writer.staged_write(str(var_dir / STATE_NAME), json.dumps(state, indent=1).encode())
+    if 3 in exits:
+        return 3
+    if any(rc != 0 for rc in exits):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
