@@ -6,7 +6,7 @@ stubbed at the sessions module (no subprocess, no library).
 import json
 from datetime import timedelta
 
-from unit_harness import HELP_TEXT, NOW, cp, lease, plant_kit_config, repo  # noqa: F401
+from unit_harness import HELP_TEXT, NOW, cp, lease, plant_census, plant_kit_config, repo  # noqa: F401
 
 EP = "m-hm-examp0-fictive000001"
 PRIOR = "copper-vale-18-r1000000018"
@@ -42,6 +42,8 @@ class NamelessWorld:
     def bind(self, name, endpoint):
         self.bind_calls.append((name, endpoint))
         self.bound_name = name
+        if self.verify:
+            plant_census({name: endpoint})
         return True
 
 
@@ -54,6 +56,7 @@ def plant_stamp(repo, session=PRIOR, endpoint=EP, captured_at="2026-10-29T10:00:
 def wire(monkeypatch, world, assignments):
     monkeypatch.setattr(sessions_mod, "assignments_list", lambda: assignments)
     monkeypatch.setattr(sessions_mod, "bind_name_to_endpoint", world.bind)
+    plant_census({world.named or "?": EP})
 
 
 def test_nameless_adoption_restores_prior_evidence_under_minted_name(repo, monkeypatch):
