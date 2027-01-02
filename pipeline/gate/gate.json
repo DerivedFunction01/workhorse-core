@@ -835,6 +835,7 @@
     "apps/workbench/env.py",
     "pipeline/env.py",
     "pipeline/attention/settings.py",
+    "pipeline/coding/env.py",
     "pipeline/dispatch/env.py",
     "pipeline/gate/env.py",
     "pipeline/platform/env.py",
