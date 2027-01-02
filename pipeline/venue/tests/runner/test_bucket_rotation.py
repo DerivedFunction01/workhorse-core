@@ -131,14 +131,14 @@ def test_marker_create_only_across_generations():
 def test_rendezvous_env_plants_the_runs_face():
     class _Backend:
         def active_bucket_id(self):
-            return "bucket-active-00"
+            return "bucket-active"
 
     rec = {"run_id": "run-00", "caller": "fictional-caller", "attempt": 2,
            "outputs": ["verdict.txt", "log.txt"],
            "results": {"route": "bucket", "bucket": "bucket-base",
                        "prefix": "runs/colab/run-00/attempt-2"}}
     env = bucket.rendezvous_env(rec, _Backend(), "token-00")
-    assert env["BUCKET_ID"] == "bucket-active-00"
+    assert env["BUCKET_ID"] == "bucket-active"
     assert env["BUCKET_PREFIX"] == "runs/colab/run-00/attempt-2"
     assert env["BUCKET_OUTPUTS"] == "verdict.txt,log.txt"
     assert env["BUCKET_ATTEMPT"] == "2"
