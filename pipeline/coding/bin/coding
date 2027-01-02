@@ -47,7 +47,7 @@ def main(argv=None):
     sync_p = sub.add_parser("sync")
     sync_p.add_argument("--apply", action="store_true",
                         help="install or repair every agent off its pin, "
-                             "into ~/.local/bin, in one act")
+                             "into the local plant, in one act")
 
     args = parser.parse_args(argv)
     reg = coding.load_registry()

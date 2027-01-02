@@ -4,10 +4,14 @@ naming fact about an agent; this module reads it, validates its
 shape, builds native argv, resolves models, and prices placements.
 """
 import json
-import os
 import shutil
 import subprocess
 from pathlib import Path
+
+try:
+    from . import env as env_home
+except ImportError:
+    import env as env_home
 
 LEG = Path(__file__).resolve().parent
 REGISTRY_PATH = LEG / "config" / "agents.json"
@@ -130,10 +134,11 @@ def validate_registry(reg):
 
 
 def plant_bin_dir():
-    """The one install plant: every agent syncs down into ~/.local/bin,
-    the same plant form as the venue system's uv tool installs. No long
-    per-tool paths are recorded anywhere; resolution starts here."""
-    override = os.environ.get("CODING_BIN_DIR")
+    """The one install plant: every agent syncs down into the local
+    plant directory under the user's home, the same plant form as the
+    venue system's uv tool installs. No long per-tool paths are
+    recorded anywhere; resolution starts here."""
+    override = env_home.get("CODING_BIN_DIR")
     return Path(override) if override else Path.home() / ".local" / "bin"
 
 
@@ -180,7 +185,7 @@ def sync_agents(reg, apply=False, runner=subprocess.run):
         if not apply:
             rows.append((agent_id, f"would install at pin {pin}: {' '.join(command)}"))
             continue
-        env = dict(os.environ)
+        env = dict(env_home.mapping())
         if agent["install"]["provisioning"]["package_source"] == "npm":
             env["npm_config_prefix"] = str(plant_bin_dir().parent)
         proc = runner(command, env=env)

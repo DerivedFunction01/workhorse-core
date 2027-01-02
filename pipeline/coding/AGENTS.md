@@ -1,6 +1,6 @@
 # AGENTS.md, coding leg contract
 
-Binding rules for work in `pipeline/coding/`. The design record is `.plans/2027-01-01-coding-agents-workhorse-integration.md` (adopted 2027-01-01, recommendations taken entire: D1 form-a-superapp, D2 sealed-default, D3 workload-class, D4 alias-layer, D5 open-with-proof, D6 unused, D7 pin-and-prove, D8 provisioning-script).
+Binding rules for work in `pipeline/coding/`. The governing record is the adopted coding-agents workhorse integration design record (recommendations taken entire: D1 form-a-superapp, D2 sealed-default, D3 workload-class, D4 alias-layer, D5 open-with-proof, D6 unused, D7 pin-and-prove, D8 provisioning-script).
 
 - The registry (`config/agents.json`) is the single source for every naming fact about an agent: pins, native argv templates, model rows, capability surfaces, concurrency bounds. Code reads it; nothing about an agent is hardcoded in the wrapper.
 - `bin/coding` is the only interface briefs and manifests use. A native CLI name or native flag in a brief or manifest is a defect of that document.
