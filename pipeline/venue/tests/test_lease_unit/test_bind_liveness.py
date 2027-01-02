@@ -7,7 +7,7 @@ import json
 import subprocess
 from datetime import timedelta
 
-from unit_harness import NOW, cp, gate_permissive, lease, repo  # noqa: F401
+from unit_harness import NOW, cp, gate_permissive, lease, repo, sync_census  # noqa: F401
 
 
 def _seed_named(repo, session, deadline_h, caller=None):
@@ -32,6 +32,8 @@ def _channel_stub(alive, dead_channels=(), busy_channels=()):
     the session list (control plane) reports every alive name,
     """
 
+    sync_census(alive)
+
     def stub(*a, **k):
         cmd = a[0] if a else ""
         if cmd == "usage":
@@ -40,6 +42,7 @@ def _channel_stub(alive, dead_channels=(), busy_channels=()):
             return cp(json.dumps(sorted(alive)))
         if cmd == "new":
             alive.add(a[a.index("-s") + 1])
+            sync_census(alive)
             return cp("created")
         if cmd == "download":
             return cp("", rc=1)
@@ -241,6 +244,7 @@ def _reset_stub(alive, resets):
     first `resets` bind-probe execs fail with the CLI's
     """
     calls = {"probe": 0}
+    sync_census(alive)
 
     def stub(*a, **k):
         cmd = a[0] if a else ""
