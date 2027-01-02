@@ -94,7 +94,7 @@ def admission_open(rec, venue_var, now):
     state = _ACTUATE.load_state(venue_var, key)
     if not isinstance(state, dict):
         return True
-    if not _ACTUATE._fresh(state, now.timestamp(), _ACTUATE.STATE_FRESH_S):
+    if not _ACTUATE._fresh(state, now.timestamp(), _ACTUATE.state_fresh_s()):
         return True
     return state.get("state") != "saturated"
 

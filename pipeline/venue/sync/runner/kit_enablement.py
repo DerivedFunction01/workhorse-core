@@ -85,8 +85,6 @@ def enable(var_dir, name: str, source: str,
     """The owner's base act: this node holds the kit,
     under a new epoch; an earlier disable of the same
     node is lifted by the same word."""
-    if stopping_bound_s is None:
-        stopping_bound_s = tunables.value("kit_stopping_bound_s")
     now = now or datetime.now(timezone.utc)
     record = read_record(var_dir)
     record["holder"] = name
@@ -147,6 +145,8 @@ def chain_seat(var_dir, chain, faces: dict,
     floor. With no holder seated (never enabled, or
     vacated by an owner's disable) the chain seats
     nothing - the owner's enable is the base act."""
+    if stopping_bound_s is None:
+        stopping_bound_s = tunables.value("kit_stopping_bound_s")
     now = now or datetime.now(timezone.utc)
     record = read_record(var_dir)
     holder = record["holder"]

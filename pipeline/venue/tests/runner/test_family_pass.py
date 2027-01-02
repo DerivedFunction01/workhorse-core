@@ -34,15 +34,15 @@ def _run(monkeypatch, tmp_path, exits, argv=()):
 
 
 def test_fresh_state_runs_every_leg_in_order(monkeypatch, tmp_path):
-    rc, calls, state = _run(monkeypatch, tmp_path, [0, 0, 0, 0])
+    rc, calls, state = _run(monkeypatch, tmp_path, [0, 0, 0, 0, 0])
     assert rc == 0
     assert calls == [name for name, _a, _c in fp.LEGS]
     assert set(state) == {name for name, _a, _c in fp.LEGS}
 
 
 def test_due_stamps_hold_the_slow_legs(monkeypatch, tmp_path):
-    _run(monkeypatch, tmp_path, [0, 0, 0, 0])
-    rc, calls, _state = _run(monkeypatch, tmp_path, [0, 0, 0, 0])
+    _run(monkeypatch, tmp_path, [0, 0, 0, 0, 0])
+    rc, calls, _state = _run(monkeypatch, tmp_path, [0, 0, 0, 0, 0])
     assert rc == 0
     # An immediate second pass: the 5-minute legs are due
     # again only after their cadence; at the same instant
@@ -51,15 +51,15 @@ def test_due_stamps_hold_the_slow_legs(monkeypatch, tmp_path):
 
 
 def test_force_runs_one_leg_now(monkeypatch, tmp_path):
-    _run(monkeypatch, tmp_path, [0, 0, 0, 0])
+    _run(monkeypatch, tmp_path, [0, 0, 0, 0, 0])
     rc, calls, _state = _run(monkeypatch, tmp_path, [0, 0, 0, 0], argv=("--force", "extend-guard"))
     assert rc == 0
     assert calls == ["extend-guard"]
 
 
 def test_speech_merges_by_precedence_and_never_starves(monkeypatch, tmp_path):
-    rc, calls, _state = _run(monkeypatch, tmp_path, [1, 0, 3, 0])
+    rc, calls, _state = _run(monkeypatch, tmp_path, [1, 0, 3, 0, 0])
     assert rc == 3
-    assert len(calls) == 4, "a failed first leg must not starve the rest"
-    rc, calls, _state = _run(monkeypatch, tmp_path, [0, 1, 0, 0], argv=("--force", "cli-guard"))
+    assert len(calls) == 5, "a failed first leg must not starve the rest"
+    rc, calls, _state = _run(monkeypatch, tmp_path, [0, 1, 0, 0, 0], argv=("--force", "cli-guard"))
     assert rc == 1

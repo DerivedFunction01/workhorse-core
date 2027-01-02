@@ -35,7 +35,7 @@ parse_iso = _util.parse_instant
 
 
 def _venue_bounds():
-    """(grace_s, prelaunch_hold_s) loaded from their homes, venue_classify.GRACE_S and starting_settle.STALE_STARTING_S, under a synthetic package rooted at the runner dir.
+    """(grace_s, prelaunch_hold_s) loaded from their homes, venue_classify.grace_s and starting_settle.stale_starting_s, under a synthetic package rooted at the runner dir.
     (None, None) when the venue tree does not stand beside this one: no bound, no ripening."""
     runner = PIPELINE_ROOT / "venue" / "sync" / "runner"
     if not (runner / "venue_classify.py").is_file():
@@ -46,8 +46,8 @@ def _venue_bounds():
         _sys.modules["venue_runner"] = pkg
     bounds = []
     for name, attr in (
-        ("venue_classify", "GRACE_S"),
-        ("starting_settle", "STALE_STARTING_S"),
+        ("venue_classify", "grace_s"),
+        ("starting_settle", "stale_starting_s"),
     ):
         full = f"venue_runner.{name}"
         module = _sys.modules.get(full)
@@ -62,7 +62,8 @@ def _venue_bounds():
             except Exception:
                 _sys.modules.pop(full, None)
                 return None, None
-        bounds.append(getattr(module, attr, None))
+        reader = getattr(module, attr, None)
+        bounds.append(reader() if callable(reader) else None)
     if not all(isinstance(bound, (int, float)) for bound in bounds):
         return None, None
     return bounds[0], bounds[1]

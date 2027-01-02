@@ -51,7 +51,7 @@ class StubLease:
         self.states = {}
         self.stamps = {}
         self.foundation = types.SimpleNamespace(
-            ABSENT_CONFIRM_S=900,
+            absent_confirm_s=lambda: 900,
             absent_since=lambda repo, session: self.stamps.get(session),
         )
 

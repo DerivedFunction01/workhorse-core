@@ -59,7 +59,7 @@ class _FakeColab:
 
 
 class _LeaseFoundation:
-    ABSENT_CONFIRM_S = 900
+    absent_confirm_s = staticmethod(lambda: 900)
 
     @staticmethod
     def var_dir(repo):
@@ -73,7 +73,7 @@ class _Lease:
     foundation = _LeaseFoundation()
     # The lease package re-exports the absence rule at its
     # own level (sync/lease/__init__), as it does absent_since.
-    ABSENT_CONFIRM_S = _LeaseFoundation.ABSENT_CONFIRM_S
+    absent_confirm_s = staticmethod(_LeaseFoundation.absent_confirm_s)
 
     def __init__(self):
         self.probe_verdict = {"live": True, "result": "ok", "detail": ""}

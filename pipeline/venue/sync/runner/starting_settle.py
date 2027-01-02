@@ -24,6 +24,10 @@ sys.modules[_tunables_spec.name] = tunables
 _tunables_spec.loader.exec_module(tunables)
 
 
+def stale_starting_s() -> float:
+    return tunables.value("starting_stale_s")
+
+
 def _freshest_launcher_stamp(rec: dict, keys: tuple) -> float | None:
     """The freshest parseable launcher-side stamp among
     keys, plus the launch window's own stamps where the
