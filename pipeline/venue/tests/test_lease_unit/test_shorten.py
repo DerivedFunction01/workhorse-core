@@ -6,7 +6,7 @@ import json
 import subprocess
 from datetime import datetime, timedelta, timezone
 
-from unit_harness import NOW, gate_permissive, lease, orphan_stub, repo, seed_record  # noqa: F401
+from unit_harness import NOW, gate_permissive, lease, orphan_stub, remove_census, repo, seed_record  # noqa: F401
 
 # --- Shorten --------------------------------------------------------------------
 #
@@ -67,13 +67,14 @@ def test_shorten_no_record_disabled_and_no_target(repo):
 
 def test_shorten_unknown_and_absent(repo):
     seed_record(repo)
+    remove_census()
 
     def boom(*args, **kwargs):
         raise subprocess.TimeoutExpired("colab", 120)
 
     out = lease.shorten(boom, repo, "standard", hours=1, now_dt=NOW)
     assert out["action"] == "shorten-unknown"
-    assert out["attempts"] == 3 and "TimeoutExpired" in out["read_error"]
+    assert out["attempts"] == 1 and out["read_error"] == "census-unreadable"
     out = lease.shorten(orphan_stub([]), repo, "standard", hours=1, now_dt=NOW)
     assert out["action"] == "shorten-no-lease"  # absent, and the seed is no window
 

@@ -3,7 +3,7 @@ colab callables (no subprocess)."""
 
 import subprocess
 
-from unit_harness import NOW, cp, gate_permissive, lease, make_extend_stub, repo, seed_record  # noqa: F401
+from unit_harness import NOW, cp, gate_permissive, lease, make_extend_stub, remove_census, repo, seed_record  # noqa: F401
 
 
 def test_extend_happy_path_moves_deadline_and_prices_delta(repo, tmp_path, monkeypatch):
@@ -38,6 +38,7 @@ def test_extend_refused_budget_changes_nothing(repo, tmp_path, monkeypatch):
 
 def test_extend_unknown_session_state_refuses(repo, tmp_path, monkeypatch):
     seed_record(repo)
+    remove_census()
 
     def boom(*a, **k):
         raise subprocess.TimeoutExpired("colab", 120)
@@ -110,12 +111,12 @@ def test_release_guard_aborts_when_deadline_moved_on_disk(repo, tmp_path, monkey
 
 
 def test_extend_unknown_carries_the_read_error(repo, tmp_path, monkeypatch):
-    monkeypatch.setattr(lease.sessions, "_SESSION_READ_BACKOFF_S", (0, 0))
     seed_record(repo)
+    remove_census()
 
     def boom(*a, **k):
         raise subprocess.TimeoutExpired("colab", 120)
 
     out = lease.extend(boom, repo, "standard", 2, now_dt=NOW)
     assert out["action"] == "extend-unknown"
-    assert out["attempts"] == 3 and "TimeoutExpired" in out["read_error"]
+    assert out["attempts"] == 1 and out["read_error"] == "census-unreadable"
