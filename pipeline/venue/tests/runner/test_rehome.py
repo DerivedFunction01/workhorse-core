@@ -50,6 +50,31 @@ def test_port_to_colab_carries_the_job(tmp_path):
     assert (home / "run.sh").read_bytes() == b"#!/bin/bash\necho hi\n"
 
 
+def test_ported_manifests_pass_their_formation_legs(tmp_path):
+    """The trim specimen: the port overwrote the cured
+    scratch manifest on every re-home with a pull route
+    carrying no reason, and its own pre-claim refused
+    the product. A ported manifest now passes the legs
+    it will be judged by, on both directions."""
+    results_form = load_module("results_form_unit", REPO / "sync" / "runner" / "results_form.py")
+    home = rehome.port_to_colab(tmp_path, _LOCAL_JOB, b"#!/bin/bash\necho hi\n", "job-rehomed-colab")
+    manifest = json.loads((home / "job.json").read_text())
+    assert results_form.results_error(manifest) is None
+
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    (cfg_dir / "lease.json").write_text(json.dumps(
+        {"venue_shapes": {"local": [{"id": "local-x"}]}}))
+    colab_job = {
+        "caller": "beta", "outputs": ["gate.log"],
+        "script": "adapters/colab/snippets/channels/shell_job.py",
+        "timeout_s": 900, "uploads": [],
+    }
+    home = rehome.port_to_local(tmp_path, colab_job, b"#!/bin/bash\necho hi\n", "job-rehomed-local")
+    manifest = json.loads((home / "job.json").read_text())
+    assert manifest["shape"] == "local-x"
+
+
 def test_port_to_colab_declares_a_footprint(tmp_path):
     manifest_form = load_module("manifest_form_unit", REPO / "sync" / "runner" / "manifest_form.py")
     home = rehome.port_to_colab(tmp_path, _LOCAL_JOB, b"#!/bin/bash\necho hi\n", "job-rehomed-colab")
@@ -76,7 +101,7 @@ def test_port_to_local_carries_the_job(tmp_path):
     }
     home = rehome.port_to_local(tmp_path, colab_job, b"#!/bin/bash\necho hi\n", "job-rehomed-local")
     manifest = json.loads((home / "job.json").read_text())
-    assert manifest["venue"] == "local" and manifest["shape"] == "local"
+    assert manifest["venue"] == "local" and manifest["shape"] == "local-compact"
     assert manifest["caller"] == "beta" and manifest["timeout_s"] == 900
     assert manifest["uploads"] == ["run.sh", "var/pin.txt"]
     assert (home / "run.sh").read_bytes() == b"#!/bin/bash\necho hi\n"

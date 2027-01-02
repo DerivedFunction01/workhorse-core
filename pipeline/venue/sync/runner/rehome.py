@@ -19,6 +19,11 @@ _env_spec.loader.exec_module(env)
 
 _KIND_FIELDS = ("union", "shards", "envelope", "payload")
 
+_PULL_REASON = (
+    "a re-homed job lands no results branch: its declared outputs are "
+    "pulled at collection, and its work product stands on the receiving venue"
+)
+
 
 def binding_reason(job: dict) -> "str | None":
     """The job's declared single-venue binding reason, or
@@ -84,7 +89,7 @@ def port_to_colab(repo: Path, job: dict, script_bytes: bytes, scratch: str) -> P
         "name": scratch,
         "outputs": list(job.get("outputs") or ["gate.log"]),
         "progress": {"mode": "outputs"},
-        "results": {"route": "pull"},
+        "results": {"route": "pull", "reason": _PULL_REASON},
         "script": "adapters/colab/snippets/channels/shell_job.py",
         "shape": "cpu-highram",
         "timeout_s": job.get("timeout_s") or 3600,
@@ -92,6 +97,24 @@ def port_to_colab(repo: Path, job: dict, script_bytes: bytes, scratch: str) -> P
     }
     (home / "job.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
     return home
+
+
+def _local_shape(repo: Path) -> str:
+    """The receiving kind's shape for a local port: the
+    catalog's single local shape when it resolves, else
+    the standing id (inert where no catalog binds)."""
+    try:
+        spec = _env_importlib.spec_from_file_location(
+            "pipeline_venue_manifest_shape", os.path.join(os.path.dirname(os.path.abspath(__file__)), "manifest_shape.py"))
+        mod = _env_importlib.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        shapes = (mod.catalog_for_repo(repo).get("venue_shapes") or {}).get("local") or []
+        ids = [s.get("id") for s in shapes if isinstance(s, dict) and s.get("id")]
+        if len(ids) == 1:
+            return str(ids[0])
+    except Exception:  # noqa: BLE001 — an unreadable catalog leaves the shape leg unbound
+        pass
+    return "local-compact"
 
 
 def port_to_local(repo: Path, job: dict, script_bytes: bytes, scratch: str) -> Path:
@@ -105,7 +128,7 @@ def port_to_local(repo: Path, job: dict, script_bytes: bytes, scratch: str) -> P
         "caller": job.get("caller"),
         "outputs": list(job.get("outputs") or ["gate.log"]),
         "script": "run.sh",
-        "shape": "local",
+        "shape": _local_shape(repo),
         "timeout_s": job.get("timeout_s") or 3600,
         "uploads": _carried_uploads(job, job["script"], "run.sh"),
         "venue": "local",
