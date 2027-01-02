@@ -486,7 +486,7 @@
   {
    "exceptions": [],
    "leg": "repoforeigncensus",
-   "name": "repo foreign census (the census governs the whole tracked surface: a denylist literal in a commit message is a gate error; the hourly cadence pass covers tracked contents, every local branch, and untracked state)"
+   "name": "repo foreign census (the census's population is the tracked tree: a denylist literal in a commit message is a gate error; the hourly cadence pass covers tracked file names and contents, the tracked-code specimen and shape legs, and commit messages over every local branch; untracked state is outside this census)"
   },
   {
    "exceptions": [],

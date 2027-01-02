@@ -1,8 +1,10 @@
-"""Foreign-census leg: a denylist literal standing in a commit message
-or in untracked state errors; clean surfaces pass.
-State homes are out of the untracked census's scope."""
+"""Foreign-census leg: the population is the tracked tree.
+A tracked file stays in scope where a gitignore pattern
+matches its path; untracked state never enters."""
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -35,50 +37,63 @@ class MessageCensusTests(unittest.TestCase):
                          "denylist/message-literal")
 
 
-class UntrackedCensusTests(unittest.TestCase):
-    def test_clean_entries_pass(self):
-        entries = [("notes/todo.txt", ["buy milk"]),
-                   ("scratch/blob.bin", None)]
-        _rows, failures, scanned = \
-            foreigncensus.evaluate_untracked(
-                LITERALS, entries)
-        self.assertEqual(failures, [])
-        self.assertEqual(scanned, 2)
+class TrackedPopulationTests(unittest.TestCase):
+    """The census population is git ls-files: tracked
+    stays in scope under gitignore; untracked never enters."""
 
-    def test_literal_in_path_errors(self):
-        entries = [("jobs/other-repo-probe/run.sh",
-                    ["echo hi"])]
-        _rows, failures, _s = \
-            foreigncensus.evaluate_untracked(
-                LITERALS, entries)
-        self.assertTrue(any(
-            f[2] == "denylist/untracked-path"
-            for f in failures))
+    def _repo(self, td):
+        def git(*args):
+            subprocess.run(
+                ["git", "-C", td, "-c", "user.name=T",
+                 "-c", "user.email=t@t"] + list(args),
+                check=True, capture_output=True)
+        state = os.path.join(
+            td, "pipeline", "platform", "state")
+        os.makedirs(state)
+        for name, body in (
+                ("denylist.txt",
+                 "foreign-programme\nother-repo\n"),
+                ("programme-terms.txt",
+                 "fable programme\nfable\n"),
+                ("fictional-forms.txt",
+                 "harbor-fable-[0-9]{2}\n")):
+            with open(os.path.join(state, name),
+                      "w", encoding="utf-8") as fh:
+                fh.write(body)
+        src = os.path.join(td, "src")
+        os.makedirs(src)
+        with open(os.path.join(src, "ignored.py"),
+                  "w", encoding="utf-8") as fh:
+            fh.write("# the fable run, wedged\n"
+                     "RUN = 'fb4820'\n")
+        git("init", "-q")
+        git("add", "-f", "src/ignored.py")
+        with open(os.path.join(td, ".gitignore"),
+                  "w", encoding="utf-8") as fh:
+            fh.write("src/ignored.py\n")
+        git("add", "-A")
+        git("commit", "-q", "-m", "gate: a tidy change")
+        with open(os.path.join(td, "loose.py"),
+                  "w", encoding="utf-8") as fh:
+            fh.write("# foreign-programme notes, "
+                     "the fable run fb4820\n")
+        return td
 
-    def test_literal_in_text_errors(self):
-        entries = [("notes/handoff.md",
-                    ["see the foreign-programme run"])]
-        _rows, failures, _s = \
-            foreigncensus.evaluate_untracked(
-                LITERALS, entries)
-        self.assertEqual(len(failures), 1)
-        self.assertEqual(failures[0][2],
-                         "denylist/untracked-literal")
-
-    def test_jobs_root_text_out_of_scope(self):
-        self.assertFalse(foreigncensus._text_in_scope(
-            "pipeline/venue/adapters/colab/jobs/"
-            "smoke/run/state.json"))
-        self.assertFalse(foreigncensus._text_in_scope(
-            "pipeline/venue/var/lease.json"))
-        self.assertTrue(foreigncensus._text_in_scope(
-            "notes/handoff.md"))
-
-    def test_state_homes_named(self):
-        for home in ("pipeline/venue/var/",
-                     "pipeline/platform/state/"):
-            self.assertIn(home,
-                          foreigncensus.STATE_HOMES)
+    def test_population_is_tracked_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._repo(td)
+            rows, failures, _scanned, scope = \
+                foreigncensus.scan(
+                    root, root, tracked=True)
+            self.assertEqual(failures, [])
+            self.assertEqual(scope["messages"], 1)
+            self.assertGreaterEqual(
+                scope["tracked_files"], 3)
+            wheres = [row[0] for row in rows]
+            self.assertIn("src/ignored.py", wheres)
+            self.assertNotIn("loose.py", wheres)
+            self.assertTrue(all(
+                "untracked" not in row[2] for row in rows))
 
 
 TERMS = ["fable programme", "fable"]

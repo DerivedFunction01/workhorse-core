@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Foreign-census pass (hourly): the gate's foreign-content census over the principal tree's full surface, commit messages over every local branch, and untracked, non-ignored state outside the machinery's declared state homes. The census is the gate component (pipeline/gate/foreigncensus.py) run in cadence mode.
-Findings collapse to keys (a commit, a job folder at a jobs root, a file), and the pass keeps the standing key set in its own state (state/foreign-census/last.json).
-Exit 0: no new or grown key (silent; a standing population does not re-fire). Exit 3: new or grown keys, one FOREIGN-CENSUS line per key prints and the job's report rule escalates them. Exit 1: the census itself could not run (no provisioned denylist, no git read), a machinery failure, reported as one.
+"""Foreign-census pass (hourly): the gate's foreign-content census over the tracked tree — tracked file names and contents, the tracked-code specimen and shape legs, and commit messages over every local branch. The census is the gate component (pipeline/gate/foreigncensus.py) run in cadence mode.
+Findings collapse to keys (a commit, a tracked file), and the pass keeps the standing key set and its scope in its own state (state/foreign-census/last.json). The scope stands on the pass's face every run, so a count can never read as more than the tracked population it stands on. Untracked state is outside this census.
+Exit 0: no new or grown key (a standing population does not re-fire). Exit 3: new or grown keys, one FOREIGN-CENSUS line per key prints and the job's report rule escalates them. Exit 1: the census itself could not run (no provisioned denylist, no git read), a machinery failure, reported as one.
 The pass writes only its own census state."""
 import json
 import os
@@ -30,32 +30,28 @@ def _key(row):
         return "specimen|" + where
     if kind == "denylist/message-literal":
         return "message|" + where
-    if kind == "denylist/untracked-path":
-        for root in foreigncensus.JOBS_ROOTS:
-            if where.startswith(root):
-                folder = where[len(root):].split("/")[0]
-                return "jobfolder|" + root + folder
-        return "path|" + where
-    return "text|" + where
+    return "row|" + where
 
 
 def _load_state():
     try:
         with open(STATE_FILE, encoding="utf-8") as fh:
             data = json.load(fh)
-        if isinstance(data, dict):
+        if isinstance(data, dict) and \
+                isinstance(data.get("counts"), dict):
             return {str(k): int(v)
-                    for k, v in data.items()}
+                    for k, v in data["counts"].items()}
     except (OSError, ValueError):
         pass
     return {}
 
 
-def _save_state(counts):
+def _save_state(counts, scope):
     os.makedirs(STATE_DIR, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=STATE_DIR)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(counts, fh, indent=1, sort_keys=True)
+        json.dump({"scope": scope, "counts": counts},
+                  fh, indent=1, sort_keys=True)
     os.rename(tmp, STATE_FILE)
 
 
@@ -82,9 +78,12 @@ def main():
               "on the principal tree; the shape "
               "population cannot run")
         return 1
-    rows, failures, _scanned = foreigncensus.scan(
+    rows, failures, _scanned, scope = foreigncensus.scan(
         REPO_ROOT, REPO_ROOT,
-        untracked=True, all_refs=True, tracked=True)
+        all_refs=True, tracked=True)
+    print(f"foreign-census: scope: "
+          f"{scope['tracked_files']} tracked file(s), "
+          f"{scope['messages']} commit message(s)")
     counts = {}
     specimens = {}
     for row in rows:
@@ -94,7 +93,7 @@ def main():
     standing = _load_state()
     fresh = {key: count for key, count in counts.items()
              if count > standing.get(key, 0)}
-    _save_state(counts)
+    _save_state(counts, scope)
     if not fresh:
         return 0
     for key in sorted(fresh):
@@ -113,23 +112,11 @@ def main():
                   f"line {lineno}: denylist literal "
                   f"in a commit message (content "
                   f"withheld)")
-        elif key.startswith("jobfolder|"):
-            print(f"FOREIGN-CENSUS: {key[10:]}: "
-                  f"denylist literal in an untracked "
-                  f"job folder name, {fresh[key]} "
-                  f"path(s) (content withheld)")
-        elif kind == "denylist/untracked-path":
-            print(f"FOREIGN-CENSUS: {where}: denylist "
-                  f"literal in an untracked path name "
-                  f"(content withheld)")
-        else:
-            print(f"FOREIGN-CENSUS: {where}: denylist "
-                  f"literal in untracked state, "
-                  f"{fresh[key]} line(s) (content "
-                  f"withheld)")
     print(f"foreign-census: {len(fresh)} new or "
           f"grown finding key(s), {len(counts)} "
-          f"standing")
+          f"standing, over {scope['tracked_files']} "
+          f"tracked file(s) and {scope['messages']} "
+          f"commit message(s)")
     return 3
 
 

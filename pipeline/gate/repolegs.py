@@ -135,10 +135,10 @@ def run_repo_foreigncensus(repo_root: Path,
     """The repo-scoped foreign-census leg: the denylist over
     commit messages over HEAD's history; fails on a literal in
     a message, and errors when no denylist is provisioned."""
-    rows, failures, scanned = foreigncensus.scan(
+    rows, failures, scanned, scope = foreigncensus.scan(
         repo_root, repo_root)
     for line in foreigncensus.render(
-            rows, failures, scanned):
+            rows, failures, scanned, scope):
         print(line)
     return LegOutcome(
         name="repo foreign census", ok=not failures,
