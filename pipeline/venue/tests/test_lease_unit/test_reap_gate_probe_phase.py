@@ -6,7 +6,7 @@ Pins the probe-starvation cure: a pending record's one
 import json
 import sys
 
-from unit_harness import NOW, cp, gate_permissive, lease, repo  # noqa: F401
+from unit_harness import NOW, cp, gate_permissive, lease, plant_census, repo  # noqa: F401
 
 reap_mod = sys.modules["lease.lifecycle.reap"]
 
@@ -85,17 +85,24 @@ def test_starved_furniture_still_dials_the_pending_records_probe(repo, monkeypat
     seed(repo, PROVEN, PROVEN_HOST)
     seed(repo, PENDING, PENDING_HOST, acquired_at="2026-10-29T17:05:00+00:00")
     calls = []
+    pulse_counts = {}
 
     def stub(*a, **k):
         calls.append(a)
         if a and a[0] == "sessions":
             return cp(json.dumps(sorted({PROVEN, PENDING})))
         if a and a[0] == "download":
-            fake.now = 1000.0  # the sick channel eats the budget
             return cp("", rc=1)  # no heartbeat file: the loop reads stale
+        if a and a[0] == "exec" and any("lease-pulse" in str(x) for x in a):
+            session = a[a.index("-s") + 1]
+            pulse_counts[session] = pulse_counts.get(session, 0) + 1
+            if pulse_counts[session] == 2:
+                fake.now = 1000.0  # the sick channel eats the budget
+                return cp("", rc=1)  # the freshness read fails
         return cp("")
 
     gate = lease.GateScope(pending_hosts=frozenset({PENDING_HOST}), probe_hosts=frozenset({PENDING_HOST}))
+    plant_census({PROVEN: f"https://{PROVEN_HOST}", PENDING: f"https://{PENDING_HOST}"})
     out = lease.reap(stub, repo, now_dt=NOW, gate=gate)
     assert entry(out, PROVEN)["pulse"] == "ok"
     pending = entry(out, PENDING)
@@ -136,6 +143,8 @@ def test_pending_record_takes_no_dial_until_its_own_host_is_due(repo):
                 return cp("", rc=1)  # no heartbeat file: the loop reads stale
             return cp("")
 
+        hosts = {PENDING: PENDING_HOST, DUE: DUE_HOST}
+        plant_census({name: f"https://{hosts[name]}" for name in alive})
         return lease.reap(stub, repo, now_dt=NOW, gate=gate), calls
 
     both_pending = frozenset({PENDING_HOST, DUE_HOST})
@@ -174,6 +183,7 @@ def test_probe_pass_dials_exactly_once_across_phase_and_furniture(repo):
         return cp("")
 
     gate = lease.GateScope(pending_hosts=frozenset({PENDING_HOST}), probe_hosts=frozenset({PENDING_HOST}))
+    plant_census({PROVEN: f"https://{PROVEN_HOST}", PENDING: f"https://{PENDING_HOST}"})
     out = lease.reap(stub, repo, now_dt=NOW, gate=gate)
     pending = entry(out, PENDING)
     assert "furniture" not in pending

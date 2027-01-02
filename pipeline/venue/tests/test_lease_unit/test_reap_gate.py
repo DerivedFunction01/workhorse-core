@@ -8,7 +8,7 @@ from datetime import timedelta
 
 import pytest
 
-from unit_harness import NOW, cp, gate_permissive, lease, repo  # noqa: F401
+from unit_harness import NOW, cp, gate_permissive, lease, plant_census, repo  # noqa: F401
 
 PROVEN = "sess-proven"
 PENDING = "sess-pending"
@@ -39,6 +39,9 @@ def seed_pair(repo):
 
 
 def make_stub(alive, calls):
+    hosts = {PROVEN: PROVEN_HOST, PENDING: PENDING_HOST}
+    plant_census({name: f"https://{hosts[name]}" for name in alive})
+
     def stub(*a, **k):
         calls.append(a)
         if a and a[0] == "sessions":
@@ -86,7 +89,7 @@ def test_pending_record_gets_no_dial_off_probe(repo):
     assert "last_pulse_at" not in (lease.load_record(repo, PENDING) or {})
     proven = entry(out, PROVEN)
     assert proven["pulse"] == "ok"
-    assert len(pulse_execs(calls, PROVEN)) == 1
+    assert len(pulse_execs(calls, PROVEN)) == 2
     # The stale heartbeat read owes a launch, and the launch
     # dials the proven session — full duties while gated.
     assert any(c[0] in ("upload", "exec") and c not in pulse_execs(calls, PROVEN) for c in dials(calls, PROVEN))

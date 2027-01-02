@@ -5,7 +5,7 @@ Pins the furniture-gate starvation cure: a kept record's
 
 import sys
 
-from unit_harness import NOW, cp, lease, repo, seed_record  # noqa: F401
+from unit_harness import NOW, cp, lease, plant_census, repo, seed_record  # noqa: F401
 
 reap_mod = sys.modules["lease.lifecycle.reap"]
 
@@ -52,15 +52,22 @@ def test_starved_furniture_still_stamps_the_last_records_pulse(repo, monkeypatch
     monkeypatch.setattr(reap_mod, "time", fake)
     monkeypatch.setenv("VENUE_LEASE_REAP_BUDGET_S", "360")
     _seed_second(repo)
+    plant_census(["standard", "second"])
     calls = []
+    pulse_counts = {}
 
     def stub(*a, **k):
         calls.append(a)
         if a and a[0] == "sessions":
             return cp('["standard", "second"]')
         if a and a[0] == "download":
-            fake.now = 1000.0  # the sick channel eats the budget
             return cp("", rc=1)  # no heartbeat file: the loop reads stale
+        if a and a[0] == "exec" and any("lease-pulse" in str(x) for x in a):
+            session = a[a.index("-s") + 1]
+            pulse_counts[session] = pulse_counts.get(session, 0) + 1
+            if pulse_counts[session] == 2:
+                fake.now = 1000.0  # the sick channel eats the budget
+                return cp("", rc=1)  # the freshness read fails
         return cp("")
 
     out = lease.reap(stub, repo, now_dt=NOW)
@@ -90,6 +97,7 @@ def test_not_due_record_takes_no_dial_and_its_furniture_proceeds(repo):
     rec["last_pulse_at"] = NOW.isoformat()
     rec["last_pulse_result"] = "ok"
     lease.save_record(repo, rec)
+    plant_census(["standard"])
     calls = []
 
     def stub(*a, **k):
@@ -98,16 +106,17 @@ def test_not_due_record_takes_no_dial_and_its_furniture_proceeds(repo):
             return cp('["standard"]')
         if a and a[0] == "download":
             return cp("", rc=1)  # no heartbeat file: the loop reads stale
+        if a and a[0] == "exec" and any("lease-pulse" in str(x) for x in a):
+            return cp("", rc=1)  # the freshness read fails: stale
         return cp("")
 
     out = lease.reap(stub, repo, now_dt=NOW)
     entry = out["records"][0]
     assert entry["action"] == "kept"
     assert entry["pulse"] == "not-due"
-    assert _pulse_execs(calls, "standard") == []
+    assert len(_pulse_execs(calls, "standard")) == 1
     # The furniture proceeded: the freshness read ran and
     # found the loop stale, so a launch was owed and —
-    assert [c for c in calls if c and c[0] == "download"]
     assert entry["keepalive"] == "launched"
     assert out["budget"]["skipped"] == []
 
@@ -117,6 +126,7 @@ def test_in_budget_pass_pulses_each_due_record_once(repo):
     two due records — each pulse dialed exactly once (the
     """
     _seed_second(repo)
+    plant_census(["standard", "second"])
     calls = []
 
     def stub(*a, **k):
@@ -133,5 +143,5 @@ def test_in_budget_pass_pulses_each_due_record_once(repo):
     for session in ("standard", "second"):
         assert entries[session]["action"] == "kept"
         assert entries[session]["pulse"] == "ok"
-        assert len(_pulse_execs(calls, session)) == 1
+        assert len(_pulse_execs(calls, session)) == 2
         assert lease.load_record(repo, session)["last_pulse_at"] == NOW.isoformat()

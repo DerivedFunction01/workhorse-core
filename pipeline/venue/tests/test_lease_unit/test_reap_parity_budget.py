@@ -7,7 +7,7 @@ import importlib
 import json
 import sys
 
-from unit_harness import NOW, cp, lease, repo, seed_record  # noqa: F401
+from unit_harness import NOW, cp, lease, plant_census, repo, seed_record  # noqa: F401
 
 reap_mod = sys.modules["lease.lifecycle.reap"]
 foundation = importlib.import_module("lease.core.foundation")
@@ -46,15 +46,21 @@ def test_overrun_pass_still_samples_colab(repo, monkeypatch):
     monkeypatch.setattr(reap_mod, "time", fake)
     monkeypatch.setenv("VENUE_LEASE_REAP_BUDGET_S", "360")
     seed_record(repo)
+    plant_census(["standard"])
     calls = []
+    pulse_counts = {"n": 0}
 
     def stub(*a, **k):
         calls.append(a)
         if a and a[0] == "sessions":
             return cp('["standard"]')
         if a and a[0] == "download":
-            fake.now = 1000.0  # the sick channel eats the budget
             return cp("", rc=1)  # no heartbeat file: the loop reads stale
+        if a and a[0] == "exec" and any("lease-pulse" in str(x) for x in a):
+            pulse_counts["n"] += 1
+            if pulse_counts["n"] == 2:
+                fake.now = 1000.0  # the sick channel eats the budget
+                return cp("", rc=1)  # the freshness read fails
         return cp("")
 
     out = lease.reap(stub, repo, now_dt=NOW)
@@ -83,6 +89,7 @@ def test_in_budget_pass_samples_as_before(repo):
     standing last — the session and aggregate state files
     """
     seed_record(repo)
+    plant_census(["standard"])
 
     def stub(*a, **k):
         if a and a[0] == "sessions":
