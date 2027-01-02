@@ -1,5 +1,5 @@
 """Pins for bin/venue-cli-guard, the scripted venue CLI guard leg: a faked venue tree (a fake funnel in the real funnel's resolution form, a fake route-check), a faked home, and command seams for every fetched restore command, so no specimen touches the network or the real per-user tree.
-The pins: the unconfigured no-op, the healthy plant recording ok with no restore command run, the missing plant restored in the runbook's order with the shim removed and no ping, a restore step's failure planting the one coalesced ping at exit 1,
+The pins: the unconfigured no-op, the healthy plant recording ok with no restore command run, the healthy durable plant (the funnel's preferred home) recording ok, the missing plant restored in the runbook's order with the shim removed and no ping, a restore step's failure planting the one coalesced ping at exit 1,
 and the stands-but-does-not-answer plant uninstalled before its reinstall."""
 
 import importlib.util
@@ -34,15 +34,22 @@ def colab_bin():
     env_bin = os.environ.get("COLAB_BIN")
     if env_bin:
         return env_bin
+    root = os.environ.get("COLAB_PLANT_HOME")
+    plant = (Path(root) if root else
+             Path.home() / "workspace" / ".keys" / "colab-cli-plant")
+    durable_bin = plant / "tools" / "google-colab-cli" / "bin" / "colab"
+    if durable_bin.exists():
+        return str(durable_bin)
     venv_bin = Path.home() / ".local" / "share" / "uv" / "tools" / "google-colab-cli" / "bin" / "colab"
     if venv_bin.exists():
         return str(venv_bin)
     on_path = shutil.which("colab")
-    if on_path:
+    shim = Path.home() / ".local" / "bin" / "colab"
+    if on_path and Path(on_path) != shim:
         return on_path
     raise FileNotFoundError(
-        "google-colab-cli is not resolvable: the uv tool "
-        "venv binary is absent")
+        "google-colab-cli is not resolvable: the durable plant "
+        "home's and the uv tool venv's binaries are absent")
 '''
 
 
@@ -196,6 +203,16 @@ class VenueCliGuardCase(unittest.TestCase):
         target.chmod(0o755)
         return target
 
+    def plant_durable_colab(self, source):
+        target = (
+            self.home / "workspace" / ".keys" / "colab-cli-plant"
+            / "tools" / "google-colab-cli" / "bin" / "colab"
+        )
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(source.read_bytes())
+        target.chmod(0o755)
+        return target
+
     def record(self):
         return json.loads(
             (self.state_dir / "pass-record.json").read_text()
@@ -246,6 +263,21 @@ class VenueCliGuardCase(unittest.TestCase):
             self.probe_calls.read_text().splitlines(), ["version"])
         # No restore command ran: the uv fake never logged, no seam fired, route-check is a verify-only act
         # and the healthy path skips it.
+        self.assertEqual(self.call_lines(), [])
+        self.assertFalse((self.outbox_dir / "outbox.json").exists())
+
+    def test_healthy_durable_plant_records_ok(self):
+        # The funnel prefers the durable plant binary over
+        # the tool venv's; a healthy plant standing only in
+        # the durable home (the per-user tree wiped) is a
+        # healthy plant, not a restore trigger.
+        self.plant_uv()
+        self.plant_durable_colab(self.good_colab)
+        self.seams()
+        self.assertEqual(MOD.main(["--once"]), 0)
+        record = self.record()
+        self.assertEqual(record["outcome"], "ok")
+        self.assertTrue(record["probe"]["answers"])
         self.assertEqual(self.call_lines(), [])
         self.assertFalse((self.outbox_dir / "outbox.json").exists())
 

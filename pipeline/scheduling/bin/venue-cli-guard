@@ -214,6 +214,20 @@ def _venv_colab(home):
     )
 
 
+def _plant_colab(home):
+    """The durable plant home's binary, in the funnel's
+    own form (sync/cli.py): COLAB_PLANT_HOME names the
+    home when set, else the workspace key home. The
+    funnel prefers this binary over the tool venv's -
+    the per-user tree wipes - so a verify that demands
+    the venv path fails every pass while the plant
+    stands healthy."""
+    root = os.environ.get("COLAB_PLANT_HOME")
+    plant = (Path(root) if root else
+             home / "workspace" / ".keys" / "colab-cli-plant")
+    return plant / "tools" / "google-colab-cli" / "bin" / "colab"
+
+
 def _find_uv(home):
     """uv resolution in the venv bootstrap's find_uv
     form: PATH first, then the per-user installs."""
@@ -425,16 +439,17 @@ def _restore(home, state_dir):
 
 def _verify_plant(funnel, home):
     """(ok, detail) — the plant face alone: the funnel
-    resolves to the tool venv binary itself and the
-    binary answers `colab version`."""
+    resolves to one of its sanctioned binaries (the
+    durable plant's, which it prefers, or the tool
+    venv's) and that binary answers `colab version`."""
     if funnel is None:
         return False, "the venue funnel does not load"
     try:
         colab = funnel.colab_bin()
     except (FileNotFoundError, OSError) as exc:
         return False, f"the funnel does not resolve: {exc}"
-    if Path(colab) != _venv_colab(home):
-        return False, f"the funnel resolved {colab}, not the tool venv binary"
+    if Path(colab) not in (_plant_colab(home), _venv_colab(home)):
+        return False, f"the funnel resolved {colab}, not a sanctioned plant binary"
     if not _answers(colab):
         return False, "the restored binary does not answer `colab version`"
     return True, None
