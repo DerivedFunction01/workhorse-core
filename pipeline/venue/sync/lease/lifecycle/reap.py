@@ -232,13 +232,23 @@ def _reap_furniture(colab, repo: Path, cfg: dict, rec: dict, out: dict, now_dt: 
     return launch_owed
 
 
+def _local_state(repo: Path, rec: dict, now_dt: datetime) -> str:
+    """A local record's lifecycle state, from its own
+    venue's probe: answered is alive; unanswered or
+    unresolvable is unknown, never absent."""
+    return "alive" if local_venue.probe_for_record(repo, rec, now_dt=now_dt) is True else "unknown"
+
+
 def _reap_record(colab, repo: Path, cfg: dict, rec: dict, grant: dict | None, now_dt: datetime, gate: GateScope | None = None) -> dict:
     """One record's whole reap — lifecycle, furniture, and an
     inline keepalive launch — over its own state read. The
     pass composes the same legs in phases under the cycle
     """
     diag: dict = {}
-    state = sessions.session_state(colab, rec["session"], diag, attempts=sessions.reap_read_attempts(), timeout=sessions.reap_read_timeout_s())
+    if (rec.get("venue") or foundation.VENUE) == "local":
+        state = _local_state(repo, rec, now_dt)
+    else:
+        state = sessions.session_state(colab, rec["session"], diag, attempts=sessions.reap_read_attempts(), timeout=sessions.reap_read_timeout_s())
     scoped = gate is not None and rec.get("host") in gate.pending_hosts
     out, kept = _reap_lifecycle(colab, repo, cfg, rec, grant, now_dt, state, diag, scoped=scoped)
     if kept:
@@ -345,8 +355,16 @@ def _reap_pass(colab, repo: Path, now_dt: datetime | None = None, gate: GateScop
     for rec in recs:
         # Liveness is per-venue: the shared snapshot is the home
         # venue's session list and classifies only its own
-        # records. Another venue's record reads unknown here —
-        state = sessions.state_in_snapshot(snapshot, rec["session"]) if (rec.get("venue") or foundation.VENUE) == foundation.VENUE else "unknown"
+        # records; a local record classifies from its own
+        # venue's probe; any other venue's record reads
+        # unknown here.
+        venue = rec.get("venue") or foundation.VENUE
+        if venue == "local":
+            state = _local_state(repo, rec, now_dt)
+        elif venue == foundation.VENUE:
+            state = sessions.state_in_snapshot(snapshot, rec["session"])
+        else:
+            state = "unknown"
         out, kept = _reap_lifecycle(colab, repo, cfg, rec, grant, now_dt, state, diag, scoped=rec["session"] in pending_sessions)
         entry = {"session": rec.get("session"), **out}
         results.append(entry)

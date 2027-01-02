@@ -192,6 +192,40 @@ def test_local_record_survives_a_reap_pass(repo, tmp_path, monkeypatch):
     assert lease.load_record(repo, "local-fixture") is not None
 
 
+def test_overdue_local_record_reaps_on_its_own_probe(repo, tmp_path, monkeypatch):
+    """The standing local record specimen: past its
+    deadline it read kept-unknown forever, classified
+    from the home venue's session list, which never
+    carries it. Its lifecycle state now comes from the
+    local probe: answered and overdue reaps
+    released-deadline; unanswered keeps unknown."""
+    var = tmp_path / "var"
+    var.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("VENUE_RUNNER_VAR", str(var))
+    rec = _local_record(repo)
+    rec["deadline"] = (NOW - timedelta(hours=1)).isoformat()
+    lease.save_record(repo, rec)
+
+    def stub(*a, **k):
+        if a and a[0] == "sessions":
+            return cp(json.dumps(["some-colab-session"]))
+        if a and a[0] == "usage":
+            return cp("Current balance: 768.38 compute units")
+        return cp("")
+
+    monkeypatch.setattr(lease.local_venue, "probe_for_record", lambda repo_, rec_, now_dt=None: False)
+    out = lease.reap(stub, repo, now_dt=NOW)
+    entry = next(r for r in out["records"] if r["session"] == "local-fixture")
+    assert entry["action"] == "kept-unknown"
+    assert lease.load_record(repo, "local-fixture") is not None
+
+    monkeypatch.setattr(lease.local_venue, "probe_for_record", lambda repo_, rec_, now_dt=None: True)
+    out = lease.reap(stub, repo, now_dt=NOW)
+    entry = next(r for r in out["records"] if r["session"] == "local-fixture")
+    assert entry["action"] == "released-deadline"
+    assert lease.load_record(repo, "local-fixture") is None
+
+
 def test_reap_pass_stamps_the_local_pulse(repo, tmp_path, monkeypatch):
     var = tmp_path / "var"
     var.mkdir(parents=True, exist_ok=True)
