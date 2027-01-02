@@ -11,6 +11,9 @@ from pathlib import Path
 
 LEG = Path(__file__).resolve().parent
 REGISTRY_PATH = LEG / "config" / "agents.json"
+OVERLAY_PATH = LEG / "var" / "model-policy.json"
+TRACKED_FILES = ("config/agents.json", "AGENTS.md", "coding.py",
+                 "install.py", "bin/coding", "test_coding.py")
 MODES = ("plan", "ask", "code", "orchestrate", "brief")
 PLACEMENTS = ("venue-sealed", "venue-direct", "here")
 SANDBOX_MAP = {"read-only": "read-only", "writable": "workspace-write"}
@@ -20,8 +23,55 @@ class Refusal(Exception):
     """A named refusal state; the wrapper prints it and exits nonzero."""
 
 
-def load_registry(path=REGISTRY_PATH):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+def load_registry(path=REGISTRY_PATH, overlay_path=OVERLAY_PATH):
+    """The tracked registry carries structure and a placeholder
+    only; the untracked overlay, when it stands, replaces the
+    policy and the per-agent model rows with the working set."""
+    reg = json.loads(Path(path).read_text(encoding="utf-8"))
+    overlay_file = Path(overlay_path) if overlay_path else None
+    if overlay_file is not None and overlay_file.exists():
+        overlay = json.loads(overlay_file.read_text(encoding="utf-8"))
+        if "model_policy" in overlay:
+            reg["model_policy"] = overlay["model_policy"]
+        for agent_id, rows in overlay.get("models", {}).items():
+            if agent_id in reg.get("agents", {}):
+                reg["agents"][agent_id]["models"] = rows
+        reg["overlay"] = "loaded"
+    return reg
+
+
+def tracked_content_findings(tracked, overlay):
+    """The leg's tracked-content ban: the literal set is drawn
+    from the untracked overlay, minus the literals the tracked
+    placeholder itself carries; no tracked file may carry any."""
+    def literals(policy, models):
+        out = set()
+        for lab in policy.get("allowed_labs", []):
+            out.add(lab)
+        for e in policy.get("excluded_labs", []):
+            out.add(e["lab"])
+        for c in policy.get("conditional_labs", []):
+            out.add(c["lab"])
+        for rows in models.values():
+            for row in rows:
+                for key in ("name", "alias"):
+                    if row.get(key):
+                        out.add(row[key])
+                if row.get("lab"):
+                    out.add(row["lab"])
+        return {x for x in out if len(x) >= 3}
+    overlay_models = overlay.get("models", {})
+    banned = literals(overlay.get("model_policy", {}), overlay_models)
+    placeholder_models = {aid: a.get("models", [])
+                          for aid, a in tracked.get("agents", {}).items()}
+    banned -= literals(tracked.get("model_policy", {}), placeholder_models)
+    findings = []
+    for rel in TRACKED_FILES:
+        text = (LEG / rel).read_text(encoding="utf-8")
+        for literal in sorted(banned):
+            if literal in text:
+                findings.append(f"{rel}: carries overlay literal {literal}")
+    return findings
 
 
 def validate_registry(reg):

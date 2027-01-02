@@ -59,6 +59,16 @@ def main(argv=None):
                     print(f"registry error: {e}")
                 return 1
             print("registry OK")
+            if coding.OVERLAY_PATH.exists():
+                import json as _json
+                tracked = _json.loads(coding.REGISTRY_PATH.read_text(encoding="utf-8"))
+                overlay = _json.loads(coding.OVERLAY_PATH.read_text(encoding="utf-8"))
+                findings = coding.tracked_content_findings(tracked, overlay)
+                if findings:
+                    for f in findings:
+                        print(f"tracked content: {f}")
+                    return 1
+                print("tracked content OK")
             return 0
         if args.cmd == "sync":
             rc = 0
