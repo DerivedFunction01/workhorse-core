@@ -267,10 +267,8 @@ class VenueCliGuardCase(unittest.TestCase):
         self.assertFalse((self.outbox_dir / "outbox.json").exists())
 
     def test_healthy_durable_plant_records_ok(self):
-        # The funnel prefers the durable plant binary over
-        # the tool venv's; a healthy plant standing only in
-        # the durable home (the per-user tree wiped) is a
-        # healthy plant, not a restore trigger.
+        # The funnel prefers the durable plant binary: a healthy
+        # plant standing only there is healthy, not a restore.
         self.plant_uv()
         self.plant_durable_colab(self.good_colab)
         self.seams()

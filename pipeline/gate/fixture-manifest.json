@@ -588,6 +588,10 @@
    "bytes": 401,
    "lines": 9
   },
+  "pipeline/venue/tests/fixtures/census_fixture.py": {
+   "bytes": 2164,
+   "lines": 66
+  },
   "pipeline/venue/tests/fixtures/env_fixtures.py": {
    "bytes": 6783,
    "lines": 151
@@ -698,7 +702,7 @@
   }
  },
  "kind": "fixture-population-budget",
- "reason": "Venue suite harness cure (8c9b9124b7): the two venue fixture modules record their grown faces \u2014 env_fixtures.py plants the dummy venue ssh wiring pair and the VENUE_CALLER claim the dispatch harness now requires, and repo_fixture.py plants the repos registry with per-caller results defaults (write_results_registry, its bare origin now born through testsupport's home verb); this manifest update records that deliberate growth. Perf-shapes scanner fixtures (this change): four specimen files under pipeline/gate/tests/fixtures/perfshapes/ \u2014 one convicted and one clean specimen per language form for the repoperfshapes leg's tests; their recorded faces are their authored sizes. Denylist boundary-class specimens (this change): one provisioned-list fixture under pipeline/gate/tests/fixtures/denylist/ — the boundary-marked list the portability leg\u2019s boundary test provisions from; its recorded face is its authored size.",
+ "reason": "Venue suite harness cure (8c9b9124b7): the two venue fixture modules record their grown faces \u2014 env_fixtures.py plants the dummy venue ssh wiring pair and the VENUE_CALLER claim the dispatch harness now requires, and repo_fixture.py plants the repos registry with per-caller results defaults (write_results_registry, its bare origin now born through testsupport's home verb); this manifest update records that deliberate growth. Perf-shapes scanner fixtures (this change): four specimen files under pipeline/gate/tests/fixtures/perfshapes/ \u2014 one convicted and one clean specimen per language form for the repoperfshapes leg's tests; their recorded faces are their authored sizes. Denylist boundary-class specimens (this change): one provisioned-list fixture under pipeline/gate/tests/fixtures/denylist/ \u2014 the boundary-marked list the portability leg\u2019s boundary test provisions from; its recorded face is its authored size. Census fixture (bd74ba9): pipeline/venue/tests/fixtures/census_fixture.py plants the CLI session-census state file the lease unit harness reads its fake session world from; its recorded face is its authored size.",
  "roots": [
   "contracts/persona/persona.json",
   "contracts/fixtures",
@@ -714,8 +718,8 @@
   "pipeline/*/tests/fixtures"
  ],
  "totals": {
-  "bytes": 678472,
-  "files": 169,
-  "lines": 21438
+  "bytes": 683056,
+  "files": 175,
+  "lines": 21592
  }
 }
