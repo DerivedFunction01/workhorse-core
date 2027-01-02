@@ -46,6 +46,19 @@ class OutboxTests(unittest.TestCase):
         states = {p["job_id"]: p["state"] for p in other.pending()}
         self.assertEqual(states, {"job-b": "pending"})
 
+    def test_acked_for_reads_the_jobs_ack_history(self):
+        first, _ = self.outbox.add_or_coalesce("job-a", T0, "agent-due", now=T0)
+        other, _ = self.outbox.add_or_coalesce("job-b", T0, "agent-due", now=T0)
+        self.outbox.ack(first["id"])
+        second, _ = self.outbox.add_or_coalesce("job-a", T0, "agent-due", now=T0)
+        self.outbox.ack(second["id"])
+        self.outbox.add_or_coalesce("job-a", T0, "agent-due", now=T0)
+        rows = self.outbox.acked_for("job-a")
+        self.assertEqual({p["id"] for p in rows}, {first["id"], second["id"]})
+        self.assertEqual(self.outbox.acked_for("job-a", kind="escalation"), [])
+        self.assertEqual(self.outbox.acked_for("job-b"), [])
+        self.assertEqual(self.outbox.acked_for("job-c"), [])
+
     def test_ack_is_explicit_and_separate(self):
         ping, _ = self.outbox.add_or_coalesce("job-a", T0, "agent-due", now=T0)
         self.assertEqual(len(self.outbox.pending()), 1)  # listing does not ack

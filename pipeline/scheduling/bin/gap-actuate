@@ -162,6 +162,27 @@ from ops.gap_actuate.firing import (  # noqa: F401,E402
     plan_admissions, plan_replacements)
 
 
+def _post_measure(outbox, run, plan, entry, now):
+    """Plant the evidence-only measure for one candidate,
+    or suppress the plant when the owning lane has already
+    dispositioned this exact face: the suppression and the
+    acked ping that bars it are named on the pass entry.
+    Returns the planted ping id, or None when suppressed."""
+    acked = _replace.dispositioned_ping(outbox, run, plan)
+    if acked is not None:
+        entry["suppressed_by"] = acked.get("id")
+        entry["detail"] = (
+            "the owning lane dispositioned this exact face "
+            "on ping " + str(acked.get("id"))
+            + "; re-plant suppressed until the face changes"
+        )
+        return None
+    return _replace.post_evidence_only(
+        outbox, run, plan, entry["target_chat"],
+        now, BODY_REF,
+    )
+
+
 def main(argv):
     mode = os.environ.get("GAP_ACTUATE_MODE") or "shadow"
     args = list(argv)
@@ -319,9 +340,8 @@ def main(argv):
             )
             entry["ping_id"] = None
             if live:
-                entry["ping_id"] = _replace.post_evidence_only(
-                    outbox, run, plan, entry["target_chat"],
-                    now, BODY_REF,
+                entry["ping_id"] = _post_measure(
+                    outbox, run, plan, entry, now
                 )
         elif plan.get("backoff_until"):
             # Inside the replacement backoff: the next
@@ -347,9 +367,8 @@ def main(argv):
             )
             entry["ping_id"] = None
             if live:
-                entry["ping_id"] = _replace.post_evidence_only(
-                    outbox, run, plan, entry["target_chat"],
-                    now, BODY_REF,
+                entry["ping_id"] = _post_measure(
+                    outbox, run, plan, entry, now
                 )
         elif not live:
             entry["status"] = "would-issue"

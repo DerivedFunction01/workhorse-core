@@ -250,9 +250,45 @@ def plan_replacements(overview, state, exclusions=(),
     return planned
 
 
+def face_key(run, plan):
+    """The run's current face, the identity an evidence-only
+    disposition attaches to: state, verdict, the stamped
+    evidence sample and its freshness, and corroboration.
+    The face changes when evidence advances, a terminal
+    state lands, the sample crosses its venue clock, or
+    the corroboration state changes."""
+    face = plan.get("face") or {}
+    return {
+        "state": run.get("state"),
+        "verdict": run.get("verdict"),
+        "sample_time": face.get("sample_time"),
+        "face_fresh": face.get("face_fresh"),
+        "corroboration": plan.get("corroboration"),
+    }
+
+
+def dispositioned_ping(outbox, run, plan):
+    """The newest acked evidence-only ping for this run whose
+    recorded face is the run's current face, or None. An ack
+    is the owning lane's disposition act, so a dispositioned
+    face bars a re-plant until the face changes; a ping
+    planted before faces were recorded dispositions nothing."""
+    if outbox is None or not hasattr(outbox, "acked_for"):
+        return None
+    key = face_key(run, plan)
+    for ping in outbox.acked_for(
+        f"gap-actuate-evidence-only-{run.get('run_id')}",
+        kind="agent-due",
+    ):
+        detail = ping.get("detail") or {}
+        if detail.get("face") == key:
+            return ping
+    return None
+
+
 def post_evidence_only(outbox, run, plan, target_chat, now,
                        body_ref):
-    """Evidence-only delivery: an agent-due ping in the scheduler outbox for the run's owning lane, in sampler-staleness form, coalesced per run while it stands (one standing item, never a stream). Returns the ping id."""
+    """Evidence-only delivery: an agent-due ping in the scheduler outbox for the run's owning lane, in sampler-staleness form, coalesced per run while it stands (one standing item, never a stream). The detail carries the run's face, the identity a later ack dispositions. Returns the ping id."""
     detail = {
         "kind": "evidence-only",
         "target_chat": target_chat,
@@ -263,6 +299,7 @@ def post_evidence_only(outbox, run, plan, target_chat, now,
         "basis": plan["basis"],
         "evidence_age_s": run.get("evidence_age_s"),
         "verdict": run.get("verdict"),
+        "face": face_key(run, plan),
     }
     ping, _created = outbox.add_or_coalesce(
         f"gap-actuate-evidence-only-{run.get('run_id')}",

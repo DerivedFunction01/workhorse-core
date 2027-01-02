@@ -149,6 +149,20 @@ class Outbox:
                     return ping
             return None
 
+    def acked_for(self, job_id, kind=None):
+        """Acked pings recorded for one job, newest ack first."""
+        with self._lock, self._file_lock():
+            self._reload()
+            rows = [
+                p for p in self._pings
+                if p["job_id"] == job_id and p["state"] == "acked"
+                and (kind is None or p["kind"] == kind)
+            ]
+            rows.sort(
+                key=lambda p: p.get("acked_at") or "", reverse=True
+            )
+            return rows
+
     def wake_set(self, now, ack_timeout_secs):
         """Pending pings the keeper should wake for now: never woken
         yet, or last woken at least one ack-timeout window ago

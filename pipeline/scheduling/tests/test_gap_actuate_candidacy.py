@@ -126,6 +126,10 @@ class GapActuateCandidacyCase(unittest.TestCase):
         outbox = Outbox(str(self.outbox_dir), Ledger(str(self.outbox_dir)))
         return outbox.pending()
 
+    def ack(self, ping_id):
+        outbox = Outbox(str(self.outbox_dir), Ledger(str(self.outbox_dir)))
+        outbox.ack(ping_id)
+
     def test_frozen_only_records_evidence_only_in_live(self):
         record = self.drive([run_entry("frozen-only")], mode="live")
         repl = self.replacements(record)
@@ -159,6 +163,52 @@ class GapActuateCandidacyCase(unittest.TestCase):
         self.assertEqual(detail["target_chat"], "chat-a")
         self.assertEqual(detail["run_id"], "frozen-only")
         self.assertEqual(detail["basis"], "frozen-evidence")
+
+    def test_dispositioned_face_suppresses_the_replant(self):
+        first = self.drive([run_entry("frozen-only")], mode="live")
+        ping_id = self.replacements(first)[0]["ping_id"]
+        self.assertIsNotNone(ping_id)
+        self.ack(ping_id)
+        record = self.drive([run_entry("frozen-only")], mode="live")
+        entry = self.replacements(record)[0]
+        self.assertEqual(entry["status"], "evidence-only")
+        self.assertIsNone(entry["ping_id"])
+        self.assertEqual(entry["suppressed_by"], ping_id)
+        self.assertEqual(self.pending(), [])
+
+    def test_changed_face_plants_fresh_after_a_disposition(self):
+        first = self.drive([run_entry("frozen-only")], mode="live")
+        ping_id = self.replacements(first)[0]["ping_id"]
+        self.ack(ping_id)
+        advanced = run_entry(
+            "frozen-only",
+            evidence_sampled_at="2026-11-28T11:59:00+00:00",
+            evidence_leg="poll",
+        )
+        record = self.drive([advanced], mode="live")
+        entry = self.replacements(record)[0]
+        self.assertEqual(entry["status"], "evidence-only")
+        self.assertIsNotNone(entry["ping_id"])
+        self.assertNotEqual(entry["ping_id"], ping_id)
+        self.assertNotIn("suppressed_by", entry)
+        pings = [
+            p for p in self.pending()
+            if p["job_id"] == "gap-actuate-evidence-only-frozen-only"
+        ]
+        self.assertEqual(len(pings), 1)
+        self.assertEqual(
+            pings[0]["detail"]["face"]["sample_time"],
+            "2026-11-28T11:59:00+00:00",
+        )
+
+    def test_standing_ping_coalesces_without_a_disposition(self):
+        first = self.drive([run_entry("frozen-only")], mode="live")
+        ping_id = self.replacements(first)[0]["ping_id"]
+        record = self.drive([run_entry("frozen-only")], mode="live")
+        entry = self.replacements(record)[0]
+        self.assertEqual(entry["ping_id"], ping_id)
+        self.assertNotIn("suppressed_by", entry)
+        self.assertEqual(len(self.pending()), 1)
 
     def test_frozen_only_shadow_records_evidence_only(self):
         record = self.drive([run_entry("frozen-only")])
