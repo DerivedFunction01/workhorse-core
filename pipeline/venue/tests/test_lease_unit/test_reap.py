@@ -8,11 +8,12 @@ import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from unit_harness import NOW, cp, gate_permissive, lease, repo, seed_record  # noqa: F401
+from unit_harness import NOW, cp, gate_permissive, lease, plant_census, remove_census, repo, seed_record  # noqa: F401
 
 
 def test_reap_keeps_record_when_sessions_unreadable(repo, tmp_path, monkeypatch):
     seed_record(repo)
+    remove_census()
 
     def boom(*a, **k):
         raise subprocess.TimeoutExpired("colab", 120)
@@ -27,6 +28,7 @@ def test_reap_clears_only_on_confirmed_absent(repo, tmp_path, monkeypatch):
     read can be the session list's flicker, so the first absent
     """
     seed_record(repo)
+    plant_census(())
     out = lease.reap(lambda *a, **k: cp("[]"), repo, now_dt=NOW)
     assert out["action"] == "kept-absent-unconfirmed"
     assert lease.load_record(repo) is not None
@@ -40,16 +42,17 @@ def test_reap_live_read_resets_absence_confirmation(repo, tmp_path, monkeypatch)
     """A live read between absences restarts the clock: the
     second absence is a first absence again, not a clearing."""
     seed_record(repo)
+    plant_census(())
     out = lease.reap(lambda *a, **k: cp("[]"), repo, now_dt=NOW)
     assert out["action"] == "kept-absent-unconfirmed"
 
     def alive(*a, **k):
-        if a and a[0] == "sessions":
-            return cp('["standard"]')
         return cp("")
 
+    plant_census(("standard",))
     out = lease.reap(alive, repo, now_dt=NOW + timedelta(seconds=60))
     assert out["action"] == "kept"
+    plant_census(())
     later = NOW + timedelta(seconds=lease.absent_confirm_s() + 120)
     out = lease.reap(lambda *a, **k: cp("[]"), repo, now_dt=later)
     assert out["action"] == "kept-absent-unconfirmed"
@@ -58,6 +61,7 @@ def test_reap_live_read_resets_absence_confirmation(repo, tmp_path, monkeypatch)
 
 def test_reap_pulses_kernel_when_due_and_skips_when_fresh(repo, tmp_path, monkeypatch):
     seed_record(repo)
+    plant_census(("standard",))
     calls = []
 
     def stub(*a, **k):
@@ -72,12 +76,15 @@ def test_reap_pulses_kernel_when_due_and_skips_when_fresh(repo, tmp_path, monkey
     assert out["action"] == "kept"
     assert out["pulse"] == "ok"
     execs = [c for c in calls if c and c[0] == "exec" and any("lease-pulse" in str(x) for x in c)]
-    assert len(execs) == 1
+    # Two lease-pulse dials: the cadenced pulse, plus the
+    # furniture freshness read (exec-class via kernel_pulse).
+    assert len(execs) == 2
     assert lease.load_record(repo)["last_pulse_at"] == NOW.isoformat()
     calls.clear()
     out2 = lease.reap(stub, repo, now_dt=NOW)
     assert out2["pulse"] == "not-due"
-    assert not [c for c in calls if c and c[0] == "exec" and any("lease-pulse" in str(x) for x in c)]
+    execs2 = [c for c in calls if c and c[0] == "exec" and any("lease-pulse" in str(x) for x in c)]
+    assert len(execs2) == 1  # the freshness dial only
 
 
 def test_reap_pulse_precedes_identity_and_stamps_the_fresh_record(repo, tmp_path, monkeypatch):
@@ -85,6 +92,7 @@ def test_reap_pulse_precedes_identity_and_stamps_the_fresh_record(repo, tmp_path
     kernel pulse is the liveness heartbeat — under a sick
     """
     seed_record(repo)
+    plant_census(("standard",))
     calls = []
 
     def stub(*a, **k):
@@ -117,6 +125,7 @@ def test_reap_pulse_precedes_identity_and_stamps_the_fresh_record(repo, tmp_path
 
 def test_release_keeps_record_when_stop_fails(repo, tmp_path, monkeypatch):
     seed_record(repo)
+    plant_census(("standard",))
 
     def flaky(*a, **k):
         # stop times out; sessions keeps listing the session as alive.
@@ -163,6 +172,7 @@ def test_status_survives_a_stalled_heartbeat_download(repo, tmp_path, monkeypatc
     """The UI's read path: session live + heartbeat download stalled
     still returns the status, with the age reported as unknown."""
     seed_record(repo)
+    plant_census(("standard",))
 
     def stub(*a, **k):
         if a and a[0] == "sessions":
@@ -210,16 +220,17 @@ def test_reap_pulses_even_when_keepalive_relaunch_stalls(repo, tmp_path, monkeyp
     relaunch's stalled upload before ever reaching the kernel pulse,
     """
     seed_record(repo)
+    plant_census(("standard",))
+    pulse_execs = {"n": 0}
 
     def stub(*a, **k):
-        if a and a[0] == "sessions":
-            return cp('["standard"]')
-        if a and a[0] == "download":
-            return cp("", rc=1)  # no heartbeat: relaunch path
         if a and a[0] == "upload":
             raise subprocess.TimeoutExpired("colab", k.get("timeout"))
         if a and a[0] == "exec" and any("lease-pulse" in str(x) for x in a):
-            return cp("lease pulse")
+            pulse_execs["n"] += 1
+            # First dial is the cadenced pulse (ok); the
+            # furniture freshness dial fails: relaunch path.
+            return cp("lease pulse") if pulse_execs["n"] == 1 else cp("", rc=1)
         return cp("")
 
     out = lease.reap(stub, repo, now_dt=NOW)
