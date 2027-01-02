@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""bin/coding: the system's only interface to a coding agent.
+
+Uniform surface over unlike native CLIs; briefs and manifests name this
+wrapper only. A native binary name or flag in a brief is a defect.
+"""
+import argparse
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import coding  # noqa: E402
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="coding")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    run_p = sub.add_parser("run")
+    run_p.add_argument("agent")
+    run_p.add_argument("mode", choices=coding.MODES)
+    run_p.add_argument("--brief", required=True)
+    run_p.add_argument("--model")
+    run_p.add_argument("--placement", default="venue-sealed", choices=coding.PLACEMENTS)
+    run_p.add_argument("--sandbox", choices=("read-only", "writable"))
+    run_p.add_argument("--require", action="append", default=[],
+                       help="capability the brief requires; repeatable")
+    run_p.add_argument("--parallel", action="append", default=[],
+                       metavar="CLASS=N", help="intended parallelism per work class")
+    run_p.add_argument("--worktree")
+    run_p.add_argument("--dry-run", action="store_true",
+                       help="print the native argv without executing")
+
+    models_p = sub.add_parser("models")
+    models_p.add_argument("agent")
+    models_p.add_argument("--by-cost", action="store_true")
+    models_p.add_argument("--free-only", action="store_true")
+
+    wt_p = sub.add_parser("worktrees")
+    wt_p.add_argument("agent")
+    wt_p.add_argument("action", choices=("list",))
+    wt_p.add_argument("--repo", default=".")
+
+    check_p = sub.add_parser("check")
+
+    args = parser.parse_args(argv)
+    reg = coding.load_registry()
+    try:
+        if args.cmd == "check":
+            errors = coding.validate_registry(reg)
+            if errors:
+                for e in errors:
+                    print(f"registry error: {e}")
+                return 1
+            print("registry OK")
+            return 0
+        agent = coding.get_agent(reg, args.agent)
+        if args.cmd == "models":
+            rows = coding.list_models(agent)
+            if args.free_only:
+                rows = [r for r in rows if r["cost_class"] == "free"]
+            if args.by_cost:
+                rows.sort(key=lambda r: (r["input_per_m"] is None,
+                                         r["input_per_m"] or 0))
+            for r in rows:
+                price = "unpriced" if r["input_per_m"] is None else \
+                    f"in {r['input_per_m']}/M out {r['output_per_m']}/M"
+                print(f"{r['id']}\t{r['cost_class']}\t{price}")
+            return 0
+        if args.cmd == "worktrees":
+            for tree in coding.list_worktrees(agent, args.repo):
+                print(tree)
+            return 0
+        # run
+        parallelism = {}
+        for item in args.parallel:
+            cls, _, n = item.partition("=")
+            parallelism[cls] = int(n)
+        coding.check_capabilities(agent, args.placement, args.require, parallelism)
+        if not shutil.which(agent["native_bin"]):
+            raise coding.Refusal(
+                f"agent binary {agent['native_bin']} is not installed at this "
+                "placement; the dependency is optional and external, install "
+                "via pipeline/coding/install.py at provisioning time")
+        prompt = Path(args.brief).read_text(encoding="utf-8")
+        native = coding.build_argv(agent, args.mode, prompt,
+                                   model=args.model, sandbox=args.sandbox)
+        if args.dry_run:
+            print(" ".join(native))
+            return 0
+        proc = subprocess.run(native, cwd=args.worktree,
+                              timeout=agent["limits"]["timeout_default"])
+        return proc.returncode
+    except coding.Refusal as refusal:
+        print(f"refused: {refusal}")
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
