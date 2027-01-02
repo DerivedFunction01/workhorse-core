@@ -1,19 +1,8 @@
 #!/usr/bin/env python3
-"""The venue package's scanner runner (the gate's
-repo-scanners leg): the tunables home is singular.
-
-Every contention or reaping tunable - a timeout, an
-attempt count, a backoff, a budget, a bound, a grace,
-a cadence - is a default in tunables.py's registry,
-read through tunables.value with its env override.
-A module-level numeric constant of that class defined
-anywhere else in the machinery (sync/ and bin/) is a
-finding: it is a value that will be retuned under
-contention pressure, and out here the retune is a code
-change. The scan is name- and shape-based: a module
-level assignment of a numeric literal (or a literal
-product, the 15 * 60 form) to a class-named target.
-"""
+"""The venue package's scanner runner (the gate's repo-scanners leg): the
+tunables home is singular - every contention or reaping tunable is a default
+in tunables.py's registry, read through tunables.value with its env override;
+a module-level numeric constant of that class defined anywhere else in the machinery (sync/ and bin/) is a finding."""
 
 import ast
 import re

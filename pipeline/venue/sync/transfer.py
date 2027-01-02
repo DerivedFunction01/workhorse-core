@@ -47,11 +47,9 @@ def transfer_budget_s() -> float:
 
 def health_window_minutes() -> int:
     return tunables.value("health_window_minutes")
-# The chunked upload's wall budget: one deadline spanning
-# every attempt of every phase and the whole-transfer
-# retry. The per-call subprocess bounds (3600 s on a part
-# The paths spine (paths.py at the package root) owns the
-# root derivation; bound by path — the bootstrap form.
+# The chunked upload's wall budget: one deadline spanning every
+# attempt of every phase, the whole-transfer retry, and the per-call
+# subprocess bounds. The paths spine (paths.py) owns root derivation.
 _paths_spec = _ilu.spec_from_file_location(
     "venue_paths", Path(__file__).resolve().parent.parent / "paths.py")
 _paths = _ilu.module_from_spec(_paths_spec)

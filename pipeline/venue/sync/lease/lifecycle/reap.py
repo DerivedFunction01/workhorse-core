@@ -103,10 +103,9 @@ def _reap_lifecycle(colab, repo: Path, cfg: dict, rec: dict, grant: dict | None,
     """
     stop = lease_stop.current(repo)
     if stop is not None and stop["level"] == "kill" and (rec.get("venue") or foundation.VENUE) != "local":
-        # The kill broadcast leg: every cycle re-runs the
-        # release while the stop stands, so a lease minted
-        # in a race with the stop is released on the next
-        # pass; release is idempotent, duplicates harmless.
+        # The kill broadcast leg: every cycle re-runs the release
+        # while the stop stands, so a lease minted in a race is
+        # released next pass; release is idempotent, duplicates harmless.
         out = endings.release(colab, repo, reason="kill-stop", session=rec["session"], now_dt=now_dt)
         return out, out.get("action") != "released"
     if state == "unknown":
@@ -280,14 +279,9 @@ def reap(colab, repo: Path, now_dt: datetime | None = None, gate: GateScope | No
 
 
 def _census_leg(repo, leg, run):
-    """One census leg of the reap pass. Both census faces
-    are pure derivations from the live census and the
-    record set, re-derived whole on the next pass - so a
-    writer failure on a census write (the coupled serve's
-    restart window refusing the ops route past its retry
-    ladder) degrades the leg to a deferral stamped on the
-    pass, never a dead pass: the record acts below are
-    the pass's substance and they still run."""
+    """One census leg of the reap pass. Census faces are pure
+    derivations, re-derived whole next pass, so a writer failure
+    degrades the leg to a stamped deferral; the record acts still run."""
     try:
         return run()
     except foundation.WRITER.WriterError as exc:

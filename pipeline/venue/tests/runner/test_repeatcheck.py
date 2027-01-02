@@ -531,12 +531,8 @@ def test_cli_verbs_work_the_store(tmp_path, capsys):
 
 
 def test_seal_identity_moves_the_fingerprint_and_unlocks(tmp_path):
-    """The local form's unlock: a re-sealed payload is a
-    changed payload - the fingerprint moves with the
-    seal, so a history convicted under the old seal no
-    longer exact-matches the cured fire, while the same
-    seal still convicts.
-    """
+    """The local form's unlock: a re-sealed payload moves the fingerprint,
+    so the old seal's convictions no longer exact-match; the same seal convicts."""
     seal_a = {"files": [{"name": "run.sh", "sha256": "a" * 64}]}
     seal_b = {"files": [{"name": "run.sh", "sha256": "b" * 64}]}
     assert rc.seal_identity(seal_a) != rc.seal_identity(seal_b)

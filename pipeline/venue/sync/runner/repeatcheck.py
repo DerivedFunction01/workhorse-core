@@ -90,10 +90,9 @@ def _payload_hash(source: dict) -> str:
 
 
 def seal_identity(seal_entry) -> str:
-    """A seal entry's payload identity: the hash of its
-    files' (name, sha256) set - the local form's payload
-    fingerprint leg, so a re-sealed payload is a changed
-    payload in the fingerprint and in change evidence."""
+    """A seal entry's payload identity: the hash of its files' (name, sha256)
+    set - the local form's payload fingerprint leg, so a re-sealed payload is
+    a changed payload in the fingerprint and in change evidence."""
     files = (seal_entry or {}).get("files") or []
     pairs = sorted(
         (str(f.get("name")), str(f.get("sha256")))

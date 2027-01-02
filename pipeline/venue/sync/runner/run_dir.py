@@ -25,10 +25,9 @@ _tunables_spec = _tunables_ilu.spec_from_file_location(
 tunables = _tunables_ilu.module_from_spec(_tunables_spec)
 sys.modules[_tunables_spec.name] = tunables
 _tunables_spec.loader.exec_module(tunables)
-# One create attempt's base bound, before the phase
-# remainder and the per-attempt budget cap it in
-# run_dir_attempt_timeout_s: the kernel --timeout rides
-# the capped bound, never the whole phase
+# One create attempt's base bound, before the phase remainder and the
+# per-attempt budget cap it in run_dir_attempt_timeout_s: the kernel
+# --timeout rides the capped bound, never the whole phase.
 
 
 def run_upload_dir(run_id: str) -> str:

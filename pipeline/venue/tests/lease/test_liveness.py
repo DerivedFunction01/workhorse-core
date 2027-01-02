@@ -146,10 +146,8 @@ def test_healthy_is_silent(tmp_path):
 
 
 def test_all_checks_every_record_and_aggregates(tmp_path):
-    """The generic job's mode: --all runs the per-session
-    check over every live record and aggregates the speech
-    contract - silent at exit 0 when none speaks, exit 3
-    with the speaking session's line when one does."""
+    """--all checks every live record and aggregates the speech contract:
+    silent at exit 0 when none speaks, exit 3 with the speaker's line."""
     fx = healthy(tmp_path)
     r = fx.run("--all")
     assert r.returncode == 0, r.stderr
@@ -424,10 +422,8 @@ def test_venue_unreachable_carried_ok_reading_is_no_disk_finding(tmp_path):
 
 
 def test_local_record_composes_no_pulse_finding(tmp_path):
-    """A local target record carries no keepalive pulse:
-    an ancient, failed pulse stamp on it composes no
-    finding - its health face is its binding presence and
-    the sampler's venue-state findings."""
+    """A local record carries no keepalive pulse: an ancient
+    failed stamp composes no finding; presence is its face."""
     fx = Fixture(tmp_path)
     fx.record(venue="local", host=None, shape="local",
               last_pulse_result="failed",
@@ -593,10 +589,8 @@ def test_render_entry_shape():
     assert "${REPO}/../venue/bin/venue-liveness" in text
     assert SESSION in text
 def test_reconcile_retires_every_entry(tmp_path):
-    """The janitor contract under the generic liveness job:
-    every standing per-session entry is legacy, so reconcile
-    retires the live session's and the orphan's alike and
-    arms nothing."""
+    """The janitor contract: every standing per-session entry
+    is legacy, so reconcile retires all alike and arms nothing."""
     jobs = tmp_path / "jobs"
     jobs.mkdir()
     repo = tmp_path / "runner"

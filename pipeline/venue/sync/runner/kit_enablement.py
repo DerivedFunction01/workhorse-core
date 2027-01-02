@@ -1,20 +1,7 @@
-"""Kit enablement: the Colab kit is planted on every
-local venue, and enablement is a single fleet-wide
-recorded state - default off, enabled for exactly one
-node by the owner's manual act. The record carries an
-epoch: the kit acts only while it holds the current
-epoch, so a takeover (which increments it) fences a
-returning former holder by construction - it reads its
-own epoch superseded and stands down without acting.
-Takeover grounds on positive evidence only: the holder's
-own daemon stamps stopping as it goes down, and a stamp
-standing past the bound, with a fresh-heartbeated standby
-next in the config's priority order, is the whole case -
-a failed route or pulse is a route fact and never
-grounds a takeover. An owner-disabled node never
-auto-enables, and the lease stop binds above enablement
-on every node.
-"""
+"""Kit enablement: one fleet-wide recorded state, default off, enabled for
+exactly one node by the owner's manual act. The record's epoch fences holders:
+the kit acts only while it holds the current epoch, and takeover grounds on
+positive evidence only - the holder's stopping stamp aged past the bound, with a fresh-heartbeated standby next in priority; an owner-disabled node never auto-enables, and the lease stop binds above enablement."""
 
 import json
 from datetime import datetime, timezone
@@ -96,9 +83,8 @@ def enable(var_dir, name: str, source: str,
 def disable(var_dir, name: str, source: str,
             now: datetime | None = None) -> dict:
     """Owner-disabled: the node never auto-enables, and
-    disabling the holder vacates the duty (new epoch)
-    until the owner enables another - no takeover is
-    grounded by an owner's disable."""
+    disabling the holder vacates the duty (new epoch) -
+    no takeover is grounded by an owner's disable."""
     now = now or datetime.now(timezone.utc)
     record = read_record(var_dir)
     if name not in record["disabled"]:
@@ -111,11 +97,9 @@ def disable(var_dir, name: str, source: str,
 
 def _standing(face: dict | None, now: datetime, fresh_s: int,
               stopping_bound_s: int) -> bool:
-    """A chain node stands on its own positive faces: a
-    fresh heartbeat of its own stamping, and no stopping
-    stamp aged past the bound against it. A fresh stopping
-    stamp under a fresh heartbeat is a daemon mid-restart
-    - it stands, and nothing rolls on it."""
+    """A chain node stands on its own positive faces: a fresh
+    heartbeat of its own stamping and no stopping stamp aged
+    past the bound; a fresh stopping stamp under a fresh heartbeat is a daemon mid-restart - it stands."""
     if not face:
         return False
     age = _age_s(now, face.get("heartbeat_at"))
@@ -129,22 +113,9 @@ def chain_seat(var_dir, chain, faces: dict,
                now: datetime | None = None,
                stopping_bound_s: int | None = None,
                fresh_s: int = 300) -> dict | None:
-    """The chain's seat for this pass, after the pay
-    monitor's forward chain: enablement sits at the
-    highest standing node in the ordered chain and rolls
-    down on the holder's loss - loss grounded on positive
-    evidence only, the holder's own stopping stamp aged
-    past the bound; silence grounds nothing and the seat
-    does not move. Failback is the same walk from the
-    top: a higher node standing fresh again resumes the
-    seat at the next pass. Every roll increments the
-    epoch, fencing the former holder. The chain's floor
-    is the VM: when no node stands after a grounded
-    loss, the seat is the floor (holder "vm"), and a node
-    standing fresh again rolls the seat up off the
-    floor. With no holder seated (never enabled, or
-    vacated by an owner's disable) the chain seats
-    nothing - the owner's enable is the base act."""
+    """The chain's seat for this pass: the highest standing node in the ordered
+    chain, rolling down only on grounded loss (the holder's stopping stamp aged
+    past the bound; silence grounds nothing) and back up on failback; every roll increments the epoch, and the floor is the VM (holder "vm")."""
     if stopping_bound_s is None:
         stopping_bound_s = tunables.value("kit_stopping_bound_s")
     now = now or datetime.now(timezone.utc)
@@ -196,13 +167,9 @@ def grant_for(record: dict, name: str) -> dict | None:
 def kit_may_act(grant: dict | None, name: str, now: datetime,
                 confirm_fresh_s: int | None = None,
                 stop: str | None = None) -> bool:
-    """The fencing check in the kit's act path: act only
-    holding a grant under the current epoch, freshly
-    confirmed by the arbiter (a returning former holder's
-    stale grant fails here until re-confirmed, and the
-    arbiter never re-confirms a fenced holder), and only
-    while no lease stop stands - the stop binds above
-    enablement on every node."""
+    """The fencing check: act only holding a current-epoch grant
+    freshly confirmed by the arbiter (a stale grant fails here;
+    the arbiter never re-confirms a fenced holder), and only while no lease stop stands."""
     if confirm_fresh_s is None:
         confirm_fresh_s = tunables.value("kit_confirm_fresh_s")
     if stop is not None or not grant:

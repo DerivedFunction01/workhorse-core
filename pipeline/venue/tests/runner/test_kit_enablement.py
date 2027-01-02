@@ -1,10 +1,6 @@
-"""Kit enablement as a chain: enablement sits at the
-highest standing node and rolls on positive evidence -
-roll-down on the holder's aged stopping stamp, failback
-when a higher node stands again, the VM floor when no
-node stands, no roll on silence, and the epoch fence on
-every roll.
-"""
+"""Kit enablement as a chain: enablement sits at the highest standing
+node and rolls on positive evidence only - roll-down on the holder's
+aged stopping stamp, failback up, VM floor, epoch fence on every roll."""
 
 import sys
 from datetime import datetime, timedelta, timezone

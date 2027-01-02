@@ -1,18 +1,7 @@
-"""Fire-time evidence for a node-owned local target (the
-offload form, docs/offload-form.md): the node's own
-standing passes keep the cadence on the node, and a
-fresh route-check mirrors the node's evidence - its
-newest samples and its liveness face - into this tree's
-var before pricing, so the verdict reads the node's
-ground truth at fire time instead of a pulse leg this
-host's classes cannot dial.
-
-The target declares its node's state home in its venue
-config entry ("node_var"); a target without the
-declaration is not node-owned and this read is a no-op.
-Every failure is a no-op: the verdict then prices
-whatever evidence already stands.
-"""
+"""Fire-time evidence for a node-owned local target (docs/offload-form.md):
+a fresh route-check mirrors the node's own evidence - its newest samples and
+liveness face - into this tree's var before pricing, so the verdict reads the
+node's ground truth at fire time. A target declares its node's state home as "node_var" in its venue config; without it the target is not node-owned, and every failure is a no-op."""
 
 import json
 import subprocess
@@ -48,11 +37,9 @@ def _node_samples(var_dir: Path, name: str, target: dict, run) -> list:
 
 
 def _writer():
-    """The mirror's write: a reader-side cache of evidence
-    the node authored, written through the platform
-    writer directly - never through the lease binding,
-    whose performed-by form needs a server this read
-    does not stand in."""
+    """The mirror's write: node-authored evidence cached
+    reader-side, written through the platform writer -
+    never the lease binding, whose server this read lacks."""
     from ..lease.core import foundation
 
     if foundation.WRITER is not None:
@@ -78,9 +65,8 @@ def _mirror_face(var_dir: Path, name: str, target: dict, run, remote_name: str, 
 
 def refresh_from_node(var_dir, name: str, *, run=None) -> str | None:
     """Mirror the node's evidence for one target into this
-    tree's var: its newest samples appended to the local
-    store and its liveness face replacing the local copy.
-    The newest mirrored sample's stamp, or None."""
+    tree's var: newest samples appended, its liveness face
+    replacing the local copy. The newest stamp, or None."""
     run = run or subprocess.run
     from ..lease.core import foundation
     from .venue_sample import SampleStore
@@ -116,12 +102,9 @@ def refresh_from_node(var_dir, name: str, *, run=None) -> str | None:
 
 
 def mirror_fresh(var_dir, name: str) -> None:
-    """The fresh-check act for one name: when the name is
-    a node-owned local target - its config declaration
-    carries node_var, the same declaration refresh reads -
-    this mirrors its node evidence; anything else, and
-    every failure, is a no-op: the mirror never blinds a
-    verdict."""
+    """The fresh-check act for one name: for a node-owned local target (its
+    config declaration carries node_var) this mirrors its node evidence;
+    anything else, and every failure, is a no-op - the mirror never blinds a verdict."""
     try:
         refresh_from_node(var_dir, name)
     except Exception:  # noqa: BLE001 - pricing proceeds on standing evidence

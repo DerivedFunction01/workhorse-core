@@ -467,13 +467,9 @@ def catalog_for_repo(repo) -> dict:
 
 
 def catalog_shape_error(job, cfg) -> "str | None":
-    """The manifest's shape against the one catalog:
-    config/lease.json's venue_shapes is the single source
-    for shape ids - a manifest naming a shape outside its
-    venue kind's catalog refuses here, at formation, with
-    the catalog's real ids named. A kind with no catalog
-    in the config (the Colab space is the CLI's, dynamic)
-    is not bound by this leg."""
+    """The manifest's shape against the one catalog: config/lease.json's
+    venue_shapes is the single source for shape ids - a manifest naming a shape
+    outside its venue kind's catalog refuses here, at formation, naming the real ids; a kind with no catalog is unbound."""
     venue = job.get("venue") or "colab"
     shapes = ((cfg or {}).get("venue_shapes") or {}).get(venue)
     if not shapes:

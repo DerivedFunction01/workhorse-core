@@ -1,8 +1,6 @@
-"""The reap's census legs degrade on a writer failure:
-the census faces are re-derived whole next pass, so an
-ops-route refusal on a census write defers the leg and
-the pass still completes - it never dies there.
-"""
+"""The reap's census legs degrade on a writer failure: an ops-route
+refusal defers the leg, the pass still completes, and the census
+faces are re-derived whole next pass."""
 
 import sys
 from datetime import datetime, timezone

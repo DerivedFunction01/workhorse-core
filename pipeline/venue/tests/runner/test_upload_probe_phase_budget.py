@@ -144,11 +144,8 @@ def make_src(tmp_path, name, size=SIZE):
 
 
 def test_attempt_timeout_capped_at_the_phase_remainder(tmp_path, monkeypatch):
-    """The base probe timeout is 300 s; the phase budget
-    is 45 s; the per-attempt budget (40 s at the registry
-    default) binds below both: no attempt carries the
-    whole phase, and none exceeds the phase budget.
-    """
+    """Base probe timeout 300 s, phase budget 45 s: the per-attempt budget
+    (40 s registry default) binds below both - no attempt carries the phase."""
     monkeypatch.setenv("VENUE_RUN_PROBE_TIMEOUT_S", "300")
     monkeypatch.setenv("VENUE_RUN_PROBE_BUDGET_S", "45")
     colab = ScriptedColab([("absent",), ("size", SIZE)])

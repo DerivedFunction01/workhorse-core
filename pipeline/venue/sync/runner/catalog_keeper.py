@@ -1,19 +1,7 @@
-"""The catalog keeper: the sampler keeps the one file
-true. config/lease.json's venue_shapes is the single
-source for target and shape names; this module's checks
-compare the catalog's entry for a node against what the
-node itself reports - its own target name in its own
-config, its hostname, its distro - and price the two
-faces the keeper stamps: drift (the catalog's label for
-the node disagrees with the node's reported name, or no
-entry names the node at all) and identity change (the
-node's reported name, host, or distro differs from the
-last record). The keeper runs in the node's own pass,
-beside the sampler leg that observes it; a restart-only
-reconcile was considered and rejected - identity drift
-between restarts would stand unobserved, and the
-sampler's cadence is the standing observation.
-"""
+"""The catalog keeper, running in the node's own pass beside the sampler:
+config/lease.json's venue_shapes is the single source for target and shape
+names, and this module compares the catalog's entry for a node against what
+the node itself reports - target name, hostname, distro - stamping drift (the label disagrees, or no entry names the node) and identity change (a reported field differs from the last record)."""
 
 import json
 import socket
@@ -21,10 +9,9 @@ from pathlib import Path
 
 
 def self_report(repo) -> dict:
-    """What this node reports about itself: its target
-    name from its own config (the local targets' sole
-    key, in the node's own tree), its hostname, and its
-    distro id from /etc/os-release."""
+    """What this node reports about itself: its target name from its own
+    config (the local targets' sole key, in the node's own tree), its
+    hostname, and its distro id from /etc/os-release."""
     name = None
     try:
         cfg = json.loads((Path(repo) / "config" / "lease.json").read_text())
@@ -44,10 +31,9 @@ def self_report(repo) -> dict:
 
 
 def catalog_drift(cfg: dict, report: dict) -> dict | None:
-    """The drift face for a node, or None when the one
-    file and the node agree: every catalog entry naming
-    this target must carry the node's reported name as
-    its label, and at least one entry must name it."""
+    """The drift face for a node, or None when the file
+    and the node agree: every entry naming this target
+    carries the node's name as its label; one must exist."""
     name = report.get("name")
     if not name:
         return {"detail": "the node reports no target name of its own"}

@@ -1,10 +1,6 @@
-"""The contention tunables carry env-backed defaults:
-each value reads its VENUE_* name at use through the one
-tunables home, so retuning the launch window is a config
-act, not a code change. The stub lands on the tunables
-module's own env binding - the single seam every
-consumer's reader passes through.
-"""
+"""The contention tunables carry env-backed defaults: each value reads
+its VENUE_* name at use through the one tunables home, stubbed at the
+module's own env binding - the single seam every reader passes through."""
 
 import sys
 import types

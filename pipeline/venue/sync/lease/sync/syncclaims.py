@@ -30,12 +30,9 @@ DEFAULT_MAX_SYNC_SECONDS = 300
 # and a journal line is ~150 bytes, so 256 KiB of tail is on the
 JOURNAL_TAIL_BYTES = 256 * 1024
 
-# Run-record activity evidence carries a freshness bound: a
-# live run's record file is re-saved on every reconcile outcome
-# (checkpoint read, poll failure, state change), so a record
-# A free detached record (one not registered on a lease) stays
-# evidence at most one session lifetime: nothing outlives the
-# 12 h cap of the session it runs on.
+# Run-record activity evidence carries a freshness bound: a live
+# run's record is re-saved on every reconcile outcome, and a free
+# detached record stays evidence at most one session lifetime (12 h cap).
 
 
 def _parse(text) -> datetime | None:

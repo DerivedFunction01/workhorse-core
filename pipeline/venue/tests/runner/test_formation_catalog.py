@@ -1,9 +1,6 @@
-"""Formation validation: the manifest's shape is priced
-against the one catalog (config venue_shapes) in the
-formation pass, with the catalog's real ids named in the
-refusal - a nickname promoted out of notes dies where
-the job is written, not at placement.
-"""
+"""Formation validation: the manifest's shape is priced against the
+one catalog (config venue_shapes) in the formation pass, with the
+catalog's real ids named in the refusal."""
 
 import sys
 from pathlib import Path

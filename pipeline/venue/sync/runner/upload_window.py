@@ -43,26 +43,22 @@ def probe_phase_budget_s() -> float:
 def upload_attempt_timeout_s(window_elapsed_s: float, base_timeout_s: float) -> float:
     """One byte-upload attempt's subprocess bound: the
     size-scaled base timeout capped at the file budget's
-    remainder, floored at 1 s — probe_attempt_timeout_s's
-    """
+    remainder, floored at 1 s."""
     remaining = upload_budget_s() - window_elapsed_s
     return max(1.0, min(float(base_timeout_s), remaining))
 
 
-# One probe attempt's share of the phase budget, the
-# run-dir attempt budget's sibling: the phase prices
-# several attempts against channel weather, so no
-# single attempt may hold the whole phase.
+# One probe attempt's share of the phase budget: the
+# phase prices several attempts against channel weather,
+# so no single attempt may hold the whole phase.
 def probe_attempt_budget_s() -> float:
     return tunables.value("probe_attempt_budget_s")
 
 
 def probe_attempt_timeout_s(phase_elapsed_s: float, base_timeout_s: float) -> float:
-    """One probe attempt's subprocess bound: the base
-    probe timeout capped at the per-attempt budget and
-    at the phase budget's remainder, floored at 1 s.
-    A single attempt always runs — the
-    """
+    """One probe attempt's subprocess bound: the base probe timeout capped
+    at the per-attempt budget and at the phase budget's remainder,
+    floored at 1 s. A single attempt always runs."""
     remaining = probe_phase_budget_s() - phase_elapsed_s
     return max(1.0, min(float(base_timeout_s), probe_attempt_budget_s(), remaining))
 
@@ -76,11 +72,9 @@ def run_dir_phase_budget_s() -> float:
     return tunables.value("run_dir_phase_budget_s")
 
 
-# One run-dir attempt's share of the phase budget: the
-# phase prices several attempts against channel weather,
-# so no single attempt may hold the whole phase - a hung
-# exec dies at this bound and the loop retries or verifies
-# inside the remainder.
+# One run-dir attempt's share of the phase budget: the phase prices
+# several attempts against channel weather, so no single attempt may hold
+# the whole phase - a hung exec dies at this bound; the loop retries inside the remainder.
 
 
 def run_dir_attempt_budget_s() -> float:
@@ -89,10 +83,8 @@ def run_dir_attempt_budget_s() -> float:
 
 def run_dir_attempt_timeout_s(phase_elapsed_s: float, base_timeout_s: float) -> float:
     """One run-dir attempt's subprocess bound: the base
-    bound capped at the per-attempt budget and at the
-    run-dir phase budget's remainder, floored at 1 s —
-    probe_attempt_timeout_s's rule priced
-    """
+    bound capped at the per-attempt budget and the phase
+    remainder, floored at 1 s - probe_attempt_timeout_s's rule."""
     remaining = run_dir_phase_budget_s() - phase_elapsed_s
     return max(1.0, min(float(base_timeout_s), run_dir_attempt_budget_s(), remaining))
 

@@ -1,10 +1,6 @@
-"""The reaping tunables carry env-backed defaults:
-the reap's read bounds and the absence-confirmation
-window read their VENUE_LEASE_* names at use through
-the one tunables home. The stub lands on the tunables
-module's own env binding - the single seam every
-consumer's reader passes through.
-"""
+"""The reaping tunables carry env-backed defaults: the read bounds
+and absence-confirmation window read their VENUE_LEASE_* names at use
+through the one tunables home, stubbed at its own env binding."""
 
 import sys
 import types

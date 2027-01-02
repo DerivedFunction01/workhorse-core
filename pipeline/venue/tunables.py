@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
-"""The venue machinery's one home for its contention
-and reaping tunables: every timeout, attempt count,
-backoff, budget, bound, and cadence the launch window,
-the transfer paths, and the lease machinery price
-against channel weather lives in this file's registry
-as a default with its env override name beside it.
-Consumers read value(key) at use - a retune is an env
-or config act, never a code change - and the package
-scanner (scanners.py) convicts a class constant
-defined anywhere else in the machinery.
-"""
+"""The venue machinery's one home for contention and reaping tunables:
+every timeout, attempt, backoff, budget, bound, and cadence is a registry
+default here with its env override name, read via value(key) at use - a
+retune is env or config, never code; scanners.py convicts the class elsewhere."""
 
 import importlib.util as _ilu
 import os

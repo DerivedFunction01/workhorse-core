@@ -138,13 +138,9 @@ OPS_CLIENT = _load_ops_client()
 
 
 def _writer_binding() -> str:
-    """The node's declared writer binding, from its own
-    venue config: "local" binds the writer's protocol in
-    this process; anything else (including no declaration)
-    keeps the performed-by-/ops binding. A node whose
-    process classes are never write-denied declares
-    "local"; the declaration is per-node config, never
-    code, so the fleet's nodes bind independently."""
+    """The node's declared writer binding, from its own venue
+    config: "local" binds the writer's protocol in-process;
+    anything else (including none) keeps the /ops binding."""
     cfg = load_config(venue_dir())
     declared = cfg.get("writer_binding") if isinstance(cfg, dict) else None
     return "local" if declared == "local" else "ops"

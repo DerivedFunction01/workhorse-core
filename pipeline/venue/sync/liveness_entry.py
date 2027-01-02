@@ -1,13 +1,7 @@
-"""The liveness registry's legacy entries and the records
-read the generic checker consumes. Built-in liveness is
-one generic scheduler entry running bin/venue-liveness
---all over the live lease records; the per-session entries
-the lease core used to mint into the scheduler registry
-are legacy, and this module carries only their
-retirement: the --sync janitor deletes every standing
-entry, and a gone session's own check deletes its entry
-and state. load_records is the fleet's target-set read.
-"""
+"""The liveness registry's legacy entries and the records read
+the generic checker consumes. Built-in liveness is one generic
+scheduler entry over the live lease records; per-session entries
+are legacy - the --sync janitor and a gone session's check retire them."""
 from __future__ import annotations
 
 import importlib.util as _ilu
@@ -116,10 +110,9 @@ def remove_for_session(repo: Path, session: str) -> str:
 
 
 def reconcile(repo: Path, records: list) -> dict:
-    """The janitor pass: every standing per-session entry
-    is legacy under the generic liveness job, so each one
-    is retired, live session or not. Returns what changed;
-    armed is always empty - nothing mints entries."""
+    """The janitor pass: every standing per-session entry is legacy
+    under the generic liveness job, so each is retired, live or not.
+    Returns what changed; armed is always empty - nothing mints entries."""
     jd = jobs_dir(repo)
     if jd is None:
         return {"armed": [], "removed": [], "unavailable": True}

@@ -1,8 +1,6 @@
-"""The verify-probe phase holds several attempts: one
-hung exec dies at the per-attempt bound and the loop
-retries inside the phase, instead of a single attempt's
-kernel timeout holding the whole phase budget.
-"""
+"""The verify-probe phase holds several attempts: one hung exec dies
+at the per-attempt bound and the loop retries inside the phase, instead
+of one attempt's kernel timeout holding the whole phase budget."""
 
 import hashlib
 import json

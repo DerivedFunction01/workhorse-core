@@ -1,8 +1,6 @@
-"""The run-dir phase holds several attempts: one hung
-exec dies at the per-attempt bound and the loop retries
-or verifies inside the phase, instead of a single
-attempt's CLI timeout holding the whole phase budget.
-"""
+"""The run-dir phase holds several attempts: one hung exec dies at
+the per-attempt bound and the loop retries or verifies inside the
+phase, instead of one attempt's CLI timeout holding the whole budget."""
 
 import json
 import subprocess

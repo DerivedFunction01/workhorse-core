@@ -184,17 +184,12 @@ def _adopt_handover(colab, repo: Path, cfg: dict, rec: dict, now_dt: datetime) -
 
 
 def _first_touch_battery(colab, repo: Path, rec: dict, session: str, now_dt: datetime, origin: str) -> None:
-    """The new generation's first dials, concentrated in
-    the pass that created it - acquire's battery, mirrored:
-    the keepalive assignment, provisioning, the identity
-    baseline, a pulse with its stamp, and the host capture.
-    A renewal child left un-batteried is first dialed by
-    whatever cadence or fire reaches it later, at that
-    hour; batteried here, every later dial is a repeat."""
-    # Each leg is isolated: the swap already happened, and
-    # a leg that cannot run in this pass must not unwind
-    # the renewal - it simply leaves its dial to the next
-    # pass, the un-batteried form for that leg alone.
+    """The new generation's first dials, concentrated in the pass
+    that created it - acquire's battery, mirrored: keepalive,
+    provisioning, identity baseline, a stamped pulse, host capture."""
+    # Each leg is isolated: the swap already happened, so a leg
+    # that cannot run must not unwind the renewal - it leaves
+    # its dial to the next pass, un-batteried for that leg alone.
     legs = (
         lambda: keepalive.ensure_keepalive(colab, repo, session),
         lambda: provisioning.ensure_provisioning(colab, repo, session),

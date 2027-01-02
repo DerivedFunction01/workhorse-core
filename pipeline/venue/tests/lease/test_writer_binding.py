@@ -1,8 +1,6 @@
-"""The writer seam's per-node binding: a node declaring
-writer_binding "local" in its venue config writes through
-the writer's protocol in-process even with the ops client
-standing; an undeclared node keeps the performed binding.
-"""
+"""The writer seam's per-node binding: a node declaring writer_binding
+"local" writes through the writer's protocol in-process even with the
+ops client standing; an undeclared node keeps the performed binding."""
 
 import importlib.util
 import json

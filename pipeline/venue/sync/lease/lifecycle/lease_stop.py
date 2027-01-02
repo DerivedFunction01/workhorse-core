@@ -1,16 +1,7 @@
-"""The lease stop: a recorded state every minting path
-reads before it mints. Two levels - halt (no extensions,
-no successor generations; standing sessions live out
-their caps) and kill (standing Colab leases released).
-The record stands in the shared var, written by whichever
-surface the owner reaches; a chat word actuated through
-bin/venue-lease-stop is the always-available surface, and
-any other surface is a writer of the same record, never
-the only path. The kill side broadcasts: every pass that
-can release does, duplicates harmless, since release is
-idempotent. The mint side stays singleton and gated:
-minting under a standing stop is the defect.
-"""
+"""The lease stop: a recorded state every minting path reads before
+it mints. Halt blocks extensions and successors; kill also releases
+standing Colab leases, broadcast idempotently. The record stands in
+the shared var (bin/venue-lease-stop always a writer); minting under it is the defect."""
 
 import json
 from datetime import datetime, timezone
@@ -68,12 +59,9 @@ def mint_refusal(repo: Path) -> dict | None:
 
 
 def execute_kill(colab, repo: Path) -> list[dict]:
-    """Release every standing Colab lease, through the
-    endings machinery's own release (stop the session,
-    settle the spend, delete the record). Idempotent: a
-    lease already released is simply absent on the next
-    pass. Local targets are machines, not leases, and are
-    never this act's subject."""
+    """Release every standing Colab lease through the endings
+    machinery's own release (stop, settle spend, delete record).
+    Idempotent; local targets are machines, never this act's subject."""
     from . import endings
 
     out = []

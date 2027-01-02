@@ -308,13 +308,9 @@ def execute(ctx: dict) -> int:
         # exec starts the job under nohup; the CLI is never the job's lifeline.
         # The payload runs under a stamp wrapper (launch.build_launch_stamp):
         job_args = "".join(f",'{a}'" for a in rewrite_upload_args(job.get("args", []), {Path(u).name for u in job.get("uploads", [])}, run_id) + (["--skip-clone"] if seeded else []) + extra_args)
-        # Bucket rendezvous (adapter doc, Form B): a
-        # bucket-declared run plants its grant and carries
-        # the rendezvous in its stamp - the snippet source
-        # read from its one tracked home, its env on the
-        # launcher - and a refused or absent adapter
-        # degrades the run to the pull route on its record
-        # rather than failing it.
+        # Bucket rendezvous (adapter doc, Form B): a bucket-declared run plants
+        # its grant and carries the rendezvous in its stamp (snippet source from
+        # its tracked home, env on the launcher); a refused adapter degrades to pull.
         _rendezvous_spec = None
         _rendezvous_env: tuple = ()
         _results_face = rec.get("results") or {}

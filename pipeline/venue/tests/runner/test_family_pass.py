@@ -44,9 +44,8 @@ def test_due_stamps_hold_the_slow_legs(monkeypatch, tmp_path):
     _run(monkeypatch, tmp_path, [0, 0, 0, 0, 0])
     rc, calls, _state = _run(monkeypatch, tmp_path, [0, 0, 0, 0, 0])
     assert rc == 0
-    # An immediate second pass: the 5-minute legs are due
-    # again only after their cadence; at the same instant
-    # nothing is due.
+    # An immediate second pass: the 5-minute legs are due again only
+    # after their cadence; at the same instant nothing is due.
     assert calls == []
 
 

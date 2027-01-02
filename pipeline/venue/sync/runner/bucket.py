@@ -192,12 +192,9 @@ def load_backend(name="hf"):
 
 
 def rendezvous_env(rec, backend, token) -> dict:
-    """The session-side rendezvous plant for one
-    bucket-declared run: the adapter's active bucket id,
-    the run's prefix, its declared outputs and out dir
-    key names, and the credential the plant channel
-    carries (the adapter doc's standing exception - the
-    credential rides the launch env, never a file)."""
+    """The session-side rendezvous plant for one bucket-declared run: the
+    adapter's active bucket id, the run's prefix, its declared outputs and
+    out dir key names, and the plant channel's credential (which rides the launch env, never a file)."""
     results = rec.get("results") or {}
     return {
         "BUCKET_ID": backend.active_bucket_id() or results.get("bucket") or "",

@@ -143,9 +143,8 @@ def _load_dispatch_package(tmp_path):
     sys.modules[f"{PKG3}.foundation"] = foundation
 
     def _catalog_for_repo(repo):
-        """manifest_shape.catalog_for_repo in miniature:
-        config/lease.json read directly, {} when it
-        cannot be read."""
+        """manifest_shape.catalog_for_repo in miniature: config/lease.json
+        read directly, {} when it cannot be read."""
         try:
             parsed = json.loads((Path(repo) / "config" / "lease.json").read_text())
         except (OSError, ValueError):
