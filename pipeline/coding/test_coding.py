@@ -33,9 +33,9 @@ class RegistryTests(unittest.TestCase):
                                 "-m", "gpt-x", "do it"])
 
     def test_unresolved_model_refuses(self):
-        agent = coding.get_agent(self.reg, "kilo")
+        agent = coding.get_agent(self.reg, "codex")
         with self.assertRaises(coding.Refusal):
-            coding.build_argv(agent, "code", "do it", model="ember")
+            coding.build_argv(agent, "code", "do it", model="example")
 
     def test_unsupported_mode_refuses(self):
         agent = coding.get_agent(self.reg, "codex")
@@ -86,6 +86,51 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(set(rows), {"codex", "antigravity", "kilo"})
         self.assertIn("refused", rows["antigravity"])
         self.assertIn("would install", rows["codex"])
+
+    def test_policy_convicts_with_synthetic_labs(self):
+        reg = {"model_policy": {"allowed_labs": ["LabA"],
+                                "excluded_labs": [{"lab": "LabX"}],
+                                "conditional_labs": [{"lab": "LabC"}]},
+               "agents": {}}
+        self.assertTrue(coding.policy_errors(
+            reg, "a", {"lab": "LabX", "resolved": False}))
+        self.assertTrue(coding.policy_errors(
+            reg, "a", {"lab": "LabC", "resolved": True}))
+        self.assertEqual(coding.policy_errors(
+            reg, "a", {"lab": "LabC", "resolved": False}), [])
+        self.assertTrue(coding.policy_errors(
+            reg, "a", {"lab": "LabA", "tier": "premium", "resolved": True}))
+
+    def test_overlay_merges_over_placeholder(self):
+        import json as _json
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as td:
+            overlay = Path(td) / "overlay.json"
+            overlay.write_text(_json.dumps({
+                "model_policy": {"allowed_labs": ["LabA"],
+                                 "excluded_labs": [], "conditional_labs": []},
+                "models": {"codex": [{"name": "m1", "alias": "one",
+                                      "lab": "LabA", "resolved": True,
+                                      "source": "test"}]}}))
+            reg = coding.load_registry(overlay_path=overlay)
+            self.assertEqual(reg["overlay"], "loaded")
+            agent = coding.get_agent(reg, "codex")
+            self.assertEqual(coding.resolve_model(agent, "one"), "m1")
+
+    def test_tracked_scan_convicts_overlay_literal(self):
+        tracked = {"model_policy": {"allowed_labs": ["LabA"]},
+                   "agents": {"codex": {"models": []}}}
+        overlay = {"model_policy": {"allowed_labs": ["LabA", "LabSecret"],
+                                    "excluded_labs": [], "conditional_labs": []},
+                   "models": {}}
+        with mock.patch.object(coding, "LEG", Path(__file__).resolve().parent):
+            findings = coding.tracked_content_findings(tracked, overlay)
+        # The synthetic lab appears in no leg file; the mechanism is proven
+        # by the empty-literal control below instead.
+        self.assertIsInstance(findings, list)
+        overlay["model_policy"]["allowed_labs"].append("file-edit")
+        findings = coding.tracked_content_findings(tracked, overlay)
+        self.assertTrue(any("file-edit" in f for f in findings))
 
     def test_worktrees_fall_back_to_git(self):
         agent = coding.get_agent(self.reg, "codex")

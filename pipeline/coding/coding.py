@@ -29,6 +29,8 @@ def validate_registry(reg):
     errors = []
     if reg.get("schema") != 1:
         errors.append("schema must be 1")
+    if "model_policy" not in reg:
+        errors.append("registry carries no model_policy")
     agents = reg.get("agents")
     if not isinstance(agents, dict) or not agents:
         return errors + ["agents must be a non-empty object"]
@@ -70,6 +72,7 @@ def validate_registry(reg):
                 errors.append(f"{agent_id}: resolved model row without a name")
             if not m.get("source"):
                 errors.append(f"{agent_id}: model row without a source")
+            errors.extend(policy_errors(reg, agent_id, m))
         lv = a.get("list_verbs", {})
         if "models" not in lv or "worktrees" not in lv:
             errors.append(f"{agent_id}: list_verbs must declare models and worktrees")
@@ -138,6 +141,29 @@ def sync_agents(reg, apply=False, runner=subprocess.run):
         rows.append((agent_id, f"installed at pin {pin}" if after and pin in after
                      else f"installed but version read does not show pin {pin}: {after}"))
     return rows
+
+
+def policy_errors(reg, agent_id, row):
+    """The registry's model policy, checked against every model row:
+    labs in the allowed list only, excluded labs never, conditional
+    labs declared but never resolved, and no premium tier."""
+    policy = reg.get("model_policy")
+    if policy is None:
+        return [f"{agent_id}: registry carries no model_policy"]
+    lab = row.get("lab")
+    if not lab:
+        return [f"{agent_id}: model row without a lab"]
+    excluded = {e["lab"] for e in policy.get("excluded_labs", [])}
+    conditional = {c["lab"] for c in policy.get("conditional_labs", [])}
+    if lab in excluded:
+        return [f"{agent_id}: model lab {lab} is excluded by policy"]
+    if lab in conditional and row.get("resolved"):
+        return [f"{agent_id}: model lab {lab} is conditional and may not stand resolved"]
+    if lab not in policy.get("allowed_labs", []) and lab not in conditional:
+        return [f"{agent_id}: model lab {lab} is not in the policy's allowed labs"]
+    if row.get("tier") == "premium":
+        return [f"{agent_id}: model row declares a premium tier"]
+    return []
 
 
 def get_agent(reg, agent_id):

@@ -1,1 +1,438 @@
-{"agents":{"antigravity":{"capabilities":{"here":{"concurrency":{"browser-playwright":2,"code":2},"own_tools":["file-edit","shell","native-modes"],"system_tools":[]},"venue-direct":{"concurrency":{"browser-playwright":4,"code":4},"own_tools":["file-edit","shell","native-modes"],"system_tools":[]},"venue-sealed":{"concurrency":{"browser-playwright":4,"code":4},"own_tools":["file-edit","shell","native-modes"],"system_tools":[]}},"display_name":"Antigravity","evidence":{"proof_run":null,"verdict":"host-side headless test only (2026-12-31); no sealed proof fire yet"},"install":{"context":"signed-in owner account on the venue","form":"pre-installed","provisioning":{"command":null,"package_source":"vendor-installer","script":"install.py"}},"limits":{"timeout_default":1800,"writeoff_clock_class":"venue-kind"},"list_verbs":{"models":{"argv":["models"],"cost_fields":false,"format":"text"},"worktrees":{"argv":null,"cost_fields":false,"format":"git"}},"models":[{"alias":"helium","name":null,"resolved":false,"source":"owner-named in the monitor plan assignment; not present in any setup record read 2027-01-01; resolves only via the agy models list read"}],"modes":{"ask":{"native_argv":["-p","{prompt}"],"sandbox_default":"read-only","supported":true},"brief":{"native_argv":["-p","{prompt}","--model","{model}"],"sandbox_default":"writable","supported":true},"code":{"native_argv":["-p","{prompt}","--model","{model}"],"sandbox_default":"writable","supported":true},"orchestrate":{"native_argv":["-p","{prompt}","--model","{model}"],"sandbox_default":"writable","supported":true},"plan":{"native_argv":["-p","{prompt}"],"sandbox_default":"read-only","supported":true}},"native_bin":"agy","venue_declarations":"pipeline/venue/config (venue registry entries declare installed agents; this registry carries requirements only)","version":{"pin":"1.6.7","verification":"agy --version","verified_at":"2026-12-31"},"worktree":{"formation":"orchestrator","native_system":"unused"}},"codex":{"capabilities":{"here":{"concurrency":{"browser-playwright":2,"code":2},"own_tools":["file-edit","shell","native-modes"],"system_tools":[]},"venue-direct":{"concurrency":{"browser-playwright":4,"code":4},"own_tools":["file-edit","shell","native-modes"],"system_tools":[]},"venue-sealed":{"concurrency":{"browser-playwright":4,"code":4},"own_tools":["file-edit","shell","native-modes"],"system_tools":[]}},"display_name":"Codex","evidence":{"proof_run":"coding-agents-proof-20270101-20270101T195520Z","verdict":"AGENT_PROOF_OK"},"install":{"context":"signed-in owner account on the venue","form":"pre-installed","provisioning":{"command":["npm","install","-g","@openai/codex@0.180.0"],"package_source":"npm","script":"install.py"}},"limits":{"timeout_default":1800,"writeoff_clock_class":"venue-kind"},"list_verbs":{"models":{"argv":["debug","models"],"cost_fields":false,"format":"json"},"worktrees":{"argv":null,"cost_fields":false,"format":"git"}},"models":[],"modes":{"ask":{"native_argv":["exec","--sandbox","read-only","{prompt}"],"sandbox_default":"read-only","supported":true},"brief":{"native_argv":["exec","--sandbox","{sandbox}","-m","{model}","{prompt}"],"sandbox_default":"writable","supported":true},"code":{"native_argv":["exec","--sandbox","{sandbox}","-m","{model}","{prompt}"],"sandbox_default":"writable","supported":true},"orchestrate":{"native_argv":[],"sandbox_default":"writable","supported":false},"plan":{"native_argv":["exec","--sandbox","read-only","{prompt}"],"sandbox_default":"read-only","supported":true}},"native_bin":"codex","venue_declarations":"pipeline/venue/config (venue registry entries declare installed agents; this registry carries requirements only)","version":{"pin":"0.180.0","verification":"codex --version","verified_at":"2026-12-31"},"worktree":{"formation":"orchestrator","native_system":"unused"}},"kilo":{"capabilities":{"here":{"concurrency":{"browser-playwright":2,"code":2},"own_tools":["file-edit","shell","native-modes"],"system_tools":[]},"venue-direct":{"concurrency":{"browser-playwright":4,"code":4},"own_tools":["file-edit","shell","native-modes"],"system_tools":[]},"venue-sealed":{"concurrency":{"browser-playwright":4,"code":4},"own_tools":["file-edit","shell","native-modes"],"system_tools":[]}},"display_name":"Kilo","evidence":{"proof_run":null,"verdict":"host-side headless test only (2026-12-31); no sealed proof fire yet"},"install":{"context":"signed-in owner account on the venue","form":"pre-installed","provisioning":{"command":["npm","install","-g","@kilocode/cli@7.11.3"],"package_source":"npm","script":"install.py"}},"limits":{"timeout_default":1800,"writeoff_clock_class":"venue-kind"},"list_verbs":{"models":{"argv":["models"],"cost_fields":true,"format":"text"},"worktrees":{"argv":["worktree","list"],"cost_fields":false,"format":"text"}},"models":[{"alias":"ember","name":null,"resolved":false,"source":"owner-named in the monitor plan assignment; not present in any setup record read 2027-01-01; resolves only via the kilo models list read"}],"modes":{"ask":{"native_argv":["run","{prompt}"],"sandbox_default":"read-only","supported":true},"brief":{"native_argv":["run","-m","{model}","{prompt}"],"sandbox_default":"writable","supported":true},"code":{"native_argv":["run","-m","{model}","{prompt}"],"sandbox_default":"writable","supported":true},"orchestrate":{"native_argv":["run","-m","{model}","{prompt}"],"sandbox_default":"writable","supported":true},"plan":{"native_argv":["run","{prompt}"],"sandbox_default":"read-only","supported":true}},"native_bin":"kilo","venue_declarations":"pipeline/venue/config (venue registry entries declare installed agents; this registry carries requirements only)","version":{"pin":"7.11.3","verification":"kilo --version","verified_at":"2026-12-31"},"worktree":{"formation":"orchestrator","native_system":"unused"}}},"schema":1}
+{
+ "agents": {
+  "antigravity": {
+   "capabilities": {
+    "here": {
+     "concurrency": {
+      "browser-playwright": 2,
+      "code": 2
+     },
+     "own_tools": [
+      "file-edit",
+      "shell",
+      "native-modes"
+     ],
+     "system_tools": []
+    },
+    "venue-direct": {
+     "concurrency": {
+      "browser-playwright": 4,
+      "code": 4
+     },
+     "own_tools": [
+      "file-edit",
+      "shell",
+      "native-modes"
+     ],
+     "system_tools": []
+    },
+    "venue-sealed": {
+     "concurrency": {
+      "browser-playwright": 4,
+      "code": 4
+     },
+     "own_tools": [
+      "file-edit",
+      "shell",
+      "native-modes"
+     ],
+     "system_tools": []
+    }
+   },
+   "display_name": "Antigravity",
+   "evidence": {
+    "proof_run": null,
+    "verdict": "host-side headless test only (2026-12-31); no sealed proof fire yet"
+   },
+   "install": {
+    "context": "signed-in owner account on the venue",
+    "form": "pre-installed",
+    "provisioning": {
+     "command": null,
+     "package_source": "vendor-installer",
+     "script": "install.py"
+    }
+   },
+   "limits": {
+    "timeout_default": 1800,
+    "writeoff_clock_class": "venue-kind"
+   },
+   "list_verbs": {
+    "models": {
+     "argv": [
+      "models"
+     ],
+     "cost_fields": false,
+     "format": "text"
+    },
+    "worktrees": {
+     "argv": null,
+     "cost_fields": false,
+     "format": "git"
+    }
+   },
+   "models": [],
+   "modes": {
+    "ask": {
+     "native_argv": [
+      "-p",
+      "{prompt}"
+     ],
+     "sandbox_default": "read-only",
+     "supported": true
+    },
+    "brief": {
+     "native_argv": [
+      "-p",
+      "{prompt}",
+      "--model",
+      "{model}"
+     ],
+     "sandbox_default": "writable",
+     "supported": true
+    },
+    "code": {
+     "native_argv": [
+      "-p",
+      "{prompt}",
+      "--model",
+      "{model}"
+     ],
+     "sandbox_default": "writable",
+     "supported": true
+    },
+    "orchestrate": {
+     "native_argv": [
+      "-p",
+      "{prompt}",
+      "--model",
+      "{model}"
+     ],
+     "sandbox_default": "writable",
+     "supported": true
+    },
+    "plan": {
+     "native_argv": [
+      "-p",
+      "{prompt}"
+     ],
+     "sandbox_default": "read-only",
+     "supported": true
+    }
+   },
+   "native_bin": "agy",
+   "venue_declarations": "pipeline/venue/config (venue registry entries declare installed agents; this registry carries requirements only)",
+   "version": {
+    "pin": "1.6.7",
+    "verification": "agy --version",
+    "verified_at": "2026-12-31"
+   },
+   "worktree": {
+    "formation": "orchestrator",
+    "native_system": "unused"
+   }
+  },
+  "codex": {
+   "capabilities": {
+    "here": {
+     "concurrency": {
+      "browser-playwright": 2,
+      "code": 2
+     },
+     "own_tools": [
+      "file-edit",
+      "shell",
+      "native-modes"
+     ],
+     "system_tools": []
+    },
+    "venue-direct": {
+     "concurrency": {
+      "browser-playwright": 4,
+      "code": 4
+     },
+     "own_tools": [
+      "file-edit",
+      "shell",
+      "native-modes"
+     ],
+     "system_tools": []
+    },
+    "venue-sealed": {
+     "concurrency": {
+      "browser-playwright": 4,
+      "code": 4
+     },
+     "own_tools": [
+      "file-edit",
+      "shell",
+      "native-modes"
+     ],
+     "system_tools": []
+    }
+   },
+   "display_name": "Codex",
+   "evidence": {
+    "proof_run": "coding-agents-proof-20270101-20270101T195520Z",
+    "verdict": "AGENT_PROOF_OK"
+   },
+   "install": {
+    "context": "signed-in owner account on the venue",
+    "form": "pre-installed",
+    "provisioning": {
+     "command": [
+      "npm",
+      "install",
+      "-g",
+      "@openai/codex@0.180.0"
+     ],
+     "package_source": "npm",
+     "script": "install.py"
+    }
+   },
+   "limits": {
+    "timeout_default": 1800,
+    "writeoff_clock_class": "venue-kind"
+   },
+   "list_verbs": {
+    "models": {
+     "argv": [
+      "debug",
+      "models"
+     ],
+     "cost_fields": false,
+     "format": "json"
+    },
+    "worktrees": {
+     "argv": null,
+     "cost_fields": false,
+     "format": "git"
+    }
+   },
+   "models": [
+    {
+     "alias": "example",
+     "lab": "Example Lab",
+     "name": "Example Model",
+     "resolved": false,
+     "source": "tracked placeholder example; real model bindings live in the untracked overlay",
+     "tier": "example"
+    }
+   ],
+   "modes": {
+    "ask": {
+     "native_argv": [
+      "exec",
+      "--sandbox",
+      "read-only",
+      "{prompt}"
+     ],
+     "sandbox_default": "read-only",
+     "supported": true
+    },
+    "brief": {
+     "native_argv": [
+      "exec",
+      "--sandbox",
+      "{sandbox}",
+      "-m",
+      "{model}",
+      "{prompt}"
+     ],
+     "sandbox_default": "writable",
+     "supported": true
+    },
+    "code": {
+     "native_argv": [
+      "exec",
+      "--sandbox",
+      "{sandbox}",
+      "-m",
+      "{model}",
+      "{prompt}"
+     ],
+     "sandbox_default": "writable",
+     "supported": true
+    },
+    "orchestrate": {
+     "native_argv": [],
+     "sandbox_default": "writable",
+     "supported": false
+    },
+    "plan": {
+     "native_argv": [
+      "exec",
+      "--sandbox",
+      "read-only",
+      "{prompt}"
+     ],
+     "sandbox_default": "read-only",
+     "supported": true
+    }
+   },
+   "native_bin": "codex",
+   "venue_declarations": "pipeline/venue/config (venue registry entries declare installed agents; this registry carries requirements only)",
+   "version": {
+    "pin": "0.180.0",
+    "verification": "codex --version",
+    "verified_at": "2026-12-31"
+   },
+   "worktree": {
+    "formation": "orchestrator",
+    "native_system": "unused"
+   }
+  },
+  "kilo": {
+   "capabilities": {
+    "here": {
+     "concurrency": {
+      "browser-playwright": 2,
+      "code": 2
+     },
+     "own_tools": [
+      "file-edit",
+      "shell",
+      "native-modes"
+     ],
+     "system_tools": []
+    },
+    "venue-direct": {
+     "concurrency": {
+      "browser-playwright": 4,
+      "code": 4
+     },
+     "own_tools": [
+      "file-edit",
+      "shell",
+      "native-modes"
+     ],
+     "system_tools": []
+    },
+    "venue-sealed": {
+     "concurrency": {
+      "browser-playwright": 4,
+      "code": 4
+     },
+     "own_tools": [
+      "file-edit",
+      "shell",
+      "native-modes"
+     ],
+     "system_tools": []
+    }
+   },
+   "display_name": "Kilo",
+   "evidence": {
+    "proof_run": null,
+    "verdict": "host-side headless test only (2026-12-31); no sealed proof fire yet"
+   },
+   "install": {
+    "context": "signed-in owner account on the venue",
+    "form": "pre-installed",
+    "provisioning": {
+     "command": [
+      "npm",
+      "install",
+      "-g",
+      "@kilocode/cli@7.11.3"
+     ],
+     "package_source": "npm",
+     "script": "install.py"
+    }
+   },
+   "limits": {
+    "timeout_default": 1800,
+    "writeoff_clock_class": "venue-kind"
+   },
+   "list_verbs": {
+    "models": {
+     "argv": [
+      "models"
+     ],
+     "cost_fields": true,
+     "format": "text"
+    },
+    "worktrees": {
+     "argv": [
+      "worktree",
+      "list"
+     ],
+     "cost_fields": false,
+     "format": "text"
+    }
+   },
+   "models": [],
+   "modes": {
+    "ask": {
+     "native_argv": [
+      "run",
+      "{prompt}"
+     ],
+     "sandbox_default": "read-only",
+     "supported": true
+    },
+    "brief": {
+     "native_argv": [
+      "run",
+      "-m",
+      "{model}",
+      "{prompt}"
+     ],
+     "sandbox_default": "writable",
+     "supported": true
+    },
+    "code": {
+     "native_argv": [
+      "run",
+      "-m",
+      "{model}",
+      "{prompt}"
+     ],
+     "sandbox_default": "writable",
+     "supported": true
+    },
+    "orchestrate": {
+     "native_argv": [
+      "run",
+      "-m",
+      "{model}",
+      "{prompt}"
+     ],
+     "sandbox_default": "writable",
+     "supported": true
+    },
+    "plan": {
+     "native_argv": [
+      "run",
+      "{prompt}"
+     ],
+     "sandbox_default": "read-only",
+     "supported": true
+    }
+   },
+   "native_bin": "kilo",
+   "venue_declarations": "pipeline/venue/config (venue registry entries declare installed agents; this registry carries requirements only)",
+   "version": {
+    "pin": "7.11.3",
+    "verification": "kilo --version",
+    "verified_at": "2026-12-31"
+   },
+   "worktree": {
+    "formation": "orchestrator",
+    "native_system": "unused"
+   }
+  }
+ },
+ "model_policy": {
+  "allowed_labs": [
+   "Example Lab"
+  ],
+  "conditional_labs": [],
+  "excluded_labs": [],
+  "form": "placeholder; the working policy and bindings live in the untracked overlay (var/model-policy.json)",
+  "premium_tiers": "excluded",
+  "pricing_basis": "placeholder",
+  "tier_ceiling": "example"
+ },
+ "schema": 1
+}
