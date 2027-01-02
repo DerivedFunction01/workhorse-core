@@ -79,6 +79,7 @@ def load_launch(tmp_path, colab, stall_detail=None, chunked_upload=None):
     sys.modules["runner_uwc_launch_unit"] = package
     foundation = types.ModuleType("runner_uwc_launch_unit.foundation")
     foundation.REPO = tmp_path
+    foundation.JOBS = tmp_path / "jobs"
     foundation.PLATFORM_ARGV = tmp_path / "argv.py"
     foundation.colab = colab
     foundation.json_object_from_output = _json_object_from_output
@@ -316,6 +317,7 @@ def load_execute(repo_root: Path, calls: list):
     sys.modules["runner_uwc_exec_unit"] = package
     foundation = types.ModuleType("runner_uwc_exec_unit.foundation")
     foundation.REPO = repo_root
+    foundation.JOBS = repo_root / "jobs"
     foundation.colab = lambda *a, **k: subprocess.CompletedProcess(a, 0, "root_pid=4321\nlaunched\n", "")
     foundation.lease = _StubLease()
     foundation.mirror = lambda op: None
@@ -324,6 +326,12 @@ def load_execute(repo_root: Path, calls: list):
     foundation.transfer = types.SimpleNamespace(
         chunked_upload=lambda *a, **k: {"ok": True}, HEALTH_FAILURE_CLUSTER=2)
     sys.modules["runner_uwc_exec_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     saves = []
 
     def save_record(rec):
@@ -343,7 +351,7 @@ def load_execute(repo_root: Path, calls: list):
     for leaf, attrs in (
         ("launch", {
             "UPLOAD_CHUNK_THRESHOLD_BYTES": 50 * 1024 * 1024,
-            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None: "STAMP",
+            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None, rendezvous=None: "STAMP",
             "drive_branch_window": lambda *a, **k: None,
             "ensure_run_dir": lambda session, run_id, **k: None,
             "ensure_run_subdirs": lambda session, run_id, subdirs, **k: None,
@@ -460,6 +468,7 @@ def load_execute_launch(repo_root: Path, exec_outcomes: list, reader_states: lis
     sys.modules["runner_uwc_launch_unit"] = package
     foundation = types.ModuleType("runner_uwc_launch_unit.foundation")
     foundation.REPO = repo_root
+    foundation.JOBS = repo_root / "jobs"
 
     def colab(*a, **k):
         calls["exec"] = calls.get("exec", 0) + 1
@@ -476,6 +485,12 @@ def load_execute_launch(repo_root: Path, exec_outcomes: list, reader_states: lis
     foundation.transfer = types.SimpleNamespace(
         chunked_upload=lambda *a, **k: {"ok": True}, HEALTH_FAILURE_CLUSTER=2)
     sys.modules["runner_uwc_launch_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
 
     def read_reader(session, reader, timeout):
         calls["read"] = calls.get("read", 0) + 1
@@ -484,7 +499,7 @@ def load_execute_launch(repo_root: Path, exec_outcomes: list, reader_states: lis
     for leaf, attrs in (
         ("launch", {
             "UPLOAD_CHUNK_THRESHOLD_BYTES": 50 * 1024 * 1024,
-            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None: "STAMP",
+            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None, rendezvous=None: "STAMP",
             "drive_branch_window": lambda *a, **k: None,
             "ensure_run_dir": lambda session, run_id, **k: None,
             "ensure_run_subdirs": lambda session, run_id, subdirs, **k: None,

@@ -145,7 +145,8 @@ def _colab_manifest(repo_root: Path, name):
     return {"name": name, "venue": "colab",
             "script": f"adapters/colab/jobs/{name}/run.sh", "uploads": [],
             "footprint": {"workers": 1}, "heartbeat": "hb.txt", "timeout_s": 180,
-            "results": {"route": "pull"}}
+            "results": {"route": "pull",
+                        "reason": "the specimen's results ride the pull route"}}
 
 
 class _FakeProc:

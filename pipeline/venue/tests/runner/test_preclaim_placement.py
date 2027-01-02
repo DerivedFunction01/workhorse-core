@@ -64,7 +64,7 @@ MANIFEST = {
     "timeout_s": 60,
     "footprint": {"workers": 1},
     "heartbeat": "hb.txt",
-    "results": {"route": "pull"},
+    "results": {"route": "pull", "reason": "the specimen fire reads its results back over the pull route"},
 }
 STALE_TARGET = "fable-fern-11"
 OK_TARGET = "fable-fern-12"

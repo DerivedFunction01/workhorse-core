@@ -197,6 +197,7 @@ def load_execute(repo_root: Path, save):
     lease = _StubLease()
     foundation = types.ModuleType("runner_beat_exec_unit.foundation")
     foundation.REPO = repo_root
+    foundation.JOBS = repo_root / "jobs"
     foundation.colab = lambda *a, **k: subprocess.CompletedProcess(
         a, 0, "root_pid=4321\nlaunched\n", ""
     )
@@ -207,6 +208,12 @@ def load_execute(repo_root: Path, save):
     foundation.transfer = types.SimpleNamespace(
         chunked_upload=lambda *a, **k: {"ok": True}, HEALTH_FAILURE_CLUSTER=2)
     sys.modules["runner_beat_exec_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
 
     def upload_one(session, src, dest_name, tag, remote_dir=None, heartbeat=None, batch=None):
         if heartbeat is not None:
@@ -216,7 +223,7 @@ def load_execute(repo_root: Path, save):
     for leaf, attrs in (
         ("launch", {
             "UPLOAD_CHUNK_THRESHOLD_BYTES": 50 * 1024 * 1024,
-            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None: "STAMP",
+            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None, rendezvous=None: "STAMP",
             "drive_branch_window": lambda *a, **k: None,
             "ensure_run_dir": lambda session, run_id, **k: None,
             "ensure_run_subdirs": lambda session, run_id, subdirs, **k: None,

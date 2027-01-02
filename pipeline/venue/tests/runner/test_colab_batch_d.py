@@ -161,7 +161,7 @@ def _plant_job(repo_root: Path, name: str = JOB, manifest_over: dict | None = No
     job_dir.mkdir(parents=True, exist_ok=True)
     manifest = {"name": name, "venue": "colab", "script": "run.py", "uploads": [],
                 "shape": "cpu-highram", "timeout_s": 180, "footprint": {"workers": 1},
-                "heartbeat": "hb.txt", "results": {"route": "pull"}}
+                "heartbeat": "hb.txt", "results": {"route": "pull", "reason": "the specimen fire reads its results back over the pull route"}}
     manifest.update(manifest_over or {})
     # A None override removes the key: an envelope
     # constituent plants with no results declaration (the
@@ -463,6 +463,12 @@ def load_execute(repo_root: Path, uploads: list, subdir_calls: list):
     sys.modules["runner_bd_exec_unit"] = package
     foundation = types.ModuleType("runner_bd_exec_unit.foundation")
     foundation.REPO = repo_root
+    foundation.JOBS = repo_root / "adapters" / "colab" / "jobs"
+    foundation.LOCAL_JOBS = repo_root / "adapters" / "local" / "jobs"
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", REPO / "env.py")
+    foundation.env = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(foundation.env)
     foundation.colab = lambda *a, **k: subprocess.CompletedProcess(a, 0, "root_pid=4321\nlaunched\n", "")
     foundation.lease = StubLease()
     foundation.mirror = lambda op: None
@@ -491,7 +497,7 @@ def load_execute(repo_root: Path, uploads: list, subdir_calls: list):
     for leaf, attrs in (
         ("launch", {
             "UPLOAD_CHUNK_THRESHOLD_BYTES": 50 * 1024 * 1024,
-            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None: "STAMP",
+            "build_launch_stamp": lambda remote_script, remote_out, job_args, run_id, results=None, rendezvous=None: "STAMP",
             "drive_branch_window": lambda *a, **k: None,
             "ensure_run_dir": lambda session, run_id, **k: None,
             "ensure_run_subdirs": ensure_run_subdirs,
@@ -581,10 +587,12 @@ class _ScriptedColab:
     def __init__(self, outcomes):
         self.outcomes = list(outcomes)
         self.exec_calls = 0
+        self.exec_argvs = []
 
     def __call__(self, *argv, timeout=None):
         assert argv[0] == "exec", argv
         self.exec_calls += 1
+        self.exec_argvs.append(argv)
         return self.outcomes.pop(0)
 
 
@@ -623,10 +631,12 @@ def test_ensure_run_subdirs_creates_every_subdir_in_one_exec(tmp_path, monkeypat
     launch = load_launch(tmp_path, colab)
     assert launch.ensure_run_subdirs("sess", "run-9", ["job-a", "job-b"]) is None
     assert colab.exec_calls == 1
-    script_text = (tmp_path / "var" / "run-subdirs-run-9.py").read_text()
-    assert "runs/run-9/job-a" in script_text
-    assert "runs/run-9/job-b" in script_text
-    assert "exist_ok=True" in script_text
+    rels_env = [a for a in colab.exec_argvs[0] if a.startswith("VENUE_RELS=")]
+    assert len(rels_env) == 1
+    assert "runs/run-9/job-a" in rels_env[0]
+    assert "runs/run-9/job-b" in rels_env[0]
+    runner_text = (REPO / "sync" / "runner" / "remote" / "mkdirs.py").read_text()
+    assert "exist_ok=True" in runner_text
     colab2 = _ScriptedColab([subprocess.CompletedProcess([], 1, "", "PermissionError: denied\n")])
     launch2 = load_launch(tmp_path, colab2)
     err = launch2.ensure_run_subdirs("sess", "run-9", ["job-a"])

@@ -207,7 +207,7 @@ def main():
             os.kill(pid, signal.SIGTERM)
         except OSError:
             pass
-    deadline = time.time() + tunables.value("reap_term_grace_s")
+    deadline = time.time() + TERM_GRACE_S
     survivors = _select()
     while survivors and time.time() < deadline:
         time.sleep(0.5)

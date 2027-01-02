@@ -219,7 +219,7 @@ def main():
         print("REAPJ " + json.dumps(verdict))
         return
     termed = signal_all(matched, signal.SIGTERM)
-    deadline = time.time() + tunables.value("reap_term_grace_s")
+    deadline = time.time() + TERM_GRACE_S
     left = matching(read_table(), ROOT_PID, run_dir, root_pgid, exclude)
     while left and time.time() < deadline:
         time.sleep(0.5)

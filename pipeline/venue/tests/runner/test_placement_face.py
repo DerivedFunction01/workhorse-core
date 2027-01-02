@@ -53,12 +53,28 @@ def _staged_write(path, payload):
     path.write_bytes(payload)
 
 
+def _epoch(value):
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    try:
+        when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.timestamp()
+
+
 def load_placement():
     package = types.ModuleType("runner_placement_unit")
     package.__path__ = [str(REPO / "sync" / "runner")]
     sys.modules["runner_placement_unit"] = package
     foundation = types.ModuleType("runner_placement_unit.foundation")
     foundation.RUNS = Path("/fixture-runs")
+    foundation.VENUE = Path("/fixture-venue")
+    foundation.epoch = _epoch
     foundation.now = lambda: "2026-12-09T00:00:00+00:00"
     foundation.staged_write = _staged_write
     sys.modules["runner_placement_unit.foundation"] = foundation

@@ -347,6 +347,16 @@ def orphan_sweep() -> tuple[list[dict], bool]:
     live_names = {entry["session"] for entry in live} if live is not None else set()
     confirmed_absent: set[str] = set()
     for rec in _pass_records():
+        # The snapshot predates this pass's own acts: a
+        # parent's reap settles its shards mid-pass, and a
+        # stale snapshot reconciled over the settled record
+        # would displace its terminal pair. Re-read before
+        # reconciling; a record terminal since the snapshot
+        # is this pass's own work, already done.
+        fresh = load_run_record(rec["run_id"])
+        if fresh is None or fresh.get("state") in TERMINAL_STATES:
+            continue
+        rec = fresh
         if rec.get("venue") == "local" and rec.get("state") not in TERMINAL_STATES:
             finding = _local_reconcile(rec)
             if finding:

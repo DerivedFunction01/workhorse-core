@@ -27,7 +27,8 @@ def test_cycle_runs_due_legs_and_stamps(tmp_path, monkeypatch):
     monkeypatch.setattr(np.subprocess, "run", fake_run)
     state = {}
     record = np.cycle(tmp_path, state, 1_700_000_000.0)
-    assert record["exits"] == {"sampler": 0, "liveness": 0, "transient-restore": 0}
-    assert len(calls) == 3
+    assert record["exits"] == {"sampler": 0, "liveness": 0, "transient-restore": 0,
+                               "extend": 0, "catalog": 0}
+    assert len(calls) == 5
     record = np.cycle(tmp_path, state, 1_700_000_030.0)
     assert record["exits"] == {"sampler": 0}, "the stamped legs hold their cadences"

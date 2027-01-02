@@ -271,7 +271,7 @@ def test_reap_settles_past_timeout_with_reaper_provenance(tmp_path):
 def test_record_inside_the_grace_stands(tmp_path):
     rid = "reap-grace-20261224T000000Z"
     mods, venue = load_package(tmp_path, {rid: RUNNING}, STOPPED)
-    plant(tmp_path, local_record(rid, started_at=_ago(3600 + 899)))
+    plant(tmp_path, local_record(rid, started_at=_ago(3600 + 450)))
     findings, _live_ok = mods["sweep"].orphan_sweep()
     assert venue.stop_calls == []
     assert reap_findings(findings, rid) == []

@@ -464,6 +464,8 @@ def _load_execute_followup(tmp_path, script, colab=None, launch_over=None):
     foundation.REPO = tmp_path
     foundation.RUNS = runs
     foundation.RUNS_DB = tmp_path / "runs.db"
+    foundation.JOBS = tmp_path / "colab-jobs"
+    foundation.LOCAL_JOBS = tmp_path / "local-jobs"
     foundation.env = _real_env()
     foundation.VENUE = "test-venue"
     foundation.now = _now_factory()

@@ -290,6 +290,12 @@ def load_venue_actuate():
     foundation.epoch = _epoch
     foundation.staged_write = lambda path, text: Path(path).write_text(text)
     sys.modules["runner_hb_local_unit.foundation"] = foundation
+    _env_spec = importlib.util.spec_from_file_location(
+        "pipeline_venue_env", str(REPO / "env.py")
+    )
+    _env_mod = importlib.util.module_from_spec(_env_spec)
+    _env_spec.loader.exec_module(_env_mod)
+    foundation.env = _env_mod
     return load_module(
         "runner_hb_local_unit.venue_actuate",
         REPO / "sync" / "runner" / "venue_actuate.py",
@@ -454,6 +460,14 @@ def test_local_pass_supplies_the_declaration_and_stamps_the_hold(
                 "verdict": "wedged",
             }
         ],
+        "actuate_decisions": {
+            "decisions": [
+                {"run_id": RUN_ID, "root_pid": 4242, "reason": "wedged"}
+            ],
+            "suspended": [],
+            "uncorroborated": [],
+            "decided_at": sampled_at,
+        },
     }
     (var_dir / "venue-state-machine.json").write_text(json.dumps(state))
     record = {

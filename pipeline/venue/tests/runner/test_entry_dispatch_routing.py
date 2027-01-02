@@ -48,7 +48,8 @@ def _seams(tmp_path, records=None, local_jobs=(), colab_jobs=(), declared=None):
         return None
 
     return {"local_jobs": trees["local"], "colab_jobs": trees["colab"],
-            "runs": runs, "load_run_record": load_run_record}
+            "runs": runs, "load_run_record": load_run_record,
+            "iter_records": lambda: list(by_id.values())}
 
 
 def test_kind_tokens_route_as_before(tmp_path):

@@ -141,6 +141,17 @@ def _load_dispatch_package(tmp_path):
     foundation.json_object_from_output = lambda text: None
     foundation.transfer = None
     sys.modules[f"{PKG3}.foundation"] = foundation
+
+    def _catalog_for_repo(repo):
+        """manifest_shape.catalog_for_repo in miniature:
+        config/lease.json read directly, {} when it
+        cannot be read."""
+        try:
+            parsed = json.loads((Path(repo) / "config" / "lease.json").read_text())
+        except (OSError, ValueError):
+            return {}
+        return parsed if isinstance(parsed, dict) else {}
+
     siblings = {
         "launch": {
             "UPLOAD_CHUNK_THRESHOLD_BYTES": 50 * 1024 * 1024,
@@ -158,6 +169,8 @@ def _load_dispatch_package(tmp_path):
             "upload_seed_files": lambda session, seed_ctx, run_id, **k: None,
         },
         "manifest_shape": {
+            "catalog_for_repo": _catalog_for_repo,
+            "catalog_shape_error": lambda job, cfg: None,
             "form_local_entries": lambda *a, **k: None,
             "heartbeat_max_age_of": lambda job: None,
             "heartbeat_of": lambda job: None,

@@ -145,7 +145,9 @@ def make_src(tmp_path, name, size=SIZE):
 
 def test_attempt_timeout_capped_at_the_phase_remainder(tmp_path, monkeypatch):
     """The base probe timeout is 300 s; the phase budget
-    is 45 s: the attempt that runs carries a 45 s bound,
+    is 45 s; the per-attempt budget (40 s at the registry
+    default) binds below both: no attempt carries the
+    whole phase, and none exceeds the phase budget.
     """
     monkeypatch.setenv("VENUE_RUN_PROBE_TIMEOUT_S", "300")
     monkeypatch.setenv("VENUE_RUN_PROBE_BUDGET_S", "45")
@@ -153,7 +155,7 @@ def test_attempt_timeout_capped_at_the_phase_remainder(tmp_path, monkeypatch):
     launch, journal = load_launch(tmp_path, colab)
     assert launch.upload_one("sess", make_src(tmp_path, "wrap.py"), "wrap.py", "tag") is None
     assert len(colab.exec_timeouts) == 2
-    assert all(44.0 < t <= 45.0 for t in colab.exec_timeouts)
+    assert all(t == 40.0 for t in colab.exec_timeouts)
     assert journal == [{"stage": "probe", "ok": True, "detail": "wrap.py"}]
 
 

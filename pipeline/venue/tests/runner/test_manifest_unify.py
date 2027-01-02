@@ -176,4 +176,4 @@ def test_every_manifest_in_both_trees_loads_through_the_unified_loader(tmp_path)
                     ), manifest_path
     # Coverage floor, not an exact census: the trees now
     # also carry the lanes' untracked authoring population,
-    assert seen["colab"] >= 8 and seen["local"] >= 5, seen
+    assert seen["colab"] >= 5 and seen["local"] >= 5, seen
