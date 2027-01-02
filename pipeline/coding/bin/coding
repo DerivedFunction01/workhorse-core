@@ -5,7 +5,6 @@ Uniform surface over unlike native CLIs; briefs and manifests name this
 wrapper only. A native binary name or flag in a brief is a defect.
 """
 import argparse
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -45,6 +44,11 @@ def main(argv=None):
 
     check_p = sub.add_parser("check")
 
+    sync_p = sub.add_parser("sync")
+    sync_p.add_argument("--apply", action="store_true",
+                        help="install or repair every agent off its pin, "
+                             "into ~/.local/bin, in one act")
+
     args = parser.parse_args(argv)
     reg = coding.load_registry()
     try:
@@ -56,6 +60,13 @@ def main(argv=None):
                 return 1
             print("registry OK")
             return 0
+        if args.cmd == "sync":
+            rc = 0
+            for agent_id, state in coding.sync_agents(reg, apply=args.apply):
+                print(f"{agent_id}: {state}")
+                if state.startswith(("refused", "install failed")):
+                    rc = 2
+            return rc
         agent = coding.get_agent(reg, args.agent)
         if args.cmd == "models":
             rows = coding.list_models(agent)
@@ -79,14 +90,11 @@ def main(argv=None):
             cls, _, n = item.partition("=")
             parallelism[cls] = int(n)
         coding.check_capabilities(agent, args.placement, args.require, parallelism)
-        if not shutil.which(agent["native_bin"]):
-            raise coding.Refusal(
-                f"agent binary {agent['native_bin']} is not installed at this "
-                "placement; the dependency is optional and external, install "
-                "via pipeline/coding/install.py at provisioning time")
+        binary = coding.agent_bin(agent)
         prompt = Path(args.brief).read_text(encoding="utf-8")
         native = coding.build_argv(agent, args.mode, prompt,
-                                   model=args.model, sandbox=args.sandbox)
+                                   model=args.model, sandbox=args.sandbox,
+                                   bin_path=binary)
         if args.dry_run:
             print(" ".join(native))
             return 0

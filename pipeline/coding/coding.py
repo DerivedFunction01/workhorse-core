@@ -1,12 +1,11 @@
 """Coding-agent registry core: load, validate, translate, resolve.
-
-The registry (config/agents.json) is the single source for every naming
-fact about an agent. This module reads it, validates its shape, turns a
-uniform mode invocation into the agent's native argv, resolves model
-names against the agent's own list-verb output, and prices capability
-and concurrency requirements against a placement's declared surface.
+The registry (config/agents.json) is the single source for every
+naming fact about an agent; this module reads it, validates its
+shape, builds native argv, resolves models, and prices placements.
 """
 import json
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -77,6 +76,70 @@ def validate_registry(reg):
     return errors
 
 
+def plant_bin_dir():
+    """The one install plant: every agent syncs down into ~/.local/bin,
+    the same plant form as the venue system's uv tool installs. No long
+    per-tool paths are recorded anywhere; resolution starts here."""
+    override = os.environ.get("CODING_BIN_DIR")
+    return Path(override) if override else Path.home() / ".local" / "bin"
+
+
+def agent_bin(agent):
+    """Single-source binary resolution, on the colab funnel's pattern:
+    the plant first, then PATH, else a refusal naming the missing
+    plant and the sync that restores it."""
+    planted = plant_bin_dir() / agent["native_bin"]
+    if planted.exists():
+        return str(planted)
+    found = shutil.which(agent["native_bin"])
+    if found:
+        return found
+    raise Refusal(
+        f"agent binary {agent['native_bin']} not planted at {planted} and "
+        "not on PATH; run bin/coding sync --apply to sync it down at its "
+        "registry pin")
+
+
+def installed_version(agent, runner=subprocess.run):
+    try:
+        binary = agent_bin(agent)
+    except Refusal:
+        return None
+    proc = runner([binary, "--version"], capture_output=True, text=True)
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+def sync_agents(reg, apply=False, runner=subprocess.run):
+    """Sync every agent down at once, driven by the registry: verify
+    each planted binary against its pin and install or repair exactly
+    the missing or off-pin ones. Returns (agent_id, state) rows."""
+    rows = []
+    for agent_id, agent in reg["agents"].items():
+        pin = agent["version"]["pin"]
+        current = installed_version(agent, runner=runner)
+        if current and pin in current:
+            rows.append((agent_id, f"at pin {pin}"))
+            continue
+        command = agent["install"]["provisioning"]["command"]
+        if not command:
+            rows.append((agent_id, "refused: provisioning command not declared"))
+            continue
+        if not apply:
+            rows.append((agent_id, f"would install at pin {pin}: {' '.join(command)}"))
+            continue
+        env = dict(os.environ)
+        if agent["install"]["provisioning"]["package_source"] == "npm":
+            env["npm_config_prefix"] = str(plant_bin_dir().parent)
+        proc = runner(command, env=env)
+        if proc.returncode != 0:
+            rows.append((agent_id, f"install failed rc={proc.returncode}"))
+            continue
+        after = installed_version(agent, runner=runner)
+        rows.append((agent_id, f"installed at pin {pin}" if after and pin in after
+                     else f"installed but version read does not show pin {pin}: {after}"))
+    return rows
+
+
 def get_agent(reg, agent_id):
     try:
         return reg["agents"][agent_id]
@@ -96,7 +159,7 @@ def resolve_model(agent, name_or_alias):
     raise Refusal(f"model {name_or_alias} is not declared for this agent")
 
 
-def build_argv(agent, mode, prompt, model=None, sandbox=None):
+def build_argv(agent, mode, prompt, model=None, sandbox=None, bin_path=None):
     row = agent["modes"].get(mode)
     if row is None:
         raise Refusal(f"unknown mode: {mode}")
@@ -116,7 +179,7 @@ def build_argv(agent, mode, prompt, model=None, sandbox=None):
             out.append(native_sb)
         else:
             out.append(token)
-    return [agent["native_bin"]] + out
+    return [bin_path or agent["native_bin"]] + out
 
 
 def check_capabilities(agent, placement, required, parallelism):
@@ -143,13 +206,11 @@ def check_capabilities(agent, placement, required, parallelism):
 
 def list_models(agent, runner=subprocess.run):
     """Run the agent's native model list verb and normalize its rows.
-
-    Cost rows exist only where the native catalog carries them; a price
-    of 0 reads as the free class. Agents whose catalog carries no cost
-    return cost_class plan-included with no invented prices.
+    Cost rows exist only where the native catalog carries them;
+    catalogs without cost return plan-included, no invented prices.
     """
     verb = agent["list_verbs"]["models"]
-    argv = [agent["native_bin"]] + list(verb["argv"])
+    argv = [agent_bin(agent)] + list(verb["argv"])
     proc = runner(argv, capture_output=True, text=True)
     if proc.returncode != 0:
         raise Refusal(f"model list verb failed: {' '.join(argv)}")
@@ -177,7 +238,7 @@ def list_worktrees(agent, repo, runner=subprocess.run):
     """Native worktree list where the agent has one; git's list otherwise."""
     verb = agent["list_verbs"]["worktrees"]
     if verb["argv"]:
-        argv = [agent["native_bin"]] + list(verb["argv"])
+        argv = [agent_bin(agent)] + list(verb["argv"])
         proc = runner(argv, capture_output=True, text=True)
         if proc.returncode != 0:
             raise Refusal(f"worktree list verb failed: {' '.join(argv)}")

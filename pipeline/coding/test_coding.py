@@ -1,8 +1,11 @@
 """Offline tests for the coding leg: registry shape, argv translation,
 model resolution, capability pricing. No live agent, no network."""
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coding  # noqa: E402
@@ -59,6 +62,30 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(rows[0]["id"], "gpt-x")
         self.assertEqual(rows[0]["cost_class"], "plan-included")
         self.assertIsNone(rows[0]["input_per_m"])
+
+    def test_agent_bin_resolves_from_plant(self):
+        agent = coding.get_agent(self.reg, "codex")
+        with tempfile.TemporaryDirectory() as td:
+            planted = Path(td) / "codex"
+            planted.write_text("#!/bin/sh\n")
+            with mock.patch.dict(os.environ, {"CODING_BIN_DIR": td}):
+                self.assertEqual(coding.agent_bin(agent), str(planted))
+
+    def test_agent_bin_missing_refuses_naming_sync(self):
+        agent = coding.get_agent(self.reg, "codex")
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.dict(os.environ, {"CODING_BIN_DIR": td}), \
+                    mock.patch("coding.shutil.which", return_value=None):
+                with self.assertRaises(coding.Refusal) as ctx:
+                    coding.agent_bin(agent)
+            self.assertIn("bin/coding sync", str(ctx.exception))
+
+    def test_sync_reports_all_agents_in_one_pass(self):
+        rows = dict(coding.sync_agents(
+            self.reg, runner=lambda *a, **k: FakeProc("", returncode=1)))
+        self.assertEqual(set(rows), {"codex", "antigravity", "kilo"})
+        self.assertIn("refused", rows["antigravity"])
+        self.assertIn("would install", rows["codex"])
 
     def test_worktrees_fall_back_to_git(self):
         agent = coding.get_agent(self.reg, "codex")
