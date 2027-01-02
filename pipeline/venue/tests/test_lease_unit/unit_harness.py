@@ -72,6 +72,11 @@ def remove_census():
     census_fixture.remove_census()
 
 
+def damage_census(content=b""):
+    """Plant a damaged census file: the binding reads damaged."""
+    return census_fixture.damage_census(content=content)
+
+
 def sync_census(alive):
     """Mirror a stub world's alive set into the census file."""
     census_fixture.sync_census(sorted(alive))

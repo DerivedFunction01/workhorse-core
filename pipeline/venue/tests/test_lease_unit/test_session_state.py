@@ -1,64 +1,70 @@
-"""Lease unit tests: session_state classification and read
-resilience, with stub colab callables (no subprocess)."""
+"""Lease unit tests: session_state classification under the
+census contract (venue-refresh Step 16).
 
-import subprocess
+session_state dials nothing and consults no assignments face:
+it reads the CLI census file ($HOME/.config/colab-cli/
+sessions.json) through cli_lifecycle.census_names(). A missing
+census is "unknown" (read_error "census-unreadable"); a present
+but empty, unparseable, or non-map census is "unknown"
+(read_error "binding-damaged"); a name carried by a readable
+census is "alive"; a readable census without the name is
+"absent". There are no retries by design: a local state read
+has no channel to retry against, so every verdict carries
+diag attempts == 1. The stub colab callable is never invoked.
+"""
 
-from unit_harness import cp, gate_permissive, lease, repo  # noqa: F401
+from unit_harness import (  # noqa: F401
+    cp,
+    damage_census,
+    gate_permissive,
+    lease,
+    plant_census,
+    remove_census,
+    repo,
+)
 
 
-def test_session_state_auth_prompt_is_unknown_not_absent(tmp_path, monkeypatch):
-    """With the credential dead, the CLI printed its
-    interactive login prompt where a session list was expected. The
-    """
-    monkeypatch.setenv("VENUE_RUNNER_VAR", str(tmp_path / "var"))
-    prompt = lambda *a, **k: cp("Enter the authorization code:")  # noqa: E731
-    assert lease.session_state(prompt, "standard") == "unknown"
+def _never_called(*a, **k):
+    raise AssertionError("session_state must not dial the CLI callable")
 
 
-# --- session_state read resilience (the classification defect) ---
-
-
-def test_session_state_retries_a_transient_failure(monkeypatch):
-    monkeypatch.setattr(lease.sessions, "_SESSION_READ_BACKOFF_S", (0, 0))
-    calls = {"n": 0}
-
-    def flaky(*a, **k):
-        calls["n"] += 1
-        if calls["n"] == 1:
-            raise subprocess.TimeoutExpired("colab", 120)
-        return cp("lilac-reef-93 some-host")
-
+def test_session_state_alive_when_census_carries_the_name(repo):
+    plant_census(["lilac-reef-93", "other-1"])
     diag = {}
-    assert lease.session_state(flaky, "lilac-reef-93", diag) == "alive"
-    assert calls["n"] == 2
+    assert lease.session_state(_never_called, "lilac-reef-93", diag) == "alive"
+    assert diag == {"attempts": 1}
 
 
-def test_session_state_unknown_only_after_exhausted_retries(monkeypatch):
-    monkeypatch.setattr(lease.sessions, "_SESSION_READ_BACKOFF_S", (0, 0))
-
-    def dead(*a, **k):
-        raise subprocess.TimeoutExpired("colab", 120)
-
+def test_session_state_absent_when_readable_census_lacks_the_name(repo):
+    plant_census(["other-1"])
     diag = {}
-    assert lease.session_state(dead, "lilac-reef-93", diag) == "unknown"
-    assert diag["attempts"] == 3 and "TimeoutExpired" in diag["read_error"]
+    assert lease.session_state(_never_called, "lilac-reef-93", diag) == "absent"
+    assert diag == {"attempts": 1}
 
 
-def test_session_state_empty_output_retries_then_unknown(monkeypatch):
-    monkeypatch.setattr(lease.sessions, "_SESSION_READ_BACKOFF_S", (0, 0))
+def test_session_state_absent_on_a_readable_empty_census(repo):
+    plant_census(())
     diag = {}
-    assert lease.session_state(lambda *a, **k: cp(""), "lilac-reef-93", diag) == "unknown"
-    assert diag == {"attempts": 3, "read_error": "empty-output"}
+    assert lease.session_state(_never_called, "lilac-reef-93", diag) == "absent"
+    assert diag == {"attempts": 1}
 
 
-def test_session_state_auth_prompt_is_not_retried(monkeypatch):
-    monkeypatch.setattr(lease.sessions, "_SESSION_READ_BACKOFF_S", (0, 0))
-    calls = {"n": 0}
-
-    def prompt(*a, **k):
-        calls["n"] += 1
-        return cp("Enter the authorization code:")
-
+def test_session_state_unknown_when_census_is_missing(repo):
+    remove_census()
     diag = {}
-    assert lease.session_state(prompt, "lilac-reef-93", diag) == "unknown"
-    assert calls["n"] == 1 and diag["read_error"] == "auth-prompt"
+    assert lease.session_state(_never_called, "lilac-reef-93", diag) == "unknown"
+    assert diag == {"attempts": 1, "read_error": "census-unreadable"}
+
+
+def test_session_state_unknown_when_census_is_damaged(repo):
+    damage_census()
+    diag = {}
+    assert lease.session_state(_never_called, "lilac-reef-93", diag) == "unknown"
+    assert diag == {"attempts": 1, "read_error": "binding-damaged"}
+
+
+def test_session_state_unknown_when_census_is_not_a_map(repo):
+    damage_census(content=b'["lilac-reef-93"]')
+    diag = {}
+    assert lease.session_state(_never_called, "lilac-reef-93", diag) == "unknown"
+    assert diag == {"attempts": 1, "read_error": "binding-damaged"}
