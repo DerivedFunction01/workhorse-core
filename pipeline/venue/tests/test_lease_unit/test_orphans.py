@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 
-from unit_harness import NOW, _acquire_stub, cp, gate_permissive, lease, make_extend_stub, orphan_stub, plant_kit_config, plant_run, repo, seed_record  # noqa: F401
+from unit_harness import NOW, _acquire_stub, cp, gate_permissive, lease, make_extend_stub, orphan_stub, plant_census, plant_kit_config, plant_run, remove_census, repo, seed_record  # noqa: F401
 
 # --- Orphan evidence and adoption ---------------------------------------------
 #
@@ -113,43 +113,40 @@ def test_adopt_orphan_absent_refuses(repo):
 
 
 def test_adopt_orphan_unknown_when_list_unreadable(repo):
-    def boom(*args):
-        raise subprocess.TimeoutExpired("colab", 120)
-
-    out = lease.adopt_orphan(boom, repo, "ghost-2", deadline=NOW + timedelta(hours=3), now_dt=NOW)
+    stub = orphan_stub([])
+    remove_census()
+    out = lease.adopt_orphan(stub, repo, "ghost-2", deadline=NOW + timedelta(hours=3), now_dt=NOW)
     assert out["action"] == "adopt-unknown"
 
 
 def test_adopt_orphan_unknown_at_recheck_carries_diag(repo):
     plant_kit_config(repo, "gone-1", deadline=NOW + timedelta(hours=5), acquired_at=NOW - timedelta(hours=1))
+    plant_census(["gone-1"])
     calls = {"n": 0}
 
     def flaky(*args, **kwargs):
-        if args and args[0] == "sessions":
-            calls["n"] += 1
-            if calls["n"] == 1:
-                return cp(json.dumps(["gone-1"]))
-            raise subprocess.TimeoutExpired("colab", 120)
+        calls["n"] += 1
+        if calls["n"] == 1:
+            remove_census()
         if args and args[0] == "usage":
             return cp("balance: 500 CU (stub)")
         return cp("")
 
     out = lease.adopt_orphan(flaky, repo, "gone-1", now_dt=NOW)
     assert out["action"] == "adopt-unknown"
-    assert out["attempts"] == 3 and "TimeoutExpired" in out["read_error"]
+    assert out["attempts"] == 1 and out["read_error"] == "census-unreadable"
     assert lease.load_record(repo, "gone-1") is None
 
 
 def test_adopt_orphan_record_appearing_before_save_refuses(repo):
     plant_kit_config(repo, "taken-1", deadline=NOW + timedelta(hours=5), acquired_at=NOW - timedelta(hours=1))
+    plant_census(["taken-1"])
     calls = {"n": 0}
 
     def interloper(*args, **kwargs):
-        if args and args[0] == "sessions":
-            calls["n"] += 1
-            if calls["n"] == 2:
-                lease.session_record_path(repo, "taken-1").write_text(json.dumps({"session": "taken-1", "marker": "interloper"}))
-            return cp(json.dumps(["taken-1"]))
+        calls["n"] += 1
+        if calls["n"] == 1:
+            lease.session_record_path(repo, "taken-1").write_text(json.dumps({"session": "taken-1", "marker": "interloper"}))
         if args and args[0] == "usage":
             return cp("balance: 500 CU (stub)")
         return cp("")
@@ -287,10 +284,9 @@ def test_state_orphans_portion_stamps_deadline_past(repo):
 
 
 def test_state_orphans_portion_unreadable(repo):
-    def boom(*args, **kwargs):
-        raise subprocess.TimeoutExpired("colab", 120)
-
-    assert lease.state_orphans(boom, repo) == {"orphans": [], "unreadable": True, "venue": "colab"}
+    stub = orphan_stub([])
+    remove_census()
+    assert lease.state_orphans(stub, repo) == {"orphans": [], "unreadable": True, "venue": "colab"}
 
 
 def test_adopt_orphan_quarantines_torn_record_and_preserves_bytes(repo):
@@ -309,6 +305,7 @@ def test_orphan_derivation_falls_back_to_session_evidence(repo, tmp_path, monkey
     a side effect of the lifecycle itself (no renewal kit —
     """
     monkeypatch.setenv("HOME", str(tmp_path))  # no token: kit installs report token-missing, non-fatally
+    plant_census(())
     out = lease.acquire(_acquire_stub, repo, "cpu", now_dt=NOW, caller="alpha")
     assert out["action"] == "created"
     rec = out["record"]

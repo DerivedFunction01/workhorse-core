@@ -4,7 +4,7 @@ the record, with stub colab callables (no subprocess)."""
 import json
 from pathlib import Path
 
-from unit_harness import NOW, _acquire_stub, cp, gate_permissive, lease, make_renewal_stub, repo, seed_record, seed_window_record  # noqa: F401
+from unit_harness import NOW, _acquire_stub, cp, gate_permissive, lease, make_renewal_stub, plant_census, repo, seed_record, seed_window_record  # noqa: F401
 
 # --- Initiation-time approval (plan): host on the record ---
 
@@ -32,6 +32,7 @@ def _approval_events(tmp_path):
 def test_acquire_records_host_and_spools_approval_needed(repo, tmp_path, monkeypatch):
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))
+    plant_census(())
 
     def stub(*a, **k):
         if a and a[0] == "new":
@@ -55,8 +56,15 @@ def test_acquire_records_host_and_spools_approval_needed(repo, tmp_path, monkeyp
 
 
 def test_acquire_without_binding_records_no_host_and_no_event(repo, tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path))  # no sessions file at all
-    out = lease.acquire(_acquire_stub, repo, "cpu", now_dt=NOW)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    plant_census(())  # census readable; the created session's binding never lands in it
+
+    def stub(*a, **k):
+        if a and a[0] == "usage":
+            return cp("balance: 500 CU (stub)")
+        return cp("")
+
+    out = lease.acquire(stub, repo, "cpu", now_dt=NOW)
     assert out["action"] == "created"
     assert "host_changed" not in out
     assert "host" not in lease.load_record(repo)
@@ -65,11 +73,25 @@ def test_acquire_without_binding_records_no_host_and_no_event(repo, tmp_path, mo
 
 def test_renewal_swap_records_new_host_and_spools(repo, tmp_path, monkeypatch):
     child = f"standard-r{int(NOW.timestamp())}"
-    home = _write_sessions_binding(tmp_path, {"standard": {"url": f"https://{HOST_A}"}, child: {"url": f"https://{HOST_B}"}})
+    home = _write_sessions_binding(tmp_path, {"standard": {"url": f"https://{HOST_A}"}})
     monkeypatch.setenv("HOME", str(home))
     seed_window_record(repo, host=HOST_A)
     alive, calls = {"standard"}, []
-    out = lease.reap(make_renewal_stub(alive, calls), repo, now_dt=NOW)
+    base_stub = make_renewal_stub(alive, calls)
+
+    def stub(*a, **k):
+        out = base_stub(*a, **k)
+        if a and a[0] == "new":
+            # The child's binding lands as the session comes up,
+            # after the stub world's census sync has run.
+            name = a[a.index("-s") + 1]
+            f = home / ".config" / "colab-cli" / "sessions.json"
+            entries = json.loads(f.read_text()) if f.exists() else {}
+            entries[name] = {"url": f"https://{HOST_B}"}
+            f.write_text(json.dumps(entries))
+        return out
+
+    out = lease.reap(stub, repo, now_dt=NOW)
     assert out["action"] == "renewed" and out["driver"] == 2
     rec = lease.load_record(repo, child)
     assert rec["session"] == child and rec["host"] == HOST_B
@@ -137,6 +159,7 @@ def test_acquire_never_adopts_a_foreign_session(repo, tmp_path, monkeypatch):
     the lease model did not create is never adopted by an acquire.
     """
     monkeypatch.setenv("HOME", str(tmp_path))
+    plant_census(("alpha2",))
     out = lease.acquire(_foreign_stub, repo, "cpu-highram", now_dt=NOW)
     assert out["action"] == "created"
     assert out["record"]["session"] != "alpha2"

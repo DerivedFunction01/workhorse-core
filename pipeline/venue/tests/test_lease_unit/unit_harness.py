@@ -14,6 +14,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tests" / "fixtures"))
+import census_fixture  # noqa: E402
 import repo_fixture  # noqa: E402
 from module_loader import load_lease  # noqa: E402
 
@@ -51,7 +52,43 @@ def repo(tmp_path, monkeypatch):
     tests/fixtures/repo_fixture.py): the suite must pass in a
     """
     monkeypatch.setenv("VENUE_RUNS_BACKEND", "db")
+    home = tmp_path / "venue-home"
+    cfg = home / ".config" / "colab-cli"
+    cfg.mkdir(parents=True, exist_ok=True)
+    (cfg / "token.json").write_text('{"refresh_token": "fake-test-token"}')
+    monkeypatch.setenv("HOME", str(home))
+    plant_census(())
     return repo_fixture.lease_repo(tmp_path, monkeypatch)
+
+
+def plant_census(names=()):
+    """Carry a session world in the census file production
+    reads (the scratch HOME the repo fixture planted)."""
+    return census_fixture.plant_census(names)
+
+
+def remove_census():
+    """Drop the census file: the census reads unreadable."""
+    census_fixture.remove_census()
+
+
+def sync_census(alive):
+    """Mirror a stub world's alive set into the census file."""
+    census_fixture.sync_census(sorted(alive))
+
+
+def census_add(name):
+    """Add one name to the census file as it stands."""
+    census_fixture.sync_census([name] if not _census_names() else [*_census_names(), name])
+
+
+def _census_names():
+    path = census_fixture.census_path()
+    try:
+        entries = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return []
+    return sorted(entries) if isinstance(entries, dict) else []
 
 
 def plant_run(repo, rec):
@@ -111,6 +148,8 @@ def seed_window_record(repo, **over):
 
 
 def make_extend_stub(alive_sessions):
+    sync_census(alive_sessions)
+
     def stub(*a, **k):
         cmd = a[0] if a else ""
         if cmd == "usage":
@@ -123,6 +162,8 @@ def make_extend_stub(alive_sessions):
 
 
 def make_renewal_stub(alive, calls, fail_new=None, handover=None):
+    sync_census(alive)
+
     def stub(*a, **k):
         calls.append(a)
         cmd = a[0] if a else ""
@@ -134,6 +175,7 @@ def make_renewal_stub(alive, calls, fail_new=None, handover=None):
             if fail_new is not None and fail_new():
                 return cp("boom", rc=1)
             alive.add(a[a.index("-s") + 1])
+            sync_census(alive)
             return cp("created")
         if cmd == "stop":
             alive.discard(a[a.index("-s") + 1])
@@ -156,6 +198,7 @@ def _acquire_stub(*a, **k):
     if a and a[0] == "sessions":
         return cp("[]")
     if a and a[0] == "new":
+        census_add(a[a.index("-s") + 1])
         return cp("created")
     if a and a[0] == "download":
         return cp("", rc=1)
@@ -163,6 +206,8 @@ def _acquire_stub(*a, **k):
 
 
 def _auto_stub(alive):
+    sync_census(alive)
+
     def stub(*a, **k):
         cmd = a[0] if a else ""
         if cmd == "usage":
@@ -171,6 +216,7 @@ def _auto_stub(alive):
             return cp(json.dumps(sorted(alive)))
         if cmd == "new":
             alive.add(a[a.index("-s") + 1])
+            sync_census(alive)
             return cp("created")
         if cmd == "download":
             return cp("", rc=1)
@@ -180,6 +226,8 @@ def _auto_stub(alive):
 
 
 def orphan_stub(names, balance=500):
+    sync_census(names)
+
     def stub(*args, **kwargs):
         if args and args[0] == "usage":
             return cp(f"balance: {balance} CU (stub)")
