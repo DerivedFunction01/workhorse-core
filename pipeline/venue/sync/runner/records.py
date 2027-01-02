@@ -192,11 +192,27 @@ def _pass_records():
     yield from records_store.iter_records()
 
 
+_PRELAUNCH_CLASSES = ("launch", "dispatch-blocked", "manifest", "transport")
+
+
+def _prelaunch_class(rec: dict) -> "str | None":
+    """The record's pre-launch outcome class, or None:
+    no launch evidence, and the class (stamped, else
+    classified) is one in which no payload ran."""
+    if rec.get("launch_at") or rec.get("launch_confirmed_at"):
+        return None
+    cls = rec.get("outcome_class")
+    if cls is None:
+        from .outcome import classify_outcome
+
+        cls = classify_outcome(rec)
+    return cls if cls in _PRELAUNCH_CLASSES else None
+
+
 def stamp_terminal_consumption_evidence(collector: str, deadline: "float | None" = None) -> list:
     """The collector's consumption backstop, over the
-    record store (the store_failure_history precedent: a
-    store-wide pass homed here): a terminal record that
-    """
+    record store: a terminal record carrying pulled
+    outputs, or a pre-launch-class record, is stamped."""
     stamped = []
     for rec in _pass_records():
         if deadline is not None and time.monotonic() >= deadline:
@@ -209,14 +225,22 @@ def stamp_terminal_consumption_evidence(collector: str, deadline: "float | None"
         pulled = rec.get("pulled")
         if isinstance(pulled, list):
             names = [str(e["path"]) for e in pulled if isinstance(e, dict) and e.get("path")]
-        if not names:
+        prelaunch = None if names else _prelaunch_class(rec)
+        if not names and prelaunch is None:
             continue
         try:
-            note = (
-                f"closed by venue-runner (collector backstop): terminal {rec.get('state')} "
-                f"record carries pulled outputs on record ({', '.join(names)}) — "
-                "the collection stands on the record; "
-                "no separate consumption account was recorded")
+            if names:
+                note = (
+                    f"closed by venue-runner (collector backstop): terminal {rec.get('state')} "
+                    f"record carries pulled outputs on record ({', '.join(names)}) — "
+                    "the collection stands on the record; "
+                    "no separate consumption account was recorded")
+            else:
+                note = (
+                    f"closed by venue-runner (collector backstop): terminal {rec.get('state')} "
+                    f"record is {prelaunch}-class with no launch evidence — "
+                    "no payload ran, so no outputs exist to pull; "
+                    "the collection stands on the record")
             if stamp_consumption(rec, note, collector=collector):
                 stamped.append(str(rec.get("run_id")))
         except Exception:  # noqa: BLE001 — per-record isolation

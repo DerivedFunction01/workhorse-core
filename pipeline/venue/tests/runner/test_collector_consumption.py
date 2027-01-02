@@ -402,6 +402,37 @@ def test_backstop_stamps_only_on_record_evidence(tmp_path):
     assert records.stamp_terminal_consumption_evidence("collector-sweep") == []
 
 
+def test_backstop_stamps_prelaunch_class_records(tmp_path):
+    """The launch-class gap: a terminal record whose launch
+    never landed pulled nothing and no leg collected it."""
+    mods = load_package(tmp_path)
+    records = mods["records"]
+    runs = tmp_path / "runs"
+    launch = _rec("consume-backstop-launch-20261204T010000Z", state="failed",
+                  outcome_class="launch",
+                  error="record still 'starting' with its birth launcher dead "
+                        "and no launch begun: the launcher died after claiming "
+                        "the record, before the launch landed")
+    blocked = _rec("consume-backstop-blocked-20261204T010000Z", state="orphaned",
+                   outcome_class="dispatch-blocked")
+    ran = _rec("consume-backstop-ran-20261204T010000Z", state="failed", exit_code=1,
+               launch_at="2026-12-04T01:00:00+00:00",
+               launch_confirmed_at="2026-12-04T01:00:05+00:00")
+    landed = _rec("consume-backstop-landed-20261204T010000Z", state="failed",
+                  outcome_class="launch",
+                  launch_at="2026-12-04T01:00:00+00:00")
+    for rec in (launch, blocked, ran, landed):
+        _plant(runs, rec)
+
+    stamped = records.stamp_terminal_consumption_evidence("collector-sweep")
+    assert sorted(stamped) == sorted([launch["run_id"], blocked["run_id"]])
+    assert "launch-class" in _read(runs, launch["run_id"])["closure_note"]
+    assert "dispatch-blocked-class" in _read(runs, blocked["run_id"])["closure_note"]
+    assert "collected_at" not in _read(runs, ran["run_id"])
+    assert "collected_at" not in _read(runs, landed["run_id"])
+    assert records.stamp_terminal_consumption_evidence("collector-sweep") == []
+
+
 def test_backstop_honors_its_deadline(tmp_path):
     """The backstop is budget-bound: at a deadline already
     spent it stamps nothing and returns empty-handed —
