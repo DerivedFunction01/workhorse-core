@@ -5,7 +5,7 @@ subprocess)."""
 import json
 from datetime import timedelta
 
-from unit_harness import HELP_TEXT, NOW, _acquire_stub, _auto_stub, cp, gate_permissive, lease, repo, seed_record  # noqa: F401
+from unit_harness import HELP_TEXT, NOW, _acquire_stub, _auto_stub, cp, gate_permissive, lease, plant_census, remove_census, repo, seed_record  # noqa: F401
 
 
 def test_acquire_dynamic_profiles_pass_their_cli_flags(repo, tmp_path, monkeypatch):
@@ -38,6 +38,7 @@ def test_acquire_honors_an_explicit_window_over_max_hours(repo, tmp_path, monkey
     explicit hours value to the config max_hours, so an ordered 24 h
     """
     monkeypatch.setenv("HOME", str(tmp_path))  # no token here: the kit install reports token-missing, non-fatally
+    plant_census(())
     out = lease.acquire(_acquire_stub, repo, "cpu", now_dt=NOW, hours=24)
     assert out["action"] == "created"
     rec = out["record"]
@@ -50,6 +51,7 @@ def test_acquire_default_window_is_config_max_hours(repo, tmp_path, monkeypatch)
     """Without hours, the window is the config max_hours (8) — the
     pre-existing default behavior is unchanged by the clamp fix."""
     monkeypatch.setenv("HOME", str(tmp_path))
+    plant_census(())
     out = lease.acquire(_acquire_stub, repo, "cpu", now_dt=NOW)
     assert out["action"] == "created"
     assert out["record"]["deadline"] == "2026-10-30T02:00:00+00:00"
@@ -61,6 +63,7 @@ def test_acquire_max_hours_cap_still_clamps_its_caller(repo, tmp_path, monkeypat
     windows; that parameter — and only that parameter — still
     """
     monkeypatch.setenv("HOME", str(tmp_path))
+    plant_census(())
     out = lease.acquire(_acquire_stub, repo, "cpu", now_dt=NOW, hours=24, max_hours_cap=12)
     assert out["action"] == "created"
     assert out["record"]["deadline"] == "2026-10-30T06:00:00+00:00"
@@ -71,6 +74,7 @@ def test_acquire_never_destroys_record_on_unreadable_sessions(repo, tmp_path, mo
     list comes back as the auth prompt (or any unreadable output) must
     """
     rec = seed_record(repo)
+    remove_census()
     prompt = lambda *a, **k: cp("Enter the authorization code:")  # noqa: E731
     out = lease.acquire(prompt, repo, "cpu", now_dt=NOW)
     assert out["action"] == "acquire-unknown"
@@ -93,6 +97,7 @@ def test_acquire_never_clears_record_on_unconfirmed_absence(repo, tmp_path, monk
     data = json.loads(stamp.read_text())
     data["first_absent_at"] = (NOW - timedelta(seconds=lease.absent_confirm_s() + 1)).isoformat()
     stamp.write_text(json.dumps(data))
+    plant_census(())
     out = lease.acquire(_acquire_stub, repo, "cpu", now_dt=NOW)
     assert out["action"] == "created"
     assert lease.load_record(repo, "standard") is None
