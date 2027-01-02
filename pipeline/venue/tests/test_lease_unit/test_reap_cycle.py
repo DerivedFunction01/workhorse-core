@@ -1,14 +1,6 @@
-"""Lease unit tests: the reap cycle budget.
-Pins the cure for the exit-124s: a pass classifies
-every record from ONE shared snapshot, lifecycle legs complete
-outside it, and furniture runs whole or not at all. Under the
-census contract (venue-refresh Step 16) the snapshot is
-sessions.list_snapshot reading the CLI census file, never a
-dialed listing: a test's session world is planted in the
-census (plant_census / remove_census from the harness), and
-the one-snapshot pin counts list_snapshot calls at the
-module seam (reap_mod.sessions.list_snapshot).
-"""
+"""Lease unit tests: the reap cycle budget. One shared census
+snapshot serves every verdict in a pass; a test's world is the
+planted census, and the pin counts list_snapshot calls."""
 
 import sys
 from datetime import timedelta
@@ -26,12 +18,8 @@ def _seed_second(repo):
 
 
 def test_one_listing_serves_every_verdict(repo, monkeypatch):
-    """Two records, one pass: exactly one list_snapshot call
-    at the module seam serves both records' state verdicts
-    and the pass's unattributed detection. The snapshot's
-    world is the planted census, carrying both records'
-    names; the colab stub is never dialed for a listing.
-    """
+    """Two records, one pass: exactly one list_snapshot call at
+    the module seam serves both verdicts; nothing is dialed."""
     _seed_second(repo)
     plant_census(["standard", "second"])
     calls = []
@@ -55,14 +43,8 @@ def test_one_listing_serves_every_verdict(repo, monkeypatch):
 
 
 def test_failed_snapshot_costs_one_retry_sequence(repo):
-    """A failed snapshot — the census file removed, so the
-    snapshot reads unreadable — classifies every record
-    kept-unknown (never dead), with the census read_error
-    on the verdict. The retry-count pin is dropped: it
-    retired with the Step 16 census contract (a local
-    census read has no channel to retry against, so the
-    snapshot is a single read, as in test_session_state).
-    """
+    """A failed snapshot (census removed, unreadable) classifies
+    every record kept-unknown; the snapshot is a single read."""
     seed_record(repo)
     remove_census()
 
@@ -145,16 +127,8 @@ class _FakeTime:
 
 
 def _stale_keepalive_stub(calls, on_download=None):
-    """A world whose keepalive loop reads stale. Freshness is
-    exec-class under the current contract (keepalive.exec_fresh
-    rides kernel_pulse, the lease-pulse exec): the cadenced
-    pulse — the first lease-pulse exec of the pass — answers,
-    and the furniture phase's freshness pulse — the second —
-    fails, so a launch is owed. on_download fires on that
-    freshness pulse (the read that used to be the heartbeat
-    download). Other execs (identity probe, keepalive launch)
-    answer clean.
-    """
+    """A world whose keepalive loop reads stale: the first
+    lease-pulse exec answers, the furniture phase's fails."""
     plant_census(["standard"])
     pulse_execs = {"n": 0}
 

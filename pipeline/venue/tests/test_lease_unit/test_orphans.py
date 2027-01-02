@@ -261,10 +261,8 @@ def test_state_orphans_portion_lists_unrecorded_live_sessions(repo):
     seed_record(repo)  # session "standard" holds a record
     plant_kit_config(repo, "stray-1", deadline=NOW + timedelta(hours=5), acquired_at=NOW - timedelta(hours=1))
     portion = lease.state_orphans(orphan_stub(["standard", "stray-1", "bridge-x-9", "bare-2"]), repo)
-    # Recorded and bridge-prefixed sessions stay out; the rest
-    # are served with their derived evidence. The census names
-    # its sessions sorted (cli_lifecycle.census_names), so the
-    # portion follows census order, not stub-listing order.
+    # Recorded and bridge-prefixed sessions stay out; the rest are
+    # served in census order (census_names sorts), not stub order.
     assert [o["session"] for o in portion["orphans"]] == ["bare-2", "stray-1"]
     stray = portion["orphans"][1]
     assert stray["derived_deadline"] == (NOW + timedelta(hours=5)).isoformat()

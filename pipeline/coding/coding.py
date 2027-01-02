@@ -134,10 +134,9 @@ def validate_registry(reg):
 
 
 def plant_bin_dir():
-    """The one install plant: every agent syncs down into the local
-    plant directory under the user's home, the same plant form as the
-    venue system's uv tool installs. No long per-tool paths are
-    recorded anywhere; resolution starts here."""
+    """The one install plant: every agent syncs into the local
+    plant directory under the user's home, the same form as the
+    venue system's uv tool installs; resolution starts here."""
     override = env_home.get("CODING_BIN_DIR")
     return Path(override) if override else Path.home() / ".local" / "bin"
 

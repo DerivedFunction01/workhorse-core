@@ -1,8 +1,6 @@
-"""The CLI census state file as a test fixture.
-Production reads the session census from the CLI's own
-state file ($HOME/.config/colab-cli/sessions.json), so a
-fake session world stands only when that file carries it.
-"""
+"""The CLI census state file as a test fixture: production
+reads the session census from that file, so a fake session
+world stands only when the file carries it."""
 
 import json
 from pathlib import Path
@@ -30,10 +28,8 @@ def plant_census(names=(), home=None):
 
 
 def sync_census(names, home=None):
-    """Merge a session world into the census file as it
-    stands: entries for surviving names keep their planted
-    data, new names gain a default endpoint, gone names
-    drop out."""
+    """Merge a session world into the census file as it stands:
+    surviving names keep their data, gone names drop out."""
     path = census_path(home)
     try:
         entries = json.loads(path.read_text())

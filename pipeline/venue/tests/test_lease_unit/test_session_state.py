@@ -1,17 +1,6 @@
-"""Lease unit tests: session_state classification under the
-census contract (venue-refresh Step 16).
-
-session_state dials nothing and consults no assignments face:
-it reads the CLI census file ($HOME/.config/colab-cli/
-sessions.json) through cli_lifecycle.census_names(). A missing
-census is "unknown" (read_error "census-unreadable"); a present
-but empty, unparseable, or non-map census is "unknown"
-(read_error "binding-damaged"); a name carried by a readable
-census is "alive"; a readable census without the name is
-"absent". There are no retries by design: a local state read
-has no channel to retry against, so every verdict carries
-diag attempts == 1. The stub colab callable is never invoked.
-"""
+"""Lease unit tests: session_state under the census contract:
+only the CLI census file is read — missing is unknown, damaged
+is unknown, a carried name alive, otherwise absent; no retries."""
 
 from unit_harness import (  # noqa: F401
     cp,

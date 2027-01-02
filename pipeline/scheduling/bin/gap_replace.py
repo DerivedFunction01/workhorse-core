@@ -252,11 +252,8 @@ def plan_replacements(overview, state, exclusions=(),
 
 def face_key(run, plan):
     """The run's current face, the identity an evidence-only
-    disposition attaches to: state, verdict, the stamped
-    evidence sample and its freshness, and corroboration.
-    The face changes when evidence advances, a terminal
-    state lands, the sample crosses its venue clock, or
-    the corroboration state changes."""
+    disposition attaches to: state, verdict, the stamped sample
+    and its freshness, and corroboration."""
     face = plan.get("face") or {}
     return {
         "state": run.get("state"),
@@ -269,10 +266,8 @@ def face_key(run, plan):
 
 def dispositioned_ping(outbox, run, plan):
     """The newest acked evidence-only ping for this run whose
-    recorded face is the run's current face, or None. An ack
-    is the owning lane's disposition act, so a dispositioned
-    face bars a re-plant until the face changes; a ping
-    planted before faces were recorded dispositions nothing."""
+    recorded face is the current face, or None: a dispositioned
+    face bars a re-plant until the face changes."""
     if outbox is None or not hasattr(outbox, "acked_for"):
         return None
     key = face_key(run, plan)
