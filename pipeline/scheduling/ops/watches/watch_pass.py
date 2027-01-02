@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """One watch pass carrying named legs: each leg is one of
-the standing watch scripts, run with its standing argv and
-no arguments; the pass prints every leg's output and exits
-3 when any leg speaks in its exit-3 class, 1 when any leg
-fails hard, else 0."""
+the standing watch scripts, run with its standing argv.
+Exit 3 when any leg speaks in its exit-3 class, 1 on a
+hard failure, else 0."""
 import subprocess
 import sys
 from pathlib import Path
