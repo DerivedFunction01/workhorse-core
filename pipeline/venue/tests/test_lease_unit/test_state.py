@@ -8,7 +8,7 @@ import sys
 from datetime import timedelta
 from importlib.machinery import SourceFileLoader
 
-from unit_harness import NOW, REPO, cp, gate_permissive, lease, plant_run, repo, seed_record  # noqa: F401
+from unit_harness import NOW, REPO, cp, gate_permissive, lease, plant_census, plant_run, repo, seed_record  # noqa: F401
 
 
 def test_state_surfaces_auth_required_marker(repo, tmp_path, monkeypatch):
@@ -69,9 +69,8 @@ def test_mirror_manifest_lists_the_session_evidence_class():
 
 
 def test_state_dials_cache_within_ttl_and_redial_past_it(repo):
-    """E14's proof: inside the TTL, two budget reads make one
-    usage call and two census reads make one list call against
-    """
+    """E14's proof, census form: usage dials cache inside the
+    TTL; the live list serves from its cache until past it."""
     calls = {"usage": 0, "sessions": 0}
 
     def stub(*a, **k):
@@ -91,18 +90,19 @@ def test_state_dials_cache_within_ttl_and_redial_past_it(repo):
     past = lease.budget_snapshot(stub, repo, now_dt=NOW + timedelta(seconds=ttl + 60))
     assert past["balance"] == 500 and calls["usage"] == 2
 
+    plant_census(["stray-1"])
     census = lease.state_orphans(stub, repo, now_dt=NOW)
     assert [o["session"] for o in census["orphans"]] == ["stray-1"]
+    plant_census(["stray-2"])
     census2 = lease.state_orphans(stub, repo, now_dt=NOW + timedelta(seconds=10))
-    assert [o["session"] for o in census2["orphans"]] == ["stray-1"] and calls["sessions"] == 1
-    lease.state_orphans(stub, repo, now_dt=NOW + timedelta(seconds=ttl + 60))
-    assert calls["sessions"] == 2
+    assert [o["session"] for o in census2["orphans"]] == ["stray-1"] and calls["sessions"] == 0
+    census3 = lease.state_orphans(stub, repo, now_dt=NOW + timedelta(seconds=ttl + 60))
+    assert [o["session"] for o in census3["orphans"]] == ["stray-2"] and calls["sessions"] == 0
 
 
 def test_access_list_rides_the_live_list_dial_cache(repo):
-    """E14 residual: the records portion's access list dialed
-    the live list on every read even when the orphans portion
-    """
+    """E14 residual, census form: the access list and the
+    orphans portion share the one cached live list."""
     calls = {"sessions": 0}
 
     def stub(*a, **k):
@@ -111,14 +111,16 @@ def test_access_list_rides_the_live_list_dial_cache(repo):
             return cp(json.dumps(["stray-1"]))
         return cp("")
 
+    plant_census(["stray-1"])
     first = lease.access_list(stub, repo, now_dt=NOW)
-    assert [e["session"] for e in first] == ["stray-1"] and calls["sessions"] == 1
+    assert [e["session"] for e in first] == ["stray-1"] and calls["sessions"] == 0
+    plant_census(["stray-2"])
     again = lease.access_list(stub, repo, now_dt=NOW + timedelta(seconds=10))
-    assert [e["session"] for e in again] == ["stray-1"] and calls["sessions"] == 1
+    assert [e["session"] for e in again] == ["stray-1"] and calls["sessions"] == 0
     census = lease.state_orphans(stub, repo, now_dt=NOW + timedelta(seconds=10))
-    assert [o["session"] for o in census["orphans"]] == ["stray-1"] and calls["sessions"] == 1
-    lease.access_list(stub, repo, now_dt=NOW + timedelta(seconds=_state_mod.foundation.dial_cache_ttl_s() + 60))
-    assert calls["sessions"] == 2
+    assert [o["session"] for o in census["orphans"]] == ["stray-1"] and calls["sessions"] == 0
+    past = lease.access_list(stub, repo, now_dt=NOW + timedelta(seconds=_state_mod.foundation.dial_cache_ttl_s() + 60))
+    assert [e["session"] for e in past] == ["stray-2"] and calls["sessions"] == 0
 
 
 def test_pruned_jobs_projection_and_save_record(repo):
